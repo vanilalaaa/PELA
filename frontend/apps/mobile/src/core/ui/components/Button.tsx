@@ -66,6 +66,8 @@ export function Button({
         onPressIn={inactive ? undefined : press.onPressIn}
         onPressOut={inactive ? undefined : press.onPressOut}
         disabled={inactive}
+        // Vùng chạm tối thiểu 44 (UI-3): nút SM cao 36 được nới bằng hitSlop.
+        hitSlop={size === 'sm' ? { top: 4, bottom: 4 } : undefined}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? label}
         accessibilityState={{ disabled: inactive, busy: loading }}

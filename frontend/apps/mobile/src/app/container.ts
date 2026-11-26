@@ -29,7 +29,10 @@ import { createCryptoIdGenerator } from '../core/infrastructure/id/cryptoIdGener
 import type { IdGeneratorPort } from '../core/application/idGenerator';
 import { createPlacementUseCases } from '../features/placement/application/placementUseCases';
 import { createMockPlacementRepository, resetMockPlacement } from '../features/placement/infrastructure/MockPlacementRepository';
-import { createRoadmapUseCases } from '../features/roadmap/application/roadmapUseCases';
+import { createRoadmapUseCases, parseRoadmap } from '../features/roadmap/application/roadmapUseCases';
+import { createHomeUseCases, parseHomeSummary } from '../features/home/application/homeUseCases';
+import { createMockHomeRepository } from '../features/home/infrastructure/MockHomeRepository';
+import { createWatermelonSnapshotStore } from '../core/infrastructure/storage/watermelonSnapshotStore';
 import { createMockRoadmapRepository } from '../features/roadmap/infrastructure/MockRoadmapRepository';
 import { createLessonUseCases } from '../features/lesson/application/lessonUseCases';
 import { createMockLessonRepository } from '../features/lesson/infrastructure/MockLessonRepository';
@@ -158,6 +161,12 @@ export async function resetMockOnboardingForDev(): Promise<void> {
   await createWatermelonPlacementProgressStore(getDatabase).clear();
 }
 
+/** Chỉ dùng ở DevUiKit (__DEV__): xoá ảnh chụp Home/Roadmap để thử trạng thái chưa có dữ liệu. */
+export async function clearLearningSnapshotsForDev(): Promise<void> {
+  if (!__DEV__) return;
+  await Promise.all([useCases.home.snapshots.clear(), useCases.roadmap.snapshots.clear()]);
+}
+
 /** Use case của mọi tính năng, đã tiêm repository (mock hoặc API). */
 export const useCases: UseCases = {
   auth: createAuthUseCases(pick('auth', createMockAuthRepository, createApiAuthRepository), tokenStore),
@@ -167,7 +176,14 @@ export const useCases: UseCases = {
     createWatermelonPlacementProgressStore(getDatabase),
     () => Date.now(),
   ),
-  roadmap: createRoadmapUseCases(pick('roadmap', createMockRoadmapRepository)),
+  home: createHomeUseCases(
+    pick('home', createMockHomeRepository),
+    createWatermelonSnapshotStore(getDatabase, 'home.snapshot', parseHomeSummary),
+  ),
+  roadmap: createRoadmapUseCases(
+    pick('roadmap', createMockRoadmapRepository),
+    createWatermelonSnapshotStore(getDatabase, 'roadmap.snapshot', parseRoadmap),
+  ),
   lesson: createLessonUseCases(pick('lesson', createMockLessonRepository)),
   finalTest: createFinalTestUseCases(pick('finalTest', createMockFinalTestRepository)),
   challenge: createChallengeUseCases(pick('challenge', createMockChallengeRepository)),

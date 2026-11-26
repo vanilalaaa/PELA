@@ -32,3 +32,9 @@ export function clampStars(value: number, max: number): number {
   if (!Number.isFinite(value)) return 0;
   return Math.min(max, Math.max(0, Math.round(value)));
 }
+
+/** Tên gọi trong lời chào: từ cuối của họ tên (tên tiếng Việt đặt tên riêng ở cuối). Rỗng → null. */
+export function givenName(name: string | null | undefined): string | null {
+  const words = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  return words[words.length - 1] ?? null;
+}

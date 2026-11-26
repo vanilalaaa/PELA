@@ -12,27 +12,7 @@ const DEV = __DEV__
   ? [{ label: 'devUiKit', variant: 'ghost' as const, run: (n: RootNav) => n.navigate('DevUiKit') }]
   : [];
 
-// ---- MainTabs
-export const HomeScreen = placeholderScreen({
-  title: 'Home',
-  figma: '16 · USE-2, GAP-9',
-  edges: TAB,
-  actions: [
-    { label: 'dailyChallenge', variant: 'star', run: (n) => n.navigate('ChallengeSession', { type: 'daily' }) },
-    { label: 'continueLesson', run: (n) => n.navigate('LessonSession', { lessonId: DEMO }) },
-    { label: 'inbox', run: (n) => n.navigate('NotificationInbox') },
-    ...DEV,
-  ],
-});
-export const RoadmapScreen = placeholderScreen({
-  title: 'Roadmap',
-  figma: '17',
-  edges: TAB,
-  actions: [
-    { label: 'openLesson', run: (n) => n.navigate('LessonSession', { lessonId: DEMO }) },
-    { label: 'finalTest', run: (n) => n.navigate('FinalTestIntro', { topicId: DEMO }) },
-  ],
-});
+// ---- MainTabs (16 Home, 17 Roadmap đã có màn thật ở features/home, features/roadmap)
 export const PracticeScreen = placeholderScreen({
   title: 'Practice',
   figma: '35 · GAP-1',
@@ -58,6 +38,7 @@ export const ProfileScreen = placeholderScreen({
     { label: 'streak', run: (n) => n.navigate('Streak') },
     { label: 'badges', run: (n) => n.navigate('Badges') },
     { label: 'progressReport', run: (n) => n.navigate('ProgressReport') },
+    ...DEV,
     { label: 'friends', run: (n) => n.navigate('Friends') },
     { label: 'settings', run: (n) => n.navigate('Settings') },
   ],

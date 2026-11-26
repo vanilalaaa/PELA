@@ -79,7 +79,16 @@
     "openDialogDestructive": "Mở hộp xác nhận phá hủy",
     "dialogTitle": "Xác nhận thao tác?",
     "dialogBody": "Hộp 2 nút ngang. Nút Back Android và chạm nền mờ đều đóng hộp.",
-    "resetOnboarding": "Đặt lại onboarding (mock)"
+    "resetOnboarding": "Đặt lại onboarding (mock)",
+    "learningVariantHint": "Dữ liệu Home/Roadmap (mock): kéo xuống để làm mới sau khi đổi.",
+    "learningVariant": {
+      "dailyNew": "Daily chưa làm",
+      "dailyResume": "Daily làm dở",
+      "dailyDone": "Daily đã xong",
+      "weekly": "Chủ nhật (Weekly)",
+      "finalTestLocked": "Final Test khoá"
+    },
+    "clearLearningSnapshots": "Xoá ảnh chụp Home/Roadmap"
   },
   "dbCheck": {
     "title": "Kiểm tra DB (dev)",
@@ -491,5 +500,142 @@
     },
     "alreadyTaken": "Bạn đã làm bài kiểm tra xếp lớp.",
     "continueToApp": "Vào học"
+  },
+  "learning": {
+    "state": {
+      "stale": "Đang hiển thị dữ liệu đã lưu. Kết nối mạng để cập nhật.",
+      "offlineTitle": "Không có kết nối mạng",
+      "offlineBody": "Kết nối mạng để tải lộ trình lần đầu.",
+      "errorTitle": "Chưa tải được dữ liệu",
+      "errorNetwork": "Kiểm tra kết nối mạng rồi thử lại.",
+      "errorUnknown": "Hệ thống đang bận. Thử lại sau ít phút.",
+      "emptyTitle": "Lộ trình đang được chuẩn bị",
+      "emptyBody": "Nội dung cho bậc của bạn sẽ có sớm.",
+      "loading": "Đang tải lộ trình",
+      "staleError": "Chưa cập nhật được dữ liệu mới. Đang hiển thị dữ liệu đã lưu."
+    }
+  },
+  "home": {
+    "greeting": {
+      "morning": "Chào buổi sáng, {{name}}",
+      "afternoon": "Chào buổi chiều, {{name}}",
+      "evening": "Chào buổi tối, {{name}}"
+    },
+    "you": "bạn",
+    "date": "{{weekday}}, {{date}}",
+    "weekday": [
+      "Chủ nhật",
+      "Thứ Hai",
+      "Thứ Ba",
+      "Thứ Tư",
+      "Thứ Năm",
+      "Thứ Sáu",
+      "Thứ Bảy"
+    ],
+    "notifications": "Thông báo",
+    "tierA11y": "Bậc {{tier}}",
+    "starsA11y": "Tổng {{count}} sao",
+    "streakA11y": "Chuỗi {{count}} ngày học, mở trang chuỗi ngày",
+    "progress": {
+      "eyebrow": "Tiến độ lộ trình",
+      "title": "Lộ trình {{tier}}",
+      "a11y": "Tiến độ lộ trình {{tier}}: {{percent}}%. Mở lộ trình",
+      "ringA11y": "Hoàn thành {{percent}}% lộ trình"
+    },
+    "skill": {
+      "vocabulary": "Từ vựng",
+      "listening": "Nghe",
+      "writing": "Viết"
+    },
+    "continue": {
+      "eyebrow": "Tiếp tục học",
+      "topic": "Topic {{order}} · {{name}}",
+      "lesson": "Bài {{order}}/{{count}} · {{title}}",
+      "cta": "Học tiếp"
+    },
+    "challenge": {
+      "eyebrow": {
+        "daily": "Thử thách hôm nay",
+        "weekly": "Thử thách tuần"
+      },
+      "start": "Ôn {{count}} câu",
+      "startDue": "Ôn {{count}} câu, gồm {{due}} thẻ đến hạn",
+      "resume": "Còn {{count}} câu",
+      "done": {
+        "daily": "Đã hoàn thành hôm nay",
+        "weekly": "Đã hoàn thành tuần này"
+      },
+      "maxStars": "Tối đa {{count}} sao",
+      "earnedA11y": "Đạt {{count}}/{{max}} sao",
+      "cta": {
+        "start": "Làm ngay",
+        "resume": "Làm tiếp",
+        "review": "Xem lại"
+      }
+    },
+    "topics": {
+      "title": "Lộ trình từ vựng",
+      "seeAll": "Xem tất cả",
+      "eyebrow": "Topic {{order}}",
+      "lessons": "{{done}}/{{count}} bài",
+      "notOpen": "Chưa mở",
+      "a11y": "Topic {{order}}: {{name}}, {{status}}"
+    }
+  },
+  "roadmap": {
+    "header": {
+      "progress": "{{percent}}% lộ trình"
+    },
+    "topic": {
+      "eyebrow": "Topic {{order}}",
+      "lessons": "{{done}}/{{count}} bài",
+      "a11y": "Topic {{order}}: {{name}}, {{done}}/{{count}} bài, {{status}}",
+      "status": {
+        "completed": "đã hoàn thành",
+        "in_progress": "đang học",
+        "available": "chưa bắt đầu",
+        "locked": "đang khoá"
+      },
+      "lockedPrevious": "Hoàn thành Final Test của Topic trước để mở Topic này."
+    },
+    "lesson": {
+      "meta": "Bài {{order}} · {{count}} phút",
+      "learn": "Học",
+      "resume": "Học tiếp",
+      "review": "Ôn lại",
+      "a11y": "Bài {{order}}: {{title}}, {{state}}",
+      "state": {
+        "done": "đã học, chạm để ôn lại",
+        "current": "bài tiếp theo",
+        "open": "chưa học",
+        "locked": "chưa mở"
+      }
+    },
+    "final": {
+      "title": "Final Test",
+      "meta": "{{count}} câu · còn {{left}}/{{total}} lượt",
+      "metaPassed": "{{count}} câu · đã qua",
+      "captionPassed": "Final Test · Đã qua",
+      "captionLocked": "Final Test · Đang khoá",
+      "caption": "Final Test · {{left}}/{{total}} lượt",
+      "a11y": "Final Test, {{state}}",
+      "state": {
+        "passed": "đã qua",
+        "locked": "đang khoá",
+        "available": "sẵn sàng, chạm để bắt đầu"
+      }
+    },
+    "failed": {
+      "title": "Final Test đang khoá",
+      "body": "Kiếm thêm sao để mở thêm 1 lượt. Các bài của Topic vẫn học lại được.",
+      "progress": "{{earned}}/{{required}} sao"
+    },
+    "goal": {
+      "eyebrow": "Đích",
+      "title": "Hoàn thành cấp {{tier}}",
+      "body": "Thi Level-Up để lên bậc {{next}}",
+      "bodyTop": "Bạn đang ở bậc cao nhất"
+    },
+    "guideA11y": "Thỏ PELA"
   }
 }

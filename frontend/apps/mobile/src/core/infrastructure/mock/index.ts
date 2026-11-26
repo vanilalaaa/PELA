@@ -9,3 +9,5 @@ export type { MockBehaviorOptions, MockMode } from './mockBehavior';
 export { clone, fixture } from './fixture';
 export { INITIAL_ONBOARDING, readMockOnboarding, writeMockOnboarding } from './mockOnboardingState';
 export type { MockOnboardingState } from './mockOnboardingState';
+export { LEARNING_VARIANTS, useDevLearningVariant } from './devLearningVariant';
+export type { LearningVariant } from './devLearningVariant';

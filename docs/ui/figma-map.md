@@ -39,8 +39,8 @@ File Figma: [Personalized English Learning](https://www.figma.com/design/1lvmT8y
 
 | Màn | App | UC | Frame chính | Biến thể | Đường dẫn code | Trạng thái |
 |---|---|---|---|---|---|---|
-| 16 Home | mobile | điều hướng (SRS 4.2.3, USE-2) | [619:15230](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=619-15230) | – |  | chưa làm |
-| 17 Roadmap | mobile | UC-06 | [623:15445](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=623-15445) | Mở Daily life: [759:39921](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=759-39921)<br>Mở Family: [759:40175](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=759-40175)<br>Mở School life: [759:40429](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=759-40429) |  | chưa làm |
+| 16 Home | mobile | điều hướng (SRS 4.2.3, USE-2) | [619:15230](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=619-15230) | – | [HomeScreen.tsx](../../frontend/apps/mobile/src/features/home/presentation/HomeScreen.tsx) | cần duyệt |
+| 17 Roadmap | mobile | UC-06 | [623:15445](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=623-15445) | Mở Daily life: [759:39921](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=759-39921)<br>Mở Family: [759:40175](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=759-40175)<br>Mở School life: [759:40429](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=759-40429) | [RoadmapScreen.tsx](../../frontend/apps/mobile/src/features/roadmap/presentation/RoadmapScreen.tsx) | cần duyệt |
 
 ### Bài học · section [624:15793](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=624-15793)
 

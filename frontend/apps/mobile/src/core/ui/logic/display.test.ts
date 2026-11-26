@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { avatarInitial, clampProgress, clampStars, formatBadgeCount, formatStatNumber } from './display';
+import { avatarInitial, clampProgress, clampStars, formatBadgeCount, formatStatNumber, givenName } from './display';
 
 describe('clampProgress', () => {
   it('kẹp về [0,1]', () => {
@@ -46,5 +46,14 @@ describe('clampStars', () => {
     expect(clampStars(8, 6)).toBe(6);
     expect(clampStars(-1, 5)).toBe(0);
     expect(clampStars(Number.NaN, 5)).toBe(0);
+  });
+});
+
+describe('givenName', () => {
+  it('lấy từ cuối, bỏ khoảng trắng thừa; rỗng → null', () => {
+    expect(givenName('  Nguyễn Thị   Linh ')).toBe('Linh');
+    expect(givenName('Linh')).toBe('Linh');
+    expect(givenName('   ')).toBeNull();
+    expect(givenName(null)).toBeNull();
   });
 });

@@ -42,7 +42,8 @@ export type OnboardingStackParamList = {
 /** MainTabs — 5 tab theo figma-map: 16 Home, 17 Roadmap, 35 Practice Hub, 27 Leaderboard, 28 Profile. */
 export type MainTabParamList = {
   Home: undefined;
-  Roadmap: undefined;
+  /** `topicId`: Topic mở sẵn khi vào từ Home. */
+  Roadmap: { topicId?: string } | undefined;
   Practice: undefined;
   Leaderboard: undefined;
   Profile: undefined;

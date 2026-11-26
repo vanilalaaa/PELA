@@ -79,7 +79,16 @@
     "openDialogDestructive": "Open destructive dialog",
     "dialogTitle": "Confirm this action?",
     "dialogBody": "Two side-by-side buttons. Android Back and tapping the backdrop both close it.",
-    "resetOnboarding": "Reset onboarding (mock)"
+    "resetOnboarding": "Reset onboarding (mock)",
+    "learningVariantHint": "Home/Roadmap data (mock): pull to refresh after changing.",
+    "learningVariant": {
+      "dailyNew": "Daily not started",
+      "dailyResume": "Daily in progress",
+      "dailyDone": "Daily done",
+      "weekly": "Sunday (Weekly)",
+      "finalTestLocked": "Final Test locked"
+    },
+    "clearLearningSnapshots": "Clear Home/Roadmap snapshots"
   },
   "dbCheck": {
     "title": "DB check (dev)",
@@ -491,5 +500,142 @@
     },
     "alreadyTaken": "You've already taken the placement test.",
     "continueToApp": "Start learning"
+  },
+  "learning": {
+    "state": {
+      "stale": "Showing saved data. Connect to the internet to update.",
+      "offlineTitle": "No internet connection",
+      "offlineBody": "Connect to the internet to load your roadmap for the first time.",
+      "errorTitle": "Could not load data",
+      "errorNetwork": "Check your connection and try again.",
+      "errorUnknown": "The service is busy. Try again in a few minutes.",
+      "emptyTitle": "Your roadmap is being prepared",
+      "emptyBody": "Content for your level will be available soon.",
+      "loading": "Loading roadmap",
+      "staleError": "Could not refresh. Showing saved data."
+    }
+  },
+  "home": {
+    "greeting": {
+      "morning": "Good morning, {{name}}",
+      "afternoon": "Good afternoon, {{name}}",
+      "evening": "Good evening, {{name}}"
+    },
+    "you": "there",
+    "date": "{{weekday}}, {{date}}",
+    "weekday": [
+      "Sunday",
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday"
+    ],
+    "notifications": "Notifications",
+    "tierA11y": "Level {{tier}}",
+    "starsA11y": "{{count}} stars in total",
+    "streakA11y": "{{count}}-day streak, open streak page",
+    "progress": {
+      "eyebrow": "Roadmap progress",
+      "title": "{{tier}} roadmap",
+      "a11y": "{{tier}} roadmap progress: {{percent}}%. Open roadmap",
+      "ringA11y": "{{percent}}% of roadmap completed"
+    },
+    "skill": {
+      "vocabulary": "Vocabulary",
+      "listening": "Listening",
+      "writing": "Writing"
+    },
+    "continue": {
+      "eyebrow": "Continue learning",
+      "topic": "Topic {{order}} · {{name}}",
+      "lesson": "Lesson {{order}}/{{count}} · {{title}}",
+      "cta": "Continue"
+    },
+    "challenge": {
+      "eyebrow": {
+        "daily": "Today's challenge",
+        "weekly": "Weekly challenge"
+      },
+      "start": "Review {{count}} questions",
+      "startDue": "Review {{count}} questions, including {{due}} due cards",
+      "resume": "{{count}} questions left",
+      "done": {
+        "daily": "Completed today",
+        "weekly": "Completed this week"
+      },
+      "maxStars": "Up to {{count}} stars",
+      "earnedA11y": "Earned {{count}}/{{max}} stars",
+      "cta": {
+        "start": "Start",
+        "resume": "Continue",
+        "review": "Review"
+      }
+    },
+    "topics": {
+      "title": "Vocabulary roadmap",
+      "seeAll": "See all",
+      "eyebrow": "Topic {{order}}",
+      "lessons": "{{done}}/{{count}} lessons",
+      "notOpen": "Locked",
+      "a11y": "Topic {{order}}: {{name}}, {{status}}"
+    }
+  },
+  "roadmap": {
+    "header": {
+      "progress": "{{percent}}% of roadmap"
+    },
+    "topic": {
+      "eyebrow": "Topic {{order}}",
+      "lessons": "{{done}}/{{count}} lessons",
+      "a11y": "Topic {{order}}: {{name}}, {{done}}/{{count}} lessons, {{status}}",
+      "status": {
+        "completed": "completed",
+        "in_progress": "in progress",
+        "available": "not started",
+        "locked": "locked"
+      },
+      "lockedPrevious": "Pass the Final Test of the previous topic to unlock this topic."
+    },
+    "lesson": {
+      "meta": "Lesson {{order}} · {{count}} min",
+      "learn": "Learn",
+      "resume": "Continue",
+      "review": "Review",
+      "a11y": "Lesson {{order}}: {{title}}, {{state}}",
+      "state": {
+        "done": "completed, tap to review",
+        "current": "next lesson",
+        "open": "not started",
+        "locked": "locked"
+      }
+    },
+    "final": {
+      "title": "Final Test",
+      "meta": "{{count}} questions · {{left}}/{{total}} attempts left",
+      "metaPassed": "{{count}} questions · passed",
+      "captionPassed": "Final Test · Passed",
+      "captionLocked": "Final Test · Locked",
+      "caption": "Final Test · {{left}}/{{total}} attempts",
+      "a11y": "Final Test, {{state}}",
+      "state": {
+        "passed": "passed",
+        "locked": "locked",
+        "available": "ready, tap to start"
+      }
+    },
+    "failed": {
+      "title": "Final Test is locked",
+      "body": "Earn more stars to unlock one more attempt. You can still replay this topic's lessons.",
+      "progress": "{{earned}}/{{required}} stars"
+    },
+    "goal": {
+      "eyebrow": "Goal",
+      "title": "Complete the {{tier}} level",
+      "body": "Take the Level-Up Test to reach {{next}}",
+      "bodyTop": "You are at the highest level"
+    },
+    "guideA11y": "PELA bunny"
   }
 }

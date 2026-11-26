@@ -5,9 +5,10 @@ import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../core/ui/theme';
 import { BottomSheet, Button, Chip, ConfirmDialog, Screen } from '../../core/ui/components';
 import { UIIcon } from '../../core/ui/icons';
-import { useDevMockSettings, type MockMode } from '../../core/infrastructure/mock';
+import { LEARNING_VARIANTS, useDevLearningVariant, useDevMockSettings, type MockMode } from '../../core/infrastructure/mock';
 import { useQuery } from '@tanstack/react-query';
-import { resetMockOnboardingForDev, resolvedDataSources } from '../container';
+import { clearLearningSnapshotsForDev, resetMockOnboardingForDev, resolvedDataSources } from '../container';
+import { resetSnapshotResources } from '../hooks/useSnapshotResource';
 import { useSession } from '../session/sessionStore';
 import { useUseCases } from '../UseCasesContext';
 
@@ -28,6 +29,8 @@ export function UiKitScreen() {
   const navigation = useNavigation();
   const mockMode = useDevMockSettings((st) => st.mode);
   const setMockMode = useDevMockSettings((st) => st.setMode);
+  const learningVariant = useDevLearningVariant((st) => st.variant);
+  const setLearningVariant = useDevLearningVariant((st) => st.setVariant);
   const sources = resolvedDataSources();
   const { roadmap } = useUseCases();
   // Thử gọi một Mock repository để thấy 3 chế độ: số chủ đề / mảng rỗng / mã lỗi.
@@ -85,6 +88,7 @@ export function UiKitScreen() {
               label={t(`uiKit.mockMode.${m}`)}
               variant={mockMode === m ? 'primary' : 'secondary'}
               onPress={() => setMockMode(m)}
+              testID={`uikit-mock-${m}`}
             />
           ))}
         </View>
@@ -94,6 +98,29 @@ export function UiKitScreen() {
             {probeText}
           </Text>
         ) : null}
+        <Text style={{ color: theme.colors.textSecondary, ...theme.typeScale.caption }}>{t('uiKit.learningVariantHint')}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
+          {LEARNING_VARIANTS.map((v) => (
+            <Button
+              key={v}
+              size="sm"
+              label={t(`uiKit.learningVariant.${v}`)}
+              variant={learningVariant === v ? 'primary' : 'secondary'}
+              onPress={() => setLearningVariant(v)}
+              testID={`uikit-variant-${v}`}
+            />
+          ))}
+        </View>
+        <Button
+          size="sm"
+          variant="soft"
+          label={t('uiKit.clearLearningSnapshots')}
+          onPress={async () => {
+            await clearLearningSnapshotsForDev();
+            resetSnapshotResources();
+          }}
+          testID="uikit-clear-snapshots"
+        />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.xs }}>
           {Object.entries(sources).map(([feature, source]) => (
             <Chip key={feature} label={`${feature}: ${source}`} tone={source === 'api' ? 'sky' : 'neutral'} />

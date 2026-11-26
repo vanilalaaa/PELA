@@ -2,7 +2,13 @@ import type { CefrLevel } from '../../../domain/types';
 
 /** UC-06 lộ trình (SRS 4.1.5 Topic, 4.1.6 Lesson, 4.1.8 Lesson progress, 4.1.10 Topic progress). */
 export type TopicStatus = 'available' | 'in_progress' | 'completed' | 'locked';
-export type LessonStatus = 'not_started' | 'in_progress' | 'completed';
+/** `locked`: server chưa mở bài (học tuần tự trong Topic). */
+export type LessonStatus = 'not_started' | 'in_progress' | 'completed' | 'locked';
+/**
+ * Lý do Topic khoá: `previous_topic` — chưa qua Final Test của Topic trước; `final_test_failed` — trượt lượt 3
+ * (BR-20): Final Test khoá, Lesson vẫn học lại được.
+ */
+export type TopicLockReason = 'previous_topic' | 'final_test_failed';
 
 export interface LessonSummary {
   lessonId: string;
@@ -10,9 +16,21 @@ export interface LessonSummary {
   orderIndex: number;
   title: string;
   newWordCount: number;
+  /** Thời lượng ước tính (phút), server tính từ số mục của bài (API-8). */
+  estimatedMinutes: number;
   status: LessonStatus;
   /** 0–5, do server tính (BR-36). */
   starsEarned: number;
+}
+
+export interface TopicFinalTest {
+  status: 'locked' | 'available' | 'passed';
+  questionCount: number;
+  attemptsUsed: number;
+  attemptsAllowed: number;
+  /** Sao kiếm thêm từ khi khoá / số sao cần để mở thêm 1 lượt (AS-5, lấy từ system_setting). */
+  starsEarnedSinceLock: number;
+  starsRequiredToUnlock: number;
 }
 
 export interface RoadmapTopic {
@@ -21,7 +39,9 @@ export interface RoadmapTopic {
   name: string;
   orderIndex: number;
   status: TopicStatus;
+  lockReason: TopicLockReason | null;
   lessons: LessonSummary[];
+  finalTest: TopicFinalTest;
 }
 
 export interface Roadmap {
