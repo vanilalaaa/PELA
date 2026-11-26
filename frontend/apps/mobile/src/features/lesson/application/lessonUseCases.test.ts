@@ -1,0 +1,125 @@
+import { describe, expect, it } from 'vitest';
+import lessonFixture from '@pela/fixtures/mock/lesson.json';
+import { createLessonUseCases, LessonOpenError } from './lessonUseCases';
+import { answerCurrent, completeCard, currentItem, isFinished, type LessonSessionState } from './lessonSession';
+import type { LessonContentCache, LessonOutbox, LessonProgressStore } from './LessonStores';
+import type { LessonRepository } from './LessonRepository';
+import type { LessonContent, LessonResult, LessonSubmitInput } from './types';
+
+const content = lessonFixture.lesson as unknown as LessonContent;
+const RESULT: LessonResult = { lessonId: content.lessonId, correctCount: 6, totalCount: 6, starsEarned: 5, starsAdded: 5 };
+
+function setup(opts: { fail?: boolean } = {}) {
+  const calls = { get: 0, submit: [] as LessonSubmitInput[] };
+  let fail = opts.fail ?? false;
+  const repo: LessonRepository = {
+    getLesson: async () => {
+      calls.get += 1;
+      if (fail) throw { status: 0 };
+      return content;
+    },
+    submit: async (input) => {
+      if (fail) throw { status: 0, code: 'NETWORK_ERROR' };
+      calls.submit.push(input);
+      return RESULT;
+    },
+  };
+  const contentMap = new Map<string, unknown>();
+  const progressMap = new Map<string, unknown>();
+  const out = new Map<string, { input: LessonSubmitInput; status: string; result: LessonResult | null }>();
+  const cache: LessonContentCache = { load: async (u, l) => contentMap.get(`${u}:${l}`) ?? null, save: async (u, c) => void contentMap.set(`${u}:${c.lessonId}`, c) };
+  const progress: LessonProgressStore = {
+    load: async (u, l) => progressMap.get(`${u}:${l}`) ?? null,
+    save: async (u, l, s) => void progressMap.set(`${u}:${l}`, JSON.parse(JSON.stringify(s))),
+    clear: async (u, l) => void progressMap.delete(`${u}:${l}`),
+  };
+  const outbox: LessonOutbox = {
+    enqueue: async (_u, input) => void out.set(input.sessionId, { input, status: 'pending', result: null }),
+    pending: async () => [...out.values()].filter((r) => r.status !== 'synced').map((r) => r.input),
+    markSynced: async (_u, id, result) => void out.set(id, { ...out.get(id)!, status: 'synced', result }),
+    markFailed: async (_u, id) => void out.set(id, { ...out.get(id)!, status: 'failed' }),
+    result: async (_u, id) => out.get(id)?.result ?? null,
+  };
+  let n = 0;
+  const prefetched: string[] = [];
+  const uc = createLessonUseCases(repo, { content: cache, progress, outbox }, { newId: () => `sess-${++n}` }, () => new Date('2026-11-26T10:00:00Z'), {
+    prefetch: async (urls) => void prefetched.push(...urls),
+  });
+  return { uc, calls, out, progressMap, prefetched, setFail: (v: boolean) => (fail = v) };
+}
+
+function finishAll(s: LessonSessionState) {
+  let st = s;
+  while (!isFinished(st)) {
+    const item = currentItem(st, content)!;
+    st = item.kind === 'card' ? completeCard(st) : answerCurrent(st, content, item.correctAnswer, 'T').state;
+  }
+  return st;
+}
+
+describe('lessonUseCases', () => {
+  it('open online: tải, lưu cache, tạo phiên mới có sessionId từ IdGenerator', async () => {
+    const { uc } = setup();
+    const o = await uc.open('u1', content.lessonId, true);
+    expect(o).toMatchObject({ resumed: false, session: { sessionId: 'sess-1' } });
+  });
+
+  it('Resume: thoát giữa bài rồi mở lại (kể cả offline) học tiếp đúng mục', async () => {
+    const { uc, setFail } = setup();
+    const o = await uc.open('u1', content.lessonId, true);
+    const moved = completeCard(completeCard(o.session));
+    await uc.saveProgress('u1', moved);
+    setFail(true);
+    const again = await uc.open('u1', content.lessonId, false);
+    expect(again.resumed).toBe(true);
+    expect(again.session.queue[0]).toBe(moved.queue[0]);
+  });
+
+  it('offline chưa có cache → lỗi offline; có cache → phiên mới từ cache', async () => {
+    const { uc, setFail } = setup();
+    await expect(uc.open('u1', content.lessonId, false)).rejects.toEqual(new LessonOpenError('offline'));
+    await uc.prefetch('u1', content.lessonId);
+    setFail(true);
+    const o = await uc.open('u1', content.lessonId, false);
+    expect(o.resumed).toBe(false);
+  });
+
+  it('prefetch: lưu nội dung và tải sẵn audio câu nghe', async () => {
+    const { uc, prefetched } = setup();
+    await uc.prefetch('u1', content.lessonId);
+    expect(prefetched).toEqual(['mock://audio/uncle']);
+  });
+
+  it('finish online: ghi outbox, nộp, đánh dấu synced, xoá phiên dở', async () => {
+    const { uc, calls, out, progressMap } = setup();
+    const o = await uc.open('u1', content.lessonId, true);
+    const f = await uc.finish('u1', o.content, finishAll(o.session), true);
+    expect(f).toMatchObject({ correct: 6, total: 6, provisionalStars: 5, server: RESULT });
+    expect(calls.submit).toHaveLength(1);
+    expect(out.get(f.sessionId)?.status).toBe('synced');
+    expect(progressMap.size).toBe(0);
+  });
+
+  it('finish offline: sao tạm tính, còn trong outbox; có mạng thì syncPending gửi lại cùng sessionId', async () => {
+    const { uc, calls, out } = setup();
+    const o = await uc.open('u1', content.lessonId, true);
+    const f = await uc.finish('u1', o.content, finishAll(o.session), false);
+    expect(f.server).toBeNull();
+    expect(out.get(f.sessionId)?.status).toBe('pending');
+    expect(await uc.syncPending('u1')).toBe(1);
+    expect(calls.submit[0]?.sessionId).toBe(f.sessionId);
+    expect(await uc.result('u1', f.sessionId)).toEqual(RESULT);
+    expect(await uc.syncPending('u1')).toBe(0);
+  });
+
+  it('nộp lỗi mạng: giữ trong outbox (failed), lần sau vẫn gửi lại', async () => {
+    const { uc, setFail, out } = setup();
+    const o = await uc.open('u1', content.lessonId, true);
+    setFail(true);
+    const f = await uc.finish('u1', o.content, finishAll(o.session), true);
+    expect(f.server).toBeNull();
+    expect(out.get(f.sessionId)?.status).toBe('failed');
+    setFail(false);
+    expect(await uc.syncPending('u1')).toBe(1);
+  });
+});

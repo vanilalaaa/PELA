@@ -637,5 +637,101 @@
       "bodyTop": "Bạn đang ở bậc cao nhất"
     },
     "guideA11y": "Thỏ PELA"
+  },
+  "lesson": {
+    "exit": "Thoát bài học",
+    "exitTitle": "Thoát bài học?",
+    "exitMessage": "Tiến độ được giữ. Lần sau bạn học tiếp từ câu đang làm.",
+    "exitCancel": "Học tiếp",
+    "exitConfirm": "Thoát",
+    "check": "Kiểm tra",
+    "intro": {
+      "topic": "Topic {{order}} · {{name}}",
+      "title": "Lesson {{order}} · {{title}}",
+      "subtitle": "Từ vựng · Bài {{order}}/{{count}}",
+      "mix": "Xen kẽ từ mới và ôn lại từ đã học",
+      "formats": "Nhiều dạng bài: thẻ từ, trắc nghiệm, nghe",
+      "start": "Bắt đầu học"
+    },
+    "card": {
+      "new": "TỪ MỚI",
+      "example": "Ví dụ",
+      "next": "Tiếp theo"
+    },
+    "pos": {
+      "noun": "danh từ",
+      "verb": "động từ",
+      "adjective": "tính từ",
+      "adverb": "trạng từ"
+    },
+    "type": {
+      "mcq": "Chọn nghĩa đúng",
+      "listen_choose": "Nghe và chọn",
+      "spelling": "Ghép chữ",
+      "fill_blank": "Điền vào chỗ trống"
+    },
+    "question": {
+      "eyebrow": "Câu {{n}}/{{total}} · {{type}}",
+      "title": {
+        "mcq": "Từ này nghĩa là gì?",
+        "listen_choose": "Bạn nghe thấy từ nào?",
+        "spelling": "Ghép từ tiếng Anh có nghĩa:",
+        "fill_blank": "Chọn từ đúng để điền vào chỗ trống"
+      }
+    },
+    "audio": {
+      "play": "Phát âm thanh",
+      "playSlow": "Phát chậm 0.5x",
+      "playing": "Đang phát, chạm để phát lại",
+      "replay": "Chạm để nghe lại",
+      "speed": "Tốc độ {{speed}}",
+      "unavailable": "Câu này chưa có âm thanh",
+      "error": "Không phát được âm thanh. Bạn vẫn có thể trả lời."
+    },
+    "spelling": {
+      "slotEmpty": "Ô {{n}}, trống",
+      "slotFilled": "Ô {{n}}: {{letter}}",
+      "slotRemoveHint": "Chạm để gỡ chữ này",
+      "tile": "Chữ {{letter}}",
+      "tileUsed": "Chữ {{letter}}, đã dùng",
+      "undo": "Hoàn tác",
+      "clear": "Xoá hết"
+    },
+    "fill": {
+      "hint": "Gợi ý: {{hint}}",
+      "blankEmpty": "Chỗ trống, chưa có từ",
+      "blankFilled": "Chỗ trống: {{word}}",
+      "blankRemoveHint": "Chạm để gỡ từ",
+      "chipUsed": "{{word}}, đã điền"
+    },
+    "feedback": {
+      "correct": "Chính xác. Bạn làm tốt lắm.",
+      "wrong": "Chưa đúng. Câu này sẽ quay lại cuối bài.",
+      "revealed": "Sai 3 lần liên tiếp. Xem đáp án rồi học tiếp, câu này được tính là đã qua.",
+      "answerIs": "Đáp án đúng:",
+      "explanation": "Giải thích:",
+      "continue": "Tiếp tục",
+      "collapse": "Thu gọn",
+      "expand": "Mở rộng"
+    },
+    "result": {
+      "title": "Hoàn thành bài học",
+      "starsA11y": "Đạt {{count}}/{{max}} sao",
+      "starsProvisionalA11y": "Tạm tính {{count}}/{{max}} sao, đang đồng bộ",
+      "added": "+{{count}} sao vào tổng",
+      "provisional": "Tạm tính · đang đồng bộ",
+      "correct": "Đúng lần đầu",
+      "accuracy": "Độ chính xác",
+      "kinds": "Các dạng bài đã luyện",
+      "kind": {
+        "card": "Thẻ từ mới",
+        "mcq": "Trắc nghiệm",
+        "listen_choose": "Nghe và chọn",
+        "spelling": "Ghép chữ",
+        "fill_blank": "Điền từ"
+      },
+      "continue": "Tiếp tục lộ trình"
+    },
+    "offlineBody": "Kết nối mạng để tải bài học này lần đầu. Sau đó bạn học được cả khi không có mạng."
   }
 }

@@ -158,7 +158,7 @@ export function HomeScreen() {
                     label={t('home.continue.cta')}
                     fullWidth
                     renderLeftIcon={(_c, size) => <PelaIcon name="Play" size={size} />}
-                    onPress={() => nav.navigate('LessonSession', { lessonId: vm.continueLesson!.lessonId })}
+                    onPress={() => nav.navigate('LessonSession', { lessonId: vm.continueLesson!.lessonId, from: 'home' })}
                     testID="home-continue-cta"
                   />
                 </View>

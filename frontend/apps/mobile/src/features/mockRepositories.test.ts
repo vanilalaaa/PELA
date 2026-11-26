@@ -118,7 +118,7 @@ describe('Mock repositories', () => {
   });
 
   it('lesson: sao 0–5 (BR-16)', async () => {
-    const r = await run(createMockLessonRepository().submit({ sessionId: 's', lessonId: 'l', answers: [] }));
+    const r = await run(createMockLessonRepository(createMemoryKeyValueStore()).submit({ sessionId: 's', lessonId: 'l', startedAt: 'a', completedAt: 'b', answers: [] }));
     expect(r.starsEarned).toBeGreaterThanOrEqual(0);
     expect(r.starsEarned).toBeLessThanOrEqual(5);
   });

@@ -637,5 +637,101 @@
       "bodyTop": "You are at the highest level"
     },
     "guideA11y": "PELA bunny"
+  },
+  "lesson": {
+    "exit": "Exit lesson",
+    "exitTitle": "Exit the lesson?",
+    "exitMessage": "Your progress is saved. Next time you continue from the current question.",
+    "exitCancel": "Keep learning",
+    "exitConfirm": "Exit",
+    "check": "Check",
+    "intro": {
+      "topic": "Topic {{order}} · {{name}}",
+      "title": "Lesson {{order}} · {{title}}",
+      "subtitle": "Vocabulary · Lesson {{order}}/{{count}}",
+      "mix": "New words mixed with review",
+      "formats": "Many formats: cards, multiple choice, listening",
+      "start": "Start learning"
+    },
+    "card": {
+      "new": "NEW WORD",
+      "example": "Example",
+      "next": "Next"
+    },
+    "pos": {
+      "noun": "noun",
+      "verb": "verb",
+      "adjective": "adjective",
+      "adverb": "adverb"
+    },
+    "type": {
+      "mcq": "Choose the meaning",
+      "listen_choose": "Listen and choose",
+      "spelling": "Spell the word",
+      "fill_blank": "Fill in the blank"
+    },
+    "question": {
+      "eyebrow": "Question {{n}}/{{total}} · {{type}}",
+      "title": {
+        "mcq": "What does this word mean?",
+        "listen_choose": "Which word do you hear?",
+        "spelling": "Spell the English word for:",
+        "fill_blank": "Choose the word that fills the blank"
+      }
+    },
+    "audio": {
+      "play": "Play audio",
+      "playSlow": "Play slowly at 0.5x",
+      "playing": "Playing, tap to replay",
+      "replay": "Tap to listen again",
+      "speed": "Speed {{speed}}",
+      "unavailable": "No audio for this question",
+      "error": "Could not play audio. You can still answer."
+    },
+    "spelling": {
+      "slotEmpty": "Box {{n}}, empty",
+      "slotFilled": "Box {{n}}: {{letter}}",
+      "slotRemoveHint": "Tap to remove this letter",
+      "tile": "Letter {{letter}}",
+      "tileUsed": "Letter {{letter}}, used",
+      "undo": "Undo",
+      "clear": "Clear all"
+    },
+    "fill": {
+      "hint": "Hint: {{hint}}",
+      "blankEmpty": "Blank, no word yet",
+      "blankFilled": "Blank: {{word}}",
+      "blankRemoveHint": "Tap to remove the word",
+      "chipUsed": "{{word}}, placed"
+    },
+    "feedback": {
+      "correct": "Correct. Well done.",
+      "wrong": "Not quite. This question will come back at the end.",
+      "revealed": "Three wrong answers in a row. Review the answer and continue; this question counts as passed.",
+      "answerIs": "Correct answer:",
+      "explanation": "Explanation:",
+      "continue": "Continue",
+      "collapse": "Collapse",
+      "expand": "Expand"
+    },
+    "result": {
+      "title": "Lesson complete",
+      "starsA11y": "Earned {{count}}/{{max}} stars",
+      "starsProvisionalA11y": "Provisional {{count}}/{{max}} stars, syncing",
+      "added": "+{{count}} stars to your total",
+      "provisional": "Provisional · syncing",
+      "correct": "First-try correct",
+      "accuracy": "Accuracy",
+      "kinds": "Formats practised",
+      "kind": {
+        "card": "New word cards",
+        "mcq": "Multiple choice",
+        "listen_choose": "Listen and choose",
+        "spelling": "Spelling",
+        "fill_blank": "Fill in the blank"
+      },
+      "continue": "Continue roadmap"
+    },
+    "offlineBody": "Connect to the internet to download this lesson the first time. After that you can learn offline."
   }
 }

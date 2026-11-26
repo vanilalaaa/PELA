@@ -13,10 +13,13 @@ export function LearningStateView({
   kind,
   onRetry,
   retrying = false,
+  offlineBody,
 }: {
   kind: 'loading' | 'empty' | LoadError;
   onRetry?: () => void;
   retrying?: boolean;
+  /** Chữ riêng cho trạng thái offline (mặc định nói về lộ trình). */
+  offlineBody?: string;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -33,7 +36,7 @@ export function LearningStateView({
     kind === 'empty'
       ? t('learning.state.emptyBody')
       : kind === 'offline'
-        ? t('learning.state.offlineBody')
+        ? (offlineBody ?? t('learning.state.offlineBody'))
         : kind === 'network'
           ? t('learning.state.errorNetwork')
           : t('learning.state.errorUnknown');

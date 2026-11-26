@@ -81,7 +81,7 @@ export function RoadmapScreen() {
               width={width}
               expanded={vm.isExpanded(topic.topicId)}
               onToggle={() => vm.toggle(topic.topicId)}
-              onLesson={(lessonId) => nav.navigate('LessonSession', { lessonId })}
+              onLesson={(lessonId) => nav.navigate('LessonSession', { lessonId, from: 'roadmap' })}
               onFinalTest={() => nav.navigate('FinalTestIntro', { topicId: topic.topicId })}
             />
           ))}

@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { AudioPlayerPort } from '../core/application/audio';
 import type { AuthUseCases } from '../features/auth/application';
 import type { ChallengeUseCases } from '../features/challenge/application/challengeUseCases';
 import type { FinalTestUseCases } from '../features/finalTest/application/finalTestUseCases';
@@ -37,6 +38,8 @@ export interface UseCases {
   settings: SettingsUseCases;
   sync: SyncUseCases;
   level: LevelUseCases;
+  /** Phát audio dùng chung (câu nghe của Lesson, Listening). */
+  audio: AudioPlayerPort;
 }
 
 export const UseCasesContext = createContext<UseCases | null>(null);

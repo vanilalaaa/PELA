@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { useUseCases } from '../../../app/UseCasesContext';
 import { useSession } from '../../../app/session/sessionStore';
@@ -12,15 +12,21 @@ import { orderedTopics, topicView } from '../../roadmap/application/roadmapUseCa
  * Roadmap). Mọi số do server tính; VM chỉ chọn cách hiển thị.
  */
 export function useHomeViewModel() {
-  const { home, roadmap } = useUseCases();
+  const { home, roadmap, lesson } = useUseCases();
   const summary = useSnapshotResource('home', home.snapshots, home.getSummary);
   const road = useSnapshotResource('roadmap', roadmap.snapshots, roadmap.getRoadmap);
   const fullName = useSession((s) => s.me?.fullName ?? null);
+  const userId = useSession((s) => s.me?.userId ?? null);
   // Giờ máy cho lời chào và ngày; cập nhật mỗi lần vào màn.
   const [now, setNow] = useState(() => new Date());
   useFocusEffect(useCallback(() => setNow(new Date()), []));
 
   const data = summary.data;
+  // Tải sẵn bài "Tiếp tục học" (nội dung + audio) khi có mạng, để học được offline.
+  const continueId = data?.continueLesson?.lessonId ?? null;
+  useEffect(() => {
+    if (userId && continueId && summary.online && !summary.stale) void lesson.prefetch(userId, continueId);
+  }, [lesson, userId, continueId, summary.online, summary.stale]);
   const topics = road.data ? orderedTopics(road.data).map(topicView) : null;
   const [refreshing, setRefreshing] = useState(false);
   const refresh = async () => {

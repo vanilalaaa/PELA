@@ -44,8 +44,7 @@ export const ProfileScreen = placeholderScreen({
   ],
 });
 
-// ---- Root: phiên học
-export const LessonSessionScreen = placeholderScreen({ title: 'LessonSession', figma: '18–24 · FLOW-2, FLOW-18' });
+// ---- Root: phiên học (18–24 Lesson đã có màn thật ở features/lesson)
 export const FinalTestIntroScreen = placeholderScreen({
   title: 'FinalTestIntro',
   figma: '25 · FLOW-10',

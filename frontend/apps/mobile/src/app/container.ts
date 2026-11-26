@@ -35,6 +35,12 @@ import { createMockHomeRepository } from '../features/home/infrastructure/MockHo
 import { createWatermelonSnapshotStore } from '../core/infrastructure/storage/watermelonSnapshotStore';
 import { createMockRoadmapRepository } from '../features/roadmap/infrastructure/MockRoadmapRepository';
 import { createLessonUseCases } from '../features/lesson/application/lessonUseCases';
+import {
+  createWatermelonLessonContentCache,
+  createWatermelonLessonOutbox,
+  createWatermelonLessonProgressStore,
+} from '../features/lesson/infrastructure/WatermelonLessonStores';
+import { createExpoAudioPlayer, createExpoAudioPrefetch } from '../core/infrastructure/audio/expoAudioPlayer';
 import { createMockLessonRepository } from '../features/lesson/infrastructure/MockLessonRepository';
 import { createFinalTestUseCases } from '../features/finalTest/application/finalTestUseCases';
 import { createMockFinalTestRepository } from '../features/finalTest/infrastructure/MockFinalTestRepository';
@@ -184,7 +190,18 @@ export const useCases: UseCases = {
     pick('roadmap', createMockRoadmapRepository),
     createWatermelonSnapshotStore(getDatabase, 'roadmap.snapshot', parseRoadmap),
   ),
-  lesson: createLessonUseCases(pick('lesson', createMockLessonRepository)),
+  lesson: createLessonUseCases(
+    pick('lesson', () => createMockLessonRepository(mockStore)),
+    {
+      content: createWatermelonLessonContentCache(getDatabase),
+      progress: createWatermelonLessonProgressStore(getDatabase),
+      outbox: createWatermelonLessonOutbox(getDatabase),
+    },
+    idGenerator,
+    () => new Date(),
+    createExpoAudioPrefetch(),
+  ),
+  audio: createExpoAudioPlayer(),
   finalTest: createFinalTestUseCases(pick('finalTest', createMockFinalTestRepository)),
   challenge: createChallengeUseCases(pick('challenge', createMockChallengeRepository)),
   writing: createWritingUseCases(pick('writing', createMockWritingRepository, createApiWritingRepository)),

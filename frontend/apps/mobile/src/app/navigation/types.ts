@@ -56,13 +56,27 @@ export type WritingComposeParams = {
   draftId?: string;
 };
 
+export type LessonResultParams = {
+  lessonId: string;
+  lessonTitle: string;
+  sessionId: string;
+  from?: 'home' | 'roadmap';
+  correct: number;
+  total: number;
+  provisionalStars: number;
+  /** Đếm số mục theo dạng (thẻ, trắc nghiệm, nghe, ghép chữ, điền từ). */
+  kinds: { card: number; mcq: number; listen_choose: number; spelling: number; fill_blank: number };
+};
+
 export type RootStackParamList = {
   Splash: undefined;
   Auth: NavigatorScreenParams<AuthStackParamList> | undefined;
   Onboarding: NavigatorScreenParams<OnboardingStackParamList> | undefined;
   Main: NavigatorScreenParams<MainTabParamList> | undefined;
   // Phiên học toàn màn (ẩn BottomNav).
-  LessonSession: { lessonId: string };
+  /** `from`: màn mở bài, để nút cuối ở 24 quay về đúng chỗ (FLOW-14). */
+  LessonSession: { lessonId: string; from?: 'home' | 'roadmap' };
+  LessonResult: LessonResultParams;
   FinalTestIntro: { topicId: string };
   FinalTestSession: { topicId: string; attemptId: string };
   ChallengeSession: { type: 'daily' | 'weekly' };
