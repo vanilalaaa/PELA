@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import roadmapFixture from '@pela/fixtures/mock/roadmap.json';
 import { topicView } from '../application/roadmapUseCases';
 import type { Roadmap } from '../application/types';
-import { lessonPathLayout } from './lessonPathLayout';
+import { CARD_WIDTH, lessonPathLayout, popoverLayout } from './lessonPathLayout';
 
 const road = roadmapFixture as Roadmap;
 
@@ -30,5 +30,23 @@ describe('lessonPathLayout (Figma 17 Roadmap, khung 350)', () => {
   it('co độ lệch theo chiều rộng', () => {
     const l = lessonPathLayout(topicView(road.topics[1]!), 175);
     expect(l.nodes[2]!.x).toBe(87.5 - 48);
+  });
+});
+
+describe('popoverLayout', () => {
+  it('node lệch trái: thẻ bên phải, Thỏ dưới thẻ khi bên trái không đủ chỗ', () => {
+    const { card, guide } = popoverLayout({ x: 79, y: 242 }, 350, 120);
+    expect(card).toEqual({ x: 125, y: 182, width: CARD_WIDTH });
+    expect(guide.y).toBe(182 + 120 + 4);
+  });
+  it('node lệch phải: thẻ bên trái, không tràn khung', () => {
+    const { card } = popoverLayout({ x: 271, y: 242 }, 350, 100);
+    expect(card.x + card.width).toBeLessThanOrEqual(271 - 46);
+    expect(card.x).toBeGreaterThanOrEqual(0);
+  });
+  it('node giữa có chỗ: Thỏ đứng phía còn lại', () => {
+    const { card, guide } = popoverLayout({ x: 175, y: 42 }, 350, 100);
+    expect(card).toMatchObject({ x: 221, width: 129 });
+    expect(guide.x).toBe(175 - 46 - 76);
   });
 });

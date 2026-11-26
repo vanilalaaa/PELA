@@ -19,14 +19,39 @@ export function nextLesson(roadmap: Roadmap): LessonSummary | null {
 /** done = đã xong (học lại được) · current = bài nên học bây giờ · open = mở, chưa học · locked = chưa mở. */
 export type LessonNodeState = 'done' | 'current' | 'open' | 'locked';
 
+/** Vòng tiến độ quanh node: rỗng (chưa học), một phần (đang dở), đầy (xong), khoá. */
+export type NodeRing =
+  | { kind: 'empty' }
+  | { kind: 'partial'; passed: number; total: number; fraction: number }
+  | { kind: 'full' }
+  | { kind: 'locked' };
+
 export interface LessonNode {
   lessonId: string;
   order: number;
   title: string;
-  minutes: number;
+  newWords: number;
   state: LessonNodeState;
   /** Bài đang học dở (nhãn "Học tiếp" thay cho "Học"). */
   resume: boolean;
+  ring: NodeRing;
+  /** Sao tốt nhất (hiện dưới node đã xong). */
+  stars: number;
+}
+
+export type LocalProgress = Record<string, { passed: number; total: number }>;
+
+/**
+ * Vòng tiến độ của một bài. Tiến độ trên máy (phiên dở, LessonProgressStore) mới hơn số server nên được ưu tiên
+ * khi có. Phần trăm = câu đã qua ÷ tổng câu, chặn 0–1.
+ */
+export function nodeRing(state: LessonNodeState, server: { passed: number; total: number } | null, local?: { passed: number; total: number }): NodeRing {
+  if (state === 'locked') return { kind: 'locked' };
+  if (state === 'done') return { kind: 'full' };
+  const p = local ?? server;
+  if (!p || p.total <= 0 || p.passed <= 0) return { kind: 'empty' };
+  const passed = Math.min(p.passed, p.total);
+  return { kind: 'partial', passed, total: p.total, fraction: passed / p.total };
 }
 
 export interface FinalTestNode {
@@ -65,18 +90,30 @@ export function unlockProgress(topic: RoadmapTopic): UnlockProgress | null {
 }
 
 /** Hiển thị một Topic trên Roadmap. Chỉ đọc trạng thái server trả; không tự mở khoá bài (BR-23). */
-export function topicView(topic: RoadmapTopic): TopicView {
+export function topicView(topic: RoadmapTopic, local: LocalProgress = {}): TopicView {
   const lessons = byOrder(topic.lessons);
   const topicBlocked = topic.lockReason === 'previous_topic';
   const current =
-    lessons.find((l) => l.status === 'in_progress') ?? lessons.find((l) => l.status === 'not_started') ?? null;
+    lessons.find((l) => l.status === 'in_progress' || (l.status === 'not_started' && local[l.lessonId])) ??
+    lessons.find((l) => l.status === 'not_started') ??
+    null;
   const nodes: LessonNode[] = lessons.map((l) => {
     let state: LessonNodeState;
     if (topicBlocked || l.status === 'locked') state = 'locked';
     else if (l.status === 'completed') state = 'done';
     else if (current && l.lessonId === current.lessonId) state = 'current';
     else state = 'open';
-    return { lessonId: l.lessonId, order: l.orderIndex, title: l.title, minutes: l.estimatedMinutes, state, resume: l.status === 'in_progress' };
+    const localP = local[l.lessonId];
+    return {
+      lessonId: l.lessonId,
+      order: l.orderIndex,
+      title: l.title,
+      newWords: l.newWordCount,
+      state,
+      resume: l.status === 'in_progress' || localP !== undefined,
+      ring: nodeRing(state, l.progress, localP),
+      stars: l.starsEarned,
+    };
   });
   const ft = topic.finalTest;
   const finalState: FinalTestNode['state'] =

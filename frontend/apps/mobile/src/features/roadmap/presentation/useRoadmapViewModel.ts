@@ -1,4 +1,8 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { useSession } from '../../../app/session/sessionStore';
+import type { OpenTarget } from './LessonPath';
+import type { LocalProgress } from '../application/roadmapUseCases';
 import { useUseCases } from '../../../app/UseCasesContext';
 import { useSnapshotResource } from '../../../app/hooks/useSnapshotResource';
 import { percent } from '../../home/application/homeUseCases';
@@ -9,10 +13,25 @@ import { defaultExpandedTopic, orderedTopics, topicView } from '../application/r
  * cần mở khi vào từ Home.
  */
 export function useRoadmapViewModel(focusTopicId: string | undefined) {
-  const { home, roadmap } = useUseCases();
+  const { home, roadmap, lesson } = useUseCases();
+  const userId = useSession((s) => s.me?.userId ?? null);
   const road = useSnapshotResource('roadmap', roadmap.snapshots, roadmap.getRoadmap);
   const summary = useSnapshotResource('home', home.snapshots, home.getSummary);
-  const topics = road.data ? orderedTopics(road.data).map(topicView) : null;
+  // Tiến độ phiên dở trên máy (vòng tiến độ khi offline hoặc server chưa biết).
+  const [local, setLocal] = useState<LocalProgress>({});
+  const lessonIds = road.data ? road.data.topics.flatMap((t) => t.lessons.map((l) => l.lessonId)) : [];
+  const idsKey = lessonIds.join(',');
+  useFocusEffect(
+    useCallback(() => {
+      if (!userId || !idsKey) return;
+      let active = true;
+      void lesson.localProgress(userId, idsKey.split(',')).then((p) => active && setLocal(p));
+      return () => {
+        active = false;
+      };
+    }, [lesson, userId, idsKey]),
+  );
+  const topics = road.data ? orderedTopics(road.data).map((t) => topicView(t, local)) : null;
 
   // Người dùng mở/đóng thì ghi đè; mặc định mở Topic đang học và Topic được chọn từ Home.
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
@@ -23,6 +42,15 @@ export function useRoadmapViewModel(focusTopicId: string | undefined) {
   }
   const defaultId = road.data ? defaultExpandedTopic(road.data) : null;
   const isExpanded = (id: string) => overrides[id] ?? (id === focusTopicId || id === defaultId);
+
+  // Một thẻ nổi mở tại một thời điểm; mặc định mở bài hiện tại của Topic đang học.
+  const [openOverride, setOpenOverride] = useState<{ topicId: string; target: OpenTarget } | null | undefined>(undefined);
+  const defaultOpen = (() => {
+    const t = topics?.find((x) => x.topicId === defaultId);
+    const cur = t?.lessons.find((l) => l.state === 'current');
+    return t && cur ? { topicId: t.topicId, target: { kind: 'lesson' as const, lessonId: cur.lessonId } } : null;
+  })();
+  const open = openOverride === undefined ? defaultOpen : openOverride;
 
   const [refreshing, setRefreshing] = useState(false);
   const refresh = async () => {
@@ -52,5 +80,7 @@ export function useRoadmapViewModel(focusTopicId: string | undefined) {
     topics,
     isExpanded,
     toggle: (id: string) => setOverrides((o) => ({ ...o, [id]: !isExpanded(id) })),
+    openFor: (topicId: string): OpenTarget => (open && open.topicId === topicId ? open.target : null),
+    setOpen: (topicId: string, target: OpenTarget) => setOpenOverride(target ? { topicId, target } : null),
   };
 }

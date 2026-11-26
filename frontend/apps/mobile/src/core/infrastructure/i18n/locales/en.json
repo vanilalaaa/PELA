@@ -599,17 +599,18 @@
       "lockedPrevious": "Pass the Final Test of the previous topic to unlock this topic."
     },
     "lesson": {
-      "meta": "Lesson {{order}} · {{count}} min",
       "learn": "Learn",
       "resume": "Continue",
       "review": "Review",
       "a11y": "Lesson {{order}}: {{title}}, {{state}}",
       "state": {
-        "done": "completed, tap to review",
-        "current": "next lesson",
+        "done": "completed, {{count}}/5 stars",
+        "current": "next lesson, not started",
         "open": "not started",
-        "locked": "locked"
-      }
+        "locked": "locked",
+        "partial": "in progress, {{passed}} of {{total}} questions done"
+      },
+      "start": "Start"
     },
     "final": {
       "title": "Final Test",
@@ -636,7 +637,17 @@
       "body": "Take the Level-Up Test to reach {{next}}",
       "bodyTop": "You are at the highest level"
     },
-    "guideA11y": "PELA bunny"
+    "guideA11y": "PELA bunny",
+    "card": {
+      "meta": "Lesson {{order}} · {{count}} new words",
+      "locked": "Complete the previous lesson to unlock",
+      "done": "Completed · replay to raise your stars",
+      "partial": "In progress · {{passed}}/{{total}} questions",
+      "notStarted": "Not started",
+      "finalBlocked": "Finish the topic's lessons to open the Final Test",
+      "startFinal": "Take the test",
+      "howUnlock": "How to unlock"
+    }
   },
   "lesson": {
     "exit": "Exit lesson",

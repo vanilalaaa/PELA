@@ -3,14 +3,14 @@ import { Pressable, RefreshControl, StyleSheet, Text, View, useWindowDimensions 
 import { useTranslation } from 'react-i18next';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Button, InlineAlert, ProgressBar, RankBadge, Screen, StatPill } from '../../../core/ui/components';
+import { InlineAlert, ProgressBar, RankBadge, Screen, StatPill } from '../../../core/ui/components';
 import { PelaIcon, UIIcon } from '../../../core/ui/icons';
 import { useTheme } from '../../../core/ui/theme';
 import type { MainTabParamList, RootStackParamList } from '../../../app/navigation/types';
 import type { CefrLevel } from '../../../domain/types';
-import type { LessonNode, TopicView } from '../application/roadmapUseCases';
+import type { TopicView } from '../application/roadmapUseCases';
 import { LearningStateView, StaleNotice } from './LearningStates';
-import { LessonPath } from './LessonPath';
+import { LessonPath, type OpenTarget } from './LessonPath';
 import { useRoadmapViewModel } from './useRoadmapViewModel';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -80,7 +80,9 @@ export function RoadmapScreen() {
               topic={topic}
               width={width}
               expanded={vm.isExpanded(topic.topicId)}
+              open={vm.openFor(topic.topicId)}
               onToggle={() => vm.toggle(topic.topicId)}
+              onOpen={(target) => vm.setOpen(topic.topicId, target)}
               onLesson={(lessonId) => nav.navigate('LessonSession', { lessonId, from: 'roadmap' })}
               onFinalTest={() => nav.navigate('FinalTestIntro', { topicId: topic.topicId })}
             />
@@ -108,20 +110,23 @@ function TopicSection({
   topic,
   width,
   expanded,
+  open,
   onToggle,
+  onOpen,
   onLesson,
   onFinalTest,
 }: {
   topic: TopicView;
   width: number;
   expanded: boolean;
+  open: OpenTarget;
   onToggle: () => void;
+  onOpen: (target: OpenTarget) => void;
   onLesson: (lessonId: string) => void;
   onFinalTest: () => void;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const blocked = topic.lockReason === 'previous_topic';
   return (
     <View style={styles.topic} testID={`roadmap-topic-${topic.order}`}>
       <Pressable
@@ -173,88 +178,12 @@ function TopicSection({
         />
       ) : null}
 
-      {expanded ? (
-        <View style={styles.list} testID={`roadmap-list-${topic.order}`}>
-          {blocked ? (
-            <Text style={[theme.typeScale.caption, { color: theme.colors.textTertiary }]}>{t('roadmap.topic.lockedPrevious')}</Text>
-          ) : null}
-          {topic.lessons.map((lesson) => (
-            <LessonRow key={lesson.lessonId} lesson={lesson} onPress={() => onLesson(lesson.lessonId)} />
-          ))}
-          <View style={styles.row} accessible accessibilityLabel={`${t('roadmap.final.title')}, ${t(`roadmap.final.state.${topic.finalTest.state}`)}`}>
-            {topic.finalTest.state === 'passed' ? (
-              <PelaIcon name="ShieldCheck" size={26} />
-            ) : topic.finalTest.state === 'available' ? (
-              <PelaIcon name="Exam" size={26} />
-            ) : (
-              <UIIcon name="Lock" size={26} color={theme.colors.textDisabled} />
-            )}
-            <View style={styles.flex}>
-              <Text
-                style={[
-                  theme.typeScale.bodyStrong,
-                  { color: topic.finalTest.state === 'locked' ? theme.colors.textDisabled : theme.colors.textPrimary },
-                ]}
-              >
-                {t('roadmap.final.title')}
-              </Text>
-              <Text style={[theme.typeScale.caption, { color: theme.colors.textTertiary }]}>
-                {topic.finalTest.state === 'passed'
-                  ? t('roadmap.final.metaPassed', { count: topic.finalTest.questionCount })
-                  : t('roadmap.final.meta', {
-                      count: topic.finalTest.questionCount,
-                      left: topic.finalTest.attemptsLeft,
-                      total: topic.finalTest.attemptsAllowed,
-                    })}
-              </Text>
-            </View>
-            {topic.finalTest.state === 'available' ? (
-              <Button size="sm" label={t('roadmap.lesson.learn')} onPress={onFinalTest} testID={`roadmap-final-cta-${topic.order}`} />
-            ) : null}
-          </View>
-        </View>
+      {expanded && topic.lockReason === 'previous_topic' ? (
+        <Text style={[theme.typeScale.caption, { color: theme.colors.textTertiary }]}>{t('roadmap.topic.lockedPrevious')}</Text>
       ) : null}
-
-      {width > 0 ? <LessonPath topic={topic} width={width} onLesson={onLesson} onFinalTest={onFinalTest} /> : null}
-    </View>
-  );
-}
-
-function LessonRow({ lesson, onPress }: { lesson: LessonNode; onPress: () => void }) {
-  const { t } = useTranslation();
-  const theme = useTheme();
-  const locked = lesson.state === 'locked';
-  const current = lesson.state === 'current';
-  return (
-    <View
-      style={[styles.row, current ? { backgroundColor: theme.colors.bgPrimarySubtle } : null]}
-      testID={`roadmap-row-${lesson.lessonId}`}
-    >
-      {lesson.state === 'done' ? (
-        <PelaIcon name="Success" size={27} />
-      ) : locked ? (
-        <UIIcon name="Lock" size={26} color={theme.colors.textDisabled} />
-      ) : (
-        <PelaIcon name="PlayCircle" size={27} />
-      )}
-      <View style={styles.flex}>
-        <Text style={[theme.typeScale.bodyStrong, { color: locked ? theme.colors.textDisabled : theme.colors.textPrimary }]} numberOfLines={1}>
-          {lesson.title}
-        </Text>
-        <Text style={[theme.typeScale.caption, { color: theme.colors.textTertiary }]}>
-          {t('roadmap.lesson.meta', { order: lesson.order, count: lesson.minutes })}
-        </Text>
-      </View>
-      {locked ? null : (
-        <Button
-          size="sm"
-          variant={current ? 'primary' : lesson.state === 'done' ? 'ghost' : 'soft'}
-          label={t(lesson.state === 'done' ? 'roadmap.lesson.review' : lesson.resume ? 'roadmap.lesson.resume' : 'roadmap.lesson.learn')}
-          accessibilityLabel={t('roadmap.lesson.a11y', { order: lesson.order, title: lesson.title, state: t(`roadmap.lesson.state.${lesson.state}`) })}
-          onPress={onPress}
-          testID={`roadmap-row-cta-${lesson.lessonId}`}
-        />
-      )}
+      {expanded && width > 0 ? (
+        <LessonPath topic={topic} width={width} open={open} onOpen={onOpen} onLesson={onLesson} onFinalTest={onFinalTest} />
+      ) : null}
     </View>
   );
 }
@@ -270,8 +199,6 @@ const styles = StyleSheet.create({
   topic: { gap: 12 },
   topicHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 20, minHeight: 44 },
   count: { minHeight: 26, paddingHorizontal: 10, borderRadius: 13, justifyContent: 'center' },
-  list: { gap: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16 },
   unlock: { width: 88, gap: 4 },
   goal: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 24 },
 });

@@ -40,6 +40,8 @@ export interface LessonUseCases {
   /** Gửi lại mọi bài chờ; trả số bài đã đồng bộ. */
   syncPending(userId: string): Promise<number>;
   result(userId: string, sessionId: string): Promise<LessonResult | null>;
+  /** Tiến độ phiên dở trên máy theo bài (vòng tiến độ ở Roadmap khi offline). Bài không có phiên dở thì bỏ. */
+  localProgress(userId: string, lessonIds: readonly string[]): Promise<Record<string, { passed: number; total: number }>>;
 }
 
 const errorKind = (e: unknown): OpenError => ((e as { status?: number } | null)?.status === 0 ? 'network' : 'unknown');
@@ -136,5 +138,17 @@ export function createLessonUseCases(
       return synced;
     },
     result: (userId, sessionId) => stores.outbox.result(userId, sessionId).catch(() => null),
+    async localProgress(userId, lessonIds) {
+      const out: Record<string, { passed: number; total: number }> = {};
+      for (const id of lessonIds) {
+        const content = await cached(userId, id);
+        if (!content) continue;
+        const state = parseLessonSession(await stores.progress.load(userId, id).catch(() => null), content);
+        if (!state) continue;
+        const total = content.items.filter((i) => i.kind === 'question').length;
+        out[id] = { passed: state.passed.length, total };
+      }
+      return out;
+    },
   };
 }

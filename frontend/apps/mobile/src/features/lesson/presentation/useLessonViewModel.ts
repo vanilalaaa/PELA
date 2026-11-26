@@ -55,6 +55,9 @@ export function useLessonViewModel(lessonId: string, onFinished: (content: Lesso
     if (!userId) return;
     setError(null);
     setPhase('loading');
+    // Nạp lại bài thì bỏ sheet và trạng thái chờ của lần trước (tránh hiện đáp án câu cũ trên câu mới).
+    setFeedback(null);
+    pendingRef.current = null;
     try {
       const opened = await lesson.open(userId, lessonId, online);
       setContent(opened.content);

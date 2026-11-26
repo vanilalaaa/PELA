@@ -66,3 +66,31 @@ export function lessonPathLayout(topic: TopicView, width: number): LessonPathLay
 
   return { height: final.y + FINAL_TAIL, nodes, final, fullPath: pathThrough(all), donePath, guide };
 }
+
+/** Kích thước thẻ nổi cạnh node. */
+export const CARD_WIDTH = 196;
+const CARD_GAP = 46; // từ tâm node tới mép thẻ (node 84 / 2 + 4)
+const GUIDE_W = 76;
+const GUIDE_H = 108.68;
+
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+}
+
+/**
+ * Thẻ nổi đặt phía có nhiều chỗ hơn (node lệch trái → thẻ bên phải), canh giữa theo node. Thỏ dẫn đường đứng phía
+ * còn lại nếu đủ chỗ, không thì đứng dưới thẻ.
+ */
+export function popoverLayout(node: PathPoint, width: number, cardHeight: number): { card: Rect; guide: PathPoint } {
+  const right = node.x <= width / 2;
+  const room = right ? width - (node.x + CARD_GAP) : node.x - CARD_GAP;
+  const cardW = Math.max(Math.min(CARD_WIDTH, room), 120);
+  const cardX = right ? node.x + CARD_GAP : node.x - CARD_GAP - cardW;
+  const card = { x: Math.max(0, Math.min(cardX, width - cardW)), y: node.y - cardHeight / 2, width: cardW };
+  const outward = right ? node.x - CARD_GAP - GUIDE_W : node.x + CARD_GAP;
+  const fits = outward >= 0 && outward + GUIDE_W <= width;
+  const guide = fits ? { x: outward, y: node.y - GUIDE_H / 2 } : { x: card.x + (cardW - GUIDE_W) / 2, y: card.y + cardHeight + 4 };
+  return { card, guide };
+}

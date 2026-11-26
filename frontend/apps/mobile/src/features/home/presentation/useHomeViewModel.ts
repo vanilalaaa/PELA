@@ -27,7 +27,7 @@ export function useHomeViewModel() {
   useEffect(() => {
     if (userId && continueId && summary.online && !summary.stale) void lesson.prefetch(userId, continueId);
   }, [lesson, userId, continueId, summary.online, summary.stale]);
-  const topics = road.data ? orderedTopics(road.data).map(topicView) : null;
+  const topics = road.data ? orderedTopics(road.data).map((t) => topicView(t)) : null;
   const [refreshing, setRefreshing] = useState(false);
   const refresh = async () => {
     setRefreshing(true);

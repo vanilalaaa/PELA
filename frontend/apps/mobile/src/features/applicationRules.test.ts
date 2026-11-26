@@ -18,7 +18,7 @@ describe('writing.buildSubmitInput', () => {
 
 describe('roadmap.nextLesson', () => {
   const lesson = (id: string, order: number, status: 'not_started' | 'in_progress' | 'completed') => ({
-    lessonId: id, topicId: 't', orderIndex: order, title: id, newWordCount: 8, estimatedMinutes: 5, status, starsEarned: 0,
+    lessonId: id, topicId: 't', orderIndex: order, title: id, newWordCount: 8, progress: null, status, starsEarned: 0,
   });
   const ft = { status: 'locked' as const, questionCount: 20, attemptsUsed: 0, attemptsAllowed: 3, starsEarnedSinceLock: 0, starsRequiredToUnlock: 30 };
   it('ưu tiên bài đang dở, bỏ qua chủ đề bị khoá', () => {

@@ -122,4 +122,13 @@ describe('lessonUseCases', () => {
     setFail(false);
     expect(await uc.syncPending('u1')).toBe(1);
   });
+
+  it('localProgress: chỉ bài có phiên dở, câu đã qua / tổng câu', async () => {
+    const { uc } = setup();
+    const o = await uc.open('u1', content.lessonId, true);
+    let s = completeCard(completeCard(o.session));
+    s = answerCurrent(s, content, (currentItem(s, content) as { correctAnswer: string }).correctAnswer, 'T').state;
+    await uc.saveProgress('u1', s);
+    expect(await uc.localProgress('u1', [content.lessonId, 'other'])).toEqual({ [content.lessonId]: { passed: 1, total: 6 } });
+  });
 });

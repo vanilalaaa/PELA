@@ -23,9 +23,9 @@
           "orderIndex": 1,
           "title": "Morning routine",
           "newWordCount": 8,
-          "estimatedMinutes": 5,
           "status": "completed",
-          "starsEarned": 5
+          "starsEarned": 5,
+          "progress": null
         },
         {
           "lessonId": "e1000000-0000-4000-8000-000000000012",
@@ -33,9 +33,9 @@
           "orderIndex": 2,
           "title": "At work",
           "newWordCount": 8,
-          "estimatedMinutes": 6,
           "status": "completed",
-          "starsEarned": 4
+          "starsEarned": 4,
+          "progress": null
         },
         {
           "lessonId": "e1000000-0000-4000-8000-000000000013",
@@ -43,9 +43,9 @@
           "orderIndex": 3,
           "title": "Evening",
           "newWordCount": 8,
-          "estimatedMinutes": 5,
           "status": "completed",
-          "starsEarned": 5
+          "starsEarned": 5,
+          "progress": null
         },
         {
           "lessonId": "e1000000-0000-4000-8000-000000000014",
@@ -53,9 +53,9 @@
           "orderIndex": 4,
           "title": "Weekend",
           "newWordCount": 8,
-          "estimatedMinutes": 6,
           "status": "completed",
-          "starsEarned": 3
+          "starsEarned": 3,
+          "progress": null
         },
         {
           "lessonId": "e1000000-0000-4000-8000-000000000015",
@@ -63,9 +63,9 @@
           "orderIndex": 5,
           "title": "Habits",
           "newWordCount": 8,
-          "estimatedMinutes": 5,
           "status": "completed",
-          "starsEarned": 4
+          "starsEarned": 4,
+          "progress": null
         }
       ]
     },
@@ -91,9 +91,9 @@
           "orderIndex": 1,
           "title": "Family members",
           "newWordCount": 8,
-          "estimatedMinutes": 5,
           "status": "completed",
-          "starsEarned": 5
+          "starsEarned": 5,
+          "progress": null
         },
         {
           "lessonId": "e1000000-0000-4000-8000-000000000022",
@@ -101,9 +101,9 @@
           "orderIndex": 2,
           "title": "My home",
           "newWordCount": 8,
-          "estimatedMinutes": 6,
           "status": "completed",
-          "starsEarned": 4
+          "starsEarned": 4,
+          "progress": null
         },
         {
           "lessonId": "e1000000-0000-4000-8000-000000000023",
@@ -111,9 +111,12 @@
           "orderIndex": 3,
           "title": "Relatives",
           "newWordCount": 8,
-          "estimatedMinutes": 7,
-          "status": "not_started",
-          "starsEarned": 0
+          "status": "in_progress",
+          "starsEarned": 0,
+          "progress": {
+            "passed": 2,
+            "total": 6
+          }
         },
         {
           "lessonId": "e1000000-0000-4000-8000-000000000024",
@@ -121,9 +124,9 @@
           "orderIndex": 4,
           "title": "Jobs",
           "newWordCount": 8,
-          "estimatedMinutes": 5,
           "status": "locked",
-          "starsEarned": 0
+          "starsEarned": 0,
+          "progress": null
         },
         {
           "lessonId": "e1000000-0000-4000-8000-000000000025",
@@ -131,9 +134,9 @@
           "orderIndex": 5,
           "title": "Talk about family",
           "newWordCount": 8,
-          "estimatedMinutes": 6,
           "status": "locked",
-          "starsEarned": 0
+          "starsEarned": 0,
+          "progress": null
         }
       ]
     },
@@ -159,9 +162,9 @@
           "orderIndex": 1,
           "title": "Classroom",
           "newWordCount": 8,
-          "estimatedMinutes": 5,
           "status": "locked",
-          "starsEarned": 0
+          "starsEarned": 0,
+          "progress": null
         },
         {
           "lessonId": "e1000000-0000-4000-8000-000000000032",
@@ -169,9 +172,9 @@
           "orderIndex": 2,
           "title": "Subjects",
           "newWordCount": 8,
-          "estimatedMinutes": 6,
           "status": "locked",
-          "starsEarned": 0
+          "starsEarned": 0,
+          "progress": null
         },
         {
           "lessonId": "e1000000-0000-4000-8000-000000000033",
@@ -179,9 +182,9 @@
           "orderIndex": 3,
           "title": "Timetable",
           "newWordCount": 8,
-          "estimatedMinutes": 5,
           "status": "locked",
-          "starsEarned": 0
+          "starsEarned": 0,
+          "progress": null
         },
         {
           "lessonId": "e1000000-0000-4000-8000-000000000034",
@@ -189,9 +192,9 @@
           "orderIndex": 4,
           "title": "Exams",
           "newWordCount": 8,
-          "estimatedMinutes": 6,
           "status": "locked",
-          "starsEarned": 0
+          "starsEarned": 0,
+          "progress": null
         },
         {
           "lessonId": "e1000000-0000-4000-8000-000000000035",
@@ -199,9 +202,9 @@
           "orderIndex": 5,
           "title": "Friends at school",
           "newWordCount": 8,
-          "estimatedMinutes": 5,
           "status": "locked",
-          "starsEarned": 0
+          "starsEarned": 0,
+          "progress": null
         }
       ]
     }

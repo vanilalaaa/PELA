@@ -599,17 +599,18 @@
       "lockedPrevious": "Hoàn thành Final Test của Topic trước để mở Topic này."
     },
     "lesson": {
-      "meta": "Bài {{order}} · {{count}} phút",
       "learn": "Học",
       "resume": "Học tiếp",
       "review": "Ôn lại",
       "a11y": "Bài {{order}}: {{title}}, {{state}}",
       "state": {
-        "done": "đã học, chạm để ôn lại",
-        "current": "bài tiếp theo",
+        "done": "đã xong, {{count}}/5 sao",
+        "current": "bài tiếp theo, chưa học",
         "open": "chưa học",
-        "locked": "chưa mở"
-      }
+        "locked": "chưa mở",
+        "partial": "đang học, đã làm {{passed}} trên {{total}} câu"
+      },
+      "start": "Bắt đầu"
     },
     "final": {
       "title": "Final Test",
@@ -636,7 +637,17 @@
       "body": "Thi Level-Up để lên bậc {{next}}",
       "bodyTop": "Bạn đang ở bậc cao nhất"
     },
-    "guideA11y": "Thỏ PELA"
+    "guideA11y": "Thỏ PELA",
+    "card": {
+      "meta": "Bài {{order}} · {{count}} từ mới",
+      "locked": "Hoàn thành bài trước để mở khoá",
+      "done": "Đã xong · học lại để nâng sao",
+      "partial": "Đang học · {{passed}}/{{total}} câu",
+      "notStarted": "Chưa học",
+      "finalBlocked": "Học xong các bài của chủ đề để mở Final Test",
+      "startFinal": "Làm bài kiểm tra",
+      "howUnlock": "Xem cách mở khoá"
+    }
   },
   "lesson": {
     "exit": "Thoát bài học",

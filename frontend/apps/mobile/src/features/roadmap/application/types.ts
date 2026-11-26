@@ -16,10 +16,10 @@ export interface LessonSummary {
   orderIndex: number;
   title: string;
   newWordCount: number;
-  /** Thời lượng ước tính (phút), server tính từ số mục của bài (API-8). */
-  estimatedMinutes: number;
+  /** Bài đang học dở: số câu đã qua / tổng số câu (cùng công thức thanh tiến độ trong bài, UC-06 A1). */
+  progress: { passed: number; total: number } | null;
   status: LessonStatus;
-  /** 0–5, do server tính (BR-36). */
+  /** Sao tốt nhất của bài, 0–5, do server tính (BR-36). */
   starsEarned: number;
 }
 
