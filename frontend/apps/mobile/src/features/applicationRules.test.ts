@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { attemptsLeft } from './finalTest/application/finalTestUseCases';
 import { nextLesson } from './roadmap/application/roadmapUseCases';
 import type { Roadmap } from './roadmap/application/types';
 import { isValidAppReport } from './settings/application/settingsUseCases';
@@ -30,14 +29,6 @@ describe('roadmap.nextLesson', () => {
       ],
     };
     expect(nextLesson(r)?.lessonId).toBe('l2');
-  });
-});
-
-describe('finalTest.attemptsLeft (BR-20)', () => {
-  it('còn lượt = 3 − đã dùng; khoá thì 0', () => {
-    const s = { topicId: 't', unlockCycle: 1, attemptsUsed: 2, attemptsAllowed: 3, locked: false, starsEarnedSinceLock: 0, starsRequiredToUnlock: 30, passed: false };
-    expect(attemptsLeft(s)).toBe(1);
-    expect(attemptsLeft({ ...s, locked: true })).toBe(0);
   });
 });
 

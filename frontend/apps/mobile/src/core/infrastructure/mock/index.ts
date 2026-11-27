@@ -11,3 +11,5 @@ export { INITIAL_ONBOARDING, readMockOnboarding, writeMockOnboarding } from './m
 export type { MockOnboardingState } from './mockOnboardingState';
 export { LEARNING_VARIANTS, useDevLearningVariant } from './devLearningVariant';
 export type { LearningVariant } from './devLearningVariant';
+export { FINAL_TEST_OUTCOME_MODES, useDevFinalTestOutcome } from './devFinalTestOutcome';
+export type { FinalTestOutcomeMode } from './devFinalTestOutcome';

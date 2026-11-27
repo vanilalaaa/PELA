@@ -234,7 +234,8 @@ function QuestionBody({
         <>
           <PromptCard text={item.prompt} />
           <LetterTiles
-            item={item}
+            slots={item.correctAnswer.length}
+            options={item.options}
             picked={vm.selection?.kind === 'letters' ? vm.selection.picked : []}
             onChange={(picked) => vm.select({ kind: 'letters', picked })}
             locked={locked}
@@ -244,7 +245,9 @@ function QuestionBody({
     case 'fill_blank':
       return (
         <BlankSentence
-          item={item}
+          prompt={item.prompt}
+          options={item.options}
+          hint={item.hint}
           value={selected}
           state={!vm.feedback ? 'idle' : vm.feedback.outcome.kind === 'correct' ? 'correct' : 'wrong'}
           onChange={(v) => vm.select(v === null ? null : { kind: 'option', value: v })}

@@ -6,7 +6,8 @@
     "close": "Đóng",
     "loading": "Đang tải...",
     "retry": "Thử lại",
-    "error": "Đã có lỗi xảy ra"
+    "error": "Đã có lỗi xảy ra",
+    "back": "Quay lại"
   },
   "uiKit": {
     "title": "UI Kit (dev)",
@@ -86,9 +87,17 @@
       "dailyResume": "Daily làm dở",
       "dailyDone": "Daily đã xong",
       "weekly": "Chủ nhật (Weekly)",
-      "finalTestLocked": "Final Test khoá"
+      "finalTestLocked": "Final Test khoá",
+      "finalTestReady": "Final Test sẵn sàng"
     },
-    "clearLearningSnapshots": "Xoá ảnh chụp Home/Roadmap"
+    "clearLearningSnapshots": "Xoá ảnh chụp Home/Roadmap",
+    "finalTestOutcome": {
+      "graded": "Chấm thật",
+      "pass": "Ép đạt",
+      "fail": "Ép trượt"
+    },
+    "finalTestHint": "Final Test (mock): kết quả khi nộp",
+    "resetFinalTest": "Đặt lại Final Test"
   },
   "dbCheck": {
     "title": "Kiểm tra DB (dev)",
@@ -645,7 +654,7 @@
       "partial": "Đang học · {{passed}}/{{total}} câu",
       "notStarted": "Chưa học",
       "finalBlocked": "Học xong các bài của chủ đề để mở Final Test",
-      "startFinal": "Làm bài kiểm tra",
+      "startFinal": "Làm bài",
       "howUnlock": "Xem cách mở khoá"
     }
   },
@@ -744,5 +753,79 @@
       "continue": "Tiếp tục lộ trình"
     },
     "offlineBody": "Kết nối mạng để tải bài học này lần đầu. Sau đó bạn học được cả khi không có mạng."
+  },
+  "finalTest": {
+    "attemptsLeft": "Còn {{left}}/{{total}} lượt thi",
+    "offlineBody": "Kết nối mạng để làm Final Test.",
+    "intro": {
+      "bubble": "Qua bài này là bạn hoàn thành chủ đề {{topic}}.",
+      "title": "Final Test · {{topic}}",
+      "subtitle": "Kiểm tra toàn bộ từ vựng của chủ đề {{topic}}.",
+      "questions": "{{count}} câu: trắc nghiệm, nghe, ghép chữ, điền từ",
+      "passMark": "Đạt từ {{percent}}% để hoàn thành chủ đề",
+      "start": "Bắt đầu kiểm tra",
+      "resume": "Làm tiếp bài kiểm tra",
+      "offline": "Cần kết nối mạng để làm và nộp bài kiểm tra.",
+      "passed": "Bạn đã qua Final Test của chủ đề này.",
+      "backToRoadmap": "Về lộ trình"
+    },
+    "error": {
+      "network": "Không kết nối được. Kiểm tra mạng rồi thử lại.",
+      "unknown": "Hệ thống đang bận. Thử lại sau ít phút."
+    },
+    "session": {
+      "eyebrow": "Câu {{n}}/{{total}} · {{type}}",
+      "next": "Tiếp theo",
+      "submit": "Nộp bài",
+      "submitTitle": "Nộp bài?",
+      "submitMessage": "Sau khi nộp không sửa được đáp án.",
+      "exitTitle": "Thoát?",
+      "exitMessage": "Bài làm được giữ, lần sau sẽ tiếp tục đúng bộ câu này.",
+      "exit": "Thoát",
+      "keepGoing": "Ở lại"
+    },
+    "submitError": {
+      "offline": "Cần kết nối mạng để nộp bài. Bài làm vẫn được giữ.",
+      "network": "Chưa nộp được do lỗi mạng. Bài làm vẫn được giữ.",
+      "unknown": "Chưa nộp được. Bài làm vẫn được giữ."
+    },
+    "result": {
+      "correct": "Câu đúng",
+      "accuracy": "Độ chính xác",
+      "continue": "Tiếp tục lộ trình",
+      "passedBanner": "Đã hoàn thành chủ đề",
+      "topicLabel": "Topic {{order}} · {{name}}",
+      "passedTitle": "Bạn đã hoàn thành chủ đề {{topic}}",
+      "wordsAdded": "{{count}} từ của chủ đề đã được thêm vào danh sách ôn tập hằng ngày.",
+      "unlocked": "Đã mở khoá",
+      "need": "Cần {{percent}}%",
+      "scoreA11y": "Bạn đạt {{score}}%, cần {{pass}}% để đạt",
+      "scoreLine": "Bạn đạt {{score}}% · {{correct}}/{{total}} câu",
+      "missing": "Thiếu {{count}} câu",
+      "yourScore": "Điểm của bạn",
+      "reviewList": "Nên ôn lại",
+      "lesson": "Bài {{order}} · {{title}}",
+      "lessonA11y": "Bài {{order}}: {{title}}, sai {{count}} từ. Chạm để ôn",
+      "reviewLesson": "Ôn bài {{title}}",
+      "retryNow": "Thi lại ngay (còn {{count}} lượt)",
+      "retryBubble": "Ôn các bài bên dưới rồi thi lại.",
+      "retryTitle": "Chưa đạt lần này"
+    },
+    "locked": {
+      "bubble": "Cần ôn thêm để mở khoá lại.",
+      "title": "Final Test đã khoá",
+      "subtitle": "Bạn đã dùng hết {{count}} lượt thi của chủ đề {{topic}}.",
+      "status": "Đã khoá — hết {{count}} lượt",
+      "starsLabel": "Sao để mở khoá",
+      "starsA11y": "Đã có {{earned}} trên {{required}} sao để mở khoá",
+      "missing": "Kiếm thêm {{count}} sao để mở thêm 1 lượt thi. Học lại bài của chủ đề này được tính đủ sao.",
+      "otherWays": "Cách khác để kiếm sao",
+      "listening": "Luyện nghe",
+      "writing": "Luyện viết",
+      "challenge": {
+        "daily": "Thử thách hôm nay",
+        "weekly": "Thử thách tuần"
+      }
+    }
   }
 }

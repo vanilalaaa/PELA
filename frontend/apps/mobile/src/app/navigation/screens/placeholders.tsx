@@ -44,13 +44,7 @@ export const ProfileScreen = placeholderScreen({
   ],
 });
 
-// ---- Root: phiên học (18–24 Lesson đã có màn thật ở features/lesson)
-export const FinalTestIntroScreen = placeholderScreen({
-  title: 'FinalTestIntro',
-  figma: '25 · FLOW-10',
-  actions: [{ label: 'startTest', variant: 'primary', run: (n) => n.navigate('FinalTestSession', { topicId: DEMO, attemptId: DEMO }) }],
-});
-export const FinalTestSessionScreen = placeholderScreen({ title: 'FinalTestSession', figma: 'GAP-4, 26/26b/26c · FLOW-1' });
+// ---- Root: phiên học (18–24 Lesson, 25–26c Final Test đã có màn thật ở features/lesson, features/finalTest)
 export const ChallengeSessionScreen = placeholderScreen({ title: 'ChallengeSession', figma: '36, 36b · FLOW-2, FLOW-14' });
 export const ListeningTopicsScreen = placeholderScreen({
   title: 'ListeningTopics',

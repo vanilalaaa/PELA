@@ -58,11 +58,11 @@ File Figma: [Personalized English Learning](https://www.figma.com/design/1lvmT8y
 
 | Màn | App | UC | Frame chính | Biến thể | Đường dẫn code | Trạng thái |
 |---|---|---|---|---|---|---|
-| 25 Final Test Intro | mobile | UC-07 | [628:16300](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=628-16300) | – |  | chưa làm |
+| 25 Final Test Intro | mobile | UC-07 | [628:16300](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=628-16300) | – | [FinalTestIntroScreen.tsx](../../frontend/apps/mobile/src/features/finalTest/presentation/FinalTestIntroScreen.tsx) | cần duyệt |
 | Final Test · câu hỏi (dùng lại 20–23, GAP-4) | mobile | UC-07 | – (chưa có frame) | – |  | chưa làm |
-| 26 Final Test Passed | mobile | UC-07 | [628:16433](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=628-16433) | – |  | chưa làm |
-| 26b Final Test Retry | mobile | UC-07 | [628:16541](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=628-16541) | – |  | chưa làm |
-| 26c Final Test Locked | mobile | UC-07 | [628:16680](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=628-16680) | – |  | chưa làm |
+| 26 Final Test Passed | mobile | UC-07 | [628:16433](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=628-16433) | – | [FinalTestResultScreen.tsx](../../frontend/apps/mobile/src/features/finalTest/presentation/FinalTestResultScreen.tsx) | cần duyệt |
+| 26b Final Test Retry | mobile | UC-07 | [628:16541](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=628-16541) | – | [FinalTestResultScreen.tsx](../../frontend/apps/mobile/src/features/finalTest/presentation/FinalTestResultScreen.tsx) | cần duyệt |
+| 26c Final Test Locked | mobile | UC-07 | [628:16680](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=628-16680) | – | [FinalTestResultScreen.tsx](../../frontend/apps/mobile/src/features/finalTest/presentation/FinalTestResultScreen.tsx) | cần duyệt |
 
 ### Luyện tập · Thử thách · Luyện nghe · section [629:16621](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=629-16621)
 

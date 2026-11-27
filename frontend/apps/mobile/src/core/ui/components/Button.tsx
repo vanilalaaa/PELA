@@ -91,7 +91,7 @@ export function Button({
         ) : (
           <>
             {renderLeftIcon ? <View>{renderLeftIcon(fg, s.icon)}</View> : null}
-            <Text numberOfLines={1} style={[theme.typeScale[s.type], { color: fg }]}>
+            <Text numberOfLines={1} textBreakStrategy="simple" style={[theme.typeScale[s.type], { color: fg }]}>
               {label}
             </Text>
             {renderRightIcon ? <View>{renderRightIcon(fg, s.icon)}</View> : null}

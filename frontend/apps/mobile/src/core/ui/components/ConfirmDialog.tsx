@@ -21,6 +21,8 @@ export interface ConfirmDialogProps {
 
 const ICON_BOX = 60;
 /** Cỡ chữ hệ thống từ mức này thì xếp hai nút dọc để nhãn không bị cắt. */
+/** Dưới độ rộng này (dp) hai nút LG cạnh nhau không đủ chỗ cho nhãn 2 từ. */
+const NARROW_WIDTH = 340;
 const STACK_FONT_SCALE = 1.2;
 const DIALOG_MAX_W = 342;
 
@@ -43,8 +45,9 @@ export function ConfirmDialog({
   testID,
 }: ConfirmDialogProps) {
   const theme = useTheme();
-  const { fontScale } = useWindowDimensions();
-  const stacked = fontScale >= STACK_FONT_SCALE;
+  const { fontScale, width } = useWindowDimensions();
+  // Chữ lớn, hoặc màn hẹp (phóng to cỡ hiển thị): hai nút cạnh nhau sẽ cắt chữ → xếp dọc.
+  const stacked = fontScale >= STACK_FONT_SCALE || width < NARROW_WIDTH;
   const titleRef = useRef<React.ComponentRef<typeof Text>>(null);
 
   useEffect(() => {

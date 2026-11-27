@@ -6,7 +6,8 @@
     "close": "Close",
     "loading": "Loading...",
     "retry": "Retry",
-    "error": "Something went wrong"
+    "error": "Something went wrong",
+    "back": "Back"
   },
   "uiKit": {
     "title": "UI Kit (dev)",
@@ -86,9 +87,17 @@
       "dailyResume": "Daily in progress",
       "dailyDone": "Daily done",
       "weekly": "Sunday (Weekly)",
-      "finalTestLocked": "Final Test locked"
+      "finalTestLocked": "Final Test locked",
+      "finalTestReady": "Final Test ready"
     },
-    "clearLearningSnapshots": "Clear Home/Roadmap snapshots"
+    "clearLearningSnapshots": "Clear Home/Roadmap snapshots",
+    "finalTestOutcome": {
+      "graded": "Graded",
+      "pass": "Force pass",
+      "fail": "Force fail"
+    },
+    "finalTestHint": "Final Test (mock): result on submit",
+    "resetFinalTest": "Reset Final Test"
   },
   "dbCheck": {
     "title": "DB check (dev)",
@@ -645,7 +654,7 @@
       "partial": "In progress · {{passed}}/{{total}} questions",
       "notStarted": "Not started",
       "finalBlocked": "Finish the topic's lessons to open the Final Test",
-      "startFinal": "Take the test",
+      "startFinal": "Start",
       "howUnlock": "How to unlock"
     }
   },
@@ -744,5 +753,79 @@
       "continue": "Continue roadmap"
     },
     "offlineBody": "Connect to the internet to download this lesson the first time. After that you can learn offline."
+  },
+  "finalTest": {
+    "attemptsLeft": "{{left}}/{{total}} attempts left",
+    "offlineBody": "Connect to the internet to take the Final Test.",
+    "intro": {
+      "bubble": "Pass this test to complete the {{topic}} topic.",
+      "title": "Final Test · {{topic}}",
+      "subtitle": "Covers all the vocabulary of the {{topic}} topic.",
+      "questions": "{{count}} questions: multiple choice, listening, spelling, fill in the blank",
+      "passMark": "Score {{percent}}% or more to complete the topic",
+      "start": "Start the test",
+      "resume": "Continue the test",
+      "offline": "You need an internet connection to take and submit the test.",
+      "passed": "You have passed this topic's Final Test.",
+      "backToRoadmap": "Back to roadmap"
+    },
+    "error": {
+      "network": "Could not connect. Check your connection and try again.",
+      "unknown": "The service is busy. Try again in a few minutes."
+    },
+    "session": {
+      "eyebrow": "Question {{n}}/{{total}} · {{type}}",
+      "next": "Next",
+      "submit": "Submit",
+      "submitTitle": "Submit the test?",
+      "submitMessage": "You cannot change your answers after submitting.",
+      "exitTitle": "Exit?",
+      "exitMessage": "Your answers are kept. Next time you continue with the same questions.",
+      "exit": "Exit",
+      "keepGoing": "Stay"
+    },
+    "submitError": {
+      "offline": "You need an internet connection to submit. Your answers are kept.",
+      "network": "Could not submit because of a network error. Your answers are kept.",
+      "unknown": "Could not submit. Your answers are kept."
+    },
+    "result": {
+      "correct": "Correct",
+      "accuracy": "Accuracy",
+      "continue": "Continue roadmap",
+      "passedBanner": "Topic completed",
+      "topicLabel": "Topic {{order}} · {{name}}",
+      "passedTitle": "You completed the {{topic}} topic",
+      "wordsAdded": "{{count}} words from this topic were added to your daily review.",
+      "unlocked": "Unlocked",
+      "need": "Need {{percent}}%",
+      "scoreA11y": "You scored {{score}}%, {{pass}}% needed to pass",
+      "scoreLine": "You scored {{score}}% · {{correct}}/{{total}} questions",
+      "missing": "{{count}} more needed",
+      "yourScore": "Your score",
+      "reviewList": "Review these",
+      "lesson": "Lesson {{order}} · {{title}}",
+      "lessonA11y": "Lesson {{order}}: {{title}}, {{count}} words missed. Tap to review",
+      "reviewLesson": "Review {{title}}",
+      "retryNow": "Retry now ({{count}} left)",
+      "retryBubble": "Review the lessons below, then try again.",
+      "retryTitle": "Not passed this time"
+    },
+    "locked": {
+      "bubble": "Review more to unlock it again.",
+      "title": "Final Test locked",
+      "subtitle": "You have used all {{count}} attempts for the {{topic}} topic.",
+      "status": "Locked — {{count}} attempts used",
+      "starsLabel": "Stars to unlock",
+      "starsA11y": "{{earned}} of {{required}} stars to unlock",
+      "missing": "Earn {{count}} more stars to unlock one more attempt. Replaying this topic's lessons counts in full.",
+      "otherWays": "Other ways to earn stars",
+      "listening": "Listening practice",
+      "writing": "Writing practice",
+      "challenge": {
+        "daily": "Today's challenge",
+        "weekly": "Weekly challenge"
+      }
+    }
   }
 }

@@ -43,7 +43,8 @@ import {
 import { createExpoAudioPlayer, createExpoAudioPrefetch } from '../core/infrastructure/audio/expoAudioPlayer';
 import { createMockLessonRepository } from '../features/lesson/infrastructure/MockLessonRepository';
 import { createFinalTestUseCases } from '../features/finalTest/application/finalTestUseCases';
-import { createMockFinalTestRepository } from '../features/finalTest/infrastructure/MockFinalTestRepository';
+import { createMockFinalTestRepository, resetMockFinalTest } from '../features/finalTest/infrastructure/MockFinalTestRepository';
+import { createWatermelonFinalTestProgressStore } from '../features/finalTest/infrastructure/WatermelonFinalTestProgressStore';
 import { createChallengeUseCases } from '../features/challenge/application/challengeUseCases';
 import { createMockChallengeRepository } from '../features/challenge/infrastructure/MockChallengeRepository';
 import { createListeningUseCases } from '../features/listening/application/listeningUseCases';
@@ -167,6 +168,12 @@ export async function resetMockOnboardingForDev(): Promise<void> {
   await createWatermelonPlacementProgressStore(getDatabase).clear();
 }
 
+/** Chỉ dùng ở DevUiKit (__DEV__): đưa Final Test mock về chưa thi lượt nào. */
+export async function resetMockFinalTestForDev(): Promise<void> {
+  if (!__DEV__) return;
+  await resetMockFinalTest(mockStore);
+}
+
 /** Chỉ dùng ở DevUiKit (__DEV__): xoá ảnh chụp Home/Roadmap để thử trạng thái chưa có dữ liệu. */
 export async function clearLearningSnapshotsForDev(): Promise<void> {
   if (!__DEV__) return;
@@ -187,7 +194,7 @@ export const useCases: UseCases = {
     createWatermelonSnapshotStore(getDatabase, 'home.snapshot', parseHomeSummary),
   ),
   roadmap: createRoadmapUseCases(
-    pick('roadmap', createMockRoadmapRepository),
+    pick('roadmap', () => createMockRoadmapRepository(mockStore)),
     createWatermelonSnapshotStore(getDatabase, 'roadmap.snapshot', parseRoadmap),
   ),
   lesson: createLessonUseCases(
@@ -202,7 +209,10 @@ export const useCases: UseCases = {
     createExpoAudioPrefetch(),
   ),
   audio: createExpoAudioPlayer(),
-  finalTest: createFinalTestUseCases(pick('finalTest', createMockFinalTestRepository)),
+  finalTest: createFinalTestUseCases(
+    pick('finalTest', () => createMockFinalTestRepository(mockStore)),
+    createWatermelonFinalTestProgressStore(getDatabase),
+  ),
   challenge: createChallengeUseCases(pick('challenge', createMockChallengeRepository)),
   writing: createWritingUseCases(pick('writing', createMockWritingRepository, createApiWritingRepository)),
   listening: createListeningUseCases(pick('listening', createMockListeningRepository)),

@@ -10,7 +10,6 @@ import { useTheme } from '../../../core/ui/theme';
 import type { Vocabulary } from '../../../domain/types';
 import type { AnswerOutcome } from '../application/lessonSession';
 import { capitalize, splitBlank } from '../application/lessonView';
-import type { LessonQuestionItem } from '../application/types';
 
 /** Thanh trên 19–23: ✕ · tiến độ · (19: số mục). Figma bỏ pill sao (GAP-62). */
 export function LessonTopBar({ progress, counter, onClose }: { progress: number; counter?: string; onClose: () => void }) {
@@ -150,19 +149,22 @@ export function ListenPanel({
 
 /** 22: ô chữ (LetterSlot) + chữ cái (LetterTile); chạm chữ để điền, chạm ô cuối để gỡ; nút hoàn tác, xoá hết. */
 export function LetterTiles({
-  item,
+  slots,
+  options,
   picked,
   onChange,
   locked,
 }: {
-  item: LessonQuestionItem;
+  /** Số ô = độ dài từ (Lesson: đáp án; Final Test: `answerLength` server trả). */
+  slots: number;
+  options: string[];
   picked: number[];
   onChange: (next: number[]) => void;
   locked: boolean;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const slots = item.correctAnswer.length;
+  const item = { options };
   const used = new Set(picked);
   return (
     <View style={styles.gap16}>
@@ -239,13 +241,17 @@ export function LetterTiles({
 
 /** 23: câu có ô trống (InlineBlank) + gợi ý; chip chọn từ (WordChip). Chạm chip điền, chạm ô gỡ. */
 export function BlankSentence({
-  item,
+  prompt,
+  options,
+  hint,
   value,
   state,
   onChange,
   locked,
 }: {
-  item: LessonQuestionItem;
+  prompt: string;
+  options: string[];
+  hint: string | null;
   value: string | null;
   state: 'idle' | 'correct' | 'wrong';
   onChange: (v: string | null) => void;
@@ -253,7 +259,8 @@ export function BlankSentence({
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { before, after } = splitBlank(item.prompt);
+  const { before, after } = splitBlank(prompt);
+  const item = { options, hint };
   const tone =
     state === 'correct'
       ? theme.componentColors.answer.correct

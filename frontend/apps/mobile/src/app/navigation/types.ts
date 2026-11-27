@@ -56,6 +56,8 @@ export type WritingComposeParams = {
   draftId?: string;
 };
 
+import type { FinalTestResult, FinalTestStatus } from '../../features/finalTest/application/types';
+
 export type LessonResultParams = {
   lessonId: string;
   lessonTitle: string;
@@ -78,7 +80,9 @@ export type RootStackParamList = {
   LessonSession: { lessonId: string; from?: 'home' | 'roadmap' };
   LessonResult: LessonResultParams;
   FinalTestIntro: { topicId: string };
-  FinalTestSession: { topicId: string; attemptId: string };
+  FinalTestSession: { topicId: string };
+  /** `result` null: vào thẳng 26c khi Final Test đang khoá. */
+  FinalTestResult: { topicId: string; result: FinalTestResult | null; status: FinalTestStatus };
   ChallengeSession: { type: 'daily' | 'weekly' };
   ListeningTopics: undefined;
   ListeningSession: { clipId: string };

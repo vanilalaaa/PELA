@@ -19,6 +19,9 @@ import { MainTabs } from './MainTabs';
 import { OnboardingNavigator } from './OnboardingNavigator';
 import { SettingsScreen } from './screens/SettingsScreen';
 import * as P from './screens/placeholders';
+import { FinalTestIntroScreen } from '../../features/finalTest/presentation/FinalTestIntroScreen';
+import { FinalTestSessionScreen } from '../../features/finalTest/presentation/FinalTestSessionScreen';
+import { FinalTestResultScreen } from '../../features/finalTest/presentation/FinalTestResultScreen';
 import { LessonScreen } from '../../features/lesson/presentation/LessonScreen';
 import { LessonResultScreen } from '../../features/lesson/presentation/LessonResultScreen';
 import { createDevNavigationLog } from './devNavigationLog';
@@ -117,8 +120,9 @@ export function RootNavigator() {
             <Stack.Screen name="Main" component={MainTabs} options={{ headerShown: false }} />
             <Stack.Screen name="LessonSession" component={LessonScreen} options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="LessonResult" component={LessonResultScreen} options={{ headerShown: false, gestureEnabled: false }} />
-            <Stack.Screen name="FinalTestIntro" component={P.FinalTestIntroScreen} options={title('FinalTestIntro')} />
-            <Stack.Screen name="FinalTestSession" component={P.FinalTestSessionScreen} options={title('FinalTestSession')} />
+            <Stack.Screen name="FinalTestIntro" component={FinalTestIntroScreen} options={{ headerShown: false }} />
+            <Stack.Screen name="FinalTestSession" component={FinalTestSessionScreen} options={{ headerShown: false, gestureEnabled: false }} />
+            <Stack.Screen name="FinalTestResult" component={FinalTestResultScreen} options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="ChallengeSession" component={P.ChallengeSessionScreen} options={title('ChallengeSession')} />
             <Stack.Screen name="ListeningTopics" component={P.ListeningTopicsScreen} options={title('ListeningTopics')} />
             <Stack.Screen name="ListeningSession" component={P.ListeningSessionScreen} options={title('ListeningSession')} />
