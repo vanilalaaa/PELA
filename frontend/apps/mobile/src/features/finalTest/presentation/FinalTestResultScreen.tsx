@@ -12,6 +12,7 @@ import { useUseCases } from '../../../app/UseCasesContext';
 import { useSnapshotResource } from '../../../app/hooks/useSnapshotResource';
 import type { RootStackParamList } from '../../../app/navigation/types';
 import { attemptsLeft, missingToPass, outcome } from '../application/finalTestUseCases';
+import { ScoreThresholdBar } from '../../practice/presentation/TimedTestParts';
 import type { RecommendedLesson } from '../application/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -129,23 +130,6 @@ function Passed() {
           </View>
         ) : null}
       </Screen>
-    </View>
-  );
-}
-
-/** Thanh điểm có vạch ngưỡng đạt (26b). */
-function ScoreThresholdBar({ score, passPercent }: { score: number; passPercent: number }) {
-  const { t } = useTranslation();
-  const theme = useTheme();
-  return (
-    <View style={styles.scoreWrap} accessible accessibilityLabel={t('finalTest.result.scoreA11y', { score, pass: passPercent })}>
-      <View style={[styles.markerLabel, { left: `${passPercent}%` }]}>
-        <Text style={[theme.typeScale.captionBold, { color: theme.colors.textPrimary }]}>{t('finalTest.result.need', { percent: passPercent })}</Text>
-      </View>
-      <View style={styles.barRow}>
-        <ProgressBar progress={score / 100} />
-        <View style={[styles.marker, { left: `${passPercent}%`, backgroundColor: theme.colors.textPrimary }]} />
-      </View>
     </View>
   );
 }
@@ -355,10 +339,6 @@ const styles = StyleSheet.create({
   lockCard: { gap: 12, padding: 18, borderRadius: 24 },
   unlockRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   between: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  scoreWrap: { paddingTop: 22 },
-  barRow: { justifyContent: 'center' },
-  marker: { position: 'absolute', width: 2, height: 22, marginLeft: -1, borderRadius: 1 },
-  markerLabel: { position: 'absolute', top: 0, transform: [{ translateX: -30 }] },
   lessonRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
   bubbleRight: { alignSelf: 'stretch', alignItems: 'flex-end', paddingRight: 24 },
   bubble: { maxWidth: 240, paddingHorizontal: 16, paddingVertical: 12, borderTopLeftRadius: 20, borderTopRightRadius: 20, borderBottomRightRadius: 20, borderBottomLeftRadius: 6 },

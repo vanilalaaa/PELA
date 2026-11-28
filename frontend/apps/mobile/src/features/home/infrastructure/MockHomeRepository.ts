@@ -1,5 +1,7 @@
 import homeFixture from '@pela/fixtures/mock/home.json';
 import { clone, fixture, mockCall, useDevLearningVariant, type LearningVariant } from '../../../core/infrastructure/mock';
+import type { KeyValueStore } from '../../../core/infrastructure/storage/keyValueStore';
+import { mockCurrentLevel } from '../../level/infrastructure/MockLevelRepository';
 import type { HomeRepository } from '../application/HomeRepository';
 import type { HomeSummary } from '../application/types';
 
@@ -37,6 +39,11 @@ const EMPTY: HomeSummary = {
   continueLesson: null,
 };
 
-export function createMockHomeRepository(): HomeRepository {
-  return { getSummary: () => mockCall(() => mockHomeSummary(useDevLearningVariant.getState().variant), EMPTY) };
+export function createMockHomeRepository(store?: KeyValueStore): HomeRepository {
+  return {
+    getSummary: async () => {
+      const level = store ? await mockCurrentLevel(store) : data.cefrLevel;
+      return mockCall(() => ({ ...mockHomeSummary(useDevLearningVariant.getState().variant), cefrLevel: level }), { ...EMPTY, cefrLevel: level });
+    },
+  };
 }

@@ -2,6 +2,7 @@ import roadmapFixture from '@pela/fixtures/mock/roadmap.json';
 import { clone, fixture, mockCall, useDevLearningVariant, type LearningVariant } from '../../../core/infrastructure/mock';
 import type { KeyValueStore } from '../../../core/infrastructure/storage/keyValueStore';
 import { readMockFinalTest, type MockFinalTestState } from '../../finalTest/infrastructure/MockFinalTestRepository';
+import { mockCurrentLevel } from '../../level/infrastructure/MockLevelRepository';
 import type { RoadmapRepository } from '../application/RoadmapRepository';
 import type { Roadmap } from '../application/types';
 
@@ -47,7 +48,13 @@ export function createMockRoadmapRepository(store?: KeyValueStore): RoadmapRepos
   return {
     getRoadmap: async () => {
       const ft = store ? await readMockFinalTest(store) : null;
-      return mockCall(() => mockRoadmap(useDevLearningVariant.getState().variant, ft), { cefrLevel: data.cefrLevel, topics: [] });
+      // Cấp theo mock đổi cấp; nội dung Topic dùng chung fixture (chỉ là mock).
+      const level = store ? await mockCurrentLevel(store) : data.cefrLevel;
+      const build = () => {
+        const r = mockRoadmap(useDevLearningVariant.getState().variant, ft);
+        return { ...r, cefrLevel: level, topics: r.topics.map((t) => ({ ...t, cefrLevel: level })) };
+      };
+      return mockCall(build, { cefrLevel: level, topics: [] });
     },
   };
 }

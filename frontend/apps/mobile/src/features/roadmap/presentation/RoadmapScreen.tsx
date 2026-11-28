@@ -50,8 +50,10 @@ export function RoadmapScreen() {
         ) : null}
       </View>
       </View>
-      {vm.starTotal !== null ? <StatPill kind="star" value={vm.starTotal} /> : null}
-      {vm.streak !== null ? <StatPill kind="streak" value={vm.streak} /> : null}
+      <View style={styles.headChips}>
+        {vm.starTotal !== null ? <StatPill kind="star" value={vm.starTotal} /> : null}
+        {vm.streak !== null ? <StatPill kind="streak" value={vm.streak} /> : null}
+      </View>
     </View>
   ) : null;
 
@@ -193,9 +195,10 @@ const styles = StyleSheet.create({
   gap2: { gap: 2 },
   upper: { textTransform: 'uppercase' },
   center: { textAlign: 'center' },
-  // Chữ lớn: chip sao/streak xuống dòng dưới thay vì bóp tên bậc.
-  header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingBottom: 8 },
-  headTitle: { flexDirection: 'row', alignItems: 'center', gap: 10, flexGrow: 1, flexBasis: 140 },
+  // Chip sao/streak luôn cùng một hàng; tên bậc và "% lộ trình" co lại / xuống dòng (360dp, chữ lớn).
+  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 8 },
+  headTitle: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 },
+  headChips: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
   topic: { gap: 12 },
   topicHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 20, minHeight: 44 },
   count: { minHeight: 26, paddingHorizontal: 10, borderRadius: 13, justifyContent: 'center' },

@@ -1,7 +1,7 @@
 {
   "common": {
     "ok": "Đồng ý",
-    "cancel": "Hủy",
+    "cancel": "Huỷ",
     "save": "Lưu",
     "close": "Đóng",
     "loading": "Đang tải...",
@@ -77,7 +77,7 @@
     "mascotName": "Thỏ PELA",
     "sectionDialog": "ConfirmDialog",
     "openDialog": "Mở hộp xác nhận",
-    "openDialogDestructive": "Mở hộp xác nhận phá hủy",
+    "openDialogDestructive": "Mở hộp xác nhận phá huỷ",
     "dialogTitle": "Xác nhận thao tác?",
     "dialogBody": "Hộp 2 nút ngang. Nút Back Android và chạm nền mờ đều đóng hộp.",
     "resetOnboarding": "Đặt lại onboarding (mock)",
@@ -96,8 +96,9 @@
       "pass": "Ép đạt",
       "fail": "Ép trượt"
     },
-    "finalTestHint": "Final Test (mock): kết quả khi nộp",
-    "resetFinalTest": "Đặt lại Final Test"
+    "finalTestHint": "Final Test và Level-Up (mock): kết quả khi nộp",
+    "resetFinalTest": "Đặt lại Final Test",
+    "resetLevel": "Đặt lại đổi cấp"
   },
   "dbCheck": {
     "title": "Kiểm tra DB (dev)",
@@ -350,7 +351,7 @@
       "submit": "Đặt lại mật khẩu",
       "resendCode": "Gửi lại mã",
       "done": "Mật khẩu đã được đổi. Hãy đăng nhập bằng mật khẩu mới.",
-      "cancelTitle": "Hủy đặt lại mật khẩu?",
+      "cancelTitle": "Huỷ đặt lại mật khẩu?",
       "cancelMessage": "Mật khẩu chưa được đổi. Bạn sẽ quay về màn đăng nhập.",
       "cancelConfirm": "Thoát",
       "cancelKeep": "Ở lại"
@@ -798,8 +799,6 @@
       "passedTitle": "Bạn đã hoàn thành chủ đề {{topic}}",
       "wordsAdded": "{{count}} từ của chủ đề đã được thêm vào danh sách ôn tập hằng ngày.",
       "unlocked": "Đã mở khoá",
-      "need": "Cần {{percent}}%",
-      "scoreA11y": "Bạn đạt {{score}}%, cần {{pass}}% để đạt",
       "scoreLine": "Bạn đạt {{score}}% · {{correct}}/{{total}} câu",
       "missing": "Thiếu {{count}} câu",
       "yourScore": "Điểm của bạn",
@@ -826,6 +825,77 @@
         "daily": "Thử thách hôm nay",
         "weekly": "Thử thách tuần"
       }
+    }
+  },
+  "practice": {
+    "score": {
+      "need": "Cần {{percent}}%",
+      "a11y": "Bạn đạt {{score}}%, cần {{pass}}% để đạt"
+    }
+  },
+  "level": {
+    "offlineBody": "Kết nối mạng để đổi cấp.",
+    "error": {
+      "network": "Không kết nối được. Kiểm tra mạng rồi thử lại.",
+      "unknown": "Hệ thống đang bận. Thử lại sau ít phút."
+    },
+    "change": {
+      "current": "Cấp hiện tại",
+      "body": "Thấy cấp hiện tại chưa phù hợp thì chọn cấp khác. Lên cấp cần làm bài kiểm tra; xuống cấp áp dụng ngay.",
+      "select": "Cấp muốn chuyển",
+      "up": "lên cấp, cần thi",
+      "down": "xuống cấp",
+      "takeTest": "Làm bài kiểm tra",
+      "moveDown": "Chuyển xuống cấp này",
+      "resume": "Làm tiếp bài kiểm tra",
+      "inProgress": "Đang làm bài kiểm tra lên {{tier}}.",
+      "cooldown": "Chưa thi lại được. Mở lại {{time}}.",
+      "ruleWait": "Trượt thì chờ {{count}} ngày mới thi lại",
+      "rulePass": "Đạt từ {{percent}}% để lên cấp đã chọn",
+      "ruleKeep": "Chưa đạt thì giữ nguyên cấp hiện tại",
+      "offline": "Cần kết nối mạng để đổi cấp.",
+      "downTitle": "Chuyển xuống {{tier}}?",
+      "downMessage": "Lộ trình bắt đầu lại từ Topic 1 của cấp {{tier}}. Muốn quay lại cấp {{current}}, bạn cần làm bài kiểm tra lên cấp.",
+      "downConfirm": "Chuyển xuống"
+    },
+    "intro": {
+      "bubble": "Làm từng câu một, không quay lại câu đã trả lời.",
+      "title": "Kiểm tra lên cấp {{tier}}",
+      "fromTo": "Từ {{from}} lên {{to}}",
+      "questions": "{{count}} câu",
+      "duration": "Thời gian làm bài: {{count}} phút",
+      "noBack": "Không quay lại câu đã trả lời",
+      "start": "Bắt đầu kiểm tra"
+    },
+    "test": {
+      "eyebrow": "Câu {{n}}/{{total}} · lên cấp {{tier}}",
+      "instruction": {
+        "fill_blank": "Chọn từ đúng để hoàn thành câu:",
+        "meaning": "Chọn nghĩa đúng của từ:"
+      },
+      "next": "Tiếp theo",
+      "submit": "Nộp bài",
+      "submitTitle": "Nộp bài?",
+      "submitMessage": "Sau khi nộp không sửa được đáp án.",
+      "exit": "Thoát, giữ bài làm",
+      "timeLeftA11y": "Còn {{time}}",
+      "oneMinuteLeft": "Còn 1 phút",
+      "timeUpSubmitted": "Đã hết giờ. Bài làm đã được nộp.",
+      "timeUpOffline": "Đã hết giờ. Cần kết nối mạng để nộp bài.",
+      "submitNetwork": "Chưa nộp được do lỗi mạng. Bài làm vẫn được giữ.",
+      "submitUnknown": "Chưa nộp được. Bài làm vẫn được giữ."
+    },
+    "result": {
+      "passedTitle": "Bạn đã lên cấp {{tier}}",
+      "failedTitle": "Chưa lên cấp lần này",
+      "old": "Cấp cũ",
+      "new": "Cấp mới",
+      "chip": "{{correct}}/{{total}} câu đúng · {{score}}%",
+      "passedBody": "Lộ trình của cấp mới đã được mở.",
+      "passedBodyJump": "Lộ trình của cấp mới đã được mở. Các cấp ở giữa được tính là đã hoàn thành.",
+      "failedBody": "Cấp {{tier}} giữ nguyên. Bạn có thể thi lại từ {{time}}.",
+      "failedBodyNoWait": "Cấp {{tier}} giữ nguyên.",
+      "toRoadmap": "Về lộ trình"
     }
   }
 }

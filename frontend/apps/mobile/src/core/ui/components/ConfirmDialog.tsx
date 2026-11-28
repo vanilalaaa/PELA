@@ -24,6 +24,8 @@ const ICON_BOX = 60;
 /** Dưới độ rộng này (dp) hai nút LG cạnh nhau không đủ chỗ cho nhãn 2 từ. */
 const NARROW_WIDTH = 340;
 const STACK_FONT_SCALE = 1.2;
+/** Nhãn dài hơn số ký tự này không vừa nửa hộp (nút LG) → xếp dọc. */
+const LONG_LABEL = 10;
 const DIALOG_MAX_W = 342;
 
 /**
@@ -46,8 +48,9 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const theme = useTheme();
   const { fontScale, width } = useWindowDimensions();
-  // Chữ lớn, hoặc màn hẹp (phóng to cỡ hiển thị): hai nút cạnh nhau sẽ cắt chữ → xếp dọc.
-  const stacked = fontScale >= STACK_FONT_SCALE || width < NARROW_WIDTH;
+  // Chữ lớn, màn hẹp (phóng to cỡ hiển thị) hoặc nhãn dài: hai nút cạnh nhau sẽ cắt chữ → xếp dọc.
+  const stacked =
+    fontScale >= STACK_FONT_SCALE || width < NARROW_WIDTH || Math.max(confirmLabel.length, cancelLabel.length) > LONG_LABEL;
   const titleRef = useRef<React.ComponentRef<typeof Text>>(null);
 
   useEffect(() => {

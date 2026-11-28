@@ -58,7 +58,9 @@ import { createMockGamificationRepository } from '../features/gamification/infra
 import { createSettingsUseCases } from '../features/settings/application/settingsUseCases';
 import { createMockSettingsRepository } from '../features/settings/infrastructure/MockSettingsRepository';
 import { createLevelUseCases } from '../features/level/application/levelUseCases';
-import { createMockLevelRepository } from '../features/level/infrastructure/MockLevelRepository';
+import { createMockLevelRepository, resetMockLevel } from '../features/level/infrastructure/MockLevelRepository';
+import { createWatermelonLevelProgressStore } from '../features/level/infrastructure/WatermelonLevelProgressStore';
+import { useSession } from './session/sessionStore';
 import { createSyncUseCases } from '../features/sync/application/syncUseCases';
 import { createMockSyncRepository } from '../features/sync/infrastructure/MockSyncRepository';
 import { FEATURES, resolveDataSource, type DataSource, type FeatureName } from './config/dataSources';
@@ -174,6 +176,13 @@ export async function resetMockFinalTestForDev(): Promise<void> {
   await resetMockFinalTest(mockStore);
 }
 
+/** Chỉ dùng ở DevUiKit (__DEV__): đưa mock đổi cấp về ban đầu (cấp theo onboarding, không thời gian chờ). */
+export async function resetMockLevelForDev(): Promise<void> {
+  if (!__DEV__) return;
+  await resetMockLevel(mockStore);
+  await createWatermelonLevelProgressStore(getDatabase).clear();
+}
+
 /** Chỉ dùng ở DevUiKit (__DEV__): xoá ảnh chụp Home/Roadmap để thử trạng thái chưa có dữ liệu. */
 export async function clearLearningSnapshotsForDev(): Promise<void> {
   if (!__DEV__) return;
@@ -190,7 +199,7 @@ export const useCases: UseCases = {
     () => Date.now(),
   ),
   home: createHomeUseCases(
-    pick('home', createMockHomeRepository),
+    pick('home', () => createMockHomeRepository(mockStore)),
     createWatermelonSnapshotStore(getDatabase, 'home.snapshot', parseHomeSummary),
   ),
   roadmap: createRoadmapUseCases(
@@ -221,5 +230,12 @@ export const useCases: UseCases = {
   gamification: createGamificationUseCases(pick('gamification', createMockGamificationRepository)),
   settings: createSettingsUseCases(pick('settings', createMockSettingsRepository)),
   sync: createSyncUseCases(pick('sync', createMockSyncRepository)),
-  level: createLevelUseCases(pick('level', createMockLevelRepository)),
+  level: createLevelUseCases(
+    pick('level', () => createMockLevelRepository(mockStore, () => useSession.getState().me?.email ?? null)),
+    createWatermelonLevelProgressStore(getDatabase),
+    () => Date.now(),
+    async () => {
+      await Promise.all([useCases.home.snapshots.clear(), useCases.roadmap.snapshots.clear()]);
+    },
+  ),
 };

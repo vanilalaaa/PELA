@@ -190,8 +190,20 @@ describe('Mock repositories', () => {
     expect(r.recordsSynced).toBe(1);
   });
 
-  it('level: cấu hình Level-Up Test theo AS-12 (20 câu, 20 phút, 80%, chờ 7 ngày)', async () => {
-    const o = await run(createMockLevelRepository().getOverview());
+  it('level: cấu hình theo AS-12; đề 20 câu không lộ đáp án; trượt → chờ, start lại → 409 COOLDOWN_ACTIVE', async () => {
+    const repo = createMockLevelRepository(createMemoryKeyValueStore());
+    const o = await run(repo.getOverview());
     expect(o.testConfig).toEqual({ questionCount: 20, durationMinutes: 20, passPercent: 80, retryWaitDays: 7 });
+    expect(o.currentLevel).toBe('B1');
+    expect(o.options.find((x) => x.cefrLevel === 'A2')?.direction).toBe('down');
+    const t = await run(repo.startLevelUpTest('B2'));
+    expect(t.questions).toHaveLength(20);
+    expect(JSON.stringify(t)).not.toContain('correctAnswer');
+    expect((await run(repo.startLevelUpTest('B2'))).attemptId).toBe(t.attemptId);
+    const r = await run(repo.submitLevelUpTest(t.attemptId, []));
+    expect(r).toMatchObject({ passed: false, newLevel: 'B1' });
+    expect(r.nextAttemptAt).not.toBeNull();
+    await expect(run(repo.startLevelUpTest('B2'))).rejects.toMatchObject({ status: 409, code: 'COOLDOWN_ACTIVE' });
+    expect((await run(repo.moveDown('A2'))).currentLevel).toBe('A2');
   });
 });

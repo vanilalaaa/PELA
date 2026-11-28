@@ -76,11 +76,6 @@ export function LessonPath({
         return (
           <View key={lesson.lessonId} style={[styles.abs, styles.slot, { left: p.x - NODE_BOX / 2, top: p.y - NODE_BOX / 2 }]}>
             <LessonNodeView lesson={lesson} active={isOpen} onPress={() => onOpen(isOpen ? null : { kind: 'lesson', lessonId: lesson.lessonId })} />
-            {lesson.state === 'done' ? (
-              <View style={styles.stars} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                <StarRating value={lesson.stars} max={5} size={12} />
-              </View>
-            ) : null}
           </View>
         );
       })}
@@ -292,7 +287,6 @@ const styles = StyleSheet.create({
   nodeBox: { width: NODE_BOX, height: NODE_BOX, alignItems: 'center', justifyContent: 'center' },
   node: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
   shield: { width: 76, height: 76, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
-  stars: { position: 'absolute', top: NODE_BOX - 4, left: 0, right: 0, alignItems: 'center' },
   caption: { minWidth: 122, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 13 },
   card: { padding: 12, borderRadius: 16, zIndex: 10 },
   center: { textAlign: 'center' },

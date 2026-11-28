@@ -96,8 +96,9 @@
       "pass": "Force pass",
       "fail": "Force fail"
     },
-    "finalTestHint": "Final Test (mock): result on submit",
-    "resetFinalTest": "Reset Final Test"
+    "finalTestHint": "Final Test and Level-Up (mock): result on submit",
+    "resetFinalTest": "Reset Final Test",
+    "resetLevel": "Reset level change"
   },
   "dbCheck": {
     "title": "DB check (dev)",
@@ -798,8 +799,6 @@
       "passedTitle": "You completed the {{topic}} topic",
       "wordsAdded": "{{count}} words from this topic were added to your daily review.",
       "unlocked": "Unlocked",
-      "need": "Need {{percent}}%",
-      "scoreA11y": "You scored {{score}}%, {{pass}}% needed to pass",
       "scoreLine": "You scored {{score}}% · {{correct}}/{{total}} questions",
       "missing": "{{count}} more needed",
       "yourScore": "Your score",
@@ -826,6 +825,77 @@
         "daily": "Today's challenge",
         "weekly": "Weekly challenge"
       }
+    }
+  },
+  "practice": {
+    "score": {
+      "need": "Need {{percent}}%",
+      "a11y": "You scored {{score}}%, {{pass}}% needed to pass"
+    }
+  },
+  "level": {
+    "offlineBody": "Connect to the internet to change your level.",
+    "error": {
+      "network": "Could not connect. Check your connection and try again.",
+      "unknown": "The service is busy. Try again in a few minutes."
+    },
+    "change": {
+      "current": "Current level",
+      "body": "If your current level does not fit, choose another one. Moving up requires a test; moving down applies right away.",
+      "select": "Level to switch to",
+      "up": "move up, test required",
+      "down": "move down",
+      "takeTest": "Take the test",
+      "moveDown": "Move down to this level",
+      "resume": "Continue the test",
+      "inProgress": "You are taking the test for {{tier}}.",
+      "cooldown": "You cannot retake the test yet. Available {{time}}.",
+      "ruleWait": "If you fail, wait {{count}} days before retrying",
+      "rulePass": "Score {{percent}}% or more to move up",
+      "ruleKeep": "If you do not pass, your level stays the same",
+      "offline": "You need an internet connection to change your level.",
+      "downTitle": "Move down to {{tier}}?",
+      "downMessage": "Your roadmap restarts at Topic 1 of {{tier}}. To return to {{current}}, you need to pass the level-up test.",
+      "downConfirm": "Move down"
+    },
+    "intro": {
+      "bubble": "Answer one question at a time; you cannot go back.",
+      "title": "Level-up test: {{tier}}",
+      "fromTo": "From {{from}} to {{to}}",
+      "questions": "{{count}} questions",
+      "duration": "Time limit: {{count}} minutes",
+      "noBack": "You cannot return to answered questions",
+      "start": "Start the test"
+    },
+    "test": {
+      "eyebrow": "Question {{n}}/{{total}} · level up to {{tier}}",
+      "instruction": {
+        "fill_blank": "Choose the word that completes the sentence:",
+        "meaning": "Choose the correct meaning:"
+      },
+      "next": "Next",
+      "submit": "Submit",
+      "submitTitle": "Submit the test?",
+      "submitMessage": "You cannot change your answers after submitting.",
+      "exit": "Exit and keep answers",
+      "timeLeftA11y": "{{time}} left",
+      "oneMinuteLeft": "One minute left",
+      "timeUpSubmitted": "Time is up. Your answers were submitted.",
+      "timeUpOffline": "Time is up. Connect to the internet to submit.",
+      "submitNetwork": "Could not submit because of a network error. Your answers are kept.",
+      "submitUnknown": "Could not submit. Your answers are kept."
+    },
+    "result": {
+      "passedTitle": "You moved up to {{tier}}",
+      "failedTitle": "Not passed this time",
+      "old": "Old level",
+      "new": "New level",
+      "chip": "{{correct}}/{{total}} correct · {{score}}%",
+      "passedBody": "The roadmap for your new level is open.",
+      "passedBodyJump": "The roadmap for your new level is open. The levels in between count as completed.",
+      "failedBody": "You stay at {{tier}}. You can retake the test from {{time}}.",
+      "failedBodyNoWait": "You stay at {{tier}}.",
+      "toRoadmap": "Back to roadmap"
     }
   }
 }

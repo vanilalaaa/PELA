@@ -101,11 +101,5 @@ export const EditProfileScreen = placeholderScreen({ title: 'EditProfile', figma
 export const ChangePasswordScreen = placeholderScreen({ title: 'ChangePassword', figma: '44' });
 export const ChangeEmailScreen = placeholderScreen({ title: 'ChangeEmail', figma: '45' });
 export const DeleteAccountScreen = placeholderScreen({ title: 'DeleteAccount', figma: '46, 46b' });
-export const ChangeLevelScreen = placeholderScreen({
-  title: 'ChangeLevel',
-  figma: '47 · FLOW-3, FLOW-5',
-  actions: [{ label: 'levelUpTest', variant: 'primary', run: (n) => n.navigate('LevelUpTest', { targetLevel: 'B1', attemptId: DEMO }) }],
-});
-export const LevelUpTestScreen = placeholderScreen({ title: 'LevelUpTest', figma: '47b, 47c, 47d' });
 export const RateAppScreen = placeholderScreen({ title: 'RateApp', figma: '49' });
 export const ReportProblemScreen = placeholderScreen({ title: 'ReportProblem', figma: 'GAP-3' });

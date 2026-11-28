@@ -57,6 +57,7 @@ export type WritingComposeParams = {
 };
 
 import type { FinalTestResult, FinalTestStatus } from '../../features/finalTest/application/types';
+import type { LevelUpResult } from '../../features/level/application/types';
 
 export type LessonResultParams = {
   lessonId: string;
@@ -109,7 +110,10 @@ export type RootStackParamList = {
   ChangeEmail: undefined;
   DeleteAccount: undefined;
   ChangeLevel: undefined;
-  LevelUpTest: { targetLevel: CefrLevel; attemptId: string };
+  LevelUpIntro: { target: CefrLevel };
+  /** Lượt đang làm đọc từ máy (server cấp khi bắt đầu). */
+  LevelUpTest: undefined;
+  LevelUpResult: { result: LevelUpResult };
   RateApp: undefined;
   ReportProblem: { questionId?: string; clipId?: string } | undefined;
   // Màn dev — chỉ đăng ký khi __DEV__.
