@@ -4,7 +4,7 @@ import { useTheme } from '../theme';
 import { avatarInitial } from '../logic/display';
 
 export type AvatarTone = 'blue' | 'amber' | 'mint' | 'coral' | 'lilac';
-export type AvatarSize = 32 | 44 | 56 | 72;
+export type AvatarSize = 32 | 44 | 48 | 56 | 72;
 
 export interface AvatarProps {
   /** Tên đầy đủ: dùng làm nhãn a11y và lấy chữ cái đầu khi không có ảnh. */
@@ -17,8 +17,8 @@ export interface AvatarProps {
   testID?: string;
 }
 
-// Avatar 478:5590: chữ Baloo ExtraBold 13/18/24/30 theo cỡ 32/44/56/72.
-const FONT: Record<AvatarSize, number> = { 32: 13, 44: 18, 56: 24, 72: 30 };
+// Avatar 478:5590: chữ Baloo ExtraBold 13/18/24/30 theo cỡ 32/44/56/72; 48 (16 Home 619:15230) chữ 19.6.
+const FONT: Record<AvatarSize, number> = { 32: 13, 44: 18, 48: 19.6, 56: 24, 72: 30 };
 const RING = 3;
 
 /** Ảnh đại diện tròn; không có ảnh thì hiện chữ cái đầu trên nền tông 100, chữ tông 700. */

@@ -6,7 +6,8 @@
     "close": "Close",
     "loading": "Loading...",
     "retry": "Retry",
-    "error": "Something went wrong"
+    "error": "Something went wrong",
+    "back": "Back"
   },
   "uiKit": {
     "title": "UI Kit (dev)",
@@ -79,7 +80,25 @@
     "openDialogDestructive": "Open destructive dialog",
     "dialogTitle": "Confirm this action?",
     "dialogBody": "Two side-by-side buttons. Android Back and tapping the backdrop both close it.",
-    "resetOnboarding": "Reset onboarding (mock)"
+    "resetOnboarding": "Reset onboarding (mock)",
+    "learningVariantHint": "Home/Roadmap data (mock): pull to refresh after changing.",
+    "learningVariant": {
+      "dailyNew": "Daily not started",
+      "dailyResume": "Daily in progress",
+      "dailyDone": "Daily done",
+      "weekly": "Sunday (Weekly)",
+      "finalTestLocked": "Final Test locked",
+      "finalTestReady": "Final Test ready"
+    },
+    "clearLearningSnapshots": "Clear Home/Roadmap snapshots",
+    "finalTestOutcome": {
+      "graded": "Graded",
+      "pass": "Force pass",
+      "fail": "Force fail"
+    },
+    "finalTestHint": "Final Test and Level-Up (mock): result on submit",
+    "resetFinalTest": "Reset Final Test",
+    "resetLevel": "Reset level change"
   },
   "dbCheck": {
     "title": "DB check (dev)",
@@ -491,5 +510,392 @@
     },
     "alreadyTaken": "You've already taken the placement test.",
     "continueToApp": "Start learning"
+  },
+  "learning": {
+    "state": {
+      "stale": "Showing saved data. Connect to the internet to update.",
+      "offlineTitle": "No internet connection",
+      "offlineBody": "Connect to the internet to load your roadmap for the first time.",
+      "errorTitle": "Could not load data",
+      "errorNetwork": "Check your connection and try again.",
+      "errorUnknown": "The service is busy. Try again in a few minutes.",
+      "emptyTitle": "Your roadmap is being prepared",
+      "emptyBody": "Content for your level will be available soon.",
+      "loading": "Loading roadmap",
+      "staleError": "Could not refresh. Showing saved data."
+    }
+  },
+  "home": {
+    "greeting": {
+      "morning": "Good morning, {{name}}",
+      "afternoon": "Good afternoon, {{name}}",
+      "evening": "Good evening, {{name}}"
+    },
+    "you": "there",
+    "date": "{{weekday}}, {{date}}",
+    "weekday": [
+      "Sunday",
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday"
+    ],
+    "notifications": "Notifications",
+    "tierA11y": "Level {{tier}}",
+    "starsA11y": "{{count}} stars in total",
+    "streakA11y": "{{count}}-day streak, open streak page",
+    "progress": {
+      "eyebrow": "Roadmap progress",
+      "title": "{{tier}} roadmap",
+      "a11y": "{{tier}} roadmap progress: {{percent}}%. Open roadmap",
+      "ringA11y": "{{percent}}% of roadmap completed"
+    },
+    "skill": {
+      "vocabulary": "Vocabulary",
+      "listening": "Listening",
+      "writing": "Writing"
+    },
+    "continue": {
+      "eyebrow": "Continue learning",
+      "topic": "Topic {{order}} · {{name}}",
+      "lesson": "Lesson {{order}}/{{count}} · {{title}}",
+      "cta": "Continue"
+    },
+    "challenge": {
+      "eyebrow": {
+        "daily": "Today's challenge",
+        "weekly": "Weekly challenge"
+      },
+      "start": "Review {{count}} questions",
+      "startDue": "Review {{count}} questions, including {{due}} due cards",
+      "resume": "{{count}} questions left",
+      "done": {
+        "daily": "Completed today",
+        "weekly": "Completed this week"
+      },
+      "maxStars": "Up to {{count}} stars",
+      "earnedA11y": "Earned {{count}}/{{max}} stars",
+      "cta": {
+        "start": "Start",
+        "resume": "Continue",
+        "review": "Review"
+      }
+    },
+    "topics": {
+      "title": "Vocabulary roadmap",
+      "seeAll": "See all",
+      "eyebrow": "Topic {{order}}",
+      "lessons": "{{done}}/{{count}} lessons",
+      "notOpen": "Locked",
+      "a11y": "Topic {{order}}: {{name}}, {{status}}"
+    }
+  },
+  "roadmap": {
+    "header": {
+      "progress": "{{percent}}% of roadmap"
+    },
+    "topic": {
+      "eyebrow": "Topic {{order}}",
+      "lessons": "{{done}}/{{count}} lessons",
+      "a11y": "Topic {{order}}: {{name}}, {{done}}/{{count}} lessons, {{status}}",
+      "status": {
+        "completed": "completed",
+        "in_progress": "in progress",
+        "available": "not started",
+        "locked": "locked"
+      },
+      "lockedPrevious": "Pass the Final Test of the previous topic to unlock this topic."
+    },
+    "lesson": {
+      "learn": "Learn",
+      "resume": "Continue",
+      "review": "Review",
+      "a11y": "Lesson {{order}}: {{title}}, {{state}}",
+      "state": {
+        "done": "completed, {{count}}/5 stars",
+        "current": "next lesson, not started",
+        "open": "not started",
+        "locked": "locked",
+        "partial": "in progress, {{passed}} of {{total}} questions done"
+      },
+      "start": "Start"
+    },
+    "final": {
+      "title": "Final Test",
+      "meta": "{{count}} questions · {{left}}/{{total}} attempts left",
+      "metaPassed": "{{count}} questions · passed",
+      "captionPassed": "Final Test · Passed",
+      "captionLocked": "Final Test · Locked",
+      "caption": "Final Test · {{left}}/{{total}} attempts",
+      "a11y": "Final Test, {{state}}",
+      "state": {
+        "passed": "passed",
+        "locked": "locked",
+        "available": "ready, tap to start"
+      }
+    },
+    "failed": {
+      "title": "Final Test is locked",
+      "body": "Earn more stars to unlock one more attempt. You can still replay this topic's lessons.",
+      "progress": "{{earned}}/{{required}} stars"
+    },
+    "goal": {
+      "eyebrow": "Goal",
+      "title": "Complete the {{tier}} level",
+      "body": "Take the Level-Up Test to reach {{next}}",
+      "bodyTop": "You are at the highest level"
+    },
+    "guideA11y": "PELA bunny",
+    "card": {
+      "meta": "Lesson {{order}} · {{count}} new words",
+      "locked": "Complete the previous lesson to unlock",
+      "done": "Completed · replay to raise your stars",
+      "partial": "In progress · {{passed}}/{{total}} questions",
+      "notStarted": "Not started",
+      "finalBlocked": "Finish the topic's lessons to open the Final Test",
+      "startFinal": "Start",
+      "howUnlock": "How to unlock"
+    }
+  },
+  "lesson": {
+    "exit": "Exit lesson",
+    "exitTitle": "Exit the lesson?",
+    "exitMessage": "Your progress is saved. Next time you continue from the current question.",
+    "exitCancel": "Keep learning",
+    "exitConfirm": "Exit",
+    "check": "Check",
+    "intro": {
+      "topic": "Topic {{order}} · {{name}}",
+      "title": "Lesson {{order}} · {{title}}",
+      "subtitle": "Vocabulary · Lesson {{order}}/{{count}}",
+      "mix": "New words mixed with review",
+      "formats": "Many formats: cards, multiple choice, listening",
+      "start": "Start learning"
+    },
+    "card": {
+      "new": "NEW WORD",
+      "example": "Example",
+      "next": "Next"
+    },
+    "pos": {
+      "noun": "noun",
+      "verb": "verb",
+      "adjective": "adjective",
+      "adverb": "adverb"
+    },
+    "type": {
+      "mcq": "Choose the meaning",
+      "listen_choose": "Listen and choose",
+      "spelling": "Spell the word",
+      "fill_blank": "Fill in the blank"
+    },
+    "question": {
+      "eyebrow": "Question {{n}}/{{total}} · {{type}}",
+      "title": {
+        "mcq": "What does this word mean?",
+        "listen_choose": "Which word do you hear?",
+        "spelling": "Spell the English word for:",
+        "fill_blank": "Choose the word that fills the blank"
+      }
+    },
+    "audio": {
+      "play": "Play audio",
+      "playSlow": "Play slowly at 0.5x",
+      "playing": "Playing, tap to replay",
+      "replay": "Tap to listen again",
+      "speed": "Speed {{speed}}",
+      "unavailable": "No audio for this question",
+      "error": "Could not play audio. You can still answer."
+    },
+    "spelling": {
+      "slotEmpty": "Box {{n}}, empty",
+      "slotFilled": "Box {{n}}: {{letter}}",
+      "slotRemoveHint": "Tap to remove this letter",
+      "tile": "Letter {{letter}}",
+      "tileUsed": "Letter {{letter}}, used",
+      "undo": "Undo",
+      "clear": "Clear all"
+    },
+    "fill": {
+      "hint": "Hint: {{hint}}",
+      "blankEmpty": "Blank, no word yet",
+      "blankFilled": "Blank: {{word}}",
+      "blankRemoveHint": "Tap to remove the word",
+      "chipUsed": "{{word}}, placed"
+    },
+    "feedback": {
+      "correct": "Correct. Well done.",
+      "wrong": "Not quite. This question will come back at the end.",
+      "revealed": "Three wrong answers in a row. Review the answer and continue; this question counts as passed.",
+      "answerIs": "Correct answer:",
+      "explanation": "Explanation:",
+      "continue": "Continue",
+      "collapse": "Collapse",
+      "expand": "Expand"
+    },
+    "result": {
+      "title": "Lesson complete",
+      "starsA11y": "Earned {{count}}/{{max}} stars",
+      "starsProvisionalA11y": "Provisional {{count}}/{{max}} stars, syncing",
+      "added": "+{{count}} stars to your total",
+      "provisional": "Provisional · syncing",
+      "correct": "First-try correct",
+      "accuracy": "Accuracy",
+      "kinds": "Formats practised",
+      "kind": {
+        "card": "New word cards",
+        "mcq": "Multiple choice",
+        "listen_choose": "Listen and choose",
+        "spelling": "Spelling",
+        "fill_blank": "Fill in the blank"
+      },
+      "continue": "Continue roadmap"
+    },
+    "offlineBody": "Connect to the internet to download this lesson the first time. After that you can learn offline."
+  },
+  "finalTest": {
+    "attemptsLeft": "{{left}}/{{total}} attempts left",
+    "offlineBody": "Connect to the internet to take the Final Test.",
+    "intro": {
+      "bubble": "Pass this test to complete the {{topic}} topic.",
+      "title": "Final Test · {{topic}}",
+      "subtitle": "Covers all the vocabulary of the {{topic}} topic.",
+      "questions": "{{count}} questions: multiple choice, listening, spelling, fill in the blank",
+      "passMark": "Score {{percent}}% or more to complete the topic",
+      "start": "Start the test",
+      "resume": "Continue the test",
+      "offline": "You need an internet connection to take and submit the test.",
+      "passed": "You have passed this topic's Final Test.",
+      "backToRoadmap": "Back to roadmap"
+    },
+    "error": {
+      "network": "Could not connect. Check your connection and try again.",
+      "unknown": "The service is busy. Try again in a few minutes."
+    },
+    "session": {
+      "eyebrow": "Question {{n}}/{{total}} · {{type}}",
+      "next": "Next",
+      "submit": "Submit",
+      "submitTitle": "Submit the test?",
+      "submitMessage": "You cannot change your answers after submitting.",
+      "exitTitle": "Exit?",
+      "exitMessage": "Your answers are kept. Next time you continue with the same questions.",
+      "exit": "Exit",
+      "keepGoing": "Stay"
+    },
+    "submitError": {
+      "offline": "You need an internet connection to submit. Your answers are kept.",
+      "network": "Could not submit because of a network error. Your answers are kept.",
+      "unknown": "Could not submit. Your answers are kept."
+    },
+    "result": {
+      "correct": "Correct",
+      "accuracy": "Accuracy",
+      "continue": "Continue roadmap",
+      "passedBanner": "Topic completed",
+      "topicLabel": "Topic {{order}} · {{name}}",
+      "passedTitle": "You completed the {{topic}} topic",
+      "wordsAdded": "{{count}} words from this topic were added to your daily review.",
+      "unlocked": "Unlocked",
+      "scoreLine": "You scored {{score}}% · {{correct}}/{{total}} questions",
+      "missing": "{{count}} more needed",
+      "yourScore": "Your score",
+      "reviewList": "Review these",
+      "lesson": "Lesson {{order}} · {{title}}",
+      "lessonA11y": "Lesson {{order}}: {{title}}, {{count}} words missed. Tap to review",
+      "reviewLesson": "Review {{title}}",
+      "retryNow": "Retry now ({{count}} left)",
+      "retryBubble": "Review the lessons below, then try again.",
+      "retryTitle": "Not passed this time"
+    },
+    "locked": {
+      "bubble": "Review more to unlock it again.",
+      "title": "Final Test locked",
+      "subtitle": "You have used all {{count}} attempts for the {{topic}} topic.",
+      "status": "Locked — {{count}} attempts used",
+      "starsLabel": "Stars to unlock",
+      "starsA11y": "{{earned}} of {{required}} stars to unlock",
+      "missing": "Earn {{count}} more stars to unlock one more attempt. Replaying this topic's lessons counts in full.",
+      "otherWays": "Other ways to earn stars",
+      "listening": "Listening practice",
+      "writing": "Writing practice",
+      "challenge": {
+        "daily": "Today's challenge",
+        "weekly": "Weekly challenge"
+      }
+    }
+  },
+  "practice": {
+    "score": {
+      "need": "Need {{percent}}%",
+      "a11y": "You scored {{score}}%, {{pass}}% needed to pass"
+    }
+  },
+  "level": {
+    "offlineBody": "Connect to the internet to change your level.",
+    "error": {
+      "network": "Could not connect. Check your connection and try again.",
+      "unknown": "The service is busy. Try again in a few minutes."
+    },
+    "change": {
+      "current": "Current level",
+      "body": "If your current level does not fit, choose another one. Moving up requires a test; moving down applies right away.",
+      "select": "Level to switch to",
+      "up": "move up, test required",
+      "down": "move down",
+      "takeTest": "Take the test",
+      "moveDown": "Move down to this level",
+      "resume": "Continue the test",
+      "inProgress": "You are taking the test for {{tier}}.",
+      "cooldown": "You cannot retake the test yet. Available {{time}}.",
+      "ruleWait": "If you fail, wait {{count}} days before retrying",
+      "rulePass": "Score {{percent}}% or more to move up",
+      "ruleKeep": "If you do not pass, your level stays the same",
+      "offline": "You need an internet connection to change your level.",
+      "downTitle": "Move down to {{tier}}?",
+      "downMessage": "Your roadmap restarts at Topic 1 of {{tier}}. To return to {{current}}, you need to pass the level-up test.",
+      "downConfirm": "Move down"
+    },
+    "intro": {
+      "bubble": "Answer one question at a time; you cannot go back.",
+      "title": "Level-up test: {{tier}}",
+      "fromTo": "From {{from}} to {{to}}",
+      "questions": "{{count}} questions",
+      "duration": "Time limit: {{count}} minutes",
+      "noBack": "You cannot return to answered questions",
+      "start": "Start the test"
+    },
+    "test": {
+      "eyebrow": "Question {{n}}/{{total}} · level up to {{tier}}",
+      "instruction": {
+        "fill_blank": "Choose the word that completes the sentence:",
+        "meaning": "Choose the correct meaning:"
+      },
+      "next": "Next",
+      "submit": "Submit",
+      "submitTitle": "Submit the test?",
+      "submitMessage": "You cannot change your answers after submitting.",
+      "exit": "Exit and keep answers",
+      "timeLeftA11y": "{{time}} left",
+      "oneMinuteLeft": "One minute left",
+      "timeUpSubmitted": "Time is up. Your answers were submitted.",
+      "timeUpOffline": "Time is up. Connect to the internet to submit.",
+      "submitNetwork": "Could not submit because of a network error. Your answers are kept.",
+      "submitUnknown": "Could not submit. Your answers are kept."
+    },
+    "result": {
+      "passedTitle": "You moved up to {{tier}}",
+      "failedTitle": "Not passed this time",
+      "old": "Old level",
+      "new": "New level",
+      "chip": "{{correct}}/{{total}} correct · {{score}}%",
+      "passedBody": "The roadmap for your new level is open.",
+      "passedBodyJump": "The roadmap for your new level is open. The levels in between count as completed.",
+      "failedBody": "You stay at {{tier}}. You can retake the test from {{time}}.",
+      "failedBodyNoWait": "You stay at {{tier}}.",
+      "toRoadmap": "Back to roadmap"
+    }
   }
 }

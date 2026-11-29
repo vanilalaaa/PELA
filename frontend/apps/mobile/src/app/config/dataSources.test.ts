@@ -16,6 +16,6 @@ describe('resolveDataSource', () => {
   });
   it('chỉ auth và writing là api (có endpoint trong OpenAPI)', () => {
     expect(FEATURES.filter((f) => dataSources[f] === 'api').sort()).toEqual(['auth', 'writing']);
-    expect(FEATURES).toHaveLength(15);
+    expect(FEATURES).toHaveLength(16);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatDateTime } from './dateFormat';
+import { formatDate, formatDateTime, formatDayMonth } from './dateFormat';
 
 // Tạo mốc theo giờ máy để test không phụ thuộc múi giờ.
 const iso = new Date(2026, 10, 7, 9, 5).toISOString();
@@ -16,5 +16,13 @@ describe('formatDateTime / formatDate', () => {
   it('null hoặc ISO hỏng → null', () => {
     expect(formatDateTime(null, 'vi')).toBeNull();
     expect(formatDate('not-a-date', 'en')).toBeNull();
+  });
+});
+
+describe('formatDayMonth', () => {
+  it('dd/MM (vi) · MM/dd (en)', () => {
+    const d = new Date(2026, 8, 28);
+    expect(formatDayMonth(d, 'vi')).toBe('28/09');
+    expect(formatDayMonth(d, 'en-US')).toBe('09/28');
   });
 });

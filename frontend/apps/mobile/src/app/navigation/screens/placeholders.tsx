@@ -12,27 +12,7 @@ const DEV = __DEV__
   ? [{ label: 'devUiKit', variant: 'ghost' as const, run: (n: RootNav) => n.navigate('DevUiKit') }]
   : [];
 
-// ---- MainTabs
-export const HomeScreen = placeholderScreen({
-  title: 'Home',
-  figma: '16 · USE-2, GAP-9',
-  edges: TAB,
-  actions: [
-    { label: 'dailyChallenge', variant: 'star', run: (n) => n.navigate('ChallengeSession', { type: 'daily' }) },
-    { label: 'continueLesson', run: (n) => n.navigate('LessonSession', { lessonId: DEMO }) },
-    { label: 'inbox', run: (n) => n.navigate('NotificationInbox') },
-    ...DEV,
-  ],
-});
-export const RoadmapScreen = placeholderScreen({
-  title: 'Roadmap',
-  figma: '17',
-  edges: TAB,
-  actions: [
-    { label: 'openLesson', run: (n) => n.navigate('LessonSession', { lessonId: DEMO }) },
-    { label: 'finalTest', run: (n) => n.navigate('FinalTestIntro', { topicId: DEMO }) },
-  ],
-});
+// ---- MainTabs (16 Home, 17 Roadmap đã có màn thật ở features/home, features/roadmap)
 export const PracticeScreen = placeholderScreen({
   title: 'Practice',
   figma: '35 · GAP-1',
@@ -58,19 +38,13 @@ export const ProfileScreen = placeholderScreen({
     { label: 'streak', run: (n) => n.navigate('Streak') },
     { label: 'badges', run: (n) => n.navigate('Badges') },
     { label: 'progressReport', run: (n) => n.navigate('ProgressReport') },
+    ...DEV,
     { label: 'friends', run: (n) => n.navigate('Friends') },
     { label: 'settings', run: (n) => n.navigate('Settings') },
   ],
 });
 
-// ---- Root: phiên học
-export const LessonSessionScreen = placeholderScreen({ title: 'LessonSession', figma: '18–24 · FLOW-2, FLOW-18' });
-export const FinalTestIntroScreen = placeholderScreen({
-  title: 'FinalTestIntro',
-  figma: '25 · FLOW-10',
-  actions: [{ label: 'startTest', variant: 'primary', run: (n) => n.navigate('FinalTestSession', { topicId: DEMO, attemptId: DEMO }) }],
-});
-export const FinalTestSessionScreen = placeholderScreen({ title: 'FinalTestSession', figma: 'GAP-4, 26/26b/26c · FLOW-1' });
+// ---- Root: phiên học (18–24 Lesson, 25–26c Final Test đã có màn thật ở features/lesson, features/finalTest)
 export const ChallengeSessionScreen = placeholderScreen({ title: 'ChallengeSession', figma: '36, 36b · FLOW-2, FLOW-14' });
 export const ListeningTopicsScreen = placeholderScreen({
   title: 'ListeningTopics',
@@ -127,11 +101,5 @@ export const EditProfileScreen = placeholderScreen({ title: 'EditProfile', figma
 export const ChangePasswordScreen = placeholderScreen({ title: 'ChangePassword', figma: '44' });
 export const ChangeEmailScreen = placeholderScreen({ title: 'ChangeEmail', figma: '45' });
 export const DeleteAccountScreen = placeholderScreen({ title: 'DeleteAccount', figma: '46, 46b' });
-export const ChangeLevelScreen = placeholderScreen({
-  title: 'ChangeLevel',
-  figma: '47 · FLOW-3, FLOW-5',
-  actions: [{ label: 'levelUpTest', variant: 'primary', run: (n) => n.navigate('LevelUpTest', { targetLevel: 'B1', attemptId: DEMO }) }],
-});
-export const LevelUpTestScreen = placeholderScreen({ title: 'LevelUpTest', figma: '47b, 47c, 47d' });
 export const RateAppScreen = placeholderScreen({ title: 'RateApp', figma: '49' });
 export const ReportProblemScreen = placeholderScreen({ title: 'ReportProblem', figma: 'GAP-3' });

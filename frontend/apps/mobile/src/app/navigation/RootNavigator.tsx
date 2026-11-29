@@ -12,12 +12,22 @@ import { DbCheckScreen } from '../dev/DbCheckScreen';
 import { useSession } from '../session/sessionStore';
 import { selectRootBranch } from '../session/rootBranch';
 import { useSessionBootstrap } from '../session/useSessionActions';
+import { useLessonOutboxSync } from '../hooks/useLessonOutboxSync';
 import { StaleSessionBanner } from '../session/StaleSessionBanner';
 import { AuthNavigator } from './AuthNavigator';
 import { MainTabs } from './MainTabs';
 import { OnboardingNavigator } from './OnboardingNavigator';
 import { SettingsScreen } from './screens/SettingsScreen';
 import * as P from './screens/placeholders';
+import { FinalTestIntroScreen } from '../../features/finalTest/presentation/FinalTestIntroScreen';
+import { FinalTestSessionScreen } from '../../features/finalTest/presentation/FinalTestSessionScreen';
+import { FinalTestResultScreen } from '../../features/finalTest/presentation/FinalTestResultScreen';
+import { ChangeLevelScreen } from '../../features/level/presentation/ChangeLevelScreen';
+import { LevelUpIntroScreen } from '../../features/level/presentation/LevelUpIntroScreen';
+import { LevelUpTestScreen } from '../../features/level/presentation/LevelUpTestScreen';
+import { LevelUpResultScreen } from '../../features/level/presentation/LevelUpResultScreen';
+import { LessonScreen } from '../../features/lesson/presentation/LessonScreen';
+import { LessonResultScreen } from '../../features/lesson/presentation/LessonResultScreen';
 import { createDevNavigationLog } from './devNavigationLog';
 import type { RootStackParamList } from './types';
 
@@ -67,6 +77,7 @@ export function RootNavigator() {
   const { t } = useTranslation();
   const theme = useTheme();
   useSessionBootstrap();
+  useLessonOutboxSync();
   const navigationRef = useNavigationContainerRef<RootStackParamList>();
   const [navLog] = React.useState(createDevNavigationLog);
   const branch = selectRootBranch(
@@ -111,9 +122,11 @@ export function RootNavigator() {
         ) : (
           <Stack.Group>
             <Stack.Screen name="Main" component={MainTabs} options={{ headerShown: false }} />
-            <Stack.Screen name="LessonSession" component={P.LessonSessionScreen} options={title('LessonSession')} />
-            <Stack.Screen name="FinalTestIntro" component={P.FinalTestIntroScreen} options={title('FinalTestIntro')} />
-            <Stack.Screen name="FinalTestSession" component={P.FinalTestSessionScreen} options={title('FinalTestSession')} />
+            <Stack.Screen name="LessonSession" component={LessonScreen} options={{ headerShown: false, gestureEnabled: false }} />
+            <Stack.Screen name="LessonResult" component={LessonResultScreen} options={{ headerShown: false, gestureEnabled: false }} />
+            <Stack.Screen name="FinalTestIntro" component={FinalTestIntroScreen} options={{ headerShown: false }} />
+            <Stack.Screen name="FinalTestSession" component={FinalTestSessionScreen} options={{ headerShown: false, gestureEnabled: false }} />
+            <Stack.Screen name="FinalTestResult" component={FinalTestResultScreen} options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="ChallengeSession" component={P.ChallengeSessionScreen} options={title('ChallengeSession')} />
             <Stack.Screen name="ListeningTopics" component={P.ListeningTopicsScreen} options={title('ListeningTopics')} />
             <Stack.Screen name="ListeningSession" component={P.ListeningSessionScreen} options={title('ListeningSession')} />
@@ -136,8 +149,10 @@ export function RootNavigator() {
             <Stack.Screen name="ChangePassword" component={P.ChangePasswordScreen} options={title('ChangePassword')} />
             <Stack.Screen name="ChangeEmail" component={P.ChangeEmailScreen} options={title('ChangeEmail')} />
             <Stack.Screen name="DeleteAccount" component={P.DeleteAccountScreen} options={title('DeleteAccount')} />
-            <Stack.Screen name="ChangeLevel" component={P.ChangeLevelScreen} options={title('ChangeLevel')} />
-            <Stack.Screen name="LevelUpTest" component={P.LevelUpTestScreen} options={title('LevelUpTest')} />
+            <Stack.Screen name="ChangeLevel" component={ChangeLevelScreen} options={title('ChangeLevel')} />
+            <Stack.Screen name="LevelUpIntro" component={LevelUpIntroScreen} options={{ headerShown: false }} />
+            <Stack.Screen name="LevelUpTest" component={LevelUpTestScreen} options={{ headerShown: false, gestureEnabled: false }} />
+            <Stack.Screen name="LevelUpResult" component={LevelUpResultScreen} options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Group screenOptions={{ presentation: 'modal' }}>
               <Stack.Screen name="ReportUser" component={P.ReportUserScreen} options={title('ReportUser')} />
               <Stack.Screen name="RateApp" component={P.RateAppScreen} options={title('RateApp')} />

@@ -1,7 +1,9 @@
 import { createContext, useContext } from 'react';
+import type { AudioPlayerPort } from '../core/application/audio';
 import type { AuthUseCases } from '../features/auth/application';
 import type { ChallengeUseCases } from '../features/challenge/application/challengeUseCases';
 import type { FinalTestUseCases } from '../features/finalTest/application/finalTestUseCases';
+import type { HomeUseCases } from '../features/home/application/homeUseCases';
 import type { GamificationUseCases } from '../features/gamification/application/gamificationUseCases';
 import type { LevelUseCases } from '../features/level/application/levelUseCases';
 import type { LessonUseCases } from '../features/lesson/application/lessonUseCases';
@@ -23,6 +25,7 @@ export interface UseCases {
   auth: AuthUseCases;
   onboarding: OnboardingUseCases;
   placement: PlacementUseCases;
+  home: HomeUseCases;
   roadmap: RoadmapUseCases;
   lesson: LessonUseCases;
   finalTest: FinalTestUseCases;
@@ -35,6 +38,8 @@ export interface UseCases {
   settings: SettingsUseCases;
   sync: SyncUseCases;
   level: LevelUseCases;
+  /** Phát audio dùng chung (câu nghe của Lesson, Listening). */
+  audio: AudioPlayerPort;
 }
 
 export const UseCasesContext = createContext<UseCases | null>(null);

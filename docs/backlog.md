@@ -49,3 +49,10 @@ Việc đã biết phải làm nhưng chưa tới lượt. Khi bắt đầu mộ
   migration), sửa `GenerateWritingPromptService` đọc ngưỡng theo level của learner, rồi **đo lại với bộ truy vấn thứ hai**
   (không dùng lại bộ đã dùng để chọn ngưỡng) và chọn ngưỡng có biên an toàn để không chặn nhầm yêu cầu bình thường. Chỉ làm
   sau khi xong các UC chính.
+- **Ảnh chụp offline của Home/Roadmap (mobile):** 16 Home và 17 Roadmap lưu ảnh chụp dữ liệu vào `database.localStorage`
+  của WatermelonDB theo userId (`createWatermelonSnapshotStore`, khoá `home.snapshot`, `roadmap.snapshot`). Khi làm đồng
+  bộ (UC-14, API-17): thay bằng bảng WatermelonDB (`topic`, `lesson`, tiến độ) để Lesson offline đọc chung một nguồn.
+- **Worker đồng bộ chung (UC-14, API-17):** Lesson hiện tự gửi lại bài chờ trong `outbox` (`entity_table = lesson_session`)
+  khi mở app và khi có mạng trở lại (`useLessonOutboxSync`). Khi làm sync: gom vào worker chung cho mọi loại bản ghi, có
+  backoff, giới hạn `retry_count`, và dọn dòng `synced`. Nội dung bài và phiên dở đang ở `database.localStorage`
+  (`lesson.content.*`, `lesson.progress.*`, `lesson.result.*`); chuyển sang bảng WatermelonDB cùng lúc.

@@ -7,7 +7,7 @@ import { Button, ChatBubble, ConfirmDialog, InlineAlert, Mascot, RankBadge, Scre
 import { PelaIcon } from '../../../core/ui/icons';
 import { useTheme } from '../../../core/ui/theme';
 import type { OnboardingStackParamList } from '../../../app/navigation/types';
-import { durationSec } from '../application/timer';
+import { durationSec } from '../../../core/application/countdown';
 import { AlreadyTakenNotice } from './AlreadyTakenNotice';
 import { usePlacementIntroViewModel } from './usePlacementIntroViewModel';
 

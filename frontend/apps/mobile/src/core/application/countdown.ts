@@ -1,5 +1,5 @@
 /**
- * Đồng hồ Placement (FLOW-10): thời gian còn lại tính từ `deadline` của server, bù lệch giờ thiết bị
+ * Đồng hồ bài thi có giới hạn (Placement FLOW-10, Level-Up UC-25 E2): thời gian còn lại tính từ `deadline` của server, bù lệch giờ thiết bị
  * bằng `serverTime` lúc nhận lượt. Không phụ thuộc giờ máy có đúng hay không.
  */
 export const WARNING_MS = 60_000;

@@ -1,16 +1,13 @@
-import type { CefrLevel, IsoDateTime, PracticeQuestion, RawAnswer } from '../../../domain/types';
+import type { CefrLevel, IsoDateTime } from '../../../domain/types';
 
-/** UC-25 đổi cấp (SRS 4.1.2 Level progress, 4.1.27 Level-up attempt; BR-28, AS-12). */
-export type LevelStatus = 'locked' | 'unlocked' | 'completed';
-
+/** UC-25 đổi cấp (SRS 4.1.2 Level progress, 4.1.27 Level-up attempt; BR-28, AS-12). Khuôn đề xuất ở API-18. */
 export interface LevelOption {
   cefrLevel: CefrLevel;
-  status: LevelStatus;
-  /** Lên cấp cần Level-Up Test; xuống cấp thì không (BR-28). */
-  requiresTest: boolean;
+  /** Lên cấp cần Level-Up Test; xuống cấp áp dụng ngay (BR-28). */
+  direction: 'up' | 'down';
 }
 
-/** Cấu hình bài thi do Admin chỉnh (AS-12; mặc định 20 câu, 20 phút, đạt 80%, chờ 7 ngày). Lấy từ server, không hard-code (MNT-3). */
+/** Cấu hình bài thi do Admin chỉnh (AS-12). Lấy từ server, không hard-code (MNT-3). */
 export interface LevelUpTestConfig {
   questionCount: number;
   durationMinutes: number;
@@ -24,30 +21,51 @@ export interface LevelOverview {
   testConfig: LevelUpTestConfig;
   /** Sau lượt trượt: thời điểm được thi lại (BR-28); null = thi được ngay. */
   nextAttemptAt: IsoDateTime | null;
-  /** Lượt đang làm dở (tối đa 1 lượt/learner). */
-  inProgressAttemptId: string | null;
+  /** Lượt đang làm dở (tối đa 1 lượt) và cấp đích của lượt đó. */
+  inProgress: { attemptId: string; targetLevel: CefrLevel } | null;
+  /** Giờ server lúc trả (so `nextAttemptAt` không phụ thuộc giờ máy). */
+  serverTime: IsoDateTime;
 }
 
+/** Câu Level-Up: sinh theo luật từ từ vựng các Topic đã phát hành của cấp đích (AS-12); không kèm đáp án. */
+export interface LevelUpQuestion {
+  questionId: string;
+  /** `fill_blank`: `text` có `___`; `meaning`: `text` là từ tiếng Anh, chọn nghĩa. */
+  kind: 'fill_blank' | 'meaning';
+  text: string;
+  options: string[];
+}
+
+/** Lượt thi do server cấp; start khi đang có lượt dở trả lại đúng lượt đó. */
 export interface LevelUpTest {
   attemptId: string;
   fromLevel: CefrLevel;
   targetLevel: CefrLevel;
-  questions: PracticeQuestion[];
-  startedAt: IsoDateTime;
-  deadlineAt: IsoDateTime;
+  questions: LevelUpQuestion[];
+  deadline: IsoDateTime;
+  serverTime: IsoDateTime;
 }
 
-export interface LevelUpSubmitInput {
-  attemptId: string;
-  answers: RawAnswer[];
+export interface LevelUpAnswer {
+  questionId: string;
+  answer: string;
 }
 
-/** Điểm và đạt/trượt do server chấm (BR-23); đạt thì đổi cấp ngay. */
+/** Server chấm (BR-23); đạt thì đổi cấp ngay, các cấp ở giữa tính là đã hoàn thành (BR-28). */
 export interface LevelUpResult {
   attemptId: string;
+  fromLevel: CefrLevel;
   targetLevel: CefrLevel;
   score: number;
+  correctCount: number;
+  totalCount: number;
+  passPercent: number;
   passed: boolean;
   newLevel: CefrLevel;
   nextAttemptAt: IsoDateTime | null;
 }
+
+/** Đang trong thời gian chờ sau lượt trượt (409, `details.nextAttemptAt`). */
+export const COOLDOWN_ACTIVE = 'COOLDOWN_ACTIVE';
+/** Lượt đã chấm / không còn hợp lệ. */
+export const LEVEL_UP_CONFLICT = 'LEVEL_UP_CONFLICT';

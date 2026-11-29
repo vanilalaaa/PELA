@@ -1,12 +1,13 @@
 {
   "common": {
     "ok": "Đồng ý",
-    "cancel": "Hủy",
+    "cancel": "Huỷ",
     "save": "Lưu",
     "close": "Đóng",
     "loading": "Đang tải...",
     "retry": "Thử lại",
-    "error": "Đã có lỗi xảy ra"
+    "error": "Đã có lỗi xảy ra",
+    "back": "Quay lại"
   },
   "uiKit": {
     "title": "UI Kit (dev)",
@@ -76,10 +77,28 @@
     "mascotName": "Thỏ PELA",
     "sectionDialog": "ConfirmDialog",
     "openDialog": "Mở hộp xác nhận",
-    "openDialogDestructive": "Mở hộp xác nhận phá hủy",
+    "openDialogDestructive": "Mở hộp xác nhận phá huỷ",
     "dialogTitle": "Xác nhận thao tác?",
     "dialogBody": "Hộp 2 nút ngang. Nút Back Android và chạm nền mờ đều đóng hộp.",
-    "resetOnboarding": "Đặt lại onboarding (mock)"
+    "resetOnboarding": "Đặt lại onboarding (mock)",
+    "learningVariantHint": "Dữ liệu Home/Roadmap (mock): kéo xuống để làm mới sau khi đổi.",
+    "learningVariant": {
+      "dailyNew": "Daily chưa làm",
+      "dailyResume": "Daily làm dở",
+      "dailyDone": "Daily đã xong",
+      "weekly": "Chủ nhật (Weekly)",
+      "finalTestLocked": "Final Test khoá",
+      "finalTestReady": "Final Test sẵn sàng"
+    },
+    "clearLearningSnapshots": "Xoá ảnh chụp Home/Roadmap",
+    "finalTestOutcome": {
+      "graded": "Chấm thật",
+      "pass": "Ép đạt",
+      "fail": "Ép trượt"
+    },
+    "finalTestHint": "Final Test và Level-Up (mock): kết quả khi nộp",
+    "resetFinalTest": "Đặt lại Final Test",
+    "resetLevel": "Đặt lại đổi cấp"
   },
   "dbCheck": {
     "title": "Kiểm tra DB (dev)",
@@ -332,7 +351,7 @@
       "submit": "Đặt lại mật khẩu",
       "resendCode": "Gửi lại mã",
       "done": "Mật khẩu đã được đổi. Hãy đăng nhập bằng mật khẩu mới.",
-      "cancelTitle": "Hủy đặt lại mật khẩu?",
+      "cancelTitle": "Huỷ đặt lại mật khẩu?",
       "cancelMessage": "Mật khẩu chưa được đổi. Bạn sẽ quay về màn đăng nhập.",
       "cancelConfirm": "Thoát",
       "cancelKeep": "Ở lại"
@@ -491,5 +510,392 @@
     },
     "alreadyTaken": "Bạn đã làm bài kiểm tra xếp lớp.",
     "continueToApp": "Vào học"
+  },
+  "learning": {
+    "state": {
+      "stale": "Đang hiển thị dữ liệu đã lưu. Kết nối mạng để cập nhật.",
+      "offlineTitle": "Không có kết nối mạng",
+      "offlineBody": "Kết nối mạng để tải lộ trình lần đầu.",
+      "errorTitle": "Chưa tải được dữ liệu",
+      "errorNetwork": "Kiểm tra kết nối mạng rồi thử lại.",
+      "errorUnknown": "Hệ thống đang bận. Thử lại sau ít phút.",
+      "emptyTitle": "Lộ trình đang được chuẩn bị",
+      "emptyBody": "Nội dung cho bậc của bạn sẽ có sớm.",
+      "loading": "Đang tải lộ trình",
+      "staleError": "Chưa cập nhật được dữ liệu mới. Đang hiển thị dữ liệu đã lưu."
+    }
+  },
+  "home": {
+    "greeting": {
+      "morning": "Chào buổi sáng, {{name}}",
+      "afternoon": "Chào buổi chiều, {{name}}",
+      "evening": "Chào buổi tối, {{name}}"
+    },
+    "you": "bạn",
+    "date": "{{weekday}}, {{date}}",
+    "weekday": [
+      "Chủ nhật",
+      "Thứ Hai",
+      "Thứ Ba",
+      "Thứ Tư",
+      "Thứ Năm",
+      "Thứ Sáu",
+      "Thứ Bảy"
+    ],
+    "notifications": "Thông báo",
+    "tierA11y": "Bậc {{tier}}",
+    "starsA11y": "Tổng {{count}} sao",
+    "streakA11y": "Chuỗi {{count}} ngày học, mở trang chuỗi ngày",
+    "progress": {
+      "eyebrow": "Tiến độ lộ trình",
+      "title": "Lộ trình {{tier}}",
+      "a11y": "Tiến độ lộ trình {{tier}}: {{percent}}%. Mở lộ trình",
+      "ringA11y": "Hoàn thành {{percent}}% lộ trình"
+    },
+    "skill": {
+      "vocabulary": "Từ vựng",
+      "listening": "Nghe",
+      "writing": "Viết"
+    },
+    "continue": {
+      "eyebrow": "Tiếp tục học",
+      "topic": "Topic {{order}} · {{name}}",
+      "lesson": "Bài {{order}}/{{count}} · {{title}}",
+      "cta": "Học tiếp"
+    },
+    "challenge": {
+      "eyebrow": {
+        "daily": "Thử thách hôm nay",
+        "weekly": "Thử thách tuần"
+      },
+      "start": "Ôn {{count}} câu",
+      "startDue": "Ôn {{count}} câu, gồm {{due}} thẻ đến hạn",
+      "resume": "Còn {{count}} câu",
+      "done": {
+        "daily": "Đã hoàn thành hôm nay",
+        "weekly": "Đã hoàn thành tuần này"
+      },
+      "maxStars": "Tối đa {{count}} sao",
+      "earnedA11y": "Đạt {{count}}/{{max}} sao",
+      "cta": {
+        "start": "Làm ngay",
+        "resume": "Làm tiếp",
+        "review": "Xem lại"
+      }
+    },
+    "topics": {
+      "title": "Lộ trình từ vựng",
+      "seeAll": "Xem tất cả",
+      "eyebrow": "Topic {{order}}",
+      "lessons": "{{done}}/{{count}} bài",
+      "notOpen": "Chưa mở",
+      "a11y": "Topic {{order}}: {{name}}, {{status}}"
+    }
+  },
+  "roadmap": {
+    "header": {
+      "progress": "{{percent}}% lộ trình"
+    },
+    "topic": {
+      "eyebrow": "Topic {{order}}",
+      "lessons": "{{done}}/{{count}} bài",
+      "a11y": "Topic {{order}}: {{name}}, {{done}}/{{count}} bài, {{status}}",
+      "status": {
+        "completed": "đã hoàn thành",
+        "in_progress": "đang học",
+        "available": "chưa bắt đầu",
+        "locked": "đang khoá"
+      },
+      "lockedPrevious": "Hoàn thành Final Test của Topic trước để mở Topic này."
+    },
+    "lesson": {
+      "learn": "Học",
+      "resume": "Học tiếp",
+      "review": "Ôn lại",
+      "a11y": "Bài {{order}}: {{title}}, {{state}}",
+      "state": {
+        "done": "đã xong, {{count}}/5 sao",
+        "current": "bài tiếp theo, chưa học",
+        "open": "chưa học",
+        "locked": "chưa mở",
+        "partial": "đang học, đã làm {{passed}} trên {{total}} câu"
+      },
+      "start": "Bắt đầu"
+    },
+    "final": {
+      "title": "Final Test",
+      "meta": "{{count}} câu · còn {{left}}/{{total}} lượt",
+      "metaPassed": "{{count}} câu · đã qua",
+      "captionPassed": "Final Test · Đã qua",
+      "captionLocked": "Final Test · Đang khoá",
+      "caption": "Final Test · {{left}}/{{total}} lượt",
+      "a11y": "Final Test, {{state}}",
+      "state": {
+        "passed": "đã qua",
+        "locked": "đang khoá",
+        "available": "sẵn sàng, chạm để bắt đầu"
+      }
+    },
+    "failed": {
+      "title": "Final Test đang khoá",
+      "body": "Kiếm thêm sao để mở thêm 1 lượt. Các bài của Topic vẫn học lại được.",
+      "progress": "{{earned}}/{{required}} sao"
+    },
+    "goal": {
+      "eyebrow": "Đích",
+      "title": "Hoàn thành cấp {{tier}}",
+      "body": "Thi Level-Up để lên bậc {{next}}",
+      "bodyTop": "Bạn đang ở bậc cao nhất"
+    },
+    "guideA11y": "Thỏ PELA",
+    "card": {
+      "meta": "Bài {{order}} · {{count}} từ mới",
+      "locked": "Hoàn thành bài trước để mở khoá",
+      "done": "Đã xong · học lại để nâng sao",
+      "partial": "Đang học · {{passed}}/{{total}} câu",
+      "notStarted": "Chưa học",
+      "finalBlocked": "Học xong các bài của chủ đề để mở Final Test",
+      "startFinal": "Làm bài",
+      "howUnlock": "Xem cách mở khoá"
+    }
+  },
+  "lesson": {
+    "exit": "Thoát bài học",
+    "exitTitle": "Thoát bài học?",
+    "exitMessage": "Tiến độ được giữ. Lần sau bạn học tiếp từ câu đang làm.",
+    "exitCancel": "Học tiếp",
+    "exitConfirm": "Thoát",
+    "check": "Kiểm tra",
+    "intro": {
+      "topic": "Topic {{order}} · {{name}}",
+      "title": "Lesson {{order}} · {{title}}",
+      "subtitle": "Từ vựng · Bài {{order}}/{{count}}",
+      "mix": "Xen kẽ từ mới và ôn lại từ đã học",
+      "formats": "Nhiều dạng bài: thẻ từ, trắc nghiệm, nghe",
+      "start": "Bắt đầu học"
+    },
+    "card": {
+      "new": "TỪ MỚI",
+      "example": "Ví dụ",
+      "next": "Tiếp theo"
+    },
+    "pos": {
+      "noun": "danh từ",
+      "verb": "động từ",
+      "adjective": "tính từ",
+      "adverb": "trạng từ"
+    },
+    "type": {
+      "mcq": "Chọn nghĩa đúng",
+      "listen_choose": "Nghe và chọn",
+      "spelling": "Ghép chữ",
+      "fill_blank": "Điền vào chỗ trống"
+    },
+    "question": {
+      "eyebrow": "Câu {{n}}/{{total}} · {{type}}",
+      "title": {
+        "mcq": "Từ này nghĩa là gì?",
+        "listen_choose": "Bạn nghe thấy từ nào?",
+        "spelling": "Ghép từ tiếng Anh có nghĩa:",
+        "fill_blank": "Chọn từ đúng để điền vào chỗ trống"
+      }
+    },
+    "audio": {
+      "play": "Phát âm thanh",
+      "playSlow": "Phát chậm 0.5x",
+      "playing": "Đang phát, chạm để phát lại",
+      "replay": "Chạm để nghe lại",
+      "speed": "Tốc độ {{speed}}",
+      "unavailable": "Câu này chưa có âm thanh",
+      "error": "Không phát được âm thanh. Bạn vẫn có thể trả lời."
+    },
+    "spelling": {
+      "slotEmpty": "Ô {{n}}, trống",
+      "slotFilled": "Ô {{n}}: {{letter}}",
+      "slotRemoveHint": "Chạm để gỡ chữ này",
+      "tile": "Chữ {{letter}}",
+      "tileUsed": "Chữ {{letter}}, đã dùng",
+      "undo": "Hoàn tác",
+      "clear": "Xoá hết"
+    },
+    "fill": {
+      "hint": "Gợi ý: {{hint}}",
+      "blankEmpty": "Chỗ trống, chưa có từ",
+      "blankFilled": "Chỗ trống: {{word}}",
+      "blankRemoveHint": "Chạm để gỡ từ",
+      "chipUsed": "{{word}}, đã điền"
+    },
+    "feedback": {
+      "correct": "Chính xác. Bạn làm tốt lắm.",
+      "wrong": "Chưa đúng. Câu này sẽ quay lại cuối bài.",
+      "revealed": "Sai 3 lần liên tiếp. Xem đáp án rồi học tiếp, câu này được tính là đã qua.",
+      "answerIs": "Đáp án đúng:",
+      "explanation": "Giải thích:",
+      "continue": "Tiếp tục",
+      "collapse": "Thu gọn",
+      "expand": "Mở rộng"
+    },
+    "result": {
+      "title": "Hoàn thành bài học",
+      "starsA11y": "Đạt {{count}}/{{max}} sao",
+      "starsProvisionalA11y": "Tạm tính {{count}}/{{max}} sao, đang đồng bộ",
+      "added": "+{{count}} sao vào tổng",
+      "provisional": "Tạm tính · đang đồng bộ",
+      "correct": "Đúng lần đầu",
+      "accuracy": "Độ chính xác",
+      "kinds": "Các dạng bài đã luyện",
+      "kind": {
+        "card": "Thẻ từ mới",
+        "mcq": "Trắc nghiệm",
+        "listen_choose": "Nghe và chọn",
+        "spelling": "Ghép chữ",
+        "fill_blank": "Điền từ"
+      },
+      "continue": "Tiếp tục lộ trình"
+    },
+    "offlineBody": "Kết nối mạng để tải bài học này lần đầu. Sau đó bạn học được cả khi không có mạng."
+  },
+  "finalTest": {
+    "attemptsLeft": "Còn {{left}}/{{total}} lượt thi",
+    "offlineBody": "Kết nối mạng để làm Final Test.",
+    "intro": {
+      "bubble": "Qua bài này là bạn hoàn thành chủ đề {{topic}}.",
+      "title": "Final Test · {{topic}}",
+      "subtitle": "Kiểm tra toàn bộ từ vựng của chủ đề {{topic}}.",
+      "questions": "{{count}} câu: trắc nghiệm, nghe, ghép chữ, điền từ",
+      "passMark": "Đạt từ {{percent}}% để hoàn thành chủ đề",
+      "start": "Bắt đầu kiểm tra",
+      "resume": "Làm tiếp bài kiểm tra",
+      "offline": "Cần kết nối mạng để làm và nộp bài kiểm tra.",
+      "passed": "Bạn đã qua Final Test của chủ đề này.",
+      "backToRoadmap": "Về lộ trình"
+    },
+    "error": {
+      "network": "Không kết nối được. Kiểm tra mạng rồi thử lại.",
+      "unknown": "Hệ thống đang bận. Thử lại sau ít phút."
+    },
+    "session": {
+      "eyebrow": "Câu {{n}}/{{total}} · {{type}}",
+      "next": "Tiếp theo",
+      "submit": "Nộp bài",
+      "submitTitle": "Nộp bài?",
+      "submitMessage": "Sau khi nộp không sửa được đáp án.",
+      "exitTitle": "Thoát?",
+      "exitMessage": "Bài làm được giữ, lần sau sẽ tiếp tục đúng bộ câu này.",
+      "exit": "Thoát",
+      "keepGoing": "Ở lại"
+    },
+    "submitError": {
+      "offline": "Cần kết nối mạng để nộp bài. Bài làm vẫn được giữ.",
+      "network": "Chưa nộp được do lỗi mạng. Bài làm vẫn được giữ.",
+      "unknown": "Chưa nộp được. Bài làm vẫn được giữ."
+    },
+    "result": {
+      "correct": "Câu đúng",
+      "accuracy": "Độ chính xác",
+      "continue": "Tiếp tục lộ trình",
+      "passedBanner": "Đã hoàn thành chủ đề",
+      "topicLabel": "Topic {{order}} · {{name}}",
+      "passedTitle": "Bạn đã hoàn thành chủ đề {{topic}}",
+      "wordsAdded": "{{count}} từ của chủ đề đã được thêm vào danh sách ôn tập hằng ngày.",
+      "unlocked": "Đã mở khoá",
+      "scoreLine": "Bạn đạt {{score}}% · {{correct}}/{{total}} câu",
+      "missing": "Thiếu {{count}} câu",
+      "yourScore": "Điểm của bạn",
+      "reviewList": "Nên ôn lại",
+      "lesson": "Bài {{order}} · {{title}}",
+      "lessonA11y": "Bài {{order}}: {{title}}, sai {{count}} từ. Chạm để ôn",
+      "reviewLesson": "Ôn bài {{title}}",
+      "retryNow": "Thi lại ngay (còn {{count}} lượt)",
+      "retryBubble": "Ôn các bài bên dưới rồi thi lại.",
+      "retryTitle": "Chưa đạt lần này"
+    },
+    "locked": {
+      "bubble": "Cần ôn thêm để mở khoá lại.",
+      "title": "Final Test đã khoá",
+      "subtitle": "Bạn đã dùng hết {{count}} lượt thi của chủ đề {{topic}}.",
+      "status": "Đã khoá — hết {{count}} lượt",
+      "starsLabel": "Sao để mở khoá",
+      "starsA11y": "Đã có {{earned}} trên {{required}} sao để mở khoá",
+      "missing": "Kiếm thêm {{count}} sao để mở thêm 1 lượt thi. Học lại bài của chủ đề này được tính đủ sao.",
+      "otherWays": "Cách khác để kiếm sao",
+      "listening": "Luyện nghe",
+      "writing": "Luyện viết",
+      "challenge": {
+        "daily": "Thử thách hôm nay",
+        "weekly": "Thử thách tuần"
+      }
+    }
+  },
+  "practice": {
+    "score": {
+      "need": "Cần {{percent}}%",
+      "a11y": "Bạn đạt {{score}}%, cần {{pass}}% để đạt"
+    }
+  },
+  "level": {
+    "offlineBody": "Kết nối mạng để đổi cấp.",
+    "error": {
+      "network": "Không kết nối được. Kiểm tra mạng rồi thử lại.",
+      "unknown": "Hệ thống đang bận. Thử lại sau ít phút."
+    },
+    "change": {
+      "current": "Cấp hiện tại",
+      "body": "Thấy cấp hiện tại chưa phù hợp thì chọn cấp khác. Lên cấp cần làm bài kiểm tra; xuống cấp áp dụng ngay.",
+      "select": "Cấp muốn chuyển",
+      "up": "lên cấp, cần thi",
+      "down": "xuống cấp",
+      "takeTest": "Làm bài kiểm tra",
+      "moveDown": "Chuyển xuống cấp này",
+      "resume": "Làm tiếp bài kiểm tra",
+      "inProgress": "Đang làm bài kiểm tra lên {{tier}}.",
+      "cooldown": "Chưa thi lại được. Mở lại {{time}}.",
+      "ruleWait": "Trượt thì chờ {{count}} ngày mới thi lại",
+      "rulePass": "Đạt từ {{percent}}% để lên cấp đã chọn",
+      "ruleKeep": "Chưa đạt thì giữ nguyên cấp hiện tại",
+      "offline": "Cần kết nối mạng để đổi cấp.",
+      "downTitle": "Chuyển xuống {{tier}}?",
+      "downMessage": "Lộ trình bắt đầu lại từ Topic 1 của cấp {{tier}}. Muốn quay lại cấp {{current}}, bạn cần làm bài kiểm tra lên cấp.",
+      "downConfirm": "Chuyển xuống"
+    },
+    "intro": {
+      "bubble": "Làm từng câu một, không quay lại câu đã trả lời.",
+      "title": "Kiểm tra lên cấp {{tier}}",
+      "fromTo": "Từ {{from}} lên {{to}}",
+      "questions": "{{count}} câu",
+      "duration": "Thời gian làm bài: {{count}} phút",
+      "noBack": "Không quay lại câu đã trả lời",
+      "start": "Bắt đầu kiểm tra"
+    },
+    "test": {
+      "eyebrow": "Câu {{n}}/{{total}} · lên cấp {{tier}}",
+      "instruction": {
+        "fill_blank": "Chọn từ đúng để hoàn thành câu:",
+        "meaning": "Chọn nghĩa đúng của từ:"
+      },
+      "next": "Tiếp theo",
+      "submit": "Nộp bài",
+      "submitTitle": "Nộp bài?",
+      "submitMessage": "Sau khi nộp không sửa được đáp án.",
+      "exit": "Thoát, giữ bài làm",
+      "timeLeftA11y": "Còn {{time}}",
+      "oneMinuteLeft": "Còn 1 phút",
+      "timeUpSubmitted": "Đã hết giờ. Bài làm đã được nộp.",
+      "timeUpOffline": "Đã hết giờ. Cần kết nối mạng để nộp bài.",
+      "submitNetwork": "Chưa nộp được do lỗi mạng. Bài làm vẫn được giữ.",
+      "submitUnknown": "Chưa nộp được. Bài làm vẫn được giữ."
+    },
+    "result": {
+      "passedTitle": "Bạn đã lên cấp {{tier}}",
+      "failedTitle": "Chưa lên cấp lần này",
+      "old": "Cấp cũ",
+      "new": "Cấp mới",
+      "chip": "{{correct}}/{{total}} câu đúng · {{score}}%",
+      "passedBody": "Lộ trình của cấp mới đã được mở.",
+      "passedBodyJump": "Lộ trình của cấp mới đã được mở. Các cấp ở giữa được tính là đã hoàn thành.",
+      "failedBody": "Cấp {{tier}} giữ nguyên. Bạn có thể thi lại từ {{time}}.",
+      "failedBodyNoWait": "Cấp {{tier}} giữ nguyên.",
+      "toRoadmap": "Về lộ trình"
+    }
   }
 }

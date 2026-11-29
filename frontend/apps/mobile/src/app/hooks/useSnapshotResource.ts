@@ -1,0 +1,74 @@
+import { useCallback, useEffect, useRef } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { onlineManager } from '@tanstack/react-query';
+import { create } from 'zustand';
+import {
+  INITIAL_SNAPSHOT_STATE,
+  refreshWithSnapshot,
+  type SnapshotState,
+  type SnapshotStore,
+} from '../../core/application/snapshot';
+import { useSession } from '../session/sessionStore';
+import { useOnlineStatus } from './useOnlineStatus';
+
+/** Trạng thái dùng chung giữa các màn (Home và Roadmap cùng đọc tổng quan), theo khoá `<tên>:<userId>`. */
+const useResourceCache = create<{
+  states: Record<string, SnapshotState<unknown>>;
+  set: (key: string, state: SnapshotState<unknown>) => void;
+}>((set) => ({
+  states: {},
+  set: (key, state) => set((s) => ({ states: { ...s.states, [key]: state } })),
+}));
+
+const inflight = new Map<string, Promise<void>>();
+
+/** Chỉ dùng trong test và khi đăng xuất: bỏ trạng thái đang giữ trong bộ nhớ. */
+export function resetSnapshotResources() {
+  useResourceCache.setState({ states: {} });
+  inflight.clear();
+}
+
+/**
+ * Dữ liệu màn có ảnh chụp offline: lần đầu hiện ảnh chụp rồi làm mới; mỗi lần vào màn làm mới lại; có mạng
+ * trở lại thì làm mới nếu đang hiện dữ liệu cũ hoặc lỗi. Nhiều màn cùng khoá dùng chung một lần tải.
+ */
+export function useSnapshotResource<T>(name: string, store: SnapshotStore<T>, fetch: () => Promise<T>) {
+  const userId = useSession((s) => s.me?.userId ?? null);
+  const online = useOnlineStatus();
+  const key = `${name}:${userId ?? '-'}`;
+  const state = (useResourceCache((s) => s.states[key]) ?? INITIAL_SNAPSHOT_STATE) as SnapshotState<T>;
+  const latest = useRef({ store, fetch, userId, key });
+  latest.current = { store, fetch, userId, key };
+
+  const refresh = useCallback((): Promise<void> => {
+    const { store: st, fetch: f, userId: uid, key: k } = latest.current;
+    const running = inflight.get(k);
+    if (running) return running;
+    const current = (useResourceCache.getState().states[k]?.data ?? null) as T | null;
+    const p = refreshWithSnapshot<T>({
+      userId: uid,
+      store: st,
+      fetch: f,
+      online: onlineManager.isOnline(),
+      current,
+      emit: (s) => useResourceCache.getState().set(k, s as SnapshotState<unknown>),
+    }).finally(() => inflight.delete(k));
+    inflight.set(k, p);
+    return p;
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void refresh();
+    }, [refresh]),
+  );
+
+  // Có mạng lại: làm mới nếu đang hiện dữ liệu cũ hoặc đang báo lỗi.
+  const needsRetry = state.stale || state.error !== null;
+  useEffect(() => {
+    if (online && needsRetry && !state.loading) void refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [online]);
+
+  return { ...state, online, refresh };
+}

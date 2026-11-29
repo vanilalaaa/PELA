@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, ScrollView, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, RefreshControl, ScrollView, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { KeyboardRevealContext } from './keyboardReveal';
@@ -51,6 +51,10 @@ export interface ScreenProps {
   footerWithKeyboard?: boolean;
   /** Nền trong suốt để thấy nền vẽ phía sau (vd. gradient ở 13). Mặc định bgCanvas. */
   transparent?: boolean;
+  /** Vùng cố định phía trên vùng cuộn (vd. lời chào ở 16 Home, thanh bậc ở 17 Roadmap). */
+  header?: React.ReactNode;
+  /** Kéo xuống để làm mới (RefreshControl). */
+  refreshControl?: React.ReactElement<React.ComponentProps<typeof RefreshControl>>;
   testID?: string;
 }
 
@@ -58,7 +62,7 @@ export interface ScreenProps {
  * Khung màn chung: nền bgCanvas, chừa safe area trên/dưới (tai thỏ, thanh điều hướng Android),
  * tuỳ chọn cuộn. Mọi màn dùng khung này thay vì tự xử lý inset.
  */
-export function Screen({ children, scroll = true, edges = ['top', 'bottom'], padded = true, contentStyle, transparent = false, footer, footerWithKeyboard = false, testID }: ScreenProps) {
+export function Screen({ children, scroll = true, edges = ['top', 'bottom'], padded = true, contentStyle, transparent = false, footer, footerWithKeyboard = false, header, refreshControl, testID }: ScreenProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const topInset = edges.includes('top') ? insets.top : 0;
@@ -113,6 +117,9 @@ export function Screen({ children, scroll = true, edges = ['top', 'bottom'], pad
   ];
   // Safe area trên nằm NGOÀI vùng cuộn để nội dung không trượt xuống dưới thanh trạng thái khi cuộn.
   const frame = { flex: 1, paddingTop: topInset, backgroundColor: transparent ? 'transparent' : theme.colors.bgCanvas };
+  const headerView = header ? (
+    <View style={{ paddingHorizontal: padded ? theme.spacing.screenGutter : 0, paddingTop: theme.spacing.xs }}>{header}</View>
+  ) : null;
   const footerView = footer && (footerWithKeyboard || !keyboardOpen) ? (
     <View
       style={{
@@ -129,6 +136,7 @@ export function Screen({ children, scroll = true, edges = ['top', 'bottom'], pad
   if (!scroll) {
     return (
       <View testID={testID} style={frame}>
+        {headerView}
         <View style={[{ flex: 1 }, inner]}>{children}</View>
         {footerView}
       </View>
@@ -136,6 +144,7 @@ export function Screen({ children, scroll = true, edges = ['top', 'bottom'], pad
   }
   return (
     <View testID={testID} style={frame}>
+      {headerView}
       {/* Bàn phím không che ô nhập: thu vùng cuộn lại khi bàn phím mở (app edge-to-edge nên Android cũng cần).
           Chạm vùng trống hoặc kéo để đóng bàn phím. */}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
@@ -148,6 +157,7 @@ export function Screen({ children, scroll = true, edges = ['top', 'bottom'], pad
           contentContainerStyle={[{ flexGrow: 1 }, inner]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
+          refreshControl={refreshControl}
         >
           {children}
         </ScrollView>

@@ -1,7 +1,7 @@
 import type { PlacementRepository } from './PlacementRepository';
 import type { PlacementProgressStore } from './PlacementProgressStore';
 import { newProgress, parsePlacementProgress, toSubmitAnswers, type PlacementProgress } from './placementProgress';
-import { clockOffsetMs, remainingMs } from './timer';
+import { clockOffsetMs, remainingMs } from '../../../core/application/countdown';
 import { PLACEMENT_ALREADY_TAKEN, type PlacementResult } from './types';
 
 /** Lỗi 409 khi đã làm bài (BR-19): caller lấy lại trạng thái từ server rồi vào app. */

@@ -84,6 +84,7 @@ export interface ColorTokens {
   borderDefault: string;
   borderStrong: string;
   borderFocus: string;
+  borderAccent: string;
   borderError: string;
   scrim: string;
   starBg: string;
@@ -123,6 +124,7 @@ export const colorTokens: ColorTokens = {
   borderDefault: palette.ink[200], // var(--color-border-default)
   borderStrong: palette.ink[300], // var(--color-border-strong)
   borderFocus: palette.blue[500], // var(--color-border-focus)
+  borderAccent: palette.blue[300], // var(--blue-300): viền thẻ đang học (16 Home, 17 Roadmap)
   borderError: palette.coral[500], // var(--color-border-error)
   scrim: 'rgba(31, 42, 68, 0.38)', // lớp phủ modal: ink-900 38% (Figma có thêm blur 4px; app không dùng blur)
   starBg: palette.amber[100], // var(--star-bg)

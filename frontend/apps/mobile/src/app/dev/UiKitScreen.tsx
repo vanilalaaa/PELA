@@ -5,9 +5,10 @@ import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../core/ui/theme';
 import { BottomSheet, Button, Chip, ConfirmDialog, Screen } from '../../core/ui/components';
 import { UIIcon } from '../../core/ui/icons';
-import { useDevMockSettings, type MockMode } from '../../core/infrastructure/mock';
+import { FINAL_TEST_OUTCOME_MODES, LEARNING_VARIANTS, useDevFinalTestOutcome, useDevLearningVariant, useDevMockSettings, type MockMode } from '../../core/infrastructure/mock';
 import { useQuery } from '@tanstack/react-query';
-import { resetMockOnboardingForDev, resolvedDataSources } from '../container';
+import { clearLearningSnapshotsForDev, resetMockFinalTestForDev, resetMockLevelForDev, resetMockOnboardingForDev, resolvedDataSources } from '../container';
+import { resetSnapshotResources } from '../hooks/useSnapshotResource';
 import { useSession } from '../session/sessionStore';
 import { useUseCases } from '../UseCasesContext';
 
@@ -28,6 +29,10 @@ export function UiKitScreen() {
   const navigation = useNavigation();
   const mockMode = useDevMockSettings((st) => st.mode);
   const setMockMode = useDevMockSettings((st) => st.setMode);
+  const learningVariant = useDevLearningVariant((st) => st.variant);
+  const setLearningVariant = useDevLearningVariant((st) => st.setVariant);
+  const ftMode = useDevFinalTestOutcome((st) => st.mode);
+  const setFtMode = useDevFinalTestOutcome((st) => st.setMode);
   const sources = resolvedDataSources();
   const { roadmap } = useUseCases();
   // Thử gọi một Mock repository để thấy 3 chế độ: số chủ đề / mảng rỗng / mã lỗi.
@@ -85,6 +90,7 @@ export function UiKitScreen() {
               label={t(`uiKit.mockMode.${m}`)}
               variant={mockMode === m ? 'primary' : 'secondary'}
               onPress={() => setMockMode(m)}
+              testID={`uikit-mock-${m}`}
             />
           ))}
         </View>
@@ -94,6 +100,44 @@ export function UiKitScreen() {
             {probeText}
           </Text>
         ) : null}
+        <Text style={{ color: theme.colors.textSecondary, ...theme.typeScale.caption }}>{t('uiKit.learningVariantHint')}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
+          {LEARNING_VARIANTS.map((v) => (
+            <Button
+              key={v}
+              size="sm"
+              label={t(`uiKit.learningVariant.${v}`)}
+              variant={learningVariant === v ? 'primary' : 'secondary'}
+              onPress={() => setLearningVariant(v)}
+              testID={`uikit-variant-${v}`}
+            />
+          ))}
+        </View>
+        <Text style={{ color: theme.colors.textSecondary, ...theme.typeScale.caption }}>{t('uiKit.finalTestHint')}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
+          {FINAL_TEST_OUTCOME_MODES.map((m) => (
+            <Button
+              key={m}
+              size="sm"
+              label={t(`uiKit.finalTestOutcome.${m}`)}
+              variant={ftMode === m ? 'primary' : 'secondary'}
+              onPress={() => setFtMode(m)}
+              testID={`uikit-ft-${m}`}
+            />
+          ))}
+          <Button size="sm" variant="soft" label={t('uiKit.resetFinalTest')} onPress={() => void resetMockFinalTestForDev()} testID="uikit-ft-reset" />
+          <Button size="sm" variant="soft" label={t('uiKit.resetLevel')} onPress={() => void resetMockLevelForDev()} testID="uikit-level-reset" />
+        </View>
+        <Button
+          size="sm"
+          variant="soft"
+          label={t('uiKit.clearLearningSnapshots')}
+          onPress={async () => {
+            await clearLearningSnapshotsForDev();
+            resetSnapshotResources();
+          }}
+          testID="uikit-clear-snapshots"
+        />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.xs }}>
           {Object.entries(sources).map(([feature, source]) => (
             <Chip key={feature} label={`${feature}: ${source}`} tone={source === 'api' ? 'sky' : 'neutral'} />

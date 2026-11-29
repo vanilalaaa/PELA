@@ -29,3 +29,10 @@ export function formatDateTime(iso: string | null, lang: string): string | null 
   const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   return `${isVi(lang) ? 'lúc' : 'at'} ${time}, ${formatDate(iso, lang)}`;
 }
+
+/** Ngày/tháng ngắn theo giờ máy: dd/MM (vi) · MM/dd (en). */
+export function formatDayMonth(date: Date, lang: string): string {
+  const day = pad(date.getDate());
+  const month = pad(date.getMonth() + 1);
+  return isVi(lang) ? `${day}/${month}` : `${month}/${day}`;
+}

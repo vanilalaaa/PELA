@@ -29,12 +29,22 @@ import { createCryptoIdGenerator } from '../core/infrastructure/id/cryptoIdGener
 import type { IdGeneratorPort } from '../core/application/idGenerator';
 import { createPlacementUseCases } from '../features/placement/application/placementUseCases';
 import { createMockPlacementRepository, resetMockPlacement } from '../features/placement/infrastructure/MockPlacementRepository';
-import { createRoadmapUseCases } from '../features/roadmap/application/roadmapUseCases';
+import { createRoadmapUseCases, parseRoadmap } from '../features/roadmap/application/roadmapUseCases';
+import { createHomeUseCases, parseHomeSummary } from '../features/home/application/homeUseCases';
+import { createMockHomeRepository } from '../features/home/infrastructure/MockHomeRepository';
+import { createWatermelonSnapshotStore } from '../core/infrastructure/storage/watermelonSnapshotStore';
 import { createMockRoadmapRepository } from '../features/roadmap/infrastructure/MockRoadmapRepository';
 import { createLessonUseCases } from '../features/lesson/application/lessonUseCases';
+import {
+  createWatermelonLessonContentCache,
+  createWatermelonLessonOutbox,
+  createWatermelonLessonProgressStore,
+} from '../features/lesson/infrastructure/WatermelonLessonStores';
+import { createExpoAudioPlayer, createExpoAudioPrefetch } from '../core/infrastructure/audio/expoAudioPlayer';
 import { createMockLessonRepository } from '../features/lesson/infrastructure/MockLessonRepository';
 import { createFinalTestUseCases } from '../features/finalTest/application/finalTestUseCases';
-import { createMockFinalTestRepository } from '../features/finalTest/infrastructure/MockFinalTestRepository';
+import { createMockFinalTestRepository, resetMockFinalTest } from '../features/finalTest/infrastructure/MockFinalTestRepository';
+import { createWatermelonFinalTestProgressStore } from '../features/finalTest/infrastructure/WatermelonFinalTestProgressStore';
 import { createChallengeUseCases } from '../features/challenge/application/challengeUseCases';
 import { createMockChallengeRepository } from '../features/challenge/infrastructure/MockChallengeRepository';
 import { createListeningUseCases } from '../features/listening/application/listeningUseCases';
@@ -48,7 +58,9 @@ import { createMockGamificationRepository } from '../features/gamification/infra
 import { createSettingsUseCases } from '../features/settings/application/settingsUseCases';
 import { createMockSettingsRepository } from '../features/settings/infrastructure/MockSettingsRepository';
 import { createLevelUseCases } from '../features/level/application/levelUseCases';
-import { createMockLevelRepository } from '../features/level/infrastructure/MockLevelRepository';
+import { createMockLevelRepository, resetMockLevel } from '../features/level/infrastructure/MockLevelRepository';
+import { createWatermelonLevelProgressStore } from '../features/level/infrastructure/WatermelonLevelProgressStore';
+import { useSession } from './session/sessionStore';
 import { createSyncUseCases } from '../features/sync/application/syncUseCases';
 import { createMockSyncRepository } from '../features/sync/infrastructure/MockSyncRepository';
 import { FEATURES, resolveDataSource, type DataSource, type FeatureName } from './config/dataSources';
@@ -158,6 +170,25 @@ export async function resetMockOnboardingForDev(): Promise<void> {
   await createWatermelonPlacementProgressStore(getDatabase).clear();
 }
 
+/** Chỉ dùng ở DevUiKit (__DEV__): đưa Final Test mock về chưa thi lượt nào. */
+export async function resetMockFinalTestForDev(): Promise<void> {
+  if (!__DEV__) return;
+  await resetMockFinalTest(mockStore);
+}
+
+/** Chỉ dùng ở DevUiKit (__DEV__): đưa mock đổi cấp về ban đầu (cấp theo onboarding, không thời gian chờ). */
+export async function resetMockLevelForDev(): Promise<void> {
+  if (!__DEV__) return;
+  await resetMockLevel(mockStore);
+  await createWatermelonLevelProgressStore(getDatabase).clear();
+}
+
+/** Chỉ dùng ở DevUiKit (__DEV__): xoá ảnh chụp Home/Roadmap để thử trạng thái chưa có dữ liệu. */
+export async function clearLearningSnapshotsForDev(): Promise<void> {
+  if (!__DEV__) return;
+  await Promise.all([useCases.home.snapshots.clear(), useCases.roadmap.snapshots.clear()]);
+}
+
 /** Use case của mọi tính năng, đã tiêm repository (mock hoặc API). */
 export const useCases: UseCases = {
   auth: createAuthUseCases(pick('auth', createMockAuthRepository, createApiAuthRepository), tokenStore),
@@ -167,9 +198,30 @@ export const useCases: UseCases = {
     createWatermelonPlacementProgressStore(getDatabase),
     () => Date.now(),
   ),
-  roadmap: createRoadmapUseCases(pick('roadmap', createMockRoadmapRepository)),
-  lesson: createLessonUseCases(pick('lesson', createMockLessonRepository)),
-  finalTest: createFinalTestUseCases(pick('finalTest', createMockFinalTestRepository)),
+  home: createHomeUseCases(
+    pick('home', () => createMockHomeRepository(mockStore)),
+    createWatermelonSnapshotStore(getDatabase, 'home.snapshot', parseHomeSummary),
+  ),
+  roadmap: createRoadmapUseCases(
+    pick('roadmap', () => createMockRoadmapRepository(mockStore)),
+    createWatermelonSnapshotStore(getDatabase, 'roadmap.snapshot', parseRoadmap),
+  ),
+  lesson: createLessonUseCases(
+    pick('lesson', () => createMockLessonRepository(mockStore)),
+    {
+      content: createWatermelonLessonContentCache(getDatabase),
+      progress: createWatermelonLessonProgressStore(getDatabase),
+      outbox: createWatermelonLessonOutbox(getDatabase),
+    },
+    idGenerator,
+    () => new Date(),
+    createExpoAudioPrefetch(),
+  ),
+  audio: createExpoAudioPlayer(),
+  finalTest: createFinalTestUseCases(
+    pick('finalTest', () => createMockFinalTestRepository(mockStore)),
+    createWatermelonFinalTestProgressStore(getDatabase),
+  ),
   challenge: createChallengeUseCases(pick('challenge', createMockChallengeRepository)),
   writing: createWritingUseCases(pick('writing', createMockWritingRepository, createApiWritingRepository)),
   listening: createListeningUseCases(pick('listening', createMockListeningRepository)),
@@ -178,5 +230,12 @@ export const useCases: UseCases = {
   gamification: createGamificationUseCases(pick('gamification', createMockGamificationRepository)),
   settings: createSettingsUseCases(pick('settings', createMockSettingsRepository)),
   sync: createSyncUseCases(pick('sync', createMockSyncRepository)),
-  level: createLevelUseCases(pick('level', createMockLevelRepository)),
+  level: createLevelUseCases(
+    pick('level', () => createMockLevelRepository(mockStore, () => useSession.getState().me?.email ?? null)),
+    createWatermelonLevelProgressStore(getDatabase),
+    () => Date.now(),
+    async () => {
+      await Promise.all([useCases.home.snapshots.clear(), useCases.roadmap.snapshots.clear()]);
+    },
+  ),
 };
