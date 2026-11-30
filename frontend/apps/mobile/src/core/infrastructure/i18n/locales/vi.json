@@ -938,7 +938,6 @@
     }
   },
   "editProfile": {
-    "avatarHint": "Chạm biểu tượng máy ảnh để đổi ảnh",
     "changeAvatar": "Đổi ảnh đại diện",
     "sheetTitle": "Đổi ảnh đại diện",
     "fromLibrary": "Chọn từ thư viện",

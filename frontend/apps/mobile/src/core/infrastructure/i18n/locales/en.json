@@ -942,7 +942,6 @@
     }
   },
   "editProfile": {
-    "avatarHint": "Tap the camera icon to change your photo",
     "changeAvatar": "Change profile photo",
     "sheetTitle": "Change profile photo",
     "fromLibrary": "Choose from library",

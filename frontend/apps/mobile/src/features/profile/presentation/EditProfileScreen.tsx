@@ -175,12 +175,11 @@ export function EditProfileScreen() {
               </Pressable>
             )}
           </View>
-          <Text
-            style={[theme.typeScale.caption, styles.center, { color: vm.uploading ? theme.colors.textLink : theme.colors.textSecondary }]}
-            accessibilityLiveRegion="polite"
-          >
-            {vm.uploading ? t('editProfile.uploading') : t('editProfile.avatarHint')}
-          </Text>
+          {vm.uploading ? (
+            <Text style={[theme.typeScale.caption, styles.center, { color: theme.colors.textLink }]} accessibilityLiveRegion="polite">
+              {t('editProfile.uploading')}
+            </Text>
+          ) : null}
         </View>
         {vm.avatarError ? (
           <InlineAlert
