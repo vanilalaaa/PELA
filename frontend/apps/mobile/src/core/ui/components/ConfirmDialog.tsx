@@ -16,6 +16,8 @@ export interface ConfirmDialogProps {
   destructive?: boolean;
   /** Glyph trắng trong vòng tròn 60 (nhận màu và cỡ). */
   renderIcon?: (color: string, size: number) => React.ReactNode;
+  /** Thay vòng icon bằng hình minh hoạ (vd. Thỏ PELA ở 50 Logout), không có nền tròn. */
+  illustration?: React.ReactNode;
   testID?: string;
 }
 
@@ -44,6 +46,7 @@ export function ConfirmDialog({
   onCancel,
   destructive = false,
   renderIcon,
+  illustration,
   testID,
 }: ConfirmDialogProps) {
   const theme = useTheme();
@@ -79,9 +82,15 @@ export function ConfirmDialog({
             { backgroundColor: theme.colors.bgSurface, borderRadius: theme.radii.dialog },
           ]}
         >
-          <View style={[styles.icon, { backgroundColor: accent, borderRadius: theme.radii.full }]}>
-            {renderIcon ? renderIcon(theme.colors.textOnPrimary, 28) : null}
-          </View>
+          {illustration ? (
+            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              {illustration}
+            </View>
+          ) : (
+            <View style={[styles.icon, { backgroundColor: accent, borderRadius: theme.radii.full }]}>
+              {renderIcon ? renderIcon(theme.colors.textOnPrimary, 28) : null}
+            </View>
+          )}
           <Text ref={titleRef} accessibilityRole="header" style={[theme.typeScale.h2, styles.center, { color: theme.colors.textPrimary }]}>
             {title}
           </Text>

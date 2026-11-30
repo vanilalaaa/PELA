@@ -352,7 +352,7 @@
       "resendCode": "Resend code",
       "done": "Your password has been changed. Log in with your new password.",
       "cancelTitle": "Cancel password reset?",
-      "cancelMessage": "Your password hasn't been changed. You'll return to the login screen.",
+      "cancelMessage": "Your password stays the same. You will return to the sign-in screen.",
       "cancelConfirm": "Leave",
       "cancelKeep": "Stay"
     }
@@ -849,14 +849,18 @@
       "moveDown": "Move down to this level",
       "resume": "Continue the test",
       "inProgress": "You are taking the test for {{tier}}.",
-      "cooldown": "You cannot retake the test yet. Available {{time}}.",
-      "ruleWait": "If you fail, wait {{count}} days before retrying",
+      "ruleWait": "If you do not pass, you can retake the test after {{count}} days",
       "rulePass": "Score {{percent}}% or more to move up",
       "ruleKeep": "If you do not pass, your level stays the same",
       "offline": "You need an internet connection to change your level.",
       "downTitle": "Move down to {{tier}}?",
       "downMessage": "Your roadmap restarts at Topic 1 of {{tier}}. To return to {{current}}, you need to pass the level-up test.",
-      "downConfirm": "Move down"
+      "downConfirm": "Move down",
+      "cooldown_one": "You can retake the test in {{count}} day.",
+      "cooldown_other": "You can retake the test in {{count}} days.",
+      "cooldownHours_one": "You can retake the test in {{count}} hour.",
+      "cooldownHours_other": "You can retake the test in {{count}} hours.",
+      "cooldownAt": "Available from: {{time}}"
     },
     "intro": {
       "bubble": "Answer one question at a time; you cannot go back.",
@@ -893,9 +897,124 @@
       "chip": "{{correct}}/{{total}} correct · {{score}}%",
       "passedBody": "The roadmap for your new level is open.",
       "passedBodyJump": "The roadmap for your new level is open. The levels in between count as completed.",
-      "failedBody": "You stay at {{tier}}. You can retake the test from {{time}}.",
       "failedBodyNoWait": "You stay at {{tier}}.",
-      "toRoadmap": "Back to roadmap"
+      "toRoadmap": "Back to roadmap",
+      "failedBody_one": "You stay at {{tier}}. You can retake the test in {{count}} day.",
+      "failedBody_other": "You stay at {{tier}}. You can retake the test in {{count}} days.",
+      "failedBodyHours_one": "You stay at {{tier}}. You can retake the test in {{count}} hour.",
+      "failedBodyHours_other": "You stay at {{tier}}. You can retake the test in {{count}} hours.",
+      "failedAt": "Available from: {{time}}"
     }
+  },
+  "profile": {
+    "title": "Profile",
+    "friends": "Friends",
+    "friendsWithRequests": "Friends, {{count}} pending requests",
+    "settings": "Settings",
+    "edit": "Edit profile",
+    "offlineBody": "Connect to the internet to load your profile the first time.",
+    "stat": {
+      "stars": "Stars",
+      "streak": "Day streak",
+      "words": "Words learned"
+    },
+    "featured": {
+      "title": "Featured badges",
+      "seeAll": "See all",
+      "empty": "No badges pinned yet. Pin up to 3 earned badges to show on your profile and the leaderboard.",
+      "pin": "Pin badges"
+    },
+    "report": {
+      "title": "Progress report",
+      "body": "Words mastered, Writing scores, stars and streak by day"
+    },
+    "ladder": {
+      "title": "Rank badges",
+      "step": "Rank {{n}}/6",
+      "achieved": "{{tier}}, passed",
+      "current": "{{tier}}, current level",
+      "locked": "{{tier}}, locked"
+    },
+    "logout": {
+      "action": "Log out",
+      "title": "Log out of PELA?",
+      "message": "Your progress has been saved."
+    }
+  },
+  "editProfile": {
+    "avatarHint": "Tap the camera icon to change your photo",
+    "changeAvatar": "Change profile photo",
+    "sheetTitle": "Change profile photo",
+    "fromLibrary": "Choose from library",
+    "fromCamera": "Take a photo",
+    "uploading": "Uploading photo…",
+    "fullName": "Display name",
+    "username": "Username",
+    "usernamePlaceholder": "Not set",
+    "hint": "Can be changed again {{count}} days after the last change.",
+    "save": "Save changes",
+    "saved": "Changes saved",
+    "confirmTitle": "Save changes?",
+    "confirmOne": "After saving, your {{field}} can only be changed again after {{days}} days.",
+    "confirmBoth": "After saving, your display name can only be changed again after {{nameDays}} days and your username after {{usernameDays}} days.",
+    "fieldName": {
+      "fullName": "display name",
+      "username": "username"
+    },
+    "offline": "An internet connection is needed to save changes.",
+    "error": {
+      "required": "Enter your {{field}}",
+      "nameTooLong": "Name can be at most 100 characters",
+      "usernameTooLong": "Username can be at most {{max}} characters",
+      "taken": "This username is already in use. Please choose another one.",
+      "invalid": "This {{field}} is not valid",
+      "network": "Unable to save because the connection was lost. Please try again.",
+      "unknown": "Unable to save changes. Please try again."
+    },
+    "avatarError": {
+      "format": "Only JPG or PNG images are supported.",
+      "tooLarge": "The image is larger than 5 MB. Please choose another image.",
+      "denied": "The app does not have access to photos or the camera. Please turn it on in the device settings.",
+      "upload": "Unable to upload the photo. Please try again."
+    },
+    "openSettings": "Open Settings",
+    "discardTitle": "Discard changes?",
+    "discardMessage": "Unsaved changes will be lost.",
+    "discard": "Discard",
+    "keepEditing": "Keep editing",
+    "lockedUntil_one": "Can be changed again in {{count}} day.",
+    "lockedUntil_other": "Can be changed again in {{count}} days.",
+    "lockedHours_one": "Can be changed again in {{count}} hour.",
+    "lockedHours_other": "Can be changed again in {{count}} hours."
+  },
+  "badges": {
+    "pinned": "Pinned",
+    "pinnedCount": "{{n}}/{{max}}",
+    "unpinAll": "Unpin all",
+    "noPinned": "No badges pinned",
+    "earned": "Earned {{n}}/{{total}}",
+    "tier": "Tier {{n}}",
+    "progress": "{{progress}}/{{threshold}}",
+    "group": {
+      "first_steps": "First Steps",
+      "streak": "Streak",
+      "vocabulary": "Vocabulary",
+      "topic": "Topic Graduate",
+      "writing": "Writer",
+      "listening": "Listener",
+      "social": "Friends"
+    },
+    "a11y": {
+      "pin": "Pin {{tier}}, {{goal}}",
+      "unpin": "Unpin {{tier}}, {{goal}}",
+      "locked": "{{tier}}, {{goal}}, not earned, {{progress}}/{{threshold}}"
+    },
+    "toast": {
+      "saved": "Featured badges saved",
+      "max": "You can pin up to 3 badges. Unpin one to replace it.",
+      "saveFailed": "Unable to save changes. Your pinned badges are unchanged."
+    },
+    "offline": "An internet connection is needed to pin badges.",
+    "offlineBody": "Connect to the internet to load your badges."
   }
 }

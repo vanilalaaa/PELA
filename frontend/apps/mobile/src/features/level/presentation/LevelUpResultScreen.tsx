@@ -11,6 +11,7 @@ import type { RootStackParamList } from '../../../app/navigation/types';
 import { ScoreThresholdBar } from '../../practice/presentation/TimedTestParts';
 import { levelGap } from '../application/levelUseCases';
 import { TIER } from './tier';
+import { waitMessage } from './waitMessage';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -71,9 +72,15 @@ export function LevelUpResultScreen() {
           </View>
           <Text style={[theme.typeScale.body, styles.centerText, { color: theme.colors.textSecondary }]}>
             {r.nextAttemptAt
-              ? t('level.result.failedBody', { tier: tier(r.fromLevel), time: formatDateTime(r.nextAttemptAt, i18n.language) })
+              ? waitMessage(t, r.nextAttemptAt, 'level.result.failedBody', 'level.result.failedBodyHours', { tier: tier(r.fromLevel) }) ||
+                t('level.result.failedBodyNoWait', { tier: tier(r.fromLevel) })
               : t('level.result.failedBodyNoWait', { tier: tier(r.fromLevel) })}
           </Text>
+          {r.nextAttemptAt ? (
+            <Text style={[theme.typeScale.caption, styles.centerText, { color: theme.colors.textTertiary }]}>
+              {t('level.result.failedAt', { time: formatDateTime(r.nextAttemptAt, i18n.language) })}
+            </Text>
+          ) : null}
         </>
       )}
     </Screen>

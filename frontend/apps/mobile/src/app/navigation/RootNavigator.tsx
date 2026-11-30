@@ -22,6 +22,8 @@ import * as P from './screens/placeholders';
 import { FinalTestIntroScreen } from '../../features/finalTest/presentation/FinalTestIntroScreen';
 import { FinalTestSessionScreen } from '../../features/finalTest/presentation/FinalTestSessionScreen';
 import { FinalTestResultScreen } from '../../features/finalTest/presentation/FinalTestResultScreen';
+import { BadgesScreen } from '../../features/gamification/presentation/BadgesScreen';
+import { EditProfileScreen } from '../../features/profile/presentation/EditProfileScreen';
 import { ChangeLevelScreen } from '../../features/level/presentation/ChangeLevelScreen';
 import { LevelUpIntroScreen } from '../../features/level/presentation/LevelUpIntroScreen';
 import { LevelUpTestScreen } from '../../features/level/presentation/LevelUpTestScreen';
@@ -136,7 +138,7 @@ export function RootNavigator() {
             <Stack.Screen name="WritingResult" component={P.WritingResultScreen} options={title('WritingResult')} />
             <Stack.Screen name="WritingHistory" component={P.WritingHistoryScreen} options={title('WritingHistory')} />
             <Stack.Screen name="Streak" component={P.StreakScreen} options={title('Streak')} />
-            <Stack.Screen name="Badges" component={P.BadgesScreen} options={title('Badges')} />
+            <Stack.Screen name="Badges" component={BadgesScreen} options={title('Badges')} />
             <Stack.Screen name="ProgressReport" component={P.ProgressReportScreen} options={title('ProgressReport')} />
             <Stack.Screen name="Friends" component={P.FriendsScreen} options={title('Friends')} />
             <Stack.Screen name="FriendRequests" component={P.FriendRequestsScreen} options={title('FriendRequests')} />
@@ -145,7 +147,7 @@ export function RootNavigator() {
             <Stack.Screen name="NotificationSettings" component={P.NotificationSettingsScreen} options={title('NotificationSettings')} />
             <Stack.Screen name="NotificationInbox" component={P.NotificationInboxScreen} options={title('NotificationInbox')} />
             <Stack.Screen name="BlockedUsers" component={P.BlockedUsersScreen} options={title('BlockedUsers')} />
-            <Stack.Screen name="EditProfile" component={P.EditProfileScreen} options={title('EditProfile')} />
+            <Stack.Screen name="EditProfile" component={EditProfileScreen} options={title('EditProfile')} />
             <Stack.Screen name="ChangePassword" component={P.ChangePasswordScreen} options={title('ChangePassword')} />
             <Stack.Screen name="ChangeEmail" component={P.ChangeEmailScreen} options={title('ChangeEmail')} />
             <Stack.Screen name="DeleteAccount" component={P.DeleteAccountScreen} options={title('DeleteAccount')} />

@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { AudioPlayerPort } from '../core/application/audio';
+import type { ImagePickerPort } from '../core/application/image';
 import type { AuthUseCases } from '../features/auth/application';
 import type { ChallengeUseCases } from '../features/challenge/application/challengeUseCases';
 import type { FinalTestUseCases } from '../features/finalTest/application/finalTestUseCases';
@@ -40,6 +41,8 @@ export interface UseCases {
   level: LevelUseCases;
   /** Phát audio dùng chung (câu nghe của Lesson, Listening). */
   audio: AudioPlayerPort;
+  /** Chọn/chụp ảnh (ảnh đại diện, Profile.Edit.Avatar). */
+  imagePicker: ImagePickerPort;
 }
 
 export const UseCasesContext = createContext<UseCases | null>(null);

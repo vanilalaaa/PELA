@@ -2,15 +2,11 @@
  * Màn tạm cho mọi route chưa dựng (P3 thay bằng màn thật trong features/<f>/presentation).
  * Nút trong mỗi màn đi theo sơ đồ luồng ở docs/ui/flow-review.md để thử điều hướng.
  */
-import { placeholderScreen, type RootNav } from '../PlaceholderScreen';
+import { placeholderScreen } from '../PlaceholderScreen';
 
 const TAB = ['top'] as const;
 // Id mẫu để thử luồng; màn thật lấy id từ dữ liệu, id lượt do client sinh (UUID) khi có bộ sinh.
 const DEMO = 'demo';
-// Lối vào màn dev (chỉ bản dev).
-const DEV = __DEV__
-  ? [{ label: 'devUiKit', variant: 'ghost' as const, run: (n: RootNav) => n.navigate('DevUiKit') }]
-  : [];
 
 // ---- MainTabs (16 Home, 17 Roadmap đã có màn thật ở features/home, features/roadmap)
 export const PracticeScreen = placeholderScreen({
@@ -30,20 +26,6 @@ export const LeaderboardScreen = placeholderScreen({
   edges: TAB,
   actions: [{ label: 'userProfile', run: (n) => n.navigate('UserProfile', { userId: DEMO }) }],
 });
-export const ProfileScreen = placeholderScreen({
-  title: 'Profile',
-  figma: '28 · FLOW-19',
-  edges: TAB,
-  actions: [
-    { label: 'streak', run: (n) => n.navigate('Streak') },
-    { label: 'badges', run: (n) => n.navigate('Badges') },
-    { label: 'progressReport', run: (n) => n.navigate('ProgressReport') },
-    ...DEV,
-    { label: 'friends', run: (n) => n.navigate('Friends') },
-    { label: 'settings', run: (n) => n.navigate('Settings') },
-  ],
-});
-
 // ---- Root: phiên học (18–24 Lesson, 25–26c Final Test đã có màn thật ở features/lesson, features/finalTest)
 export const ChallengeSessionScreen = placeholderScreen({ title: 'ChallengeSession', figma: '36, 36b · FLOW-2, FLOW-14' });
 export const ListeningTopicsScreen = placeholderScreen({
@@ -75,7 +57,6 @@ export const WritingHistoryScreen = placeholderScreen({ title: 'WritingHistory',
 
 // ---- Root: hồ sơ, xã hội
 export const StreakScreen = placeholderScreen({ title: 'Streak', figma: '33, 33c, 33d · FLOW-17' });
-export const BadgesScreen = placeholderScreen({ title: 'Badges', figma: '32' });
 export const ProgressReportScreen = placeholderScreen({ title: 'ProgressReport', figma: 'FLOW-19 · PELA-RPT-1' });
 export const FriendsScreen = placeholderScreen({
   title: 'Friends',
@@ -97,7 +78,6 @@ export const ReportUserScreen = placeholderScreen({ title: 'ReportUser', figma: 
 export const NotificationSettingsScreen = placeholderScreen({ title: 'NotificationSettings', figma: '42b' });
 export const NotificationInboxScreen = placeholderScreen({ title: 'NotificationInbox', figma: 'GAP-14 · FLOW-12' });
 export const BlockedUsersScreen = placeholderScreen({ title: 'BlockedUsers', figma: '42c' });
-export const EditProfileScreen = placeholderScreen({ title: 'EditProfile', figma: '43' });
 export const ChangePasswordScreen = placeholderScreen({ title: 'ChangePassword', figma: '44' });
 export const ChangeEmailScreen = placeholderScreen({ title: 'ChangeEmail', figma: '45' });
 export const DeleteAccountScreen = placeholderScreen({ title: 'DeleteAccount', figma: '46, 46b' });

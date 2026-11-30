@@ -196,7 +196,7 @@
       "NotificationSettings": "Thông báo",
       "NotificationInbox": "Hộp thư thông báo",
       "BlockedUsers": "Danh sách chặn",
-      "EditProfile": "Sửa hồ sơ",
+      "EditProfile": "Chỉnh sửa hồ sơ",
       "ChangePassword": "Đổi mật khẩu",
       "ChangeEmail": "Đổi email",
       "DeleteAccount": "Xóa tài khoản",
@@ -297,7 +297,7 @@
       "locked": "Tạm khóa đăng nhập do nhập sai nhiều lần.",
       "lockedUntil": "Thử lại {{time}}.",
       "lockedLater": "Hãy thử lại sau ít phút.",
-      "unverified": "Email chưa được xác thực. Hãy mở liên kết trong email xác thực.",
+      "unverified": "Email chưa xác thực. Vui lòng mở liên kết trong email xác thực.",
       "resendUnavailable": "Chức năng gửi lại email xác thực sẽ có trong bản cập nhật sau.",
       "suspended": "Tài khoản đang bị đình chỉ.",
       "suspendedReason": "Lý do: {{reason}}.",
@@ -352,7 +352,7 @@
       "resendCode": "Gửi lại mã",
       "done": "Mật khẩu đã được đổi. Hãy đăng nhập bằng mật khẩu mới.",
       "cancelTitle": "Huỷ đặt lại mật khẩu?",
-      "cancelMessage": "Mật khẩu chưa được đổi. Bạn sẽ quay về màn đăng nhập.",
+      "cancelMessage": "Mật khẩu sẽ giữ nguyên. Bạn sẽ quay về màn đăng nhập.",
       "cancelConfirm": "Thoát",
       "cancelKeep": "Ở lại"
     }
@@ -434,7 +434,7 @@
       "bubble": "Đang xem kết quả của bạn…",
       "title": "Đang xem kết quả khảo sát",
       "subtitle": "PELA đang chọn lộ trình phù hợp với bạn.",
-      "errorTitle": "Chưa gửi được khảo sát",
+      "errorTitle": "Không thể gửi khảo sát",
       "error": "Đã có lỗi khi gửi khảo sát. Câu trả lời vẫn được giữ. Hãy thử lại.",
       "networkError": "Không kết nối được máy chủ. Câu trả lời vẫn được giữ. Hãy kiểm tra kết nối mạng và thử lại.",
       "offline": "Thiết bị đang ngoại tuyến. Hãy kết nối mạng để gửi khảo sát.",
@@ -444,7 +444,7 @@
   "session": {
     "stale": {
       "offline": "Thiết bị đang ngoại tuyến. Dữ liệu đang hiển thị là bản đã lưu trên máy và sẽ được cập nhật khi có mạng.",
-      "serverUnavailable": "Chưa kết nối được máy chủ. Dữ liệu đang hiển thị là bản đã lưu trên máy."
+      "serverUnavailable": "Không thể kết nối máy chủ. Dữ liệu đang hiển thị là bản đã lưu trên máy."
     }
   },
   "placement": {
@@ -505,8 +505,8 @@
     "error": {
       "network": "Không kết nối được máy chủ. Hãy kiểm tra kết nối mạng và thử lại.",
       "unknown": "Đã có lỗi xảy ra. Hãy thử lại sau.",
-      "submitNetwork": "Chưa nộp được bài vì không kết nối được máy chủ. Bài làm vẫn được giữ. Hãy thử lại.",
-      "submit": "Chưa nộp được bài. Bài làm vẫn được giữ. Hãy thử lại."
+      "submitNetwork": "Không thể nộp bài do mất kết nối với máy chủ. Bài làm vẫn được giữ. Vui lòng thử lại.",
+      "submit": "Không thể nộp bài. Bài làm vẫn được giữ. Vui lòng thử lại."
     },
     "alreadyTaken": "Bạn đã làm bài kiểm tra xếp lớp.",
     "continueToApp": "Vào học"
@@ -516,13 +516,13 @@
       "stale": "Đang hiển thị dữ liệu đã lưu. Kết nối mạng để cập nhật.",
       "offlineTitle": "Không có kết nối mạng",
       "offlineBody": "Kết nối mạng để tải lộ trình lần đầu.",
-      "errorTitle": "Chưa tải được dữ liệu",
+      "errorTitle": "Không thể tải dữ liệu",
       "errorNetwork": "Kiểm tra kết nối mạng rồi thử lại.",
       "errorUnknown": "Hệ thống đang bận. Thử lại sau ít phút.",
       "emptyTitle": "Lộ trình đang được chuẩn bị",
       "emptyBody": "Nội dung cho bậc của bạn sẽ có sớm.",
       "loading": "Đang tải lộ trình",
-      "staleError": "Chưa cập nhật được dữ liệu mới. Đang hiển thị dữ liệu đã lưu."
+      "staleError": "Không thể cập nhật dữ liệu mới. Đang hiển thị dữ liệu đã lưu."
     }
   },
   "home": {
@@ -787,8 +787,8 @@
     },
     "submitError": {
       "offline": "Cần kết nối mạng để nộp bài. Bài làm vẫn được giữ.",
-      "network": "Chưa nộp được do lỗi mạng. Bài làm vẫn được giữ.",
-      "unknown": "Chưa nộp được. Bài làm vẫn được giữ."
+      "network": "Không thể nộp bài do lỗi mạng. Bài làm vẫn được giữ.",
+      "unknown": "Không thể nộp bài. Bài làm vẫn được giữ."
     },
     "result": {
       "correct": "Câu đúng",
@@ -841,7 +841,7 @@
     },
     "change": {
       "current": "Cấp hiện tại",
-      "body": "Thấy cấp hiện tại chưa phù hợp thì chọn cấp khác. Lên cấp cần làm bài kiểm tra; xuống cấp áp dụng ngay.",
+      "body": "Nếu cấp hiện tại không phù hợp, có thể chọn cấp khác. Lên cấp cần làm bài kiểm tra; xuống cấp được áp dụng ngay.",
       "select": "Cấp muốn chuyển",
       "up": "lên cấp, cần thi",
       "down": "xuống cấp",
@@ -849,14 +849,16 @@
       "moveDown": "Chuyển xuống cấp này",
       "resume": "Làm tiếp bài kiểm tra",
       "inProgress": "Đang làm bài kiểm tra lên {{tier}}.",
-      "cooldown": "Chưa thi lại được. Mở lại {{time}}.",
-      "ruleWait": "Trượt thì chờ {{count}} ngày mới thi lại",
+      "cooldown": "Có thể thi lại sau {{count}} ngày nữa.",
+      "ruleWait": "Nếu chưa đạt, có thể thi lại sau {{count}} ngày",
       "rulePass": "Đạt từ {{percent}}% để lên cấp đã chọn",
-      "ruleKeep": "Chưa đạt thì giữ nguyên cấp hiện tại",
+      "ruleKeep": "Nếu chưa đạt, cấp hiện tại được giữ nguyên",
       "offline": "Cần kết nối mạng để đổi cấp.",
       "downTitle": "Chuyển xuống {{tier}}?",
       "downMessage": "Lộ trình bắt đầu lại từ Topic 1 của cấp {{tier}}. Muốn quay lại cấp {{current}}, bạn cần làm bài kiểm tra lên cấp.",
-      "downConfirm": "Chuyển xuống"
+      "downConfirm": "Chuyển xuống",
+      "cooldownHours": "Có thể thi lại sau {{count}} giờ nữa.",
+      "cooldownAt": "Thời điểm mở lại: {{time}}"
     },
     "intro": {
       "bubble": "Làm từng câu một, không quay lại câu đã trả lời.",
@@ -882,8 +884,8 @@
       "oneMinuteLeft": "Còn 1 phút",
       "timeUpSubmitted": "Đã hết giờ. Bài làm đã được nộp.",
       "timeUpOffline": "Đã hết giờ. Cần kết nối mạng để nộp bài.",
-      "submitNetwork": "Chưa nộp được do lỗi mạng. Bài làm vẫn được giữ.",
-      "submitUnknown": "Chưa nộp được. Bài làm vẫn được giữ."
+      "submitNetwork": "Không thể nộp bài do lỗi mạng. Bài làm vẫn được giữ.",
+      "submitUnknown": "Không thể nộp bài. Bài làm vẫn được giữ."
     },
     "result": {
       "passedTitle": "Bạn đã lên cấp {{tier}}",
@@ -893,9 +895,120 @@
       "chip": "{{correct}}/{{total}} câu đúng · {{score}}%",
       "passedBody": "Lộ trình của cấp mới đã được mở.",
       "passedBodyJump": "Lộ trình của cấp mới đã được mở. Các cấp ở giữa được tính là đã hoàn thành.",
-      "failedBody": "Cấp {{tier}} giữ nguyên. Bạn có thể thi lại từ {{time}}.",
+      "failedBody": "Cấp {{tier}} giữ nguyên. Có thể thi lại sau {{count}} ngày nữa.",
       "failedBodyNoWait": "Cấp {{tier}} giữ nguyên.",
-      "toRoadmap": "Về lộ trình"
+      "toRoadmap": "Về lộ trình",
+      "failedBodyHours": "Cấp {{tier}} giữ nguyên. Có thể thi lại sau {{count}} giờ nữa.",
+      "failedAt": "Thời điểm mở lại: {{time}}"
     }
+  },
+  "profile": {
+    "title": "Hồ sơ",
+    "friends": "Bạn bè",
+    "friendsWithRequests": "Bạn bè, {{count}} lời mời đang chờ",
+    "settings": "Cài đặt",
+    "edit": "Sửa hồ sơ",
+    "offlineBody": "Kết nối mạng để tải hồ sơ lần đầu.",
+    "stat": {
+      "stars": "Sao",
+      "streak": "Ngày streak",
+      "words": "Từ đã học"
+    },
+    "featured": {
+      "title": "Huy hiệu nổi bật",
+      "seeAll": "Xem tất cả",
+      "empty": "Chưa ghim huy hiệu nào. Ghim tối đa 3 huy hiệu đã đạt để hiện trên hồ sơ và bảng xếp hạng.",
+      "pin": "Ghim huy hiệu"
+    },
+    "report": {
+      "title": "Báo cáo tiến độ",
+      "body": "Từ đã thuộc, điểm Writing, sao và streak theo ngày"
+    },
+    "ladder": {
+      "title": "Huy hiệu cấp bậc",
+      "step": "Bậc {{n}}/6",
+      "achieved": "{{tier}}, đã qua",
+      "current": "{{tier}}, cấp hiện tại",
+      "locked": "{{tier}}, chưa mở"
+    },
+    "logout": {
+      "action": "Đăng xuất",
+      "title": "Đăng xuất khỏi PELA?",
+      "message": "Tiến độ của bạn đã được lưu."
+    }
+  },
+  "editProfile": {
+    "avatarHint": "Chạm biểu tượng máy ảnh để đổi ảnh",
+    "changeAvatar": "Đổi ảnh đại diện",
+    "sheetTitle": "Đổi ảnh đại diện",
+    "fromLibrary": "Chọn từ thư viện",
+    "fromCamera": "Chụp ảnh",
+    "uploading": "Đang tải ảnh lên…",
+    "fullName": "Tên hiển thị",
+    "username": "ID người dùng",
+    "usernamePlaceholder": "Chưa đặt",
+    "hint": "Có thể đổi lại sau {{count}} ngày kể từ lần đổi gần nhất.",
+    "lockedUntil": "Có thể đổi lại sau {{count}} ngày nữa.",
+    "save": "Lưu thay đổi",
+    "saved": "Đã lưu thay đổi",
+    "confirmTitle": "Lưu thay đổi?",
+    "confirmOne": "Sau khi lưu, {{field}} chỉ có thể đổi lại sau {{days}} ngày.",
+    "confirmBoth": "Sau khi lưu, tên hiển thị chỉ có thể đổi lại sau {{nameDays}} ngày và ID người dùng sau {{usernameDays}} ngày.",
+    "fieldName": {
+      "fullName": "tên hiển thị",
+      "username": "ID người dùng"
+    },
+    "offline": "Cần kết nối mạng để lưu thay đổi.",
+    "error": {
+      "required": "Nhập {{field}}",
+      "nameTooLong": "Tên tối đa 100 ký tự",
+      "usernameTooLong": "ID tối đa {{max}} ký tự",
+      "taken": "ID này đã được sử dụng. Vui lòng chọn ID khác.",
+      "invalid": "{{field}} không hợp lệ.",
+      "network": "Không thể lưu do mất kết nối. Vui lòng thử lại.",
+      "unknown": "Không thể lưu thay đổi. Vui lòng thử lại."
+    },
+    "avatarError": {
+      "format": "Chỉ hỗ trợ ảnh JPG hoặc PNG.",
+      "tooLarge": "Ảnh vượt quá 5 MB. Vui lòng chọn ảnh khác.",
+      "denied": "Ứng dụng chưa được cấp quyền truy cập ảnh hoặc máy ảnh. Vui lòng bật quyền trong Cài đặt của thiết bị.",
+      "upload": "Không thể tải ảnh lên. Vui lòng thử lại."
+    },
+    "openSettings": "Mở Cài đặt",
+    "discardTitle": "Bỏ thay đổi?",
+    "discardMessage": "Những thay đổi chưa lưu sẽ mất.",
+    "discard": "Bỏ thay đổi",
+    "keepEditing": "Ở lại",
+    "lockedHours": "Có thể đổi lại sau {{count}} giờ nữa."
+  },
+  "badges": {
+    "pinned": "Đang ghim",
+    "pinnedCount": "{{n}}/{{max}}",
+    "unpinAll": "Bỏ ghim tất cả",
+    "noPinned": "Chưa ghim huy hiệu nào",
+    "earned": "Đã đạt {{n}}/{{total}}",
+    "tier": "Cấp {{n}}",
+    "progress": "{{progress}}/{{threshold}}",
+    "group": {
+      "first_steps": "Bước đầu",
+      "streak": "Streak",
+      "vocabulary": "Từ vựng",
+      "topic": "Topic tốt nghiệp",
+      "writing": "Cây viết",
+      "listening": "Máy nghe",
+      "social": "Kết bạn"
+    },
+    "a11y": {
+      "pin": "Ghim {{tier}}, {{goal}}",
+      "unpin": "Bỏ ghim {{tier}}, {{goal}}",
+      "locked": "{{tier}}, {{goal}}, chưa đạt, {{progress}}/{{threshold}}"
+    },
+    "toast": {
+      "saved": "Đã lưu huy hiệu nổi bật",
+      "max": "Chỉ có thể ghim tối đa 3 huy hiệu. Hãy bỏ ghim một huy hiệu để thay.",
+      "saveFailed": "Không thể lưu thay đổi. Huy hiệu ghim được giữ nguyên."
+    },
+    "offline": "Cần kết nối mạng để ghim huy hiệu.",
+    "offlineBody": "Kết nối mạng để tải danh sách huy hiệu."
   }
 }

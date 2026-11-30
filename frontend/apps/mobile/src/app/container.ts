@@ -49,12 +49,13 @@ import { createChallengeUseCases } from '../features/challenge/application/chall
 import { createMockChallengeRepository } from '../features/challenge/infrastructure/MockChallengeRepository';
 import { createListeningUseCases } from '../features/listening/application/listeningUseCases';
 import { createMockListeningRepository } from '../features/listening/infrastructure/MockListeningRepository';
-import { createProfileUseCases } from '../features/profile/application/profileUseCases';
-import { createMockProfileRepository } from '../features/profile/infrastructure/MockProfileRepository';
+import { createProfileUseCases, parseProfile } from '../features/profile/application/profileUseCases';
+import { createMockProfileRepository, resetMockProfile } from '../features/profile/infrastructure/MockProfileRepository';
+import { createExpoImagePicker, createExpoImageProcessor } from '../core/infrastructure/image/expoImage';
 import { createSocialUseCases } from '../features/social/application/socialUseCases';
 import { createMockSocialRepository } from '../features/social/infrastructure/MockSocialRepository';
 import { createGamificationUseCases } from '../features/gamification/application/gamificationUseCases';
-import { createMockGamificationRepository } from '../features/gamification/infrastructure/MockGamificationRepository';
+import { createMockGamificationRepository, resetMockBadges } from '../features/gamification/infrastructure/MockGamificationRepository';
 import { createSettingsUseCases } from '../features/settings/application/settingsUseCases';
 import { createMockSettingsRepository } from '../features/settings/infrastructure/MockSettingsRepository';
 import { createLevelUseCases } from '../features/level/application/levelUseCases';
@@ -183,6 +184,12 @@ export async function resetMockLevelForDev(): Promise<void> {
   await createWatermelonLevelProgressStore(getDatabase).clear();
 }
 
+/** Chỉ dùng ở DevUiKit (__DEV__): đưa hồ sơ mock (tên, username, ảnh, hạn đổi) và huy hiệu ghim về ban đầu. */
+export async function resetMockProfileForDev(): Promise<void> {
+  if (!__DEV__) return;
+  await Promise.all([resetMockProfile(mockStore), resetMockBadges(mockStore), useCases.profile.snapshots.clear()]);
+}
+
 /** Chỉ dùng ở DevUiKit (__DEV__): xoá ảnh chụp Home/Roadmap để thử trạng thái chưa có dữ liệu. */
 export async function clearLearningSnapshotsForDev(): Promise<void> {
   if (!__DEV__) return;
@@ -225,9 +232,14 @@ export const useCases: UseCases = {
   challenge: createChallengeUseCases(pick('challenge', createMockChallengeRepository)),
   writing: createWritingUseCases(pick('writing', createMockWritingRepository, createApiWritingRepository)),
   listening: createListeningUseCases(pick('listening', createMockListeningRepository)),
-  profile: createProfileUseCases(pick('profile', createMockProfileRepository)),
+  profile: createProfileUseCases(
+    pick('profile', () => createMockProfileRepository(mockStore, () => useSession.getState().me?.fullName ?? null)),
+    createWatermelonSnapshotStore(getDatabase, 'profile.snapshot', parseProfile),
+    createExpoImageProcessor(),
+  ),
+  imagePicker: createExpoImagePicker(),
   social: createSocialUseCases(pick('social', createMockSocialRepository)),
-  gamification: createGamificationUseCases(pick('gamification', createMockGamificationRepository)),
+  gamification: createGamificationUseCases(pick('gamification', () => createMockGamificationRepository(mockStore))),
   settings: createSettingsUseCases(pick('settings', createMockSettingsRepository)),
   sync: createSyncUseCases(pick('sync', createMockSyncRepository)),
   level: createLevelUseCases(
@@ -235,7 +247,7 @@ export const useCases: UseCases = {
     createWatermelonLevelProgressStore(getDatabase),
     () => Date.now(),
     async () => {
-      await Promise.all([useCases.home.snapshots.clear(), useCases.roadmap.snapshots.clear()]);
+      await Promise.all([useCases.home.snapshots.clear(), useCases.roadmap.snapshots.clear(), useCases.profile.snapshots.clear()]);
     },
   ),
 };

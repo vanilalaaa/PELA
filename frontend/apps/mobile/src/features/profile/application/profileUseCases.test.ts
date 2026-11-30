@@ -1,0 +1,137 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { ImageProcessorPort } from '../../../core/application/image';
+import type { ProfileRepository } from './ProfileRepository';
+import {
+  AVATAR_JPEG_QUALITY,
+  AVATAR_MAX_BYTES,
+  AVATAR_MAX_SIDE,
+  changedFields,
+  cooldownDaysFor,
+  cooldownUntil,
+  fieldLockedUntil,
+  mapFieldError,
+  parseProfile,
+  prepareAvatar,
+  saveProfile,
+} from './profileUseCases';
+import type { Profile } from './types';
+
+const NOW = Date.parse('2026-12-01T00:00:00Z');
+const profile: Profile = {
+  userId: 'u1',
+  fullName: 'Trần Thuỳ Linh',
+  username: 'linh.tran',
+  avatarUrl: null,
+  cefrLevel: 'B1',
+  starTotal: 1250,
+  currentStreak: 5,
+  wordsLearned: 640,
+  friendCount: 6,
+  pendingRequestCount: 2,
+  displayedBadges: [],
+  fullNameNextChangeAt: null,
+  usernameNextChangeAt: '2026-12-13T00:00:00Z',
+  fullNameCooldownDays: 10,
+  usernameCooldownDays: 30,
+  usernameMaxLength: 30,
+};
+const err = (status: number, code: string, details?: unknown) => Object.assign(new Error(code), { status, code, details });
+
+describe('hạn đổi (BR-32, UC-04 E2)', () => {
+  it('còn hạn → trả thời điểm; đã qua hoặc null → null', () => {
+    expect(cooldownUntil('2026-12-13T00:00:00Z', NOW)).toBe('2026-12-13T00:00:00Z');
+    expect(cooldownUntil('2026-11-30T00:00:00Z', NOW)).toBeNull();
+    expect(cooldownUntil(null, NOW)).toBeNull();
+  });
+
+  it('username đang khoá; username trống thì đặt lần đầu không khoá', () => {
+    expect(fieldLockedUntil(profile, 'username', NOW)).toBe('2026-12-13T00:00:00Z');
+    expect(fieldLockedUntil({ ...profile, username: null }, 'username', NOW)).toBeNull();
+    expect(fieldLockedUntil(profile, 'fullName', NOW)).toBeNull();
+  });
+});
+
+describe('chỉ gửi trường đã đổi', () => {
+  it('bỏ khoảng trắng hai đầu; không đổi thì rỗng', () => {
+    expect(changedFields(profile, { fullName: ' Trần Thuỳ Linh ', username: 'linh.tran' })).toEqual({});
+    expect(changedFields(profile, { fullName: 'Linh', username: 'linh.tran' })).toEqual({ fullName: 'Linh' });
+    expect(changedFields({ ...profile, username: null }, { fullName: profile.fullName, username: 'linh' })).toEqual({ username: 'linh' });
+  });
+
+  it('báo số ngày chờ theo trường đổi (số từ server)', () => {
+    expect(cooldownDaysFor(profile, { fullName: 'A', username: 'b' })).toEqual([
+      { field: 'fullName', days: 10 },
+      { field: 'username', days: 30 },
+    ]);
+  });
+});
+
+describe('lưu từng trường', () => {
+  const repo = (over: Partial<ProfileRepository>): ProfileRepository => ({
+    getProfile: vi.fn(),
+    updateFullName: vi.fn(async (fullName: string) => ({ ...profile, fullName })),
+    updateUsername: vi.fn(async (username: string) => ({ ...profile, username })),
+    uploadAvatar: vi.fn(),
+    ...over,
+  });
+
+  it('username trùng thì báo dưới username, tên vẫn lưu', async () => {
+    const r = repo({ updateUsername: vi.fn(async () => Promise.reject(err(409, 'USERNAME_TAKEN'))) });
+    const out = await saveProfile(r, { fullName: 'Linh', username: 'admin' });
+    expect(out.saved).toEqual(['fullName']);
+    expect(out.profile?.fullName).toBe('Linh');
+    expect(out.errors).toEqual({ username: { kind: 'taken' } });
+  });
+
+  it('không gọi endpoint của trường không đổi', async () => {
+    const r = repo({});
+    await saveProfile(r, { username: 'linh' });
+    expect(r.updateFullName).not.toHaveBeenCalled();
+    expect(r.updateUsername).toHaveBeenCalledWith('linh');
+  });
+
+  it('ánh xạ lỗi: 409 COOLDOWN_ACTIVE kèm ngày, 422, mất mạng', () => {
+    expect(mapFieldError(err(409, 'COOLDOWN_ACTIVE', { nextChangeAt: '2026-12-13T00:00:00Z' }))).toEqual({
+      kind: 'cooldown',
+      nextChangeAt: '2026-12-13T00:00:00Z',
+    });
+    expect(mapFieldError(err(422, 'VALIDATION_FAILED'))).toEqual({ kind: 'invalid' });
+    expect(mapFieldError(err(0, 'NETWORK_ERROR'))).toEqual({ kind: 'network' });
+  });
+});
+
+describe('ảnh đại diện: định dạng → nén 512px JPEG 0.8 → ≤ 5 MB sau nén', () => {
+  const processor = (size: number): ImageProcessorPort & { toJpeg: ReturnType<typeof vi.fn> } => ({
+    toJpeg: vi.fn(async () => ({ uri: 'file:///out.jpg', size })),
+  });
+
+  it('sai định dạng thì từ chối, không nén', async () => {
+    const p = processor(100);
+    expect(await prepareAvatar({ uri: 'file:///a.gif', mimeType: 'image/gif' }, p)).toEqual({ ok: false, reason: 'format' });
+    expect(p.toJpeg).not.toHaveBeenCalled();
+  });
+
+  it('ảnh gốc lớn vẫn nhận nếu sau nén ≤ 5 MB; nén đúng tham số', async () => {
+    const p = processor(300_000);
+    const r = await prepareAvatar({ uri: 'file:///big.heic', mimeType: 'image/heic' }, p);
+    expect(p.toJpeg).toHaveBeenCalledWith('file:///big.heic', AVATAR_MAX_SIDE, AVATAR_JPEG_QUALITY);
+    expect(r).toEqual({ ok: true, file: { uri: 'file:///out.jpg', mimeType: 'image/jpeg', size: 300_000 } });
+  });
+
+  it('sau nén vẫn > 5 MB thì từ chối', async () => {
+    expect(await prepareAvatar({ uri: 'file:///a.png', mimeType: 'image/png' }, processor(AVATAR_MAX_BYTES + 1))).toEqual({
+      ok: false,
+      reason: 'tooLarge',
+    });
+  });
+
+  it('không có MIME thì xét đuôi file', async () => {
+    expect((await prepareAvatar({ uri: 'file:///a.JPG', mimeType: null }, processor(10))).ok).toBe(true);
+    expect((await prepareAvatar({ uri: 'file:///a.webp', mimeType: null }, processor(10))).ok).toBe(false);
+  });
+});
+
+it('ảnh chụp hồ sơ: khuôn cũ → null', () => {
+  expect(parseProfile(profile)).toEqual(profile);
+  expect(parseProfile({ userId: 'u1', fullName: 'A' })).toBeNull();
+});

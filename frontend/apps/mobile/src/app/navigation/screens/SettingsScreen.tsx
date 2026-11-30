@@ -59,6 +59,9 @@ export function SettingsScreen() {
         </View>
       </Card>
       <Button label={t('nav.action.logout')} variant="secondary" fullWidth onPress={() => void logout()} testID="logout" />
+      {__DEV__ ? (
+        <Button label={t('nav.action.devUiKit')} variant="ghost" fullWidth onPress={() => nav.navigate('DevUiKit')} testID="settings-dev-ui-kit" />
+      ) : null}
     </Screen>
   );
 }
