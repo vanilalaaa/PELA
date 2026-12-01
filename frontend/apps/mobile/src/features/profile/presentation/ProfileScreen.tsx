@@ -274,6 +274,7 @@ export function ProfileScreen() {
         onCancel={
           vm.logoutState && vm.logoutState !== 'checking' && vm.logoutState.kind === 'pending' ? vm.requestLogout : vm.cancelLogout
         }
+        onDismiss={vm.cancelLogout}
         onConfirm={vm.confirmLogout}
         illustration={<Mascot pose={vm.logoutState && vm.logoutState !== 'checking' && vm.logoutState.kind === 'pending' ? 'comfort' : 'wave'} width={72} />}
         testID="profile-logout-dialog"

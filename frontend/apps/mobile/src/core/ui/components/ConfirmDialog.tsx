@@ -12,6 +12,8 @@ export interface ConfirmDialogProps {
   onConfirm: () => void;
   /** Gọi khi bấm Huỷ, chạm nền mờ hoặc nút Back Android. */
   onCancel: () => void;
+  /** Back Android / chạm nền: mặc định như nút huỷ; đặt riêng khi nút huỷ làm việc khác (vd. "Đồng bộ trước"). */
+  onDismiss?: () => void;
   /** Hành động phá huỷ: vòng icon và nút xác nhận dùng màu cảnh báo (coral). */
   destructive?: boolean;
   /** Glyph trắng trong vòng tròn 60 (nhận màu và cỡ). */
@@ -51,6 +53,7 @@ export function ConfirmDialog({
   cancelLabel,
   onConfirm,
   onCancel,
+  onDismiss,
   destructive = false,
   renderIcon,
   illustration,
@@ -75,10 +78,10 @@ export function ConfirmDialog({
   const accent = destructive ? theme.colors.warnAccent : theme.colors.bgPrimary;
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel} statusBarTranslucent>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onDismiss ?? onCancel} statusBarTranslucent>
       <View style={[styles.backdrop, { backgroundColor: theme.colors.scrim, padding: theme.spacing.screenGutter }]}>
         {/* Chạm nền mờ = Huỷ; ẩn với trình đọc màn hình (đã có nút Huỷ). */}
-        <Pressable style={StyleSheet.absoluteFill} onPress={onCancel} accessible={false} importantForAccessibility="no" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={onDismiss ?? onCancel} accessible={false} importantForAccessibility="no" />
         <View
           testID={testID}
           accessibilityViewIsModal
