@@ -1,8 +1,19 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
+  "plugins": ["react", "typescript", "oxc", "jsx-a11y"],
   "rules": {
     "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
+    "react/only-export-components": ["warn", { "allowConstantExport": true }],
+    "no-restricted-globals": [
+      "error",
+      { "name": "fetch", "message": "Gọi API qua createPelaClient (core/infrastructure/http), không tự viết fetch." },
+      { "name": "XMLHttpRequest", "message": "Gọi API qua createPelaClient (core/infrastructure/http)." }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["src/core/infrastructure/http/**", "src/**/*.test.ts", "src/**/*.test.tsx"],
+      "rules": { "no-restricted-globals": "off" }
+    }
+  ]
 }
