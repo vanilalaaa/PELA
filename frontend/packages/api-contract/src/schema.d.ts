@@ -420,6 +420,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/review-cards/due": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Thẻ ôn SM-2 đến hạn của learner (SM2.DueList)
+         * @description Thẻ trong review pool của người gọi (SEC-4) có `nextReviewDate` ≤ hôm nay theo múi giờ của learner
+         *     (`today`, BR-5). Thứ tự (SM2.DueList.Order): `needsReinforcement` (BR-26) → `weak` (BR-6: lần ôn gần nhất
+         *     sai, hoặc chưa ôn và error_count ≥ `srs.weak_error_count` khi tốt nghiệp Topic) → số ngày quá hạn giảm dần.
+         *     Challenge.Generate.DueList dùng chung hàm này (SM2.DueList.Reuse).
+         */
+        get: operations["listDueReviewCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/imports": {
         parameters: {
             query?: never;
@@ -832,6 +855,41 @@ export interface components {
                 category: string;
                 count: number;
             }[];
+        };
+        DueReviewCardPage: {
+            page: number;
+            limit: number;
+            /**
+             * Format: int64
+             * @description Tổng số thẻ đến hạn (mọi trang)
+             */
+            total: number;
+            /**
+             * Format: date
+             * @description Ngày hiện tại theo múi giờ learner
+             */
+            today: string;
+            items: components["schemas"]["DueReviewCard"][];
+        };
+        DueReviewCard: {
+            /** Format: uuid */
+            cardId: string;
+            /** Format: uuid */
+            vocabId: string;
+            word: string;
+            meaning: string;
+            easinessFactor: number;
+            intervalDays: number;
+            repetitionCount: number;
+            /** Format: date */
+            nextReviewDate: string;
+            daysOverdue: number;
+            needsReinforcement: boolean;
+            weak: boolean;
+            /** @enum {string} */
+            status: "new" | "learning" | "review" | "lapsed" | "mastered";
+            /** @enum {string} */
+            origin: "topic" | "writing";
         };
         /** @enum {string} */
         CefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
@@ -1919,6 +1977,40 @@ export interface operations {
              * @description ANSWERS_MISMATCH (thiếu / thừa / trùng câu hỏi; mỗi câu hỏi active của bài đúng một đáp án) hoặc
              *     INVALID_ANSWER (không phải A–D).
              */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listDueReviewCards: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Một trang thẻ đến hạn kèm tổng số thẻ đến hạn */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueReviewCardPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+            /** @description page < 1 hoặc limit ngoài 1..100. Mã: VALIDATION_FAILED, details {page, limit, maxLimit} */
             422: {
                 headers: {
                     [name: string]: unknown;

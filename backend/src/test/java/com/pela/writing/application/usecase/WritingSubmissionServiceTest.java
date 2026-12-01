@@ -19,7 +19,7 @@ import com.pela.shared.domain.exception.ConflictException;
 import com.pela.shared.domain.exception.NotFoundException;
 import com.pela.shared.domain.exception.TooManyRequestsException;
 import com.pela.shared.domain.exception.ValidationFailedException;
-import com.pela.srs.application.port.in.ReviewQueueUseCase;
+import com.pela.srs.application.port.in.PromoteMisusedWordsUseCase;
 import com.pela.writing.application.port.in.SubmitWritingUseCase.SubmitCommand;
 import com.pela.writing.application.port.in.SubmitWritingUseCase.SubmitResult;
 import com.pela.writing.application.port.out.GradingTriggerPort;
@@ -31,7 +31,6 @@ import com.pela.writing.application.port.out.WritingSubmissionPort.NewSubmission
 import com.pela.writing.application.port.out.WritingSubmissionPort.QuotaUsage;
 import com.pela.writing.application.port.out.WritingSubmissionPort.SuggestionRecord;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,7 +50,7 @@ class WritingSubmissionServiceTest {
     private final GradingTriggerPort trigger = mock(GradingTriggerPort.class);
     private final GetCurrentUserUseCase users = mock(GetCurrentUserUseCase.class);
     private final VocabularyCatalogUseCase vocabulary = mock(VocabularyCatalogUseCase.class);
-    private final ReviewQueueUseCase reviewQueue = mock(ReviewQueueUseCase.class);
+    private final PromoteMisusedWordsUseCase promoteWords = mock(PromoteMisusedWordsUseCase.class);
     private final GetServedPromptUseCase servedPrompts = mock(GetServedPromptUseCase.class);
     private final SettingsPort settings = key -> key.equals("writing.daily_limit") ? Optional.of("5") : Optional.empty();
 
@@ -59,7 +58,7 @@ class WritingSubmissionServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new WritingSubmissionService(submissions, prompts, trigger, users, vocabulary, reviewQueue, settings,
+        service = new WritingSubmissionService(submissions, prompts, trigger, users, vocabulary, promoteWords, settings,
                 () -> NOW, servedPrompts);
         UserAccount learner = mock(UserAccount.class);
         when(learner.timezone()).thenReturn("Asia/Ho_Chi_Minh");
@@ -222,11 +221,11 @@ class WritingSubmissionServiceTest {
     void quotaDayFollowsLearnerTimezoneAcrossMidnight() {
         // 23:59:59 ngày 01/11 giờ Việt Nam (UTC+7) → cửa sổ 01/11; 1 giây sau → cửa sổ 02/11
         Instant beforeMidnight = Instant.parse("2026-11-01T16:59:59Z");
-        new WritingSubmissionService(submissions, prompts, trigger, users, vocabulary, reviewQueue, settings,
+        new WritingSubmissionService(submissions, prompts, trigger, users, vocabulary, promoteWords, settings,
                 () -> beforeMidnight, servedPrompts).submit(USER, freeform(UUID.randomUUID(), TEXT_25_WORDS));
         verify(submissions).quotaUsage(USER, Instant.parse("2026-10-31T17:00:00Z"), Instant.parse("2026-11-01T17:00:00Z"));
 
-        new WritingSubmissionService(submissions, prompts, trigger, users, vocabulary, reviewQueue, settings,
+        new WritingSubmissionService(submissions, prompts, trigger, users, vocabulary, promoteWords, settings,
                 () -> beforeMidnight.plusSeconds(1), servedPrompts).submit(USER, freeform(UUID.randomUUID(), TEXT_25_WORDS));
         verify(submissions).quotaUsage(USER, Instant.parse("2026-11-01T17:00:00Z"), Instant.parse("2026-11-02T17:00:00Z"));
     }
@@ -263,7 +262,7 @@ class WritingSubmissionServiceTest {
         when(submissions.suggestion(suggestionId)).thenReturn(Optional.of(new SuggestionRecord(suggestionId,
                 UUID.randomUUID(), USER, "receive", "nhận", null, "suggested", null, null)));
         when(vocabulary.addPrivateWord(USER, "receive", "nhận", null, null)).thenReturn(vocabId);
-        when(reviewQueue.pushForReviewToday(USER, vocabId, LocalDate.of(2026, 11, 2))).thenReturn(cardId);
+        when(promoteWords.promote(USER, vocabId)).thenReturn(cardId);
 
         var added = service.add(USER, suggestionId);
 
@@ -280,7 +279,7 @@ class WritingSubmissionServiceTest {
 
         assertThat(service.add(USER, suggestionId).status()).isEqualTo("auto_added");
         assertThatThrownBy(() -> service.add(UUID.randomUUID(), suggestionId)).isInstanceOf(NotFoundException.class);
-        verify(reviewQueue, never()).pushForReviewToday(any(), any(), any());
+        verify(promoteWords, never()).promote(any(), any());
         verify(submissions, never()).markSuggestionAdded(any(), any(), any(), any());
     }
 

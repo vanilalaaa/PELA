@@ -553,6 +553,34 @@ paths:
             ANSWERS_MISMATCH (thiếu / thừa / trùng câu hỏi; mỗi câu hỏi active của bài đúng một đáp án) hoặc
             INVALID_ANSWER (không phải A–D).
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /review-cards/due:
+    get:
+      summary: Thẻ ôn SM-2 đến hạn của learner (SM2.DueList)
+      description: |
+        Thẻ trong review pool của người gọi (SEC-4) có `nextReviewDate` ≤ hôm nay theo múi giờ của learner
+        (`today`, BR-5). Thứ tự (SM2.DueList.Order): `needsReinforcement` (BR-26) → `weak` (BR-6: lần ôn gần nhất
+        sai, hoặc chưa ôn và error_count ≥ `srs.weak_error_count` khi tốt nghiệp Topic) → số ngày quá hạn giảm dần.
+        Challenge.Generate.DueList dùng chung hàm này (SM2.DueList.Reuse).
+      operationId: listDueReviewCards
+      tags: [srs]
+      parameters:
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 1, default: 1}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 15}
+      responses:
+        '200':
+          description: Một trang thẻ đến hạn kèm tổng số thẻ đến hạn
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DueReviewCardPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '422':
+          description: "page < 1 hoặc limit ngoài 1..100. Mã: VALIDATION_FAILED, details {page, limit, maxLimit}"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /admin/imports:
     post:
       summary: Tải file nhập Listening (UC-19, Admin.QuestionBank.ImportListening)
@@ -1116,6 +1144,35 @@ components:
             properties:
               category: {type: string}
               count: {type: integer}
+    DueReviewCardPage:
+      type: object
+      required: [page, limit, total, today, items]
+      properties:
+        page: {type: integer}
+        limit: {type: integer}
+        total: {type: integer, format: int64, description: Tổng số thẻ đến hạn (mọi trang)}
+        today: {type: string, format: date, description: Ngày hiện tại theo múi giờ learner}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/DueReviewCard'}
+    DueReviewCard:
+      type: object
+      required: [cardId, vocabId, word, meaning, easinessFactor, intervalDays, repetitionCount, nextReviewDate,
+                 daysOverdue, needsReinforcement, weak, status, origin]
+      properties:
+        cardId: {type: string, format: uuid}
+        vocabId: {type: string, format: uuid}
+        word: {type: string}
+        meaning: {type: string}
+        easinessFactor: {type: number}
+        intervalDays: {type: integer}
+        repetitionCount: {type: integer}
+        nextReviewDate: {type: string, format: date}
+        daysOverdue: {type: integer, minimum: 0}
+        needsReinforcement: {type: boolean}
+        weak: {type: boolean}
+        status: {type: string, enum: [new, learning, review, lapsed, mastered]}
+        origin: {type: string, enum: [topic, writing]}
     CefrLevel:
       type: string
       enum: [A1, A2, B1, B2, C1, C2]
