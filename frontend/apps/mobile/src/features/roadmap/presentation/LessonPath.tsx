@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useTranslation } from 'react-i18next';
 import { Button, Mascot, StarRating } from '../../../core/ui/components';
@@ -38,6 +38,7 @@ export function LessonPath({
   const theme = useTheme();
   const layout = lessonPathLayout(topic, width);
   const [cardH, setCardH] = useState(CARD_EST);
+  const { fontScale } = useWindowDimensions();
 
   const openPoint: PathPoint | null =
     open?.kind === 'final'
@@ -45,7 +46,9 @@ export function LessonPath({
       : open?.kind === 'lesson'
         ? (layout.nodes[topic.lessons.findIndex((l) => l.lessonId === open.lessonId)] ?? null)
         : null;
-  const pop = openPoint ? popoverLayout(openPoint, width, cardH) : null;
+  // Cỡ chữ lớn: thẻ nổi xuống dưới node để chữ và nút không bị ép.
+  const stacked = fontScale >= 1.3;
+  const pop = openPoint ? popoverLayout(openPoint, width, cardH, stacked) : null;
   const openLesson = open?.kind === 'lesson' ? topic.lessons.find((l) => l.lessonId === open.lessonId) : undefined;
   const showGuide = openLesson?.state === 'current';
   // Không mở thẻ thì Thỏ vẫn đứng cạnh bài hiện tại.

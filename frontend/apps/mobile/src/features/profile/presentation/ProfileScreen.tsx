@@ -104,7 +104,7 @@ export function ProfileScreen() {
         {p.username ? (
           <Text style={[theme.typeScale.caption, styles.center, { color: theme.colors.textSecondary }]}>@{p.username}</Text>
         ) : null}
-        <View style={[styles.rankPill, { backgroundColor: theme.colors.bgPrimarySubtle, marginTop: 4 }]}>
+        <View style={styles.rankPill} accessible accessibilityLabel={t('home.tierA11y', { tier: tierName })}>
           <RankBadge tier={vm.tier as RankTier} width={24} />
           <Text style={[theme.typeScale.buttonSm, { color: theme.colors.textBrand }]}>{tierName}</Text>
         </View>
@@ -312,7 +312,8 @@ const styles = StyleSheet.create({
   },
   content: { gap: 14 },
   profileHead: { alignItems: 'center', gap: 4 },
-  rankPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 6, paddingRight: 12, paddingVertical: 4, borderRadius: 9999 },
+  // Chip trần (GAP-75): huy chương + tên bậc, không nền.
+  rankPill: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4, minHeight: 32 },
   editBtn: { marginTop: 8 },
   stats: { flexDirection: 'row', gap: 10 },
   stat: { flex: 1, minWidth: 0, minHeight: 88, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 10, paddingHorizontal: 4 },

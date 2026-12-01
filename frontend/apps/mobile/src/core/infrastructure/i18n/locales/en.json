@@ -545,7 +545,7 @@
     "notifications": "Notifications",
     "tierA11y": "Level {{tier}}",
     "starsA11y": "{{count}} stars in total",
-    "streakA11y": "{{count}}-day streak, open streak page",
+    "streakA11y": "{{count}}-day streak",
     "progress": {
       "eyebrow": "Roadmap progress",
       "title": "{{tier}} roadmap",

@@ -543,9 +543,9 @@
       "Thứ Bảy"
     ],
     "notifications": "Thông báo",
-    "tierA11y": "Bậc {{tier}}",
+    "tierA11y": "Cấp {{tier}}",
     "starsA11y": "Tổng {{count}} sao",
-    "streakA11y": "Chuỗi {{count}} ngày học, mở trang chuỗi ngày",
+    "streakA11y": "Chuỗi {{count}} ngày",
     "progress": {
       "eyebrow": "Tiến độ lộ trình",
       "title": "Lộ trình {{tier}}",

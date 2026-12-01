@@ -83,7 +83,12 @@ export interface Rect {
  * Thẻ nổi đặt phía có nhiều chỗ hơn (node lệch trái → thẻ bên phải), canh giữa theo node. Thỏ dẫn đường đứng phía
  * còn lại nếu đủ chỗ, không thì đứng dưới thẻ.
  */
-export function popoverLayout(node: PathPoint, width: number, cardHeight: number): { card: Rect; guide: PathPoint } {
+export function popoverLayout(node: PathPoint, width: number, cardHeight: number, stacked = false): { card: Rect; guide: PathPoint } {
+  // Chữ lớn: chỗ bên cạnh node quá hẹp → thẻ nằm dưới node, rộng hết đường đi; Thỏ đứng dưới thẻ.
+  if (stacked) {
+    const card = { x: 0, y: node.y + CARD_GAP, width };
+    return { card, guide: { x: (width - GUIDE_W) / 2, y: card.y + cardHeight + 4 } };
+  }
   const right = node.x <= width / 2;
   const room = right ? width - (node.x + CARD_GAP) : node.x - CARD_GAP;
   const cardW = Math.max(Math.min(CARD_WIDTH, room), 120);

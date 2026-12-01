@@ -75,7 +75,7 @@ export function HomeScreen() {
         <>
           <View style={styles.chips}>
             <View
-              style={[styles.rankChip, { backgroundColor: theme.colors.bgPrimarySubtle, borderRadius: theme.radii.xl }]}
+              style={styles.rankChip}
               accessible
               accessibilityLabel={t('home.tierA11y', { tier })}
             >
@@ -84,16 +84,16 @@ export function HomeScreen() {
                 {tier}
               </Text>
             </View>
-            <StatPill kind="star" value={s.starTotal} />
+            <StatPill kind="star" value={s.starTotal} bare />
             <Pressable
               onPress={() => nav.navigate('Streak')}
               accessibilityRole="button"
               accessibilityLabel={t('home.streakA11y', { count: s.currentStreak })}
-              hitSlop={4}
+              style={styles.tap}
               testID="home-streak"
             >
               <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-                <StatPill kind="streak" value={s.currentStreak} />
+                <StatPill kind="streak" value={s.currentStreak} bare />
               </View>
             </Pressable>
           </View>
@@ -292,8 +292,11 @@ const styles = StyleSheet.create({
   upper: { textTransform: 'uppercase' },
   noShrink: { flexShrink: 0 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  rankChip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, paddingLeft: 6, paddingRight: 12 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 20, rowGap: 4 },
+  // Chip trần (GAP-75): không khung/nền, chỉ huy chương + tên bậc.
+  rankChip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36 },
+  // Streak bấm được: vùng chạm ≥ 44 (UI-3).
+  tap: { minHeight: 44, minWidth: 44, justifyContent: 'center' },
   progressCard: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16, borderRadius: 20 },
   progressStacked: { flexDirection: 'column', alignItems: 'center' },
   stretch: { alignSelf: 'stretch' },
