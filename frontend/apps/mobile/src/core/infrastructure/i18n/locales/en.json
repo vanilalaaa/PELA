@@ -98,7 +98,8 @@
     },
     "finalTestHint": "Final Test and Level-Up (mock): result on submit",
     "resetFinalTest": "Reset Final Test",
-    "resetLevel": "Reset level change"
+    "resetLevel": "Reset level change",
+    "resetSocial": "Reset friends"
   },
   "dbCheck": {
     "title": "DB check (dev)",
@@ -1020,5 +1021,113 @@
     },
     "offline": "An internet connection is needed to pin badges.",
     "offlineBody": "Connect to the internet to load your badges."
+  },
+  "friends": {
+    "title": "Friends",
+    "tabFriends": "Friends · {{count}}",
+    "tabRequests": "Requests ({{count}})",
+    "searchPlaceholder": "Enter a name or ID",
+    "searchHint": "Enter at least 2 characters to search.",
+    "searchEmpty": "No matching users found.",
+    "searchOffline": "An internet connection is needed to search.",
+    "searchClear": "Clear search",
+    "emptyTitle": "No friends yet",
+    "emptyBody": "Search by name or ID to add friends.",
+    "offlineBody": "Connect to the internet to load your friends the first time.",
+    "write": "An internet connection is needed for this action.",
+    "action": {
+      "add": "Add friend",
+      "sent": "Sent",
+      "accept": "Accept",
+      "reject": "Decline",
+      "cancelRequest": "Cancel request",
+      "friends": "Friends"
+    },
+    "menu": {
+      "title": "Options",
+      "view": "View profile",
+      "remove": "Remove friend",
+      "for": "Options for {{name}}"
+    },
+    "remove": {
+      "title": "Remove {{name}} from friends?",
+      "message": "{{name}} will not be notified.",
+      "confirm": "Remove friend",
+      "keep": "Keep"
+    },
+    "received": "Received · {{count}}",
+    "sentTitle": "Sent · {{count}}",
+    "emptyReceived": "No requests.",
+    "emptySent": "No requests sent.",
+    "a11yRow": "{{name}}, {{tier}}, @{{username}}",
+    "toast": {
+      "accepted": "Accepted {{name}}'s request",
+      "rejected": "Request declined",
+      "sent": "Friend request sent",
+      "nowFriends": "You and {{name}} are now friends",
+      "removed": "Friend removed",
+      "cancelled": "Request cancelled"
+    },
+    "error": {
+      "duplicate": "A request has already been sent.",
+      "notFound": "User not found.",
+      "unknown": "Unable to complete the action. Please try again."
+    }
+  },
+  "userProfile": {
+    "notFoundTitle": "User not found",
+    "notFoundBody": "This profile does not exist or is not available.",
+    "streak": "Day streak",
+    "badges": "Featured badges",
+    "noBadges": "No badges pinned.",
+    "menuTitle": "Options",
+    "report": "Report",
+    "block": "Block",
+    "removeFriend": "Remove friend",
+    "add": "Add friend",
+    "sentNotice": "Friend request sent.",
+    "cancel": "Cancel request",
+    "accept": "Accept request",
+    "friends": "Friends",
+    "blockTitle": "Block {{name}}?",
+    "blockMessage": "You will no longer be friends and will not see each other in search, profiles and the friends leaderboard. {{name}} will not be notified.",
+    "blockConfirm": "Block",
+    "toastBlocked": "Blocked {{name}}",
+    "write": "An internet connection is needed for this action."
+  },
+  "report": {
+    "title": "Report {{name}}",
+    "subtitle": "Reports are confidential. {{name}} will not know who sent the report.",
+    "reason": {
+      "spam": "Spam or advertising",
+      "offensive_name": "Inappropriate name",
+      "impersonation": "Impersonation",
+      "inappropriate_avatar": "Inappropriate profile photo",
+      "other": "Other"
+    },
+    "noteLabel": "Note",
+    "notePlaceholder": "Briefly describe the problem",
+    "noteCounter": "{{count}}/200",
+    "submit": "Submit report",
+    "sent": "Report sent. Thank you for your feedback.",
+    "blockAction": "Block this user",
+    "close": "Close",
+    "error": {
+      "noteRequired": "Please enter a note.",
+      "noteTooLong": "The note can be at most 200 characters.",
+      "pending": "Your previous report is under review.",
+      "offline": "An internet connection is needed to send a report.",
+      "unknown": "Unable to send the report. Please try again."
+    }
+  },
+  "blocked": {
+    "description": "Blocked users cannot view your profile, send requests or find you.",
+    "unblock": "Unblock",
+    "unblockTitle": "Unblock {{name}}?",
+    "unblockMessage": "{{name}} will be able to view your profile, send requests and find you. Unblocking does not restore the previous friendship.",
+    "emptyTitle": "No one blocked",
+    "emptyBody": "People you block will appear here.",
+    "offlineBody": "Connect to the internet to load your blocked list the first time.",
+    "toast": "Unblocked {{name}}"
   }
 }

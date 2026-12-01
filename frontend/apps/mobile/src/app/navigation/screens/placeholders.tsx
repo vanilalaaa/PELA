@@ -58,26 +58,10 @@ export const WritingHistoryScreen = placeholderScreen({ title: 'WritingHistory',
 // ---- Root: hồ sơ, xã hội
 export const StreakScreen = placeholderScreen({ title: 'Streak', figma: '33, 33c, 33d · FLOW-17' });
 export const ProgressReportScreen = placeholderScreen({ title: 'ProgressReport', figma: 'FLOW-19 · PELA-RPT-1' });
-export const FriendsScreen = placeholderScreen({
-  title: 'Friends',
-  figma: '34',
-  actions: [
-    { label: 'friendRequests', run: (n) => n.navigate('FriendRequests') },
-    { label: 'userProfile', run: (n) => n.navigate('UserProfile', { userId: DEMO }) },
-  ],
-});
-export const FriendRequestsScreen = placeholderScreen({ title: 'FriendRequests', figma: '34b' });
-export const UserProfileScreen = placeholderScreen({
-  title: 'UserProfile',
-  figma: '29, 29b, 29c',
-  actions: [{ label: 'report', variant: 'danger', run: (n) => n.navigate('ReportUser', { userId: DEMO }) }],
-});
-export const ReportUserScreen = placeholderScreen({ title: 'ReportUser', figma: '30, 30b' });
 
 // ---- Root: cài đặt
 export const NotificationSettingsScreen = placeholderScreen({ title: 'NotificationSettings', figma: '42b' });
 export const NotificationInboxScreen = placeholderScreen({ title: 'NotificationInbox', figma: 'GAP-14 · FLOW-12' });
-export const BlockedUsersScreen = placeholderScreen({ title: 'BlockedUsers', figma: '42c' });
 export const ChangePasswordScreen = placeholderScreen({ title: 'ChangePassword', figma: '44' });
 export const ChangeEmailScreen = placeholderScreen({ title: 'ChangeEmail', figma: '45' });
 export const DeleteAccountScreen = placeholderScreen({ title: 'DeleteAccount', figma: '46, 46b' });

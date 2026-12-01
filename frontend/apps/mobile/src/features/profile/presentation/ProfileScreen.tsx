@@ -39,7 +39,7 @@ export function ProfileScreen() {
           variant="soft"
           accessibilityLabel={requests > 0 ? t('profile.friendsWithRequests', { count: requests }) : t('profile.friends')}
           renderIcon={(_, size) => <PelaIcon name="Friends" size={size} />}
-          onPress={() => nav.navigate('Friends')}
+          onPress={() => nav.navigate('Friends', requests > 0 ? { tab: 'requests' } : undefined)}
           testID="profile-friends"
         />
         {requests > 0 ? (

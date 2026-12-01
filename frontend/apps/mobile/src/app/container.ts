@@ -52,8 +52,8 @@ import { createMockListeningRepository } from '../features/listening/infrastruct
 import { createProfileUseCases, parseProfile } from '../features/profile/application/profileUseCases';
 import { createMockProfileRepository, resetMockProfile } from '../features/profile/infrastructure/MockProfileRepository';
 import { createExpoImagePicker, createExpoImageProcessor } from '../core/infrastructure/image/expoImage';
-import { createSocialUseCases } from '../features/social/application/socialUseCases';
-import { createMockSocialRepository } from '../features/social/infrastructure/MockSocialRepository';
+import { createSocialUseCases, parseFriendsSnapshot } from '../features/social/application/socialUseCases';
+import { createMockSocialRepository, resetMockSocial } from '../features/social/infrastructure/MockSocialRepository';
 import { createGamificationUseCases } from '../features/gamification/application/gamificationUseCases';
 import { createMockGamificationRepository, resetMockBadges } from '../features/gamification/infrastructure/MockGamificationRepository';
 import { createSettingsUseCases } from '../features/settings/application/settingsUseCases';
@@ -190,6 +190,12 @@ export async function resetMockProfileForDev(): Promise<void> {
   await Promise.all([resetMockProfile(mockStore), resetMockBadges(mockStore), useCases.profile.snapshots.clear()]);
 }
 
+/** Chỉ dùng ở DevUiKit (__DEV__): đưa bạn bè, lời mời, danh sách chặn và báo cáo mock về ban đầu. */
+export async function resetMockSocialForDev(): Promise<void> {
+  if (!__DEV__) return;
+  await Promise.all([resetMockSocial(mockStore), useCases.social.snapshots.clear(), useCases.profile.snapshots.clear()]);
+}
+
 /** Chỉ dùng ở DevUiKit (__DEV__): xoá ảnh chụp Home/Roadmap để thử trạng thái chưa có dữ liệu. */
 export async function clearLearningSnapshotsForDev(): Promise<void> {
   if (!__DEV__) return;
@@ -238,7 +244,11 @@ export const useCases: UseCases = {
     createExpoImageProcessor(),
   ),
   imagePicker: createExpoImagePicker(),
-  social: createSocialUseCases(pick('social', createMockSocialRepository)),
+  social: createSocialUseCases(
+    pick('social', () => createMockSocialRepository(mockStore)),
+    createWatermelonSnapshotStore(getDatabase, 'friends.snapshot', parseFriendsSnapshot),
+    idGenerator,
+  ),
   gamification: createGamificationUseCases(pick('gamification', () => createMockGamificationRepository(mockStore))),
   settings: createSettingsUseCases(pick('settings', createMockSettingsRepository)),
   sync: createSyncUseCases(pick('sync', createMockSyncRepository)),

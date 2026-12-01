@@ -1,7 +1,7 @@
 {
   "common": {
     "ok": "Đồng ý",
-    "cancel": "Huỷ",
+    "cancel": "Hủy",
     "save": "Lưu",
     "close": "Đóng",
     "loading": "Đang tải...",
@@ -77,7 +77,7 @@
     "mascotName": "Thỏ PELA",
     "sectionDialog": "ConfirmDialog",
     "openDialog": "Mở hộp xác nhận",
-    "openDialogDestructive": "Mở hộp xác nhận phá huỷ",
+    "openDialogDestructive": "Mở hộp xác nhận phá hủy",
     "dialogTitle": "Xác nhận thao tác?",
     "dialogBody": "Hộp 2 nút ngang. Nút Back Android và chạm nền mờ đều đóng hộp.",
     "resetOnboarding": "Đặt lại onboarding (mock)",
@@ -98,7 +98,8 @@
     },
     "finalTestHint": "Final Test và Level-Up (mock): kết quả khi nộp",
     "resetFinalTest": "Đặt lại Final Test",
-    "resetLevel": "Đặt lại đổi cấp"
+    "resetLevel": "Đặt lại đổi cấp",
+    "resetSocial": "Đặt lại bạn bè"
   },
   "dbCheck": {
     "title": "Kiểm tra DB (dev)",
@@ -351,7 +352,7 @@
       "submit": "Đặt lại mật khẩu",
       "resendCode": "Gửi lại mã",
       "done": "Mật khẩu đã được đổi. Hãy đăng nhập bằng mật khẩu mới.",
-      "cancelTitle": "Huỷ đặt lại mật khẩu?",
+      "cancelTitle": "Hủy đặt lại mật khẩu?",
       "cancelMessage": "Mật khẩu sẽ giữ nguyên. Bạn sẽ quay về màn đăng nhập.",
       "cancelConfirm": "Thoát",
       "cancelKeep": "Ở lại"
@@ -1013,5 +1014,113 @@
     },
     "offline": "Cần kết nối mạng để ghim huy hiệu.",
     "offlineBody": "Kết nối mạng để tải danh sách huy hiệu."
+  },
+  "friends": {
+    "title": "Bạn bè",
+    "tabFriends": "Bạn bè · {{count}}",
+    "tabRequests": "Lời mời ({{count}})",
+    "searchPlaceholder": "Nhập tên người dùng hoặc ID",
+    "searchHint": "Nhập ít nhất 2 ký tự để tìm.",
+    "searchEmpty": "Không tìm thấy người dùng phù hợp.",
+    "searchOffline": "Cần kết nối mạng để tìm kiếm.",
+    "searchClear": "Xóa nội dung tìm kiếm",
+    "emptyTitle": "Chưa có bạn bè",
+    "emptyBody": "Tìm theo tên hoặc ID để kết bạn.",
+    "offlineBody": "Kết nối mạng để tải danh sách bạn bè lần đầu.",
+    "write": "Cần kết nối mạng để thực hiện thao tác này.",
+    "action": {
+      "add": "Kết bạn",
+      "sent": "Đã gửi",
+      "accept": "Chấp nhận",
+      "reject": "Từ chối",
+      "cancelRequest": "Hủy lời mời",
+      "friends": "Bạn bè"
+    },
+    "menu": {
+      "title": "Tùy chọn",
+      "view": "Xem hồ sơ",
+      "remove": "Hủy kết bạn",
+      "for": "Tùy chọn cho {{name}}"
+    },
+    "remove": {
+      "title": "Hủy kết bạn với {{name}}?",
+      "message": "{{name}} sẽ không nhận được thông báo.",
+      "confirm": "Hủy kết bạn",
+      "keep": "Giữ lại"
+    },
+    "received": "Nhận được · {{count}}",
+    "sentTitle": "Đã gửi · {{count}}",
+    "emptyReceived": "Không có lời mời nào.",
+    "emptySent": "Chưa gửi lời mời nào.",
+    "a11yRow": "{{name}}, {{tier}}, @{{username}}",
+    "toast": {
+      "accepted": "Đã chấp nhận lời mời của {{name}}",
+      "rejected": "Đã từ chối lời mời",
+      "sent": "Đã gửi lời mời kết bạn",
+      "nowFriends": "Bạn và {{name}} đã là bạn bè",
+      "removed": "Đã hủy kết bạn",
+      "cancelled": "Đã hủy lời mời"
+    },
+    "error": {
+      "duplicate": "Lời mời đã được gửi trước đó.",
+      "notFound": "Không tìm thấy người dùng.",
+      "unknown": "Không thể thực hiện thao tác. Vui lòng thử lại."
+    }
+  },
+  "userProfile": {
+    "notFoundTitle": "Không tìm thấy người dùng",
+    "notFoundBody": "Hồ sơ này không tồn tại hoặc không khả dụng.",
+    "streak": "Ngày streak",
+    "badges": "Huy hiệu nổi bật",
+    "noBadges": "Chưa ghim huy hiệu nào.",
+    "menuTitle": "Tùy chọn",
+    "report": "Báo cáo",
+    "block": "Chặn",
+    "removeFriend": "Hủy kết bạn",
+    "add": "Kết bạn",
+    "sentNotice": "Đã gửi lời mời kết bạn.",
+    "cancel": "Hủy lời mời",
+    "accept": "Chấp nhận lời mời",
+    "friends": "Bạn bè",
+    "blockTitle": "Chặn {{name}}?",
+    "blockMessage": "Hai bạn sẽ không còn là bạn bè và không thấy nhau trong tìm kiếm, hồ sơ và bảng xếp hạng bạn bè. {{name}} sẽ không nhận được thông báo.",
+    "blockConfirm": "Chặn",
+    "toastBlocked": "Đã chặn {{name}}",
+    "write": "Cần kết nối mạng để thực hiện thao tác này."
+  },
+  "report": {
+    "title": "Báo cáo {{name}}",
+    "subtitle": "Báo cáo được giữ kín. {{name}} sẽ không biết ai đã gửi báo cáo.",
+    "reason": {
+      "spam": "Spam hoặc quảng cáo",
+      "offensive_name": "Tên không phù hợp",
+      "impersonation": "Giả mạo người khác",
+      "inappropriate_avatar": "Ảnh đại diện không phù hợp",
+      "other": "Khác"
+    },
+    "noteLabel": "Ghi chú",
+    "notePlaceholder": "Mô tả ngắn gọn vấn đề",
+    "noteCounter": "{{count}}/200",
+    "submit": "Gửi báo cáo",
+    "sent": "Đã gửi báo cáo. Cảm ơn bạn đã phản hồi.",
+    "blockAction": "Chặn người này",
+    "close": "Đóng",
+    "error": {
+      "noteRequired": "Vui lòng nhập ghi chú.",
+      "noteTooLong": "Ghi chú tối đa 200 ký tự.",
+      "pending": "Báo cáo trước đó đang được xem xét.",
+      "offline": "Cần kết nối mạng để gửi báo cáo.",
+      "unknown": "Không thể gửi báo cáo. Vui lòng thử lại."
+    }
+  },
+  "blocked": {
+    "description": "Người bị chặn không thể xem hồ sơ, gửi lời mời hoặc tìm thấy bạn.",
+    "unblock": "Bỏ chặn",
+    "unblockTitle": "Bỏ chặn {{name}}?",
+    "unblockMessage": "{{name}} có thể xem hồ sơ, gửi lời mời và tìm thấy bạn. Bỏ chặn không khôi phục kết bạn trước đó.",
+    "emptyTitle": "Chưa chặn ai",
+    "emptyBody": "Những người bạn chặn sẽ hiện ở đây.",
+    "offlineBody": "Kết nối mạng để tải danh sách chặn lần đầu.",
+    "toast": "Đã bỏ chặn {{name}}"
   }
 }

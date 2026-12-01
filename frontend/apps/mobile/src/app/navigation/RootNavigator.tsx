@@ -22,6 +22,10 @@ import * as P from './screens/placeholders';
 import { FinalTestIntroScreen } from '../../features/finalTest/presentation/FinalTestIntroScreen';
 import { FinalTestSessionScreen } from '../../features/finalTest/presentation/FinalTestSessionScreen';
 import { FinalTestResultScreen } from '../../features/finalTest/presentation/FinalTestResultScreen';
+import { FriendsScreen } from '../../features/social/presentation/FriendsScreen';
+import { UserProfileScreen } from '../../features/social/presentation/UserProfileScreen';
+import { ReportUserScreen } from '../../features/social/presentation/ReportUserScreen';
+import { BlockedUsersScreen } from '../../features/social/presentation/BlockedUsersScreen';
 import { BadgesScreen } from '../../features/gamification/presentation/BadgesScreen';
 import { EditProfileScreen } from '../../features/profile/presentation/EditProfileScreen';
 import { ChangeLevelScreen } from '../../features/level/presentation/ChangeLevelScreen';
@@ -50,7 +54,6 @@ const linking: LinkingOptions<RootStackParamList> = {
       ChallengeSession: 'challenge/:type',
       FinalTestIntro: 'final-test/:topicId',
       WritingResult: 'writing/result/:submissionId',
-      FriendRequests: 'friends/requests',
       Streak: 'streak',
       NotificationInbox: 'notifications',
       DevUiKit: 'dev/ui-kit',
@@ -140,13 +143,12 @@ export function RootNavigator() {
             <Stack.Screen name="Streak" component={P.StreakScreen} options={title('Streak')} />
             <Stack.Screen name="Badges" component={BadgesScreen} options={title('Badges')} />
             <Stack.Screen name="ProgressReport" component={P.ProgressReportScreen} options={title('ProgressReport')} />
-            <Stack.Screen name="Friends" component={P.FriendsScreen} options={title('Friends')} />
-            <Stack.Screen name="FriendRequests" component={P.FriendRequestsScreen} options={title('FriendRequests')} />
-            <Stack.Screen name="UserProfile" component={P.UserProfileScreen} options={title('UserProfile')} />
+            <Stack.Screen name="Friends" component={FriendsScreen} options={title('Friends')} />
+            <Stack.Screen name="UserProfile" component={UserProfileScreen} options={{ headerShown: false }} />
             <Stack.Screen name="Settings" component={SettingsScreen} options={title('Settings')} />
             <Stack.Screen name="NotificationSettings" component={P.NotificationSettingsScreen} options={title('NotificationSettings')} />
             <Stack.Screen name="NotificationInbox" component={P.NotificationInboxScreen} options={title('NotificationInbox')} />
-            <Stack.Screen name="BlockedUsers" component={P.BlockedUsersScreen} options={title('BlockedUsers')} />
+            <Stack.Screen name="BlockedUsers" component={BlockedUsersScreen} options={title('BlockedUsers')} />
             <Stack.Screen name="EditProfile" component={EditProfileScreen} options={title('EditProfile')} />
             <Stack.Screen name="ChangePassword" component={P.ChangePasswordScreen} options={title('ChangePassword')} />
             <Stack.Screen name="ChangeEmail" component={P.ChangeEmailScreen} options={title('ChangeEmail')} />
@@ -156,7 +158,7 @@ export function RootNavigator() {
             <Stack.Screen name="LevelUpTest" component={LevelUpTestScreen} options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="LevelUpResult" component={LevelUpResultScreen} options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Group screenOptions={{ presentation: 'modal' }}>
-              <Stack.Screen name="ReportUser" component={P.ReportUserScreen} options={title('ReportUser')} />
+              <Stack.Screen name="ReportUser" component={ReportUserScreen} options={{ headerShown: false }} />
               <Stack.Screen name="RateApp" component={P.RateAppScreen} options={title('RateApp')} />
               <Stack.Screen name="ReportProblem" component={P.ReportProblemScreen} options={title('ReportProblem')} />
             </Stack.Group>

@@ -96,10 +96,11 @@ export type RootStackParamList = {
   Streak: undefined;
   Badges: undefined;
   ProgressReport: { from?: string; to?: string } | undefined;
-  Friends: undefined;
-  FriendRequests: undefined;
-  UserProfile: { userId: string };
-  ReportUser: { userId: string };
+  /** `tab`: mở thẳng tab Lời mời (từ chấm đỏ ở 28). */
+  Friends: { tab?: 'friends' | 'requests' } | undefined;
+  /** `reported`: vừa gửi báo cáo xong → hiện toast kèm "Chặn người này" (UC-26). */
+  UserProfile: { userId: string; reported?: boolean };
+  ReportUser: { userId: string; name: string };
   // Cài đặt.
   Settings: undefined;
   NotificationSettings: undefined;

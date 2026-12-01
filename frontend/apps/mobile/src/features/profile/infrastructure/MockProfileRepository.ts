@@ -3,6 +3,7 @@ import { clone, fixture, mockCall } from '../../../core/infrastructure/mock';
 import { ApiRequestError } from '../../../core/infrastructure/http/ApiRequestError';
 import { createMemoryKeyValueStore, type KeyValueStore } from '../../../core/infrastructure/storage/keyValueStore';
 import { mockCurrentLevel } from '../../level/infrastructure/MockLevelRepository';
+import { mockSocialCounts } from '../../social/infrastructure/MockSocialRepository';
 import { readMockBadges } from '../../gamification/infrastructure/MockGamificationRepository';
 import type { ProfileRepository } from '../application/ProfileRepository';
 import { COOLDOWN_ACTIVE, USERNAME_TAKEN, type Profile } from '../application/types';
@@ -40,12 +41,15 @@ export function createMockProfileRepository(
   const current = async (): Promise<Profile> => {
     const o = await readOverrides(store);
     const badges = await readMockBadges(store);
+    const social = await mockSocialCounts(store);
     const base = clone(data);
     return {
       ...base,
       fullName: getFullName() ?? base.fullName,
       ...o,
       cefrLevel: await mockCurrentLevel(store),
+      friendCount: social.friendCount,
+      pendingRequestCount: social.pendingRequestCount,
       displayedBadges: badges
         .filter((b) => b.isDisplayed)
         .map((b) => ({ badgeId: b.badgeId, category: b.category, tier: b.tier, description: b.description })),
