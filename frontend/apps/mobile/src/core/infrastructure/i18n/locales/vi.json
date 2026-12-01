@@ -87,10 +87,10 @@
       "dailyResume": "Daily làm dở",
       "dailyDone": "Daily đã xong",
       "weekly": "Chủ nhật (Weekly)",
-      "finalTestLocked": "Final Test khoá",
+      "finalTestLocked": "Final Test khóa",
       "finalTestReady": "Final Test sẵn sàng"
     },
-    "clearLearningSnapshots": "Xoá ảnh chụp Home/Roadmap",
+    "clearLearningSnapshots": "Xóa ảnh chụp Home/Roadmap",
     "finalTestOutcome": {
       "graded": "Chấm thật",
       "pass": "Ép đạt",
@@ -605,7 +605,7 @@
         "completed": "đã hoàn thành",
         "in_progress": "đang học",
         "available": "chưa bắt đầu",
-        "locked": "đang khoá"
+        "locked": "đang khóa"
       },
       "lockedPrevious": "Hoàn thành Final Test của Topic trước để mở Topic này."
     },
@@ -628,17 +628,17 @@
       "meta": "{{count}} câu · còn {{left}}/{{total}} lượt",
       "metaPassed": "{{count}} câu · đã qua",
       "captionPassed": "Final Test · Đã qua",
-      "captionLocked": "Final Test · Đang khoá",
+      "captionLocked": "Final Test · Đang khóa",
       "caption": "Final Test · {{left}}/{{total}} lượt",
       "a11y": "Final Test, {{state}}",
       "state": {
         "passed": "đã qua",
-        "locked": "đang khoá",
+        "locked": "đang khóa",
         "available": "sẵn sàng, chạm để bắt đầu"
       }
     },
     "failed": {
-      "title": "Final Test đang khoá",
+      "title": "Final Test đang khóa",
       "body": "Kiếm thêm sao để mở thêm 1 lượt. Các bài của Topic vẫn học lại được.",
       "progress": "{{earned}}/{{required}} sao"
     },
@@ -651,13 +651,13 @@
     "guideA11y": "Thỏ PELA",
     "card": {
       "meta": "Bài {{order}} · {{count}} từ mới",
-      "locked": "Hoàn thành bài trước để mở khoá",
+      "locked": "Hoàn thành bài trước để mở khóa",
       "done": "Đã xong · học lại để nâng sao",
       "partial": "Đang học · {{passed}}/{{total}} câu",
       "notStarted": "Chưa học",
       "finalBlocked": "Học xong các bài của chủ đề để mở Final Test",
       "startFinal": "Làm bài",
-      "howUnlock": "Xem cách mở khoá"
+      "howUnlock": "Xem cách mở khóa"
     }
   },
   "lesson": {
@@ -717,7 +717,7 @@
       "tile": "Chữ {{letter}}",
       "tileUsed": "Chữ {{letter}}, đã dùng",
       "undo": "Hoàn tác",
-      "clear": "Xoá hết"
+      "clear": "Xóa hết"
     },
     "fill": {
       "hint": "Gợi ý: {{hint}}",
@@ -799,7 +799,7 @@
       "topicLabel": "Topic {{order}} · {{name}}",
       "passedTitle": "Bạn đã hoàn thành chủ đề {{topic}}",
       "wordsAdded": "{{count}} từ của chủ đề đã được thêm vào danh sách ôn tập hằng ngày.",
-      "unlocked": "Đã mở khoá",
+      "unlocked": "Đã mở khóa",
       "scoreLine": "Bạn đạt {{score}}% · {{correct}}/{{total}} câu",
       "missing": "Thiếu {{count}} câu",
       "yourScore": "Điểm của bạn",
@@ -812,12 +812,12 @@
       "retryTitle": "Chưa đạt lần này"
     },
     "locked": {
-      "bubble": "Cần ôn thêm để mở khoá lại.",
-      "title": "Final Test đã khoá",
+      "bubble": "Cần ôn thêm để mở khóa lại.",
+      "title": "Final Test đã khóa",
       "subtitle": "Bạn đã dùng hết {{count}} lượt thi của chủ đề {{topic}}.",
-      "status": "Đã khoá — hết {{count}} lượt",
-      "starsLabel": "Sao để mở khoá",
-      "starsA11y": "Đã có {{earned}} trên {{required}} sao để mở khoá",
+      "status": "Đã khóa — hết {{count}} lượt",
+      "starsLabel": "Sao để mở khóa",
+      "starsA11y": "Đã có {{earned}} trên {{required}} sao để mở khóa",
       "missing": "Kiếm thêm {{count}} sao để mở thêm 1 lượt thi. Học lại bài của chủ đề này được tính đủ sao.",
       "otherWays": "Cách khác để kiếm sao",
       "listening": "Luyện nghe",
