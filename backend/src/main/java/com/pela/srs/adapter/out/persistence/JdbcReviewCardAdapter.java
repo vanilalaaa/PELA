@@ -83,17 +83,6 @@ public class JdbcReviewCardAdapter implements ReviewCardPort {
     }
 
     @Override
-    public boolean insertAnswerIfAbsent(UUID userId, UUID challengeId, AnswerRecord a) {
-        return jdbc.update("""
-                INSERT INTO answer_log (answer_id, user_id, context_type, context_id, vocab_id, is_correct, answered_at,
-                                        question_type, question_payload, user_answer)
-                VALUES (?, ?, 'challenge', ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb)
-                ON CONFLICT (answer_id) DO NOTHING
-                """, a.answerId(), userId, challengeId, a.vocabId(), a.correct(), Timestamp.from(a.answeredAt()),
-                a.questionType(), a.questionPayloadJson(), a.userAnswerJson()) == 1;
-    }
-
-    @Override
     public void saveReview(UUID cardId, Sm2State s, CardStatus status, LocalDate nextReviewDate, Instant reviewedAt) {
         jdbc.update("""
                 UPDATE review_card

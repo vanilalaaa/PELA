@@ -15,7 +15,6 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -55,7 +54,6 @@ final class SrsFakes {
     static final class InMemoryCards implements ReviewCardPort {
 
         final Map<UUID, Card> poolByVocab = new HashMap<>();
-        final Set<UUID> answerIds = new HashSet<>();
         final Map<UUID, LocalDate> nextReview = new HashMap<>();
         final List<UUID> saveOrder = new ArrayList<>();
         UUID lastWritingVocab;
@@ -92,11 +90,6 @@ final class SrsFakes {
             Map<UUID, Card> result = new HashMap<>();
             vocabIds.forEach(v -> Optional.ofNullable(poolByVocab.get(v)).ifPresent(c -> result.put(v, c)));
             return result;
-        }
-
-        @Override
-        public boolean insertAnswerIfAbsent(UUID userId, UUID challengeId, AnswerRecord answer) {
-            return answerIds.add(answer.answerId());
         }
 
         @Override

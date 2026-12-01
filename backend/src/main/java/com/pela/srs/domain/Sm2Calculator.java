@@ -55,6 +55,15 @@ public final class Sm2Calculator {
         return errorCount >= p.weakErrorCount() ? p.weakGraduationEf() : p.defaultEf();
     }
 
+    /**
+     * BR-6 (thẻ trong pool): yếu khi lần ôn gần nhất sai (consecutive_incorrect_count > 0), hoặc chưa ôn lần nào
+     * (last_reviewed_at null) và error_count ≥ srs.weak_error_count lúc tốt nghiệp. Nhãn yếu lúc tốt nghiệp hết sau lần
+     * ôn đầu tiên (error_count chỉ tăng nên không dùng cho thẻ đã ôn). Câu SQL của DueList dùng đúng luật này.
+     */
+    public static boolean isWeak(Sm2State s, boolean reviewed, Sm2Parameters p) {
+        return s.consecutiveIncorrectCount() > 0 || (!reviewed && s.errorCount() >= p.weakErrorCount());
+    }
+
     /** next_review_date = ngày local của learner lúc trả lời + interval. */
     public static LocalDate nextReviewDate(LocalDate answeredLocalDate, int intervalDays) {
         return answeredLocalDate.plusDays(intervalDays);

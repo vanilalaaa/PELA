@@ -83,6 +83,13 @@
     { "id": "weak-two-errors", "description": "AS-13: error_count 2 → từ yếu, EF 2.18", "error_count": 2, "expected_easiness_factor": 2.18 },
     { "id": "weak-many-errors", "description": "AS-13: error_count 5 → EF 2.18", "error_count": 5, "expected_easiness_factor": 2.18 }
   ],
+  "weak_cases": [
+    { "id": "graduated-weak", "description": "Mới tốt nghiệp, error_count 2, chưa ôn → yếu", "initial": { "easiness_factor": 2.18, "repetitions": 0, "interval_days": 0, "consecutive_failures": 0, "needs_reinforcement": false, "error_count": 2 }, "reviewed": false, "reviews": [], "expected_weak": true },
+    { "id": "graduated-weak-cleared", "description": "Mới tốt nghiệp yếu, ôn đúng 1 lần → hết yếu dù error_count vẫn 2", "initial": { "easiness_factor": 2.18, "repetitions": 0, "interval_days": 0, "consecutive_failures": 0, "needs_reinforcement": false, "error_count": 2 }, "reviewed": false, "reviews": [{ "correct": true }], "expected_weak": false },
+    { "id": "graduated-normal", "description": "Mới tốt nghiệp, error_count 1 → không yếu", "initial": { "easiness_factor": 2.18, "repetitions": 0, "interval_days": 0, "consecutive_failures": 0, "needs_reinforcement": false, "error_count": 1 }, "reviewed": false, "reviews": [], "expected_weak": false },
+    { "id": "last-review-wrong", "description": "Đã ôn, lần gần nhất sai → yếu", "initial": { "easiness_factor": 2.5, "repetitions": 2, "interval_days": 6, "consecutive_failures": 0, "needs_reinforcement": false, "error_count": 0 }, "reviewed": true, "reviews": [{ "correct": false }], "expected_weak": true },
+    { "id": "last-review-right", "description": "Sai rồi đúng → hết yếu", "initial": { "easiness_factor": 2.5, "repetitions": 2, "interval_days": 6, "consecutive_failures": 0, "needs_reinforcement": false, "error_count": 0 }, "reviewed": true, "reviews": [{ "correct": false }, { "correct": true }], "expected_weak": false }
+  ],
   "next_review_date_cases": [
     { "id": "year-end", "local_date": "2026-12-31", "interval_days": 1, "expected": "2027-01-01" },
     { "id": "february", "local_date": "2026-02-28", "interval_days": 6, "expected": "2026-03-06" },

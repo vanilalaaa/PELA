@@ -97,6 +97,14 @@ export function graduationEasinessFactor(errorCount: number, params: Sm2Params =
 }
 
 /**
+ * BR-6 (thẻ trong pool): yếu khi lần ôn gần nhất sai, hoặc chưa ôn lần nào và errorCount ≥ weakErrorCount
+ * (nhãn yếu lúc tốt nghiệp hết sau lần ôn đầu tiên). `reviewed` = last_reviewed_at khác null.
+ */
+export function isWeak(state: Sm2State, reviewed: boolean, params: Sm2Params = SM2_DEFAULTS): boolean {
+  return state.consecutiveFailures > 0 || (!reviewed && state.errorCount >= params.weakErrorCount);
+}
+
+/**
  * next_review_date = ngày LOCAL của learner lúc trả lời + interval_days.
  * `localDate` dạng YYYY-MM-DD (đã quy đổi sang múi giờ learner); trả cùng định dạng.
  */

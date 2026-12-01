@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** Bảng review_card (và answer_log cho đáp án ôn tập). */
+/** Bảng review_card. */
 public interface ReviewCardPort {
 
     Set<String> wordsInPool(UUID userId, Collection<String> lowercaseWords);
@@ -21,9 +21,6 @@ public interface ReviewCardPort {
 
     /** Thẻ đang ở pool của learner cho các vocab_id, khoá dòng (FOR UPDATE) tới hết transaction. */
     Map<UUID, Card> lockPoolCards(UUID userId, Collection<UUID> vocabIds);
-
-    /** Ghi answer_log (context challenge) nếu answer_id chưa có. false = đã có (gửi lại). */
-    boolean insertAnswerIfAbsent(UUID userId, UUID challengeId, AnswerRecord answer);
 
     void saveReview(UUID cardId, Sm2State state, CardStatus status, LocalDate nextReviewDate, Instant reviewedAt);
 
@@ -36,10 +33,6 @@ public interface ReviewCardPort {
             double weakEf, int weakErrorCount);
 
     record Card(UUID cardId, UUID vocabId, Sm2State state, CardStatus status) {
-    }
-
-    record AnswerRecord(UUID answerId, UUID vocabId, boolean correct, Instant answeredAt, String questionType,
-            String questionPayloadJson, String userAnswerJson) {
     }
 
     record GraduationCounts(int added, int weak, int alreadyInPool) {

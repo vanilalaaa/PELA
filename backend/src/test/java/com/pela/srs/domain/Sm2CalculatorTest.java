@@ -79,6 +79,25 @@ class Sm2CalculatorTest {
     }
 
     @TestFactory
+    Stream<DynamicTest> weakCases() throws IOException {
+        JsonNode root = fixture();
+        Sm2Parameters p = params(root.get("params"));
+        List<DynamicTest> tests = new ArrayList<>();
+        for (JsonNode c : root.get("weak_cases")) {
+            tests.add(DynamicTest.dynamicTest(c.get("id").asText(), () -> {
+                Sm2State s = state(c.get("initial"));
+                for (JsonNode r : c.get("reviews")) {
+                    s = Sm2Calculator.apply(s, r.get("correct").asBoolean(), p);
+                }
+                boolean reviewed = c.get("reviewed").asBoolean() || !c.get("reviews").isEmpty();
+                assertThat(Sm2Calculator.isWeak(s, reviewed, p)).isEqualTo(c.get("expected_weak").asBoolean());
+            }));
+        }
+        assertThat(tests).hasSizeGreaterThanOrEqualTo(5);
+        return tests.stream();
+    }
+
+    @TestFactory
     Stream<DynamicTest> nextReviewDateCases() throws IOException {
         List<DynamicTest> tests = new ArrayList<>();
         for (JsonNode c : fixture().get("next_review_date_cases")) {

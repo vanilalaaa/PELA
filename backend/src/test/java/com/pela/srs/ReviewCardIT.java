@@ -124,16 +124,14 @@ class ReviewCardIT extends PostgresIntegrationTest {
     }
 
     @Test
-    void resendingSameAnswerBatchUpdatesCardOnce() {
+    void reviewBatchUpdatesSm2FieldsAndErrorCount() {
         UUID vocab = word();
         UUID cardId = card(learner, vocab, DEC_1, true, 0, 0, false);
-        UUID challenge = UUID.randomUUID();
         List<ReviewAnswer> batch = List.of(
-                new ReviewAnswer(UUID.randomUUID(), vocab, false, VN_2330.minusSeconds(60), "mcq", "{\"o\":[1]}", "1"),
-                new ReviewAnswer(UUID.randomUUID(), vocab, true, VN_2330.minusSeconds(30), "spelling", "{}", "\"x\""));
+                new ReviewAnswer(vocab, true, VN_2330.minusSeconds(30)),
+                new ReviewAnswer(vocab, false, VN_2330.minusSeconds(60)));
 
-        assertThat(applyAnswers.apply(learner, challenge, batch)).isEqualTo(new ApplyResult(2, 0, 0));
-        assertThat(applyAnswers.apply(learner, challenge, batch)).isEqualTo(new ApplyResult(0, 2, 0));
+        assertThat(applyAnswers.apply(learner, UUID.randomUUID(), batch)).isEqualTo(new ApplyResult(2, 0));
 
         Map<String, Object> row = jdbc.queryForMap("SELECT * FROM review_card WHERE card_id = ?", cardId);
         assertThat((BigDecimal) row.get("easiness_factor")).isEqualByComparingTo("2.28");
@@ -143,10 +141,27 @@ class ReviewCardIT extends PostgresIntegrationTest {
         assertThat(row.get("consecutive_incorrect_count")).isEqualTo(0);
         assertThat(row.get("status")).isEqualTo("review");
         assertThat(row.get("next_review_date").toString()).isEqualTo("2026-12-02");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM answer_log WHERE context_id = ?", Integer.class, challenge))
-                .isEqualTo(2);
-        assertThat(jdbc.queryForObject("SELECT question_type FROM answer_log WHERE answer_id = ?", String.class,
-                batch.get(1).answerId())).isEqualTo("spelling");
+        assertThat(row.get("last_reviewed_at")).isNotNull();
+    }
+
+    @Test
+    void graduationWeakLabelClearsAfterFirstCorrectReview() throws Exception {
+        UUID vocab = word();
+        jdbc.update("INSERT INTO review_card (user_id, vocab_id, error_count, in_pool) VALUES (?, ?, 2, false)",
+                learner, vocab);
+        graduation.graduate(learner, topicWith(List.of(vocab)));
+        due(learner, "").andExpect(jsonPath("$.items[0].weak").value(true));
+
+        applyAnswers.apply(learner, UUID.randomUUID(), List.of(new ReviewAnswer(vocab, true, VN_2330.minusSeconds(5))));
+        jdbc.update("UPDATE review_card SET next_review_date = ? WHERE user_id = ? AND vocab_id = ?",
+                Date.valueOf(DEC_1), learner, vocab);   // kéo về hạn hôm nay để xem nhãn
+        due(learner, "").andExpect(jsonPath("$.items[0].weak").value(false))
+                .andExpect(jsonPath("$.items[0].easinessFactor").value(2.28));
+
+        applyAnswers.apply(learner, UUID.randomUUID(), List.of(new ReviewAnswer(vocab, false, VN_2330.minusSeconds(1))));
+        jdbc.update("UPDATE review_card SET next_review_date = ? WHERE user_id = ? AND vocab_id = ?",
+                Date.valueOf(DEC_1), learner, vocab);
+        due(learner, "").andExpect(jsonPath("$.items[0].weak").value(true));
     }
 
     @Test

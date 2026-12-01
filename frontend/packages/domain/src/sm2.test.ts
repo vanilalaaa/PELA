@@ -4,6 +4,7 @@ import {
   SM2_DEFAULTS,
   applyReview,
   graduationEasinessFactor,
+  isWeak,
   nextReviewDate,
   type Sm2Params,
   type Sm2State,
@@ -57,6 +58,14 @@ describe('SM-2 test vectors', () => {
   for (const c of sm2Cases.graduation_cases) {
     it(`graduation ${c.id}: ${c.description}`, () => {
       expect(graduationEasinessFactor(c.error_count, params)).toBe(c.expected_easiness_factor);
+    });
+  }
+
+  for (const c of sm2Cases.weak_cases) {
+    it(`weak ${c.id}: ${c.description}`, () => {
+      let state = toState(c.initial);
+      for (const review of c.reviews) state = applyReview(state, review, params);
+      expect(isWeak(state, c.reviewed || c.reviews.length > 0, params)).toBe(c.expected_weak);
     });
   }
 
