@@ -4,7 +4,7 @@ import { Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Button, ConfirmDialog, Mascot, PasswordField, Screen } from '../../../core/ui/components';
+import { Button, ConfirmDialog, Input, Mascot, PasswordField, Screen } from '../../../core/ui/components';
 import { PelaIcon } from '../../../core/ui/icons';
 import { useTheme } from '../../../core/ui/theme';
 import type { RootStackParamList } from '../../../app/navigation/types';
@@ -135,11 +135,14 @@ export function DeleteConfirmScreen() {
     >
       <AccountOfflineNotice online={vm.online} />
       <AccountAlertView alert={vm.alert} />
-      <Text style={[theme.typeScale.body, { color: theme.colors.textSecondary }]}>{t('account.delete.confirmBody')}</Text>
+      <Text style={[theme.typeScale.body, { color: theme.colors.textSecondary }]}>
+        {vm.hasPassword ? t('account.delete.confirmBody') : t('account.delete.confirmBodyGoogle')}
+      </Text>
       <Controller
         control={vm.control}
         name="password"
-        render={({ field, fieldState }) => (
+        render={({ field, fieldState }) =>
+          vm.hasPassword ? (
           <PasswordField
             ref={field.ref}
             label={t('account.delete.passwordLabel')}
@@ -157,7 +160,26 @@ export function DeleteConfirmScreen() {
             errorMessage={fieldState.error?.message ? t(`account.error.${fieldState.error.message}`) : vm.fieldError ? t(`account.error.${vm.fieldError}`) : undefined}
             testID="delete-password"
           />
-        )}
+          ) : (
+            <Input
+              ref={field.ref}
+              label={t('account.delete.wordLabel')}
+              placeholder={t('account.delete.wordPlaceholder')}
+              value={field.value}
+              onChangeText={(v) => {
+                field.onChange(v);
+                vm.clearFieldError();
+              }}
+              onBlur={field.onBlur}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              returnKeyType="done"
+              onSubmitEditing={vm.submit}
+              errorMessage={fieldState.error?.message ? t(`account.error.${fieldState.error.message}`) : vm.fieldError ? t(`account.error.${vm.fieldError}`) : undefined}
+              testID="delete-word"
+            />
+          )
+        }
       />
     </Screen>
   );

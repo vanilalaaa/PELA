@@ -40,7 +40,9 @@ import {
   createWatermelonLessonOutbox,
   createWatermelonLessonProgressStore,
 } from '../features/lesson/infrastructure/WatermelonLessonStores';
-import { createExpoAudioPlayer, createExpoAudioPrefetch } from '../core/infrastructure/audio/expoAudioPlayer';
+import { wipeLocalUserData } from '../features/profile/application/localWipe';
+import { resetLocalDatabase } from '../core/infrastructure/database/resetDatabase';
+import { clearDownloadedAudio, createExpoAudioPlayer, createExpoAudioPrefetch } from '../core/infrastructure/audio/expoAudioPlayer';
 import { createMockLessonRepository } from '../features/lesson/infrastructure/MockLessonRepository';
 import { createFinalTestUseCases } from '../features/finalTest/application/finalTestUseCases';
 import { createMockFinalTestRepository, resetMockFinalTest } from '../features/finalTest/infrastructure/MockFinalTestRepository';
@@ -50,7 +52,7 @@ import { createMockChallengeRepository } from '../features/challenge/infrastruct
 import { createListeningUseCases } from '../features/listening/application/listeningUseCases';
 import { createMockListeningRepository } from '../features/listening/infrastructure/MockListeningRepository';
 import { createProfileUseCases, parseProfile } from '../features/profile/application/profileUseCases';
-import { createMockProfileRepository, resetMockProfile } from '../features/profile/infrastructure/MockProfileRepository';
+import { createMockProfileRepository, readMockGoogleAccount, setMockGoogleAccount, resetMockProfile } from '../features/profile/infrastructure/MockProfileRepository';
 import { createAccountUseCases } from '../features/profile/application/accountUseCases';
 import { createMockAccountRepository, resetMockAccount } from '../features/profile/infrastructure/MockAccountRepository';
 import { resetSnapshotResources } from './hooks/useSnapshotResource';
@@ -203,6 +205,18 @@ export async function resetMockSocialForDev(): Promise<void> {
 export async function resetMockAccountForDev(): Promise<void> {
   if (!__DEV__) return;
   await resetMockAccount(mockStore);
+  await setMockGoogleAccount(mockStore, false);
+  await useCases.profile.snapshots.clear();
+}
+
+/** Chỉ dùng ở DevUiKit (__DEV__): bật/tắt tài khoản Google chưa có mật khẩu (CO-6) để thử 44 ẩn và 46b gõ XÓA. */
+export async function toggleMockGoogleAccountForDev(): Promise<boolean> {
+  if (!__DEV__) return false;
+  const next = !(await readMockGoogleAccount(mockStore));
+  await setMockGoogleAccount(mockStore, next);
+  await useCases.profile.snapshots.clear();
+  resetSnapshotResources();
+  return next;
 }
 
 /** Chỉ dùng ở DevUiKit (__DEV__): xoá ảnh chụp Home/Roadmap để thử trạng thái chưa có dữ liệu. */
@@ -255,17 +269,19 @@ export const useCases: UseCases = {
   imagePicker: createExpoImagePicker(),
   account: createAccountUseCases(
     createMockAccountRepository(mockStore, () => useSession.getState().me?.email ?? null),
-    // Xóa tài khoản xong: xóa token và mọi dữ liệu cục bộ của người dùng (BR-33).
-    async () => {
-      await tokenStore.clear();
-      await Promise.all([
-        useCases.home.snapshots.clear(),
-        useCases.roadmap.snapshots.clear(),
-        useCases.profile.snapshots.clear(),
-        useCases.social.snapshots.clear(),
-        sessionSnapshots.clear(),
-      ]);
-      resetSnapshotResources();
+    {
+      // Đổi mật khẩu: server thu hồi token cũ, lưu token mới để thiết bị này không bị đăng xuất.
+      onTokens: (tokens) => tokenStore.set(tokens),
+      // Xóa tài khoản xong: xóa token, toàn bộ WatermelonDB (bảng, outbox, localStorage), audio đã tải, bộ nhớ đệm (BR-33).
+      onDeleted: async () => {
+        await wipeLocalUserData([
+          { name: 'token', run: () => tokenStore.clear() },
+          { name: 'database', run: async () => resetLocalDatabase(await getDatabase()) },
+          { name: 'audio', run: clearDownloadedAudio },
+          { name: 'snapshots', run: () => sessionSnapshots.clear() },
+          { name: 'memory', run: async () => resetSnapshotResources() },
+        ]);
+      },
     },
   ),
   social: createSocialUseCases(

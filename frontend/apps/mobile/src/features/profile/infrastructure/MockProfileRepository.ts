@@ -27,6 +27,11 @@ async function readOverrides(store: KeyValueStore): Promise<Overrides> {
   }
 }
 
+const GOOGLE_KEY = 'mock.account.google';
+/** Chỉ mock: bật để thử tài khoản Google (chưa có mật khẩu, CO-6). */
+export const setMockGoogleAccount = (store: KeyValueStore, on: boolean) => (on ? store.set(GOOGLE_KEY, '1') : store.remove(GOOGLE_KEY));
+export const readMockGoogleAccount = async (store: KeyValueStore) => (await store.get(GOOGLE_KEY)) === '1';
+
 export const resetMockProfile = (store: KeyValueStore) => store.remove(KEY);
 
 /**
@@ -46,6 +51,7 @@ export function createMockProfileRepository(
     return {
       ...base,
       fullName: getFullName() ?? base.fullName,
+      hasPassword: !(await readMockGoogleAccount(store)),
       ...o,
       cefrLevel: await mockCurrentLevel(store),
       friendCount: social.friendCount,

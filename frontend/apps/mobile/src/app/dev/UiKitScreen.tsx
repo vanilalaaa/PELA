@@ -7,7 +7,7 @@ import { BottomSheet, Button, Chip, ConfirmDialog, Screen } from '../../core/ui/
 import { UIIcon } from '../../core/ui/icons';
 import { FINAL_TEST_OUTCOME_MODES, LEARNING_VARIANTS, useDevFinalTestOutcome, useDevLearningVariant, useDevMockSettings, type MockMode } from '../../core/infrastructure/mock';
 import { useQuery } from '@tanstack/react-query';
-import { clearLearningSnapshotsForDev, resetMockFinalTestForDev, resetMockLevelForDev, resetMockAccountForDev, resetMockOnboardingForDev, resetMockSocialForDev, resolvedDataSources } from '../container';
+import { clearLearningSnapshotsForDev, resetMockFinalTestForDev, resetMockLevelForDev, resetMockAccountForDev, toggleMockGoogleAccountForDev, resetMockOnboardingForDev, resetMockSocialForDev, resolvedDataSources } from '../container';
 import { resetSnapshotResources } from '../hooks/useSnapshotResource';
 import { useSession } from '../session/sessionStore';
 import { useUseCases } from '../UseCasesContext';
@@ -128,6 +128,7 @@ export function UiKitScreen() {
           <Button size="sm" variant="soft" label={t('uiKit.resetFinalTest')} onPress={() => void resetMockFinalTestForDev()} testID="uikit-ft-reset" />
           <Button size="sm" variant="soft" label={t('uiKit.resetLevel')} onPress={() => void resetMockLevelForDev()} testID="uikit-level-reset" />
           <Button size="sm" variant="soft" label={t('uiKit.resetAccount')} onPress={() => void resetMockAccountForDev()} testID="uikit-account-reset" />
+          <Button size="sm" variant="soft" label={t('uiKit.toggleGoogle')} onPress={() => void toggleMockGoogleAccountForDev()} testID="uikit-google-toggle" />
           <Button size="sm" variant="soft" label={t('uiKit.resetSocial')} onPress={() => void resetMockSocialForDev()} testID="uikit-social-reset" />
         </View>
         <Button

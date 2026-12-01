@@ -113,7 +113,7 @@ export function parseProfile(raw: unknown): Profile | null {
   const p = raw as Partial<Profile>;
   if (typeof p.userId !== 'string' || typeof p.fullName !== 'string' || !Array.isArray(p.displayedBadges)) return null;
   if (typeof p.wordsLearned !== 'number' || typeof p.usernameCooldownDays !== 'number') return null;
-  return p as Profile;
+  return { ...(p as Profile), hasPassword: p.hasPassword ?? true };
 }
 
 export interface ProfileUseCases {

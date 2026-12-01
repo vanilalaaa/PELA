@@ -23,6 +23,6 @@ describe('vi.json: dấu thanh kiểu cũ', () => {
 
   it('bắt được dạng kiểu mới (kiểm chứng biểu thức)', () => {
     for (const w of ['xoá', 'khoá', 'hoà', 'toạ', 'khoẻ', 'loè', 'huỷ', 'thuỷ', 'luỹ']) expect(NEW_STYLE_OPEN.test(w)).toBe(true);
-    for (const w of ['xóa', 'khóa', 'hòa', 'tọa', 'khỏe', 'hủy', 'hoàn', 'khoản', 'thoát', 'quý', 'quà']) expect(NEW_STYLE_OPEN.test(w)).toBe(false);
+    for (const w of ['xóa', 'khóa', 'hòa', 'tọa', 'khỏe', 'hủy', 'hoàn', 'khoản', 'thoát', 'quý', 'quà', 'toán', 'khoảng', 'hoạt', 'thuyết', 'quyển', 'loạn', 'thuộc']) expect(NEW_STYLE_OPEN.test(w)).toBe(false);
   });
 });

@@ -100,7 +100,8 @@
     "resetFinalTest": "Đặt lại Final Test",
     "resetLevel": "Đặt lại đổi cấp",
     "resetSocial": "Đặt lại bạn bè",
-    "resetAccount": "Đặt lại tài khoản"
+    "resetAccount": "Đặt lại tài khoản",
+    "toggleGoogle": "Bật/tắt tài khoản Google (mock)"
   },
   "dbCheck": {
     "title": "Kiểm tra DB (dev)",
@@ -1146,7 +1147,8 @@
       "emailTooLong": "Email tối đa 150 ký tự",
       "sameEmail": "Email mới phải khác email hiện tại.",
       "wrongPassword": "Mật khẩu chưa đúng. Vui lòng nhập lại.",
-      "emailTaken": "Email này đã được sử dụng. Vui lòng dùng email khác."
+      "emailTaken": "Email này đã được sử dụng. Vui lòng dùng email khác.",
+      "confirmWord": "Chưa đúng. Vui lòng gõ XÓA để xác nhận."
     },
     "toast": {
       "passwordChanged": "Đã cập nhật mật khẩu"
@@ -1168,10 +1170,10 @@
       "current": "Email hiện tại",
       "newLabel": "Email mới",
       "newPlaceholder": "ban@email.com",
-      "note": "Email xác minh sẽ được gửi đến địa chỉ mới. Email chỉ được đổi sau khi xác minh qua liên kết.",
+      "note": "Email xác minh sẽ được gửi đến địa chỉ mới. Bạn vẫn đăng nhập bằng email hiện tại cho tới khi xác minh email mới.",
       "submit": "Gửi email xác minh",
       "pending": "Đang chờ xác minh {{email}}",
-      "pendingBody": "Email hiện tại vẫn dùng được cho đến khi xác minh xong.",
+      "pendingBody": "Bạn vẫn đăng nhập bằng email hiện tại cho tới khi xác minh email mới.",
       "resend": "Gửi lại email",
       "resendIn_one": "Gửi lại sau {{count}} giây",
       "resendIn_other": "Gửi lại sau {{count}} giây",
@@ -1179,7 +1181,8 @@
       "sentTitle": "Kiểm tra email của bạn",
       "sentBody": "Liên kết xác minh đã được gửi đến ",
       "sentBodyEnd": ". Vui lòng mở email và bấm liên kết để hoàn tất.",
-      "sentBack": "Về cài đặt"
+      "sentBack": "Về cài đặt",
+      "sentNote": "Bạn vẫn đăng nhập bằng email hiện tại cho tới khi xác minh email mới."
     },
     "delete": {
       "title": "Xóa tài khoản vĩnh viễn?",
@@ -1207,7 +1210,10 @@
       "confirmBody": "Nhập mật khẩu để xác nhận xóa tài khoản. Thao tác này không thể hoàn tác.",
       "passwordLabel": "Mật khẩu",
       "passwordPlaceholder": "Nhập mật khẩu của bạn",
-      "submit": "Xóa tài khoản vĩnh viễn"
+      "submit": "Xóa tài khoản vĩnh viễn",
+      "confirmBodyGoogle": "Tài khoản này đăng nhập bằng Google và chưa có mật khẩu. Gõ XÓA để xác nhận xóa tài khoản. Thao tác này không thể hoàn tác.",
+      "wordLabel": "Xác nhận",
+      "wordPlaceholder": "Gõ XÓA"
     },
     "deleted": {
       "notice": "Tài khoản đã được xóa. Dữ liệu sẽ bị xóa vĩnh viễn vào {{date}}."

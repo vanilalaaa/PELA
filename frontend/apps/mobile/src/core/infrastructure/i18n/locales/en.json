@@ -100,7 +100,8 @@
     "resetFinalTest": "Reset Final Test",
     "resetLevel": "Reset level change",
     "resetSocial": "Reset friends",
-    "resetAccount": "Reset account"
+    "resetAccount": "Reset account",
+    "toggleGoogle": "Toggle Google account (mock)"
   },
   "dbCheck": {
     "title": "DB check (dev)",
@@ -1153,7 +1154,8 @@
       "emailTooLong": "Email must be at most 150 characters",
       "sameEmail": "The new email must differ from the current one.",
       "wrongPassword": "Incorrect password. Please try again.",
-      "emailTaken": "This email is already in use. Please use another email."
+      "emailTaken": "This email is already in use. Please use another email.",
+      "confirmWord": "Incorrect. Please type DELETE to confirm."
     },
     "toast": {
       "passwordChanged": "Password updated"
@@ -1175,10 +1177,10 @@
       "current": "Current email",
       "newLabel": "New email",
       "newPlaceholder": "you@email.com",
-      "note": "A verification email is sent to the new address. The email changes only after you verify through the link.",
+      "note": "A verification email is sent to the new address. You keep signing in with your current email until the new email is verified.",
       "submit": "Send verification email",
       "pending": "Waiting for verification of {{email}}",
-      "pendingBody": "Your current email keeps working until verification is complete.",
+      "pendingBody": "You keep signing in with your current email until the new email is verified.",
       "resend": "Resend email",
       "resendIn_one": "Resend in {{count}} second",
       "resendIn_other": "Resend in {{count}} seconds",
@@ -1186,7 +1188,8 @@
       "sentTitle": "Check your email",
       "sentBody": "A verification link was sent to ",
       "sentBodyEnd": ". Open the email and tap the link to finish.",
-      "sentBack": "Back to settings"
+      "sentBack": "Back to settings",
+      "sentNote": "You keep signing in with your current email until the new email is verified."
     },
     "delete": {
       "title": "Delete account permanently?",
@@ -1214,7 +1217,10 @@
       "confirmBody": "Enter your password to confirm deleting the account. This cannot be undone.",
       "passwordLabel": "Password",
       "passwordPlaceholder": "Enter your password",
-      "submit": "Delete account permanently"
+      "submit": "Delete account permanently",
+      "confirmBodyGoogle": "This account signs in with Google and has no password. Type DELETE to confirm deleting the account. This cannot be undone.",
+      "wordLabel": "Confirmation",
+      "wordPlaceholder": "Type DELETE"
     },
     "deleted": {
       "notice": "The account has been deleted. Data will be permanently removed on {{date}}."

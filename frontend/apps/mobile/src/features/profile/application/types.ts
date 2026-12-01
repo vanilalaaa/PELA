@@ -37,6 +37,8 @@ export interface Profile {
   usernameCooldownDays: number;
   /** Độ dài tối đa username theo server (API-13). */
   usernameMaxLength: number;
+  /** false = tài khoản đăng nhập bằng Google, chưa có mật khẩu (CO-6, API-25): ẩn Đổi mật khẩu, xóa tài khoản xác nhận bằng chữ XÓA. */
+  hasPassword: boolean;
 }
 
 /** Ảnh đã nén, sẵn sàng tải lên (multipart). */

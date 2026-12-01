@@ -54,6 +54,7 @@ export function ChangeEmailScreen() {
           <Text style={[theme.typeScale.bodyStrong, { color: theme.colors.textPrimary }]}>{vm.pending.pendingEmail}</Text>
           {t('account.email.sentBodyEnd')}
         </Text>
+        <Text style={[theme.typeScale.caption, styles.center, { color: theme.colors.textTertiary }]}>{t('account.email.sentNote')}</Text>
         <AccountOfflineNotice online={vm.online} />
         <AccountAlertView alert={vm.alert} />
       </Screen>

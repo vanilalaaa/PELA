@@ -34,6 +34,7 @@ const profile: Profile = {
   fullNameCooldownDays: 10,
   usernameCooldownDays: 30,
   usernameMaxLength: 30,
+  hasPassword: true,
 };
 const err = (status: number, code: string, details?: unknown) => Object.assign(new Error(code), { status, code, details });
 

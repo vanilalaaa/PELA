@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { Button, Card, Screen, Toast } from '../../../core/ui/components';
 import { useTheme } from '../../../core/ui/theme';
+import { useUseCases } from '../../UseCasesContext';
+import { useSnapshotResource } from '../../hooks/useSnapshotResource';
 import { useSessionActions } from '../../session/useSessionActions';
 import type { RootNav } from '../PlaceholderScreen';
 import type { RootStackParamList } from '../types';
@@ -39,6 +41,10 @@ export function SettingsScreen() {
   const theme = useTheme();
   const nav = useNavigation<RootNav>();
   const { logout } = useSessionActions();
+  const { profile } = useUseCases();
+  const me = useSnapshotResource('profile', profile.snapshots, profile.getProfile);
+  // Tài khoản Google chưa có mật khẩu (CO-6): ẩn Đổi mật khẩu (API-25).
+  const rows = ROWS.filter((r) => r !== 'ChangePassword' || me.data?.hasPassword !== false);
   const route = useRoute<RouteProp<RootStackParamList, 'Settings'>>();
   const notice = route.params?.notice;
   return (
@@ -49,7 +55,7 @@ export function SettingsScreen() {
       </View>
       <Card>
         <View style={{ gap: theme.spacing.sm }}>
-          {ROWS.map((route) => (
+          {rows.map((route) => (
             <Button
               key={route}
               label={t(`nav.title.${route}`)}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canDelete, deletionSummary, mapAccountError, resendSecondsLeft } from './accountRules';
+import { canDelete, isDeleteWord, deletionSummary, mapAccountError, resendSecondsLeft } from './accountRules';
 
 const e = (status: number, code = '', retryAfterSec: number | null = null) => ({ status, code, retryAfterSec });
 
@@ -27,6 +27,14 @@ describe('xóa tài khoản (BR-33)', () => {
   it('chỉ cho xóa khi đã nhập mật khẩu', () => {
     expect(canDelete('')).toBe(false);
     expect(canDelete('x')).toBe(true);
+    // Tài khoản Google chưa có mật khẩu: phải gõ XÓA (CO-6).
+    expect(canDelete('mật khẩu', false)).toBe(false);
+    expect(canDelete('XÓA', false)).toBe(true);
+  });
+
+  it('isDeleteWord: XÓA, không phân biệt hoa thường, chấp nhận không dấu', () => {
+    for (const w of ['XÓA', ' xóa ', 'Xóa', 'XOA', 'xoa']) expect(isDeleteWord(w)).toBe(true);
+    for (const w of ['', 'XÓ', 'XÓAA', 'delete', 'XÓA TÀI KHOẢN']) expect(isDeleteWord(w)).toBe(false);
   });
 });
 

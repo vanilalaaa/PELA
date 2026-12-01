@@ -38,7 +38,7 @@ describe('MockAccountRepository (API-25)', () => {
   it('đổi mật khẩu: trùng mật khẩu cũ → SAME_PASSWORD', async () => {
     const r = createMockAccountRepository(createMemoryKeyValueStore());
     await expect(run(r.changePassword({ currentPassword: 'Abcdef12', newPassword: 'Abcdef12' }))).rejects.toMatchObject({ code: 'SAME_PASSWORD' });
-    await expect(run(r.changePassword({ currentPassword: 'Abcdef12', newPassword: 'Newpass123' }))).resolves.toBeUndefined();
+    await expect(run(r.changePassword({ currentPassword: 'Abcdef12', newPassword: 'Newpass123' }))).resolves.toEqual({ accessToken: 'mock-access-token-2', refreshToken: 'mock-refresh-token-2' });
   });
 
   it('đổi email: đã dùng → 409; hợp lệ → chờ xác minh, có thể hủy', async () => {
@@ -53,10 +53,16 @@ describe('MockAccountRepository (API-25)', () => {
   it('xóa tài khoản: sai mật khẩu → 422; đúng → ngày xóa sau 30 ngày và đánh dấu email', async () => {
     const store = createMemoryKeyValueStore();
     const r = createMockAccountRepository(store, () => 'Learner@Example.com');
-    await expect(run(r.deleteAccount('WrongPass1'))).rejects.toMatchObject({ status: 422 });
-    const { deletionDate } = await run(r.deleteAccount('Abcdef12'));
+    await expect(run(r.deleteAccount({ kind: 'password', password: 'WrongPass1' }))).rejects.toMatchObject({ status: 422 });
+    const { deletionDate } = await run(r.deleteAccount({ kind: 'password', password: 'Abcdef12' }));
     expect(Date.parse(deletionDate) - Date.now()).toBeGreaterThan(29 * 86_400_000);
     expect((await readMockAccount(store)).deleted.map((d) => d.email)).toEqual(['learner@example.com']);
     expect(await run(r.getDeletionRetentionDays())).toBe(30);
+  });
+
+  it('xóa tài khoản Google (chưa có mật khẩu): phải gõ XÓA', async () => {
+    const r = createMockAccountRepository(createMemoryKeyValueStore(), () => 'g@example.com');
+    await expect(run(r.deleteAccount({ kind: 'text', text: 'xin chào' }))).rejects.toMatchObject({ status: 422, code: 'INVALID_CONFIRMATION' });
+    await expect(run(r.deleteAccount({ kind: 'text', text: 'XÓA' }))).resolves.toHaveProperty('deletionDate');
   });
 });

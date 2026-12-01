@@ -5,6 +5,15 @@ export interface PendingEmailChange {
   resendAfter: number;
 }
 
+/** Cặp token mới của thiết bị hiện tại sau khi đổi mật khẩu (server thu hồi phiên các thiết bị khác). */
+export interface NewSessionTokens {
+  accessToken: string;
+  refreshToken: string;
+}
+
+/** Xác nhận xóa tài khoản: mật khẩu, hoặc gõ "XÓA" với tài khoản Google chưa có mật khẩu (CO-6). */
+export type DeleteConfirmation = { kind: 'password'; password: string } | { kind: 'text'; text: string };
+
 export interface DeleteResult {
   /** Ngày dữ liệu bị xóa vĩnh viễn (BR-33: trong vòng 30 ngày). */
   deletionDate: string;
@@ -17,14 +26,14 @@ export interface DeleteResult {
 export interface AccountRepository {
   /** Kiểm mật khẩu hiện tại (bước 1 của 44). Server vẫn kiểm lại ở `changePassword`. */
   verifyPassword(currentPassword: string): Promise<void>;
-  /** Thu hồi phiên ở các thiết bị khác; phiên hiện tại giữ nguyên. */
-  changePassword(input: { currentPassword: string; newPassword: string }): Promise<void>;
+  /** Server thu hồi phiên các thiết bị khác và trả token mới cho thiết bị hiện tại (app lưu lại, không bị đăng xuất). */
+  changePassword(input: { currentPassword: string; newPassword: string }): Promise<NewSessionTokens>;
   getEmailChange(): Promise<PendingEmailChange | null>;
   requestEmailChange(newEmail: string): Promise<PendingEmailChange>;
   resendEmailChange(): Promise<PendingEmailChange>;
   cancelEmailChange(): Promise<void>;
   /** Số ngày giữ dữ liệu trước khi xóa vĩnh viễn (từ system_setting). */
   getDeletionRetentionDays(): Promise<number>;
-  /** Cần nhập lại mật khẩu (BR-33); đăng xuất mọi thiết bị, ẩn tài khoản ngay. */
-  deleteAccount(password: string): Promise<DeleteResult>;
+  /** Cần xác nhận lại (BR-33): mật khẩu, hoặc chữ XÓA nếu chưa có mật khẩu; đăng xuất mọi thiết bị, ẩn tài khoản ngay. */
+  deleteAccount(confirmation: DeleteConfirmation): Promise<DeleteResult>;
 }

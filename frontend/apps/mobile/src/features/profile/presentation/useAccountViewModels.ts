@@ -14,6 +14,7 @@ import {
   changePasswordSchema,
   currentPasswordSchema,
   deletePasswordSchema,
+  deleteTextSchema,
   type ChangeEmailForm,
   type ChangePasswordForm,
   type CurrentPasswordForm,
@@ -34,7 +35,7 @@ export function useSecondsLeft(availableAt: number | null): number {
   return availableAt === null ? 0 : resendSecondsLeft(availableAt, now);
 }
 
-export type AccountAlert = Exclude<AccountError['kind'], 'wrongPassword' | 'samePassword' | 'emailTaken'> | null;
+export type AccountAlert = Exclude<AccountError['kind'], 'wrongPassword' | 'samePassword' | 'emailTaken' | 'wrongConfirmation'> | null;
 
 /**
  * ViewModel 44 Đổi mật khẩu (Profile.Edit.Password): bước 1 kiểm mật khẩu hiện tại, bước 2 đặt mật khẩu mới.
@@ -61,7 +62,7 @@ export function useChangePasswordViewModel(onChanged: () => void, onForgot: (ema
   const handle = (e: unknown, onField: (k: 'wrongPassword' | 'samePassword') => void) => {
     const m = mapAccountError(e);
     if (m.kind === 'wrongPassword' || m.kind === 'samePassword') onField(m.kind);
-    else setAlert({ kind: m.kind === 'emailTaken' ? 'unknown' : m.kind, retryAfterSec: m.kind === 'tooMany' ? m.retryAfterSec : null });
+    else setAlert({ kind: m.kind === 'emailTaken' || m.kind === 'wrongConfirmation' ? 'unknown' : m.kind, retryAfterSec: m.kind === 'tooMany' ? m.retryAfterSec : null });
   };
 
   const verify = form1.handleSubmit((v) =>
@@ -170,7 +171,7 @@ export function useChangeEmailViewModel(onSent: (email: string) => void) {
   const fail = (e: unknown) => {
     const m = mapAccountError(e);
     if (m.kind === 'emailTaken') setFieldError('emailTaken');
-    else if (m.kind !== 'wrongPassword' && m.kind !== 'samePassword') setAlert({ kind: m.kind, retryAfterSec: m.kind === 'tooMany' ? m.retryAfterSec : null });
+    else if (m.kind !== 'wrongPassword' && m.kind !== 'samePassword' && m.kind !== 'wrongConfirmation') setAlert({ kind: m.kind, retryAfterSec: m.kind === 'tooMany' ? m.retryAfterSec : null });
   };
   const accept = (p: PendingEmailChange) => {
     setPending(p);
@@ -244,11 +245,16 @@ export function useDeleteAccountViewModel() {
   const res = useSnapshotResource('profile', profile.snapshots, profile.getProfile);
   const [days, setDays] = useState<number | null>(null);
   const [check, setCheck] = useState<LogoutCheck | 'checking' | null>(null);
-  const [fieldError, setFieldError] = useState<'wrongPassword' | null>(null);
+  const [fieldError, setFieldError] = useState<'wrongPassword' | 'confirmWord' | null>(null);
   const [alert, setAlert] = useState<{ kind: AccountAlert; retryAfterSec?: number | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [once] = useState(createSingleFlight);
-  const form = useForm<DeletePasswordForm>({ resolver: zodResolver(deletePasswordSchema), defaultValues: { password: '' } });
+  // Tài khoản Google chưa có mật khẩu (CO-6) xác nhận bằng chữ XÓA; mặc định coi là có mật khẩu cho tới khi hồ sơ tải xong.
+  const hasPassword = res.data?.hasPassword ?? true;
+  const form = useForm<DeletePasswordForm>({
+    resolver: zodResolver(hasPassword ? deletePasswordSchema : deleteTextSchema),
+    defaultValues: { password: '' },
+  });
   const password = useWatch({ control: form.control, name: 'password' });
 
   useEffect(() => {
@@ -267,11 +273,12 @@ export function useDeleteAccountViewModel() {
       setFieldError(null);
       setBusy(true);
       try {
-        const r = await account.deleteAccount(v.password);
+        const r = await account.deleteAccount(hasPassword ? { kind: 'password', password: v.password } : { kind: 'text', text: v.password });
         useSession.getState().signOut({ kind: 'accountDeleted', deletionDate: r.deletionDate });
       } catch (e) {
         const m = mapAccountError(e);
         if (m.kind === 'wrongPassword') setFieldError('wrongPassword');
+        else if (m.kind === 'wrongConfirmation') setFieldError('confirmWord');
         else setAlert({ kind: m.kind === 'samePassword' || m.kind === 'emailTaken' ? 'unknown' : m.kind, retryAfterSec: m.kind === 'tooMany' ? m.retryAfterSec : null });
       } finally {
         setBusy(false);
@@ -297,7 +304,8 @@ export function useDeleteAccountViewModel() {
     fieldError,
     alert,
     control: form.control,
-    canDelete: online && !busy && canDelete(password),
+    canDelete: online && !busy && canDelete(password, hasPassword),
+    hasPassword,
     submit: () => void submit(),
     clearFieldError: () => setFieldError(null),
   };

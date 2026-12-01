@@ -3,6 +3,7 @@
  * Thông điệp là key i18n dưới `account.error`; màn tự dịch.
  */
 import { z } from 'zod';
+import { isDeleteWord } from '../application/accountRules';
 import { EMAIL_MAX, newPasswordRule } from '../../auth/presentation/authForms';
 
 /** Bước 1 của 44: mật khẩu hiện tại. */
@@ -29,6 +30,9 @@ export const changeEmailSchema = (currentEmail: string) =>
       .refine((v) => v.toLowerCase() !== currentEmail.trim().toLowerCase(), 'sameEmail'),
   });
 export type ChangeEmailForm = z.infer<ReturnType<typeof changeEmailSchema>>;
+
+/** 46b cho tài khoản Google chưa có mật khẩu (CO-6): gõ XÓA để xác nhận. */
+export const deleteTextSchema = z.object({ password: z.string().refine((v) => isDeleteWord(v), 'confirmWord') });
 
 /** 46b: mật khẩu xác nhận xóa tài khoản. */
 export const deletePasswordSchema = z.object({ password: z.string().min(1, 'required') });

@@ -2,6 +2,7 @@ import authFixture from '@pela/fixtures/mock/auth.json';
 import { fixture, mockCall } from '../../../core/infrastructure/mock';
 import { ApiRequestError } from '../../../core/infrastructure/http/ApiRequestError';
 import { createMemoryKeyValueStore, type KeyValueStore } from '../../../core/infrastructure/storage/keyValueStore';
+import { isDeleteWord } from '../application/accountRules';
 import type { AccountRepository, PendingEmailChange } from '../application/AccountRepository';
 
 const data = fixture<{ wrongPassword: string; samePassword: string }>(authFixture);
@@ -13,6 +14,8 @@ const MAX_WRONG = 3;
 const LOCK_SECONDS = 30;
 const RESEND_AFTER = 30;
 const TAKEN_EMAIL = 'taken@example.com';
+/** Token mới sau khi đổi mật khẩu (mock). */
+const NEW_TOKENS = { accessToken: 'mock-access-token-2', refreshToken: 'mock-refresh-token-2' };
 
 interface MockAccountState {
   wrongAttempts: number;
@@ -74,6 +77,7 @@ export function createMockAccountRepository(store: KeyValueStore = createMemoryK
         if (newPassword === currentPassword || newPassword === data.samePassword) {
           throw new ApiRequestError(422, 'SAME_PASSWORD', 'New password must differ');
         }
+        return NEW_TOKENS;
       }),
     getEmailChange: async () => {
       const s = await readMockAccount(store);
@@ -96,9 +100,10 @@ export function createMockAccountRepository(store: KeyValueStore = createMemoryK
         s.pendingEmail = null;
       }),
     getDeletionRetentionDays: () => mockCall(() => RETENTION_DAYS, RETENTION_DAYS),
-    deleteAccount: (password) =>
+    deleteAccount: (confirmation) =>
       act((s) => {
-        checkPassword(s, password);
+        if (confirmation.kind === 'password') checkPassword(s, confirmation.password);
+        else if (!isDeleteWord(confirmation.text)) throw new ApiRequestError(422, 'INVALID_CONFIRMATION', 'Confirmation text does not match');
         const deletionDate = new Date(Date.now() + RETENTION_DAYS * DAY).toISOString();
         const email = getEmail();
         if (email) s.deleted.push({ email: email.toLowerCase(), deletionDate });

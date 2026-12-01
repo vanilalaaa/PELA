@@ -14,5 +14,6 @@
   "usernameNextChangeAt": null,
   "fullNameCooldownDays": 10,
   "usernameCooldownDays": 30,
-  "usernameMaxLength": 30
+  "usernameMaxLength": 30,
+  "hasPassword": true
 }

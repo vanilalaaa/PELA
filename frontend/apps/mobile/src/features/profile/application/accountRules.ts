@@ -3,6 +3,7 @@ import type { Profile } from './types';
 export type AccountError =
   | { kind: 'wrongPassword' }
   | { kind: 'samePassword' }
+  | { kind: 'wrongConfirmation' }
   | { kind: 'emailTaken' }
   | { kind: 'tooMany'; retryAfterSec: number | null }
   | { kind: 'offline' }
@@ -13,6 +14,7 @@ export function mapAccountError(e: unknown): AccountError {
   const err = e as { status?: number; code?: string; retryAfterSec?: number | null } | null;
   if (err?.status === 0) return { kind: 'offline' };
   if (err?.code === 'INVALID_CURRENT_PASSWORD' || err?.code === 'INVALID_CREDENTIALS') return { kind: 'wrongPassword' };
+  if (err?.code === 'INVALID_CONFIRMATION') return { kind: 'wrongConfirmation' };
   if (err?.code === 'SAME_PASSWORD') return { kind: 'samePassword' };
   if (err?.code === 'EMAIL_TAKEN') return { kind: 'emailTaken' };
   if (err?.status === 429) return { kind: 'tooMany', retryAfterSec: err.retryAfterSec ?? null };
@@ -40,5 +42,14 @@ export function resendSecondsLeft(availableAtMs: number, nowMs: number): number 
   return Math.max(0, Math.ceil((availableAtMs - nowMs) / 1000));
 }
 
-/** Nút "Xóa tài khoản vĩnh viễn" chỉ mở khi đã nhập mật khẩu (BR-33). */
-export const canDelete = (password: string) => password.length > 0;
+/** Chữ xác nhận cho tài khoản Google chưa có mật khẩu. */
+export const DELETE_CONFIRM_WORD = 'XÓA';
+
+/** Đúng chữ XÓA (bỏ khoảng trắng đầu/cuối, không phân biệt hoa thường; chấp nhận cả gõ không dấu "XOA"). */
+export function isDeleteWord(text: string): boolean {
+  const t = text.trim().normalize('NFC').toUpperCase();
+  return t === DELETE_CONFIRM_WORD || t === 'XOA';
+}
+
+/** Nút "Xóa tài khoản vĩnh viễn" chỉ mở khi đã xác nhận: nhập mật khẩu, hoặc gõ XÓA nếu chưa có mật khẩu (BR-33, CO-6). */
+export const canDelete = (value: string, hasPassword = true) => (hasPassword ? value.length > 0 : isDeleteWord(value));
