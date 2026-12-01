@@ -934,7 +934,11 @@
     "logout": {
       "action": "Đăng xuất",
       "title": "Đăng xuất khỏi PELA?",
-      "message": "Tiến độ của bạn đã được lưu."
+      "message": "Tiến độ của bạn đã được lưu.",
+      "pending": "Còn {{count}} bài học chưa đồng bộ. Đăng xuất bây giờ sẽ mất các kết quả này.",
+      "pendingUnknown": "Một số kết quả học chưa đồng bộ. Đăng xuất bây giờ sẽ mất các kết quả này.",
+      "syncFirst": "Đồng bộ trước",
+      "anyway": "Vẫn đăng xuất"
     }
   },
   "editProfile": {

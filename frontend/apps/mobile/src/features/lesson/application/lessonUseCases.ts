@@ -39,6 +39,8 @@ export interface LessonUseCases {
   finish(userId: string, content: LessonContent, state: LessonSessionState, online: boolean): Promise<FinishedLesson>;
   /** Gửi lại mọi bài chờ; trả số bài đã đồng bộ. */
   syncPending(userId: string): Promise<number>;
+  /** Số bài học còn trong outbox chưa đồng bộ (cảnh báo khi đăng xuất, BR-13). */
+  pendingCount(userId: string): Promise<number>;
   result(userId: string, sessionId: string): Promise<LessonResult | null>;
   /** Tiến độ phiên dở trên máy theo bài (vòng tiến độ ở Roadmap khi offline). Bài không có phiên dở thì bỏ. */
   localProgress(userId: string, lessonIds: readonly string[]): Promise<Record<string, { passed: number; total: number }>>;
@@ -137,6 +139,7 @@ export function createLessonUseCases(
       }
       return synced;
     },
+    pendingCount: async (userId) => (await stores.outbox.pending(userId)).length,
     result: (userId, sessionId) => stores.outbox.result(userId, sessionId).catch(() => null),
     async localProgress(userId, lessonIds) {
       const out: Record<string, { passed: number; total: number }> = {};

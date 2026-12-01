@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Image, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 import { useTheme } from '../theme';
 import { avatarInitial } from '../logic/display';
@@ -29,8 +29,12 @@ export function Avatar({ name, source, tone = 'blue', size = 44, ring = false, t
   const fontSize = FONT[size];
   const circle = { width: size, height: size, borderRadius: theme.radii.full };
 
-  const body = source ? (
-    <Image source={source} style={circle} accessibilityIgnoresInvertColors />
+  // Ảnh tải lỗi → quay về chữ cái đầu; đổi ảnh khác thì thử lại.
+  const uri = source && typeof source === 'object' && 'uri' in source ? String(source.uri) : String(source ?? '');
+  const [failedUri, setFailedUri] = useState<string | null>(null);
+  const showImage = source !== undefined && failedUri !== uri;
+  const body = showImage ? (
+    <Image source={source} style={circle} accessibilityIgnoresInvertColors onError={() => setFailedUri(uri)} />
   ) : (
     <View style={[circle, styles.center, { backgroundColor: c.bg }]}>
       <Text

@@ -25,7 +25,6 @@ export function ProfileScreen() {
   const vm = useProfileViewModel();
   // Chữ lớn: thang cấp bậc 2 cột để tên bậc không bị cắt giữa từ.
   const twoCols = useWindowDimensions().fontScale >= 1.3;
-  const [confirmLogout, setConfirmLogout] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const p = vm.profile;
   const requests = p?.pendingRequestCount ?? 0;
@@ -87,10 +86,15 @@ export function ProfileScreen() {
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
+          // Vòng xoay nằm phía trên nội dung, không đè lên avatar; luôn tắt dù làm mới lỗi.
+          progressViewOffset={0}
           onRefresh={async () => {
             setRefreshing(true);
-            await vm.retry();
-            setRefreshing(false);
+            try {
+              await vm.retry();
+            } finally {
+              setRefreshing(false);
+            }
           }}
         />
       }
@@ -246,22 +250,32 @@ export function ProfileScreen() {
         variant="secondary"
         fullWidth
         renderLeftIcon={(c, s) => <UIIcon name="Logout" size={s} color={c} />}
-        onPress={() => setConfirmLogout(true)}
+        loading={vm.logoutState === 'checking'}
+        onPress={vm.requestLogout}
         testID="profile-logout"
       />
 
+      {/* 50 Đăng xuất: outbox trống → câu "đã lưu"; còn bài chưa đồng bộ → cảnh báo mất kết quả (BR-13). */}
       <ConfirmDialog
-        visible={confirmLogout}
+        visible={vm.logoutState !== null && vm.logoutState !== 'checking'}
         title={t('profile.logout.title')}
-        message={t('profile.logout.message')}
-        cancelLabel={t('common.cancel')}
-        confirmLabel={t('profile.logout.action')}
-        onCancel={() => setConfirmLogout(false)}
-        onConfirm={() => {
-          setConfirmLogout(false);
-          void vm.logout();
-        }}
-        illustration={<Mascot pose="wave" width={72} />}
+        message={
+          vm.logoutState && vm.logoutState !== 'checking' && vm.logoutState.kind === 'pending'
+            ? vm.logoutState.count
+              ? t('profile.logout.pending', { count: vm.logoutState.count })
+              : t('profile.logout.pendingUnknown')
+            : t('profile.logout.message')
+        }
+        cancelLabel={vm.logoutState && vm.logoutState !== 'checking' && vm.logoutState.kind === 'pending' ? t('profile.logout.syncFirst') : t('common.cancel')}
+        confirmLabel={
+          vm.logoutState && vm.logoutState !== 'checking' && vm.logoutState.kind === 'pending' ? t('profile.logout.anyway') : t('profile.logout.action')
+        }
+        destructive={vm.logoutState !== null && vm.logoutState !== 'checking' && vm.logoutState.kind === 'pending'}
+        onCancel={
+          vm.logoutState && vm.logoutState !== 'checking' && vm.logoutState.kind === 'pending' ? vm.requestLogout : vm.cancelLogout
+        }
+        onConfirm={vm.confirmLogout}
+        illustration={<Mascot pose={vm.logoutState && vm.logoutState !== 'checking' && vm.logoutState.kind === 'pending' ? 'comfort' : 'wave'} width={72} />}
         testID="profile-logout-dialog"
       />
     </Screen>

@@ -118,7 +118,7 @@
     {
       "badgeId": "e7000000-0000-4000-8000-000000000009",
       "name": "Cấp 1",
-      "description": "Thuộc 100 từ",
+      "description": "Đã học 100 từ",
       "iconUrl": "",
       "category": "vocabulary",
       "tier": 1,
@@ -130,7 +130,7 @@
     {
       "badgeId": "e7000000-0000-4000-8000-000000000010",
       "name": "Cấp 2",
-      "description": "Thuộc 500 từ",
+      "description": "Đã học 500 từ",
       "iconUrl": "",
       "category": "vocabulary",
       "tier": 2,
@@ -142,7 +142,7 @@
     {
       "badgeId": "e7000000-0000-4000-8000-000000000011",
       "name": "Cấp 3",
-      "description": "Thuộc 1.000 từ",
+      "description": "Đã học 1.000 từ",
       "iconUrl": "",
       "category": "vocabulary",
       "tier": 3,
@@ -154,7 +154,7 @@
     {
       "badgeId": "e7000000-0000-4000-8000-000000000012",
       "name": "Cấp 4",
-      "description": "Thuộc 3.000 từ",
+      "description": "Đã học 3.000 từ",
       "iconUrl": "",
       "category": "vocabulary",
       "tier": 4,

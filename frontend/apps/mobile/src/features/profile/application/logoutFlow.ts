@@ -1,0 +1,26 @@
+/** Kết quả kiểm tra trước khi đăng xuất (BR-13): outbox trống, hoặc còn n bản ghi chưa đồng bộ. */
+/** `count` null khi không đọc được outbox. */
+export type LogoutCheck = { kind: 'clear' } | { kind: 'pending'; count: number | null };
+
+export interface LogoutDeps {
+  online: boolean;
+  /** Đếm bản ghi outbox còn chờ. */
+  pendingCount: () => Promise<number>;
+  /** Thử gửi outbox; lỗi từng bản ghi không ném ra ngoài. */
+  syncPending: () => Promise<unknown>;
+}
+
+/**
+ * Trước khi đăng xuất: có mạng thì đồng bộ outbox trước, rồi đếm lại. Còn bản ghi → cảnh báo mất kết quả.
+ * Đồng bộ lỗi hoặc không đếm được thì coi như còn bản ghi (không cho đăng xuất "an toàn" sai).
+ */
+export async function prepareLogout({ online, pendingCount, syncPending }: LogoutDeps): Promise<LogoutCheck> {
+  if (online) await syncPending().catch(() => undefined);
+  let count: number;
+  try {
+    count = await pendingCount();
+  } catch {
+    return { kind: 'pending', count: null };
+  }
+  return count > 0 ? { kind: 'pending', count } : { kind: 'clear' };
+}

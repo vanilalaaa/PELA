@@ -938,7 +938,12 @@
     "logout": {
       "action": "Log out",
       "title": "Log out of PELA?",
-      "message": "Your progress has been saved."
+      "message": "Your progress has been saved.",
+      "pending_one": "{{count}} lesson has not been synced. Logging out now will lose this result.",
+      "pending_other": "{{count}} lessons have not been synced. Logging out now will lose these results.",
+      "pendingUnknown": "Some learning results have not been synced. Logging out now will lose them.",
+      "syncFirst": "Sync first",
+      "anyway": "Log out anyway"
     }
   },
   "editProfile": {
