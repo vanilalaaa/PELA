@@ -1,0 +1,119 @@
+{
+  "app": {
+    "name": "PELA Admin",
+    "titleTemplate": "{{title}} · PELA Admin",
+    "skipToContent": "Bỏ qua tới nội dung chính",
+    "mainRegion": "Nội dung chính",
+    "logo": "PELA",
+    "adminChip": "ADMIN"
+  },
+  "common": {
+    "retry": "Thử lại",
+    "cancel": "Hủy",
+    "confirm": "Xác nhận",
+    "close": "Đóng",
+    "backHome": "Về Trang chủ",
+    "processing": "Đang xử lý…",
+    "loading": "Đang tải…"
+  },
+  "nav": {
+    "label": "Điều hướng chính",
+    "group": "QUẢN TRỊ",
+    "home": "Trang chủ",
+    "learners": "Tài khoản người học",
+    "admins": "Danh bạ Admin",
+    "roadmap": "Lộ trình",
+    "questionBank": "Question Bank",
+    "reports": "Report",
+    "activityLog": "Nhật ký hoạt động"
+  },
+  "topbar": {
+    "breadcrumb": "Đường dẫn trang",
+    "userMenu": "Menu tài khoản",
+    "myProfile": "Hồ sơ của tôi",
+    "logout": "Đăng xuất",
+    "roleAdmin": "Admin",
+    "anonymous": "Admin"
+  },
+  "pages": {
+    "login": "Đăng nhập",
+    "dashboard": "Trang chủ",
+    "ratings": "Đánh giá app",
+    "learners": "Tài khoản người học",
+    "learnerDetail": "Chi tiết tài khoản",
+    "admins": "Danh bạ Admin",
+    "profile": "Hồ sơ của tôi",
+    "roadmap": "Lộ trình từ vựng",
+    "roadmapImport": "Nhập lộ trình từ CSV",
+    "topicDetail": "Chi tiết Topic",
+    "surveyMapping": "Ánh xạ khảo sát",
+    "questionBank": "Question Bank",
+    "questionBankNew": "Thêm kho đề",
+    "questionBankItem": "Chi tiết kho đề",
+    "reports": "Báo lỗi và Report",
+    "activityLog": "Nhật ký hoạt động",
+    "forbidden": "Không có quyền truy cập",
+    "notFound": "Không tìm thấy trang",
+    "dev": "Thư viện component",
+    "placeholder": "Trang này sẽ được dựng ở các đợt sau."
+  },
+  "state": {
+    "empty": {
+      "title": "Chưa có dữ liệu",
+      "description": "Khi có dữ liệu, nội dung sẽ hiện ở đây."
+    },
+    "error": {
+      "title": "Không thể tải dữ liệu",
+      "description": "Đã xảy ra lỗi khi tải dữ liệu. Vui lòng thử lại.",
+      "retrying": "Đang thử lại…"
+    },
+    "offline": {
+      "message": "Mất kết nối mạng. Vui lòng kiểm tra kết nối rồi thử lại."
+    },
+    "table": {
+      "loading": "Đang tải bảng dữ liệu"
+    }
+  },
+  "errors": {
+    "forbidden": {
+      "title": "Không có quyền truy cập",
+      "description": "Tài khoản này không có quyền mở trang này. Vui lòng đăng nhập bằng tài khoản Admin."
+    },
+    "notFound": {
+      "title": "Không tìm thấy trang",
+      "description": "Trang bạn mở không tồn tại hoặc đã được chuyển đi. Vui lòng quay về Trang chủ."
+    },
+    "route": {
+      "title": "Không thể hiển thị trang",
+      "description": "Đã xảy ra lỗi khi hiển thị trang này. Vui lòng thử lại."
+    }
+  },
+  "dev": {
+    "intro": "Trang demo các component dùng chung, chỉ có khi chạy dev.",
+    "toggleOffline": "Giả lập mất kết nối",
+    "tableSkeleton": "Skeleton bảng",
+    "emptyState": "EmptyState",
+    "errorState": "ErrorState",
+    "offlineBanner": "Banner mất kết nối",
+    "confirmDialog": "ConfirmDialog",
+    "openConfirm": "Mở hộp xác nhận",
+    "openDestructive": "Mở hộp xác nhận phá hủy",
+    "openPending": "Mở hộp đang xử lý",
+    "toast": "Toast",
+    "toastSuccess": "Toast thành công",
+    "toastError": "Toast lỗi",
+    "button": "Button",
+    "buttonDefault": "Mặc định",
+    "buttonLoading": "Đang xử lý",
+    "buttonDisabled": "Vô hiệu",
+    "buttonDestructive": "Xóa",
+    "confirmTitle": "Lưu thay đổi?",
+    "confirmBody": "Thay đổi sẽ có hiệu lực ngay.",
+    "destructiveTitle": "Xóa vĩnh viễn?",
+    "destructiveBody": "Không thể hoàn tác thao tác này.",
+    "pendingTitle": "Đang xóa",
+    "pendingBody": "Vui lòng chờ trong giây lát.",
+    "toastSuccessText": "Đã lưu thay đổi.",
+    "toastErrorText": "Không thể lưu thay đổi. Vui lòng thử lại."
+  }
+}
