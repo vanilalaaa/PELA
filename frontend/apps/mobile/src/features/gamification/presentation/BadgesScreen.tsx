@@ -105,7 +105,7 @@ export function BadgesScreen() {
                 ]}
                 testID={`badges-chip-${x.category}`}
               >
-                <AchievementBadge category={x.category} tier={1} width={18} locked={x.earnedCount === 0} />
+                <AchievementBadge category={x.category} tier={1} width={30} locked={x.earnedCount === 0} />
                 <Text style={[theme.typeScale.tab, { color: on ? theme.colors.textBrand : theme.colors.textPrimary }]}>
                   {t(`badges.group.${x.category}`)}
                 </Text>
@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
   featured: { flexDirection: 'row', justifyContent: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 24, minHeight: 102, alignItems: 'center' },
   featuredItem: { flex: 1, maxWidth: 92, alignItems: 'center', gap: 4 },
   chips: { gap: 8, paddingVertical: 2, paddingHorizontal: 2 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, minHeight: 44, borderRadius: 9999, borderWidth: 2 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, minHeight: 48, borderRadius: 9999, borderWidth: 2 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
   tile: { width: '48.3%', alignItems: 'center', gap: 4, paddingTop: 16, paddingBottom: 14, paddingHorizontal: 12, borderRadius: 20, borderWidth: 2 },
   pinBtn: { position: 'absolute', top: 8, right: 8, width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
