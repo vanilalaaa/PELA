@@ -63,7 +63,8 @@ class DevWritingPromptSeedIT {
         assertThat(flyway.info().all()).extracting(MigrationInfo::getState).containsOnly(MigrationState.SUCCESS);
         List<String> repeatable = Arrays.stream(flyway.info().applied())
                 .map(MigrationInfo::getScript).filter(script -> script.startsWith("R__")).toList();
-        assertThat(repeatable).containsExactlyInAnyOrder("R__dev_seed.sql", "R__dev_seed_writing_prompts.sql");
+        assertThat(repeatable).containsExactlyInAnyOrder("R__dev_seed.sql", "R__dev_seed_learners.sql",
+                "R__dev_seed_writing_prompts.sql");
     }
 
     @Test

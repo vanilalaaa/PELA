@@ -38,31 +38,56 @@ INSERT INTO survey_level_rule (rule_id, answer_pattern, cefr_level, priority) VA
 ON CONFLICT DO NOTHING;
 
 -- ---------------------------------------------------------------------
--- 2. Lộ trình: 2 topic, mỗi topic 2 lesson, mỗi topic 20 từ (10 từ / lesson)
+-- 2. Lộ trình: A1 3 topic, A2 3 topic, B1 1 topic (Level-Up A2->B1, AS-12). Mỗi topic >= 24 từ
+--    để Final Test rút được 20 câu theo luật (BR-20; topic_final_test_pool không dùng ở R1.0).
+--    Travel A2 / Work B1: 2 lesson x 10 từ + lesson 3 x 8 từ; topic mới: 3 lesson x 8 từ.
+--    Tên topic khớp kho Writing/Listening (Daily Life, Travel, Work, Technology).
 -- ---------------------------------------------------------------------
 INSERT INTO topic (topic_id, cefr_level, name, order_index, status) VALUES
  ('70000000-0000-4000-8000-000000000001', 'A2', 'Travel', 1, 'published'),
- ('70000000-0000-4000-8000-000000000002', 'B1', 'Work',   1, 'published')
+ ('70000000-0000-4000-8000-000000000002', 'B1', 'Work',   1, 'published'),
+ ('70000000-0000-4000-8000-000000000003', 'A1', 'Daily Life', 1, 'published'),
+ ('70000000-0000-4000-8000-000000000004', 'A1', 'Work',       2, 'published'),
+ ('70000000-0000-4000-8000-000000000005', 'A1', 'Technology', 3, 'published'),
+ ('70000000-0000-4000-8000-000000000006', 'A2', 'Daily Life', 2, 'published'),
+ ('70000000-0000-4000-8000-000000000007', 'A2', 'Technology', 3, 'published')
 ON CONFLICT DO NOTHING;
 
 INSERT INTO lesson (lesson_id, topic_id, order_index, new_word_count, status)
-SELECT l.lesson_id::uuid, l.topic_id::uuid, l.order_index, 10, 'published'
+SELECT l.lesson_id::uuid, l.topic_id::uuid, l.order_index, l.new_word_count, 'published'
 FROM (VALUES
- ('1e550000-0000-4000-8000-000000000011', '70000000-0000-4000-8000-000000000001', 1),
- ('1e550000-0000-4000-8000-000000000012', '70000000-0000-4000-8000-000000000001', 2),
- ('1e550000-0000-4000-8000-000000000021', '70000000-0000-4000-8000-000000000002', 1),
- ('1e550000-0000-4000-8000-000000000022', '70000000-0000-4000-8000-000000000002', 2)
-) AS l(lesson_id, topic_id, order_index)
+ ('1e550000-0000-4000-8000-000000000011', '70000000-0000-4000-8000-000000000001', 1, 10),
+ ('1e550000-0000-4000-8000-000000000012', '70000000-0000-4000-8000-000000000001', 2, 10),
+ ('1e550000-0000-4000-8000-000000000021', '70000000-0000-4000-8000-000000000002', 1, 10),
+ ('1e550000-0000-4000-8000-000000000022', '70000000-0000-4000-8000-000000000002', 2, 10),
+ ('1e550000-0000-4000-8000-000000000013', '70000000-0000-4000-8000-000000000001', 3, 8),
+ ('1e550000-0000-4000-8000-000000000023', '70000000-0000-4000-8000-000000000002', 3, 8),
+ ('1e550000-0000-4000-8000-000000000031', '70000000-0000-4000-8000-000000000003', 1, 8),
+ ('1e550000-0000-4000-8000-000000000032', '70000000-0000-4000-8000-000000000003', 2, 8),
+ ('1e550000-0000-4000-8000-000000000033', '70000000-0000-4000-8000-000000000003', 3, 8),
+ ('1e550000-0000-4000-8000-000000000041', '70000000-0000-4000-8000-000000000004', 1, 8),
+ ('1e550000-0000-4000-8000-000000000042', '70000000-0000-4000-8000-000000000004', 2, 8),
+ ('1e550000-0000-4000-8000-000000000043', '70000000-0000-4000-8000-000000000004', 3, 8),
+ ('1e550000-0000-4000-8000-000000000051', '70000000-0000-4000-8000-000000000005', 1, 8),
+ ('1e550000-0000-4000-8000-000000000052', '70000000-0000-4000-8000-000000000005', 2, 8),
+ ('1e550000-0000-4000-8000-000000000053', '70000000-0000-4000-8000-000000000005', 3, 8),
+ ('1e550000-0000-4000-8000-000000000061', '70000000-0000-4000-8000-000000000006', 1, 8),
+ ('1e550000-0000-4000-8000-000000000062', '70000000-0000-4000-8000-000000000006', 2, 8),
+ ('1e550000-0000-4000-8000-000000000063', '70000000-0000-4000-8000-000000000006', 3, 8),
+ ('1e550000-0000-4000-8000-000000000071', '70000000-0000-4000-8000-000000000007', 1, 8),
+ ('1e550000-0000-4000-8000-000000000072', '70000000-0000-4000-8000-000000000007', 2, 8),
+ ('1e550000-0000-4000-8000-000000000073', '70000000-0000-4000-8000-000000000007', 3, 8)
+) AS l(lesson_id, topic_id, order_index, new_word_count)
 WHERE EXISTS (SELECT 1 FROM topic t WHERE t.topic_id = l.topic_id::uuid)
 ON CONFLICT DO NOTHING;
 
 -- Từ vựng kho chung (source = 'curated'); cột lesson là lesson_id để gắn ở bước sau
 CREATE TEMP TABLE seed_vocab (
     lesson_id uuid, word text, part_of_speech text, meaning text,
-    example_sentence text, example_meaning text, topic text, cefr_level text
+    example_sentence text, example_meaning text, topic text, cefr_level text, ipa text
 ) ON COMMIT DROP;
 
-INSERT INTO seed_vocab VALUES
+INSERT INTO seed_vocab (lesson_id, word, part_of_speech, meaning, example_sentence, example_meaning, topic, cefr_level) VALUES
  -- Travel A2 - lesson 1
  ('1e550000-0000-4000-8000-000000000011','passport','noun','hộ chiếu','Please show your passport at the gate.','Vui lòng xuất trình hộ chiếu ở cổng.','Travel','A2'),
  ('1e550000-0000-4000-8000-000000000011','ticket','noun','vé','I bought a train ticket online.','Tôi đã mua vé tàu trên mạng.','Travel','A2'),
@@ -108,10 +133,182 @@ INSERT INTO seed_vocab VALUES
  ('1e550000-0000-4000-8000-000000000022','career','noun','sự nghiệp','He started his career as a teacher.','Anh ấy bắt đầu sự nghiệp là giáo viên.','Work','B1'),
  ('1e550000-0000-4000-8000-000000000022','achievement','noun','thành tựu','Winning the award was a great achievement.','Giành giải thưởng là một thành tựu lớn.','Work','B1');
 
-INSERT INTO vocabulary (word, meaning, part_of_speech, example_sentence, example_meaning, topic, cefr_level, source)
-SELECT word, meaning, part_of_speech, example_sentence, example_meaning, topic, cefr_level, 'curated'
+-- Từ mới có IPA (P10). Cột ipa của 40 từ cũ được điền ở lệnh UPDATE sau INSERT vocabulary.
+INSERT INTO seed_vocab (lesson_id, word, part_of_speech, ipa, meaning, example_sentence, example_meaning, topic, cefr_level) VALUES
+ -- Travel A2 - lesson 3
+ ('1e550000-0000-4000-8000-000000000013','suitcase','noun','/ˈsuːtkeɪs/','va li','My suitcase is blue.','Va li của tôi màu xanh.','Travel','A2'),
+ ('1e550000-0000-4000-8000-000000000013','passenger','noun','/ˈpæsɪndʒə(r)/','hành khách','All passengers must wear a seat belt.','Mọi hành khách phải thắt dây an toàn.','Travel','A2'),
+ ('1e550000-0000-4000-8000-000000000013','flight','noun','/flaɪt/','chuyến bay','Our flight leaves at nine.','Chuyến bay của chúng tôi cất cánh lúc chín giờ.','Travel','A2'),
+ ('1e550000-0000-4000-8000-000000000013','visa','noun','/ˈviːzə/','thị thực','You need a visa to visit that country.','Bạn cần thị thực để đến nước đó.','Travel','A2'),
+ ('1e550000-0000-4000-8000-000000000013','currency','noun','/ˈkʌrənsi/','tiền tệ','What is the local currency?','Tiền tệ ở đây là gì?','Travel','A2'),
+ ('1e550000-0000-4000-8000-000000000013','trip','noun','/trɪp/','chuyến đi ngắn','We had a great trip to Da Lat.','Chúng tôi có chuyến đi Đà Lạt rất vui.','Travel','A2'),
+ ('1e550000-0000-4000-8000-000000000013','abroad','adverb','/əˈbrɔːd/','ở nước ngoài','She wants to study abroad.','Cô ấy muốn du học nước ngoài.','Travel','A2'),
+ ('1e550000-0000-4000-8000-000000000013','return','verb','/rɪˈtɜːn/','trở về','We will return home on Sunday.','Chúng tôi sẽ về nhà vào Chủ nhật.','Travel','A2'),
+ -- Work B1 - lesson 3
+ ('1e550000-0000-4000-8000-000000000023','employee','noun','/ɪmˈplɔɪiː/','nhân viên','The company has fifty employees.','Công ty có năm mươi nhân viên.','Work','B1'),
+ ('1e550000-0000-4000-8000-000000000023','employer','noun','/ɪmˈplɔɪə(r)/','người sử dụng lao động','My employer pays for my training.','Công ty trả tiền đào tạo cho tôi.','Work','B1'),
+ ('1e550000-0000-4000-8000-000000000023','client','noun','/ˈklaɪənt/','khách hàng','We are meeting a new client today.','Hôm nay chúng tôi gặp một khách hàng mới.','Work','B1'),
+ ('1e550000-0000-4000-8000-000000000023','project','noun','/ˈprɒdʒekt/','dự án','The project will finish in May.','Dự án sẽ kết thúc vào tháng Năm.','Work','B1'),
+ ('1e550000-0000-4000-8000-000000000023','negotiate','verb','/nɪˈɡəʊʃieɪt/','đàm phán','They negotiated a better price.','Họ đã đàm phán được giá tốt hơn.','Work','B1'),
+ ('1e550000-0000-4000-8000-000000000023','candidate','noun','/ˈkændɪdət/','ứng viên','There are ten candidates for the job.','Có mười ứng viên cho công việc này.','Work','B1'),
+ ('1e550000-0000-4000-8000-000000000023','qualification','noun','/ˌkwɒlɪfɪˈkeɪʃn/','bằng cấp','What qualifications do you have?','Bạn có những bằng cấp gì?','Work','B1'),
+ ('1e550000-0000-4000-8000-000000000023','feedback','noun','/ˈfiːdbæk/','phản hồi','My manager gave me useful feedback.','Quản lý đã cho tôi phản hồi hữu ích.','Work','B1'),
+ -- Daily Life A1 - lesson 1
+ ('1e550000-0000-4000-8000-000000000031','mother','noun','/ˈmʌðə(r)/','mẹ','My mother is a teacher.','Mẹ tôi là giáo viên.','Daily Life','A1'),
+ ('1e550000-0000-4000-8000-000000000031','father','noun','/ˈfɑːðə(r)/','bố','My father cooks dinner.','Bố tôi nấu bữa tối.','Daily Life','A1'),
+ ('1e550000-0000-4000-8000-000000000031','brother','noun','/ˈbrʌðə(r)/','anh/em trai','I have one brother.','Tôi có một anh trai.','Daily Life','A1'),
+ ('1e550000-0000-4000-8000-000000000031','sister','noun','/ˈsɪstə(r)/','chị/em gái','My sister is ten years old.','Em gái tôi mười tuổi.','Daily Life','A1'),
+ ('1e550000-0000-4000-8000-000000000031','house','noun','/haʊs/','ngôi nhà','Our house is small.','Nhà chúng tôi nhỏ.','Daily Life','A1'),
+ ('1e550000-0000-4000-8000-000000000031','kitchen','noun','/ˈkɪtʃɪn/','nhà bếp','The kitchen is clean.','Nhà bếp sạch sẽ.','Daily Life','A1'),
+ ('1e550000-0000-4000-8000-000000000031','bedroom','noun','/ˈbedruːm/','phòng ngủ','My bedroom has a big window.','Phòng ngủ của tôi có cửa sổ lớn.','Daily Life','A1'),
+ ('1e550000-0000-4000-8000-000000000031','breakfast','noun','/ˈbrekfəst/','bữa sáng','I eat breakfast at seven.','Tôi ăn sáng lúc bảy giờ.','Daily Life','A1'),
+ -- Daily Life A1 - lesson 2
+ ('1e550000-0000-4000-8000-000000000032','lunch','noun','/lʌntʃ/','bữa trưa','We have lunch at school.','Chúng tôi ăn trưa ở trường.','Daily Life','A1'),
+ ('1e550000-0000-4000-8000-000000000032','dinner','noun','/ˈdɪnə(r)/','bữa tối','Dinner is ready.','Bữa tối đã xong.','Daily Life','A1'),
+ ('1e550000-0000-4000-8000-000000000032','water','noun','/ˈwɔːtə(r)/','nước','Can I have some water?','Cho tôi xin ít nước được không?','Daily Life','A1'),
+ ('1e550000-0000-4000-8000-000000000032','bread','noun','/bred/','bánh mì','I buy bread every morning.','Sáng nào tôi cũng mua bánh mì.','Daily Life','A1'),
+ ('1e550000-0000-4000-8000-000000000032','rice','noun','/raɪs/','cơm, gạo','We eat rice every day.','Chúng tôi ăn cơm mỗi ngày.','Daily Life','A1'),
+ ('1e550000-0000-4000-8000-000000000032','apple','noun','/ˈæpl/','quả táo','This apple is sweet.','Quả táo này ngọt.','Daily Life','A1'),
+ ('1e550000-0000-4000-8000-000000000032','milk','noun','/mɪlk/','sữa','The baby drinks milk.','Em bé uống sữa.','Daily Life','A1'),
+ ('1e550000-0000-4000-8000-000000000032','coffee','noun','/ˈkɒfi/','cà phê','My father drinks coffee.','Bố tôi uống cà phê.','Daily Life','A1'),
+ -- Daily Life A1 - lesson 3
+ ('1e550000-0000-4000-8000-000000000033','wake up','verb','/weɪk ʌp/','thức dậy','I wake up at six.','Tôi thức dậy lúc sáu giờ.','Daily Life','A1'),
+ ('1e550000-0000-4000-8000-000000000033','sleep','verb','/sliːp/','ngủ','I sleep eight hours a night.','Tôi ngủ tám tiếng mỗi đêm.','Daily Life','A1'),
+ ('1e550000-0000-4000-8000-000000000033','wash','verb','/wɒʃ/','rửa, giặt','Wash your hands before dinner.','Rửa tay trước bữa tối.','Daily Life','A1'),
+ ('1e550000-0000-4000-8000-000000000033','cook','verb','/kʊk/','nấu ăn','My mother cooks very well.','Mẹ tôi nấu ăn rất ngon.','Daily Life','A1'),
+ ('1e550000-0000-4000-8000-000000000033','clean','verb','/kliːn/','dọn dẹp','I clean my room on Sunday.','Tôi dọn phòng vào Chủ nhật.','Daily Life','A1'),
+ ('1e550000-0000-4000-8000-000000000033','shower','noun','/ˈʃaʊə(r)/','vòi sen, tắm vòi sen','I take a shower every evening.','Tối nào tôi cũng tắm.','Daily Life','A1'),
+ ('1e550000-0000-4000-8000-000000000033','morning','noun','/ˈmɔːnɪŋ/','buổi sáng','I go to school in the morning.','Tôi đi học vào buổi sáng.','Daily Life','A1'),
+ ('1e550000-0000-4000-8000-000000000033','evening','noun','/ˈiːvnɪŋ/','buổi tối','We watch TV in the evening.','Chúng tôi xem TV vào buổi tối.','Daily Life','A1'),
+ -- Work A1 - lesson 1
+ ('1e550000-0000-4000-8000-000000000041','teacher','noun','/ˈtiːtʃə(r)/','giáo viên','Our teacher is very kind.','Cô giáo của chúng tôi rất hiền.','Work','A1'),
+ ('1e550000-0000-4000-8000-000000000041','student','noun','/ˈstjuːdnt/','học sinh, sinh viên','He is a good student.','Cậu ấy là học sinh giỏi.','Work','A1'),
+ ('1e550000-0000-4000-8000-000000000041','school','noun','/skuːl/','trường học','My school is near my house.','Trường tôi gần nhà.','Work','A1'),
+ ('1e550000-0000-4000-8000-000000000041','class','noun','/klɑːs/','lớp học','There are thirty students in my class.','Lớp tôi có ba mươi học sinh.','Work','A1'),
+ ('1e550000-0000-4000-8000-000000000041','book','noun','/bʊk/','quyển sách','Open your book, please.','Mời các em mở sách.','Work','A1'),
+ ('1e550000-0000-4000-8000-000000000041','pen','noun','/pen/','bút mực','Can I borrow your pen?','Cho tôi mượn bút được không?','Work','A1'),
+ ('1e550000-0000-4000-8000-000000000041','desk','noun','/desk/','bàn học, bàn làm việc','My desk is next to the window.','Bàn của tôi cạnh cửa sổ.','Work','A1'),
+ ('1e550000-0000-4000-8000-000000000041','homework','noun','/ˈhəʊmwɜːk/','bài tập về nhà','I do my homework after dinner.','Tôi làm bài tập sau bữa tối.','Work','A1'),
+ -- Work A1 - lesson 2
+ ('1e550000-0000-4000-8000-000000000042','office','noun','/ˈɒfɪs/','văn phòng','She works in an office.','Cô ấy làm việc ở văn phòng.','Work','A1'),
+ ('1e550000-0000-4000-8000-000000000042','job','noun','/dʒɒb/','công việc','I like my job.','Tôi thích công việc của mình.','Work','A1'),
+ ('1e550000-0000-4000-8000-000000000042','worker','noun','/ˈwɜːkə(r)/','công nhân, người lao động','The workers start at eight.','Công nhân bắt đầu làm lúc tám giờ.','Work','A1'),
+ ('1e550000-0000-4000-8000-000000000042','doctor','noun','/ˈdɒktə(r)/','bác sĩ','The doctor is in the hospital.','Bác sĩ đang ở bệnh viện.','Work','A1'),
+ ('1e550000-0000-4000-8000-000000000042','nurse','noun','/nɜːs/','y tá','My aunt is a nurse.','Dì tôi là y tá.','Work','A1'),
+ ('1e550000-0000-4000-8000-000000000042','farmer','noun','/ˈfɑːmə(r)/','nông dân','The farmer grows rice.','Người nông dân trồng lúa.','Work','A1'),
+ ('1e550000-0000-4000-8000-000000000042','driver','noun','/ˈdraɪvə(r)/','tài xế','The bus driver is friendly.','Bác tài xế xe buýt rất thân thiện.','Work','A1'),
+ ('1e550000-0000-4000-8000-000000000042','police officer','noun','/pəˈliːs ˌɒfɪsə(r)/','cảnh sát','The police officer helped me.','Chú cảnh sát đã giúp tôi.','Work','A1'),
+ -- Work A1 - lesson 3
+ ('1e550000-0000-4000-8000-000000000043','work','verb','/wɜːk/','làm việc','I work from Monday to Friday.','Tôi làm việc từ thứ Hai đến thứ Sáu.','Work','A1'),
+ ('1e550000-0000-4000-8000-000000000043','study','verb','/ˈstʌdi/','học','I study English every day.','Tôi học tiếng Anh mỗi ngày.','Work','A1'),
+ ('1e550000-0000-4000-8000-000000000043','write','verb','/raɪt/','viết','Please write your name here.','Vui lòng viết tên ở đây.','Work','A1'),
+ ('1e550000-0000-4000-8000-000000000043','read','verb','/riːd/','đọc','I read a book before bed.','Tôi đọc sách trước khi ngủ.','Work','A1'),
+ ('1e550000-0000-4000-8000-000000000043','listen','verb','/ˈlɪsn/','nghe','Listen to the teacher.','Hãy nghe cô giáo.','Work','A1'),
+ ('1e550000-0000-4000-8000-000000000043','speak','verb','/spiːk/','nói','Can you speak English?','Bạn nói được tiếng Anh không?','Work','A1'),
+ ('1e550000-0000-4000-8000-000000000043','learn','verb','/lɜːn/','học, học hỏi','We learn new words every week.','Chúng tôi học từ mới mỗi tuần.','Work','A1'),
+ ('1e550000-0000-4000-8000-000000000043','help','verb','/help/','giúp đỡ','Can you help me, please?','Bạn giúp tôi được không?','Work','A1'),
+ -- Technology A1 - lesson 1
+ ('1e550000-0000-4000-8000-000000000051','phone','noun','/fəʊn/','điện thoại','My phone is new.','Điện thoại của tôi mới.','Technology','A1'),
+ ('1e550000-0000-4000-8000-000000000051','computer','noun','/kəmˈpjuːtə(r)/','máy tính','I use a computer at work.','Tôi dùng máy tính ở chỗ làm.','Technology','A1'),
+ ('1e550000-0000-4000-8000-000000000051','internet','noun','/ˈɪntənet/','mạng internet','The internet is slow today.','Hôm nay mạng chậm.','Technology','A1'),
+ ('1e550000-0000-4000-8000-000000000051','email','noun','/ˈiːmeɪl/','thư điện tử','I got an email from my friend.','Tôi nhận được email của bạn.','Technology','A1'),
+ ('1e550000-0000-4000-8000-000000000051','message','noun','/ˈmesɪdʒ/','tin nhắn','Send me a message later.','Lát nữa nhắn tin cho tôi nhé.','Technology','A1'),
+ ('1e550000-0000-4000-8000-000000000051','camera','noun','/ˈkæmərə/','máy ảnh','This camera takes good photos.','Máy ảnh này chụp đẹp.','Technology','A1'),
+ ('1e550000-0000-4000-8000-000000000051','screen','noun','/skriːn/','màn hình','The screen is too small.','Màn hình nhỏ quá.','Technology','A1'),
+ ('1e550000-0000-4000-8000-000000000051','keyboard','noun','/ˈkiːbɔːd/','bàn phím','My keyboard is black.','Bàn phím của tôi màu đen.','Technology','A1'),
+ -- Technology A1 - lesson 2
+ ('1e550000-0000-4000-8000-000000000052','password','noun','/ˈpɑːswɜːd/','mật khẩu','Do not share your password.','Đừng chia sẻ mật khẩu của bạn.','Technology','A1'),
+ ('1e550000-0000-4000-8000-000000000052','website','noun','/ˈwebsaɪt/','trang web','This website is useful.','Trang web này hữu ích.','Technology','A1'),
+ ('1e550000-0000-4000-8000-000000000052','video','noun','/ˈvɪdiəʊ/','video','We watched a funny video.','Chúng tôi xem một video vui.','Technology','A1'),
+ ('1e550000-0000-4000-8000-000000000052','game','noun','/ɡeɪm/','trò chơi','He plays a game on his phone.','Cậu ấy chơi trò chơi trên điện thoại.','Technology','A1'),
+ ('1e550000-0000-4000-8000-000000000052','music','noun','/ˈmjuːzɪk/','âm nhạc','I listen to music on the bus.','Tôi nghe nhạc trên xe buýt.','Technology','A1'),
+ ('1e550000-0000-4000-8000-000000000052','photo','noun','/ˈfəʊtəʊ/','bức ảnh','Can I take a photo?','Tôi chụp ảnh được không?','Technology','A1'),
+ ('1e550000-0000-4000-8000-000000000052','battery','noun','/ˈbætri/','pin','My battery is low.','Pin của tôi sắp hết.','Technology','A1'),
+ ('1e550000-0000-4000-8000-000000000052','charger','noun','/ˈtʃɑːdʒə(r)/','bộ sạc','I forgot my charger at home.','Tôi để quên bộ sạc ở nhà.','Technology','A1'),
+ -- Technology A1 - lesson 3
+ ('1e550000-0000-4000-8000-000000000053','click','verb','/klɪk/','nhấp chuột','Click the blue button.','Hãy nhấp vào nút màu xanh.','Technology','A1'),
+ ('1e550000-0000-4000-8000-000000000053','call','verb','/kɔːl/','gọi điện','I will call you tonight.','Tối nay tôi sẽ gọi cho bạn.','Technology','A1'),
+ ('1e550000-0000-4000-8000-000000000053','download','verb','/ˌdaʊnˈləʊd/','tải xuống','Download the app for free.','Tải ứng dụng miễn phí.','Technology','A1'),
+ ('1e550000-0000-4000-8000-000000000053','type','verb','/taɪp/','gõ phím','Type your name in the box.','Gõ tên bạn vào ô.','Technology','A1'),
+ ('1e550000-0000-4000-8000-000000000053','search','verb','/sɜːtʃ/','tìm kiếm','Search for the word online.','Tìm từ đó trên mạng.','Technology','A1'),
+ ('1e550000-0000-4000-8000-000000000053','send','verb','/send/','gửi','Send the photo to me.','Gửi ảnh cho tôi nhé.','Technology','A1'),
+ ('1e550000-0000-4000-8000-000000000053','open','verb','/ˈəʊpən/','mở','Open the file, please.','Vui lòng mở tệp.','Technology','A1'),
+ ('1e550000-0000-4000-8000-000000000053','close','verb','/kləʊz/','đóng','Close the window when you finish.','Đóng cửa sổ khi bạn xong.','Technology','A1'),
+ -- Daily Life A2 - lesson 1
+ ('1e550000-0000-4000-8000-000000000061','neighbour','noun','/ˈneɪbə(r)/','hàng xóm','Our neighbour has a big dog.','Hàng xóm của chúng tôi có con chó to.','Daily Life','A2'),
+ ('1e550000-0000-4000-8000-000000000061','apartment','noun','/əˈpɑːtmənt/','căn hộ','They live in an apartment downtown.','Họ sống ở một căn hộ trong trung tâm.','Daily Life','A2'),
+ ('1e550000-0000-4000-8000-000000000061','furniture','noun','/ˈfɜːnɪtʃə(r)/','đồ nội thất','We bought new furniture.','Chúng tôi mua đồ nội thất mới.','Daily Life','A2'),
+ ('1e550000-0000-4000-8000-000000000061','laundry','noun','/ˈlɔːndri/','đồ giặt','I do the laundry on Saturday.','Tôi giặt đồ vào thứ Bảy.','Daily Life','A2'),
+ ('1e550000-0000-4000-8000-000000000061','grocery','noun','/ˈɡrəʊsəri/','cửa hàng tạp hoá','There is a grocery near my home.','Gần nhà tôi có cửa hàng tạp hoá.','Daily Life','A2'),
+ ('1e550000-0000-4000-8000-000000000061','recipe','noun','/ˈresəpi/','công thức nấu ăn','This recipe is easy.','Công thức này dễ.','Daily Life','A2'),
+ ('1e550000-0000-4000-8000-000000000061','appointment','noun','/əˈpɔɪntmənt/','cuộc hẹn','I have a dentist appointment at three.','Tôi có hẹn nha sĩ lúc ba giờ.','Daily Life','A2'),
+ ('1e550000-0000-4000-8000-000000000061','routine','noun','/ruːˈtiːn/','thói quen hằng ngày','Exercise is part of my routine.','Tập thể dục là một phần thói quen của tôi.','Daily Life','A2'),
+ -- Daily Life A2 - lesson 2
+ ('1e550000-0000-4000-8000-000000000062','healthy','adjective','/ˈhelθi/','khoẻ mạnh, lành mạnh','Vegetables are healthy.','Rau củ tốt cho sức khoẻ.','Daily Life','A2'),
+ ('1e550000-0000-4000-8000-000000000062','exercise','noun','/ˈeksəsaɪz/','sự tập thể dục','Exercise makes me feel good.','Tập thể dục giúp tôi thấy dễ chịu.','Daily Life','A2'),
+ ('1e550000-0000-4000-8000-000000000062','habit','noun','/ˈhæbɪt/','thói quen','Reading is a good habit.','Đọc sách là thói quen tốt.','Daily Life','A2'),
+ ('1e550000-0000-4000-8000-000000000062','hobby','noun','/ˈhɒbi/','sở thích','My hobby is painting.','Sở thích của tôi là vẽ tranh.','Daily Life','A2'),
+ ('1e550000-0000-4000-8000-000000000062','weekend','noun','/ˌwiːkˈend/','cuối tuần','What do you do at the weekend?','Cuối tuần bạn làm gì?','Daily Life','A2'),
+ ('1e550000-0000-4000-8000-000000000062','invitation','noun','/ˌɪnvɪˈteɪʃn/','lời mời','Thank you for the invitation.','Cảm ơn lời mời của bạn.','Daily Life','A2'),
+ ('1e550000-0000-4000-8000-000000000062','celebrate','verb','/ˈselɪbreɪt/','ăn mừng','We celebrate Tet with our family.','Chúng tôi đón Tết cùng gia đình.','Daily Life','A2'),
+ ('1e550000-0000-4000-8000-000000000062','relax','verb','/rɪˈlæks/','thư giãn','I relax by listening to music.','Tôi thư giãn bằng cách nghe nhạc.','Daily Life','A2'),
+ -- Daily Life A2 - lesson 3
+ ('1e550000-0000-4000-8000-000000000063','borrow','verb','/ˈbɒrəʊ/','mượn','Can I borrow your umbrella?','Cho tôi mượn ô được không?','Daily Life','A2'),
+ ('1e550000-0000-4000-8000-000000000063','lend','verb','/lend/','cho mượn','She lent me her bike.','Cô ấy cho tôi mượn xe đạp.','Daily Life','A2'),
+ ('1e550000-0000-4000-8000-000000000063','repair','verb','/rɪˈpeə(r)/','sửa chữa','He repaired the broken chair.','Anh ấy sửa cái ghế bị gãy.','Daily Life','A2'),
+ ('1e550000-0000-4000-8000-000000000063','tidy','verb','/ˈtaɪdi/','dọn gọn','Please tidy your desk.','Hãy dọn gọn bàn của bạn.','Daily Life','A2'),
+ ('1e550000-0000-4000-8000-000000000063','arrange','verb','/əˈreɪndʒ/','sắp xếp','We arranged a meeting for Friday.','Chúng tôi sắp xếp một buổi gặp vào thứ Sáu.','Daily Life','A2'),
+ ('1e550000-0000-4000-8000-000000000063','prefer','verb','/prɪˈfɜː(r)/','thích hơn','I prefer tea to coffee.','Tôi thích trà hơn cà phê.','Daily Life','A2'),
+ ('1e550000-0000-4000-8000-000000000063','forget','verb','/fəˈɡet/','quên','Do not forget your keys.','Đừng quên chìa khoá.','Daily Life','A2'),
+ ('1e550000-0000-4000-8000-000000000063','remember','verb','/rɪˈmembə(r)/','nhớ','I remember his name.','Tôi nhớ tên anh ấy.','Daily Life','A2'),
+ -- Technology A2 - lesson 1
+ ('1e550000-0000-4000-8000-000000000071','laptop','noun','/ˈlæptɒp/','máy tính xách tay','I take my laptop to class.','Tôi mang máy tính xách tay đến lớp.','Technology','A2'),
+ ('1e550000-0000-4000-8000-000000000071','tablet','noun','/ˈtæblət/','máy tính bảng','My son reads books on a tablet.','Con trai tôi đọc sách trên máy tính bảng.','Technology','A2'),
+ ('1e550000-0000-4000-8000-000000000071','app','noun','/æp/','ứng dụng','This app helps me learn English.','Ứng dụng này giúp tôi học tiếng Anh.','Technology','A2'),
+ ('1e550000-0000-4000-8000-000000000071','account','noun','/əˈkaʊnt/','tài khoản','Create an account to start.','Tạo tài khoản để bắt đầu.','Technology','A2'),
+ ('1e550000-0000-4000-8000-000000000071','update','noun','/ˈʌpdeɪt/','bản cập nhật','A new update is available.','Đã có bản cập nhật mới.','Technology','A2'),
+ ('1e550000-0000-4000-8000-000000000071','Wi-Fi','noun','/ˈwaɪ faɪ/','mạng không dây','Is there free Wi-Fi here?','Ở đây có Wi-Fi miễn phí không?','Technology','A2'),
+ ('1e550000-0000-4000-8000-000000000071','printer','noun','/ˈprɪntə(r)/','máy in','The printer is out of paper.','Máy in hết giấy.','Technology','A2'),
+ ('1e550000-0000-4000-8000-000000000071','headphones','noun','/ˈhedfəʊnz/','tai nghe','I wear headphones on the train.','Tôi đeo tai nghe trên tàu.','Technology','A2'),
+ -- Technology A2 - lesson 2
+ ('1e550000-0000-4000-8000-000000000072','online','adverb','/ˌɒnˈlaɪn/','trực tuyến','I buy clothes online.','Tôi mua quần áo trên mạng.','Technology','A2'),
+ ('1e550000-0000-4000-8000-000000000072','offline','adverb','/ˌɒfˈlaɪn/','ngoại tuyến','You can study offline.','Bạn có thể học khi không có mạng.','Technology','A2'),
+ ('1e550000-0000-4000-8000-000000000072','upload','verb','/ˌʌpˈləʊd/','tải lên','Upload your photo here.','Tải ảnh của bạn lên đây.','Technology','A2'),
+ ('1e550000-0000-4000-8000-000000000072','delete','verb','/dɪˈliːt/','xoá','I deleted the old messages.','Tôi đã xoá tin nhắn cũ.','Technology','A2'),
+ ('1e550000-0000-4000-8000-000000000072','save','verb','/seɪv/','lưu','Save the file before you close it.','Lưu tệp trước khi đóng.','Technology','A2'),
+ ('1e550000-0000-4000-8000-000000000072','install','verb','/ɪnˈstɔːl/','cài đặt','Install the app on your phone.','Cài ứng dụng lên điện thoại của bạn.','Technology','A2'),
+ ('1e550000-0000-4000-8000-000000000072','share','verb','/ʃeə(r)/','chia sẻ','Share the link with your friends.','Chia sẻ đường dẫn với bạn bè.','Technology','A2'),
+ ('1e550000-0000-4000-8000-000000000072','connect','verb','/kəˈnekt/','kết nối','Connect your phone to the Wi-Fi.','Kết nối điện thoại với Wi-Fi.','Technology','A2'),
+ -- Technology A2 - lesson 3
+ ('1e550000-0000-4000-8000-000000000073','social media','noun','/ˌsəʊʃl ˈmiːdiə/','mạng xã hội','She spends an hour on social media.','Cô ấy dành một tiếng cho mạng xã hội.','Technology','A2'),
+ ('1e550000-0000-4000-8000-000000000073','notification','noun','/ˌnəʊtɪfɪˈkeɪʃn/','thông báo','Turn off the notifications at night.','Tắt thông báo vào ban đêm.','Technology','A2'),
+ ('1e550000-0000-4000-8000-000000000073','profile','noun','/ˈprəʊfaɪl/','hồ sơ','Add a photo to your profile.','Thêm ảnh vào hồ sơ của bạn.','Technology','A2'),
+ ('1e550000-0000-4000-8000-000000000073','settings','noun','/ˈsetɪŋz/','phần cài đặt','Change the language in settings.','Đổi ngôn ngữ trong phần cài đặt.','Technology','A2'),
+ ('1e550000-0000-4000-8000-000000000073','storage','noun','/ˈstɔːrɪdʒ/','bộ nhớ lưu trữ','My phone has no storage left.','Điện thoại tôi hết bộ nhớ.','Technology','A2'),
+ ('1e550000-0000-4000-8000-000000000073','device','noun','/dɪˈvaɪs/','thiết bị','You can log in on two devices.','Bạn có thể đăng nhập trên hai thiết bị.','Technology','A2'),
+ ('1e550000-0000-4000-8000-000000000073','screenshot','noun','/ˈskriːnʃɒt/','ảnh chụp màn hình','Send me a screenshot of the error.','Gửi tôi ảnh chụp màn hình lỗi.','Technology','A2'),
+ ('1e550000-0000-4000-8000-000000000073','link','noun','/lɪŋk/','đường dẫn','Click the link in the email.','Nhấp vào đường dẫn trong email.','Technology','A2');
+
+INSERT INTO vocabulary (word, meaning, part_of_speech, ipa, example_sentence, example_meaning, topic, cefr_level, source)
+SELECT word, meaning, part_of_speech, ipa, example_sentence, example_meaning, topic, cefr_level, 'curated'
 FROM seed_vocab
 ON CONFLICT DO NOTHING;
+
+-- IPA cho 40 từ có từ trước P10 (chỉ điền khi còn trống, chạy lại không đổi gì)
+UPDATE vocabulary v SET ipa = i.ipa
+FROM (VALUES
+ ('passport','/ˈpɑːspɔːt/'), ('ticket','/ˈtɪkɪt/'), ('luggage','/ˈlʌɡɪdʒ/'), ('hotel','/həʊˈtel/'),
+ ('airport','/ˈeəpɔːt/'), ('map','/mæp/'), ('tourist','/ˈtʊərɪst/'), ('journey','/ˈdʒɜːni/'),
+ ('reservation','/ˌrezəˈveɪʃn/'), ('platform','/ˈplætfɔːm/'), ('departure','/dɪˈpɑːtʃə(r)/'), ('arrival','/əˈraɪvl/'),
+ ('souvenir','/ˌsuːvəˈnɪə(r)/'), ('guide','/ɡaɪd/'), ('delay','/dɪˈleɪ/'), ('customs','/ˈkʌstəmz/'),
+ ('backpack','/ˈbækpæk/'), ('sightseeing','/ˈsaɪtsiːɪŋ/'), ('destination','/ˌdestɪˈneɪʃn/'), ('boarding pass','/ˈbɔːdɪŋ pɑːs/'),
+ ('colleague','/ˈkɒliːɡ/'), ('deadline','/ˈdedlaɪn/'), ('meeting','/ˈmiːtɪŋ/'), ('salary','/ˈsæləri/'),
+ ('promotion','/prəˈməʊʃn/'), ('interview','/ˈɪntəvjuː/'), ('schedule','/ˈʃedjuːl/'), ('task','/tɑːsk/'),
+ ('manager','/ˈmænɪdʒə(r)/'), ('experience','/ɪkˈspɪəriəns/'), ('responsibility','/rɪˌspɒnsəˈbɪləti/'), ('contract','/ˈkɒntrækt/'),
+ ('overtime','/ˈəʊvətaɪm/'), ('department','/dɪˈpɑːtmənt/'), ('report','/rɪˈpɔːt/'), ('apply','/əˈplaɪ/'),
+ ('resign','/rɪˈzaɪn/'), ('skill','/skɪl/'), ('career','/kəˈrɪə(r)/'), ('achievement','/əˈtʃiːvmənt/')
+) AS i(word, ipa)
+WHERE lower(v.word) = i.word AND v.owner_user_id IS NULL AND v.ipa IS NULL;
 
 -- Gắn từ vào lesson theo từ (không theo id) để vẫn đúng nếu từ đã có sẵn trong kho chung
 INSERT INTO lesson_vocab (lesson_id, vocab_id, is_new_word)

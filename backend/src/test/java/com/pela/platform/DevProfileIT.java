@@ -78,14 +78,16 @@ class DevProfileIT {
         assertThat(count("SELECT count(*) FROM survey_question")).isEqualTo(3);
         assertThat(count("SELECT count(*) FROM survey_level_rule WHERE answer_pattern = '{}'")).isEqualTo(1);
 
-        assertThat(jdbc.queryForList("SELECT cefr_level || ' ' || name FROM topic ORDER BY cefr_level", String.class))
-                .containsExactly("A2 Travel", "B1 Work");
+        assertThat(jdbc.queryForList("SELECT cefr_level || ' ' || name FROM topic ORDER BY cefr_level, order_index",
+                String.class)).containsExactly("A1 Daily Life", "A1 Work", "A1 Technology",
+                        "A2 Travel", "A2 Daily Life", "A2 Technology", "B1 Work");
+        // Travel / Work giữ id cũ: 2 lesson x 10 từ + lesson 3 x 8 từ (P10)
         for (String topic : List.of(TRAVEL, WORK)) {
-            assertThat(count("SELECT count(*) FROM lesson WHERE topic_id = '" + topic + "'")).isEqualTo(2);
+            assertThat(count("SELECT count(*) FROM lesson WHERE topic_id = '" + topic + "'")).isEqualTo(3);
             assertThat(count("""
                     SELECT count(DISTINCT lv.vocab_id) FROM lesson_vocab lv
                     JOIN lesson l USING (lesson_id) WHERE l.topic_id = '%s'
-                    """.formatted(topic))).isEqualTo(20);
+                    """.formatted(topic))).isEqualTo(28);
         }
 
         assertThat(count("SELECT count(*) FROM listening_clip WHERE audio_url = 'pending://'")).isEqualTo(2);
@@ -118,8 +120,10 @@ class DevProfileIT {
         String countsBefore = seedCounts();
 
         // Chạy lại nguyên file trong một transaction như Flyway (temp table ON COMMIT DROP)
-        tx.executeWithoutResult(status -> ScriptUtils.executeSqlScript(
-                DataSourceUtils.getConnection(dataSource), new FileSystemResource("../db/seed/R__dev_seed.sql")));
+        for (String file : List.of("R__dev_seed.sql", "R__dev_seed_learners.sql")) {
+            tx.executeWithoutResult(status -> ScriptUtils.executeSqlScript(
+                    DataSourceUtils.getConnection(dataSource), new FileSystemResource("../db/seed/" + file)));
+        }
 
         assertThat(seedCounts()).isEqualTo(countsBefore);
     }
@@ -140,7 +144,9 @@ class DevProfileIT {
                     || '/' || (SELECT count(*) FROM topic) || '/' || (SELECT count(*) FROM lesson)
                     || '/' || (SELECT count(*) FROM vocabulary) || '/' || (SELECT count(*) FROM lesson_vocab)
                     || '/' || (SELECT count(*) FROM listening_clip) || '/' || (SELECT count(*) FROM question_bank)
-                    || '/' || (SELECT count(*) FROM users)
+                    || '/' || (SELECT count(*) FROM users) || '/' || (SELECT count(*) FROM review_card)
+                    || '/' || (SELECT count(*) FROM star_event) || '/' || (SELECT count(*) FROM streak_day)
+                    || '/' || (SELECT count(*) FROM leaderboard_entry) || '/' || (SELECT count(*) FROM friendship)
                 """, String.class);
     }
 
