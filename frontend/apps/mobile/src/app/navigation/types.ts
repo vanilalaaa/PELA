@@ -102,14 +102,19 @@ export type RootStackParamList = {
   UserProfile: { userId: string; reported?: boolean };
   ReportUser: { userId: string; name: string };
   // Cài đặt.
-  Settings: undefined;
+  /** `notice`: thông báo hiện khi quay về từ màn tài khoản (44, 45). */
+  Settings: { notice?: 'passwordChanged' } | undefined;
   NotificationSettings: undefined;
   NotificationInbox: undefined;
   BlockedUsers: undefined;
   EditProfile: undefined;
   ChangePassword: undefined;
+  /** Quên mật khẩu hiện tại (từ 44): nhập mã rồi đặt mật khẩu mới, không đăng xuất. */
+  RecoverPasswordOtp: { email: string };
+  RecoverPasswordReset: { resetToken: string; email: string; expiresAt: string };
   ChangeEmail: undefined;
   DeleteAccount: undefined;
+  DeleteAccountConfirm: undefined;
   ChangeLevel: undefined;
   LevelUpIntro: { target: CefrLevel };
   /** Lượt đang làm đọc từ máy (server cấp khi bắt đầu). */

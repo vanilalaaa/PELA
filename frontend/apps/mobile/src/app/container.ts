@@ -51,6 +51,9 @@ import { createListeningUseCases } from '../features/listening/application/liste
 import { createMockListeningRepository } from '../features/listening/infrastructure/MockListeningRepository';
 import { createProfileUseCases, parseProfile } from '../features/profile/application/profileUseCases';
 import { createMockProfileRepository, resetMockProfile } from '../features/profile/infrastructure/MockProfileRepository';
+import { createAccountUseCases } from '../features/profile/application/accountUseCases';
+import { createMockAccountRepository, resetMockAccount } from '../features/profile/infrastructure/MockAccountRepository';
+import { resetSnapshotResources } from './hooks/useSnapshotResource';
 import { createExpoImagePicker, createExpoImageProcessor } from '../core/infrastructure/image/expoImage';
 import { createSocialUseCases, parseFriendsSnapshot } from '../features/social/application/socialUseCases';
 import { createMockSocialRepository, resetMockSocial } from '../features/social/infrastructure/MockSocialRepository';
@@ -196,6 +199,12 @@ export async function resetMockSocialForDev(): Promise<void> {
   await Promise.all([resetMockSocial(mockStore), useCases.social.snapshots.clear(), useCases.profile.snapshots.clear()]);
 }
 
+/** Chỉ dùng ở DevUiKit (__DEV__): xóa email chờ xác minh, bộ đếm mật khẩu sai và đánh dấu tài khoản đã xóa (mock). */
+export async function resetMockAccountForDev(): Promise<void> {
+  if (!__DEV__) return;
+  await resetMockAccount(mockStore);
+}
+
 /** Chỉ dùng ở DevUiKit (__DEV__): xoá ảnh chụp Home/Roadmap để thử trạng thái chưa có dữ liệu. */
 export async function clearLearningSnapshotsForDev(): Promise<void> {
   if (!__DEV__) return;
@@ -204,7 +213,7 @@ export async function clearLearningSnapshotsForDev(): Promise<void> {
 
 /** Use case của mọi tính năng, đã tiêm repository (mock hoặc API). */
 export const useCases: UseCases = {
-  auth: createAuthUseCases(pick('auth', createMockAuthRepository, createApiAuthRepository), tokenStore),
+  auth: createAuthUseCases(pick('auth', () => createMockAuthRepository(mockStore), createApiAuthRepository), tokenStore),
   onboarding: createOnboardingUseCases(pick('onboarding', () => createMockOnboardingRepository(mockStore)), surveyDrafts),
   placement: createPlacementUseCases(
     pick('placement', () => createMockPlacementRepository(mockStore)),
@@ -244,6 +253,21 @@ export const useCases: UseCases = {
     createExpoImageProcessor(),
   ),
   imagePicker: createExpoImagePicker(),
+  account: createAccountUseCases(
+    createMockAccountRepository(mockStore, () => useSession.getState().me?.email ?? null),
+    // Xóa tài khoản xong: xóa token và mọi dữ liệu cục bộ của người dùng (BR-33).
+    async () => {
+      await tokenStore.clear();
+      await Promise.all([
+        useCases.home.snapshots.clear(),
+        useCases.roadmap.snapshots.clear(),
+        useCases.profile.snapshots.clear(),
+        useCases.social.snapshots.clear(),
+        sessionSnapshots.clear(),
+      ]);
+      resetSnapshotResources();
+    },
+  ),
   social: createSocialUseCases(
     pick('social', () => createMockSocialRepository(mockStore)),
     createWatermelonSnapshotStore(getDatabase, 'friends.snapshot', parseFriendsSnapshot),

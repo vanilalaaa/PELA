@@ -99,7 +99,8 @@
     "finalTestHint": "Final Test and Level-Up (mock): result on submit",
     "resetFinalTest": "Reset Final Test",
     "resetLevel": "Reset level change",
-    "resetSocial": "Reset friends"
+    "resetSocial": "Reset friends",
+    "resetAccount": "Reset account"
   },
   "dbCheck": {
     "title": "DB check (dev)",
@@ -204,7 +205,10 @@
       "ChangeLevel": "Change level",
       "LevelUpTest": "Level-up test",
       "RateApp": "Rate the app",
-      "ReportProblem": "Report a problem"
+      "ReportProblem": "Report a problem",
+      "DeleteAccountConfirm": "Confirm account deletion",
+      "RecoverPasswordOtp": "Change password",
+      "RecoverPasswordReset": "Change password"
     },
     "action": {
       "toRegister": "Create account",
@@ -1129,5 +1133,91 @@
     "emptyBody": "People you block will appear here.",
     "offlineBody": "Connect to the internet to load your blocked list the first time.",
     "toast": "Unblocked {{name}}"
+  },
+  "account": {
+    "offline": "No connection. A network connection is required for this action.",
+    "alert": {
+      "offline": "Unable to connect. Please check your network and try again.",
+      "unknown": "Unable to complete this action. Please try again later.",
+      "tooMany": "Too many attempts.",
+      "tooManyWait_one": "Please try again in {{count}} second.",
+      "tooManyWait_other": "Please try again in {{count}} seconds.",
+      "tooManyLater": "Please try again in a few minutes."
+    },
+    "error": {
+      "required": "This field is required.",
+      "weakPassword": "Password is not strong enough. Meet all the conditions below.",
+      "passwordMismatch": "Passwords do not match. Please re-enter.",
+      "samePassword": "The new password must differ from the current one.",
+      "invalidEmail": "Invalid email format. Please check again.",
+      "emailTooLong": "Email must be at most 150 characters",
+      "sameEmail": "The new email must differ from the current one.",
+      "wrongPassword": "Incorrect password. Please try again.",
+      "emailTaken": "This email is already in use. Please use another email."
+    },
+    "toast": {
+      "passwordChanged": "Password updated"
+    },
+    "password": {
+      "intro": "Enter your current password to continue.",
+      "currentLabel": "Current password",
+      "currentPlaceholder": "Enter current password",
+      "forgot": "Forgot current password?",
+      "verify": "Confirm",
+      "verified": "Current password confirmed",
+      "newLabel": "New password",
+      "newPlaceholder": "Enter new password",
+      "confirmLabel": "Confirm new password",
+      "confirmPlaceholder": "Re-enter new password",
+      "submit": "Update password"
+    },
+    "email": {
+      "current": "Current email",
+      "newLabel": "New email",
+      "newPlaceholder": "you@email.com",
+      "note": "A verification email is sent to the new address. The email changes only after you verify through the link.",
+      "submit": "Send verification email",
+      "pending": "Waiting for verification of {{email}}",
+      "pendingBody": "Your current email keeps working until verification is complete.",
+      "resend": "Resend email",
+      "resendIn_one": "Resend in {{count}} second",
+      "resendIn_other": "Resend in {{count}} seconds",
+      "cancelChange": "Cancel change",
+      "sentTitle": "Check your email",
+      "sentBody": "A verification link was sent to ",
+      "sentBodyEnd": ". Open the email and tap the link to finish.",
+      "sentBack": "Back to settings"
+    },
+    "delete": {
+      "title": "Delete account permanently?",
+      "intro": "When the account is deleted, the following data is lost and cannot be recovered:",
+      "loss": {
+        "progress": "All learning progress and test results",
+        "starsStreak": "{{stars}} stars and a {{streak}}-day streak",
+        "badges": "Earned badges",
+        "friends_one": "{{count}} friend and friend requests",
+        "friends_other": "{{count}} friends and friend requests"
+      },
+      "retention_one": "Data is kept for {{count}} day before permanent deletion. The account is signed out on all devices.",
+      "retention_other": "Data is kept for {{count}} days before permanent deletion. The account is signed out on all devices.",
+      "retentionUnknown": "Data is permanently deleted after the retention period. The account is signed out on all devices.",
+      "continue": "Continue deleting account",
+      "keep": "Keep account",
+      "outbox": {
+        "title": "Unsynced learning results",
+        "pending_one": "{{count}} lesson is not synced. Deleting the account now loses this result.",
+        "pending_other": "{{count}} lessons are not synced. Deleting the account now loses these results.",
+        "pendingUnknown": "Some learning results are not synced. Deleting the account now loses these results.",
+        "syncFirst": "Sync first",
+        "anyway": "Delete anyway"
+      },
+      "confirmBody": "Enter your password to confirm deleting the account. This cannot be undone.",
+      "passwordLabel": "Password",
+      "passwordPlaceholder": "Enter your password",
+      "submit": "Delete account permanently"
+    },
+    "deleted": {
+      "notice": "The account has been deleted. Data will be permanently removed on {{date}}."
+    }
   }
 }

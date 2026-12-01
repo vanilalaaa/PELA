@@ -1,8 +1,8 @@
 import React from 'react';
 import { Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { useNavigation } from '@react-navigation/native';
-import { Button, Card, Screen } from '../../../core/ui/components';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { Button, Card, Screen, Toast } from '../../../core/ui/components';
 import { useTheme } from '../../../core/ui/theme';
 import { useSessionActions } from '../../session/useSessionActions';
 import type { RootNav } from '../PlaceholderScreen';
@@ -39,6 +39,8 @@ export function SettingsScreen() {
   const theme = useTheme();
   const nav = useNavigation<RootNav>();
   const { logout } = useSessionActions();
+  const route = useRoute<RouteProp<RootStackParamList, 'Settings'>>();
+  const notice = route.params?.notice;
   return (
     <Screen edges={['bottom']}>
       <View style={{ gap: theme.spacing.xs }}>
@@ -62,6 +64,7 @@ export function SettingsScreen() {
       {__DEV__ ? (
         <Button label={t('nav.action.devUiKit')} variant="ghost" fullWidth onPress={() => nav.navigate('DevUiKit')} testID="settings-dev-ui-kit" />
       ) : null}
+      <Toast message={notice ? t(`account.toast.${notice}`) : null} onHide={() => nav.setParams({ notice: undefined })} testID="settings-toast" />
     </Screen>
   );
 }

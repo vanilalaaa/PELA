@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { canDelete, deletionSummary, mapAccountError, resendSecondsLeft } from './accountRules';
+
+const e = (status: number, code = '', retryAfterSec: number | null = null) => ({ status, code, retryAfterSec });
+
+describe('mapAccountError (API-25)', () => {
+  it('ánh xạ theo mã', () => {
+    expect(mapAccountError(e(0))).toEqual({ kind: 'offline' });
+    expect(mapAccountError(e(422, 'INVALID_CURRENT_PASSWORD'))).toEqual({ kind: 'wrongPassword' });
+    expect(mapAccountError(e(401, 'INVALID_CREDENTIALS'))).toEqual({ kind: 'wrongPassword' });
+    expect(mapAccountError(e(422, 'SAME_PASSWORD'))).toEqual({ kind: 'samePassword' });
+    expect(mapAccountError(e(409, 'EMAIL_TAKEN'))).toEqual({ kind: 'emailTaken' });
+    expect(mapAccountError(e(429, 'TOO_MANY_REQUESTS', 30))).toEqual({ kind: 'tooMany', retryAfterSec: 30 });
+    expect(mapAccountError(e(500))).toEqual({ kind: 'unknown' });
+  });
+});
+
+describe('xóa tài khoản (BR-33)', () => {
+  it('tóm tắt mất gì từ số liệu hồ sơ', () => {
+    expect(deletionSummary({ starTotal: 1250, currentStreak: 5, friendCount: 6 })).toEqual([
+      { key: 'progress' },
+      { key: 'starsStreak', stars: 1250, streak: 5 },
+      { key: 'badges' },
+      { key: 'friends', count: 6 },
+    ]);
+  });
+  it('chỉ cho xóa khi đã nhập mật khẩu', () => {
+    expect(canDelete('')).toBe(false);
+    expect(canDelete('x')).toBe(true);
+  });
+});
+
+describe('resendSecondsLeft', () => {
+  it('làm tròn lên, không âm', () => {
+    expect(resendSecondsLeft(10_500, 10_000)).toBe(1);
+    expect(resendSecondsLeft(40_000, 10_000)).toBe(30);
+    expect(resendSecondsLeft(5_000, 10_000)).toBe(0);
+  });
+});

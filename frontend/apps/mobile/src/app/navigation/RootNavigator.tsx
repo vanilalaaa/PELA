@@ -27,6 +27,10 @@ import { UserProfileScreen } from '../../features/social/presentation/UserProfil
 import { ReportUserScreen } from '../../features/social/presentation/ReportUserScreen';
 import { BlockedUsersScreen } from '../../features/social/presentation/BlockedUsersScreen';
 import { BadgesScreen } from '../../features/gamification/presentation/BadgesScreen';
+import { ChangePasswordScreen } from '../../features/profile/presentation/ChangePasswordScreen';
+import { ChangeEmailScreen } from '../../features/profile/presentation/ChangeEmailScreen';
+import { RecoverPasswordOtpScreen, RecoverPasswordResetScreen } from '../../features/profile/presentation/RecoverPasswordScreens';
+import { DeleteAccountScreen, DeleteConfirmScreen } from '../../features/profile/presentation/DeleteAccountScreens';
 import { EditProfileScreen } from '../../features/profile/presentation/EditProfileScreen';
 import { ChangeLevelScreen } from '../../features/level/presentation/ChangeLevelScreen';
 import { LevelUpIntroScreen } from '../../features/level/presentation/LevelUpIntroScreen';
@@ -150,9 +154,12 @@ export function RootNavigator() {
             <Stack.Screen name="NotificationInbox" component={P.NotificationInboxScreen} options={title('NotificationInbox')} />
             <Stack.Screen name="BlockedUsers" component={BlockedUsersScreen} options={title('BlockedUsers')} />
             <Stack.Screen name="EditProfile" component={EditProfileScreen} options={title('EditProfile')} />
-            <Stack.Screen name="ChangePassword" component={P.ChangePasswordScreen} options={title('ChangePassword')} />
-            <Stack.Screen name="ChangeEmail" component={P.ChangeEmailScreen} options={title('ChangeEmail')} />
-            <Stack.Screen name="DeleteAccount" component={P.DeleteAccountScreen} options={title('DeleteAccount')} />
+            <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} options={title('ChangePassword')} />
+            <Stack.Screen name="ChangeEmail" component={ChangeEmailScreen} options={title('ChangeEmail')} />
+            <Stack.Screen name="RecoverPasswordOtp" component={RecoverPasswordOtpScreen} options={{ headerShown: false }} />
+            <Stack.Screen name="RecoverPasswordReset" component={RecoverPasswordResetScreen} options={{ headerShown: false }} />
+            <Stack.Screen name="DeleteAccount" component={DeleteAccountScreen} options={title('DeleteAccount')} />
+            <Stack.Screen name="DeleteAccountConfirm" component={DeleteConfirmScreen} options={title('DeleteAccountConfirm')} />
             <Stack.Screen name="ChangeLevel" component={ChangeLevelScreen} options={title('ChangeLevel')} />
             <Stack.Screen name="LevelUpIntro" component={LevelUpIntroScreen} options={{ headerShown: false }} />
             <Stack.Screen name="LevelUpTest" component={LevelUpTestScreen} options={{ headerShown: false, gestureEnabled: false }} />

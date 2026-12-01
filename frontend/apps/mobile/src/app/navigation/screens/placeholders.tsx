@@ -62,8 +62,5 @@ export const ProgressReportScreen = placeholderScreen({ title: 'ProgressReport',
 // ---- Root: cài đặt
 export const NotificationSettingsScreen = placeholderScreen({ title: 'NotificationSettings', figma: '42b' });
 export const NotificationInboxScreen = placeholderScreen({ title: 'NotificationInbox', figma: 'GAP-14 · FLOW-12' });
-export const ChangePasswordScreen = placeholderScreen({ title: 'ChangePassword', figma: '44' });
-export const ChangeEmailScreen = placeholderScreen({ title: 'ChangeEmail', figma: '45' });
-export const DeleteAccountScreen = placeholderScreen({ title: 'DeleteAccount', figma: '46, 46b' });
 export const RateAppScreen = placeholderScreen({ title: 'RateApp', figma: '49' });
 export const ReportProblemScreen = placeholderScreen({ title: 'ReportProblem', figma: 'GAP-3' });

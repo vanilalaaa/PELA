@@ -99,7 +99,8 @@
     "finalTestHint": "Final Test và Level-Up (mock): kết quả khi nộp",
     "resetFinalTest": "Đặt lại Final Test",
     "resetLevel": "Đặt lại đổi cấp",
-    "resetSocial": "Đặt lại bạn bè"
+    "resetSocial": "Đặt lại bạn bè",
+    "resetAccount": "Đặt lại tài khoản"
   },
   "dbCheck": {
     "title": "Kiểm tra DB (dev)",
@@ -204,7 +205,10 @@
       "ChangeLevel": "Đổi cấp bậc",
       "LevelUpTest": "Bài thi lên cấp",
       "RateApp": "Đánh giá ứng dụng",
-      "ReportProblem": "Báo lỗi ứng dụng"
+      "ReportProblem": "Báo lỗi ứng dụng",
+      "DeleteAccountConfirm": "Xác nhận xóa tài khoản",
+      "RecoverPasswordOtp": "Đổi mật khẩu",
+      "RecoverPasswordReset": "Đổi mật khẩu"
     },
     "action": {
       "toRegister": "Tạo tài khoản",
@@ -1122,5 +1126,91 @@
     "emptyBody": "Những người bạn chặn sẽ hiện ở đây.",
     "offlineBody": "Kết nối mạng để tải danh sách chặn lần đầu.",
     "toast": "Đã bỏ chặn {{name}}"
+  },
+  "account": {
+    "offline": "Không có kết nối mạng. Cần kết nối để thực hiện thao tác này.",
+    "alert": {
+      "offline": "Không thể kết nối. Vui lòng kiểm tra mạng và thử lại.",
+      "unknown": "Không thể hoàn tất thao tác. Vui lòng thử lại sau.",
+      "tooMany": "Đã thử quá nhiều lần.",
+      "tooManyWait_one": "Vui lòng thử lại sau {{count}} giây.",
+      "tooManyWait_other": "Vui lòng thử lại sau {{count}} giây.",
+      "tooManyLater": "Vui lòng thử lại sau ít phút."
+    },
+    "error": {
+      "required": "Không được để trống. Hãy nhập thông tin này.",
+      "weakPassword": "Mật khẩu chưa đủ mạnh. Hãy đáp ứng đủ các điều kiện bên dưới.",
+      "passwordMismatch": "Mật khẩu xác nhận chưa khớp. Hãy nhập lại.",
+      "samePassword": "Mật khẩu mới phải khác mật khẩu hiện tại.",
+      "invalidEmail": "Email chưa đúng định dạng. Hãy kiểm tra lại.",
+      "emailTooLong": "Email tối đa 150 ký tự",
+      "sameEmail": "Email mới phải khác email hiện tại.",
+      "wrongPassword": "Mật khẩu chưa đúng. Vui lòng nhập lại.",
+      "emailTaken": "Email này đã được sử dụng. Vui lòng dùng email khác."
+    },
+    "toast": {
+      "passwordChanged": "Đã cập nhật mật khẩu"
+    },
+    "password": {
+      "intro": "Nhập mật khẩu hiện tại để tiếp tục.",
+      "currentLabel": "Mật khẩu hiện tại",
+      "currentPlaceholder": "Nhập mật khẩu hiện tại",
+      "forgot": "Quên mật khẩu hiện tại?",
+      "verify": "Xác nhận",
+      "verified": "Đã xác nhận mật khẩu hiện tại",
+      "newLabel": "Mật khẩu mới",
+      "newPlaceholder": "Nhập mật khẩu mới",
+      "confirmLabel": "Xác nhận mật khẩu mới",
+      "confirmPlaceholder": "Nhập lại mật khẩu mới",
+      "submit": "Cập nhật mật khẩu"
+    },
+    "email": {
+      "current": "Email hiện tại",
+      "newLabel": "Email mới",
+      "newPlaceholder": "ban@email.com",
+      "note": "Email xác minh sẽ được gửi đến địa chỉ mới. Email chỉ được đổi sau khi xác minh qua liên kết.",
+      "submit": "Gửi email xác minh",
+      "pending": "Đang chờ xác minh {{email}}",
+      "pendingBody": "Email hiện tại vẫn dùng được cho đến khi xác minh xong.",
+      "resend": "Gửi lại email",
+      "resendIn_one": "Gửi lại sau {{count}} giây",
+      "resendIn_other": "Gửi lại sau {{count}} giây",
+      "cancelChange": "Hủy thay đổi",
+      "sentTitle": "Kiểm tra email của bạn",
+      "sentBody": "Liên kết xác minh đã được gửi đến ",
+      "sentBodyEnd": ". Vui lòng mở email và bấm liên kết để hoàn tất.",
+      "sentBack": "Về cài đặt"
+    },
+    "delete": {
+      "title": "Xóa tài khoản vĩnh viễn?",
+      "intro": "Khi xóa tài khoản, những dữ liệu sau sẽ bị mất và không thể khôi phục:",
+      "loss": {
+        "progress": "Toàn bộ tiến độ học và kết quả bài thi",
+        "starsStreak": "{{stars}} sao và chuỗi {{streak}} ngày",
+        "badges": "Các huy hiệu đã đạt",
+        "friends_one": "{{count}} bạn bè và lời mời kết bạn",
+        "friends_other": "{{count}} bạn bè và lời mời kết bạn"
+      },
+      "retention_one": "Dữ liệu được giữ {{count}} ngày trước khi xóa vĩnh viễn. Tài khoản sẽ bị đăng xuất khỏi mọi thiết bị.",
+      "retention_other": "Dữ liệu được giữ {{count}} ngày trước khi xóa vĩnh viễn. Tài khoản sẽ bị đăng xuất khỏi mọi thiết bị.",
+      "retentionUnknown": "Dữ liệu sẽ bị xóa vĩnh viễn sau thời gian lưu theo quy định. Tài khoản sẽ bị đăng xuất khỏi mọi thiết bị.",
+      "continue": "Tiếp tục xóa tài khoản",
+      "keep": "Giữ tài khoản",
+      "outbox": {
+        "title": "Có kết quả học chưa đồng bộ",
+        "pending_one": "Còn {{count}} bài học chưa đồng bộ. Xóa tài khoản bây giờ sẽ mất kết quả này.",
+        "pending_other": "Còn {{count}} bài học chưa đồng bộ. Xóa tài khoản bây giờ sẽ mất các kết quả này.",
+        "pendingUnknown": "Một số kết quả học chưa đồng bộ. Xóa tài khoản bây giờ sẽ mất các kết quả này.",
+        "syncFirst": "Đồng bộ trước",
+        "anyway": "Vẫn xóa"
+      },
+      "confirmBody": "Nhập mật khẩu để xác nhận xóa tài khoản. Thao tác này không thể hoàn tác.",
+      "passwordLabel": "Mật khẩu",
+      "passwordPlaceholder": "Nhập mật khẩu của bạn",
+      "submit": "Xóa tài khoản vĩnh viễn"
+    },
+    "deleted": {
+      "notice": "Tài khoản đã được xóa. Dữ liệu sẽ bị xóa vĩnh viễn vào {{date}}."
+    }
   }
 }

@@ -1,6 +1,7 @@
 import authFixture from '@pela/fixtures/mock/auth.json';
 import { ApiRequestError } from '../../../core/infrastructure/http';
 import { clone, fixture, mockCall } from '../../../core/infrastructure/mock';
+import type { KeyValueStore } from '../../../core/infrastructure/storage/keyValueStore';
 import type { AuthRepository, AuthTokens, Me } from '../application';
 
 interface MockErrorAccount {
@@ -49,8 +50,21 @@ function errorFor(email: string, action: MockAction): ApiRequestError | null {
   return new ApiRequestError(account.status, account.code, 'Mock error', details, account.retryAfterSec ?? null);
 }
 
+/** Email đã xóa tài khoản trong mock (store của mock tài khoản): đăng nhập lại → ACCOUNT_PENDING_DELETION. */
+async function deletedAccount(store: KeyValueStore | undefined, email: string): Promise<ApiRequestError | null> {
+  if (!store) return null;
+  try {
+    const raw = await store.get('mock.account');
+    const deleted = raw ? ((JSON.parse(raw) as { deleted?: { email: string; deletionDate: string }[] }).deleted ?? []) : [];
+    const hit = deleted.find((d) => d.email === email.trim().toLowerCase());
+    return hit ? new ApiRequestError(403, 'ACCOUNT_PENDING_DELETION', 'Account pending deletion', { deletionScheduledAt: hit.deletionDate }) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Auth giả lập (dùng khi chưa có backend). Chế độ "Rỗng" không áp cho auth: coi như bình thường. */
-export function createMockAuthRepository(): AuthRepository {
+export function createMockAuthRepository(store?: KeyValueStore): AuthRepository {
   return {
     register: (input) =>
       mockCall(() => {
@@ -58,15 +72,18 @@ export function createMockAuthRepository(): AuthRepository {
         if (error) throw error;
         return { userId: data.me.userId, email: input.email.trim(), status: 'unverified' as const };
       }, { userId: data.me.userId, email: input.email, status: 'unverified' as const }),
-    login: (input) =>
-      mockCall(() => {
+    login: async (input) => {
+      const deleted = await deletedAccount(store, input.email);
+      return mockCall(() => {
+        if (deleted) throw deleted;
         const error = errorFor(input.email, 'login');
         if (error) throw error;
         if (input.password === data.wrongPassword) {
           throw new ApiRequestError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
         }
         return clone(data.tokens);
-      }, clone(data.tokens)),
+      }, clone(data.tokens));
+    },
     logout: () => mockCall(() => undefined, undefined),
     getMe: () => mockCall(() => clone(data.me), clone(data.me)),
     requestPasswordReset: (email) =>

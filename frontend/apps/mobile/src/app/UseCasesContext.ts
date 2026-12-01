@@ -12,6 +12,7 @@ import type { ListeningUseCases } from '../features/listening/application/listen
 import type { OnboardingUseCases } from '../features/onboarding/application/onboardingUseCases';
 import type { PlacementUseCases } from '../features/placement/application/placementUseCases';
 import type { ProfileUseCases } from '../features/profile/application/profileUseCases';
+import type { AccountUseCases } from '../features/profile/application/accountUseCases';
 import type { RoadmapUseCases } from '../features/roadmap/application/roadmapUseCases';
 import type { SettingsUseCases } from '../features/settings/application/settingsUseCases';
 import type { SocialUseCases } from '../features/social/application/socialUseCases';
@@ -34,6 +35,7 @@ export interface UseCases {
   writing: WritingUseCases;
   listening: ListeningUseCases;
   profile: ProfileUseCases;
+  account: AccountUseCases;
   social: SocialUseCases;
   gamification: GamificationUseCases;
   settings: SettingsUseCases;
