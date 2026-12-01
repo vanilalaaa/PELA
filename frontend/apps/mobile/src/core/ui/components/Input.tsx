@@ -49,7 +49,7 @@ export function Input({
   const iconColor = state === 'focused' ? theme.componentColors.field.iconFocused : theme.componentColors.field.icon;
 
   return (
-    <FieldShell label={label} state={state} hint={hint} errorMessage={errorMessage} paddingRight={paddingRight}>
+    <FieldShell label={label} state={state} hint={hint} errorMessage={errorMessage} paddingRight={paddingRight} multiline={rest.multiline}>
       {renderLeftIcon ? renderLeftIcon(iconColor, ICON_SIZE) : null}
       <TextInput
         {...rest}
@@ -69,6 +69,7 @@ export function Input({
         style={[
           styles.input,
           theme.typeScale.inputValue,
+          rest.multiline && styles.inputMultiline,
           { color: disabled ? theme.colors.textDisabled : theme.colors.textPrimary },
         ]}
       />
@@ -80,4 +81,6 @@ export function Input({
 const styles = StyleSheet.create({
   // Bỏ padding mặc định của TextInput trên Android để chữ căn giữa ô 52 như Figma.
   input: { flex: 1, paddingVertical: 0, paddingHorizontal: 0 },
+  // Nhiều dòng (lineHeight 22): tối thiểu 3 dòng, tự giãn tới 4 dòng rồi cuộn trong ô.
+  inputMultiline: { minHeight: 66, maxHeight: 88, textAlignVertical: 'top' },
 });

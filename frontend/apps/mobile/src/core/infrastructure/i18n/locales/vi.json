@@ -1104,7 +1104,7 @@
       "other": "Khác"
     },
     "noteLabel": "Ghi chú",
-    "notePlaceholder": "Mô tả ngắn gọn vấn đề",
+    "notePlaceholder": "Mô tả ngắn gọn vấn đề gặp phải",
     "noteCounter": "{{count}}/200",
     "submit": "Gửi báo cáo",
     "sent": "Đã gửi báo cáo. Cảm ơn bạn đã phản hồi.",
@@ -1194,9 +1194,9 @@
         "friends_one": "{{count}} bạn bè và lời mời kết bạn",
         "friends_other": "{{count}} bạn bè và lời mời kết bạn"
       },
-      "retention_one": "Dữ liệu được giữ {{count}} ngày trước khi xóa vĩnh viễn. Tài khoản sẽ bị đăng xuất khỏi mọi thiết bị.",
-      "retention_other": "Dữ liệu được giữ {{count}} ngày trước khi xóa vĩnh viễn. Tài khoản sẽ bị đăng xuất khỏi mọi thiết bị.",
-      "retentionUnknown": "Dữ liệu sẽ bị xóa vĩnh viễn sau thời gian lưu theo quy định. Tài khoản sẽ bị đăng xuất khỏi mọi thiết bị.",
+      "retention_one": "Tài khoản sẽ bị đăng xuất khỏi mọi thiết bị ngay lập tức và bị xóa vĩnh viễn trong vòng {{count}} ngày. Không thể khôi phục sau khi xác nhận.",
+      "retention_other": "Tài khoản sẽ bị đăng xuất khỏi mọi thiết bị ngay lập tức và bị xóa vĩnh viễn trong vòng {{count}} ngày. Không thể khôi phục sau khi xác nhận.",
+      "retentionUnknown": "Tài khoản sẽ bị đăng xuất khỏi mọi thiết bị ngay lập tức và bị xóa vĩnh viễn sau thời gian lưu theo quy định. Không thể khôi phục sau khi xác nhận.",
       "continue": "Tiếp tục xóa tài khoản",
       "keep": "Giữ tài khoản",
       "outbox": {

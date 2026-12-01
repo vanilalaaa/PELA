@@ -6,6 +6,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { AchievementBadge, Avatar, Button, ConfirmDialog, IconButton, Mascot, RankBadge, Screen } from '../../../core/ui/components';
 import type { RankTier } from '../../../core/ui/components';
 import { PelaIcon, UIIcon } from '../../../core/ui/icons';
+import { formatNumber } from '../../../core/ui/logic/display';
 import { useTheme } from '../../../core/ui/theme';
 import type { RootStackParamList } from '../../../app/navigation/types';
 import { LearningStateView, StaleNotice } from '../../roadmap/presentation/LearningStates';
@@ -286,7 +287,7 @@ export function ProfileScreen() {
 function StatTile({ icon, value, label, bg, fg }: { icon: React.ReactNode; value: number; label: string; bg: string; fg: string }) {
   const theme = useTheme();
   const { i18n } = useTranslation();
-  const shown = value.toLocaleString(i18n.language === 'vi' ? 'vi-VN' : 'en-US');
+  const shown = formatNumber(value, i18n.language);
   return (
     <View style={[styles.stat, { backgroundColor: bg, borderRadius: theme.radii.answer }]} accessible accessibilityLabel={`${shown} ${label}`}>
       {icon}

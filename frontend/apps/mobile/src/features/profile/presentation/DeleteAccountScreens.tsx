@@ -6,6 +6,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Button, ConfirmDialog, Input, Mascot, PasswordField, Screen } from '../../../core/ui/components';
 import { PelaIcon } from '../../../core/ui/icons';
+import { formatNumber } from '../../../core/ui/logic/display';
 import { useTheme } from '../../../core/ui/theme';
 import type { RootStackParamList } from '../../../app/navigation/types';
 import { PASSWORD_MAX } from '../../auth/presentation/authForms';
@@ -21,7 +22,7 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
  * sơ), thời gian lưu trước khi xóa hẳn do server quy định. Còn bài chưa đồng bộ thì cảnh báo như khi đăng xuất (BR-13).
  */
 export function DeleteAccountScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const theme = useTheme();
   const nav = useNavigation<Nav>();
   const vm = useDeleteAccountViewModel();
@@ -41,7 +42,7 @@ export function DeleteAccountScreen() {
   }
   const rowText = (r: DeletionRow) =>
     r.key === 'starsStreak'
-      ? t('account.delete.loss.starsStreak', { stars: r.stars, streak: r.streak })
+      ? t('account.delete.loss.starsStreak', { stars: formatNumber(r.stars, i18n.language), streak: formatNumber(r.streak, i18n.language) })
       : r.key === 'friends'
         ? t('account.delete.loss.friends', { count: r.count })
         : t(`account.delete.loss.${r.key}`);

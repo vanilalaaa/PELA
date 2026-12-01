@@ -1111,7 +1111,7 @@
       "other": "Other"
     },
     "noteLabel": "Note",
-    "notePlaceholder": "Briefly describe the problem",
+    "notePlaceholder": "Briefly describe the problem you ran into",
     "noteCounter": "{{count}}/200",
     "submit": "Submit report",
     "sent": "Report sent. Thank you for your feedback.",
@@ -1201,9 +1201,9 @@
         "friends_one": "{{count}} friend and friend requests",
         "friends_other": "{{count}} friends and friend requests"
       },
-      "retention_one": "Data is kept for {{count}} day before permanent deletion. The account is signed out on all devices.",
-      "retention_other": "Data is kept for {{count}} days before permanent deletion. The account is signed out on all devices.",
-      "retentionUnknown": "Data is permanently deleted after the retention period. The account is signed out on all devices.",
+      "retention_one": "The account is signed out on all devices immediately and permanently deleted within {{count}} day. It cannot be restored after you confirm.",
+      "retention_other": "The account is signed out on all devices immediately and permanently deleted within {{count}} days. It cannot be restored after you confirm.",
+      "retentionUnknown": "The account is signed out on all devices immediately and permanently deleted after the retention period. It cannot be restored after you confirm.",
       "continue": "Continue deleting account",
       "keep": "Keep account",
       "outbox": {

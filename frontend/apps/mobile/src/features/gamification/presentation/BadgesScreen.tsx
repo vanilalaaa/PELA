@@ -114,14 +114,14 @@ export function BadgesScreen() {
           })}
         </ScrollView>
 
-        <View style={stacked ? styles.groupHeadStacked : styles.groupHead}>
-          <Text style={[theme.typeScale.h2, { color: theme.colors.textPrimary }]} accessibilityRole="header">
-            {t(`badges.group.${g.category}`)}
-          </Text>
-          <Text style={[theme.typeScale.caption, styles.noShrink, { color: theme.colors.textTertiary }]}>
+        {/* Một Text lồng nhau: "Đã đạt n/4" luôn hiện đủ và tự xuống dòng khi hẹp (khung cũ cắt mất số trên Android). */}
+        <Text style={[theme.typeScale.h2, { color: theme.colors.textPrimary }]} accessibilityRole="header" testID="badges-group-head">
+          {t(`badges.group.${g.category}`)}
+          {stacked ? '\n' : '  '}
+          <Text style={[theme.typeScale.caption, { color: theme.colors.textTertiary }]}>
             {t('badges.earned', { n: g.earnedCount, total: g.badges.length })}
           </Text>
-        </View>
+        </Text>
 
         <View style={styles.grid}>
           {g.badges.map((b) => (
@@ -180,7 +180,6 @@ function BadgePinTile({ badge, disabled, onPress }: { badge: Badge; disabled: bo
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { textAlign: 'center' },
-  noShrink: { flexShrink: 0 },
   content: { gap: 14 },
   card: { borderRadius: 20, paddingHorizontal: 16, paddingVertical: 12, gap: 6 },
   rowHead: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 30, flexWrap: 'wrap' },
@@ -189,8 +188,6 @@ const styles = StyleSheet.create({
   featuredItem: { flex: 1, maxWidth: 92, alignItems: 'center', gap: 4 },
   chips: { gap: 8, paddingVertical: 2, paddingHorizontal: 2 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, minHeight: 44, borderRadius: 9999, borderWidth: 2 },
-  groupHeadStacked: { gap: 2 },
-  groupHead: { flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
   tile: { width: '48.3%', alignItems: 'center', gap: 4, paddingTop: 16, paddingBottom: 14, paddingHorizontal: 12, borderRadius: 20, borderWidth: 2 },
   pinBtn: { position: 'absolute', top: 8, right: 8, width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },

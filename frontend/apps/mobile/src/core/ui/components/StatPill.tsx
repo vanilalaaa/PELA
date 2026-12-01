@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../theme';
 import { PelaIcon } from '../icons';
-import { formatStatNumber } from '../logic/display';
+import { formatNumber } from '../logic/display';
 
 export type StatPillKind = 'streak' | 'star';
 
@@ -24,8 +24,8 @@ export interface StatPillProps {
  */
 export function StatPill({ kind, value, label, bare = false, testID }: StatPillProps) {
   const theme = useTheme();
-  const { t } = useTranslation();
-  const text = formatStatNumber(value);
+  const { t, i18n } = useTranslation();
+  const text = formatNumber(value, i18n.language);
   const color = kind === 'streak' ? theme.tones.streak.fg : theme.colors.starFg;
 
   return (
