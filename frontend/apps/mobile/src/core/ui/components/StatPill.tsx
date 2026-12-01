@@ -43,7 +43,8 @@ export function StatPill({ kind, value, label, bare = false, testID }: StatPillP
 }
 
 const styles = StyleSheet.create({
-  bare: { minHeight: 36, gap: 4, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start' },
+  // Không đặt alignSelf: chip trần canh theo hàng chứa nó (thẳng hàng với ô streak cao 44).
+  bare: { minHeight: 36, gap: 4, flexDirection: 'row', alignItems: 'center' },
   pill: { height: 36, paddingLeft: 4, paddingRight: 12, gap: 6, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start' },
   // Figma: Nunito Bold 12/16.
   label: { fontSize: 12, lineHeight: 16 },

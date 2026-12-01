@@ -1,12 +1,12 @@
-import React, { useState } from 'react';
-import { RefreshControl, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { InlineAlert, ProgressBar, RankBadge, Screen, StatPill } from '../../../core/ui/components';
 import { PelaIcon, UIIcon } from '../../../core/ui/icons';
 import { useTheme } from '../../../core/ui/theme';
-import type { RootStackParamList } from '../../../app/navigation/types';
+import type { MainTabParamList, RootStackParamList } from '../../../app/navigation/types';
 import type { CefrLevel } from '../../../domain/types';
 import type { TopicView } from '../application/roadmapUseCases';
 import { LearningStateView, StaleNotice } from './LearningStates';
@@ -28,6 +28,25 @@ export function RoadmapScreen() {
   const theme = useTheme();
   const nav = useNavigation<Nav>();
   const vm = useRoadmapViewModel();
+  const route = useRoute<RouteProp<MainTabParamList, 'Roadmap'>>();
+  const focusTopicId = route.params?.topicId;
+
+  // Chọn Topic ở Home → cuộn để đầu Topic đó nằm ở đầu màn. Vị trí = y của khối Topic trong danh sách + y của
+  // danh sách trong vùng cuộn; xong thì xoá tham số để lần sau chọn lại cùng Topic vẫn cuộn.
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+  const listY = useRef(0);
+  const topicY = useRef(new Map<string, number>());
+  const [layoutTick, setLayoutTick] = useState(0);
+  useEffect(() => {
+    if (!focusTopicId || vm.status !== 'ready') return undefined;
+    const y = topicY.current.get(focusTopicId);
+    if (y === undefined) return undefined;
+    const timer = setTimeout(() => {
+      scrollRef.current?.scrollTo({ y: listY.current + y, animated: false });
+      nav.setParams({ topicId: undefined } as never);
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [focusTopicId, vm.status, layoutTick, nav]);
   // Ước lượng ban đầu (màn − 2 lề) để đường học không nhảy khi đo xong.
   const window = useWindowDimensions();
   const [width, setWidth] = useState(window.width - theme.spacing.screenGutter * 2);
@@ -68,23 +87,40 @@ export function RoadmapScreen() {
           <RefreshControl refreshing={vm.refreshing} onRefresh={() => void vm.refresh()} tintColor={theme.colors.bgPrimary} colors={[theme.colors.bgPrimary]} />
         ) : undefined
       }
+      onScrollView={(v) => {
+        scrollRef.current = v;
+      }}
       testID="roadmap-screen"
     >
       {vm.stale ? <StaleNotice online={vm.online} onRetry={() => void vm.refresh()} /> : null}
       {vm.status !== 'ready' ? (
         <LearningStateView kind={vm.status} onRetry={() => void vm.refresh()} retrying={vm.refreshing} />
       ) : (
-        <View style={{ gap: theme.spacing.lg }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        <View
+          style={{ gap: theme.spacing.lg }}
+          onLayout={(e) => {
+            setWidth(e.nativeEvent.layout.width);
+            listY.current = e.nativeEvent.layout.y;
+            setLayoutTick((n) => n + 1);
+          }}
+        >
           {vm.topics!.map((topic) => (
-            <TopicSection
+            <View
               key={topic.topicId}
-              topic={topic}
-              width={width}
-              open={vm.openFor(topic.topicId)}
-              onOpen={(target) => vm.setOpen(topic.topicId, target)}
-              onLesson={(lessonId) => nav.navigate('LessonSession', { lessonId, from: 'roadmap' })}
-              onFinalTest={() => nav.navigate('FinalTestIntro', { topicId: topic.topicId })}
-            />
+              onLayout={(e) => {
+                topicY.current.set(topic.topicId, e.nativeEvent.layout.y);
+                if (topic.topicId === focusTopicId) setLayoutTick((n) => n + 1);
+              }}
+            >
+              <TopicSection
+                topic={topic}
+                width={width}
+                open={vm.openFor(topic.topicId)}
+                onOpen={(target) => vm.setOpen(topic.topicId, target)}
+                onLesson={(lessonId) => nav.navigate('LessonSession', { lessonId, from: 'roadmap' })}
+                onFinalTest={() => nav.navigate('FinalTestIntro', { topicId: topic.topicId })}
+              />
+            </View>
           ))}
           {level ? (
             <View style={[styles.goal, { backgroundColor: theme.colors.infoBg }]} testID="roadmap-goal">
