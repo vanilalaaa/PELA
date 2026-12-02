@@ -6,7 +6,8 @@ import { createAdminApiClient } from '@/core/infrastructure/http/createApiClient
 import { createServerClock } from '@/core/infrastructure/http/serverClock'
 import { initI18n } from '@/core/infrastructure/i18n'
 import { createLocalStorageTokenStore } from '@/core/infrastructure/storage/localStorageTokenStore'
-import type { UseCases } from './useCases'
+import { wireListening } from './listeningWiring'
+import type { ListeningUseCases, UseCases } from './useCases'
 import { readApiBaseUrl, resolveDataSource, type FeatureName } from './config/dataSources'
 import { createQueryClient } from './queryClient'
 import { useSession } from './session/sessionStore'
@@ -40,9 +41,19 @@ const USE_MOCK = import.meta.env.VITE_DATA_SOURCE === 'mock' || !import.meta.env
 export async function bootstrap(): Promise<UseCases> {
   initI18n()
   let repo: AuthRepository
+  let listening: ListeningUseCases
   if (USE_MOCK) {
     const { createMockAuthRepository } = await import('@/features/auth/infrastructure/mock/MockAuthRepository')
     repo = createMockAuthRepository({ tokenStore, delayMs: 400 })
+    // Server giả Listening (cùng ApiRepository chạy trên một fetch giả); kho lưu localStorage để sống qua lần tải lại trang.
+    listening = await wireListening({
+      client: null,
+      catalogSource: 'mock',
+      loadMock: async () => {
+        const { createMockListening } = await import('@/features/question-bank/infrastructure/mock/createMockListening')
+        return createMockListening({ storage: safeLocalStorage(), latencyMs: 250, ttsMs: 1500, jobQueuedMs: 800, jobProcessingMs: 1500 })
+      },
+    })
   } else {
     apiClient = createAdminApiClient({
       baseUrl: env.apiBaseUrl!,
@@ -57,6 +68,15 @@ export async function bootstrap(): Promise<UseCases> {
       },
     })
     repo = createApiAuthRepository(apiClient)
+    listening = await wireListening({ client: apiClient, catalogSource: sourceOf('listeningCatalog') })
   }
-  return { auth: createAuthUseCases(repo, tokenStore), serverClock }
+  return { auth: createAuthUseCases(repo, tokenStore), listening, serverClock }
+}
+
+function safeLocalStorage(): Storage | null {
+  try {
+    return window.localStorage
+  } catch {
+    return null
+  }
 }

@@ -1,0 +1,212 @@
+{
+ "description": "Dữ liệu mẫu cho mock Question Bank · Listening, theo dev seed của Văn (db/seed/R__dev_seed.sql mục 3): hai bài nghe seed chưa có audio (audio_url = pending://, voice_config rỗng).",
+ "voices": [
+  "Kore",
+  "Puck",
+  "Zephyr",
+  "Charon",
+  "Leda",
+  "Aoede",
+  "Fenrir",
+  "Orus"
+ ],
+ "topics": [
+  "Daily Life",
+  "Travel",
+  "Work",
+  "Technology"
+ ],
+ "limits": {
+  "maxCsvBytes": 2097152,
+  "maxTranscriptChars": 3000,
+  "maxSpeakers": 2
+ },
+ "ttsModel": "mock-tts",
+ "ttsFailCodes": [
+  "TTSFAIL"
+ ],
+ "ttsRateLimitCodes": [
+  "TTS429"
+ ],
+ "audioUrlMissingCodes": [
+  "NOURL"
+ ],
+ "seedAdmin": "ad000000-0000-4000-8000-000000000001",
+ "seedClips": [
+  {
+   "clipId": "c1100000-0000-4000-8000-000000000001",
+   "title": "At the check-in desk",
+   "topic": "Travel",
+   "cefrLevel": "A2",
+   "orderIndex": 1,
+   "status": "published",
+   "durationSec": null,
+   "ttsModel": null,
+   "voices": {},
+   "lines": [
+    {
+     "row": null,
+     "speaker": "Agent",
+     "en": "Good morning. Can I see your passport, please?",
+     "vi": "Chào buổi sáng. Cho tôi xem hộ chiếu của anh được không?"
+    },
+    {
+     "row": null,
+     "speaker": "Traveller",
+     "en": "Sure, here you are.",
+     "vi": "Vâng, đây ạ."
+    },
+    {
+     "row": null,
+     "speaker": "Agent",
+     "en": "Do you have any luggage to check in?",
+     "vi": "Anh có hành lý ký gửi không?"
+    },
+    {
+     "row": null,
+     "speaker": "Traveller",
+     "en": "Just one bag. Is the flight on time?",
+     "vi": "Chỉ một túi thôi. Chuyến bay có đúng giờ không?"
+    },
+    {
+     "row": null,
+     "speaker": "Agent",
+     "en": "There is a thirty-minute delay. Boarding starts at gate 12.",
+     "vi": "Chuyến bay trễ ba mươi phút. Lên máy bay ở cổng 12."
+    }
+   ],
+   "questions": [
+    {
+     "questionId": "9b000000-0000-4000-8000-000000000101",
+     "type": "dialogue_question",
+     "text": "What does the agent ask to see first?",
+     "options": [
+      "A ticket",
+      "A passport",
+      "A boarding pass",
+      "A credit card"
+     ],
+     "answer": "B",
+     "explanation": "The agent asks to see the passport.",
+     "status": "active"
+    },
+    {
+     "questionId": "9b000000-0000-4000-8000-000000000102",
+     "type": "dialogue_question",
+     "text": "How many bags does the traveller check in?",
+     "options": [
+      "None",
+      "One",
+      "Two",
+      "Three"
+     ],
+     "answer": "B",
+     "explanation": "The traveller says: Just one bag.",
+     "status": "active"
+    },
+    {
+     "questionId": "9b000000-0000-4000-8000-000000000103",
+     "type": "dialogue_question",
+     "text": "How long is the delay?",
+     "options": [
+      "Ten minutes",
+      "Twenty minutes",
+      "Thirty minutes",
+      "One hour"
+     ],
+     "answer": "C",
+     "explanation": "The agent says there is a thirty-minute delay.",
+     "status": "active"
+    }
+   ],
+   "audioUrl": "pending://",
+   "audioFingerprint": "",
+   "retiredAt": null
+  },
+  {
+   "clipId": "c1100000-0000-4000-8000-000000000002",
+   "title": "Moving the team meeting",
+   "topic": "Work",
+   "cefrLevel": "B1",
+   "orderIndex": 1,
+   "status": "published",
+   "durationSec": null,
+   "ttsModel": null,
+   "voices": {},
+   "lines": [
+    {
+     "row": null,
+     "speaker": "Manager",
+     "en": "Hi Linh, can we move tomorrow's meeting to Thursday?",
+     "vi": "Chào Linh, mình dời cuộc họp ngày mai sang thứ Năm được không?"
+    },
+    {
+     "row": null,
+     "speaker": "Linh",
+     "en": "Thursday works for me, but the report deadline is Wednesday.",
+     "vi": "Thứ Năm thì được, nhưng hạn nộp báo cáo là thứ Tư."
+    },
+    {
+     "row": null,
+     "speaker": "Manager",
+     "en": "Then please send me a draft on Wednesday afternoon.",
+     "vi": "Vậy chiều thứ Tư em gửi anh bản nháp nhé."
+    },
+    {
+     "row": null,
+     "speaker": "Linh",
+     "en": "No problem. I will share it with the whole department.",
+     "vi": "Không vấn đề gì. Em sẽ gửi cho cả phòng."
+    }
+   ],
+   "questions": [
+    {
+     "questionId": "9b000000-0000-4000-8000-000000000201",
+     "type": "dialogue_question",
+     "text": "When will the meeting take place now?",
+     "options": [
+      "Tomorrow",
+      "Wednesday",
+      "Thursday",
+      "Friday"
+     ],
+     "answer": "C",
+     "explanation": "The manager moves the meeting to Thursday.",
+     "status": "active"
+    },
+    {
+     "questionId": "9b000000-0000-4000-8000-000000000202",
+     "type": "dialogue_question",
+     "text": "What is due on Wednesday?",
+     "options": [
+      "The report",
+      "The contract",
+      "The salary review",
+      "The schedule"
+     ],
+     "answer": "A",
+     "explanation": "Linh says the report deadline is Wednesday.",
+     "status": "active"
+    },
+    {
+     "questionId": "9b000000-0000-4000-8000-000000000203",
+     "type": "dialogue_question",
+     "text": "Who will Linh share the draft with?",
+     "options": [
+      "Only the manager",
+      "A client",
+      "The whole department",
+      "Nobody"
+     ],
+     "answer": "C",
+     "explanation": "Linh will share it with the whole department.",
+     "status": "active"
+    }
+   ],
+   "audioUrl": "pending://",
+   "audioFingerprint": "",
+   "retiredAt": null
+  }
+ ],
+ "savedFromSampleCsv": 12
+}

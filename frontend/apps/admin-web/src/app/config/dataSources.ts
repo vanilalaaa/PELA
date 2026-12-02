@@ -11,6 +11,8 @@ export const FEATURES = [
   'admins',
   'roadmap',
   'questionBank',
+  'listeningImport',
+  'listeningCatalog',
   'reports',
   'activityLog',
 ] as const
@@ -26,6 +28,10 @@ export const dataSources: Record<FeatureName, DataSource> = {
   admins: 'mock',
   roadmap: 'mock',
   questionBank: 'mock',
+  // Nhập Listening (upload, job, xem trước, tạo audio, lưu, sửa bài đã lưu) dùng API thật khi có backend.
+  listeningImport: 'api',
+  // Danh sách, thứ tự và dải job: mock tới khi backend nối xong (không trộn với listeningImport: xem container.ts).
+  listeningCatalog: 'mock',
   reports: 'mock',
   activityLog: 'mock',
 }
