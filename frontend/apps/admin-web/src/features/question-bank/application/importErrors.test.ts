@@ -26,6 +26,7 @@ describe('mapImportError', () => {
     [e(409, 'CONFLICT'), { kind: 'conflict' }],
     [e(403, 'ADMIN_REQUIRED'), { kind: 'forbidden' }],
     [e(503, 'UNAVAILABLE'), { kind: 'server' }],
+    [e(503, 'EMBEDDING_UNAVAILABLE'), { kind: 'embeddingUnavailable' }],
     [e(500, 'INTERNAL_ERROR'), { kind: 'server' }],
     [e(0, 'NETWORK_ERROR'), { kind: 'network' }],
     [e(400, 'BAD_REQUEST'), { kind: 'unknown' }],

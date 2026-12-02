@@ -15,6 +15,7 @@ export type ImportFailure =
   | { kind: 'notFound' }
   | { kind: 'regenerationRequired' }
   | { kind: 'clipRetired' }
+  | { kind: 'embeddingUnavailable' }
   | { kind: 'rateLimited' }
   | { kind: 'conflict' }
   | { kind: 'forbidden' }
@@ -53,6 +54,7 @@ export function mapImportError(error: unknown): ImportFailure {
   if (!(error instanceof ApiRequestError)) return { kind: 'unknown' }
   const { status, code, details } = error
   if (status === 0) return { kind: 'network' }
+  if (status === 503 && code === 'EMBEDDING_UNAVAILABLE') return { kind: 'embeddingUnavailable' }
   if (status === 413 || code === 'FILE_TOO_LARGE') {
     const maxBytes = field<number>(details, 'maxBytes')
     return { kind: 'fileTooLarge', maxMb: typeof maxBytes === 'number' ? Math.round((maxBytes / MB) * 10) / 10 : null }
@@ -77,6 +79,7 @@ export function mapImportError(error: unknown): ImportFailure {
       return { kind: 'noClips' }
     case 'IMPORT_JOB_NOT_FOUND':
     case 'CLIP_NOT_FOUND':
+    case 'ITEM_NOT_FOUND':
       return { kind: 'notFound' }
     case 'AUDIO_REGENERATION_REQUIRED':
       return { kind: 'regenerationRequired' }

@@ -12,9 +12,12 @@
  ],
  "topics": [
   "Daily Life",
+  "Education",
+  "Environment",
+  "Society",
+  "Technology",
   "Travel",
-  "Work",
-  "Technology"
+  "Work"
  ],
  "limits": {
   "maxCsvBytes": 2097152,
