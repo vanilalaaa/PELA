@@ -5,3 +5,4 @@ export * from './password';
 export * from './countdown';
 export * from './prng';
 export * from './itemGenerator';
+export * from './challengeComposer';
