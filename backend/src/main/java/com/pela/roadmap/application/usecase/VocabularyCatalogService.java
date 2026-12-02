@@ -41,4 +41,9 @@ public class VocabularyCatalogService implements VocabularyCatalogUseCase {
     public List<UUID> topicVocabularyIds(UUID topicId) {
         return vocabulary.topicVocabularyIds(topicId);
     }
+
+    @Override
+    public List<com.pela.shared.domain.generator.VocabEntry> levelVocabulary(String cefrLevel) {
+        return vocabulary.publishedLevelVocabulary(cefrLevel);
+    }
 }

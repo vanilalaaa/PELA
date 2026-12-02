@@ -55,6 +55,21 @@ public class JdbcVocabularyAdapter implements VocabularyPort {
     }
 
     @Override
+    public List<com.pela.shared.domain.generator.VocabEntry> publishedLevelVocabulary(String cefrLevel) {
+        return jdbc.query("""
+                SELECT DISTINCT v.vocab_id, v.word, v.meaning, v.example_sentence, v.audio_url, v.topic, v.cefr_level
+                FROM vocabulary v
+                JOIN lesson_vocab lv ON lv.vocab_id = v.vocab_id
+                JOIN lesson l ON l.lesson_id = lv.lesson_id AND l.status = 'published'
+                JOIN topic t ON t.topic_id = l.topic_id AND t.status = 'published'
+                WHERE t.cefr_level = ?
+                ORDER BY v.vocab_id
+                """, (rs, i) -> new com.pela.shared.domain.generator.VocabEntry(rs.getObject(1, UUID.class),
+                rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6),
+                rs.getString(7)), cefrLevel);
+    }
+
+    @Override
     public List<UUID> topicVocabularyIds(UUID topicId) {
         return jdbc.queryForList("""
                 SELECT DISTINCT lv.vocab_id FROM lesson_vocab lv

@@ -1,0 +1,43 @@
+package com.pela.support;
+
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/** Tạo nhanh Topic + Lesson đã phát hành kèm từ vựng cho test tích hợp. */
+public final class LearningContentFixture {
+
+    private LearningContentFixture() {
+    }
+
+    /** Tạo một Topic ở {@code level} với {@code words} từ (một Lesson). Trả topic_id. */
+    public static UUID publishedTopic(JdbcTemplate jdbc, String level, int words) {
+        UUID topic = UUID.randomUUID();
+        UUID lesson = UUID.randomUUID();
+        Integer order = jdbc.queryForObject("SELECT COALESCE(max(order_index), 0) + 1 FROM topic WHERE cefr_level = ?",
+                Integer.class, level);
+        jdbc.update("INSERT INTO topic (topic_id, cefr_level, name, order_index, status) VALUES (?, ?, ?, ?, 'published')",
+                topic, level, "IT " + level + " " + topic.toString().substring(0, 6), order);
+        jdbc.update("INSERT INTO lesson (lesson_id, topic_id, order_index, new_word_count, status) VALUES (?, ?, 1, ?, 'published')",
+                lesson, topic, words);
+        for (int i = 0; i < words; i++) {
+            UUID vocab = UUID.randomUUID();
+            String word = "w" + level.toLowerCase() + letters(i) + topic.toString().substring(0, 4).replaceAll("[0-9]", "x");
+            jdbc.update("""
+                    INSERT INTO vocabulary (vocab_id, word, meaning, example_sentence, cefr_level)
+                    VALUES (?, ?, ?, ?, ?)
+                    """, vocab, word, "nghia " + word, "I like the " + word + " very much.", level);
+            jdbc.update("INSERT INTO lesson_vocab (lesson_id, vocab_id, is_new_word) VALUES (?, ?, true)", lesson, vocab);
+        }
+        return topic;
+    }
+
+    private static String letters(int i) {
+        StringBuilder sb = new StringBuilder();
+        int n = i;
+        do {
+            sb.append((char) ('a' + n % 26));
+            n /= 26;
+        } while (n > 0);
+        return sb.toString();
+    }
+}

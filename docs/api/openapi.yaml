@@ -536,6 +536,109 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/AccountBlocked'}
         '422': {$ref: '#/components/responses/ValidationFailed'}
+  /placement-test/start:
+    post:
+      summary: Bắt đầu bài xếp lớp (UC-03, Placement.Test.Trigger/OneShot/Online, BR-19)
+      description: |
+        Chỉ khi đã khảo sát và cấp định hướng > A1. Thi ở cấp ngay dưới cấp định hướng, số câu trong khoảng
+        `placement.question_count_min`–`max` (sinh theo luật từ từ vựng các Topic đã phát hành của cấp đó). Lượt được tính
+        ngay khi bắt đầu. Đang có lượt còn hạn thì trả lại đúng lượt đó (`resumed = true`, cùng bộ câu). `deadlineAt`
+        = bắt đầu + `assessment.abandon_timeout_minutes`, chỉ để đóng bài bỏ dở, không phải giờ thi.
+      operationId: startPlacementTest
+      tags: [assessment]
+      responses:
+        '200':
+          description: Đề bài
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [attemptId, orientedLevel, testedLevel, questions, deadlineAt, serverTime, resumed]
+                properties:
+                  attemptId: {type: string, format: uuid}
+                  orientedLevel: {type: string, enum: [A2, B1, B2, C1, C2]}
+                  testedLevel: {type: string, enum: [A1, A2, B1, B2, C1]}
+                  questions: {type: array, items: {$ref: '#/components/schemas/AssessmentQuestion'}}
+                  deadlineAt: {type: string, format: date-time}
+                  serverTime: {type: string, format: date-time}
+                  resumed: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '409':
+          description: "SURVEY_REQUIRED; PLACEMENT_NOT_REQUIRED (đã có cấp); PLACEMENT_ALREADY_TAKEN (BR-19, lượt bỏ dở quá hạn cũng tính)"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '503':
+          description: "Không đủ nội dung đã phát hành ở cấp kiểm tra. Mã: PLACEMENT_UNAVAILABLE"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /placement-test/{attemptId}/submit:
+    post:
+      summary: Nộp bài xếp lớp; server chấm và xếp cấp (UC-03, BR-19, BR-23)
+      description: |
+        Đạt (≥ `placement.pass_percent`) → cấp định hướng, các cấp thấp hơn thành completed. Trượt → cấp dự phòng theo
+        `placement.fallback_tiers` (so theo cận dưới, không làm tròn). Nộp sau hạn → status expired, vẫn chấm và xếp cấp.
+        Gửi lại sau khi đã chấm trả đúng kết quả cũ.
+      operationId: submitPlacementTest
+      tags: [assessment]
+      parameters:
+        - {name: attemptId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssessmentSubmitRequest'}
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlacementResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '404':
+          description: "Mã: ATTEMPT_NOT_FOUND"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /placement-test/{attemptId}/result:
+    get:
+      summary: Xem kết quả xếp lớp (UC-03)
+      description: Lượt bỏ dở đã quá hạn được chấm (câu chưa làm tính sai) và xếp cấp ngay khi xem.
+      operationId: getPlacementResult
+      tags: [assessment]
+      parameters:
+        - {name: attemptId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlacementResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: "Mã: ATTEMPT_NOT_FOUND"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: "Chưa nộp và còn hạn. Mã: ATTEMPT_IN_PROGRESS"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /placement-test/start-from-beginning:
+    post:
+      summary: Bỏ qua bài xếp lớp, bắt đầu từ A1 (Placement.Test.StartFromBeginning, BR-19)
+      operationId: startFromBeginning
+      tags: [assessment]
+      responses:
+        '200':
+          description: Đã xếp A1
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cefrLevel, onboardingStatus]
+                properties:
+                  cefrLevel: {type: string, enum: [A1]}
+                  onboardingStatus: {type: string, enum: [done]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409':
+          description: "SURVEY_REQUIRED; PLACEMENT_NOT_REQUIRED; PLACEMENT_ALREADY_TAKEN (đã bắt đầu bài)"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /admin/me:
     get:
       summary: Hồ sơ Admin — Admin web gọi để xác nhận quyền (SEC-3)
@@ -1515,6 +1618,48 @@ components:
         timezone: {type: string}
         fullNameChangeableAt: {type: [string, 'null'], format: date-time, description: null = đổi được ngay (BR-32)}
         usernameChangeableAt: {type: [string, 'null'], format: date-time, description: null = đổi được ngay (BR-32)}
+    AssessmentQuestion:
+      type: object
+      description: Câu sinh theo luật từ từ vựng (không AI, không kèm đáp án). fill_blank - prompt có `___`, options là các từ để chọn.
+      required: [questionId, position, type, prompt, options]
+      properties:
+        questionId: {type: string, format: uuid}
+        position: {type: integer}
+        type: {type: string, enum: [mcq, fill_blank]}
+        prompt: {type: string}
+        options: {type: array, items: {type: string}}
+        hint: {type: [string, 'null']}
+        answerLength: {type: [integer, 'null']}
+    AssessmentSubmitRequest:
+      type: object
+      required: [answers]
+      properties:
+        answers:
+          type: array
+          maxItems: 100
+          description: Câu không gửi tính sai. Server chấm lại từ đáp án thô (BR-23).
+          items:
+            type: object
+            required: [questionId]
+            properties:
+              answerId: {type: [string, 'null'], format: uuid, description: Do client sinh (answer_log); gửi lại cùng id được bỏ qua}
+              questionId: {type: string, format: uuid}
+              answer: {type: [string, 'null'], maxLength: 200}
+    PlacementResult:
+      type: object
+      required: [attemptId, status, testedLevel, score, correctCount, totalQuestions, passed, placedLevel, attemptedAt, submittedAt]
+      properties:
+        attemptId: {type: string, format: uuid}
+        status: {type: string, enum: [submitted, expired]}
+        orientedLevel: {type: [string, 'null'], enum: [A1, A2, B1, B2, C1, C2, null]}
+        testedLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+        score: {type: integer, minimum: 0, maximum: 100, description: Phần trăm đúng làm tròn xuống}
+        correctCount: {type: integer}
+        totalQuestions: {type: integer}
+        passed: {type: boolean}
+        placedLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+        attemptedAt: {type: string, format: date-time}
+        submittedAt: {type: string, format: date-time}
     WritingSubmitRequest:
       type: object
       required: [submissionId, promptSource, text]

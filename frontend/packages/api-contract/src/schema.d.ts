@@ -337,6 +337,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/placement-test/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bắt đầu bài xếp lớp (UC-03, Placement.Test.Trigger/OneShot/Online, BR-19)
+         * @description Chỉ khi đã khảo sát và cấp định hướng > A1. Thi ở cấp ngay dưới cấp định hướng, số câu trong khoảng
+         *     `placement.question_count_min`–`max` (sinh theo luật từ từ vựng các Topic đã phát hành của cấp đó). Lượt được tính
+         *     ngay khi bắt đầu. Đang có lượt còn hạn thì trả lại đúng lượt đó (`resumed = true`, cùng bộ câu). `deadlineAt`
+         *     = bắt đầu + `assessment.abandon_timeout_minutes`, chỉ để đóng bài bỏ dở, không phải giờ thi.
+         */
+        post: operations["startPlacementTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/placement-test/{attemptId}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Nộp bài xếp lớp; server chấm và xếp cấp (UC-03, BR-19, BR-23)
+         * @description Đạt (≥ `placement.pass_percent`) → cấp định hướng, các cấp thấp hơn thành completed. Trượt → cấp dự phòng theo
+         *     `placement.fallback_tiers` (so theo cận dưới, không làm tròn). Nộp sau hạn → status expired, vẫn chấm và xếp cấp.
+         *     Gửi lại sau khi đã chấm trả đúng kết quả cũ.
+         */
+        post: operations["submitPlacementTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/placement-test/{attemptId}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Xem kết quả xếp lớp (UC-03)
+         * @description Lượt bỏ dở đã quá hạn được chấm (câu chưa làm tính sai) và xếp cấp ngay khi xem.
+         */
+        get: operations["getPlacementResult"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/placement-test/start-from-beginning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bỏ qua bài xếp lớp, bắt đầu từ A1 (Placement.Test.StartFromBeginning, BR-19) */
+        post: operations["startFromBeginning"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/me": {
         parameters: {
             query?: never;
@@ -1068,6 +1150,52 @@ export interface components {
              * @description null = đổi được ngay (BR-32)
              */
             usernameChangeableAt?: string | null;
+        };
+        /** @description Câu sinh theo luật từ từ vựng (không AI, không kèm đáp án). fill_blank - prompt có `___`, options là các từ để chọn. */
+        AssessmentQuestion: {
+            /** Format: uuid */
+            questionId: string;
+            position: number;
+            /** @enum {string} */
+            type: "mcq" | "fill_blank";
+            prompt: string;
+            options: string[];
+            hint?: string | null;
+            answerLength?: number | null;
+        };
+        AssessmentSubmitRequest: {
+            /** @description Câu không gửi tính sai. Server chấm lại từ đáp án thô (BR-23). */
+            answers: {
+                /**
+                 * Format: uuid
+                 * @description Do client sinh (answer_log); gửi lại cùng id được bỏ qua
+                 */
+                answerId?: string | null;
+                /** Format: uuid */
+                questionId: string;
+                answer?: string | null;
+            }[];
+        };
+        PlacementResult: {
+            /** Format: uuid */
+            attemptId: string;
+            /** @enum {string} */
+            status: "submitted" | "expired";
+            /** @enum {string|null} */
+            orientedLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | null;
+            /** @enum {string} */
+            testedLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            /** @description Phần trăm đúng làm tròn xuống */
+            score: number;
+            correctCount: number;
+            totalQuestions: number;
+            passed: boolean;
+            /** @enum {string} */
+            placedLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            /** Format: date-time */
+            attemptedAt: string;
+            /** Format: date-time */
+            submittedAt: string;
         };
         WritingSubmitRequest: {
             /**
@@ -2400,6 +2528,173 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["AccountBlocked"];
             422: components["responses"]["ValidationFailed"];
+        };
+    };
+    startPlacementTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đề bài */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        attemptId: string;
+                        /** @enum {string} */
+                        orientedLevel: "A2" | "B1" | "B2" | "C1" | "C2";
+                        /** @enum {string} */
+                        testedLevel: "A1" | "A2" | "B1" | "B2" | "C1";
+                        questions: components["schemas"]["AssessmentQuestion"][];
+                        /** Format: date-time */
+                        deadlineAt: string;
+                        /** Format: date-time */
+                        serverTime: string;
+                        resumed: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+            /** @description SURVEY_REQUIRED; PLACEMENT_NOT_REQUIRED (đã có cấp); PLACEMENT_ALREADY_TAKEN (BR-19, lượt bỏ dở quá hạn cũng tính) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Không đủ nội dung đã phát hành ở cấp kiểm tra. Mã: PLACEMENT_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    submitPlacementTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssessmentSubmitRequest"];
+            };
+        };
+        responses: {
+            /** @description Kết quả */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacementResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+            /** @description Mã: ATTEMPT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getPlacementResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kết quả */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacementResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Mã: ATTEMPT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Chưa nộp và còn hạn. Mã: ATTEMPT_IN_PROGRESS */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    startFromBeginning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đã xếp A1 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        cefrLevel: "A1";
+                        /** @enum {string} */
+                        onboardingStatus: "done";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description SURVEY_REQUIRED; PLACEMENT_NOT_REQUIRED; PLACEMENT_ALREADY_TAKEN (đã bắt đầu bài) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     getAdminMe: {
