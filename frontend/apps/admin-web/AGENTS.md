@@ -44,6 +44,16 @@ Phụ thuộc hướng vào trong: Presentation → Application → Domain; Infr
 - **Sidebar** cố định 7 mục theo SRS (Admin.Navigation.Sidebar): Trang chủ, Tài khoản người học, Danh bạ Admin, Lộ trình, Question Bank, Report, Nhật ký hoạt động; "Hồ sơ của tôi" mở từ avatar. Bản PDF ghi 6 mục là bản cũ.
 - Ranh giới được kiểm tự động bằng `frontend/.dependency-cruiser.cjs` (luật `admin-*` và ba luật chung). Không nới lỏng luật để code qua được.
 
+## Phiên đăng nhập và xác thực (UC-15, SEC-3, SEC-5)
+
+- Token lưu ở `localStorage` (khóa `pela.admin.session`, `core/infrastructure/storage/localStorageTokenStore.ts`), đọc lại mỗi lần để mọi tab dùng chung. **Rủi ro đã biết**: có XSS thì script đọc được token (backend dùng Bearer, không có cookie httpOnly). Giảm thiểu: không nhúng script bên thứ ba, CSP chặt ở bản triển khai, không lưu dữ liệu khác trong storage, `/admin/me` đọc role và trạng thái từ DB nên token bị đánh cắp vẫn bị chặn khi tài khoản bị đình chỉ.
+- Phiên **luôn giữ** tới khi đăng xuất hoặc refresh token hết hạn. Không có "Ghi nhớ đăng nhập" (SRS UC-15 không có; Figma có thì bỏ).
+- Làm mới token: `createAuthMiddleware` + `createRefreshCoordinator` (`@pela/api-contract`, một lần mỗi tab) cộng khóa Web Locks (`pela-admin-refresh`) giữa các tab: tab vào sau đọc lại storage và dùng refresh token mới thay vì gọi `/auth/refresh` lần hai (refresh token xoay vòng, gọi hai lần sẽ làm hỏng phiên).
+- `RoleGuard` bọc nhóm route của `AdminLayout`; `GuestGuard` bọc `/login`. Chưa đăng nhập → `/login?redirect=<đường dẫn>` (chỉ nhận đường dẫn nội bộ, xem `safeRedirect`). Không phải Admin đang hoạt động → xóa phiên, `/403`. 401 giữa phiên (refresh cũng hỏng) → `/login` kèm "Phiên đăng nhập đã hết hạn"; 403 `ACCOUNT_SUSPENDED` / `ACCOUNT_PENDING_DELETION` → xóa phiên, `/login` kèm "Tài khoản không hoạt động"; 403 `ADMIN_REQUIRED` → `/403`.
+- Đăng xuất: gọi `/auth/logout`, dù lỗi vẫn xóa token và cache QueryClient; tab khác thoát theo sự kiện `storage`. Không để dữ liệu của phiên cũ trong cache.
+- Đếm lùi tạm khóa dùng độ lệch giờ server (header `Date`, `serverClock`); khác origin cần backend khai `Access-Control-Expose-Headers: Date, Retry-After` (API-29 trong `docs/api-requests.md`).
+- Tài khoản mẫu cho dữ liệu mock nằm ở `@pela/fixtures/mock/admin-auth.json`, liệt kê ở `/dev`.
+
 ## Quy tắc UI
 
 - Figma là nguồn chuẩn cho hình thức (UI-1); `docs/srs/SRS_1.md` (SRS v4.3) là nguồn chuẩn cho nghiệp vụ.
