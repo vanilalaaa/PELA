@@ -20,6 +20,15 @@ Việc đã biết phải làm nhưng chưa tới lượt. Khi bắt đầu mộ
 - **Giới hạn 20–300 từ (Writing) và tối đa 3 huy hiệu hiển thị (BR-22):** giữ CHECK/trigger trong DB, không có
   setting; use case kiểm tra trước để trả 422 rõ ràng thay vì lỗi ràng buộc DB.
 
+## Gamification
+
+- **Leaderboard qua Supabase Realtime (UC-12 bước 3, Leaderboard.Refresh.Realtime):** hiện client đọc
+  `GET /v1/leaderboard` (bảng `leaderboard_entry` tính lại theo `leaderboard.recompute_minutes`). Cần bật publication
+  Realtime cho `leaderboard_entry` (RLS đã có policy đọc công khai) và cho mobile subscribe để cập nhật không cần kéo lại.
+- **Nối các nguồn còn thiếu vào gamification:** challenge (Daily/Weekly), Lesson, Final Test đạt
+  (`RecordAchievementUseCase.finalTestPassed`), social (`friendsCountChanged` khi chấp nhận/huỷ kết bạn, chặn) và srs
+  (`wordsMasteredChanged`, AS-14) phải gọi port/in của gamification khi các module đó được làm.
+
 ## Identity / Account
 
 - **Account.Delete (UC-04) và Admin.Accounts.Delete (UC-16):** khi tạo yêu cầu xoá phải gọi logout scope global (BR-33).
@@ -28,20 +37,11 @@ Việc đã biết phải làm nhưng chưa tới lượt. Khi bắt đầu mộ
 
 ## Writing
 
-- **Gamification nhận sự kiện chấm Writing:** cài adapter thật cho `WritingGradedEventPort` (hiện là
-  `NoOpWritingGradedEventAdapter`), gọi ngay sau khi lưu kết quả chấm:
-  - `star_event` với unique theo (source `writing`, `submission_id`), để gửi lại không cộng trùng (BR-36);
-  - streak (BR-11);
-  - bộ đếm sao mở khoá Final Test (BR-20);
-  - thông báo `writing_graded`.
-  Kèm job tạo bù cho các bài `graded` trước khi có adapter (đọc `writing_submission` có `graded_at`, `stars_earned`).
+- **Thông báo `writing_graded` (CI-2):** khi chấm xong, tạo thông báo trong app / push. Chờ module notification
+  (gamification đã nhận sự kiện chấm qua `GamificationWritingGradedEventAdapter`).
 
 ## Listening
 
-- **Gamification nhận sự kiện hoàn thành phiên nghe:** cài adapter thật cho `ListeningCompletedEventPort` (hiện là
-  `NoOpListeningCompletedEventAdapter`): `star_event` source `listening` với `starsAdded` (chỉ khi > 0, BR-36; cột
-  `stars` của star_event phải 1–6), streak (BR-11), bộ đếm mở khoá Final Test theo phần tăng (BR-20, BR-36). Job tạo
-  bù tính lại `starsAdded` từ `listening_session` theo thứ tự `completed_at`.
 - **Dọn WAV tạm trong Storage:** xoá WAV tạm trong `imports/jobs/*` và `imports/clips/*` sau khi lưu. Hai bucket riêng
   tư `imports` và `listening-audio` đã được tạo trên Supabase (17/11/2026; Flyway không quản lý schema storage).
 - **Đổi model TTS (ADR 0005):** job sinh lại audio cho clip có `tts_model` cũ.
