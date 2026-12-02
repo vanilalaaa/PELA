@@ -33,6 +33,13 @@ npx expo-doctor
 - Thư mục `ios/` và `android/` được sinh tự động (CNG) và bị gitignore; cấu hình native qua `app.json` và config plugin, không sửa tay.
 - Thư viện có native code cần dev build lại (`npx expo run:android|ios`).
 
+## Gọi API
+
+- Chỉ gọi backend qua `createPelaClient` (`@pela/api-contract`) bên trong `features/<f>/infrastructure/Api<Feature>Repository.ts`. Xem [README api-contract](../../packages/api-contract/README.md).
+- Không sửa tay `packages/api-contract/src/schema.d.ts`; đổi API thì sửa OpenAPI rồi `pnpm gen:api`.
+- Endpoint thiếu so với SRS: ghi vào [`docs/api-requests.md`](../../../docs/api-requests.md), không tự đoán; tính năng đó dùng mock.
+- Chọn mock hay API cho từng tính năng ở `src/app/config/dataSources.ts`; `EXPO_PUBLIC_DATA_SOURCE=mock` ép mọi tính năng dùng mock.
+
 ## Quy tắc UI
 
 - Figma là nguồn chuẩn cho hình thức (UI-1); `docs/srs/SRS_1.md` (SRS v4.3) là nguồn chuẩn cho nghiệp vụ.
@@ -48,6 +55,12 @@ npx expo-doctor
 - UI không tự tính Sao, streak hay quy tắc tiến độ; chỉ hiển thị giá trị từ use case hoặc server (BR-23). Giá trị có thể chỉnh (MNT-3) không hard-code.
 - Hỏi trước khi thêm bất kỳ dependency nào; thêm bằng `npx expo install`.
 - Số liệu trên Figma (điểm, số câu, số sao) và nút Apple chỉ là placeholder.
+
+## Giọng văn và chính tả (chuỗi hiển thị tiếng Việt)
+
+- Giọng thông báo của ứng dụng: trung tính, không văn nói (bỏ "mình", "nha", "nhé", "!"), không dùng cách nói "mới … được", "bớt … trước", "chưa … được"; báo lỗi dạng "Không thể …", đề nghị dạng "Vui lòng …".
+- Dấu thanh **kiểu cũ**: với vần mở oa, oe, uy, dấu đặt trên nguyên âm đầu. Dùng: xóa, khóa, hòa, tọa · khỏe, lòe · hủy, thủy, lũy. Không dùng: xoá, khoá, hoà, toạ · khoẻ, loè · huỷ, thuỷ, luỹ. (Vần có âm cuối như "hoàn", "khoản", "thoát" giữ nguyên; "qu" là phụ âm nên "quý", "quà" giữ nguyên.) Chỉ áp dụng cho nhãn hiển thị, không đổi khóa i18n. Test `viSpelling.test.ts` quét `vi.json` để chặn đổi ngược.
+- Nhãn tiếng Việt khi Figma ghi kiểu mới ("Huỷ", "Xoá"): theo quy tắc này và ghi vào `docs/ui/design-gaps.md`; Figma do nhóm tự cập nhật.
 
 ## Thiếu sót thiết kế
 

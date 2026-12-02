@@ -14,6 +14,8 @@ export interface FieldShellProps {
   errorMessage?: string;
   /** Khoảng đệm phải của ô (PasswordField dùng 8 để chừa nút mắt). */
   paddingRight?: number;
+  /** Ô nhiều dòng: cao tối thiểu 52, tự giãn theo nội dung, nội dung căn trên. */
+  multiline?: boolean;
   children: React.ReactNode;
 }
 
@@ -22,7 +24,7 @@ export interface FieldShellProps {
  * nhãn trên, ô cao 52, bo radius/input 16, viền 2px; Focused = viền blue-500 + ring-focus;
  * Error = viền coral-500 + vòng coral 22% + hint coral-700 có icon cảnh báo; Disabled = nền ink-100.
  */
-export function FieldShell({ label, labelVariant = 'input', state, hint, errorMessage, paddingRight, children }: FieldShellProps) {
+export function FieldShell({ label, labelVariant = 'input', state, hint, errorMessage, paddingRight, multiline = false, children }: FieldShellProps) {
   const theme = useTheme();
   const borderColor =
     state === 'error' ? theme.colors.borderError : state === 'focused' ? theme.colors.borderFocus : theme.colors.borderDefault;
@@ -62,6 +64,7 @@ export function FieldShell({ label, labelVariant = 'input', state, hint, errorMe
         <View
           style={[
             styles.field,
+            multiline && styles.fieldMultiline,
             {
               borderColor,
               borderRadius: radius,
@@ -96,5 +99,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
+  // Ô nhiều dòng: bỏ chiều cao cố định, giữ tối thiểu 52 và đệm dọc để chữ không dính viền.
+  fieldMultiline: { height: undefined, minHeight: 52, alignItems: 'flex-start', paddingVertical: 12 },
   hintRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 });

@@ -1,0 +1,88 @@
+@import 'tailwindcss';
+
+/* Font tự lưu trong public/fonts (cùng bộ với mobile). Không có woff2 nên dùng TTF; swap để chữ hiện ngay. */
+@font-face { font-family: 'Nunito'; font-weight: 400; font-style: normal; font-display: swap; src: url('/fonts/Nunito-Regular.ttf') format('truetype'); }
+@font-face { font-family: 'Nunito'; font-weight: 600; font-style: normal; font-display: swap; src: url('/fonts/Nunito-SemiBold.ttf') format('truetype'); }
+@font-face { font-family: 'Nunito'; font-weight: 700; font-style: normal; font-display: swap; src: url('/fonts/Nunito-Bold.ttf') format('truetype'); }
+@font-face { font-family: 'Nunito'; font-weight: 800; font-style: normal; font-display: swap; src: url('/fonts/Nunito-ExtraBold.ttf') format('truetype'); }
+@font-face { font-family: 'Baloo 2'; font-weight: 700; font-style: normal; font-display: swap; src: url('/fonts/Baloo2-Bold.ttf') format('truetype'); }
+@font-face { font-family: 'Baloo 2'; font-weight: 800; font-style: normal; font-display: swap; src: url('/fonts/Baloo2-ExtraBold.ttf') format('truetype'); }
+
+/*
+ * Token lấy từ biến Figma của section WEB ADMIN (get_variable_defs, node 976:57308) và các hộp thoại đã đọc.
+ * Chỉ dùng class token trong trang/component; không mã hex, cỡ chữ hay số cứng.
+ */
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-blue-50: #ebf5fe;
+  --color-blue-100: #d7ecfc;
+  --color-blue-200: #b0dafb;
+  --color-blue-300: #84c6f9;
+  --color-blue-500: #38a7f6;
+  --color-blue-700: #0072df;
+  --color-gray-100: #f1f4f9;
+  --color-gray-200: #e4e9f2;
+  --color-gray-300: #c9d0de;
+  --color-gray-400: #98a2ba;
+  --color-gray-500: #6b7896;
+  --color-gray-700: #3d4a66;
+  --color-gray-900: #1f2a44;
+  --color-success-bg: #dcf5e3;
+  --color-success-fg: #1e8548;
+  --color-coral-100: #ffe1e6;
+  --color-coral-500: #ff7a90;
+  --color-coral-700: #c93b57;
+  --color-amber-500: #ffc53d;
+  --color-amber-700: #a86a00;
+  --color-lilac-700: #6445d1;
+  --color-scrim: rgb(31 42 68 / 0.38);
+
+  --font-sans: 'Nunito', system-ui, sans-serif;
+  --font-display: 'Baloo 2', 'Nunito', system-ui, sans-serif;
+
+  --text-title: 1.75rem;
+  --text-title--line-height: 2.25rem;
+  --text-heading: 1.375rem;
+  --text-heading--line-height: 1.75rem;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.3125rem;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.0625rem;
+  --text-label: 0.6875rem;
+  --text-label--line-height: 0.875rem;
+  --tracking-label: 0.06em;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-input: 16px;
+  --radius-2xl: 24px;
+  --radius-dialog: 28px;
+  --radius-full: 9999px;
+
+  --shadow-sm: 0 2px 8px rgb(31 72 130 / 0.08);
+  --shadow-lg: 0 14px 36px rgb(31 72 130 / 0.14);
+  --shadow-primary: 0 6px 16px rgb(56 167 246 / 0.35);
+
+  --spacing-sidebar: 15rem;
+  --spacing-topbar: 4rem;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: var(--color-gray-900);
+    background: var(--color-white);
+  }
+  body {
+    min-width: 1280px; /* UI-4: dùng tốt từ 1366×768; không làm responsive mobile */
+    margin: 0;
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-blue-500);
+    outline-offset: 2px;
+  }
+}

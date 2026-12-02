@@ -1,0 +1,10 @@
+{
+  "//": "Chỉ dùng cho dependency-cruiser: phân giải alias '@/' của admin-web từ thư mục frontend.",
+  "compilerOptions": {
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "paths": { "@/*": ["./apps/admin-web/src/*"] }
+  },
+  "include": ["apps/admin-web/src"]
+}

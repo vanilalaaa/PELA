@@ -1,16 +1,132 @@
 /**
- * Khai báo route cho navigator gốc. Dùng React Navigation native-stack
- * (quyết định đã chốt — KHÔNG đổi sang Expo Router, xem AGENTS.md mobile).
- *
- * Mỗi feature khi có screen thật sẽ thêm route của mình vào đây (hoặc merge qua
- * một RootStackParamList riêng của feature nếu danh sách quá dài).
+ * Khai báo route cho toàn app, theo bảng route trong docs/ui/flow-review.md. Dùng React Navigation
+ * (native-stack + bottom-tabs) — quyết định đã chốt, KHÔNG đổi sang Expo Router (AGENTS.md mobile).
+ * Params có kiểu; id do server hoặc client cấp. Màn kết quả của một phiên là state trong route phiên.
  */
-export type RootStackParamList = {
+import type { NavigatorScreenParams } from '@react-navigation/native';
+import type { CefrLevel } from '../../domain/types';
+import type { SurveyAnswers } from '../../features/onboarding/application/types';
+
+/** AuthStack (UC-01): 01 Welcome, 02/03 Register, 04 Verify Email, 05/06 Login, 44b–44d quên mật khẩu. */
+export type AuthStackParamList = {
+  Welcome: undefined;
+  /** `email` điền sẵn; `passwordReset` = vừa đặt lại mật khẩu xong (hiện thông báo). */
+  Login: { email?: string; passwordReset?: boolean } | undefined;
+  Register: { fullName?: string } | undefined;
+  VerifyEmail: { email: string; fullName?: string };
+  /** `source`: mở từ Login (nhập email) hay Cài đặt (email đã biết, U12 — chưa dựng). */
+  ForgotPassword: { email?: string; source: 'login' | 'settings' };
+  ForgotPasswordOtp: { email: string };
+  /** `expiresAt`: ISO, hạn phiên đặt lại tính từ `expiresIn` server trả. */
+  ResetPassword: { resetToken: string; email: string; expiresAt: string };
+};
+
+/** OnboardingStack (UC-02, UC-03): 09.1–09.5 Survey, 10 Analyzing, 11–15 Placement. */
+export type OnboardingStackParamList = {
+  Survey: undefined;
+  /** 10: câu trả lời 5 câu, gửi khi mở màn. */
+  SurveyAnalyzing: { answers: SurveyAnswers };
+  PlacementIntro: { orientedLevel: CefrLevel };
+  /** 12: lượt đang làm đọc từ tiến độ lưu trên máy. */
+  PlacementTest: undefined;
+  /** 13 đạt · 14 xếp bậc đề xuất · 15 bắt đầu ở A1 (khảo sát ra A1 hoặc "Bắt đầu từ đầu"). */
+  PlacementResult: {
+    kind: 'passed' | 'lower' | 'a1';
+    placedLevel: CefrLevel;
+    score?: number;
+    correctCount?: number;
+    totalQuestions?: number;
+  };
+};
+
+/** MainTabs — 5 tab theo figma-map: 16 Home, 17 Roadmap, 35 Practice Hub, 27 Leaderboard, 28 Profile. */
+export type MainTabParamList = {
   Home: undefined;
-  // Màn dev — chỉ nên bật trong __DEV__, xem RootNavigator.tsx.
+  /** `topicId`: Topic mở sẵn khi vào từ Home. */
+  Roadmap: { topicId?: string } | undefined;
+  Practice: undefined;
+  Leaderboard: undefined;
+  Profile: undefined;
+};
+
+export type WritingComposeParams = {
+  promptSource: 'bank' | 'ai_generated' | 'freeform';
+  promptQuestionId?: string;
+  ragCacheId?: string;
+  draftId?: string;
+};
+
+import type { FinalTestResult, FinalTestStatus } from '../../features/finalTest/application/types';
+import type { LevelUpResult } from '../../features/level/application/types';
+
+export type LessonResultParams = {
+  lessonId: string;
+  lessonTitle: string;
+  sessionId: string;
+  from?: 'home' | 'roadmap';
+  correct: number;
+  total: number;
+  provisionalStars: number;
+  /** Đếm số mục theo dạng (thẻ, trắc nghiệm, nghe, ghép chữ, điền từ). */
+  kinds: { card: number; mcq: number; listen_choose: number; spelling: number; fill_blank: number };
+};
+
+export type RootStackParamList = {
+  Splash: undefined;
+  Auth: NavigatorScreenParams<AuthStackParamList> | undefined;
+  Onboarding: NavigatorScreenParams<OnboardingStackParamList> | undefined;
+  Main: NavigatorScreenParams<MainTabParamList> | undefined;
+  // Phiên học toàn màn (ẩn BottomNav).
+  /** `from`: màn mở bài, để nút cuối ở 24 quay về đúng chỗ (FLOW-14). */
+  LessonSession: { lessonId: string; from?: 'home' | 'roadmap' };
+  LessonResult: LessonResultParams;
+  FinalTestIntro: { topicId: string };
+  FinalTestSession: { topicId: string };
+  /** `result` null: vào thẳng 26c khi Final Test đang khoá. */
+  FinalTestResult: { topicId: string; result: FinalTestResult | null; status: FinalTestStatus };
+  ChallengeSession: { type: 'daily' | 'weekly' };
+  ListeningTopics: undefined;
+  ListeningSession: { clipId: string };
+  WritingHub: undefined;
+  WritingCompose: WritingComposeParams;
+  WritingGrading: { submissionId: string };
+  WritingResult: { submissionId: string };
+  WritingHistory: undefined;
+  // Hồ sơ, xã hội, gamification.
+  Streak: undefined;
+  Badges: undefined;
+  ProgressReport: { from?: string; to?: string } | undefined;
+  /** `tab`: mở thẳng tab Lời mời (từ chấm đỏ ở 28). */
+  Friends: { tab?: 'friends' | 'requests' } | undefined;
+  /** `reported`: vừa gửi báo cáo xong → hiện toast kèm "Chặn người này" (UC-26). */
+  UserProfile: { userId: string; reported?: boolean };
+  ReportUser: { userId: string; name: string };
+  // Cài đặt.
+  /** `notice`: thông báo hiện khi quay về từ màn tài khoản (44, 45). */
+  Settings: { notice?: 'passwordChanged' } | undefined;
+  NotificationSettings: undefined;
+  NotificationInbox: undefined;
+  BlockedUsers: undefined;
+  EditProfile: undefined;
+  ChangePassword: undefined;
+  /** Quên mật khẩu hiện tại (từ 44): nhập mã rồi đặt mật khẩu mới, không đăng xuất. */
+  RecoverPasswordOtp: { email: string };
+  RecoverPasswordReset: { resetToken: string; email: string; expiresAt: string };
+  ChangeEmail: undefined;
+  DeleteAccount: undefined;
+  DeleteAccountConfirm: undefined;
+  ChangeLevel: undefined;
+  LevelUpIntro: { target: CefrLevel };
+  /** Lượt đang làm đọc từ máy (server cấp khi bắt đầu). */
+  LevelUpTest: undefined;
+  LevelUpResult: { result: LevelUpResult };
+  RateApp: undefined;
+  ReportProblem: { questionId?: string; clipId?: string } | undefined;
+  // Màn dev — chỉ đăng ký khi __DEV__.
   DevUiKit: undefined;
   DevUiKitActions: undefined;
   DevUiKitDisplay: undefined;
+  DevUiKitAuth: undefined;
   DevDbCheck: undefined;
 };
 

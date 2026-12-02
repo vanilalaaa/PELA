@@ -1,0 +1,212 @@
+{
+  "cefrLevel": "B1",
+  "topics": [
+    {
+      "topicId": "d1000000-0000-4000-8000-000000000001",
+      "cefrLevel": "B1",
+      "name": "Daily life",
+      "orderIndex": 1,
+      "status": "completed",
+      "lockReason": null,
+      "finalTest": {
+        "status": "passed",
+        "questionCount": 20,
+        "attemptsUsed": 1,
+        "attemptsAllowed": 3,
+        "starsEarnedSinceLock": 0,
+        "starsRequiredToUnlock": 30
+      },
+      "lessons": [
+        {
+          "lessonId": "e1000000-0000-4000-8000-000000000011",
+          "topicId": "d1000000-0000-4000-8000-000000000001",
+          "orderIndex": 1,
+          "title": "Morning routine",
+          "newWordCount": 8,
+          "status": "completed",
+          "starsEarned": 5,
+          "progress": null
+        },
+        {
+          "lessonId": "e1000000-0000-4000-8000-000000000012",
+          "topicId": "d1000000-0000-4000-8000-000000000001",
+          "orderIndex": 2,
+          "title": "At work",
+          "newWordCount": 8,
+          "status": "completed",
+          "starsEarned": 4,
+          "progress": null
+        },
+        {
+          "lessonId": "e1000000-0000-4000-8000-000000000013",
+          "topicId": "d1000000-0000-4000-8000-000000000001",
+          "orderIndex": 3,
+          "title": "Evening",
+          "newWordCount": 8,
+          "status": "completed",
+          "starsEarned": 5,
+          "progress": null
+        },
+        {
+          "lessonId": "e1000000-0000-4000-8000-000000000014",
+          "topicId": "d1000000-0000-4000-8000-000000000001",
+          "orderIndex": 4,
+          "title": "Weekend",
+          "newWordCount": 8,
+          "status": "completed",
+          "starsEarned": 3,
+          "progress": null
+        },
+        {
+          "lessonId": "e1000000-0000-4000-8000-000000000015",
+          "topicId": "d1000000-0000-4000-8000-000000000001",
+          "orderIndex": 5,
+          "title": "Habits",
+          "newWordCount": 8,
+          "status": "completed",
+          "starsEarned": 4,
+          "progress": null
+        }
+      ]
+    },
+    {
+      "topicId": "d1000000-0000-4000-8000-000000000002",
+      "cefrLevel": "B1",
+      "name": "Family",
+      "orderIndex": 2,
+      "status": "in_progress",
+      "lockReason": null,
+      "finalTest": {
+        "status": "locked",
+        "questionCount": 20,
+        "attemptsUsed": 0,
+        "attemptsAllowed": 3,
+        "starsEarnedSinceLock": 0,
+        "starsRequiredToUnlock": 30
+      },
+      "lessons": [
+        {
+          "lessonId": "e1000000-0000-4000-8000-000000000021",
+          "topicId": "d1000000-0000-4000-8000-000000000002",
+          "orderIndex": 1,
+          "title": "Family members",
+          "newWordCount": 8,
+          "status": "completed",
+          "starsEarned": 5,
+          "progress": null
+        },
+        {
+          "lessonId": "e1000000-0000-4000-8000-000000000022",
+          "topicId": "d1000000-0000-4000-8000-000000000002",
+          "orderIndex": 2,
+          "title": "My home",
+          "newWordCount": 8,
+          "status": "completed",
+          "starsEarned": 4,
+          "progress": null
+        },
+        {
+          "lessonId": "e1000000-0000-4000-8000-000000000023",
+          "topicId": "d1000000-0000-4000-8000-000000000002",
+          "orderIndex": 3,
+          "title": "Relatives",
+          "newWordCount": 8,
+          "status": "in_progress",
+          "starsEarned": 0,
+          "progress": {
+            "passed": 2,
+            "total": 6
+          }
+        },
+        {
+          "lessonId": "e1000000-0000-4000-8000-000000000024",
+          "topicId": "d1000000-0000-4000-8000-000000000002",
+          "orderIndex": 4,
+          "title": "Jobs",
+          "newWordCount": 8,
+          "status": "locked",
+          "starsEarned": 0,
+          "progress": null
+        },
+        {
+          "lessonId": "e1000000-0000-4000-8000-000000000025",
+          "topicId": "d1000000-0000-4000-8000-000000000002",
+          "orderIndex": 5,
+          "title": "Talk about family",
+          "newWordCount": 8,
+          "status": "locked",
+          "starsEarned": 0,
+          "progress": null
+        }
+      ]
+    },
+    {
+      "topicId": "d1000000-0000-4000-8000-000000000003",
+      "cefrLevel": "B1",
+      "name": "School life",
+      "orderIndex": 3,
+      "status": "locked",
+      "lockReason": "previous_topic",
+      "finalTest": {
+        "status": "locked",
+        "questionCount": 20,
+        "attemptsUsed": 0,
+        "attemptsAllowed": 3,
+        "starsEarnedSinceLock": 0,
+        "starsRequiredToUnlock": 30
+      },
+      "lessons": [
+        {
+          "lessonId": "e1000000-0000-4000-8000-000000000031",
+          "topicId": "d1000000-0000-4000-8000-000000000003",
+          "orderIndex": 1,
+          "title": "Classroom",
+          "newWordCount": 8,
+          "status": "locked",
+          "starsEarned": 0,
+          "progress": null
+        },
+        {
+          "lessonId": "e1000000-0000-4000-8000-000000000032",
+          "topicId": "d1000000-0000-4000-8000-000000000003",
+          "orderIndex": 2,
+          "title": "Subjects",
+          "newWordCount": 8,
+          "status": "locked",
+          "starsEarned": 0,
+          "progress": null
+        },
+        {
+          "lessonId": "e1000000-0000-4000-8000-000000000033",
+          "topicId": "d1000000-0000-4000-8000-000000000003",
+          "orderIndex": 3,
+          "title": "Timetable",
+          "newWordCount": 8,
+          "status": "locked",
+          "starsEarned": 0,
+          "progress": null
+        },
+        {
+          "lessonId": "e1000000-0000-4000-8000-000000000034",
+          "topicId": "d1000000-0000-4000-8000-000000000003",
+          "orderIndex": 4,
+          "title": "Exams",
+          "newWordCount": 8,
+          "status": "locked",
+          "starsEarned": 0,
+          "progress": null
+        },
+        {
+          "lessonId": "e1000000-0000-4000-8000-000000000035",
+          "topicId": "d1000000-0000-4000-8000-000000000003",
+          "orderIndex": 5,
+          "title": "Friends at school",
+          "newWordCount": 8,
+          "status": "locked",
+          "starsEarned": 0,
+          "progress": null
+        }
+      ]
+    }
+  ]
+}

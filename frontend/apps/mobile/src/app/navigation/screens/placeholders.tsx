@@ -1,0 +1,66 @@
+/**
+ * Màn tạm cho mọi route chưa dựng (P3 thay bằng màn thật trong features/<f>/presentation).
+ * Nút trong mỗi màn đi theo sơ đồ luồng ở docs/ui/flow-review.md để thử điều hướng.
+ */
+import { placeholderScreen } from '../PlaceholderScreen';
+
+const TAB = ['top'] as const;
+// Id mẫu để thử luồng; màn thật lấy id từ dữ liệu, id lượt do client sinh (UUID) khi có bộ sinh.
+const DEMO = 'demo';
+
+// ---- MainTabs (16 Home, 17 Roadmap đã có màn thật ở features/home, features/roadmap)
+export const PracticeScreen = placeholderScreen({
+  title: 'Practice',
+  figma: '35 · GAP-1',
+  edges: TAB,
+  actions: [
+    { label: 'dailyChallenge', variant: 'star', run: (n) => n.navigate('ChallengeSession', { type: 'daily' }) },
+    { label: 'weeklyChallenge', run: (n) => n.navigate('ChallengeSession', { type: 'weekly' }) },
+    { label: 'listening', run: (n) => n.navigate('ListeningTopics') },
+    { label: 'writing', run: (n) => n.navigate('WritingHub') },
+  ],
+});
+export const LeaderboardScreen = placeholderScreen({
+  title: 'Leaderboard',
+  figma: '27 · FLOW-11',
+  edges: TAB,
+  actions: [{ label: 'userProfile', run: (n) => n.navigate('UserProfile', { userId: DEMO }) }],
+});
+// ---- Root: phiên học (18–24 Lesson, 25–26c Final Test đã có màn thật ở features/lesson, features/finalTest)
+export const ChallengeSessionScreen = placeholderScreen({ title: 'ChallengeSession', figma: '36, 36b · FLOW-2, FLOW-14' });
+export const ListeningTopicsScreen = placeholderScreen({
+  title: 'ListeningTopics',
+  figma: '37',
+  actions: [{ label: 'openClip', run: (n) => n.navigate('ListeningSession', { clipId: DEMO }) }],
+});
+export const ListeningSessionScreen = placeholderScreen({ title: 'ListeningSession', figma: '38–38d, 38b' });
+export const WritingHubScreen = placeholderScreen({
+  title: 'WritingHub',
+  figma: '39 · GAP-11, FLOW-8',
+  actions: [
+    { label: 'compose', variant: 'primary', run: (n) => n.navigate('WritingCompose', { promptSource: 'freeform' }) },
+    { label: 'writingHistory', run: (n) => n.navigate('WritingHistory') },
+  ],
+});
+export const WritingComposeScreen = placeholderScreen({
+  title: 'WritingCompose',
+  figma: '40 · FLOW-6',
+  actions: [{ label: 'submit', variant: 'primary', run: (n) => n.navigate('WritingGrading', { submissionId: DEMO }) }],
+});
+export const WritingGradingScreen = placeholderScreen({
+  title: 'WritingGrading',
+  figma: '40b, 41b · GAP-10, FLOW-9',
+  actions: [{ label: 'viewResult', run: (n) => n.replace('WritingResult', { submissionId: DEMO }) }],
+});
+export const WritingResultScreen = placeholderScreen({ title: 'WritingResult', figma: '41 · FLOW-7' });
+export const WritingHistoryScreen = placeholderScreen({ title: 'WritingHistory', figma: 'FLOW-20' });
+
+// ---- Root: hồ sơ, xã hội
+export const StreakScreen = placeholderScreen({ title: 'Streak', figma: '33, 33c, 33d · FLOW-17' });
+export const ProgressReportScreen = placeholderScreen({ title: 'ProgressReport', figma: 'FLOW-19 · PELA-RPT-1' });
+
+// ---- Root: cài đặt
+export const NotificationSettingsScreen = placeholderScreen({ title: 'NotificationSettings', figma: '42b' });
+export const NotificationInboxScreen = placeholderScreen({ title: 'NotificationInbox', figma: 'GAP-14 · FLOW-12' });
+export const RateAppScreen = placeholderScreen({ title: 'RateApp', figma: '49' });
+export const ReportProblemScreen = placeholderScreen({ title: 'ReportProblem', figma: 'GAP-3' });

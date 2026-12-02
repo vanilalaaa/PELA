@@ -1,0 +1,41 @@
+{
+  "cefrLevel": "B1",
+  "starTotal": 128,
+  "currentStreak": 5,
+  "skills": {
+    "overall": {
+      "done": 1,
+      "total": 3
+    },
+    "vocabulary": {
+      "done": 32,
+      "total": 40
+    },
+    "listening": {
+      "done": 7,
+      "total": 12
+    },
+    "writing": {
+      "done": 11,
+      "total": 20
+    }
+  },
+  "dueReviewCount": 6,
+  "continueLesson": {
+    "topicId": "d1000000-0000-4000-8000-000000000002",
+    "topicName": "Family",
+    "topicOrder": 2,
+    "lessonId": "e1000000-0000-4000-8000-000000000023",
+    "lessonTitle": "Relatives",
+    "lessonOrder": 3,
+    "lessonCount": 5
+  },
+  "challenge": {
+    "type": "daily",
+    "status": "not_started",
+    "questionCount": 10,
+    "answeredCount": 0,
+    "starsEarned": null,
+    "maxStars": 5
+  }
+}

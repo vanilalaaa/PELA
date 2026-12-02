@@ -1,0 +1,15 @@
+{
+  "password": "Admin@123",
+  "lockMinutes": 15,
+  "accounts": {
+    "admin@pela.vn": { "case": "ok", "fullName": "Trần Thu Hà", "role": "admin", "status": "active", "avatarUrl": null },
+    "wrongpass@pela.vn": { "case": "wrongPassword", "fullName": "Mẫu sai mật khẩu", "role": "admin", "status": "active", "avatarUrl": null },
+    "learner@pela.vn": { "case": "learner", "fullName": "Nguyễn Minh Anh", "role": "learner", "status": "active", "avatarUrl": null },
+    "locked@pela.vn": { "case": "locked", "fullName": "Mẫu tạm khóa", "role": "admin", "status": "active", "avatarUrl": null },
+    "inactive@pela.vn": { "case": "inactive", "fullName": "Mẫu không hoạt động", "role": "admin", "status": "suspended", "avatarUrl": null },
+    "offline@pela.vn": { "case": "offline", "fullName": "Mẫu mất mạng", "role": "admin", "status": "active", "avatarUrl": null },
+    "server@pela.vn": { "case": "server", "fullName": "Mẫu lỗi máy chủ", "role": "admin", "status": "active", "avatarUrl": null },
+    "ratelimit@pela.vn": { "case": "rateLimited", "fullName": "Mẫu quá nhiều yêu cầu", "role": "admin", "status": "active", "avatarUrl": null },
+    "expired@pela.vn": { "case": "expired", "fullName": "Mẫu phiên hết hạn", "role": "admin", "status": "active", "avatarUrl": null }
+  }
+}

@@ -1,0 +1,225 @@
+{
+  "selfUserId": "6f1c2a3b-0000-4000-8000-000000000001",
+  "users": [
+    {
+      "userId": "6f1c2a3b-0000-4000-8000-000000000002",
+      "fullName": "Trần Bảo Lan",
+      "username": "baolan",
+      "avatarUrl": null,
+      "cefrLevel": "B1",
+      "currentStreak": 8,
+      "status": "active",
+      "displayedBadges": [
+        {
+          "badgeId": "e7000000-0000-4000-8000-000200000000",
+          "category": "streak",
+          "tier": 2,
+          "description": "Streak 7 ngày"
+        },
+        {
+          "badgeId": "e7000000-0000-4000-8000-000200000001",
+          "category": "vocabulary",
+          "tier": 2,
+          "description": "Đã học 500 từ"
+        }
+      ]
+    },
+    {
+      "userId": "6f1c2a3b-0000-4000-8000-000000000003",
+      "fullName": "Lê Quốc Huy",
+      "username": "quochuy",
+      "avatarUrl": null,
+      "cefrLevel": "A2",
+      "currentStreak": 21,
+      "status": "active",
+      "displayedBadges": [
+        {
+          "badgeId": "e7000000-0000-4000-8000-000300000000",
+          "category": "first_steps",
+          "tier": 1,
+          "description": "Học bài đầu tiên"
+        }
+      ]
+    },
+    {
+      "userId": "6f1c2a3b-0000-4000-8000-000000000004",
+      "fullName": "Phạm Thu Hà",
+      "username": "thuha",
+      "avatarUrl": null,
+      "cefrLevel": "A1",
+      "currentStreak": 3,
+      "status": "active",
+      "displayedBadges": []
+    },
+    {
+      "userId": "6f1c2a3b-0000-4000-8000-000000000005",
+      "fullName": "Nguyễn Đức Anh",
+      "username": "ducanh",
+      "avatarUrl": null,
+      "cefrLevel": "B2",
+      "currentStreak": 44,
+      "status": "active",
+      "displayedBadges": [
+        {
+          "badgeId": "e7000000-0000-4000-8000-000500000000",
+          "category": "social",
+          "tier": 2,
+          "description": "Có 10 người bạn"
+        },
+        {
+          "badgeId": "e7000000-0000-4000-8000-000500000001",
+          "category": "topic",
+          "tier": 1,
+          "description": "Tốt nghiệp 1 chủ đề"
+        },
+        {
+          "badgeId": "e7000000-0000-4000-8000-000500000002",
+          "category": "listening",
+          "tier": 1,
+          "description": "Nghe xong 10 bài"
+        }
+      ]
+    },
+    {
+      "userId": "6f1c2a3b-0000-4000-8000-000000000006",
+      "fullName": "Hà Phương",
+      "username": "phuongha",
+      "avatarUrl": null,
+      "cefrLevel": "A2",
+      "currentStreak": 5,
+      "status": "active",
+      "displayedBadges": []
+    },
+    {
+      "userId": "6f1c2a3b-0000-4000-8000-000000000007",
+      "fullName": "Nhật Minh",
+      "username": "nhatminh",
+      "avatarUrl": null,
+      "cefrLevel": "B1",
+      "currentStreak": 12,
+      "status": "active",
+      "displayedBadges": [
+        {
+          "badgeId": "e7000000-0000-4000-8000-000700000000",
+          "category": "streak",
+          "tier": 1,
+          "description": "Streak 3 ngày"
+        }
+      ]
+    },
+    {
+      "userId": "6f1c2a3b-0000-4000-8000-000000000008",
+      "fullName": "Hoàng Nam",
+      "username": "namhoang",
+      "avatarUrl": null,
+      "cefrLevel": "A1",
+      "currentStreak": 0,
+      "status": "active",
+      "displayedBadges": []
+    },
+    {
+      "userId": "6f1c2a3b-0000-4000-8000-000000000009",
+      "fullName": "Khánh Vy",
+      "username": "khanhvy03",
+      "avatarUrl": null,
+      "cefrLevel": "B1",
+      "currentStreak": 2,
+      "status": "active",
+      "displayedBadges": []
+    },
+    {
+      "userId": "6f1c2a3b-0000-4000-8000-00000000000a",
+      "fullName": "Trần Thùy Linh",
+      "username": "linhtran",
+      "avatarUrl": null,
+      "cefrLevel": "C1",
+      "currentStreak": 90,
+      "status": "active",
+      "displayedBadges": [
+        {
+          "badgeId": "e7000000-0000-4000-8000-001000000000",
+          "category": "writing",
+          "tier": 2,
+          "description": "Nộp 20 bài viết"
+        }
+      ]
+    },
+    {
+      "userId": "6f1c2a3b-0000-4000-8000-00000000000b",
+      "fullName": "Đặng Thị Đào",
+      "username": "daodang",
+      "avatarUrl": null,
+      "cefrLevel": "A2",
+      "currentStreak": 6,
+      "status": "active",
+      "displayedBadges": []
+    },
+    {
+      "userId": "6f1c2a3b-0000-4000-8000-00000000000c",
+      "fullName": "Phạm Minh Châu",
+      "username": "minhchau",
+      "avatarUrl": null,
+      "cefrLevel": "B1",
+      "currentStreak": 4,
+      "status": "suspended",
+      "displayedBadges": []
+    },
+    {
+      "userId": "6f1c2a3b-0000-4000-8000-00000000000d",
+      "fullName": "Ngô Văn Tài",
+      "username": "vantai",
+      "avatarUrl": null,
+      "cefrLevel": "A2",
+      "currentStreak": 7,
+      "status": "pending_deletion",
+      "displayedBadges": []
+    },
+    {
+      "userId": "6f1c2a3b-0000-4000-8000-00000000000e",
+      "fullName": "Vũ Hải Đăng",
+      "username": "haidang",
+      "avatarUrl": null,
+      "cefrLevel": "B2",
+      "currentStreak": 15,
+      "status": "active",
+      "displayedBadges": []
+    }
+  ],
+  "initial": {
+    "friends": [
+      "6f1c2a3b-0000-4000-8000-000000000002",
+      "6f1c2a3b-0000-4000-8000-000000000003"
+    ],
+    "incoming": [
+      {
+        "requestId": "d7000000-0000-4000-8000-000000000001",
+        "userId": "6f1c2a3b-0000-4000-8000-000000000004",
+        "createdAt": "2026-11-15T09:00:00Z"
+      },
+      {
+        "requestId": "d7000000-0000-4000-8000-000000000002",
+        "userId": "6f1c2a3b-0000-4000-8000-000000000005",
+        "createdAt": "2026-11-20T09:00:00Z"
+      }
+    ],
+    "outgoing": [
+      {
+        "requestId": "d7000000-0000-4000-8000-000000000003",
+        "userId": "6f1c2a3b-0000-4000-8000-000000000006",
+        "createdAt": "2026-11-22T09:00:00Z"
+      },
+      {
+        "requestId": "d7000000-0000-4000-8000-000000000004",
+        "userId": "6f1c2a3b-0000-4000-8000-000000000007",
+        "createdAt": "2026-11-25T09:00:00Z"
+      }
+    ],
+    "blocked": [
+      "6f1c2a3b-0000-4000-8000-000000000008",
+      "6f1c2a3b-0000-4000-8000-000000000009"
+    ],
+    "blockedMe": [
+      "6f1c2a3b-0000-4000-8000-00000000000e"
+    ]
+  }
+}

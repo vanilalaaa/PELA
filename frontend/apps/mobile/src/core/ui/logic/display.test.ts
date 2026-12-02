@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { avatarInitial, clampProgress, clampStars, formatBadgeCount, formatStatNumber } from './display';
+import { avatarInitial, clampProgress, clampStars, formatBadgeCount, formatNumber, formatStatNumber, givenName } from './display';
 
 describe('clampProgress', () => {
   it('kẹp về [0,1]', () => {
@@ -19,6 +19,27 @@ describe('formatBadgeCount', () => {
     expect(formatBadgeCount(100)).toBe('99+');
     expect(formatBadgeCount(12, 9)).toBe('9+');
     expect(formatBadgeCount(-3)).toBe('0');
+  });
+});
+
+describe('formatNumber', () => {
+  it('vi: dấu chấm ngăn nghìn', () => {
+    expect(formatNumber(0, 'vi')).toBe('0');
+    expect(formatNumber(999, 'vi')).toBe('999');
+    expect(formatNumber(1000, 'vi')).toBe('1.000');
+    expect(formatNumber(1250, 'vi')).toBe('1.250');
+    expect(formatNumber(1234567, 'vi')).toBe('1.234.567');
+  });
+  it('en: dấu phẩy ngăn nghìn', () => {
+    expect(formatNumber(1250, 'en')).toBe('1,250');
+    expect(formatNumber(1234567, 'en-US')).toBe('1,234,567');
+  });
+  it('mặc định vi; số âm, thập phân, NaN, vô cực', () => {
+    expect(formatNumber(1250)).toBe('1.250');
+    expect(formatNumber(-5)).toBe('0');
+    expect(formatNumber(1250.9)).toBe('1.250');
+    expect(formatNumber(NaN)).toBe('0');
+    expect(formatNumber(Infinity)).toBe('0');
   });
 });
 
@@ -46,5 +67,14 @@ describe('clampStars', () => {
     expect(clampStars(8, 6)).toBe(6);
     expect(clampStars(-1, 5)).toBe(0);
     expect(clampStars(Number.NaN, 5)).toBe(0);
+  });
+});
+
+describe('givenName', () => {
+  it('lấy từ cuối, bỏ khoảng trắng thừa; rỗng → null', () => {
+    expect(givenName('  Nguyễn Thị   Linh ')).toBe('Linh');
+    expect(givenName('Linh')).toBe('Linh');
+    expect(givenName('   ')).toBeNull();
+    expect(givenName(null)).toBeNull();
   });
 });

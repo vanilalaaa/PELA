@@ -2,6 +2,24 @@
 
 Việc đã biết phải làm nhưng chưa tới lượt. Khi bắt đầu một mục, ghi mã UC/BR liên quan vào PR và xoá mục khỏi đây.
 
+## Roadmap / Final Test / Placement (P11–P15)
+
+- **P13 lô G — Topic phải có ≥ 20 từ mới được publish (BR-20):** Final Test rút ngẫu nhiên 20 câu từ từ vựng của
+  Topic (`final_test.question_count`); publish Topic ít hơn thì không sinh đủ đề. Kiểm tra ở use case publish lộ
+  trình, trả 422. `topic_final_test_pool` không dùng ở R1.0.
+- **Làm tiếp bài thi dở (BR-19, BR-20, AS-12):** V13 đã thêm `status`, `questions`, `deadline_at`, `submitted_at`
+  cho `final_test_attempt`, `placement_test_attempt`, `level_up_attempt`. Use case start phải: tính lượt ngay khi
+  start; nếu còn bài `in_progress` chưa quá `deadline_at` thì trả lại đúng bài đó (cùng `questions`, kèm đáp án đã lưu
+  trong `answer_log` với `context_id = attempt_id`) thay vì tạo mới — cần sửa OpenAPI (endpoint hoặc trường trả về bài
+  đang làm). Quá hạn: `expired`, chấm phần đã trả lời, câu trống tính sai; Placement vẫn xếp cấp theo bảng tỉ lệ BR-19.
+  Placement/Final Test không có giờ làm bài: `deadline_at = attempted_at + assessment.abandon_timeout_minutes` chỉ để
+  đóng bài bỏ dở, không hiển thị. Level-Up dùng `level_up.duration_minutes`, có hiển thị.
+- **Chấm lại từ đáp án thô (BR-23):** bản ghi `answer_log` mới phải có `question_type`, `question_payload`,
+  `user_answer`; `is_correct` do server tính từ `user_answer` + vocabulary / `questions` của attempt, kiểm tra vocab
+  thuộc Lesson/Topic và phương án đúng có trong các phương án đã phát.
+- **Giới hạn 20–300 từ (Writing) và tối đa 3 huy hiệu hiển thị (BR-22):** giữ CHECK/trigger trong DB, không có
+  setting; use case kiểm tra trước để trả 422 rõ ràng thay vì lỗi ràng buộc DB.
+
 ## Identity / Account
 
 - **Account.Delete (UC-04) và Admin.Accounts.Delete (UC-16):** khi tạo yêu cầu xoá phải gọi logout scope global (BR-33).
@@ -17,6 +35,16 @@ Việc đã biết phải làm nhưng chưa tới lượt. Khi bắt đầu mộ
   - bộ đếm sao mở khoá Final Test (BR-20);
   - thông báo `writing_graded`.
   Kèm job tạo bù cho các bài `graded` trước khi có adapter (đọc `writing_submission` có `graded_at`, `stars_earned`).
+
+## Listening
+
+- **Gamification nhận sự kiện hoàn thành phiên nghe:** cài adapter thật cho `ListeningCompletedEventPort` (hiện là
+  `NoOpListeningCompletedEventAdapter`): `star_event` source `listening` với `starsAdded` (chỉ khi > 0, BR-36; cột
+  `stars` của star_event phải 1–6), streak (BR-11), bộ đếm mở khoá Final Test theo phần tăng (BR-20, BR-36). Job tạo
+  bù tính lại `starsAdded` từ `listening_session` theo thứ tự `completed_at`.
+- **Dọn WAV tạm trong Storage:** xoá WAV tạm trong `imports/jobs/*` và `imports/clips/*` sau khi lưu. Hai bucket riêng
+  tư `imports` và `listening-audio` đã được tạo trên Supabase (17/11/2026; Flyway không quản lý schema storage).
+- **Đổi model TTS (ADR 0005):** job sinh lại audio cho clip có `tts_model` cũ.
 
 ## RAG
 
@@ -39,3 +67,17 @@ Việc đã biết phải làm nhưng chưa tới lượt. Khi bắt đầu mộ
   migration), sửa `GenerateWritingPromptService` đọc ngưỡng theo level của learner, rồi **đo lại với bộ truy vấn thứ hai**
   (không dùng lại bộ đã dùng để chọn ngưỡng) và chọn ngưỡng có biên an toàn để không chặn nhầm yêu cầu bình thường. Chỉ làm
   sau khi xong các UC chính.
+- **Ảnh chụp offline của Home/Roadmap (mobile):** 16 Home và 17 Roadmap lưu ảnh chụp dữ liệu vào `database.localStorage`
+  của WatermelonDB theo userId (`createWatermelonSnapshotStore`, khoá `home.snapshot`, `roadmap.snapshot`). Khi làm đồng
+  bộ (UC-14, API-17): thay bằng bảng WatermelonDB (`topic`, `lesson`, tiến độ) để Lesson offline đọc chung một nguồn.
+- **Worker đồng bộ chung (UC-14, API-17):** Lesson hiện tự gửi lại bài chờ trong `outbox` (`entity_table = lesson_session`)
+  khi mở app và khi có mạng trở lại (`useLessonOutboxSync`). Khi làm sync: gom vào worker chung cho mọi loại bản ghi, có
+  backoff, giới hạn `retry_count`, và dọn dòng `synced`. Nội dung bài và phiên dở đang ở `database.localStorage`
+  (`lesson.content.*`, `lesson.progress.*`, `lesson.result.*`); chuyển sang bảng WatermelonDB cùng lúc.
+
+## Admin web
+
+- **Select dùng chung (U8):** thay `<select>` mặc định của trình duyệt (bộ lọc trạng thái ở `DataTableToolbar`, cỡ trang ở
+  `Pagination`) bằng một `Select` dùng chung trong `core/ui`, cùng hình thức với `Input` (viền 2, bo 16, màu focus, trạng thái
+  lỗi) và dùng bàn phím/đọc màn hình nhất quán. Làm cùng đợt dựng danh sách Tài khoản người học, nơi bộ lọc trạng thái xuất
+  hiện đầu tiên.

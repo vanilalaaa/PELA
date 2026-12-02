@@ -1,0 +1,5 @@
+{
+  "lastNames": ["Trần", "Nguyễn", "Lê", "Phạm", "Đặng", "Võ", "Hoàng"],
+  "firstNames": ["Hà", "Linh", "Minh", "Đức", "Thảo", "Quân", "Ngọc", "Phúc", "Vy", "Khôi"],
+  "noteTemplate": "Ghi chú mẫu dài cho dòng số {n}, dùng để thử cắt chữ bằng dấu ba chấm khi bảng thiếu chỗ"
+}

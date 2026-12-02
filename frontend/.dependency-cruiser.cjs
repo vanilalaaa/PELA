@@ -9,6 +9,7 @@
  */
 const DOMAIN = '^(packages/domain/src|apps/[^/]+/src/domain)/';
 const INFRASTRUCTURE = '^apps/[^/]+/src/(core/infrastructure|features/[^/]+/infrastructure)/';
+const ADMIN = '^apps/admin-web/src/';
 
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
@@ -41,8 +42,37 @@ module.exports = {
       from: { path: '^apps/[^/]+/src/features/[^/]+/presentation/' },
       to: { path: INFRASTRUCTURE },
     },
+    {
+      name: 'admin-core-no-features-or-app',
+      comment: 'admin-web: core (ui, hooks, infrastructure) là tầng dùng chung, không import features hay app.',
+      severity: 'error',
+      from: { path: ADMIN + 'core/' },
+      to: { path: [ADMIN + 'features/', ADMIN + 'app/'] },
+    },
+    {
+      name: 'admin-ui-no-infrastructure',
+      comment: 'admin-web: core/ui chỉ là giao diện thuần, không import hạ tầng (API, i18n khởi tạo, router).',
+      severity: 'error',
+      from: { path: ADMIN + 'core/ui/' },
+      to: { path: ADMIN + 'core/infrastructure/' },
+    },
+    {
+      name: 'admin-features-no-cross-feature',
+      comment: 'admin-web: một feature không import feature khác; phần dùng chung đặt ở core hoặc nối qua app.',
+      severity: 'error',
+      from: { path: ADMIN + 'features/([^/]+)/' },
+      to: { path: ADMIN + 'features/([^/]+)/', pathNot: ADMIN + 'features/$1/' },
+    },
+    {
+      name: 'admin-infrastructure-wired-in-app-only',
+      comment: 'admin-web: chỉ app/ (composition root) được import features/*/infrastructure.',
+      severity: 'error',
+      from: { path: ADMIN, pathNot: [ADMIN + 'app/', ADMIN + 'main\\.tsx$', ADMIN + 'features/([^/]+)/infrastructure/'] },
+      to: { path: ADMIN + 'features/[^/]+/infrastructure/' },
+    },
   ],
   options: {
+    tsConfig: { fileName: 'tsconfig.depcruise.json' },
     doNotFollow: { path: 'node_modules' },
     exclude: { path: '(^|/)(dist|coverage|\\.expo)/' },
     tsPreCompilationDeps: true,

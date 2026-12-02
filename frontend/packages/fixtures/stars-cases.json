@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "rule": "BR-16, BR-17, BR-36 (AS-4, AS-6)",
+  "notes": "Độ chính xác = số câu đúng ngay lần đầu ÷ tổng số câu hỏi (Lesson không tính flashcard), không làm tròn. Số sao = số ngưỡng trong bands mà độ chính xác ≥. Weekly đúng 100% thêm 1 sao (tối đa 6). Award (BR-36) = max(current − best, 0), best null = 0.",
+  "bands": [20, 40, 60, 80, 100],
+  "cases": [
+    { "id": "zero", "kind": "lesson", "correct": 0, "total": 10, "expected": 0 },
+    { "id": "19pct", "kind": "lesson", "correct": 19, "total": 100, "expected": 0 },
+    { "id": "20pct", "kind": "lesson", "correct": 2, "total": 10, "expected": 1 },
+    { "id": "59pct", "kind": "lesson", "correct": 59, "total": 100, "expected": 2 },
+    { "id": "60pct", "kind": "daily_challenge", "correct": 6, "total": 10, "expected": 3 },
+    { "id": "79.9pct-no-round", "kind": "lesson", "correct": 799, "total": 1000, "expected": 3 },
+    { "id": "80pct", "kind": "listening", "correct": 8, "total": 10, "expected": 4 },
+    { "id": "100pct", "kind": "lesson", "correct": 10, "total": 10, "expected": 5 },
+    { "id": "weekly-99pct", "kind": "weekly_challenge", "correct": 19, "total": 20, "expected": 4 },
+    { "id": "weekly-100pct-bonus", "kind": "weekly_challenge", "correct": 20, "total": 20, "expected": 6 },
+    { "id": "empty-session", "kind": "lesson", "correct": 0, "total": 0, "expected": 0 }
+  ],
+  "awardCases": [
+    { "id": "first-play", "best": null, "current": 3, "expected": 3 },
+    { "id": "improve", "best": 3, "current": 5, "expected": 2 },
+    { "id": "not-better", "best": 4, "current": 2, "expected": 0 },
+    { "id": "equal", "best": 4, "current": 4, "expected": 0 }
+  ]
+}

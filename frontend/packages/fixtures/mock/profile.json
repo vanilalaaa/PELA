@@ -1,0 +1,19 @@
+{
+  "userId": "6f1c2a3b-0000-4000-8000-000000000001",
+  "fullName": "Nguyễn Minh Anh",
+  "username": "minhanh",
+  "avatarUrl": null,
+  "cefrLevel": "B1",
+  "starTotal": 1250,
+  "currentStreak": 12,
+  "wordsLearned": 640,
+  "friendCount": 8,
+  "pendingRequestCount": 2,
+  "displayedBadges": [],
+  "fullNameNextChangeAt": null,
+  "usernameNextChangeAt": null,
+  "fullNameCooldownDays": 10,
+  "usernameCooldownDays": 30,
+  "usernameMaxLength": 30,
+  "hasPassword": true
+}

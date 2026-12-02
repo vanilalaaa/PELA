@@ -1,0 +1,69 @@
+import type { FinalTestRepository } from './FinalTestRepository';
+import type { FinalTestProgressStore } from './FinalTestProgressStore';
+import { mergeWithServer, parseFinalTestProgress, toSubmitAnswers, type FinalTestProgress } from './finalTestProgress';
+import { FINAL_TEST_CONFLICT, type FinalTestResult, type FinalTestStatus } from './types';
+
+/** Số lượt còn lại (hiển thị); quyết định khoá/mở vẫn do server (BR-20). */
+export function attemptsLeft(status: FinalTestStatus): number {
+  return status.locked ? 0 : Math.max(0, status.attemptsAllowed - status.attemptsUsed);
+}
+
+export type FinalTestOutcome = 'passed' | 'retry' | 'locked';
+
+/** Màn kết quả: đạt (26) · trượt còn lượt (26b) · trượt hết lượt, khoá (26c). */
+export function outcome(result: Pick<FinalTestResult, 'passed' | 'status'>): FinalTestOutcome {
+  if (result.passed) return 'passed';
+  return result.status.locked || attemptsLeft(result.status) === 0 ? 'locked' : 'retry';
+}
+
+/** Số câu còn thiếu để đạt ngưỡng (ngưỡng từ server). */
+export function missingToPass(correct: number, total: number, passPercent: number): number {
+  const need = Math.ceil((passPercent / 100) * total - 1e-9);
+  return Math.max(need - correct, 0);
+}
+
+export const isConflict = (e: unknown) =>
+  typeof e === 'object' && e !== null && ((e as { status?: number }).status === 409 || (e as { code?: string }).code === FINAL_TEST_CONFLICT);
+
+export interface FinalTestUseCases {
+  getStatus(topicId: string): Promise<FinalTestStatus>;
+  resume(userId: string, topicId: string): Promise<FinalTestProgress | null>;
+  /** Cần mạng. Server trả lượt dở nếu có; gộp với đáp án đã lưu trên máy. */
+  start(userId: string, topicId: string): Promise<FinalTestProgress>;
+  saveProgress(userId: string, progress: FinalTestProgress): Promise<void>;
+  /** Thành công hoặc 409 thì xoá tiến độ trên máy; lỗi khác giữ để thử lại. */
+  submit(userId: string, progress: FinalTestProgress): Promise<FinalTestResult>;
+  attemptsLeft: typeof attemptsLeft;
+}
+
+export function createFinalTestUseCases(repo: FinalTestRepository, store: FinalTestProgressStore): FinalTestUseCases {
+  const resume = async (userId: string, topicId: string) => {
+    try {
+      return parseFinalTestProgress(await store.load(userId, topicId), topicId);
+    } catch {
+      return null;
+    }
+  };
+  return {
+    getStatus: (id) => repo.getStatus(id),
+    resume,
+    async start(userId, topicId) {
+      const paper = await repo.start(topicId);
+      const progress = mergeWithServer(await resume(userId, topicId), paper);
+      await store.save(userId, topicId, progress).catch(() => undefined);
+      return progress;
+    },
+    saveProgress: (userId, p) => store.save(userId, p.paper.topicId, p).catch(() => undefined),
+    async submit(userId, p) {
+      try {
+        const result = await repo.submit({ attemptId: p.paper.attemptId, topicId: p.paper.topicId, answers: toSubmitAnswers(p) });
+        await store.clear(userId, p.paper.topicId).catch(() => undefined);
+        return result;
+      } catch (e) {
+        if (isConflict(e)) await store.clear(userId, p.paper.topicId).catch(() => undefined);
+        throw e;
+      }
+    },
+    attemptsLeft,
+  };
+}

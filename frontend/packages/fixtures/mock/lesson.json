@@ -1,0 +1,241 @@
+{
+  "lesson": {
+    "lessonId": "e1000000-0000-4000-8000-000000000023",
+    "topicId": "d1000000-0000-4000-8000-000000000002",
+    "topicName": "Family",
+    "topicOrder": 2,
+    "title": "Relatives",
+    "lessonOrder": 3,
+    "lessonCount": 5,
+    "items": [
+      {
+        "kind": "card",
+        "itemId": "f3000000-0000-4000-8000-000000000001",
+        "vocab": {
+          "vocabId": "f1000000-0000-4000-8000-000000000001",
+          "word": "aunt",
+          "meaning": "cô, dì",
+          "partOfSpeech": "noun",
+          "ipa": "/ɑːnt/",
+          "exampleSentence": "My aunt lives in Hue.",
+          "exampleMeaning": "Dì tôi sống ở Huế.",
+          "audioUrl": null,
+          "imageUrl": null,
+          "cefrLevel": "B1"
+        }
+      },
+      {
+        "kind": "card",
+        "itemId": "f3000000-0000-4000-8000-000000000002",
+        "vocab": {
+          "vocabId": "f1000000-0000-4000-8000-000000000002",
+          "word": "uncle",
+          "meaning": "chú, bác",
+          "partOfSpeech": "noun",
+          "ipa": "/ˈʌŋkl/",
+          "exampleSentence": "My uncle is a doctor.",
+          "exampleMeaning": "Chú tôi là bác sĩ.",
+          "audioUrl": "mock://audio/uncle",
+          "imageUrl": null,
+          "cefrLevel": "B1"
+        }
+      },
+      {
+        "kind": "question",
+        "itemId": "f2000000-0000-4000-8000-000000000001",
+        "vocabId": "f1000000-0000-4000-8000-000000000001",
+        "type": "mcq",
+        "prompt": "aunt",
+        "options": [
+          "cô, dì",
+          "chú, bác",
+          "anh chị em họ",
+          "cháu gái"
+        ],
+        "correctAnswer": "cô, dì",
+        "explanation": "aunt là chị/em gái của bố hoặc mẹ.",
+        "audioUrl": null,
+        "hint": null
+      },
+      {
+        "kind": "question",
+        "itemId": "f2000000-0000-4000-8000-000000000002",
+        "vocabId": "f1000000-0000-4000-8000-000000000002",
+        "type": "listen_choose",
+        "prompt": "Nghe và chọn từ đúng",
+        "options": [
+          "aunt",
+          "uncle",
+          "cousin",
+          "niece"
+        ],
+        "correctAnswer": "uncle",
+        "explanation": null,
+        "audioUrl": "mock://audio/uncle",
+        "hint": null
+      },
+      {
+        "kind": "card",
+        "itemId": "f3000000-0000-4000-8000-000000000003",
+        "vocab": {
+          "vocabId": "f1000000-0000-4000-8000-000000000003",
+          "word": "cousin",
+          "meaning": "anh chị em họ",
+          "partOfSpeech": "noun",
+          "ipa": "/ˈkʌzn/",
+          "exampleSentence": "My cousin is ten years old.",
+          "exampleMeaning": "Em họ tôi mười tuổi.",
+          "audioUrl": null,
+          "imageUrl": null,
+          "cefrLevel": "B1"
+        }
+      },
+      {
+        "kind": "card",
+        "itemId": "f3000000-0000-4000-8000-000000000004",
+        "vocab": {
+          "vocabId": "f1000000-0000-4000-8000-000000000004",
+          "word": "niece",
+          "meaning": "cháu gái",
+          "partOfSpeech": "noun",
+          "ipa": "/niːs/",
+          "exampleSentence": "Her niece likes drawing.",
+          "exampleMeaning": "Cháu gái cô ấy thích vẽ.",
+          "audioUrl": null,
+          "imageUrl": null,
+          "cefrLevel": "B1"
+        }
+      },
+      {
+        "kind": "question",
+        "itemId": "f2000000-0000-4000-8000-000000000003",
+        "vocabId": "f1000000-0000-4000-8000-000000000003",
+        "type": "spelling",
+        "prompt": "anh chị em họ",
+        "options": [
+          "S",
+          "N",
+          "A",
+          "O",
+          "C",
+          "E",
+          "U",
+          "I"
+        ],
+        "correctAnswer": "cousin",
+        "explanation": null,
+        "audioUrl": null,
+        "hint": null
+      },
+      {
+        "kind": "question",
+        "itemId": "f2000000-0000-4000-8000-000000000004",
+        "vocabId": "f1000000-0000-4000-8000-000000000004",
+        "type": "fill_blank",
+        "prompt": "My sister's daughter is my ___.",
+        "options": [
+          "aunt",
+          "uncle",
+          "cousin",
+          "niece"
+        ],
+        "correctAnswer": "niece",
+        "explanation": "niece là con gái của anh/chị/em mình.",
+        "audioUrl": null,
+        "hint": "con gái của anh chị em mình"
+      },
+      {
+        "kind": "question",
+        "itemId": "f2000000-0000-4000-8000-000000000005",
+        "vocabId": "f1000000-0000-4000-8000-000000000003",
+        "type": "mcq",
+        "prompt": "cousin",
+        "options": [
+          "cháu gái",
+          "anh chị em họ",
+          "cô, dì",
+          "chú, bác"
+        ],
+        "correctAnswer": "anh chị em họ",
+        "explanation": null,
+        "audioUrl": null,
+        "hint": null
+      },
+      {
+        "kind": "question",
+        "itemId": "f2000000-0000-4000-8000-000000000006",
+        "vocabId": "f1000000-0000-4000-8000-000000000002",
+        "type": "fill_blank",
+        "prompt": "My father's brother is my ___.",
+        "options": [
+          "aunt",
+          "uncle",
+          "cousin",
+          "niece"
+        ],
+        "correctAnswer": "uncle",
+        "explanation": null,
+        "audioUrl": null,
+        "hint": "anh hoặc em trai của bố"
+      }
+    ],
+    "vocabulary": [
+      {
+        "vocabId": "f1000000-0000-4000-8000-000000000001",
+        "word": "aunt",
+        "meaning": "cô, dì",
+        "partOfSpeech": "noun",
+        "ipa": "/ɑːnt/",
+        "exampleSentence": "My aunt lives in Hue.",
+        "exampleMeaning": "Dì tôi sống ở Huế.",
+        "audioUrl": null,
+        "imageUrl": null,
+        "cefrLevel": "B1"
+      },
+      {
+        "vocabId": "f1000000-0000-4000-8000-000000000002",
+        "word": "uncle",
+        "meaning": "chú, bác",
+        "partOfSpeech": "noun",
+        "ipa": "/ˈʌŋkl/",
+        "exampleSentence": "My uncle is a doctor.",
+        "exampleMeaning": "Chú tôi là bác sĩ.",
+        "audioUrl": "mock://audio/uncle",
+        "imageUrl": null,
+        "cefrLevel": "B1"
+      },
+      {
+        "vocabId": "f1000000-0000-4000-8000-000000000003",
+        "word": "cousin",
+        "meaning": "anh chị em họ",
+        "partOfSpeech": "noun",
+        "ipa": "/ˈkʌzn/",
+        "exampleSentence": "My cousin is ten years old.",
+        "exampleMeaning": "Em họ tôi mười tuổi.",
+        "audioUrl": null,
+        "imageUrl": null,
+        "cefrLevel": "B1"
+      },
+      {
+        "vocabId": "f1000000-0000-4000-8000-000000000004",
+        "word": "niece",
+        "meaning": "cháu gái",
+        "partOfSpeech": "noun",
+        "ipa": "/niːs/",
+        "exampleSentence": "Her niece likes drawing.",
+        "exampleMeaning": "Cháu gái cô ấy thích vẽ.",
+        "audioUrl": null,
+        "imageUrl": null,
+        "cefrLevel": "B1"
+      }
+    ],
+    "starBands": [
+      20,
+      40,
+      60,
+      80,
+      100
+    ],
+    "bestStars": null
+  }
+}
