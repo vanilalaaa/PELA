@@ -17,5 +17,5 @@ const tokens = {
 
 /** Vùng hiện Toast. Đặt một lần ở Providers. */
 export function Toaster(props: ToasterProps) {
-  return <Sonner position="top-center" richColors style={tokens} toastOptions={{ classNames: { toast: 'font-bold shadow-lg' } }} {...props} />
+  return <Sonner position="bottom-right" offset={24} expand visibleToasts={6} richColors style={tokens} toastOptions={{ classNames: { toast: 'font-bold shadow-lg' } }} {...props} />
 }

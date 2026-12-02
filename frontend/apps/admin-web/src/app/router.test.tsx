@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it } from 'vitest'
+import { useSession } from '@/app/session/sessionStore'
 import { vi as t } from '@/test/viText'
 import { appRoutes } from './router'
 
@@ -43,14 +44,20 @@ describe('router', () => {
     expect(screen.getByRole('navigation', { name: t('nav.label') })).toBeInTheDocument()
   })
 
-  it('/403 hiện trang không có quyền kèm nút về Trang chủ', () => {
+  it('/403 đứng ngoài layout, xóa phiên, nút chính đưa về /login', () => {
+    useSession.setState({ me: { adminId: '1', fullName: 'A', email: 'a@b.c', avatarUrl: null } })
     renderAt('/403')
-    expect(screen.getByRole('heading', { name: t('errors.forbidden.title') })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: t('common.backHome') })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('heading', { level: 1, name: t('errors.forbidden.title') })).toBeInTheDocument()
+    expect(screen.getByText(t('errors.forbidden.description'))).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: t('errors.forbidden.action') })).toHaveAttribute('href', '/login')
+    expect(screen.queryByRole('link', { name: t('common.backHome') })).not.toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: t('nav.label') })).not.toBeInTheDocument()
+    expect(useSession.getState().me).toBeNull()
   })
 
-  it('đường dẫn lạ hiện 404', () => {
+  it('đường dẫn lạ hiện 404 trong layout, có nút về Trang chủ', () => {
     renderAt('/khong-co-trang-nay')
     expect(screen.getByRole('heading', { name: t('errors.notFound.title') })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: t('common.backHome') })).toHaveAttribute('href', '/')
   })
 })

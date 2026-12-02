@@ -13,7 +13,10 @@ const buttonVariants = cva(
         secondary: 'border-2 border-blue-200 bg-white text-blue-700 hover:bg-blue-50',
         soft: 'bg-blue-50 text-blue-700 hover:bg-blue-100',
         ghost: 'bg-transparent text-blue-700 hover:bg-blue-50',
-        destructive: 'bg-coral-100 text-coral-700 hover:bg-coral-500 hover:text-white',
+        /** Nút chính của hộp phá hủy (xóa, đình chỉ…): nền đỏ đậm, chữ trắng. */
+        destructive: 'bg-coral-700 text-white hover:opacity-90',
+        /** Nút phụ phá hủy trong bảng: nền coral nhạt. */
+        'destructive-soft': 'bg-coral-100 text-coral-700 hover:bg-coral-500 hover:text-white',
       },
       size: {
         sm: 'h-9 px-4 text-body',

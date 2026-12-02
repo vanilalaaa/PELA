@@ -46,7 +46,7 @@ export function AdminLayout() {
       </a>
       <Sidebar active={handle?.nav} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar section={handle?.nav} title={title} />
+        <Topbar section={handle?.nav} title={title} child={handle?.child} />
         <OfflineBanner />
         <main id="main-content" tabIndex={-1} aria-label={t('app.mainRegion')} className="min-h-0 flex-1 overflow-y-auto outline-none">
           <Outlet />

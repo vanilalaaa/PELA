@@ -14,7 +14,6 @@
     "toastSuccess": "Toast thành công",
     "toastError": "Toast lỗi",
     "button": "Button",
-    "buttonDefault": "Mặc định",
     "buttonLoading": "Đang xử lý",
     "buttonDisabled": "Vô hiệu",
     "buttonDestructive": "Xóa",
@@ -22,10 +21,19 @@
     "confirmBody": "Thay đổi sẽ có hiệu lực ngay.",
     "destructiveTitle": "Xóa vĩnh viễn?",
     "destructiveBody": "Không thể hoàn tác thao tác này.",
-    "pendingTitle": "Đang xóa",
-    "pendingBody": "Vui lòng chờ trong giây lát.",
+    "pendingTitle": "Xóa vĩnh viễn?",
+    "pendingBody": "Không thể hoàn tác thao tác này.",
     "toastSuccessText": "Đã lưu thay đổi.",
     "toastErrorText": "Không thể lưu thay đổi. Vui lòng thử lại.",
-    "page": "Thư viện component"
+    "page": "Thư viện component",
+    "buttonPrimary": "Chính",
+    "buttonSecondary": "Phụ",
+    "buttonDestructiveSoft": "Xóa (nhạt)",
+    "pendingLabel": "Đang xóa",
+    "emptyVariantEmpty": "Chưa có dữ liệu (không nút)",
+    "emptyVariantAction": "Chưa có dữ liệu (có hành động)",
+    "emptyVariantNoResults": "Không có kết quả",
+    "addItem": "Thêm mới",
+    "clearedFilters": "Đã xóa bộ lọc."
   }
 }

@@ -13,7 +13,7 @@ export function DialogContent({ className, children, ...props }: ComponentProps<
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-scrim backdrop-blur-[4px]" />
       <DialogPrimitive.Content
         className={cn(
-          'fixed top-1/2 left-1/2 z-50 flex w-105 -translate-x-1/2 -translate-y-1/2 flex-col gap-3.5 rounded-dialog border border-gray-300 bg-white p-7 shadow-lg',
+          'fixed top-1/2 left-1/2 z-50 flex w-105 outline-none -translate-x-1/2 -translate-y-1/2 flex-col gap-3.5 rounded-dialog border border-gray-300 bg-white p-7 shadow-lg',
           className,
         )}
         {...props}

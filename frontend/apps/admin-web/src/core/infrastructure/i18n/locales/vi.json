@@ -71,12 +71,18 @@
     },
     "table": {
       "loading": "Đang tải bảng dữ liệu"
+    },
+    "noResults": {
+      "title": "Không có kết quả phù hợp",
+      "description": "Thử đổi từ khóa hoặc bộ lọc.",
+      "clear": "Xóa bộ lọc"
     }
   },
   "errors": {
     "forbidden": {
       "title": "Không có quyền truy cập",
-      "description": "Tài khoản này không có quyền mở trang này. Vui lòng đăng nhập bằng tài khoản Admin."
+      "description": "Tài khoản này không có quyền truy cập trang quản trị.",
+      "action": "Đăng nhập bằng tài khoản khác"
     },
     "notFound": {
       "title": "Không tìm thấy trang",

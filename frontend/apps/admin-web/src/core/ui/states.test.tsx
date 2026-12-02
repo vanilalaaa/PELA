@@ -9,11 +9,28 @@ import { OfflineBanner } from './offline-banner'
 import { TableSkeleton } from './table-skeleton'
 
 describe('EmptyState', () => {
-  it('hiện tiêu đề, mô tả và hành động', () => {
-    render(<EmptyState title={t('state.empty.title')} description={t('state.empty.description')} action={<button>go</button>} />)
+  it('empty: tiêu đề, mô tả mặc định và không có nút', () => {
+    render(<EmptyState />)
     expect(screen.getByRole('heading', { name: t('state.empty.title') })).toBeInTheDocument()
     expect(screen.getByText(t('state.empty.description'))).toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+  it('empty: hành động tùy trang', () => {
+    render(<EmptyState title="x" description="y" action={<button>go</button>} />)
     expect(screen.getByRole('button', { name: 'go' })).toBeInTheDocument()
+  })
+  it('noResults: chữ cố định, nút "Xóa bộ lọc" gọi onClearFilters, không có "Thử lại"', async () => {
+    const onClear = vi.fn()
+    render(<EmptyState variant="noResults" onClearFilters={onClear} />)
+    expect(screen.getByRole('heading', { name: t('state.noResults.title') })).toBeInTheDocument()
+    expect(screen.getByText(t('state.noResults.description'))).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: t('common.retry') })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: t('state.noResults.clear') }))
+    expect(onClear).toHaveBeenCalledOnce()
+  })
+  it('headingAs đổi cấp tiêu đề', () => {
+    render(<EmptyState headingAs="h1" />)
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
   })
 })
 
@@ -38,15 +55,22 @@ describe('ErrorState', () => {
 })
 
 describe('LoadingButton', () => {
-  it('đang xử lý: khóa, aria-busy, không gọi onClick', async () => {
+  it('đang xử lý: aria-disabled và aria-busy, giữ màu biến thể, không gọi onClick', async () => {
     const onClick = vi.fn()
-    render(<LoadingButton loading onClick={onClick}>save</LoadingButton>)
+    render(<LoadingButton loading variant="destructive" onClick={onClick}>save</LoadingButton>)
     const btn = screen.getByRole('button')
-    expect(btn).toBeDisabled()
+    expect(btn).toHaveAttribute('aria-disabled', 'true')
     expect(btn).toHaveAttribute('aria-busy', 'true')
+    expect(btn).not.toBeDisabled()
+    expect(btn.className).toContain('bg-coral-700')
+    expect(btn.className).not.toMatch(/(^|\s)bg-gray-200/)
     expect(btn).toHaveTextContent(t('common.processing'))
     await userEvent.click(btn)
     expect(onClick).not.toHaveBeenCalled()
+  })
+  it('có loadingLabel thì thay nhãn khi đang xử lý', () => {
+    render(<LoadingButton loading loadingLabel="busy">save</LoadingButton>)
+    expect(screen.getByRole('button', { name: 'busy' })).toBeInTheDocument()
   })
   it('bình thường: bấm được', async () => {
     const onClick = vi.fn()

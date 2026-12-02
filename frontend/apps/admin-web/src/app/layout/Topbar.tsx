@@ -7,7 +7,7 @@ import { avatarInitial } from '@/core/ui/lib/initials'
 import type { NavKey } from './routeHandle'
 
 /** Topbar 64 (Figma Admin/Topbar 976:57416): breadcrumb bên trái; avatar + tên mở menu "Hồ sơ của tôi" / "Đăng xuất". */
-export function Topbar({ section, title }: { section: NavKey | undefined; title: string }) {
+export function Topbar({ section, title, child = false }: { section: NavKey | undefined; title: string; child?: boolean }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const me = useSession((s) => s.me)
@@ -17,21 +17,20 @@ export function Topbar({ section, title }: { section: NavKey | undefined; title:
 
   return (
     <header className="flex h-topbar shrink-0 items-center gap-4 border-b border-gray-200 bg-white px-7">
-      <nav aria-label={t('topbar.breadcrumb')}>
-        <ol className="flex items-center gap-2 text-[0.8125rem] leading-[1.125rem] font-bold">
-          {sectionLabel && sectionLabel !== title ? (
-            <>
-              <li className="text-gray-500">{sectionLabel}</li>
-              <li aria-hidden="true">
-                <CaretRight size={12} weight="bold" className="text-gray-400" />
-              </li>
-            </>
-          ) : null}
-          <li aria-current="page" className="text-gray-900">
-            {title}
-          </li>
-        </ol>
-      </nav>
+      {/* Trang cấp một không hiện đường dẫn (tránh lặp tiêu đề); trang con hiện "Mục cha › Trang con". */}
+      {child && sectionLabel ? (
+        <nav aria-label={t('topbar.breadcrumb')}>
+          <ol className="flex items-center gap-2 text-[0.8125rem] leading-[1.125rem] font-bold">
+            <li className="text-gray-500">{sectionLabel}</li>
+            <li aria-hidden="true">
+              <CaretRight size={12} weight="bold" className="text-gray-400" />
+            </li>
+            <li aria-current="page" className="text-gray-900">
+              {title}
+            </li>
+          </ol>
+        </nav>
+      ) : null}
       <div className="flex-1" />
       <DropdownMenu>
         <DropdownMenuTrigger
@@ -40,7 +39,7 @@ export function Topbar({ section, title }: { section: NavKey | undefined; title:
         >
           <span
             aria-hidden="true"
-            className="flex size-9 items-center justify-center rounded-full bg-blue-100 font-display text-[0.8125rem] font-extrabold text-blue-700"
+            className="flex size-9 items-center justify-center rounded-full bg-blue-100 font-display text-body font-extrabold text-blue-700"
           >
             {avatarInitial(me?.fullName)}
           </span>

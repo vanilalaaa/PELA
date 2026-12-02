@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, Link, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -21,7 +21,7 @@ function renderAt(path: string) {
       element: <AdminLayout />,
       children: [
         { path: '/', element: page('dashboard')(), handle: { titleKey: 'pages.dashboard', nav: 'home' } satisfies RouteHandle },
-        { path: '/ratings', element: page('ratings')(), handle: { titleKey: 'pages.ratings', nav: 'home' } satisfies RouteHandle },
+        { path: '/ratings', element: page('ratings')(), handle: { titleKey: 'pages.ratings', nav: 'home', child: true } satisfies RouteHandle },
         { path: '/learners', element: page('learners')(), handle: { titleKey: 'pages.learners', nav: 'learners' } satisfies RouteHandle },
         { path: '/profile', element: page('profile')(), handle: { titleKey: 'pages.profile' } satisfies RouteHandle },
         { path: '/login', element: <p>login</p> },
@@ -92,9 +92,34 @@ describe('AdminLayout: tiêu đề, focus, bỏ qua', () => {
 })
 
 describe('AdminLayout: Topbar', () => {
-  it('hiện breadcrumb nhóm › trang và avatar; menu có Hồ sơ của tôi và Đăng xuất', async () => {
+  it('trang cấp một không hiện đường dẫn', () => {
     renderAt('/learners')
-    expect(screen.getByRole('navigation', { name: t('topbar.breadcrumb') })).toHaveTextContent(t('pages.learners'))
+    expect(screen.queryByRole('navigation', { name: t('topbar.breadcrumb') })).not.toBeInTheDocument()
+  })
+
+  it('trang con hiện "Mục cha › Trang con"', () => {
+    renderAt('/ratings')
+    const crumbs = screen.getByRole('navigation', { name: t('topbar.breadcrumb') })
+    expect(crumbs).toHaveTextContent(`${t('nav.home')}${t('pages.ratings')}`)
+    expect(crumbs.querySelector('[aria-current="page"]')).toHaveTextContent(t('pages.ratings'))
+  })
+
+  it('OfflineBanner nằm trong layout, ngay dưới Topbar (hiện trên mọi trang)', () => {
+    renderAt('/learners')
+    act(() => {
+      Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false })
+      window.dispatchEvent(new Event('offline'))
+    })
+    const header = screen.getByRole('banner')
+    expect(header.nextElementSibling).toHaveTextContent(t('state.offline.message'))
+    act(() => {
+      Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: true })
+      window.dispatchEvent(new Event('online'))
+    })
+  })
+
+  it('avatar mở menu có Hồ sơ của tôi và Đăng xuất', async () => {
+    renderAt('/learners')
     await userEvent.click(screen.getByRole('button', { name: t('topbar.userMenu') }))
     expect(screen.getByRole('menuitem', { name: t('topbar.myProfile') })).toHaveAttribute('href', '/profile')
     expect(screen.getByRole('menuitem', { name: t('topbar.logout') })).toBeInTheDocument()

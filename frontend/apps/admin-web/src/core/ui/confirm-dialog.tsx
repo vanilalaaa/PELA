@@ -12,13 +12,15 @@ export interface ConfirmDialogProps {
   cancelLabel?: string
   /** Hành động phá hủy (xóa, đình chỉ…): nút xác nhận màu coral. */
   destructive?: boolean
-  /** Đang xử lý: khóa cả hai nút, chặn bấm ra ngoài và Esc. */
+  /** Đang xử lý: giữ tiêu đề và nội dung, "Hủy" vô hiệu, nút chính hiện vòng xoay và `pendingLabel`; chặn bấm ra ngoài và Esc. */
   pending?: boolean
+  /** Nhãn nút chính khi đang xử lý (ví dụ "Đang xóa"). */
+  pendingLabel?: string
   onConfirm: () => void
 }
 
 /** Hộp xác nhận dùng cho mọi thao tác phá hủy của Admin (ADMIN-FLOW-8, BR-33). */
-export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel, cancelLabel, destructive = false, pending = false, onConfirm }: ConfirmDialogProps) {
+export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel, cancelLabel, destructive = false, pending = false, pendingLabel, onConfirm }: ConfirmDialogProps) {
   const { t } = useTranslation()
   const block = (e: Event) => {
     if (pending) e.preventDefault()
@@ -32,7 +34,7 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
           <Button variant="ghost" disabled={pending} onClick={() => onOpenChange(false)}>
             {cancelLabel ?? t('common.cancel')}
           </Button>
-          <LoadingButton variant={destructive ? 'destructive' : 'primary'} loading={pending} onClick={onConfirm}>
+          <LoadingButton variant={destructive ? 'destructive' : 'primary'} loading={pending} loadingLabel={pendingLabel} onClick={onConfirm}>
             {confirmLabel}
           </LoadingButton>
         </div>

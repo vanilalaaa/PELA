@@ -8,6 +8,8 @@ export type NavKey = 'home' | 'learners' | 'admins' | 'roadmap' | 'questionBank'
 export interface RouteHandle {
   titleKey: string
   nav?: NavKey
+  /** Trang con của một mục (hiện "Mục cha › Trang con" ở Topbar); trang cấp một không hiện đường dẫn. */
+  child?: boolean
 }
 
 export const isRouteHandle = (h: unknown): h is RouteHandle => typeof h === 'object' && h !== null && 'titleKey' in h

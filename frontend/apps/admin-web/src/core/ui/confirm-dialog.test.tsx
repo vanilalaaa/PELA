@@ -23,16 +23,18 @@ describe('ConfirmDialog', () => {
 
   it('phá hủy: nút xác nhận dùng màu coral', () => {
     render(<ConfirmDialog {...base} destructive onConfirm={() => undefined} onOpenChange={() => undefined} />)
-    expect(screen.getByRole('button', { name: 'ok' }).className).toContain('bg-coral-100')
+    expect(screen.getByRole('button', { name: 'ok' }).className).toContain('bg-coral-700')
   })
 
-  it('đang xử lý: khóa cả hai nút, chặn Esc và bấm ra ngoài', async () => {
+  it('đang xử lý: giữ tiêu đề và nội dung, nút chính hiện nhãn đang xử lý giữ màu biến thể, "Hủy" vô hiệu', async () => {
     const onOpenChange = vi.fn()
     const onConfirm = vi.fn()
-    render(<ConfirmDialog {...base} pending onConfirm={onConfirm} onOpenChange={onOpenChange} />)
-    const confirm = screen.getByRole('button', { name: new RegExp(t('common.processing')) })
-    expect(confirm).toBeDisabled()
+    render(<ConfirmDialog {...base} destructive pending pendingLabel="busy" onConfirm={onConfirm} onOpenChange={onOpenChange} />)
+    expect(screen.getByRole('dialog', { name: base.title })).toHaveAccessibleDescription(base.description)
+    const confirm = screen.getByRole('button', { name: 'busy' })
+    expect(confirm).toHaveAttribute('aria-disabled', 'true')
     expect(confirm).toHaveAttribute('aria-busy', 'true')
+    expect(confirm.className).toContain('bg-coral-700')
     expect(screen.getByRole('button', { name: t('common.cancel') })).toBeDisabled()
     await userEvent.keyboard('{Escape}')
     const user = userEvent.setup({ pointerEventsCheck: 0 })
@@ -43,5 +45,10 @@ describe('ConfirmDialog', () => {
     expect(onOpenChange).not.toHaveBeenCalled()
     expect(onConfirm).not.toHaveBeenCalled()
     expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('khung hộp thoại không có viền focus', () => {
+    render(<ConfirmDialog {...base} onConfirm={() => undefined} onOpenChange={() => undefined} />)
+    expect(screen.getByRole('dialog').className).toContain('outline-none')
   })
 })
