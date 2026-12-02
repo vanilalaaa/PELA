@@ -45,6 +45,23 @@ class StreakPolicyTest {
     }
 
     @Test
+    void restoredDayOnlyBridgesStreakTenBecomesElevenNotTwelve() {
+        StreakState s = streakOf(10, D1);                         // học tới Thứ Hai D1, lỡ D1+1
+        LocalDate wed = D1.plusDays(2);
+        StreakState restored = StreakPolicy.restore(s, wed, 3);
+        assertThat(StreakPolicy.recordActivity(restored, wed).current()).isEqualTo(11);
+    }
+
+    @Test
+    void restoredButNoStudyThatDayStillBreaksNextDay() {
+        StreakState s = streakOf(10, D1);
+        StreakState restored = StreakPolicy.restore(s, D1.plusDays(2), 3);  // khôi phục D1+1 nhưng không học D1+2
+        StreakState next = StreakPolicy.recordActivity(restored, D1.plusDays(3));
+        assertThat(next.current()).isEqualTo(1);
+        assertThat(StreakPolicy.currentAt(restored, D1.plusDays(3))).isZero();
+    }
+
+    @Test
     void restoreAfterStudyingTodayRejoinsChain() {
         StreakState s = StreakPolicy.recordActivity(streakOf(5, D1), D1.plusDays(2));
         assertThat(s.current()).isEqualTo(1);

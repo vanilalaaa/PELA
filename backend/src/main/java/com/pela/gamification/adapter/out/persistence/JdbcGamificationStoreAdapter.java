@@ -52,12 +52,20 @@ public class JdbcGamificationStoreAdapter implements GamificationStorePort {
     }
 
     @Override
-    public boolean claimRecord(String source, UUID sourceId, UUID userId, int rating, int starsAdded,
+    public boolean claimRecord(String source, UUID sourceId, UUID itemId, UUID userId, int rating, int starsAdded,
             Instant completedAt) {
         return jdbc.update("""
-                INSERT INTO gamification_record (source, source_id, user_id, rating, stars_added, completed_at)
-                VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (source, source_id) DO NOTHING
-                """, source, sourceId, userId, rating, starsAdded, Timestamp.from(completedAt)) == 1;
+                INSERT INTO gamification_record (source, source_id, item_id, user_id, rating, stars_added, completed_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (source, source_id) DO NOTHING
+                """, source, sourceId, itemId, userId, rating, starsAdded, Timestamp.from(completedAt)) == 1;
+    }
+
+    @Override
+    public boolean completedBefore(UUID userId, String source, UUID itemId, UUID exceptSourceId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM gamification_record
+                               WHERE user_id = ? AND source = ? AND item_id = ? AND source_id <> ?)
+                """, Boolean.class, userId, source, itemId, exceptSourceId));
     }
 
     @Override

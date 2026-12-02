@@ -8,6 +8,7 @@ import com.pela.gamification.domain.SessionSource;
 import com.pela.gamification.domain.StreakPolicy;
 import com.pela.gamification.domain.StreakState;
 import com.pela.roadmap.application.port.in.AccumulateFinalTestUnlockStarsUseCase;
+import com.pela.roadmap.application.port.in.AccumulateFinalTestUnlockStarsUseCase.UnlockStarSource;
 import com.pela.shared.application.port.out.IdGeneratorPort;
 import com.pela.shared.application.port.out.SettingsPort;
 import com.pela.shared.application.port.out.TransactionPort;
@@ -56,7 +57,8 @@ public class RecordSessionCompletedService implements RecordSessionCompletedUseC
         LocalDate weekStart = LeaderboardWeek.containing(completedAt, clock.leaderboardZone()).start();
 
         return tx.inTransaction(() -> {
-            if (!store.claimRecord(source.code(), c.sourceId(), c.userId(), c.rating(), starsAdded, completedAt)) {
+            if (!store.claimRecord(source.code(), c.sourceId(), c.itemId(), c.userId(), c.rating(), starsAdded,
+                    completedAt)) {
                 StreakState s = store.findStreak(c.userId());
                 return new Result(true, 0, StreakPolicy.currentAt(s, clock.learnerToday(c.userId())), List.of(),
                         List.of());
@@ -65,18 +67,23 @@ public class RecordSessionCompletedService implements RecordSessionCompletedUseC
                 store.insertStarEvent(ids.newId(), c.userId(), source.code(), c.sourceId(), starsAdded, completedAt,
                         day, weekStart);
             }
-            store.incrementStats(c.userId(), counterOf(source), starsAdded);
-
+            // Khoá dòng streak trước: các phiên của cùng learner chạy tuần tự (đếm bài khác nhau không bị đua)
             StreakState before = store.lockStreak(c.userId());
+            // ADR 0007: Lesson / bài nghe chỉ tăng bộ đếm ở lần hoàn thành đầu tiên; nguồn khác mỗi phiên
+            boolean countSession = !source.replayable()
+                    || !store.completedBefore(c.userId(), source.code(), c.itemId(), c.sourceId());
+            store.incrementStats(c.userId(), countSession ? counterOf(source) : null, starsAdded);
+
             StreakState after = StreakPolicy.recordActivity(before, day);
             store.saveStreak(c.userId(), after);
             store.markStreakDay(c.userId(), day, "active");
             streakMilestone(c.userId(), before, after, now);
 
-            // BR-20: Listening theo phần tăng (BR-36); Lesson đủ rating nhưng chỉ khi Topic của Lesson đang khoá
+            // BR-20 (ADR 0007): Listening chỉ phần tăng (BR-36); Daily/Weekly/Writing/Lesson đủ rating. Roadmap quyết
+            // Topic nào được cộng (Lesson: chỉ Topic chứa Lesson khi Topic đó đang khoá)
             int unlockStars = source == SessionSource.LISTENING ? starsAdded : c.rating();
-            List<UUID> unlocked = unlock.accumulate(c.userId(), unlockStars,
-                    source == SessionSource.LESSON ? c.lessonId() : null);
+            List<UUID> unlocked = unlock.accumulate(c.userId(), UnlockStarSource.valueOf(source.name()), unlockStars,
+                    source == SessionSource.LESSON ? c.itemId() : null);
 
             int today = StreakPolicy.currentAt(after, clock.learnerToday(c.userId()));
             List<UUID> newBadges = badges.evaluate(c.userId(), today, now);
@@ -115,8 +122,8 @@ public class RecordSessionCompletedService implements RecordSessionCompletedUseC
         if (c.source().replayable() && (c.starsAdded() < 0 || c.starsAdded() > c.rating())) {
             throw new ValidationFailedException("starsAdded must be between 0 and rating");
         }
-        if (c.source() == SessionSource.LESSON && c.lessonId() == null) {
-            throw new ValidationFailedException("lessonId is required for lesson sessions");
+        if (c.source().replayable() && c.itemId() == null) {
+            throw new ValidationFailedException("itemId (lessonId / clipId) is required for lesson and listening");
         }
     }
 }

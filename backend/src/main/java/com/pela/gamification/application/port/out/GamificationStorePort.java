@@ -21,7 +21,11 @@ public interface GamificationStorePort {
         FINAL_TESTS_PASSED, FRIENDS_COUNT, WORDS_MASTERED }
 
     /** Ghi nhận (source, sourceId) lần đầu. @return false nếu đã có (gửi lại) */
-    boolean claimRecord(String source, UUID sourceId, UUID userId, int rating, int starsAdded, Instant completedAt);
+    boolean claimRecord(String source, UUID sourceId, UUID itemId, UUID userId, int rating, int starsAdded,
+            Instant completedAt);
+
+    /** Learner đã có phiên khác (khác sourceId) của cùng Lesson / bài nghe chưa (ADR 0007: đếm bài khác nhau). */
+    boolean completedBefore(UUID userId, String source, UUID itemId, UUID exceptSourceId);
 
     void insertStarEvent(UUID eventId, UUID userId, String source, UUID sourceId, int stars, Instant earnedAt,
             LocalDate localDate, LocalDate weekStart);

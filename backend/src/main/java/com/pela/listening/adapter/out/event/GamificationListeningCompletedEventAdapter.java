@@ -28,7 +28,7 @@ public class GamificationListeningCompletedEventAdapter implements ListeningComp
         // Kết quả bài đã lưu; gamification lỗi thì job tạo bù gửi lại lúc khởi động (idempotent)
         try {
             sessions.record(new Command(event.userId(), SessionSource.LISTENING, event.sessionId(), event.stars(),
-                    event.starsAdded(), event.completedAt(), null));
+                    event.starsAdded(), event.completedAt(), event.clipId()));
         } catch (RuntimeException e) {
             log.warn("Gamification event failed (listening completed): {} id={}", e.getClass().getSimpleName(),
                     event.sessionId());

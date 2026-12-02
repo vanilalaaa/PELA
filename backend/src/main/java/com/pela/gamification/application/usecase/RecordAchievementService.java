@@ -35,7 +35,7 @@ public class RecordAchievementService implements RecordAchievementUseCase {
         Instant at = passedAt == null ? clock.now() : passedAt;
         return tx.inTransaction(() -> {
             // Final Test không cho Star (BR-10): chỉ chống đếm trùng
-            if (!store.claimRecord(FINAL_TEST_SOURCE, attemptId, userId, 0, 0, at)) {
+            if (!store.claimRecord(FINAL_TEST_SOURCE, attemptId, null, userId, 0, 0, at)) {
                 return List.<UUID>of();
             }
             store.incrementStats(userId, StatCounter.FINAL_TESTS_PASSED, 0);

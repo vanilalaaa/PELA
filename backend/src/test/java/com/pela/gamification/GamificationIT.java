@@ -69,6 +69,9 @@ class GamificationIT extends PostgresIntegrationTest {
     @Autowired
     BackfillListeningCompletedEventsUseCase listeningBackfill;
 
+    @Autowired
+    com.pela.roadmap.application.port.out.TopicProgressPort topicProgress;
+
     @MockitoBean
     ClockPort clock;
 
@@ -109,11 +112,16 @@ class GamificationIT extends PostgresIntegrationTest {
         assertThat(again.duplicate()).isTrue();
         assertThat(starTotal(learner)).isEqualTo(5);
         assertThat(starEvents(learner)).isEqualTo(5);
+        // ADR 0007: đếm Lesson khác nhau, phiên làm lại không tăng bộ đếm
+        assertThat(jdbc.queryForObject("SELECT lessons_completed FROM user_stats WHERE user_id = ?", Integer.class,
+                learner)).isEqualTo(1);
+        UUID secondLesson = createLockedTopicLesson(learner, 0, "available");
+        record(learner, SessionSource.LESSON, UUID.randomUUID(), 2, 2, WED_VN_10, secondLesson);
         assertThat(jdbc.queryForObject("SELECT lessons_completed FROM user_stats WHERE user_id = ?", Integer.class,
                 learner)).isEqualTo(2);
         // Phiên làm lại không vượt kết quả cũ: không có star_event (stars 1–6) nhưng vẫn tính streak
         record(learner, SessionSource.LESSON, UUID.randomUUID(), 4, 0, WED_VN_10, lesson);
-        assertThat(starEvents(learner)).isEqualTo(5);
+        assertThat(starEvents(learner)).isEqualTo(5 + 2);   // + 2 sao của Lesson thứ hai
         assertThat(jdbc.queryForObject("SELECT current_streak FROM streak WHERE user_id = ?", Integer.class, learner))
                 .isEqualTo(1);
     }
@@ -123,9 +131,14 @@ class GamificationIT extends PostgresIntegrationTest {
         UUID lesson = createLockedTopicLesson(learner, 25, "locked");
         UUID topic = jdbc.queryForObject("SELECT topic_id FROM lesson WHERE lesson_id = ?", UUID.class, lesson);
 
-        // Listening: chỉ phần tăng được cộng (2), không phải rating (5)
-        record(learner, SessionSource.LISTENING, UUID.randomUUID(), 5, 2, WED_VN_10, null);
+        // Listening: chỉ phần tăng được cộng (2), không phải rating (5); phần tăng 0 thì không cộng
+        UUID clip = UUID.randomUUID();
+        record(learner, SessionSource.LISTENING, UUID.randomUUID(), 5, 2, WED_VN_10, clip);
         assertThat(counter(learner, topic)).isEqualTo(27);
+        record(learner, SessionSource.LISTENING, UUID.randomUUID(), 4, 0, WED_VN_10, clip);
+        assertThat(counter(learner, topic)).isEqualTo(27);
+        assertThat(jdbc.queryForObject("SELECT listening_completed FROM user_stats WHERE user_id = ?", Integer.class,
+                learner)).isEqualTo(1);
         // Weekly 6 sao: 27 + 6 = 33 ≥ 30 → mở 1 lượt, bộ đếm về 0
         Result weekly = record(learner, SessionSource.WEEKLY, UUID.randomUUID(), 6, 0, WED_VN_10, null);
         assertThat(weekly.unlockedTopicIds()).containsExactly(topic);
@@ -144,11 +157,19 @@ class GamificationIT extends PostgresIntegrationTest {
 
         record(learner, SessionSource.LESSON, UUID.randomUUID(), 4, 0, WED_VN_10, otherLesson);
         assertThat(counter(learner, topic)).isEqualTo(25);
+        // Làm lại Lesson của Topic đang khoá: bộ đếm nhận đủ 4 sao, star_total chỉ nhận phần tăng (0)
         record(learner, SessionSource.LESSON, UUID.randomUUID(), 4, 0, WED_VN_10, lockedLesson);
         assertThat(counter(learner, topic)).isEqualTo(29);
+        assertThat(starTotal(learner)).isZero();
         Result r = record(learner, SessionSource.DAILY, UUID.randomUUID(), 5, 0, WED_VN_10, null);
         assertThat(r.unlockedTopicIds()).containsExactly(topic);
         assertThat(counter(learner, topic)).isZero();
+        assertThat(jdbc.queryForObject("SELECT locked_at IS NOT NULL FROM topic_progress WHERE user_id = ? AND topic_id = ?",
+                Boolean.class, learner, topic)).isTrue();
+        // Đã mở rồi: lệnh mở lần hai (phiên đồng thời) không mở thêm lượt
+        assertThat(topicProgress.grantAttempt(learner, topic, 30, 30, WED_VN_10)).isFalse();
+        assertThat(jdbc.queryForObject("SELECT unlock_cycle FROM topic_progress WHERE user_id = ? AND topic_id = ?",
+                Integer.class, learner, topic)).isEqualTo(2);
     }
 
     private int counter(UUID user, UUID topic) {

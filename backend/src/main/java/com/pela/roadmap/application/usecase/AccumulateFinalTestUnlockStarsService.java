@@ -6,6 +6,7 @@ import com.pela.roadmap.application.port.out.TopicProgressPort.LockedTopic;
 import com.pela.roadmap.domain.FinalTestUnlockCounter;
 import com.pela.shared.application.port.out.ClockPort;
 import com.pela.shared.application.port.out.SettingsPort;
+import com.pela.shared.domain.exception.ValidationFailedException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -27,17 +28,21 @@ public class AccumulateFinalTestUnlockStarsService implements AccumulateFinalTes
     }
 
     @Override
-    public List<UUID> accumulate(UUID userId, int stars, UUID lessonId) {
+    public List<UUID> accumulate(UUID userId, UnlockStarSource source, int stars, UUID lessonId) {
+        if (source == UnlockStarSource.LESSON && lessonId == null) {
+            throw new ValidationFailedException("lessonId is required for lesson stars");
+        }
         List<UUID> granted = new ArrayList<>();
         if (stars <= 0) {
             return granted;
         }
         int threshold = settings.requiredInt(UNLOCK_STARS_SETTING);
-        for (LockedTopic t : topics.lockLockedTopics(userId, lessonId)) {
+        for (LockedTopic t : topics.lockLockedTopics(userId, source == UnlockStarSource.LESSON ? lessonId : null)) {
             FinalTestUnlockCounter.Outcome o = FinalTestUnlockCounter.add(t.starsSinceLock(), stars, threshold);
             if (o.attemptGranted()) {
-                topics.grantAttempt(userId, t.topicId(), clock.now());
-                granted.add(t.topicId());
+                if (topics.grantAttempt(userId, t.topicId(), stars, threshold, clock.now())) {
+                    granted.add(t.topicId());
+                }
             } else {
                 topics.updateCounter(userId, t.topicId(), o.counter());
             }

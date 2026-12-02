@@ -4,16 +4,18 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * BR-20, BR-36: cộng Star vào bộ đếm mở khoá Final Test của các Topic đang bị khoá (topic_progress thuộc roadmap).
- * Gamification gọi trong cùng transaction ghi nhận phiên học.
+ * BR-20, BR-36, ADR 0007: cộng Star vào bộ đếm mở khoá Final Test (topic_progress thuộc roadmap). Roadmap quyết định
+ * Topic nào được cộng: Lesson chỉ cộng cho Topic chứa Lesson đó khi Topic đang khoá; nguồn khác cộng cho mọi Topic đang
+ * khoá của learner. Gamification gọi trong cùng transaction ghi nhận phiên học.
  */
 public interface AccumulateFinalTestUnlockStarsUseCase {
 
+    enum UnlockStarSource { LESSON, DAILY, WEEKLY, LISTENING, WRITING }
+
     /**
-     * @param stars    số sao tính cho bộ đếm (đã áp luật nguồn: Daily/Weekly/Writing đủ rating, Listening phần tăng,
-     *                 Lesson đủ rating)
-     * @param lessonId chỉ cho phiên Lesson: chỉ tính khi Lesson thuộc Topic đang khoá; null = mọi Topic đang khoá
+     * @param stars    Daily/Weekly (kể cả sao thưởng)/Writing/Lesson: đủ số sao của phiên; Listening: phần tăng
+     * @param lessonId bắt buộc khi source = LESSON; bỏ qua với nguồn khác
      * @return Topic vừa được mở thêm 1 lượt
      */
-    List<UUID> accumulate(UUID userId, int stars, UUID lessonId);
+    List<UUID> accumulate(UUID userId, UnlockStarSource source, int stars, UUID lessonId);
 }

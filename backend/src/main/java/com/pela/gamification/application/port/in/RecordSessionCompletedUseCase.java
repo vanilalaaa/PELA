@@ -15,10 +15,11 @@ public interface RecordSessionCompletedUseCase {
     /**
      * @param rating     số sao của phiên (0–5, Weekly 0–6) do module nguồn tính lại từ đáp án thô (BR-23)
      * @param starsAdded Lesson/Listening: phần tăng so với kết quả tốt nhất (BR-36); nguồn khác bỏ qua, dùng rating
-     * @param lessonId   bắt buộc với Lesson (xác định Topic đang khoá, BR-20); null với nguồn khác
+     * @param itemId     bắt buộc với Lesson (lessonId: Topic đang khoá BR-20, đếm Lesson khác nhau) và Listening
+     *                   (clipId: đếm bài nghe khác nhau); null với nguồn khác (ADR 0007)
      */
     record Command(UUID userId, SessionSource source, UUID sourceId, int rating, int starsAdded, Instant completedAt,
-            UUID lessonId) {
+            UUID itemId) {
     }
 
     record Result(boolean duplicate, int starsAdded, int currentStreak, List<UUID> newBadgeIds,

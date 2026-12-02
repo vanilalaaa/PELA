@@ -17,6 +17,7 @@
 - [0004 — WatermelonDB 0.28.0 trên Android: bật BuildConfig, tạm tắt JSI](decisions/0004-watermelondb-android-buildconfig.md)
 - [0005 — Listening sinh audio bằng TTS](decisions/0005-listening-tts.md)
 - [0006 — Lưu phiên khôi phục mật khẩu trong bộ nhớ backend](decisions/0006-password-recovery-store.md)
+- [0007 — Cách hiểu luật Streak, bộ đếm huy hiệu và mở khoá Final Test](decisions/0007-gamification-interpretations.md)
 
 
 ## Thứ tự ưu tiên khi mâu thuẫn

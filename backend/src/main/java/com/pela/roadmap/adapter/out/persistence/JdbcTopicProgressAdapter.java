@@ -35,16 +35,16 @@ public class JdbcTopicProgressAdapter implements TopicProgressPort {
 
     @Override
     public void updateCounter(UUID userId, UUID topicId, int starsSinceLock) {
-        jdbc.update("UPDATE topic_progress SET stars_earned_since_lock = ? WHERE user_id = ? AND topic_id = ?",
-                starsSinceLock, userId, topicId);
+        jdbc.update("UPDATE topic_progress SET stars_earned_since_lock = ? "
+                + "WHERE user_id = ? AND topic_id = ? AND status = 'locked'", starsSinceLock, userId, topicId);
     }
 
     @Override
-    public void grantAttempt(UUID userId, UUID topicId, Instant at) {
-        jdbc.update("""
+    public boolean grantAttempt(UUID userId, UUID topicId, int stars, int threshold, Instant at) {
+        return jdbc.update("""
                 UPDATE topic_progress
                 SET stars_earned_since_lock = 0, unlock_cycle = unlock_cycle + 1, status = 'in_progress', unlocked_at = ?
-                WHERE user_id = ? AND topic_id = ?
-                """, Timestamp.from(at), userId, topicId);
+                WHERE user_id = ? AND topic_id = ? AND status = 'locked' AND stars_earned_since_lock + ? >= ?
+                """, Timestamp.from(at), userId, topicId, stars, threshold) == 1;
     }
 }

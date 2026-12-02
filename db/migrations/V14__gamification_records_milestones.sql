@@ -5,6 +5,7 @@
 CREATE TABLE gamification_record (
     source       varchar(10) NOT NULL CHECK (source IN ('lesson', 'daily', 'weekly', 'writing', 'listening', 'final_test')),
     source_id    uuid NOT NULL,
+    item_id      uuid,                                            -- lessonId / clipId: đếm bài KHÁC NHAU (ADR 0007)
     user_id      uuid NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
     rating       int  NOT NULL CHECK (rating BETWEEN 0 AND 6),
     stars_added  int  NOT NULL CHECK (stars_added BETWEEN 0 AND 6),
@@ -13,6 +14,7 @@ CREATE TABLE gamification_record (
     PRIMARY KEY (source, source_id)
 );
 CREATE INDEX idx_gamification_record_user ON gamification_record(user_id, completed_at DESC);
+CREATE INDEX idx_gamification_record_item ON gamification_record(user_id, source, item_id) WHERE item_id IS NOT NULL;
 
 -- 2. Mốc chúc mừng chờ hiển thị (huy hiệu mới, mốc streak) - GET /v1/milestones/pending, POST /v1/milestones/seen.
 CREATE TABLE milestone (

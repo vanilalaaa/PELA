@@ -28,6 +28,10 @@ Việc đã biết phải làm nhưng chưa tới lượt. Khi bắt đầu mộ
 - **Nối các nguồn còn thiếu vào gamification:** challenge (Daily/Weekly), Lesson, Final Test đạt
   (`RecordAchievementUseCase.finalTestPassed`), social (`friendsCountChanged` khi chấp nhận/huỷ kết bạn, chặn) và srs
   (`wordsMasteredChanged`, AS-14) phải gọi port/in của gamification khi các module đó được làm.
+- **Final Test theo chu kỳ mở khoá (BR-20, ADR 0007 mục 4):** khi làm Final Test: chu kỳ 1 tối đa 3 lượt, mỗi chu kỳ
+  sau đúng 1 lượt với `attempt_number = 1`; trượt lượt cuối của chu kỳ thì `status = 'locked'`, ghi lại `locked_at`.
+  API Topic / Final Test trả `remaining_attempts` và tiến độ `stars_earned_since_lock`/`final_test.unlock_stars` (x/30).
+  Phần mở lượt khi đủ sao đã có ở `AccumulateFinalTestUnlockStarsUseCase`.
 
 ## Identity / Account
 
