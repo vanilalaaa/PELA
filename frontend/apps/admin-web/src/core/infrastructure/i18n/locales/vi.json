@@ -396,6 +396,52 @@
         "dismissed": "Đã bỏ qua",
         "autoClosed": "Tự đóng · tài khoản đã bị xóa"
       }
+    },
+    "drawer": {
+      "title": "Chi tiết report",
+      "description": "Thông tin report người dùng và các hành động xử lý",
+      "status": {
+        "open": "Chờ xử lý",
+        "actioned": "Đã đình chỉ",
+        "dismissed": "Đã bỏ qua"
+      },
+      "target": "Người bị report",
+      "openAbout": "{{count}} report đang mở về người này",
+      "reporter": "Người report",
+      "sent": "Ngày gửi",
+      "reason": "Lý do",
+      "result": "Kết quả xử lý",
+      "resolvedAt": "Xử lý lúc",
+      "note": "Ghi chú của người gửi",
+      "ignore": "Bỏ qua",
+      "suspend": "Đình chỉ",
+      "notFound": "Không tìm thấy report",
+      "notFoundBody": "Report này không tồn tại hoặc đã bị xóa. Đóng lại để quay về danh sách."
+    },
+    "ban": {
+      "defaultReason": "Report của người học: {{reason}}",
+      "closesOthers": "Đóng {{count}} report đang mở về người này.",
+      "done": "Đã đình chỉ {{name}}. Đã đóng {{closed}} report."
+    },
+    "ignore": {
+      "title": "Bỏ qua report này?",
+      "body": "Report chuyển sang Đã xử lý và không có hành động nào với tài khoản.",
+      "confirm": "Bỏ qua",
+      "pending": "Đang bỏ qua",
+      "done": "Đã bỏ qua report."
+    },
+    "errors": {
+      "notFound": "Không tìm thấy report.",
+      "targetAlreadySuspended": "Người bị report vừa bị đình chỉ bởi Admin khác. Trạng thái đã được cập nhật.",
+      "targetPendingDeletion": "Người bị report đang chờ xóa nên không đình chỉ được. Trạng thái đã được cập nhật.",
+      "alreadyClosed": "Report này đã được xử lý. Trạng thái đã được cập nhật.",
+      "conflict": "Trạng thái report đã thay đổi. Vui lòng tải lại.",
+      "invalid": "Thông tin chưa hợp lệ. Kiểm tra lại rồi thử lại.",
+      "forbidden": "Bạn không có quyền thực hiện thao tác này.",
+      "rateLimited": "Thao tác quá nhanh. Vui lòng thử lại sau ít phút.",
+      "network": "Mất kết nối mạng. Vui lòng kiểm tra kết nối rồi thử lại.",
+      "server": "Máy chủ đang gặp sự cố. Vui lòng thử lại sau.",
+      "unknown": "Không thể thực hiện thao tác. Vui lòng thử lại."
     }
   },
   "listening": {

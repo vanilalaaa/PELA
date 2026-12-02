@@ -1,17 +1,21 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { formatDate } from '@/core/format'
 import { useTableUrlState, type TableUrlSchema } from '@/core/hooks/useTableUrlState'
 import { Button } from '@/core/ui/button'
 import { DataTable, type Column } from '@/core/ui/data-table/DataTable'
 import { DataTableToolbar } from '@/core/ui/data-table/DataTableToolbar'
+import { DropdownMenuItem } from '@/core/ui/dropdown-menu'
 import { EmptyState } from '@/core/ui/empty-state'
 import { PageHeader } from '@/core/ui/page-header'
-import { canViewTargetAccount } from '../application/reportActions'
+import { canBanReport, canIgnoreReport, canViewTargetAccount } from '../application/reportActions'
 import { REPORT_REASONS, REPORT_SORT_FIELDS, type UserReport } from '../application/types'
+import { BanReportDialog } from './BanReportDialog'
+import { IgnoreReportDialog } from './IgnoreReportDialog'
 import { ReportGroupSwitch, ReportTabs } from './ReportTabs'
 import { ReportPersonCell, ReportResultBadge, ReportTargetCell } from './ReportTargetCell'
+import { UserReportDrawer } from './UserReportDrawer'
 import { useReportsParams, useUserReportsList } from './useReportsData'
 
 /** Khai báo URL của bảng: hằng số ngoài component. Mặc định mới nhất lên đầu; lọc theo lý do và ngày gửi (UC-29, Admin.Moderation). */
@@ -28,7 +32,10 @@ const SCHEMA: TableUrlSchema = {
  */
 export function UserReportsView() {
   const { t } = useTranslation()
-  const { tab, group, setTab, setGroup, openReport } = useReportsParams()
+  const navigate = useNavigate()
+  const { tab, group, reportId, setTab, setGroup, openReport, closeReport } = useReportsParams()
+  // `fromDrawer`: xử lý xong từ drawer thì đóng drawer; từ menu dòng thì chỉ tải lại bảng.
+  const [dialog, setDialog] = useState<{ kind: 'ban' | 'ignore'; report: UserReport; fromDrawer: boolean } | null>(null)
   const url = useTableUrlState(SCHEMA)
   const { result } = useUserReportsList(url.state, group)
   const rows = useMemo(() => result.data?.items ?? [], [result.data])
@@ -80,6 +87,15 @@ export function UserReportsView() {
         onRetry={() => void result.refetch()}
         url={url}
         onRowOpen={(r) => openReport(r.reportId)}
+        // Luật ở reportActions: Đình chỉ chỉ khi người bị report đang hoạt động, Bỏ qua khi report còn mở, Xem tài khoản khi tài khoản còn tồn tại.
+        rowActions={(r) => (
+          <>
+            <DropdownMenuItem onSelect={() => openReport(r.reportId)}>{t('reports.user.viewDetail')}</DropdownMenuItem>
+            {canViewTargetAccount(r) ? <DropdownMenuItem onSelect={() => void navigate(`/learners/${r.target.userId}`)}>{t('reports.user.viewAccount')}</DropdownMenuItem> : null}
+            {canIgnoreReport(r) ? <DropdownMenuItem onSelect={() => setDialog({ kind: 'ignore', report: r, fromDrawer: false })}>{t('reports.drawer.ignore')}</DropdownMenuItem> : null}
+            {canBanReport(r) ? <DropdownMenuItem className="text-coral-700" onSelect={() => setDialog({ kind: 'ban', report: r, fromDrawer: false })}>{t('reports.drawer.suspend')}</DropdownMenuItem> : null}
+          </>
+        )}
         emptyState={
           group === 'open' ? (
             <EmptyState title={t('reports.user.emptyOpen')} description={t('reports.user.emptyOpenBody')} />
@@ -96,6 +112,9 @@ export function UserReportsView() {
           />
         }
       />
+      <UserReportDrawer reportId={reportId} onClose={closeReport} onBan={(r) => setDialog({ kind: 'ban', report: r, fromDrawer: true })} onIgnore={(r) => setDialog({ kind: 'ignore', report: r, fromDrawer: true })} />
+      <BanReportDialog report={dialog?.kind === 'ban' ? dialog.report : null} onClose={() => setDialog(null)} onDone={dialog?.fromDrawer ? closeReport : undefined} />
+      <IgnoreReportDialog report={dialog?.kind === 'ignore' ? dialog.report : null} onClose={() => setDialog(null)} onDone={dialog?.fromDrawer ? closeReport : undefined} />
     </>
   )
 }

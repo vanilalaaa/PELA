@@ -135,6 +135,9 @@ describe('Báo lỗi và Report: danh sách Report người dùng', () => {
     await screen.findByRole('table')
     await user.click(within(rowWith(name('seed:8'))).getByRole('button', { name: t('reports.user.viewDetail') }))
     expect(router.state.location.search).toBe(`?reason=spam&report=${userReportId(5)}`)
+    // Drawer là hộp thoại modal: đóng bằng Escape trả URL về như cũ rồi mới đổi tab.
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(router.state.location.search).toBe('?reason=spam'))
     await user.click(screen.getByRole('tab', { name: t('reports.tabs.app') }))
     await waitFor(() => expect(router.state.location.search).toBe('?tab=app'))
   })
