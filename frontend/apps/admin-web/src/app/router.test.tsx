@@ -30,7 +30,7 @@ const PAGES: [string, string][] = [
   ['/roadmap/topics/t-1', 'pages.topicDetail'],
   ['/roadmap/survey-mapping', 'pages.surveyMapping'],
   ['/question-bank', 'pages.questionBank'],
-  ['/question-bank/new/listening', 'pages.questionBankNew'],
+  ['/question-bank/new/listening', 'listening.newTitle'],
   ['/question-bank/listening/l-1', 'pages.questionBankItem'],
   ['/reports', 'pages.reports'],
   ['/activity-log', 'pages.activityLog'],
