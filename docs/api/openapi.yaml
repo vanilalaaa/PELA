@@ -366,6 +366,68 @@ paths:
         '503':
           description: "Mã: STORAGE_UNAVAILABLE"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /account/change-email:
+    post:
+      summary: Đổi email (UC-04, Profile.Edit.Email)
+      description: |
+        Cần nhập lại mật khẩu hiện tại. Supabase gửi liên kết xác minh tới email mới; email chỉ đổi sau khi
+        người dùng bấm liên kết (đồng bộ sang users.email bằng trigger). Mật khẩu sai được đếm chung bộ đếm khoá
+        đăng nhập (SEC-5).
+      operationId: changeEmail
+      tags: [identity]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [newEmail, currentPassword]
+              properties:
+                newEmail: {type: string, format: email, maxLength: 150}
+                currentPassword: {type: string, maxLength: 72}
+      responses:
+        '202': {description: Đã gửi liên kết xác minh tới email mới}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '409':
+          description: "Email đã có người dùng (BR-1). Mã: EMAIL_ALREADY_REGISTERED"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "INVALID_CURRENT_PASSWORD; SAME_EMAIL; VALIDATION_FAILED"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '423':
+          description: "Sai mật khẩu quá nhiều lần. Mã: ACCOUNT_LOCKED, details {lockedUntil}"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '503': {$ref: '#/components/responses/AuthProviderUnavailable'}
+  /account/change-password:
+    post:
+      summary: Đổi mật khẩu (UC-04, Profile.Edit.Password)
+      description: Cần nhập lại mật khẩu hiện tại; mật khẩu mới theo Auth.Register.Validate.
+      operationId: changePassword
+      tags: [identity]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword, confirmPassword]
+              properties:
+                currentPassword: {type: string, maxLength: 72}
+                newPassword: {type: string, maxLength: 72}
+                confirmPassword: {type: string}
+      responses:
+        '204': {description: Đã đổi mật khẩu}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '422':
+          description: "INVALID_CURRENT_PASSWORD; SAME_PASSWORD; WEAK_PASSWORD; VALIDATION_FAILED"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '423':
+          description: "Sai mật khẩu quá nhiều lần. Mã: ACCOUNT_LOCKED, details {lockedUntil}"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '503': {$ref: '#/components/responses/AuthProviderUnavailable'}
   /admin/me:
     get:
       summary: Hồ sơ Admin — Admin web gọi để xác nhận quyền (SEC-3)

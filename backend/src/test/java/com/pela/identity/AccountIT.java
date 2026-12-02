@@ -13,7 +13,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.pela.identity.application.port.out.SupabaseAuthException;
 import com.pela.identity.application.port.out.SupabaseAuthPort;
+import com.pela.identity.application.port.out.SupabaseAuthPort.LogoutScope;
+import com.pela.identity.application.port.out.SupabaseSession;
+import static org.mockito.Mockito.never;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import com.pela.shared.application.port.out.StoragePort;
 import com.pela.support.PostgresIntegrationTest;
 import java.awt.image.BufferedImage;
@@ -161,6 +166,57 @@ class AccountIT extends PostgresIntegrationTest {
                         .file(new MockMultipartFile("file", "x.jpg", "image/jpeg", big))))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.error.code").value("AVATAR_TOO_LARGE"));
+    }
+
+    SupabaseSession reauthSession() {
+        return new SupabaseSession("reauth-" + userId, "r", 3600, "bearer", userId, true);
+    }
+
+    @Test
+    void changeEmailNeedsPasswordAndSyncsAfterConfirmation() throws Exception {
+        when(supabase.signInWithPassword(email(), "Secret123")).thenReturn(reauthSession());
+        String newEmail = "new-" + userId + "@example.test";
+
+        mvc.perform(as(post("/v1/account/change-email")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"newEmail\":\"" + newEmail.toUpperCase() + "\",\"currentPassword\":\"Secret123\"}"))
+                .andExpect(status().isAccepted());
+        verify(supabase).updateEmail("reauth-" + userId, newEmail);
+        verify(supabase).logout("reauth-" + userId, LogoutScope.LOCAL);
+        // Chưa xác minh: email cũ vẫn giữ
+        assertThat(jdbc.queryForObject("SELECT email FROM users WHERE user_id = ?", String.class, userId))
+                .isEqualTo(email());
+
+        // Supabase đổi auth.users.email khi người dùng bấm liên kết; trigger V15 đồng bộ users.email
+        jdbc.update("UPDATE auth.users SET email = ? WHERE id = ?", newEmail, userId);
+        assertThat(jdbc.queryForObject("SELECT email FROM users WHERE user_id = ?", String.class, userId))
+                .isEqualTo(newEmail);
+    }
+
+    @Test
+    void wrongCurrentPasswordIs422AndCountsTowardLockout() throws Exception {
+        when(supabase.signInWithPassword(email(), "wrong"))
+                .thenThrow(new SupabaseAuthException(SupabaseAuthException.Reason.INVALID_CREDENTIALS, "x"));
+        String body = "{\"currentPassword\":\"wrong\",\"newPassword\":\"NewSecret1\",\"confirmPassword\":\"NewSecret1\"}";
+
+        mvc.perform(as(post("/v1/account/change-password")).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.code").value("INVALID_CURRENT_PASSWORD"));
+        assertThat(jdbc.queryForObject("SELECT failed_login_count FROM users WHERE user_id = ?", Integer.class, userId))
+                .isEqualTo(1);
+        verify(supabase, never()).updatePassword(anyString(), anyString());
+    }
+
+    @Test
+    void changePasswordWithCorrectPassword() throws Exception {
+        when(supabase.signInWithPassword(email(), "Secret123")).thenReturn(reauthSession());
+        mvc.perform(as(post("/v1/account/change-password")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"Secret123\",\"newPassword\":\"NewSecret1\",\"confirmPassword\":\"NewSecret1\"}"))
+                .andExpect(status().isNoContent());
+        verify(supabase).updatePassword("reauth-" + userId, "NewSecret1");
+
+        mvc.perform(as(post("/v1/account/change-password")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"Secret123\",\"newPassword\":\"weak\",\"confirmPassword\":\"weak\"}"))
+                .andExpect(status().isUnprocessableEntity());
     }
 
     @Test

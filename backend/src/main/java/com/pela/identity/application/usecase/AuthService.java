@@ -189,6 +189,11 @@ public class AuthService implements RegisterUseCase, LoginUseCase, RefreshSessio
     }
 
     private LockoutPolicy lockoutPolicy() {
+        return lockoutPolicy(settings);
+    }
+
+    /** SEC-5: dùng chung cho đăng nhập và nhập lại mật khẩu (đổi email, đổi mật khẩu, xoá tài khoản). */
+    static LockoutPolicy lockoutPolicy(SettingsPort settings) {
         return new LockoutPolicy(settings.requiredInt(MAX_ATTEMPTS_SETTING),
                 Duration.ofMinutes(settings.requiredInt(LOCKOUT_WINDOW_SETTING)),
                 Duration.ofMinutes(settings.requiredInt(LOCKOUT_MINUTES_SETTING)));

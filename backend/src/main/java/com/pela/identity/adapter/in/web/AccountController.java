@@ -1,7 +1,12 @@
 package com.pela.identity.adapter.in.web;
 
 import com.pela.identity.application.port.in.AccountUseCase;
+import com.pela.identity.application.port.in.AccountSecurityUseCase;
 import com.pela.identity.application.port.in.AccountUseCase.AccountView;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import com.pela.shared.adapter.in.web.CurrentUserId;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
@@ -23,9 +28,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class AccountController {
 
     private final AccountUseCase account;
+    private final AccountSecurityUseCase security;
 
-    public AccountController(AccountUseCase account) {
+    public AccountController(AccountUseCase account, AccountSecurityUseCase security) {
         this.account = account;
+        this.security = security;
     }
 
     @GetMapping
@@ -42,6 +49,36 @@ public class AccountController {
     public AccountView uploadAvatar(@CurrentUserId UUID userId, @RequestParam("file") MultipartFile file)
             throws IOException {
         return account.uploadAvatar(userId, file.getBytes());
+    }
+
+    @PostMapping("/change-email")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public void changeEmail(@CurrentUserId UUID userId, @Valid @RequestBody ChangeEmailRequest request) {
+        security.requestEmailChange(userId, request.newEmail(), request.currentPassword());
+    }
+
+    @PostMapping("/change-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changePassword(@CurrentUserId UUID userId, @Valid @RequestBody ChangePasswordRequest request) {
+        security.changePassword(userId, request.currentPassword(), request.newPassword(), request.confirmPassword());
+    }
+
+    public record ChangeEmailRequest(@NotBlank @Email @Size(max = 150) String newEmail,
+            @NotBlank @Size(max = 72) String currentPassword) {
+
+        @Override
+        public String toString() {
+            return "ChangeEmailRequest[***]";
+        }
+    }
+
+    public record ChangePasswordRequest(@NotBlank @Size(max = 72) String currentPassword,
+            @NotBlank @Size(max = 72) String newPassword, @NotBlank String confirmPassword) {
+
+        @Override
+        public String toString() {
+            return "ChangePasswordRequest[***]";
+        }
     }
 
     public record UpdateAccountRequest(@Size(max = 100) String fullName, @Size(max = 30) String username) {
