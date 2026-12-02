@@ -146,3 +146,18 @@ describe('DataTableToolbar', () => {
     expect(screen.queryByLabelText(t('table.dateFrom'))).not.toBeInTheDocument()
   })
 })
+
+describe('DataTableToolbar không có ô tìm', () => {
+  it('bỏ searchLabel thì không có ô tìm nhưng bộ lọc và khoảng ngày vẫn hoạt động', async () => {
+    function NoSearch() {
+      const url = useTableUrlState(schema)
+      report(useLocation().search)
+      return <DataTableToolbar url={url} dateRange selects={[{ key: 'status', label: 'Trạng thái', allLabel: 'Tất cả', options: [{ value: 'active', label: 'Đang hoạt động' }] }]} />
+    }
+    const router = createMemoryRouter([{ path: '/', element: <NoSearch /> }])
+    render(<RouterProvider router={router} />)
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText('Trạng thái'), 'active')
+    expect(seen.search).toBe('?status=active')
+  })
+})

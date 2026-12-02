@@ -34,7 +34,8 @@ export function DataTableToolbar({
   children,
 }: {
   url: TableUrl
-  searchLabel: string
+  /** Nhãn ô tìm; bỏ trống thì không có ô tìm (trang không tìm theo chữ, vd. Report). */
+  searchLabel?: string
   selects?: SelectFilter[]
   dateRange?: boolean
   /** Nút kỳ nhanh Ngày / Tuần / Tháng / Năm đặt khoảng ngày (cần `dateRange` và `period` ở schema của trang). */
@@ -86,10 +87,12 @@ export function DataTableToolbar({
   const rangeId = `${id}-range`
   return (
     <search aria-label={t('table.filters')} className="mb-4 flex shrink-0 flex-wrap items-start gap-3">
-      <div className="relative w-80 max-w-full">
-        <MagnifyingGlass aria-hidden="true" size={20} weight="bold" className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-gray-400" />
-        <Input type="search" aria-label={searchLabel} placeholder={searchLabel} value={draft} onChange={(e) => setDraft(e.target.value)} className="pl-11" />
-      </div>
+      {searchLabel ? (
+        <div className="relative w-80 max-w-full">
+          <MagnifyingGlass aria-hidden="true" size={20} weight="bold" className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-gray-400" />
+          <Input type="search" aria-label={searchLabel} placeholder={searchLabel} value={draft} onChange={(e) => setDraft(e.target.value)} className="pl-11" />
+        </div>
+      ) : null}
       {selects.map((s) => (
         <select
           key={s.key}

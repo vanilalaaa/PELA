@@ -65,7 +65,7 @@ describe('Chi tiết Tài khoản người học', () => {
     expect(router.state.location.search).toBe('?tab=reports')
     const about = await screen.findByRole('region', { name: t('learners.detail.reports.about') })
     expect(about).toHaveTextContent('2 report, 1 đang mở')
-    expect(within(about).getByText('Tên hiển thị không phù hợp')).toBeInTheDocument()
+    expect(within(about).getByText('Tên không phù hợp')).toBeInTheDocument()
     expect(within(about).getByText('Đang mở')).toBeInTheDocument()
     expect(within(about).getByText('Đã bỏ qua')).toBeInTheDocument()
     const by = screen.getByRole('region', { name: t('learners.detail.reports.by') })

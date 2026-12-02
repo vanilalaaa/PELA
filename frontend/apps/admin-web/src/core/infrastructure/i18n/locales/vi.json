@@ -293,11 +293,11 @@
         "none": "Chưa có report.",
         "latest": "Hiển thị {{shown}} report gần nhất trên tổng {{total}}.",
         "reason": {
-          "spam": "Spam",
-          "offensive_name": "Tên hiển thị không phù hợp",
-          "impersonation": "Mạo danh",
+          "spam": "Spam hoặc quảng cáo",
+          "offensive_name": "Tên không phù hợp",
+          "impersonation": "Giả mạo người khác",
           "inappropriate_avatar": "Ảnh đại diện không phù hợp",
-          "other": "Lý do khác"
+          "other": "Khác"
         },
         "status": {
           "open": "Đang mở",
@@ -345,6 +345,57 @@
       "confirm": "Xóa tài khoản",
       "pending": "Đang xóa",
       "done": "Đã xóa {{name}}. Tài khoản sẽ bị xóa vĩnh viễn ngày {{date}}."
+    }
+  },
+  "reports": {
+    "tabs": {
+      "label": "Loại báo cáo",
+      "user": "Report người dùng",
+      "app": "Báo lỗi ứng dụng"
+    },
+    "groups": {
+      "label": "Trạng thái xử lý",
+      "open": "Chưa xử lý ({{n}})",
+      "closed": "Đã xử lý ({{n}})"
+    },
+    "reasons": {
+      "spam": "Spam hoặc quảng cáo",
+      "offensive_name": "Tên không phù hợp",
+      "impersonation": "Giả mạo người khác",
+      "inappropriate_avatar": "Ảnh đại diện không phù hợp",
+      "other": "Khác"
+    },
+    "user": {
+      "caption": "Danh sách report người dùng",
+      "subtitleOpen": "{{n}} report chưa xử lý",
+      "subtitleClosed": "{{n}} report đã xử lý",
+      "emptyOpen": "Không còn report nào cần xử lý",
+      "emptyOpenBody": "Report mới của người học sẽ hiện ở đây.",
+      "emptyClosed": "Chưa có report đã xử lý",
+      "emptyClosedBody": "Report đã đình chỉ hoặc bỏ qua sẽ hiện ở đây.",
+      "cols": {
+        "reporter": "Người report",
+        "target": "Người bị report",
+        "sent": "Ngày gửi",
+        "reason": "Lý do",
+        "result": "Kết quả xử lý"
+      },
+      "reasonFilter": "Lý do",
+      "allReasons": "Tất cả lý do",
+      "sentFrom": "Gửi từ ngày",
+      "sentTo": "Gửi đến ngày",
+      "viewDetail": "Xem chi tiết",
+      "viewAccount": "Xem tài khoản",
+      "targetDeleted": "Tài khoản đã bị xóa",
+      "targetPendingDeletion": "Tài khoản đang chờ xóa",
+      "targetSuspendedUntil": "Đang bị đình chỉ đến {{date}}",
+      "targetSuspendedPermanent": "Đang bị đình chỉ vĩnh viễn",
+      "result": {
+        "ban": "Đã đình chỉ · {{days}} ngày",
+        "banPermanent": "Đã đình chỉ · Vĩnh viễn",
+        "dismissed": "Đã bỏ qua",
+        "autoClosed": "Tự đóng · tài khoản đã bị xóa"
+      }
     }
   },
   "listening": {
