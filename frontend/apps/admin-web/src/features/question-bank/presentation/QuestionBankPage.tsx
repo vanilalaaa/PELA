@@ -7,11 +7,12 @@ import { Button } from '@/core/ui/button'
 import { PageHeader } from '@/core/ui/page-header'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/core/ui/tabs'
 import { ListeningListView } from './ListeningListView'
+import { WritingListView } from './WritingListView'
 
 const TABS = ['listening', 'writing'] as const
 type Tab = (typeof TABS)[number]
 
-/** `/question-bank?tab=listening|writing`: Listening dựng ở đợt 1; Writing ở đợt 2. Tab nằm trên URL. */
+/** `/question-bank?tab=listening|writing`: Listening ở đợt 1, Writing ở đợt 2. Tab nằm trên URL. */
 export function QuestionBankPage() {
   const { t } = useTranslation()
   const { writing } = useUseCases()
@@ -51,8 +52,8 @@ export function QuestionBankPage() {
         <TabsContent value="listening" className="flex min-h-0 flex-1 flex-col outline-none">
           <ListeningListView />
         </TabsContent>
-        <TabsContent value="writing" className="outline-none">
-          <p className="px-7 py-6 text-gray-500">{t('pages.placeholder')}</p>
+        <TabsContent value="writing" className="flex min-h-0 flex-1 flex-col outline-none">
+          <WritingListView />
         </TabsContent>
       </Tabs>
     </>

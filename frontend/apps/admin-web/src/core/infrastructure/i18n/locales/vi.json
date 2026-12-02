@@ -524,7 +524,35 @@
         "title": "Bản nhập đang chạy",
         "open": "Mở",
         "line": "{{count}} đề · {{when}}"
-      }
+      },
+      "searchLabel": "Tìm theo nội dung đề",
+      "topic": "Topic",
+      "allTopics": "Mọi topic",
+      "level": "Level",
+      "allLevels": "Mọi level",
+      "typeLabel": "Loại bài",
+      "allTypes": "Mọi loại bài",
+      "statusLabel": "Trạng thái",
+      "allStatuses": "Mọi trạng thái",
+      "caption": "Danh sách đề Writing",
+      "cols": {
+        "text": "Nội dung đề",
+        "type": "Loại bài",
+        "topic": "Topic",
+        "level": "Level",
+        "words": "Số từ",
+        "status": "Trạng thái",
+        "created": "Ngày tạo"
+      },
+      "wordRange": "{{min}}–{{max}} từ",
+      "status": {
+        "active": "Đang dùng",
+        "retired": "Đã ngừng"
+      },
+      "empty": "Chưa có đề Writing nào",
+      "emptyBody": "Tải tệp để thêm đề Writing vào kho.",
+      "viewEdit": "Xem/Sửa",
+      "loadFailed": "Không thể tải danh sách đề Writing. Vui lòng thử lại."
     },
     "fields": {
       "text": "Nội dung đề",
