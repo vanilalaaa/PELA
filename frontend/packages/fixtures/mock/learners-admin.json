@@ -217,11 +217,11 @@
     }
   },
   "activityTitles": {
-    "lesson_completed": "Hoàn thành Lesson Giao tiếp hằng ngày",
-    "challenge_completed": "Hoàn thành Daily Challenge",
-    "final_test_passed": "Đạt Final Test Du lịch",
-    "final_test_failed": "Chưa đạt Final Test Du lịch",
-    "writing_graded": "Bài Writing được chấm",
-    "listening_completed": "Hoàn thành bài nghe"
+    "lesson_completed": "Giao tiếp hằng ngày",
+    "challenge_completed": "Daily Challenge",
+    "final_test_passed": "Du lịch",
+    "final_test_failed": "Du lịch",
+    "writing_graded": "Tả một chuyến đi",
+    "listening_completed": "Tại quầy nhận phòng"
   }
 }

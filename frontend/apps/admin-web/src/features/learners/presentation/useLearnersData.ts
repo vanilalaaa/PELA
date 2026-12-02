@@ -39,3 +39,9 @@ export function useInvalidateLearners() {
   const qc = useQueryClient()
   return () => qc.invalidateQueries({ queryKey: learnersKeys.all })
 }
+
+/** Chi tiết một tài khoản. 404 (không tồn tại hoặc là Admin) không thử lại. */
+export function useLearnerDetail(userId: string) {
+  const { learners } = useUseCases()
+  return useQuery({ queryKey: learnersKeys.detail(userId), queryFn: () => learners.get(userId), retry: false })
+}

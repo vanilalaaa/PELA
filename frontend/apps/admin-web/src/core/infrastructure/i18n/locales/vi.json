@@ -255,6 +255,63 @@
       "until": "Đến {{date}}",
       "permanent": "Vĩnh viễn",
       "deleteOn": "Xóa vĩnh viễn ngày {{date}}"
+    },
+    "detail": {
+      "back": "Quay lại danh sách",
+      "profile": "Hồ sơ người học",
+      "email": "Email",
+      "username": "Tên người dùng",
+      "registered": "Ngày đăng ký",
+      "level": "Cấp độ",
+      "lastActive": "Hoạt động gần nhất",
+      "none": "Chưa có",
+      "suspendReason": "Lý do đình chỉ",
+      "pendingDeletion": "Tài khoản đang chờ xóa",
+      "pendingDeletionBody": "Tài khoản bị ẩn và sẽ xóa vĩnh viễn ngày {{date}}. Chỉ xem, không thao tác được.",
+      "streak": "Streak hiện tại",
+      "stars": "Tổng sao",
+      "lessons": "Bài hoàn thành",
+      "days": "{{n}} ngày",
+      "lessonCount": "{{n}} bài",
+      "tabs": {
+        "activity": "Hoạt động gần đây",
+        "reports": "Report"
+      },
+      "activityEmpty": "Chưa có hoạt động",
+      "activityEmptyBody": "Hoạt động học sẽ hiện ở đây khi người học bắt đầu học.",
+      "starsEarned": "+{{n}} sao",
+      "kind": {
+        "lesson_completed": "Hoàn thành Lesson",
+        "challenge_completed": "Hoàn thành Challenge",
+        "final_test_passed": "Đạt Final Test",
+        "final_test_failed": "Chưa đạt Final Test",
+        "writing_graded": "Bài Writing được chấm",
+        "listening_completed": "Hoàn thành bài nghe"
+      },
+      "reports": {
+        "about": "Report về tài khoản này",
+        "aboutTotal": "{{total}} report, {{open}} đang mở",
+        "by": "Report do tài khoản này gửi",
+        "total": "{{n}} report",
+        "none": "Chưa có report.",
+        "latest": "Hiển thị {{shown}} report gần nhất trên tổng {{total}}.",
+        "reason": {
+          "spam": "Spam",
+          "offensive_name": "Tên hiển thị không phù hợp",
+          "impersonation": "Mạo danh",
+          "inappropriate_avatar": "Ảnh đại diện không phù hợp",
+          "other": "Lý do khác"
+        },
+        "status": {
+          "open": "Đang mở",
+          "actioned": "Đã xử lý",
+          "dismissed": "Đã bỏ qua"
+        }
+      }
+    },
+    "errors": {
+      "notFound": "Không tìm thấy tài khoản",
+      "notFoundBody": "Tài khoản này không tồn tại hoặc không xem được. Quay lại danh sách để chọn tài khoản khác."
     }
   },
   "listening": {
