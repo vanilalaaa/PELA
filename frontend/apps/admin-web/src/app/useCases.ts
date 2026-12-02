@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { AuthUseCases } from '@/features/auth/application/authUseCases'
+import type { LearnersUseCases } from '@/features/learners/application/learnersUseCases'
 import type { ListeningCatalogPort, ListeningImportPort } from '@/features/question-bank/application/ports'
 
 /**
@@ -16,6 +17,8 @@ export interface ListeningUseCases {
 export interface UseCases {
   auth: AuthUseCases
   listening: ListeningUseCases
+  /** Tài khoản người học (UC-16). */
+  learners: LearnersUseCases
   /** Độ lệch giờ server − máy (ms), dùng cho đếm lùi tạm khóa đăng nhập. */
   serverClock: { offsetMs(): number }
 }

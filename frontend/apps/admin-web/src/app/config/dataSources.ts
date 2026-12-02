@@ -24,7 +24,8 @@ export const dataSources: Record<FeatureName, DataSource> = {
   auth: 'mock',
   profile: 'mock',
   dashboard: 'mock',
-  learners: 'mock',
+  // Tài khoản người học (UC-16): `/admin/users` theo Bảng 6.13, kiểu DTO tạm ở features/learners/infrastructure/pendingContracts.ts (API-41…44).
+  learners: 'api',
   admins: 'mock',
   roadmap: 'mock',
   questionBank: 'mock',

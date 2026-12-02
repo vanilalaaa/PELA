@@ -2,10 +2,12 @@ import type { PelaClient } from '@pela/api-contract'
 import { createAuthUseCases } from '@/features/auth/application/authUseCases'
 import type { AuthRepository } from '@/features/auth/application/types'
 import { createApiAuthRepository } from '@/features/auth/infrastructure/ApiAuthRepository'
+import type { LearnersUseCases } from '@/features/learners/application/learnersUseCases'
 import { createAdminApiClient } from '@/core/infrastructure/http/createApiClient'
 import { createServerClock } from '@/core/infrastructure/http/serverClock'
 import { initI18n } from '@/core/infrastructure/i18n'
 import { createLocalStorageTokenStore } from '@/core/infrastructure/storage/localStorageTokenStore'
+import { wireLearners } from './learnersWiring'
 import { wireListening } from './listeningWiring'
 import type { ListeningUseCases, UseCases } from './useCases'
 import { readApiBaseUrl, resolveDataSource, type FeatureName } from './config/dataSources'
@@ -42,6 +44,7 @@ export async function bootstrap(): Promise<UseCases> {
   initI18n()
   let repo: AuthRepository
   let listening: ListeningUseCases
+  let learners: LearnersUseCases
   if (USE_MOCK) {
     const { createMockAuthRepository } = await import('@/features/auth/infrastructure/mock/MockAuthRepository')
     repo = createMockAuthRepository({ tokenStore, delayMs: 400 })
@@ -52,6 +55,14 @@ export async function bootstrap(): Promise<UseCases> {
       loadMock: async () => {
         const { createMockListening } = await import('@/features/question-bank/infrastructure/mock/createMockListening')
         return createMockListening({ storage: safeLocalStorage(), latencyMs: 250, ttsMs: 1500, jobQueuedMs: 800, jobProcessingMs: 1500 })
+      },
+    })
+    // Server giả Tài khoản người học (cùng ApiLearnersRepository chạy trên một fetch giả); kho localStorage sống qua lần tải lại trang.
+    learners = await wireLearners({
+      client: null,
+      loadMock: async () => {
+        const { createMockLearners } = await import('@/features/learners/infrastructure/mock/createMockLearners')
+        return createMockLearners({ storage: safeLocalStorage(), latencyMs: 350 })
       },
     })
   } else {
@@ -69,8 +80,9 @@ export async function bootstrap(): Promise<UseCases> {
     })
     repo = createApiAuthRepository(apiClient)
     listening = await wireListening({ client: apiClient, catalogSource: sourceOf('listeningCatalog') })
+    learners = await wireLearners({ client: apiClient })
   }
-  return { auth: createAuthUseCases(repo, tokenStore), listening, serverClock }
+  return { auth: createAuthUseCases(repo, tokenStore), listening, learners, serverClock }
 }
 
 function safeLocalStorage(): Storage | null {
