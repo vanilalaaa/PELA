@@ -428,7 +428,12 @@
       "body": "Report chuyển sang Đã xử lý và không có hành động nào với tài khoản.",
       "confirm": "Bỏ qua",
       "pending": "Đang bỏ qua",
-      "done": "Đã bỏ qua report."
+      "done": "Đã bỏ qua report.",
+      "titleMany": "Bỏ qua {{count}} report?",
+      "bodyMany": "{{count}} report chuyển sang Đã xử lý và không có hành động nào với tài khoản.",
+      "skipNote": "{{count}} report đã được xử lý nên sẽ không gửi.",
+      "doneMany": "Đã bỏ qua {{count}} report.",
+      "doneManyWithSkipped": "Đã bỏ qua {{done}} report, {{skipped}} report không xử lý được."
     },
     "errors": {
       "notFound": "Không tìm thấy report.",

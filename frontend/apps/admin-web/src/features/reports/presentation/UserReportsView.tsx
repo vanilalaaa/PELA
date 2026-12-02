@@ -2,9 +2,11 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { formatDate } from '@/core/format'
+import { useUseCases } from '@/app/useCases'
 import { useTableUrlState, type TableUrlSchema } from '@/core/hooks/useTableUrlState'
 import { Button } from '@/core/ui/button'
 import { DataTable, type Column } from '@/core/ui/data-table/DataTable'
+import { useRowSelection } from '@/core/hooks/useRowSelection'
 import { DataTableToolbar } from '@/core/ui/data-table/DataTableToolbar'
 import { DropdownMenuItem } from '@/core/ui/dropdown-menu'
 import { EmptyState } from '@/core/ui/empty-state'
@@ -13,6 +15,7 @@ import { canBanReport, canIgnoreReport, canViewTargetAccount } from '../applicat
 import { REPORT_REASONS, REPORT_SORT_FIELDS, type UserReport } from '../application/types'
 import { BanReportDialog } from './BanReportDialog'
 import { IgnoreReportDialog } from './IgnoreReportDialog'
+import { IgnoreReportsDialog } from './IgnoreReportsDialog'
 import { ReportGroupSwitch, ReportTabs } from './ReportTabs'
 import { ReportPersonCell, ReportResultBadge, ReportTargetCell } from './ReportTargetCell'
 import { UserReportDrawer } from './UserReportDrawer'
@@ -40,6 +43,16 @@ export function UserReportsView() {
   const { result } = useUserReportsList(url.state, group)
   const rows = useMemo(() => result.data?.items ?? [], [result.data])
   const counts = result.data?.counts
+  // Bỏ qua hàng loạt (API-33) chỉ có khi chạy mock; ở chế độ API thật không có cột chọn và thanh hành động hàng loạt.
+  const { reports } = useUseCases()
+  const bulk = reports.bulkIgnoreEnabled && group === 'open'
+  const { state } = url
+  const selection = useRowSelection(
+    rows.map((r) => r.reportId),
+    JSON.stringify([group, state.page, state.pageSize, state.selects, state.from, state.to, state.sort]),
+  )
+  const picked = rows.filter((r) => selection.selected.has(r.reportId))
+  const [bulkOpen, setBulkOpen] = useState(false)
 
   const columns: Column<UserReport>[] = [
     { id: 'reporter', header: t('reports.user.cols.reporter'), cell: (r) => <ReportPersonCell person={r.reporter} />, truncate: true, width: '16rem', titleText: (r) => r.reporter.fullName ?? '', pinned: 'left' },
@@ -87,6 +100,12 @@ export function UserReportsView() {
         onRetry={() => void result.refetch()}
         url={url}
         onRowOpen={(r) => openReport(r.reportId)}
+        selection={bulk ? selection : undefined}
+        bulkActions={
+          <Button variant="secondary" size="sm" disabled={!picked.some(canIgnoreReport)} onClick={() => setBulkOpen(true)}>
+            {t('reports.drawer.ignore')}
+          </Button>
+        }
         // Luật ở reportActions: Đình chỉ chỉ khi người bị report đang hoạt động, Bỏ qua khi report còn mở, Xem tài khoản khi tài khoản còn tồn tại.
         rowActions={(r) => (
           <>
@@ -114,6 +133,7 @@ export function UserReportsView() {
       />
       <UserReportDrawer reportId={reportId} onClose={closeReport} onBan={(r) => setDialog({ kind: 'ban', report: r, fromDrawer: true })} onIgnore={(r) => setDialog({ kind: 'ignore', report: r, fromDrawer: true })} />
       <BanReportDialog report={dialog?.kind === 'ban' ? dialog.report : null} onClose={() => setDialog(null)} onDone={dialog?.fromDrawer ? closeReport : undefined} />
+      <IgnoreReportsDialog targets={bulkOpen ? picked : null} onClose={() => setBulkOpen(false)} onDone={selection.clear} />
       <IgnoreReportDialog report={dialog?.kind === 'ignore' ? dialog.report : null} onClose={() => setDialog(null)} onDone={dialog?.fromDrawer ? closeReport : undefined} />
     </>
   )
