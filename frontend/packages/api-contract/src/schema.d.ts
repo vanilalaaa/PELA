@@ -500,6 +500,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/home/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dữ liệu Trang chủ (UC-06)
+         * @description Tổng Star, streak, số thẻ cần ôn hôm nay, số thông báo chưa đọc, tiến độ Lesson ở cấp hiện tại và Lesson nên học
+         *     tiếp (Lesson đầu tiên chưa hoàn thành và đang mở). Trạng thái Daily/Weekly Challenge thêm ở lô D.
+         */
+        get: operations["getHomeSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/roadmap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Danh sách Topic theo lộ trình và trạng thái (UC-06, Roadmap.Structure.Sequence, BR-20)
+         * @description Mặc định cấp hiện tại. Topic mở tuần tự khi đạt Final Test Topic trước; cấp thấp hơn cấp hiện tại coi như đã
+         *     hoàn thành (xếp lớp / lên cấp), cấp cao hơn khoá.
+         */
+        get: operations["getRoadmap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/roadmap/{topicId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chi tiết Topic - Lesson và trạng thái Final Test (UC-06, UC-07) */
+        get: operations["getRoadmapTopic"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/me": {
         parameters: {
             query?: never;
@@ -1277,6 +1336,53 @@ export interface components {
             attemptedAt: string;
             /** Format: date-time */
             submittedAt: string;
+        };
+        RoadmapLesson: {
+            /** Format: uuid */
+            lessonId: string;
+            orderIndex: number;
+            newWordCount: number;
+            /**
+             * @description Server quyết định Lesson nào mở (mở tuần tự)
+             * @enum {string}
+             */
+            status: "not_started" | "in_progress" | "completed" | "locked";
+            /** @description Sao tốt nhất */
+            starsEarned?: number | null;
+            /** @description Lấy từ resume_state.passed của phiên dở */
+            progressPassed?: number | null;
+            progressTotal?: number | null;
+        };
+        RoadmapTopic: {
+            /** Format: uuid */
+            topicId: string;
+            /** @enum {string} */
+            level: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            name: string;
+            orderIndex: number;
+            /** @enum {string} */
+            status: "available" | "in_progress" | "completed" | "locked";
+            /**
+             * @description final_test_failed - Final Test khoá (BR-20) nhưng Lesson vẫn học lại được
+             * @enum {string|null}
+             */
+            lockReason?: "previous_topic" | "final_test_failed" | "level_locked" | null;
+            lessons: components["schemas"]["RoadmapLesson"][];
+            finalTest: {
+                /** @enum {string} */
+                status: "locked" | "available" | "passed";
+                /** @enum {string|null} */
+                lockReason?: "lessons_incomplete" | "final_test_failed" | "previous_topic" | "level_locked" | null;
+                unlockCycle: number;
+                /** @description Trong chu kỳ hiện tại */
+                attemptsUsed: number;
+                /** @description Chu kỳ 1 = final_test.max_attempts_per_cycle; chu kỳ sau = 1 */
+                attemptsAllowed: number;
+                questionCount: number;
+                starsEarnedSinceLock: number;
+                /** @description final_test.unlock_stars (AS-5) */
+                starsRequiredToUnlock: number;
+            };
         };
         WritingSubmitRequest: {
             /**
@@ -3016,6 +3122,136 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getHomeSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trang chủ */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                        starTotal: number;
+                        currentStreak: number;
+                        dueReviewCount: number;
+                        unreadNotificationCount: number;
+                        vocabulary: {
+                            done: number;
+                            total: number;
+                        };
+                        continueLesson?: {
+                            /** Format: uuid */
+                            topicId: string;
+                            topicName: string;
+                            topicOrder: number;
+                            /** Format: uuid */
+                            lessonId: string;
+                            lessonOrder: number;
+                            lessonCount: number;
+                        } | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Mã: ONBOARDING_INCOMPLETE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getRoadmap: {
+        parameters: {
+            query?: {
+                level?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lộ trình */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        level: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                        /** @enum {string} */
+                        currentLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                        topics: components["schemas"]["RoadmapTopic"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Mã: ONBOARDING_INCOMPLETE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getRoadmapTopic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Topic */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoadmapTopic"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Mã: TOPIC_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Mã: ONBOARDING_INCOMPLETE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     getAdminMe: {

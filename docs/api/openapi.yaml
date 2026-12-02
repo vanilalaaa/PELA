@@ -804,6 +804,94 @@ paths:
           description: "Mã: ATTEMPT_NOT_FOUND"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422': {$ref: '#/components/responses/ValidationFailed'}
+  /home/summary:
+    get:
+      summary: Dữ liệu Trang chủ (UC-06)
+      description: |
+        Tổng Star, streak, số thẻ cần ôn hôm nay, số thông báo chưa đọc, tiến độ Lesson ở cấp hiện tại và Lesson nên học
+        tiếp (Lesson đầu tiên chưa hoàn thành và đang mở). Trạng thái Daily/Weekly Challenge thêm ở lô D.
+      operationId: getHomeSummary
+      tags: [roadmap]
+      responses:
+        '200':
+          description: Trang chủ
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cefrLevel, starTotal, currentStreak, dueReviewCount, unreadNotificationCount, vocabulary]
+                properties:
+                  cefrLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+                  starTotal: {type: integer}
+                  currentStreak: {type: integer}
+                  dueReviewCount: {type: integer}
+                  unreadNotificationCount: {type: integer}
+                  vocabulary:
+                    type: object
+                    required: [done, total]
+                    properties:
+                      done: {type: integer}
+                      total: {type: integer}
+                  continueLesson:
+                    type: [object, 'null']
+                    required: [topicId, topicName, topicOrder, lessonId, lessonOrder, lessonCount]
+                    properties:
+                      topicId: {type: string, format: uuid}
+                      topicName: {type: string}
+                      topicOrder: {type: integer}
+                      lessonId: {type: string, format: uuid}
+                      lessonOrder: {type: integer}
+                      lessonCount: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409':
+          description: "Mã: ONBOARDING_INCOMPLETE"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /roadmap:
+    get:
+      summary: Danh sách Topic theo lộ trình và trạng thái (UC-06, Roadmap.Structure.Sequence, BR-20)
+      description: |
+        Mặc định cấp hiện tại. Topic mở tuần tự khi đạt Final Test Topic trước; cấp thấp hơn cấp hiện tại coi như đã
+        hoàn thành (xếp lớp / lên cấp), cấp cao hơn khoá.
+      operationId: getRoadmap
+      tags: [roadmap]
+      parameters:
+        - {name: level, in: query, required: false, schema: {type: string, enum: [A1, A2, B1, B2, C1, C2]}}
+      responses:
+        '200':
+          description: Lộ trình
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [level, currentLevel, topics]
+                properties:
+                  level: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+                  currentLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+                  topics: {type: array, items: {$ref: '#/components/schemas/RoadmapTopic'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409':
+          description: "Mã: ONBOARDING_INCOMPLETE"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /roadmap/{topicId}:
+    get:
+      summary: Chi tiết Topic - Lesson và trạng thái Final Test (UC-06, UC-07)
+      operationId: getRoadmapTopic
+      tags: [roadmap]
+      parameters:
+        - {name: topicId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Topic
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RoadmapTopic'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: "Mã: TOPIC_NOT_FOUND"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: "Mã: ONBOARDING_INCOMPLETE"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /admin/me:
     get:
       summary: Hồ sơ Admin — Admin web gọi để xác nhận quyền (SEC-3)
@@ -1825,6 +1913,43 @@ components:
         placedLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
         attemptedAt: {type: string, format: date-time}
         submittedAt: {type: string, format: date-time}
+    RoadmapLesson:
+      type: object
+      required: [lessonId, orderIndex, newWordCount, status]
+      properties:
+        lessonId: {type: string, format: uuid}
+        orderIndex: {type: integer}
+        newWordCount: {type: integer}
+        status: {type: string, enum: [not_started, in_progress, completed, locked], description: Server quyết định Lesson nào mở (mở tuần tự)}
+        starsEarned: {type: [integer, 'null'], description: Sao tốt nhất}
+        progressPassed: {type: [integer, 'null'], description: Lấy từ resume_state.passed của phiên dở}
+        progressTotal: {type: [integer, 'null']}
+    RoadmapTopic:
+      type: object
+      required: [topicId, level, name, orderIndex, status, lessons, finalTest]
+      properties:
+        topicId: {type: string, format: uuid}
+        level: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+        name: {type: string}
+        orderIndex: {type: integer}
+        status: {type: string, enum: [available, in_progress, completed, locked]}
+        lockReason:
+          type: [string, 'null']
+          enum: [previous_topic, final_test_failed, level_locked, null]
+          description: final_test_failed - Final Test khoá (BR-20) nhưng Lesson vẫn học lại được
+        lessons: {type: array, items: {$ref: '#/components/schemas/RoadmapLesson'}}
+        finalTest:
+          type: object
+          required: [status, unlockCycle, attemptsUsed, attemptsAllowed, questionCount, starsEarnedSinceLock, starsRequiredToUnlock]
+          properties:
+            status: {type: string, enum: [locked, available, passed]}
+            lockReason: {type: [string, 'null'], enum: [lessons_incomplete, final_test_failed, previous_topic, level_locked, null]}
+            unlockCycle: {type: integer}
+            attemptsUsed: {type: integer, description: Trong chu kỳ hiện tại}
+            attemptsAllowed: {type: integer, description: Chu kỳ 1 = final_test.max_attempts_per_cycle; chu kỳ sau = 1}
+            questionCount: {type: integer}
+            starsEarnedSinceLock: {type: integer}
+            starsRequiredToUnlock: {type: integer, description: final_test.unlock_stars (AS-5)}
     WritingSubmitRequest:
       type: object
       required: [submissionId, promptSource, text]
