@@ -2,12 +2,16 @@ import { CaretDown, CaretUp, CaretUpDown } from '@phosphor-icons/react'
 import { flexRender, tableFeatures, useTable, type ColumnDef, type RowData } from '@tanstack/react-table'
 import { useEffect, useMemo, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { RowSelection } from '@/core/hooks/useRowSelection'
 import type { TableUrl } from '@/core/hooks/useTableUrlState'
+import { Checkbox } from '../checkbox'
 import { EmptyState } from '../empty-state'
 import { ErrorState } from '../error-state'
 import { cn } from '../lib/cn'
 import { TableSkeleton } from '../table-skeleton'
+import { BulkActionBar } from './BulkActionBar'
 import { Pagination } from './Pagination'
+import { RowActions } from './RowActions'
 import { lastPageOf } from './pageMath'
 
 export interface Column<T extends RowData> {
@@ -48,9 +52,20 @@ export interface DataTableProps<T extends RowData> {
   emptyState?: ReactNode
   /** Bấm hoặc Enter ở dòng mở chi tiết. */
   onRowOpen?: (row: T) => void
+  /** Chọn nhiều (`useRowSelection`): thêm cột checkbox; thanh hành động hiện khi có dòng được chọn. */
+  selection?: RowSelection
+  /** Nút của trang trong thanh hành động hàng loạt. */
+  bulkActions?: ReactNode
+  /** Tên dòng cho aria-label ("Chọn {tên}", "Thao tác cho {tên}"); mặc định là id. */
+  getRowLabel?: (row: T) => string
+  /** Menu thao tác cuối dòng: các `DropdownMenuItem`. */
+  rowActions?: (row: T) => ReactNode
 }
 
 const features = tableFeatures({})
+const SELECT = '__select'
+const ACTIONS = '__actions'
+const stickyEdge = 'sticky z-20 bg-white'
 const INTERACTIVE = 'a,button,input,select,textarea,label,[role="menuitem"],[role="checkbox"]'
 
 /**
@@ -58,13 +73,17 @@ const INTERACTIVE = 'a,button,input,select,textarea,label,[role="menuitem"],[rol
  * Bố cục (UI-4): đặt trong cha `flex min-h-0 flex-1 flex-col`; thanh lọc và chân trang cố định, thân bảng cuộn trong
  * vùng của nó (dọc và ngang), tiêu đề cột dính khi cuộn dọc.
  */
-export function DataTable<T extends RowData>({ caption, columns, rows, total, getRowId, status, isFetching = false, onRetry, url, toolbar, emptyState, onRowOpen }: DataTableProps<T>) {
+export function DataTable<T extends RowData>({ caption, columns, rows, total, getRowId, status, isFetching = false, onRetry, url, toolbar, emptyState, onRowOpen, selection, bulkActions, getRowLabel, rowActions }: DataTableProps<T>) {
   const { t } = useTranslation()
   const { page, pageSize, sort } = url.state
 
   const defs = useMemo<ColumnDef<typeof features, T>[]>(
-    () => columns.map((c) => ({ id: c.id, header: c.header, cell: ({ row }) => c.cell(row.original) })),
-    [columns],
+    () => [
+      ...(selection ? [{ id: SELECT, header: '', cell: () => null }] : []),
+      ...columns.map((c) => ({ id: c.id, header: c.header, cell: ({ row }: { row: { original: T } }) => c.cell(row.original) })),
+      ...(rowActions ? [{ id: ACTIONS, header: t('table.actionsColumn'), cell: () => null }] : []),
+    ],
+    [columns, selection, rowActions, t],
   )
   const table = useTable({ features, columns: defs, data: rows, getRowId })
   const byId = useMemo(() => new Map(columns.map((c) => [c.id, c])), [columns])
@@ -75,6 +94,10 @@ export function DataTable<T extends RowData>({ caption, columns, rows, total, ge
   useEffect(() => {
     if (outOfRange) clampTo(total)
   }, [outOfRange, clampTo, total])
+
+  const selectedCount = selection?.selected.size ?? 0
+  const allSelected = rows.length > 0 && selectedCount === rows.length
+  const labelOf = (row: T) => getRowLabel?.(row) ?? getRowId(row)
 
   const open = (row: T) => onRowOpen?.(row)
   const onRowClick = (e: MouseEvent<HTMLTableRowElement>, row: T) => {
@@ -99,6 +122,23 @@ export function DataTable<T extends RowData>({ caption, columns, rows, total, ge
           {table.getHeaderGroups().map((group) => (
             <tr key={group.id}>
               {group.headers.map((header) => {
+                if (header.column.id === SELECT)
+                  return (
+                    <th key={header.id} scope="col" className={cn(stickyEdge, 'top-0 left-0 z-30 w-12 border-b border-gray-200 !bg-gray-100 px-4 py-3')}>
+                      <Checkbox
+                        aria-label={t('table.selectAll')}
+                        checked={allSelected}
+                        indeterminate={selectedCount > 0 && !allSelected}
+                        onChange={(e) => selection?.setAll(e.target.checked)}
+                      />
+                    </th>
+                  )
+                if (header.column.id === ACTIONS)
+                  return (
+                    <th key={header.id} scope="col" className={cn(stickyEdge, 'top-0 right-0 z-30 w-16 border-b border-gray-200 !bg-gray-100 px-4 py-3')}>
+                      <span className="sr-only">{t('table.actionsColumn')}</span>
+                    </th>
+                  )
                 const col = byId.get(header.column.id)!
                 const active = sort?.field === col.id
                 return (
@@ -139,9 +179,22 @@ export function DataTable<T extends RowData>({ caption, columns, rows, total, ge
               tabIndex={onRowOpen ? 0 : undefined}
               onClick={onRowOpen ? (e) => onRowClick(e, row.original) : undefined}
               onKeyDown={onRowOpen ? (e) => onRowKey(e, row.original) : undefined}
-              className={cn('border-b border-gray-100 hover:bg-blue-50/50', onRowOpen && 'cursor-pointer focus-visible:bg-blue-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500')}
+              className={cn('hover:bg-blue-50/50', selection?.selected.has(row.id) && 'bg-blue-50', onRowOpen && 'cursor-pointer focus-visible:bg-blue-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500')}
             >
               {row.getAllCells().map((cell) => {
+                const picked = selection?.selected.has(row.id) ?? false
+                if (cell.column.id === SELECT)
+                  return (
+                    <td key={cell.id} className={cn(stickyEdge, 'left-0 z-10 border-b border-gray-100 px-4 py-3', picked && '!bg-blue-50')}>
+                      <Checkbox aria-label={t('table.selectRow', { name: labelOf(row.original) })} checked={picked} onChange={() => selection?.toggle(row.id)} />
+                    </td>
+                  )
+                if (cell.column.id === ACTIONS)
+                  return (
+                    <td key={cell.id} className={cn(stickyEdge, 'right-0 z-10 border-b border-gray-100 px-4 py-3', picked && '!bg-blue-50')}>
+                      <RowActions name={labelOf(row.original)}>{rowActions?.(row.original)}</RowActions>
+                    </td>
+                  )
                 const col = byId.get(cell.column.id)!
                 const content = flexRender(cell.column.columnDef.cell, cell.getContext())
                 return (
@@ -168,6 +221,11 @@ export function DataTable<T extends RowData>({ caption, columns, rows, total, ge
     <section data-slot="data-table" className="flex min-h-80 min-w-0 flex-1 flex-col px-7 py-5">
       {toolbar}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white">
+        {selection && selectedCount > 0 ? (
+          <BulkActionBar count={selectedCount} onClear={selection.clear}>
+            {bulkActions}
+          </BulkActionBar>
+        ) : null}
         <div className="min-h-0 flex-1 overflow-auto">{body}</div>
         {showFooter ? <Pagination page={page} pageSize={pageSize} total={total} onPage={url.setPage} onPageSize={url.setPageSize} /> : null}
       </div>

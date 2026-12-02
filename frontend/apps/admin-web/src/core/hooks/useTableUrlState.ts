@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { useSearchParams } from 'react-router'
 import { isIsoDate, validateDateRange, type DateRangeError } from '@/core/format'
-import { clampPage, DEFAULT_PAGE_SIZE, PAGE_SIZES, type PageSize } from '@/core/ui/data-table/pagination'
+import { clampPage, DEFAULT_PAGE_SIZE, PAGE_SIZES, type PageSize } from '@/core/ui/data-table/pageMath'
 
 export type SortDir = 'asc' | 'desc'
 export interface Sort {

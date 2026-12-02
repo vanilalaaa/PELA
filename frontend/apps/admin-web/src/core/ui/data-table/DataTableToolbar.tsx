@@ -1,0 +1,133 @@
+import { MagnifyingGlass } from '@phosphor-icons/react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { formatDate, todayVn } from '@/core/format'
+import type { TableUrl } from '@/core/hooks/useTableUrlState'
+import { Button } from '../button'
+import { Input } from '../input'
+import { errorId } from '../lib/ids'
+
+export const SEARCH_DEBOUNCE_MS = 300
+
+export interface SelectFilter {
+  key: string
+  /** Nhãn cho trình đọc màn hình và lựa chọn "tất cả" (vd. "Trạng thái"). */
+  label: string
+  allLabel: string
+  options: { value: string; label: string }[]
+}
+
+const selectClass = 'h-12 cursor-pointer rounded-input border-2 border-gray-200 bg-white px-3 font-semibold text-gray-900 outline-none focus:border-blue-500'
+
+/**
+ * Thanh lọc phía trên bảng: ô tìm (debounce 300 ms, `replace`), select, khoảng ngày; "Xóa bộ lọc" chỉ hiện khi có bộ
+ * lọc. Mọi giá trị nằm trên URL (`useTableUrlState`); `children` là vùng nút của trang (bên phải).
+ */
+export function DataTableToolbar({
+  url,
+  searchLabel,
+  selects = [],
+  dateRange = false,
+  children,
+}: {
+  url: TableUrl
+  searchLabel: string
+  selects?: SelectFilter[]
+  dateRange?: boolean
+  children?: ReactNode
+}) {
+  const { t } = useTranslation()
+  const { state } = url
+  const id = useId()
+
+  // Ô tìm giữ chữ đang gõ cục bộ; đồng bộ lại khi URL đổi từ ngoài (Back, Xóa bộ lọc).
+  const [draft, setDraft] = useState(state.q)
+  const [synced, setSynced] = useState(state.q)
+  if (synced !== state.q) {
+    setSynced(state.q)
+    setDraft(state.q)
+  }
+  const { setQ } = url
+  useEffect(() => {
+    if (draft.trim() === state.q) return undefined
+    const timer = window.setTimeout(() => setQ(draft), SEARCH_DEBOUNCE_MS)
+    return () => window.clearTimeout(timer)
+  }, [draft, state.q, setQ])
+
+  const rangeId = `${id}-range`
+  const summary =
+    state.from && state.to
+      ? t('table.rangeBoth', { from: formatDate(state.from), to: formatDate(state.to) })
+      : state.from
+        ? t('table.rangeFrom', { from: formatDate(state.from) })
+        : state.to
+          ? t('table.rangeTo', { to: formatDate(state.to) })
+          : null
+
+  return (
+    <search aria-label={t('table.filters')} className="mb-4 flex shrink-0 flex-wrap items-start gap-3">
+      <div className="relative w-80 max-w-full">
+        <MagnifyingGlass aria-hidden="true" size={20} weight="bold" className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-gray-400" />
+        <Input type="search" aria-label={searchLabel} placeholder={searchLabel} value={draft} onChange={(e) => setDraft(e.target.value)} className="pl-11" />
+      </div>
+      {selects.map((s) => (
+        <select
+          key={s.key}
+          aria-label={s.label}
+          value={state.selects[s.key] ?? ''}
+          onChange={(e) => url.setSelect(s.key, e.target.value || null)}
+          className={selectClass}
+        >
+          <option value="">{s.allLabel}</option>
+          {s.options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      ))}
+      {dateRange ? (
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-2">
+            <Input
+              type="date"
+              aria-label={t('table.dateFrom')}
+              aria-describedby={url.rangeError ? errorId(rangeId) : undefined}
+              invalid={url.rangeError !== null}
+              max={todayVn()}
+              value={state.from ?? ''}
+              onChange={(e) => url.setRange(e.target.value || null, state.to)}
+              className="w-44"
+            />
+            <span aria-hidden="true" className="text-gray-400">
+              –
+            </span>
+            <Input
+              type="date"
+              aria-label={t('table.dateTo')}
+              aria-describedby={url.rangeError ? errorId(rangeId) : undefined}
+              invalid={url.rangeError !== null}
+              max={todayVn()}
+              value={state.to ?? ''}
+              onChange={(e) => url.setRange(state.from, e.target.value || null)}
+              className="w-44"
+            />
+          </div>
+          {url.rangeError ? (
+            <p id={errorId(rangeId)} role="alert" className="text-caption font-bold text-coral-700">
+              {t(`table.rangeError.${url.rangeError}`)}
+            </p>
+          ) : summary ? (
+            <p className="text-caption font-semibold text-gray-500">{summary}</p>
+          ) : null}
+        </div>
+      ) : null}
+      {url.hasFilters ? (
+        <Button variant="ghost" className="h-12" onClick={url.clearFilters}>
+          {t('state.noResults.clear')}
+        </Button>
+      ) : null}
+      {children ? <div className="ml-auto flex items-center gap-3">{children}</div> : null}
+    </search>
+  )
+}
