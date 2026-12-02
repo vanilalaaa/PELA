@@ -291,6 +291,50 @@ paths:
         '404':
           description: "Mã: USER_NOT_FOUND"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /account:
+    get:
+      summary: Xem thông tin tài khoản (UC-04)
+      operationId: getAccount
+      tags: [identity]
+      responses:
+        '200':
+          description: Tài khoản
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Account'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+    patch:
+      summary: Đổi tên hiển thị / username (UC-04, Profile.Edit, BR-32)
+      description: |
+        Trường bỏ trống hoặc trùng giá trị hiện tại thì không đổi và không tính thời gian chờ.
+        Tên hiển thị đổi tối đa một lần mỗi `profile.name_cooldown_days` ngày, username mỗi
+        `profile.username_cooldown_days` ngày; lần đặt đầu tiên không phải chờ. Username lưu chữ thường,
+        3–30 ký tự `a-z 0-9 . _`, duy nhất. Hai trường được kiểm tra trước khi ghi: vi phạm một trường thì không đổi gì.
+      operationId: updateAccount
+      tags: [identity]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fullName: {type: string, minLength: 1, maxLength: 100}
+                username: {type: string, maxLength: 30}
+      responses:
+        '200':
+          description: Tài khoản sau khi đổi
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Account'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '409':
+          description: |
+            PROFILE_CHANGE_COOLDOWN — details {field, changeableAt}; USERNAME_TAKEN — details {field}.
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
   /admin/me:
     get:
       summary: Hồ sơ Admin — Admin web gọi để xác nhận quyền (SEC-3)
@@ -1232,6 +1276,20 @@ components:
         status: {type: string, enum: [unverified, active, suspended, pending_deletion]}
         cefrLevel: {type: [string, 'null'], enum: [A1, A2, B1, B2, C1, C2, null]}
         timezone: {type: string}
+    Account:
+      type: object
+      required: [userId, email, fullName, status, timezone]
+      properties:
+        userId: {type: string, format: uuid}
+        email: {type: string, format: email}
+        fullName: {type: string}
+        username: {type: [string, 'null']}
+        avatarUrl: {type: [string, 'null'], description: URL ký tạm (hết hạn sau profile.avatar_url_ttl_sec giây)}
+        status: {type: string, enum: [unverified, active, suspended, pending_deletion]}
+        cefrLevel: {type: [string, 'null'], enum: [A1, A2, B1, B2, C1, C2, null]}
+        timezone: {type: string}
+        fullNameChangeableAt: {type: [string, 'null'], format: date-time, description: null = đổi được ngay (BR-32)}
+        usernameChangeableAt: {type: [string, 'null'], format: date-time, description: null = đổi được ngay (BR-32)}
     WritingSubmitRequest:
       type: object
       required: [submissionId, promptSource, text]

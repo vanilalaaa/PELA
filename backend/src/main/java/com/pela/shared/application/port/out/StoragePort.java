@@ -12,6 +12,8 @@ public interface StoragePort {
     String IMPORTS_BUCKET = "imports";
     /** Bucket audio bài nghe đã lưu (BR-37). */
     String LISTENING_AUDIO_BUCKET = "listening-audio";
+    /** Ảnh đại diện learner (Profile.Edit.Avatar); client nhận URL ký tạm. */
+    String AVATARS_BUCKET = "avatars";
 
     /** Ghi đè nếu đã có. */
     void upload(String bucket, String path, byte[] content, String contentType);

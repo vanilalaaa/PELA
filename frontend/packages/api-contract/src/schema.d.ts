@@ -219,6 +219,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Xem thông tin tài khoản (UC-04) */
+        get: operations["getAccount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Đổi tên hiển thị / username (UC-04, Profile.Edit, BR-32)
+         * @description Trường bỏ trống hoặc trùng giá trị hiện tại thì không đổi và không tính thời gian chờ.
+         *     Tên hiển thị đổi tối đa một lần mỗi `profile.name_cooldown_days` ngày, username mỗi
+         *     `profile.username_cooldown_days` ngày; lần đặt đầu tiên không phải chờ. Username lưu chữ thường,
+         *     3–30 ký tự `a-z 0-9 . _`, duy nhất. Hai trường được kiểm tra trước khi ghi: vi phạm một trường thì không đổi gì.
+         */
+        patch: operations["updateAccount"];
+        trace?: never;
+    };
     "/admin/me": {
         parameters: {
             query?: never;
@@ -895,6 +919,31 @@ export interface components {
             /** @enum {string|null} */
             cefrLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | null;
             timezone: string;
+        };
+        Account: {
+            /** Format: uuid */
+            userId: string;
+            /** Format: email */
+            email: string;
+            fullName: string;
+            username?: string | null;
+            /** @description URL ký tạm (hết hạn sau profile.avatar_url_ttl_sec giây) */
+            avatarUrl?: string | null;
+            /** @enum {string} */
+            status: "unverified" | "active" | "suspended" | "pending_deletion";
+            /** @enum {string|null} */
+            cefrLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | null;
+            timezone: string;
+            /**
+             * Format: date-time
+             * @description null = đổi được ngay (BR-32)
+             */
+            fullNameChangeableAt?: string | null;
+            /**
+             * Format: date-time
+             * @description null = đổi được ngay (BR-32)
+             */
+            usernameChangeableAt?: string | null;
         };
         WritingSubmitRequest: {
             /**
@@ -1884,6 +1933,67 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    getAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tài khoản */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+        };
+    };
+    updateAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    fullName?: string;
+                    username?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Tài khoản sau khi đổi */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+            /** @description PROFILE_CHANGE_COOLDOWN — details {field, changeableAt}; USERNAME_TAKEN — details {field}. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
         };
     };
     getAdminMe: {

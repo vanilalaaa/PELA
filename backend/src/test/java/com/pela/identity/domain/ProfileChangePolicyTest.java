@@ -1,0 +1,37 @@
+package com.pela.identity.domain;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Instant;
+import org.junit.jupiter.api.Test;
+
+class ProfileChangePolicyTest {
+
+    private final ProfileChangePolicy policy = new ProfileChangePolicy(10, 30);
+    private final Instant changed = Instant.parse("2026-11-01T00:00:00Z");
+
+    @Test
+    void firstChangeIsAlwaysAllowed() {
+        assertThat(policy.nameChangeableAt(null, changed)).isNull();
+        assertThat(policy.usernameChangeableAt(null, changed)).isNull();
+    }
+
+    @Test
+    void nameWaitsTenDaysAndUsernameThirty() {
+        Instant nineDays = changed.plusSeconds(9 * 86400);
+        assertThat(policy.nameChangeableAt(changed, nineDays)).isEqualTo(Instant.parse("2026-11-11T00:00:00Z"));
+        assertThat(policy.nameChangeableAt(changed, Instant.parse("2026-11-11T00:00:00Z"))).isNull();
+        assertThat(policy.usernameChangeableAt(changed, Instant.parse("2026-11-30T23:59:59Z")))
+                .isEqualTo(Instant.parse("2026-12-01T00:00:00Z"));
+        assertThat(policy.usernameChangeableAt(changed, Instant.parse("2026-12-01T00:00:00Z"))).isNull();
+    }
+
+    @Test
+    void usernameRules() {
+        assertThat(Username.normalize("  Van.Huynh_1 ")).isEqualTo("van.huynh_1");
+        assertThat(Username.isValid("van.huynh_1")).isTrue();
+        assertThat(Username.isValid("ab")).isFalse();
+        assertThat(Username.isValid("has space")).isFalse();
+        assertThat(Username.isValid("a".repeat(31))).isFalse();
+    }
+}

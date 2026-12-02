@@ -1,0 +1,22 @@
+package com.pela.identity.application.port.in;
+
+import java.time.Instant;
+import java.util.UUID;
+
+/** UC-04: xem và sửa thông tin tài khoản của chính người gọi (Profile.Edit, BR-32). */
+public interface AccountUseCase {
+
+    AccountView account(UUID userId);
+
+    /** Trường null = không đổi. */
+    AccountView updateProfile(UUID userId, String fullName, String username);
+
+    /**
+     * {@code avatarUrl}: URL ký tạm (bucket riêng tư) hoặc null. {@code fullNameChangeableAt},
+     * {@code usernameChangeableAt}: null = đổi được ngay.
+     */
+    record AccountView(UUID userId, String email, String fullName, String username, String avatarUrl,
+            String status, String cefrLevel, String timezone, Instant fullNameChangeableAt,
+            Instant usernameChangeableAt) {
+    }
+}
