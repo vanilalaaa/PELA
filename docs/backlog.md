@@ -77,6 +77,10 @@ Việc đã biết phải làm nhưng chưa tới lượt. Khi bắt đầu mộ
 
 ## Admin web
 
+- **Tính embedding bù cho đề Writing (`POST /admin/question-bank/embeddings/backfill`):** endpoint đã có trong openapi nhưng
+  chưa nối ở admin-web (đợt 2 chỉ làm nhập, danh sách, sửa, ngừng sử dụng). Cần một nút "Tính lại embedding" cho đề chưa có
+  vector (lỗi `EMBEDDING_UNAVAILABLE` khi lưu, đề seed `retired` chờ `EmbedMissingPromptsJob`), hiện số đề đã xử lý.
+
 - **Select dùng chung (U8):** thay `<select>` mặc định của trình duyệt (bộ lọc trạng thái ở `DataTableToolbar`, cỡ trang ở
   `Pagination`) bằng một `Select` dùng chung trong `core/ui`, cùng hình thức với `Input` (viền 2, bo 16, màu focus, trạng thái
   lỗi) và dùng bàn phím/đọc màn hình nhất quán. Làm cùng đợt dựng danh sách Tài khoản người học, nơi bộ lọc trạng thái xuất
