@@ -16,6 +16,8 @@ pnpm --filter admin-web test         # vitest + Testing Library (jsdom)
 pnpm depcruise                       # trong frontend/: kiểm ranh giới tầng
 ```
 
+Test `noHardcodedText` và `viSpelling` quét mã nguồn bằng `import.meta.glob`; cache cục bộ của vitest (`frontend/node_modules/.vitest-cache`) giữ danh sách file cũ nên **có thể bỏ sót file mới thêm** (qua trên máy nhưng fail trên CI sạch). Thêm hoặc đổi tên file `.ts/.tsx` thì xóa thư mục cache đó rồi chạy lại `pnpm test` trước khi push. Chữ tiếng Việt dùng cho dữ liệu mẫu (demo, mock) đặt trong `@pela/fixtures`, không viết trong mã nguồn.
+
 Biến môi trường (xem `.env.example`, không đặt bí mật): `VITE_DATA_SOURCE=mock` ép mọi màn dùng mock (kể cả phiên Admin giả ở `@pela/fixtures`, bản build thật không chứa); `VITE_API_BASE_URL` là URL backend (tự thêm `/v1`), chưa đặt thì chạy mock.
 
 ## Cấu trúc

@@ -1,3 +1,4 @@
+import devTable from '@pela/fixtures/mock/dev-table.json'
 import { normalizeVi, toApiDateRange } from '@/core/format'
 import type { Sort } from '@/core/hooks/useTableUrlState'
 
@@ -11,8 +12,9 @@ export interface DemoRow {
   note: string
 }
 
-const FIRST = ['Hà', 'Linh', 'Minh', 'Đức', 'Thảo', 'Quân', 'Ngọc', 'Phúc', 'Vy', 'Khôi']
-const LAST = ['Trần', 'Nguyễn', 'Lê', 'Phạm', 'Đặng', 'Võ', 'Hoàng']
+// Họ, tên và ghi chú mẫu nằm ở @pela/fixtures/mock/dev-table.json (chữ hiển thị không viết trong mã nguồn).
+const FIRST = devTable.firstNames
+const LAST = devTable.lastNames
 
 export const DEMO_ROWS: DemoRow[] = Array.from({ length: 126 }, (_, i) => {
   const name = `${LAST[i % LAST.length]} ${FIRST[(i * 3) % FIRST.length]} ${FIRST[(i * 7 + 1) % FIRST.length]}`
@@ -24,7 +26,7 @@ export const DEMO_ROWS: DemoRow[] = Array.from({ length: 126 }, (_, i) => {
     email: `user${i + 1}@example.test`,
     status: i % 5 === 0 ? 'suspended' : 'active',
     createdAt: `2026-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}T08:00:00+07:00`,
-    note: `Ghi chú mẫu dài cho dòng số ${i + 1}, dùng để thử cắt chữ bằng dấu ba chấm khi bảng thiếu chỗ`,
+    note: devTable.noteTemplate.replace('{n}', String(i + 1)),
   }
 })
 
