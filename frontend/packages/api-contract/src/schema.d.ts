@@ -243,6 +243,27 @@ export interface paths {
         patch: operations["updateAccount"];
         trace?: never;
     };
+    "/account/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tải ảnh đại diện (UC-04, Profile.Edit.Avatar)
+         * @description JPG hoặc PNG (nhận diện theo nội dung file), tối đa `profile.avatar_max_bytes` (5 MB). Ảnh được thu nhỏ để cạnh
+         *     dài nhất không quá `profile.avatar_max_px`, bỏ siêu dữ liệu, lưu ở bucket riêng tư `avatars`; ảnh cũ bị xoá.
+         */
+        post: operations["uploadAvatar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/me": {
         parameters: {
             query?: never;
@@ -1994,6 +2015,53 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationFailed"];
+        };
+    };
+    uploadAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Tài khoản với avatarUrl mới */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+            /** @description AVATAR_UNSUPPORTED_TYPE; AVATAR_TOO_LARGE — details {maxBytes}; VALIDATION_FAILED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Mã: STORAGE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     getAdminMe: {

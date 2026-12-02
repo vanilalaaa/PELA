@@ -13,6 +13,9 @@ public interface AccountProfilePort {
     /** false nếu username đã có người dùng (unique không phân biệt hoa thường). */
     boolean updateUsername(UUID userId, String username, Instant changedAt);
 
+    /** Ghi đường dẫn ảnh mới; trả giá trị cũ (null nếu chưa có). */
+    String replaceAvatar(UUID userId, String avatarPath);
+
     record ProfileChangeTimes(Instant fullNameChangedAt, Instant usernameChangedAt) {
     }
 }

@@ -335,6 +335,37 @@ paths:
             PROFILE_CHANGE_COOLDOWN — details {field, changeableAt}; USERNAME_TAKEN — details {field}.
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422': {$ref: '#/components/responses/ValidationFailed'}
+  /account/avatar:
+    post:
+      summary: Tải ảnh đại diện (UC-04, Profile.Edit.Avatar)
+      description: |
+        JPG hoặc PNG (nhận diện theo nội dung file), tối đa `profile.avatar_max_bytes` (5 MB). Ảnh được thu nhỏ để cạnh
+        dài nhất không quá `profile.avatar_max_px`, bỏ siêu dữ liệu, lưu ở bucket riêng tư `avatars`; ảnh cũ bị xoá.
+      operationId: uploadAvatar
+      tags: [identity]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+      responses:
+        '200':
+          description: Tài khoản với avatarUrl mới
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Account'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '422':
+          description: "AVATAR_UNSUPPORTED_TYPE; AVATAR_TOO_LARGE — details {maxBytes}; VALIDATION_FAILED"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '503':
+          description: "Mã: STORAGE_UNAVAILABLE"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /admin/me:
     get:
       summary: Hồ sơ Admin — Admin web gọi để xác nhận quyền (SEC-3)

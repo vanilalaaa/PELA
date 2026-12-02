@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -14,7 +16,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.pela.identity.application.port.out.SupabaseAuthPort;
 import com.pela.shared.application.port.out.StoragePort;
 import com.pela.support.PostgresIntegrationTest;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.util.UUID;
+import javax.imageio.ImageIO;
+import org.mockito.ArgumentCaptor;
+import org.springframework.mock.web.MockMultipartFile;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -114,6 +121,46 @@ class AccountIT extends PostgresIntegrationTest {
         mvc.perform(as(patch("/v1/account")).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"bad name!\"}"))
                 .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void avatarUploadResizesStoresAndReplacesOldFile() throws Exception {
+        jdbc.update("UPDATE users SET avatar_url = ? WHERE user_id = ?", userId + "/old.png", userId);
+        BufferedImage img = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_RGB);
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        ImageIO.write(img, "png", png);
+
+        mvc.perform(as(multipart("/v1/account/avatar")
+                        .file(new MockMultipartFile("file", "me.png", "image/png", png.toByteArray()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.avatarUrl").value(org.hamcrest.Matchers.startsWith(
+                        "https://signed.example.test/" + userId + "/")));
+
+        ArgumentCaptor<String> path = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<byte[]> bytes = ArgumentCaptor.forClass(byte[].class);
+        verify(storage).upload(eq(StoragePort.AVATARS_BUCKET), path.capture(), bytes.capture(), eq("image/png"));
+        assertThat(path.getValue()).startsWith(userId + "/").endsWith(".png");
+        assertThat(ImageIO.read(new java.io.ByteArrayInputStream(bytes.getValue())).getWidth()).isEqualTo(512);
+        assertThat(jdbc.queryForObject("SELECT avatar_url FROM users WHERE user_id = ?", String.class, userId))
+                .isEqualTo(path.getValue());
+        verify(storage).delete(StoragePort.AVATARS_BUCKET, userId + "/old.png");
+    }
+
+    @Test
+    void avatarRejectsWrongTypeAndOversize() throws Exception {
+        mvc.perform(as(multipart("/v1/account/avatar")
+                        .file(new MockMultipartFile("file", "x.gif", "image/png", "GIF89a....".getBytes()))))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.code").value("AVATAR_UNSUPPORTED_TYPE"));
+
+        byte[] big = new byte[5 * 1024 * 1024 + 1];
+        big[0] = (byte) 0xFF;
+        big[1] = (byte) 0xD8;
+        big[2] = (byte) 0xFF;
+        mvc.perform(as(multipart("/v1/account/avatar")
+                        .file(new MockMultipartFile("file", "x.jpg", "image/jpeg", big))))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.code").value("AVATAR_TOO_LARGE"));
     }
 
     @Test

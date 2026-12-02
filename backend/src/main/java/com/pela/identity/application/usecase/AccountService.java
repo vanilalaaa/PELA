@@ -3,6 +3,11 @@ package com.pela.identity.application.usecase;
 import com.pela.identity.application.port.in.AccountUseCase;
 import com.pela.identity.application.port.out.AccountProfilePort;
 import com.pela.identity.application.port.out.AccountProfilePort.ProfileChangeTimes;
+import com.pela.identity.application.port.out.ImageResizePort;
+import com.pela.identity.domain.AvatarFormat;
+import com.pela.shared.application.port.out.IdGeneratorPort;
+import com.pela.shared.application.port.out.StoragePort;
+import com.pela.shared.domain.exception.ServiceUnavailableException;
 import com.pela.identity.application.port.out.UserAccountPort;
 import com.pela.identity.domain.ProfileChangePolicy;
 import com.pela.identity.domain.UserAccount;
@@ -18,22 +23,30 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
-/** UC-04: xem tài khoản, đổi tên hiển thị và username theo thời gian chờ BR-32. */
+/** UC-04: xem tài khoản, đổi tên hiển thị và username theo thời gian chờ BR-32, đổi ảnh đại diện. */
 @Service
 public class AccountService implements AccountUseCase {
 
     static final String NAME_COOLDOWN_SETTING = "profile.name_cooldown_days";
     static final String USERNAME_COOLDOWN_SETTING = "profile.username_cooldown_days";
     static final int FULL_NAME_MAX = 100;
+    static final String AVATAR_MAX_BYTES_SETTING = "profile.avatar_max_bytes";
+    static final String AVATAR_MAX_PX_SETTING = "profile.avatar_max_px";
 
     private final UserAccountPort accounts;
     private final AccountProfilePort profiles;
     private final AvatarLinks avatars;
     private final SettingsPort settings;
     private final ClockPort clock;
+    private final ImageResizePort images;
+    private final StoragePort storage;
+    private final IdGeneratorPort ids;
 
     AccountService(UserAccountPort accounts, AccountProfilePort profiles, AvatarLinks avatars, SettingsPort settings,
-            ClockPort clock) {
+            ClockPort clock, ImageResizePort images, StoragePort storage, IdGeneratorPort ids) {
+        this.images = images;
+        this.storage = storage;
+        this.ids = ids;
         this.accounts = accounts;
         this.profiles = profiles;
         this.avatars = avatars;
@@ -80,6 +93,45 @@ public class AccountService implements AccountUseCase {
             profiles.updateFullName(userId, fullName, now);
         }
         return view(load(userId), now);
+    }
+
+    @Override
+    public AccountView uploadAvatar(UUID userId, byte[] content) {
+        load(userId);
+        int maxBytes = settings.requiredInt(AVATAR_MAX_BYTES_SETTING);
+        if (content == null || content.length == 0) {
+            throw invalid("file", "is required");
+        }
+        if (content.length > maxBytes) {
+            throw new ValidationFailedException("AVATAR_TOO_LARGE", "Avatar is too large",
+                    Map.of("maxBytes", maxBytes));
+        }
+        AvatarFormat format = AvatarFormat.detect(content).orElseThrow(AccountService::unsupportedAvatar);
+        byte[] resized;
+        try {
+            resized = images.fitWithin(content, format, settings.requiredInt(AVATAR_MAX_PX_SETTING));
+        } catch (ImageResizePort.InvalidImageException ex) {
+            throw unsupportedAvatar();
+        }
+        String path = userId + "/" + ids.newId() + "." + format.extension();
+        try {
+            storage.upload(StoragePort.AVATARS_BUCKET, path, resized, format.contentType());
+        } catch (StoragePort.StorageException ex) {
+            throw new ServiceUnavailableException("STORAGE_UNAVAILABLE", "File storage is unavailable", null);
+        }
+        String previous = profiles.replaceAvatar(userId, path);
+        if (previous != null && !AvatarLinks.isExternal(previous) && !previous.equals(path)) {
+            try {
+                storage.delete(StoragePort.AVATARS_BUCKET, previous);
+            } catch (StoragePort.StorageException ignored) {
+                // Ảnh cũ mồ côi không ảnh hưởng người dùng
+            }
+        }
+        return view(load(userId), clock.now());
+    }
+
+    private static ValidationFailedException unsupportedAvatar() {
+        return new ValidationFailedException("AVATAR_UNSUPPORTED_TYPE", "Avatar must be a JPG or PNG image", null);
     }
 
     private AccountView view(UserAccount account, Instant now) {

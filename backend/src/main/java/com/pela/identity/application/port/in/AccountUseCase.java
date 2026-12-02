@@ -11,6 +11,9 @@ public interface AccountUseCase {
     /** Trường null = không đổi. */
     AccountView updateProfile(UUID userId, String fullName, String username);
 
+    /** Profile.Edit.Avatar: JPG/PNG, tối đa profile.avatar_max_bytes, tự thu nhỏ. */
+    AccountView uploadAvatar(UUID userId, byte[] content);
+
     /**
      * {@code avatarUrl}: URL ký tạm (bucket riêng tư) hoặc null. {@code fullNameChangeableAt},
      * {@code usernameChangeableAt}: null = đổi được ngay.

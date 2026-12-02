@@ -6,7 +6,12 @@ import com.pela.shared.adapter.in.web.CurrentUserId;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import java.util.UUID;
+import java.io.IOException;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -31,6 +36,12 @@ public class AccountController {
     @PatchMapping
     public AccountView update(@CurrentUserId UUID userId, @Valid @RequestBody UpdateAccountRequest request) {
         return account.updateProfile(userId, request.fullName(), request.username());
+    }
+
+    @PostMapping(path = "/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public AccountView uploadAvatar(@CurrentUserId UUID userId, @RequestParam("file") MultipartFile file)
+            throws IOException {
+        return account.uploadAvatar(userId, file.getBytes());
     }
 
     public record UpdateAccountRequest(@Size(max = 100) String fullName, @Size(max = 30) String username) {
