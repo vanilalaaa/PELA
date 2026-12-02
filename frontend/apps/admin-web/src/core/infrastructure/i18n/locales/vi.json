@@ -14,7 +14,13 @@
     "close": "Đóng",
     "backHome": "Về Trang chủ",
     "processing": "Đang xử lý…",
-    "loading": "Đang tải…"
+    "loading": "Đang tải…",
+    "unsaved": {
+      "title": "Rời trang này?",
+      "description": "Thay đổi chưa lưu sẽ mất.",
+      "leave": "Rời trang",
+      "stay": "Ở lại"
+    }
   },
   "nav": {
     "label": "Điều hướng chính",
@@ -165,6 +171,17 @@
       "order": "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.",
       "future": "Không chọn ngày trong tương lai.",
       "invalid": "Ngày không hợp lệ."
-    }
+    },
+    "orderColumn": "Thứ tự",
+    "reorderHandle": "Kéo để đổi thứ tự {{name}}",
+    "moveUp": "Chuyển {{name}} lên",
+    "moveDown": "Chuyển {{name}} xuống"
+  },
+  "upload": {
+    "drop": "Kéo thả tệp vào đây",
+    "or": "hoặc",
+    "choose": "Chọn tệp",
+    "dropActive": "Thả tệp để tải lên",
+    "selected": "Đã chọn {{name}}"
   }
 }

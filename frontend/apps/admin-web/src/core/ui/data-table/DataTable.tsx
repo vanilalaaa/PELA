@@ -1,6 +1,6 @@
 import { CaretDown, CaretUp, CaretUpDown } from '@phosphor-icons/react'
 import { flexRender, tableFeatures, useTable, type ColumnDef, type RowData } from '@tanstack/react-table'
-import { useEffect, useMemo, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, type ComponentProps, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useHorizontalScroll } from '@/core/hooks/useHorizontalScroll'
 import type { RowSelection } from '@/core/hooks/useRowSelection'
@@ -13,6 +13,7 @@ import { TableSkeleton } from '../table-skeleton'
 import { BulkActionBar } from './BulkActionBar'
 import { Pagination } from './Pagination'
 import { RowActions } from './RowActions'
+import { ReorderCell, ReorderProvider, SortableTr, type ReorderConfig } from './SortableRows'
 import { lastPageOf } from './pageMath'
 
 export interface Column<T extends RowData> {
@@ -63,11 +64,14 @@ export interface DataTableProps<T extends RowData> {
   getRowLabel?: (row: T) => string
   /** Menu thao tác cuối dòng: các `DropdownMenuItem`. */
   rowActions?: (row: T) => ReactNode
+  /** Đổi thứ tự dòng (kéo thả + nút Lên/Xuống). Chỉ bật khi trang cho phép (xem điều kiện ở trang). */
+  reorder?: ReorderConfig
 }
 
 const features = tableFeatures({})
 const SELECT = '__select'
 const ACTIONS = '__actions'
+const ORDER = '__order'
 const stickyEdge = 'sticky z-20 bg-white'
 /** Chiều rộng cột checkbox (w-12) để cột ghim bám ngay sau nó. */
 const SELECT_WIDTH = '3rem'
@@ -80,7 +84,7 @@ const INTERACTIVE = 'a,button,input,select,textarea,label,[role="menuitem"],[rol
  * Bố cục (UI-4): đặt trong cha `flex min-h-0 flex-1 flex-col`; thanh lọc và chân trang cố định, thân bảng cuộn trong
  * vùng của nó (dọc và ngang), tiêu đề cột dính khi cuộn dọc.
  */
-export function DataTable<T extends RowData>({ caption, columns, rows, total, getRowId, status, isFetching = false, onRetry, url, toolbar, emptyState, onRowOpen, selection, bulkActions, getRowLabel, rowActions }: DataTableProps<T>) {
+export function DataTable<T extends RowData>({ caption, columns, rows, total, getRowId, status, isFetching = false, onRetry, url, toolbar, emptyState, onRowOpen, selection, bulkActions, getRowLabel, rowActions, reorder }: DataTableProps<T>) {
   const { t } = useTranslation()
   const { page, pageSize, sort } = url.state
   const { attach: attachScroll, onScroll, left: scrolledLeft, right: scrolledRight } = useHorizontalScroll<HTMLDivElement>()
@@ -92,10 +96,11 @@ export function DataTable<T extends RowData>({ caption, columns, rows, total, ge
   const defs = useMemo<ColumnDef<typeof features, T>[]>(
     () => [
       ...(selection ? [{ id: SELECT, header: '', cell: () => null }] : []),
+      ...(reorder ? [{ id: ORDER, header: t('table.orderColumn'), cell: () => null }] : []),
       ...columns.map((c) => ({ id: c.id, header: c.header, cell: ({ row }: { row: { original: T } }) => c.cell(row.original) })),
       ...(rowActions ? [{ id: ACTIONS, header: t('table.actionsColumn'), cell: () => null }] : []),
     ],
-    [columns, selection, rowActions, t],
+    [columns, selection, rowActions, reorder, t],
   )
   const table = useTable({ features, columns: defs, data: rows, getRowId })
   const byId = useMemo(() => new Map(columns.map((c) => [c.id, c])), [columns])
@@ -145,6 +150,12 @@ export function DataTable<T extends RowData>({ caption, columns, rows, total, ge
                         />
                     </th>
                   )
+                if (header.column.id === ORDER)
+                  return (
+                    <th key={header.id} scope="col" className="sticky top-0 z-10 w-36 border-b border-gray-200 bg-gray-100 px-3 py-3 text-caption font-extrabold whitespace-nowrap text-gray-700">
+                      {t('table.orderColumn')}
+                    </th>
+                  )
                 if (header.column.id === ACTIONS)
                   return (
                     <th key={header.id} scope="col" className={cn(stickyEdge, 'top-0 right-0 z-30 w-16 border-b border-gray-200 !bg-gray-100 px-4 py-3', scrolledRight && SHADOW_RIGHT)}>
@@ -188,10 +199,12 @@ export function DataTable<T extends RowData>({ caption, columns, rows, total, ge
             </tr>
           ))}
         </thead>
-        <tbody>
+        <ReorderBody ids={rows.map((r) => getRowId(r))} reorder={reorder}>
           {table.getRowModel().rows.map((row) => (
-            <tr
+            <RowTag
               key={row.id}
+              id={row.id}
+              sortable={!!reorder}
               tabIndex={onRowOpen ? 0 : undefined}
               onClick={onRowOpen ? (e) => onRowClick(e, row.original) : undefined}
               onKeyDown={onRowOpen ? (e) => onRowKey(e, row.original) : undefined}
@@ -199,6 +212,12 @@ export function DataTable<T extends RowData>({ caption, columns, rows, total, ge
             >
               {row.getAllCells().map((cell) => {
                 const picked = selection?.selected.has(row.id) ?? false
+                if (cell.column.id === ORDER)
+                  return (
+                    <td key={cell.id} className="border-b border-gray-100 px-3 py-1.5">
+                      <ReorderCell id={row.id} name={labelOf(row.original)} />
+                    </td>
+                  )
                 if (cell.column.id === SELECT)
                   return (
                     <td key={cell.id} className={cn(stickyEdge, 'left-0 z-10 border-b border-gray-100 px-1 py-1.5', picked && '!bg-blue-50', !pinnedId && leftEdgeShadow)}>
@@ -233,9 +252,9 @@ export function DataTable<T extends RowData>({ caption, columns, rows, total, ge
                   </td>
                 )
               })}
-            </tr>
+            </RowTag>
           ))}
-        </tbody>
+        </ReorderBody>
       </table>
     )
   }
@@ -257,4 +276,21 @@ export function DataTable<T extends RowData>({ caption, columns, rows, total, ge
       </div>
     </section>
   )
+}
+
+/** `<tbody>` có (hoặc không có) ngữ cảnh kéo thả. */
+function ReorderBody({ ids, reorder, children }: { ids: string[]; reorder?: ReorderConfig; children: ReactNode }) {
+  const body = <tbody>{children}</tbody>
+  return reorder ? (
+    <ReorderProvider ids={ids} config={reorder}>
+      {body}
+    </ReorderProvider>
+  ) : (
+    body
+  )
+}
+
+/** `<tr>` thường hoặc `<tr>` sắp xếp được. */
+function RowTag({ id, sortable, ...props }: { id: string; sortable: boolean } & ComponentProps<'tr'>) {
+  return sortable ? <SortableTr id={id} {...props} /> : <tr {...props} />
 }
