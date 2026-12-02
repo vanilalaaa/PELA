@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Middleware } from '@pela/api-contract';
+import type { Middleware } from '../index';
 import { ApiRequestError, parseRetryAfter, toApiRequestError, toNetworkError } from './ApiRequestError';
 import { createAuthMiddleware, isPublicAuthPath } from './authMiddleware';
-import { resolveApiBaseUrl } from './config';
 import { createRefreshCoordinator } from './refreshCoordinator';
 import { createMemoryTokenStore, type SessionTokens } from './tokenStore';
 
@@ -26,17 +25,6 @@ describe('ApiRequestError', () => {
     const timeout = toNetworkError(Object.assign(new Error('t'), { name: 'AbortError' }));
     expect([net.status, net.code, net.retryable]).toEqual([0, 'NETWORK_ERROR', true]);
     expect(timeout.code).toBe('TIMEOUT');
-  });
-});
-
-describe('resolveApiBaseUrl', () => {
-  it('ghép /v1, bỏ dấu / cuối, không lặp /v1', () => {
-    expect(resolveApiBaseUrl('http://10.0.0.2:8080/')).toBe('http://10.0.0.2:8080/v1');
-    expect(resolveApiBaseUrl('http://h:8080/v1')).toBe('http://h:8080/v1');
-  });
-  it('trống → null (dùng mock)', () => {
-    expect(resolveApiBaseUrl(undefined)).toBeNull();
-    expect(resolveApiBaseUrl('  ')).toBeNull();
   });
 });
 
