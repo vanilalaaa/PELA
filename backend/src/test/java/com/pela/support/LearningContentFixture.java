@@ -21,7 +21,7 @@ public final class LearningContentFixture {
                 lesson, topic, words);
         for (int i = 0; i < words; i++) {
             UUID vocab = UUID.randomUUID();
-            String word = "w" + level.toLowerCase() + letters(i) + topic.toString().substring(0, 4).replaceAll("[0-9]", "x");
+            String word = "w" + level.toLowerCase() + letters(i) + tag(topic);
             jdbc.update("""
                     INSERT INTO vocabulary (vocab_id, word, meaning, example_sentence, cefr_level)
                     VALUES (?, ?, ?, ?, ?)
@@ -39,12 +39,21 @@ public final class LearningContentFixture {
                 lesson, topic, order, words);
         for (int i = 0; i < words; i++) {
             UUID vocab = UUID.randomUUID();
-            String word = "l" + order + letters(i) + lesson.toString().substring(0, 4).replaceAll("[0-9]", "y");
+            String word = "l" + order + letters(i) + tag(lesson);
             jdbc.update("INSERT INTO vocabulary (vocab_id, word, meaning, example_sentence, cefr_level) VALUES (?, ?, ?, ?, ?)",
                     vocab, word, "nghia " + word, "We need the " + word + " today.", level);
             jdbc.update("INSERT INTO lesson_vocab (lesson_id, vocab_id, is_new_word) VALUES (?, ?, true)", lesson, vocab);
         }
         return lesson;
+    }
+
+    /** 8 chữ cái suy từ id để từ của các Topic test không trùng nhau (uq_vocab_curated). */
+    private static String tag(UUID id) {
+        StringBuilder sb = new StringBuilder();
+        for (char c : id.toString().replace("-", "").substring(0, 8).toCharArray()) {
+            sb.append((char) ('a' + Character.digit(c, 16)));
+        }
+        return sb.toString();
     }
 
     private static String letters(int i) {
