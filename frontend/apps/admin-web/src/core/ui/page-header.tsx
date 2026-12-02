@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
  */
 export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
   return (
-    <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-gray-200 bg-white px-7 pt-6 pb-4">
+    <div className="sticky top-0 z-30 flex shrink-0 items-start justify-between gap-4 border-b border-gray-200 bg-white px-7 pt-6 pb-4">
       <div className="min-w-0">
         <h1 data-page-title tabIndex={-1} className="font-display text-title font-bold text-gray-900 outline-none">
           {title}

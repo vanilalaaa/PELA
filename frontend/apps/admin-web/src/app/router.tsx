@@ -39,6 +39,11 @@ const devRoutes: RouteObject[] = import.meta.env.DEV
         lazy: async () => ({ Component: (await import('./pages/DevComponentsPage')).default }),
         handle: h({ titleKey: 'dev.page' }),
       },
+      {
+        path: 'dev/table',
+        lazy: async () => ({ Component: (await import('./pages/DevTablePage')).default }),
+        handle: h({ titleKey: 'dev.tablePage' }),
+      },
     ]
   : []
 

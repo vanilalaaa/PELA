@@ -1,4 +1,5 @@
 import { Plus } from '@phosphor-icons/react'
+import { Link } from 'react-router'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import adminAuth from '@pela/fixtures/mock/admin-auth.json'
@@ -34,6 +35,11 @@ export default function DevComponentsPage() {
   return (
     <>
       <PageHeader title={t('dev.page')} description={t('dev.intro')} />
+      {section(t('dev.tablePage'), (
+        <Button asChild variant="secondary" className="w-fit">
+          <Link to="/dev/table">{t('dev.dataTableLink')}</Link>
+        </Button>
+      ))}
       {section(t('dev.button'), (
         <div className="flex flex-wrap items-center gap-3">
           <Button>{t('dev.buttonPrimary')}</Button>

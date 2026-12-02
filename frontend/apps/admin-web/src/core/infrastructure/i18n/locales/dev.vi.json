@@ -51,6 +51,28 @@
       "server": "Báo máy chủ gặp sự cố",
       "rateLimited": "Báo quá nhiều yêu cầu",
       "expired": "Đăng nhập được, sau đó phiên hết hạn và quay về trang đăng nhập"
+    },
+    "tablePage": "Bảng dữ liệu",
+    "dataTableLink": "Mở demo bảng dữ liệu",
+    "table": {
+      "title": "Bảng dữ liệu mẫu",
+      "intro": "126 dòng mẫu, lọc và phân trang giả lập phía server, có độ trễ.",
+      "name": "Họ tên",
+      "email": "Email",
+      "status": "Trạng thái",
+      "createdAt": "Ngày tạo",
+      "note": "Ghi chú",
+      "active": "Đang hoạt động",
+      "suspended": "Đang bị đình chỉ",
+      "allStatuses": "Mọi trạng thái",
+      "search": "Tìm theo tên hoặc email",
+      "fakeError": "Giả lập lỗi",
+      "fakeEmpty": "Giả lập rỗng",
+      "opened": "Đã mở chi tiết {{name}}.",
+      "edited": "Đã mở sửa {{name}}.",
+      "edit": "Sửa",
+      "bulkAction": "Đình chỉ",
+      "bulkDone": "Đã xử lý {{n}} dòng."
     }
   }
 }
