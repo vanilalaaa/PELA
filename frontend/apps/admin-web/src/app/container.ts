@@ -58,5 +58,5 @@ export async function bootstrap(): Promise<UseCases> {
     })
     repo = createApiAuthRepository(apiClient)
   }
-  return { auth: createAuthUseCases(repo, tokenStore) }
+  return { auth: createAuthUseCases(repo, tokenStore), serverClock }
 }

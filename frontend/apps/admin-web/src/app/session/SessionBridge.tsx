@@ -1,13 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { watchSessionStorage } from '@/core/infrastructure/storage/localStorageTokenStore'
-import type { AdminMe } from '@/features/auth/application/types'
 import { tokenStore } from '../container'
 import { useUseCases } from '../useCases'
 import { checkSession } from './checkSession'
-import { useSession, type AdminSession } from './sessionStore'
-
-const toSession = (me: AdminMe): AdminSession => ({ adminId: me.userId, fullName: me.fullName, email: me.email, avatarUrl: me.avatarUrl })
+import { useSession } from './sessionStore'
+import { toSession } from './toSession'
 
 /**
  * Cầu nối giữa phiên (token + API) và trạng thái giao diện, đặt một lần trong Providers:

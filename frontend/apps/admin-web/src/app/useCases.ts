@@ -4,6 +4,8 @@ import type { AuthUseCases } from '@/features/auth/application/authUseCases'
 /** Use case của toàn app, tiêm từ composition root (app/container.ts); trang chỉ gọi qua hook `useUseCases`. */
 export interface UseCases {
   auth: AuthUseCases
+  /** Độ lệch giờ server − máy (ms), dùng cho đếm lùi tạm khóa đăng nhập. */
+  serverClock: { offsetMs(): number }
 }
 
 export const UseCasesContext = createContext<UseCases | null>(null)

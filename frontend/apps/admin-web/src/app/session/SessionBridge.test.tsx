@@ -14,7 +14,7 @@ function setup(loadSession: AuthUseCases['loadSession']) {
   queryClient.setQueryData(['x'], 1)
   const auth = { loadSession } as AuthUseCases
   render(
-    <UseCasesContext.Provider value={{ auth }}>
+    <UseCasesContext.Provider value={{ auth, serverClock: { offsetMs: () => 0 } }}>
       <QueryClientProvider client={queryClient}>
         <SessionBridge />
       </QueryClientProvider>

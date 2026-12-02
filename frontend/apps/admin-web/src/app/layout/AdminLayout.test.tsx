@@ -4,6 +4,7 @@ import { createMemoryRouter, Link, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useSession } from '@/app/session/sessionStore'
 import { vi as t } from '@/test/viText'
+import { TestProviders } from '@/test/TestProviders'
 import { AdminLayout } from './AdminLayout'
 import { PageHeader } from '@/core/ui/page-header'
 import type { RouteHandle } from './routeHandle'
@@ -29,7 +30,11 @@ function renderAt(path: string) {
     },
   ]
   const router = createMemoryRouter(routes, { initialEntries: [path] })
-  render(<RouterProvider router={router} />)
+  render(
+    <TestProviders>
+      <RouterProvider router={router} />
+    </TestProviders>,
+  )
   return router
 }
 

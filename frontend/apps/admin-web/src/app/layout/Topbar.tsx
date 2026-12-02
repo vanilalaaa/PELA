@@ -1,17 +1,17 @@
 import { CaretRight, SignOut, User } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router'
+import { Link } from 'react-router'
 import { useSession } from '@/app/session/sessionStore'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/core/ui/dropdown-menu'
-import { avatarInitial } from '@/core/ui/lib/initials'
+import { Avatar } from '@/core/ui/avatar'
+import { useLogout } from '@/features/auth/presentation/useLogout'
 import type { NavKey } from './routeHandle'
 
 /** Topbar 64 (Figma Admin/Topbar 976:57416): breadcrumb bên trái; avatar + tên mở menu "Hồ sơ của tôi" / "Đăng xuất". */
 export function Topbar({ section, title, child = false }: { section: NavKey | undefined; title: string; child?: boolean }) {
   const { t } = useTranslation()
-  const navigate = useNavigate()
+  const logout = useLogout()
   const me = useSession((s) => s.me)
-  const signOut = useSession((s) => s.signOut)
   const sectionLabel = section ? t(`nav.${section}`) : null
   const name = me?.fullName ?? t('topbar.anonymous')
 
@@ -37,12 +37,7 @@ export function Topbar({ section, title, child = false }: { section: NavKey | un
           aria-label={t('topbar.userMenu')}
           className="flex cursor-pointer items-center gap-2.5 rounded-full py-1 pr-2.5 pl-1 hover:bg-blue-50"
         >
-          <span
-            aria-hidden="true"
-            className="flex size-9 items-center justify-center rounded-full bg-blue-100 font-display text-body font-extrabold text-blue-700"
-          >
-            {avatarInitial(me?.fullName)}
-          </span>
+          <Avatar name={me?.fullName} src={me?.avatarUrl} />
           <span className="flex flex-col items-start text-left">
             <span className="text-body leading-[1.125rem] font-bold text-gray-900">{name}</span>
             <span className="text-caption leading-4 font-semibold text-gray-500">{t('topbar.roleAdmin')}</span>
@@ -57,10 +52,7 @@ export function Topbar({ section, title, child = false }: { section: NavKey | un
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            onSelect={() => {
-              signOut()
-              void navigate('/login')
-            }}
+            onSelect={() => void logout()}
           >
             <SignOut aria-hidden="true" size={20} weight="bold" />
             {t('topbar.logout')}
