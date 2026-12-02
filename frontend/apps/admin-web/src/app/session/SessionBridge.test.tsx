@@ -3,6 +3,7 @@ import { act, render, waitFor } from '@testing-library/react'
 import { ApiRequestError } from '@pela/api-contract'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthUseCases } from '@/features/auth/application/authUseCases'
+import { stubListening } from '@/test/stubListening'
 import { UseCasesContext } from '../useCases'
 import { SessionBridge } from './SessionBridge'
 import { useSession } from './sessionStore'
@@ -14,7 +15,7 @@ function setup(loadSession: AuthUseCases['loadSession']) {
   queryClient.setQueryData(['x'], 1)
   const auth = { loadSession } as AuthUseCases
   render(
-    <UseCasesContext.Provider value={{ auth, serverClock: { offsetMs: () => 0 } }}>
+    <UseCasesContext.Provider value={{ auth, listening: stubListening(), serverClock: { offsetMs: () => 0 } }}>
       <QueryClientProvider client={queryClient}>
         <SessionBridge />
       </QueryClientProvider>

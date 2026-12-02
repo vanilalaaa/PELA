@@ -1,0 +1,10 @@
+clip_code,title,topic,cefr_level,row_type,speaker,voice,text_en,text_vi,question_type,option_a,option_b,option_c,option_d,answer,explanation
+A1-TTSFAIL-01,Tạo audio thất bại,Daily Life,A1,line,A,Kore,Hello there.,Xin chào.,,,,,,,
+A1-TTSFAIL-01,,,,line,B,Puck,"Hi, how are you?","Chào, bạn khỏe không?",,,,,,,
+A1-TTSFAIL-01,,,,question,,,How does B greet A?,,choose_heard,Hi,Bye,No,Yes,A,B chào A.
+A1-TTS429-01,Vượt giới hạn tạo audio,Daily Life,A1,line,A,Kore,Hello there.,Xin chào.,,,,,,,
+A1-TTS429-01,,,,line,B,Puck,"Hi, how are you?","Chào, bạn khỏe không?",,,,,,,
+A1-TTS429-01,,,,question,,,How does B greet A?,,choose_heard,Hi,Bye,No,Yes,A,B chào A.
+A1-OK-01,Tạo audio bình thường,Daily Life,A1,line,A,Kore,Hello there.,Xin chào.,,,,,,,
+A1-OK-01,,,,line,B,Puck,"Hi, how are you?","Chào, bạn khỏe không?",,,,,,,
+A1-OK-01,,,,question,,,How does B greet A?,,choose_heard,Hi,Bye,No,Yes,A,B chào A.

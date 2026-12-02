@@ -1,9 +1,21 @@
 import { createContext, useContext } from 'react'
 import type { AuthUseCases } from '@/features/auth/application/authUseCases'
+import type { ListeningCatalogPort, ListeningImportPort } from '@/features/question-bank/application/ports'
+
+/**
+ * Nhập và quản lý bài nghe. `catalogConnected = false` khi nhập chạy API thật mà danh sách chưa có endpoint: trang danh sách
+ * hiện banner dev "Danh sách chưa nối API" và sau khi lưu mở trang tóm tắt thay vì chuyển sang danh sách mock.
+ */
+export interface ListeningUseCases {
+  import: ListeningImportPort
+  catalog: ListeningCatalogPort
+  catalogConnected: boolean
+}
 
 /** Use case của toàn app, tiêm từ composition root (app/container.ts); trang chỉ gọi qua hook `useUseCases`. */
 export interface UseCases {
   auth: AuthUseCases
+  listening: ListeningUseCases
   /** Độ lệch giờ server − máy (ms), dùng cho đếm lùi tạm khóa đăng nhập. */
   serverClock: { offsetMs(): number }
 }

@@ -8,6 +8,8 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  // Chỉ khi chạy vitest: cho test đọc docs/ ở gốc repo bằng `?raw` (test chặn lệch CSV mẫu). Dev server không đổi.
+  server: process.env.VITEST ? { fs: { allow: [fileURLToPath(new URL('../../..', import.meta.url))] } } : undefined,
   test: {
     environment: 'jsdom',
     globals: true,

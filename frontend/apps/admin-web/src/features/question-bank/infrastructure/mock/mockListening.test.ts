@@ -1,0 +1,340 @@
+// @vitest-environment node
+import { ApiRequestError } from '@pela/api-contract'
+import errorsCsv from '@pela/fixtures/mock/listening-import-errors.csv?raw'
+import badColumnsCsv from '@pela/fixtures/mock/listening-import-bad-columns.csv?raw'
+import ttsFailCsv from '@pela/fixtures/mock/listening-import-ttsfail.csv?raw'
+import sampleCsv from '@pela/fixtures/mock/listening-import.csv?raw'
+import { describe, expect, it } from 'vitest'
+import { mapImportError } from '../../application/importErrors'
+import { saveBlock } from '../../application/saveReadiness'
+import type { ImportJob, ListeningListQuery } from '../../application/types'
+import { createMockListening, type MockListening } from './createMockListening'
+import type { StorageLike } from './mockListeningStore'
+
+const header = sampleCsv.split(/\r?\n/)[0]!
+/** n clip đầu của CSV mẫu (giữ nguyên dòng tiêu đề). */
+function firstClips(n: number): string {
+  const lines = sampleCsv.split(/\r?\n/).slice(1).filter(Boolean)
+  const codes: string[] = []
+  const out = [header]
+  for (const l of lines) {
+    const code = l.split(',')[0]!
+    if (!codes.includes(code)) codes.push(code)
+    if (codes.length > n) break
+    out.push(l)
+  }
+  return out.join('\r\n')
+}
+const file = (text: string, name = 'import.csv') => new File([text], name, { type: 'text/csv' })
+const query = (over: Partial<ListeningListQuery> = {}): ListeningListQuery => ({ q: '', topic: null, cefrLevel: null, status: null, sort: null, page: 1, pageSize: 20, ...over })
+
+async function ready(m: MockListening, text: string): Promise<ImportJob> {
+  const queued = await m.import.uploadImport(file(text))
+  expect(queued.status).toBe('queued')
+  return m.import.getImport(queued.jobId)
+}
+const failureOf = async (p: Promise<unknown>) => {
+  try {
+    await p
+  } catch (e) {
+    expect(e).toBeInstanceOf(ApiRequestError)
+    return { error: e as ApiRequestError, failure: mapImportError(e) }
+  }
+  throw new Error('expected rejection')
+}
+
+/** Đặt giọng hợp lệ cho mọi người nói của clip `i` rồi tạo audio. */
+async function voiceAndGenerate(m: MockListening, job: ImportJob, i = 0) {
+  const clips = job.clips.map((c) => c.draft)
+  const speakers = [...new Set(clips[i]!.lines.map((l) => l.speaker))]
+  clips[i]!.voices = Object.fromEntries(speakers.map((s, k) => [s, k === 0 ? 'Kore' : 'Puck']))
+  await m.import.patchPreview(job.jobId, clips)
+  return m.import.generateAudio(job.jobId, i)
+}
+
+describe('mock Listening: tải lên và job', () => {
+  it('tải CSV hợp lệ → 202 queued rồi preview_ready, lỗi theo dòng rỗng, chưa có audio', async () => {
+    const m = createMockListening()
+    const job = await ready(m, firstClips(3))
+    expect(job.status).toBe('preview_ready')
+    expect(job.clips).toHaveLength(3)
+    expect(job.clips.every((c) => c.audio.state === 'none')).toBe(true)
+    expect(job.issues).toEqual([])
+  })
+
+  it('job đi qua queued → processing → preview_ready theo thời gian', async () => {
+    let t = 1_000
+    const m = createMockListening({ now: () => t, jobQueuedMs: 500, jobProcessingMs: 1000 })
+    const { jobId } = await m.import.uploadImport(file(firstClips(1)))
+    expect((await m.import.getImport(jobId)).status).toBe('queued')
+    t += 600
+    expect((await m.import.getImport(jobId)).status).toBe('processing')
+    t += 1000
+    expect((await m.import.getImport(jobId)).status).toBe('preview_ready')
+  })
+
+  it('sai đuôi, quá dung lượng, rỗng → 422 đúng mã và đúng ánh xạ lỗi', async () => {
+    const m = createMockListening()
+    const wrongType = await failureOf(m.import.uploadImport(file('a', 'x.txt')))
+    expect(wrongType.error.status).toBe(422)
+    expect(wrongType.failure).toEqual({ kind: 'unsupportedType' })
+    const big = await failureOf(m.import.uploadImport(file('x'.repeat(2 * 1024 * 1024 + 1))))
+    expect(big.failure).toEqual({ kind: 'fileTooLarge', maxMb: 2 })
+    expect((await failureOf(m.import.uploadImport(file('')))).failure).toEqual({ kind: 'fileEmpty' })
+  })
+
+  it('sai cột → job failed kèm mã WRONG_COLUMNS; CSV nhiều lỗi → preview_ready kèm lỗi theo dòng và cột', async () => {
+    const m = createMockListening()
+    const failed = await ready(m, badColumnsCsv)
+    expect(failed.status).toBe('failed')
+    expect(failed.error).toBe('WRONG_COLUMNS')
+    const bad = await ready(m, errorsCsv)
+    expect(bad.status).toBe('preview_ready')
+    const codes = bad.issues.map((i) => i.code)
+    expect(codes).toEqual(expect.arrayContaining(['TOO_MANY_SPEAKERS', 'NO_QUESTIONS', 'OPTIONS_NOT_DISTINCT', 'ANSWER_INVALID', 'FILL_BLANK_NO_BLANK', 'CEFR_INVALID', 'VOICE_REQUIRED']))
+    expect(bad.issues.find((i) => i.code === 'ANSWER_INVALID')).toMatchObject({ column: 'answer', row: expect.any(Number) })
+  })
+
+  it('job không tồn tại → 404 IMPORT_JOB_NOT_FOUND', async () => {
+    const m = createMockListening()
+    expect((await failureOf(m.import.getImport('00000000-0000-4000-8000-000000000000'))).failure).toEqual({ kind: 'notFound' })
+  })
+
+  it('kho sống qua lần tải lại trang khi có storage', async () => {
+    const mem = new Map<string, string>()
+    const storage: StorageLike = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => void mem.set(k, v) }
+    const first = createMockListening({ storage })
+    const { jobId } = await first.import.uploadImport(file(firstClips(1)))
+    const second = createMockListening({ storage })
+    expect((await second.import.getImport(jobId)).clips).toHaveLength(1)
+  })
+})
+
+describe('mock Listening: tạo audio và dấu vân tay', () => {
+  it('thiếu giọng → 422 VOICE_REQUIRED; bài còn lỗi → 422 LISTENING_CLIP_INVALID', async () => {
+    const m = createMockListening()
+    const bad = await ready(m, errorsCsv)
+    const okIndex = bad.clips.findIndex((c) => c.draft.clipCode === 'E-CEFR-01')
+    expect((await failureOf(m.import.generateAudio(bad.jobId, okIndex))).failure).toMatchObject({ kind: 'voiceRequired' })
+    const noQuestions = bad.clips.findIndex((c) => c.draft.clipCode === 'E-NOQ-01')
+    const failure = (await failureOf(m.import.generateAudio(bad.jobId, noQuestions))).failure
+    expect(failure.kind === 'voiceRequired' || failure.kind === 'clipInvalid').toBe(true)
+  })
+
+  it('tạo audio → ready; đổi lời thoại/giọng/cấp → stale; đổi tiêu đề, topic, câu hỏi → vẫn ready', async () => {
+    const m = createMockListening()
+    const job = await ready(m, firstClips(2))
+    const audio = await voiceAndGenerate(m, job, 0)
+    expect(audio).toMatchObject({ clipIndex: 0, attempts: 1 })
+    let current = await m.import.getImport(job.jobId)
+    expect(current.clips[0]!.audio).toMatchObject({ state: 'ready', audioUrl: expect.stringContaining('data:audio/wav') })
+
+    const drafts = current.clips.map((c) => c.draft)
+    drafts[0]!.title = 'Tiêu đề khác'
+    drafts[0]!.topic = 'Travel'
+    drafts[0]!.questions[0]!.explanation = 'Giải thích khác'
+    current = await m.import.patchPreview(job.jobId, drafts)
+    expect(current.clips[0]!.audio.state).toBe('ready')
+
+    drafts[0]!.lines[0]!.en += ' Really.'
+    current = await m.import.patchPreview(job.jobId, drafts)
+    expect(current.clips[0]!.audio.state).toBe('stale')
+
+    const again = await m.import.generateAudio(job.jobId, 0)
+    expect(again.attempts).toBe(2)
+    current = await m.import.getImport(job.jobId)
+    expect(current.clips[0]!.audio.state).toBe('ready')
+    drafts[0]!.voices = { ...drafts[0]!.voices, A: 'Zephyr' }
+    expect((await m.import.patchPreview(job.jobId, drafts)).clips[0]!.audio.state).toBe('stale')
+    drafts[0]!.voices = { ...drafts[0]!.voices, A: 'Kore' }
+    drafts[0]!.cefrLevel = 'B2'
+    expect((await m.import.patchPreview(job.jobId, drafts)).clips[0]!.audio.state).toBe('stale')
+  })
+
+  it('xóa bài đứng trước không làm bài sau mất hoặc lệch audio', async () => {
+    const m = createMockListening()
+    const job = await ready(m, firstClips(3))
+    await voiceAndGenerate(m, job, 1)
+    await voiceAndGenerate(m, await m.import.getImport(job.jobId), 2)
+    const before = await m.import.getImport(job.jobId)
+    const withoutFirst = before.clips.slice(1).map((c) => c.draft)
+    const after = await m.import.patchPreview(job.jobId, withoutFirst)
+    expect(after.clips.map((c) => c.draft.clipCode)).toEqual(before.clips.slice(1).map((c) => c.draft.clipCode))
+    expect(after.clips.map((c) => c.audio.state)).toEqual(['ready', 'ready'])
+    expect(after.clips.map((c) => c.audio.fingerprint)).toEqual(before.clips.slice(1).map((c) => c.audio.fingerprint))
+  })
+
+  it('PATCH không còn bài nào → 422 NO_CLIPS', async () => {
+    const m = createMockListening()
+    const job = await ready(m, firstClips(1))
+    expect((await failureOf(m.import.patchPreview(job.jobId, []))).failure).toEqual({ kind: 'noClips' })
+  })
+
+  it('tạo audio lỗi → 500 và bài có audio.state failed; 429 → rateLimited', async () => {
+    const m = createMockListening()
+    const job = await ready(m, ttsFailCsv)
+    const failIdx = job.clips.findIndex((c) => c.draft.clipCode.includes('TTSFAIL'))
+    const rateIdx = job.clips.findIndex((c) => c.draft.clipCode.includes('TTS429'))
+    const f = await failureOf(voiceAndGenerate(m, job, failIdx))
+    expect(f.error.status).toBe(500)
+    expect(f.failure).toEqual({ kind: 'server' })
+    expect((await m.import.getImport(job.jobId)).clips[failIdx]!.audio).toMatchObject({ state: 'failed', error: 'TTS_FAILED' })
+    const r = await failureOf(voiceAndGenerate(m, await m.import.getImport(job.jobId), rateIdx))
+    expect(r.error.retryAfterSec).toBe(60)
+    expect(r.failure).toEqual({ kind: 'rateLimited' })
+  })
+
+  it('đang tạo audio: GET job thấy generating ngay cả khi người dùng đã rời trang', async () => {
+    const m = createMockListening({ ttsMs: 50 })
+    const job = await ready(m, firstClips(1))
+    const clips = job.clips.map((c) => c.draft)
+    clips[0]!.voices = { A: 'Kore', B: 'Puck' }
+    await m.import.patchPreview(job.jobId, clips)
+    const pendingCall = m.import.generateAudio(job.jobId, 0)
+    await new Promise((r) => setTimeout(r, 10))
+    const mid = await m.import.getImport(job.jobId)
+    expect(mid.clips[0]!.audio.state).toBe('generating')
+    expect(saveBlock(mid, [])).toEqual({ kind: 'generating', count: 1 })
+    await pendingCall
+    expect((await m.import.getImport(job.jobId)).clips[0]!.audio.state).toBe('ready')
+  })
+})
+
+describe('mock Listening: lưu vào kho (một giao dịch)', () => {
+  it('còn lỗi → 422 IMPORT_HAS_ERRORS; audio chưa khớp → 409 AUDIO_OUT_OF_DATE; không bài nào được lưu', async () => {
+    const m = createMockListening()
+    const total = (await m.catalog.listClips(query())).total
+    const bad = await ready(m, errorsCsv)
+    const f = await failureOf(m.import.save(bad.jobId))
+    expect(f.error.status).toBe(422)
+    expect(f.failure).toMatchObject({ kind: 'hasErrors' })
+
+    const job = await ready(m, firstClips(2))
+    await voiceAndGenerate(m, job, 0)
+    const out = await failureOf(m.import.save(job.jobId))
+    expect(out.error.status).toBe(409)
+    expect(out.failure).toEqual({ kind: 'audioOutOfDate', clipIndexes: [1] })
+    expect((await m.catalog.listClips(query())).total).toBe(total)
+    expect((await m.import.getImport(job.jobId)).status).toBe('preview_ready')
+  })
+
+  it('đủ audio → lưu cả job, bài mới vào cuối nhóm topic + level, job saved và không sửa được nữa', async () => {
+    const m = createMockListening()
+    const job = await ready(m, firstClips(2))
+    await voiceAndGenerate(m, job, 0)
+    await voiceAndGenerate(m, await m.import.getImport(job.jobId), 1)
+    const total = (await m.catalog.listClips(query())).total
+    const saved = await m.import.save(job.jobId)
+    expect(saved.clipIds).toHaveLength(2)
+    expect((await m.catalog.listClips(query())).total).toBe(total + 2)
+    const after = await m.import.getImport(job.jobId)
+    expect(after.status).toBe('saved')
+    expect(after.clips.map((c) => c.savedClipId)).toEqual(saved.clipIds)
+    const clip = await m.import.getClip(saved.clipIds[0]!)
+    const group = (await m.catalog.listClips(query({ topic: clip.topic, cefrLevel: clip.cefrLevel, sort: { field: 'orderIndex', dir: 'asc' } }))).items
+    expect(group.at(-1)!.orderIndex).toBeGreaterThanOrEqual(group.length)
+    expect((await failureOf(m.import.patchPreview(job.jobId, after.clips.map((c) => c.draft)))).failure).toEqual({ kind: 'notEditable' })
+  })
+
+  it('Hủy nhập: cancelled, xóa audio nháp, không sửa/tạo audio/lưu được; Xử lý lại một mục giữ job', async () => {
+    const m = createMockListening()
+    const job = await ready(m, firstClips(1))
+    await voiceAndGenerate(m, job, 0)
+    expect((await m.import.reprocess(job.jobId, 0)).status).toBe('preview_ready')
+    expect((await m.import.reprocess(job.jobId, null)).status).toBe('preview_ready')
+    expect((await failureOf(m.import.reprocess(job.jobId, 9))).failure).toEqual({ kind: 'notFound' })
+    const cancelled = await m.import.cancel(job.jobId)
+    expect(cancelled.status).toBe('cancelled')
+    expect(cancelled.clips.every((c) => c.audio.state === 'none')).toBe(true)
+    expect((await failureOf(m.import.generateAudio(job.jobId, 0))).failure).toEqual({ kind: 'notEditable' })
+    expect((await failureOf(m.import.save(job.jobId))).failure).toEqual({ kind: 'notEditable' })
+    expect((await failureOf(m.import.cancel(job.jobId))).failure).toEqual({ kind: 'notEditable' })
+  })
+})
+
+describe('mock Listening: danh sách, thứ tự và bài đã lưu', () => {
+  it('2 bài seed chưa có audio (pending://) hiện hasAudio=false, các bài còn lại có audio; lọc, tìm không dấu, sắp xếp, phân trang', async () => {
+    const m = createMockListening()
+    const all = await m.catalog.listClips(query({ pageSize: 200 }))
+    const seed = all.items.filter((i) => i.title === 'At the check-in desk' || i.title === 'Moving the team meeting')
+    expect(seed).toHaveLength(2)
+    expect(seed.every((i) => !i.hasAudio)).toBe(true)
+    expect(all.items.filter((i) => i.hasAudio).length).toBeGreaterThan(5)
+    const found = await m.catalog.listClips(query({ q: 'CHECK-IN' }))
+    expect(found.items.map((i) => i.title)).toContain('At the check-in desk')
+    const travel = await m.catalog.listClips(query({ topic: 'Travel', status: 'published' }))
+    expect(travel.items.every((i) => i.topic === 'Travel' && i.status === 'published')).toBe(true)
+    const page1 = await m.catalog.listClips(query({ pageSize: 5 }))
+    expect(page1.items).toHaveLength(5)
+    expect(page1.total).toBe(all.total)
+    const asc = await m.catalog.listClips(query({ sort: { field: 'title', dir: 'asc' }, pageSize: 200 }))
+    expect(asc.items.map((i) => i.title)).toEqual([...asc.items.map((i) => i.title)].sort((a, b) => a.localeCompare(b, 'vi')))
+  })
+
+  it('sửa bài chưa có audio bắt buộc có giọng và audioToken; không đưa pending:// vào audioUrl', async () => {
+    const m = createMockListening()
+    const id = 'c1100000-0000-4000-8000-000000000001'
+    const clip = await m.import.getClip(id)
+    expect(clip).toMatchObject({ hasAudio: false, audioUrl: null, voices: {} })
+    const update = { title: 'At the check-in desk (đã sửa)' }
+    // chưa có giọng: không lưu được (thiếu voice), kể cả chỉ đổi tiêu đề
+    const noVoice = (await failureOf(m.import.updateClip(id, update))).failure
+    expect(noVoice).toMatchObject({ kind: 'clipInvalid' })
+    expect((noVoice as { issues: { code: string }[] }).issues.map((i) => i.code)).toContain('VOICE_REQUIRED')
+    // đã chọn giọng nhưng chưa tạo audio: phải tạo audio (audioToken) trước khi lưu
+    expect((await failureOf(m.import.updateClip(id, { ...update, voices: { Agent: 'Kore', Traveller: 'Puck' } }))).failure).toEqual({ kind: 'regenerationRequired' })
+    const lines = clip.lines
+    expect((await failureOf(m.import.previewClipAudio(id, { Agent: 'Kore' }, lines))).failure).toMatchObject({ kind: 'voiceRequired', speaker: 'Traveller' })
+    const preview = await m.import.previewClipAudio(id, { Agent: 'Kore', Traveller: 'Puck' }, lines)
+    const saved = await m.import.updateClip(id, { ...update, voices: { Agent: 'Kore', Traveller: 'Puck' }, audioToken: preview.audioToken })
+    expect(saved).toMatchObject({ title: 'At the check-in desk (đã sửa)', hasAudio: true })
+    expect(saved.audioUrl).toContain('data:audio/wav')
+    // đổi tiêu đề và giải thích sau đó không cần tạo lại audio
+    const q = saved.questions[0]!
+    const again = await m.import.updateClip(id, { title: 'Khác', questions: [{ questionId: q.questionId, text: q.text, options: q.options, answer: q.answer as 'A', explanation: 'Mới' }] })
+    expect(again.questions[0]!.explanation).toBe('Mới')
+    // đổi lời thoại thì phải tạo lại
+    const newLines = saved.lines.map((l, i) => (i === 0 ? { ...l, en: l.en + ' Please.' } : l))
+    expect((await failureOf(m.import.updateClip(id, { lines: newLines }))).failure).toEqual({ kind: 'regenerationRequired' })
+    expect((await failureOf(m.import.updateClip(id, { lines: newLines, audioToken: preview.audioToken }))).failure).toEqual({ kind: 'regenerationRequired' })
+  })
+
+  it('ngừng sử dụng: retired, giữ nguyên dữ liệu, sửa tiếp → CLIP_RETIRED; gọi lại không đổi', async () => {
+    const m = createMockListening()
+    const id = 'c1100000-0000-4000-8000-000000000002'
+    const r = await m.import.retireClip(id)
+    expect(r.status).toBe('retired')
+    expect(r.questions.every((q) => !q.active)).toBe(true)
+    expect((await m.import.retireClip(id)).retiredAt).toBe(r.retiredAt)
+    expect((await failureOf(m.import.updateClip(id, { title: 'x' }))).failure).toEqual({ kind: 'clipRetired' })
+    expect((await m.catalog.listClips(query({ status: 'retired' }))).items.some((i) => i.clipId === id)).toBe(true)
+  })
+
+  it('đổi thứ tự: sai danh sách → 422 CLIP_ORDER_MISMATCH; đúng → orderIndex mới', async () => {
+    const m = createMockListening()
+    const group = (await m.catalog.listClips(query({ topic: 'Daily Life', cefrLevel: 'A1', status: 'published', sort: { field: 'orderIndex', dir: 'asc' } }))).items
+    expect(group.length).toBeGreaterThan(2)
+    const ids = group.map((i) => i.clipId)
+    expect((await failureOf(m.catalog.reorder('Daily Life', 'A1', ids.slice(1)))).error.code).toBe('CLIP_ORDER_MISMATCH')
+    await m.catalog.reorder('Daily Life', 'A1', [...ids].reverse())
+    const after = (await m.catalog.listClips(query({ topic: 'Daily Life', cefrLevel: 'A1', status: 'published', sort: { field: 'orderIndex', dir: 'asc' } }))).items
+    expect(after.map((i) => i.clipId)).toEqual([...ids].reverse())
+  })
+
+  it('dải job: chỉ job đang chạy/sẵn sàng/lỗi, mới nhất trước', async () => {
+    const m = createMockListening()
+    const a = await ready(m, firstClips(1))
+    const b = await ready(m, badColumnsCsv)
+    await m.import.cancel(a.jobId)
+    const jobs = await m.catalog.listJobs()
+    expect(jobs.map((j) => j.jobId)).toEqual([b.jobId])
+    expect(jobs[0]!.status).toBe('failed')
+  })
+
+  it('tải file mẫu trả CSV có dòng tiêu đề đúng và một bài mẫu', async () => {
+    const m = createMockListening()
+    const text = await m.import.downloadTemplate()
+    expect(text.split(/\r?\n/)[0]).toBe(header)
+    expect(text).toContain('A1-DLF-01')
+  })
+})
