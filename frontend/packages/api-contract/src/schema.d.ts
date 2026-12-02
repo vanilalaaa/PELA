@@ -443,6 +443,171 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/leaderboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bảng xếp hạng theo Star (UC-12, BR-12, BR-31)
+         * @description Chỉ đọc bảng `leaderboard_entry` đã tính sẵn (job kiểm tra mỗi phút, tính lại khi quá
+         *     `leaderboard.recompute_minutes`, mặc định 15). Xếp theo tổng Star của kỳ; bằng Star thì cùng hạng.
+         *     `weekly`: Thứ Hai 00:00 – Chủ nhật 23:59 theo `leaderboard.timezone` (Asia/Ho_Chi_Minh) cho mọi learner.
+         *     `all_time`: tổng từ khi tạo tài khoản. `friends`: bạn đã chấp nhận + chính mình, bỏ người chặn hoặc bị chặn
+         *     (BR-31); bạn chưa có Star trong kỳ hiện 0. `global`: Top `leaderboard.global_top_n` (100); `me` luôn là dòng
+         *     của người gọi (null nếu chưa có Star trong kỳ). Mỗi dòng kèm tối đa 3 huy hiệu đang hiển thị (BR-22).
+         */
+        get: operations["getLeaderboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/streak": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Streak hiện tại và khả năng khôi phục (UC-13, BR-11, BR-27)
+         * @description Streak tính theo ngày local của learner (users.timezone). Lỡ ≥ 1 ngày chưa khôi phục thì `currentStreak = 0`.
+         *     `restore.available`: lỡ đúng 1 ngày (`missedDate` = hôm qua) và còn lượt trong tháng
+         *     (`streak.restores_per_month`, đặt lại ngày 1 giờ local).
+         */
+        get: operations["getStreak"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/streak/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Khôi phục streak vừa đứt (BR-27)
+         * @description Chỉ khi lỡ đúng 1 ngày và gọi trước 23:59 ngày hôm sau (giờ local). Ngày bị lỡ được đánh dấu `restored` và chỉ
+         *     nối chuỗi, không cộng thêm; learner vẫn phải học hôm nay thì streak mới tăng. Không tốn Star (BR-10).
+         */
+        post: operations["restoreStreak"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/streak/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lịch hoạt động theo tháng (UC-13) */
+        get: operations["getStreakHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/badges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Huy hiệu theo nhóm, cấp và tiến độ (UC-13, Gamify.Badges)
+         * @description 7 nhóm × 4 cấp (bảng badge); `progress` là giá trị hiện tại của chỉ số (user_stats / streak).
+         */
+        get: operations["listBadges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profile/featured-badges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Chọn tối đa 3 huy hiệu đã đạt để hiển thị (BR-22, Profile.Badges.Select)
+         * @description Thay toàn bộ danh sách hiển thị; mảng rỗng = bỏ hiển thị hết. Bảng xếp hạng phản ánh ngay.
+         */
+        put: operations["setFeaturedBadges"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/milestones/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mốc mới đạt chưa xem (huy hiệu, streak) để hiện chúc mừng (UC-13, Gamify.Badges.Notify)
+         * @description Theo thứ tự tạo. Sau khi hiển thị, client gọi `POST /milestones/seen` để không hiện lại.
+         */
+        get: operations["listPendingMilestones"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/milestones/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Đánh dấu mốc đã xem
+         * @description Idempotent; id không thuộc người gọi hoặc không tồn tại bị bỏ qua.
+         */
+        post: operations["markMilestonesSeen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/imports": {
         parameters: {
             query?: never;
@@ -890,6 +1055,97 @@ export interface components {
             status: "new" | "learning" | "review" | "lapsed" | "mastered";
             /** @enum {string} */
             origin: "topic" | "writing";
+        };
+        FeaturedBadge: {
+            /** Format: uuid */
+            badgeId: string;
+            name: string;
+            iconUrl: string;
+            category: components["schemas"]["BadgeCategory"];
+            tier: number;
+        };
+        /** @enum {string} */
+        BadgeCategory: "first_steps" | "streak" | "vocabulary" | "topic" | "writing" | "listening" | "social";
+        LeaderboardEntry: {
+            rank: number;
+            /** Format: uuid */
+            userId: string;
+            fullName: string;
+            username?: string | null;
+            avatarUrl?: string | null;
+            starTotal: number;
+            featuredBadges: components["schemas"]["FeaturedBadge"][];
+            isMe: boolean;
+        };
+        Leaderboard: {
+            /** @enum {string} */
+            scope: "friends" | "global";
+            /** @enum {string} */
+            period: "weekly" | "all_time";
+            /**
+             * Format: date
+             * @description Thứ Hai của tuần (weekly) hoặc 1970-01-01 (all_time)
+             */
+            periodStart: string;
+            /**
+             * Format: date-time
+             * @description Lần tính gần nhất; null nếu chưa có
+             */
+            computedAt?: string | null;
+            entries: components["schemas"]["LeaderboardEntry"][];
+            me?: components["schemas"]["LeaderboardEntry"] | null;
+        };
+        Streak: {
+            currentStreak: number;
+            longestStreak: number;
+            /** Format: date */
+            lastActiveDate?: string | null;
+            activeToday: boolean;
+            restore: {
+                available: boolean;
+                /** Format: date */
+                missedDate?: string | null;
+                restoresUsed: number;
+                restoresPerMonth: number;
+            };
+        };
+        StreakHistory: {
+            month: string;
+            days: {
+                /** Format: date */
+                date: string;
+                /** @enum {string} */
+                kind: "active" | "restored";
+            }[];
+        };
+        Badge: {
+            /** Format: uuid */
+            badgeId: string;
+            name: string;
+            description: string;
+            iconUrl: string;
+            category: components["schemas"]["BadgeCategory"];
+            tier: number;
+            threshold: number;
+            progress: number;
+            /** Format: date-time */
+            earnedAt?: string | null;
+            isDisplayed: boolean;
+        };
+        FeaturedBadges: {
+            badgeIds: string[];
+        };
+        Milestone: {
+            /** Format: uuid */
+            milestoneId: string;
+            /** @enum {string} */
+            kind: "badge" | "streak";
+            /** @description badge: {badgeId, name, iconUrl, category, tier}; streak: {days} */
+            payload: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            createdAt: string;
         };
         /** @enum {string} */
         CefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
@@ -2019,6 +2275,236 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    getLeaderboard: {
+        parameters: {
+            query?: {
+                scope?: "friends" | "global";
+                period?: "weekly" | "all_time";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bảng xếp hạng */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Leaderboard"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+            /** @description scope hoặc period không hợp lệ. Mã: VALIDATION_FAILED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getStreak: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Streak */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Streak"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+        };
+    };
+    restoreStreak: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Streak sau khi khôi phục */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Streak"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+            /**
+             * @description Mã: STREAK_RESTORE_NOT_AVAILABLE (không lỡ đúng 1 ngày, hoặc đã quá hạn),
+             *     STREAK_RESTORE_LIMIT_REACHED (đã dùng hết lượt trong tháng, details {restoresPerMonth})
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getStreakHistory: {
+        parameters: {
+            query?: {
+                /** @description YYYY-MM; bỏ trống = tháng hiện tại theo giờ local của learner */
+                month?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Các ngày học (`active`) và ngày đã khôi phục (`restored`) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StreakHistory"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+            /** @description month sai định dạng. Mã: VALIDATION_FAILED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listBadges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Danh sách huy hiệu */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Badge"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+        };
+    };
+    setFeaturedBadges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeaturedBadges"];
+            };
+        };
+        responses: {
+            /** @description Danh sách đang hiển thị */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeaturedBadges"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+            /** @description Mã: BADGE_NOT_EARNED (có huy hiệu chưa đạt, details {badgeIds}), VALIDATION_FAILED (quá 3 huy hiệu, details {max}) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listPendingMilestones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mốc chưa xem */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Milestone"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+        };
+    };
+    markMilestonesSeen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    milestoneIds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Đã đánh dấu */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     uploadImport: {
