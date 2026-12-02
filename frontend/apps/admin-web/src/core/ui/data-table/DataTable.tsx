@@ -66,6 +66,8 @@ export interface DataTableProps<T extends RowData> {
   rowActions?: (row: T) => ReactNode
   /** Đổi thứ tự dòng (kéo thả + nút Lên/Xuống). Chỉ bật khi trang cho phép (xem điều kiện ở trang). */
   reorder?: ReorderConfig
+  /** Ẩn chân trang phân trang (chế độ đổi thứ tự: cả nhóm hiện cùng lúc). */
+  hidePagination?: boolean
 }
 
 const features = tableFeatures({})
@@ -84,7 +86,7 @@ const INTERACTIVE = 'a,button,input,select,textarea,label,[role="menuitem"],[rol
  * Bố cục (UI-4): đặt trong cha `flex min-h-0 flex-1 flex-col`; thanh lọc và chân trang cố định, thân bảng cuộn trong
  * vùng của nó (dọc và ngang), tiêu đề cột dính khi cuộn dọc.
  */
-export function DataTable<T extends RowData>({ caption, columns, rows, total, getRowId, status, isFetching = false, onRetry, url, toolbar, emptyState, onRowOpen, selection, bulkActions, getRowLabel, rowActions, reorder }: DataTableProps<T>) {
+export function DataTable<T extends RowData>({ caption, columns, rows, total, getRowId, status, isFetching = false, onRetry, url, toolbar, emptyState, onRowOpen, selection, bulkActions, getRowLabel, rowActions, reorder, hidePagination = false }: DataTableProps<T>) {
   const { t } = useTranslation()
   const { page, pageSize, sort } = url.state
   const { attach: attachScroll, onScroll, left: scrolledLeft, right: scrolledRight } = useHorizontalScroll<HTMLDivElement>()
@@ -106,7 +108,7 @@ export function DataTable<T extends RowData>({ caption, columns, rows, total, ge
   const byId = useMemo(() => new Map(columns.map((c) => [c.id, c])), [columns])
 
   // Dữ liệu đổi làm trang hiện tại vượt trang cuối → về trang cuối (replace, ADMIN-FLOW-19).
-  const outOfRange = status === 'ready' && page > lastPageOf(total, pageSize)
+  const outOfRange = status === 'ready' && !hidePagination && page > lastPageOf(total, pageSize)
   const { clampTo } = url
   useEffect(() => {
     if (outOfRange) clampTo(total)
@@ -259,7 +261,7 @@ export function DataTable<T extends RowData>({ caption, columns, rows, total, ge
     )
   }
 
-  const showFooter = status === 'ready' && total > 0 && !outOfRange
+  const showFooter = status === 'ready' && total > 0 && !outOfRange && !hidePagination
   return (
     <section data-slot="data-table" className="flex min-h-80 min-w-0 flex-1 flex-col px-7 py-5">
       {toolbar}

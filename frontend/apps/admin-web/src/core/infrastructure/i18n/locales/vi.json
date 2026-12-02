@@ -386,6 +386,77 @@
       "summaryTitle": "Đã lưu {{count}} bài nghe",
       "summaryBody": "Mở từng bài nghe để xem hoặc sửa.",
       "devBanner": "Danh sách chưa nối API"
+    },
+    "tabs": {
+      "label": "Loại kho đề",
+      "listening": "Listening",
+      "writing": "Writing"
+    },
+    "list": {
+      "title": "Question Bank",
+      "subtitle": "Kho đề Listening và Writing · lưu là dùng ngay, không cần duyệt",
+      "add": "Thêm bài nghe",
+      "searchLabel": "Tìm theo tiêu đề bài nghe",
+      "topic": "Topic",
+      "allTopics": "Mọi topic",
+      "level": "Level",
+      "allLevels": "Mọi level",
+      "statusLabel": "Trạng thái",
+      "allStatuses": "Mọi trạng thái",
+      "caption": "Danh sách bài nghe",
+      "cols": {
+        "title": "Tiêu đề",
+        "topic": "Topic",
+        "level": "Level",
+        "questions": "Câu hỏi",
+        "duration": "Thời lượng",
+        "status": "Trạng thái",
+        "created": "Ngày tạo"
+      },
+      "status": {
+        "published": "Đang dùng",
+        "retired": "Đã ngừng"
+      },
+      "noAudio": "Chưa có audio",
+      "empty": "Chưa có bài nghe nào",
+      "emptyBody": "Tải tệp CSV để thêm bài nghe vào kho.",
+      "viewEdit": "Xem/Sửa",
+      "retire": "Ngừng sử dụng",
+      "retireTitle": "Ngừng sử dụng bài nghe?",
+      "retireBody": "Không thể hoàn tác. Bài nghe sẽ ẩn khỏi người học, lịch sử luyện tập vẫn được giữ.",
+      "retirePending": "Đang ngừng",
+      "retired": "Đã ngừng sử dụng bài nghe.",
+      "notConnected": "Danh sách chưa nối API",
+      "notConnectedBody": "Chưa có API danh sách bài nghe nên không hiện dữ liệu ở đây. Vẫn nhập và sửa bài nghe được.",
+      "jobs": {
+        "title": "Bản nhập đang chạy",
+        "open": "Mở",
+        "line": "{{count}} bài nghe · {{when}}",
+        "empty": "Chưa có bài nghe"
+      },
+      "order": {
+        "needTopicLevel": "Chọn một topic và một level để sắp xếp thứ tự",
+        "needPublished": "Chọn trạng thái Đang dùng để sắp xếp thứ tự",
+        "needNoSearch": "Xóa từ khóa tìm kiếm để sắp xếp thứ tự",
+        "tooMany": "Nhóm này có {{count}} bài nghe, nhiều hơn {{max}} nên chưa thể sắp xếp tại đây.",
+        "active": "Kéo thả hoặc dùng nút Lên/Xuống để đổi thứ tự; thay đổi được lưu ngay.",
+        "saveFailed": "Không thể lưu thứ tự. Vui lòng thử lại."
+      },
+      "loadFailed": "Không thể tải danh sách bài nghe. Vui lòng thử lại."
+    },
+    "edit": {
+      "title": "Sửa bài nghe",
+      "view": "Xem bài nghe",
+      "back": "Quay lại danh sách",
+      "save": "Lưu thay đổi",
+      "saving": "Đang lưu",
+      "saved": "Đã lưu bài nghe.",
+      "retiredNote": "Bài nghe đã ngừng sử dụng nên chỉ xem, không sửa được.",
+      "noAudioNote": "Bài nghe này chưa có audio. Chọn giọng cho từng người nói rồi tạo audio trước khi lưu.",
+      "needAudio": "Cần tạo lại audio trước khi lưu",
+      "nothingChanged": "Chưa có thay đổi",
+      "loadFailed": "Không thể tải bài nghe. Vui lòng thử lại.",
+      "metaFixed": "Topic và level của bài đã lưu không đổi được ở đây."
     }
   }
 }

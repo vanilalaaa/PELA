@@ -1,6 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
-import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { mergeIssues, validateListeningClip, type ImportIssue } from '@pela/domain'
 import { useUseCases } from '@/app/useCases'
@@ -14,7 +13,7 @@ import { saveBlock } from '../application/saveReadiness'
 import type { AudioState, ImportJob, ListeningOptions } from '../application/types'
 import { ClipCard } from './ClipCard'
 import { ImportIssuesPanel } from './ImportIssuesPanel'
-import { failureText } from './listeningErrorText'
+import { audioFailureText, failureText } from './listeningErrorText'
 import { SaveBar } from './SaveBar'
 import { useClipsDraft } from './useClipsDraft'
 import { listeningKeys, useInvalidateListening } from './useListeningData'
@@ -23,21 +22,6 @@ import { listeningKeys, useInvalidateListening } from './useListeningData'
  * Bản xem trước theo bài nghe (UC-19 bước 2–4, BR-37): sửa tại chỗ (tự lưu), lỗi theo dòng CSV, giọng từng người nói, tạo audio
  * từng bài (chạy nền ở server, thẻ khác vẫn sửa được) và "Lưu vào kho" (một giao dịch).
  */
-/** Lỗi khi tạo audio: 429, thiếu giọng, bài còn lỗi và mất mạng có câu riêng; còn lại là "Tạo audio thất bại. Vui lòng thử lại.". */
-function audioFailureText(f: ImportFailure, t: TFunction): string {
-  switch (f.kind) {
-    case 'rateLimited':
-    case 'voiceRequired':
-    case 'clipInvalid':
-    case 'network':
-    case 'notEditable':
-    case 'notFound':
-      return failureText(f, t)
-    default:
-      return t('listening.audio.state.failed')
-  }
-}
-
 export function PreviewEditor({ job, options }: { job: ImportJob; options: ListeningOptions }) {
   const { t } = useTranslation()
   const { listening } = useUseCases()

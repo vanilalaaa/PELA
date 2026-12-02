@@ -26,3 +26,18 @@ export function fileProblemText(p: FileProblem, t: TFunction): string {
       return t('listening.errors.fileTooLarge', { maxMb: p.maxMb })
   }
 }
+
+/** Lỗi khi tạo audio: 429, thiếu giọng, bài còn lỗi và mất mạng có câu riêng; còn lại là "Tạo audio thất bại. Vui lòng thử lại.". */
+export function audioFailureText(f: ImportFailure, t: TFunction): string {
+  switch (f.kind) {
+    case 'rateLimited':
+    case 'voiceRequired':
+    case 'clipInvalid':
+    case 'network':
+    case 'notEditable':
+    case 'notFound':
+      return failureText(f, t)
+    default:
+      return t('listening.audio.state.failed')
+  }
+}

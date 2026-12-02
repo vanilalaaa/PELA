@@ -1,4 +1,5 @@
 import { Plus, Trash } from '@phosphor-icons/react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LISTENING_CEFR_LEVELS, LISTENING_QUESTION_TYPES, ANSWER_KEYS, speakersOf, type ImportIssue, type ListeningClipDraft } from '@pela/domain'
 import { Button } from '@/core/ui/button'
@@ -12,6 +13,10 @@ const selectClass = 'h-12 w-full cursor-pointer rounded-input border-2 border-gr
 const label = 'text-caption font-extrabold text-gray-700'
 
 export interface ClipCardProps {
+  /** `saved`: bài nghe đã lưu: không có Xóa/Xử lý lại, topic và level cố định, không thêm/bớt câu hỏi. */
+  variant?: 'job' | 'saved'
+  /** Nút ở đầu thẻ (vd. Ngừng sử dụng) khi `variant = saved`. */
+  headerActions?: ReactNode
   index: number
   total: number
   draft: ListeningClipDraft
@@ -36,6 +41,7 @@ export interface ClipCardProps {
 export function ClipCard(p: ClipCardProps) {
   const { t } = useTranslation()
   const { index, draft } = p
+  const saved = p.variant === 'saved'
   const speakers = speakersOf(draft)
   const invalid = (column: string, row: number | null) => p.issues.some((i) => i.column === column && i.row === row)
   const firstRow = (speaker: string) => draft.lines.find((l) => l.speaker.trim() === speaker)?.row ?? null
@@ -46,13 +52,14 @@ export function ClipCard(p: ClipCardProps) {
       <header className="flex items-center gap-3">
         <h2 className="font-display text-heading font-bold text-gray-900">{t('listening.clip.heading', { n: index + 1, code: draft.clipCode })}</h2>
         <div className="ml-auto flex items-center gap-2">
-          <Button variant="ghost" size="sm" aria-label={t('listening.clip.reprocessAria', { n: index + 1 })} disabled={p.locked} onClick={p.onReprocess}>
+          {saved ? p.headerActions : null}
+          {saved ? null : <Button variant="ghost" size="sm" aria-label={t('listening.clip.reprocessAria', { n: index + 1 })} disabled={p.locked} onClick={p.onReprocess}>
             {t('listening.clip.reprocess')}
-          </Button>
-          <Button variant="destructive-soft" size="sm" aria-label={t('listening.clip.deleteAria', { n: index + 1 })} disabled={p.locked || p.total <= 1} title={p.total <= 1 ? t('listening.clip.onlyOne') : undefined} onClick={p.onDelete}>
+          </Button>}
+          {saved ? null : <Button variant="destructive-soft" size="sm" aria-label={t('listening.clip.deleteAria', { n: index + 1 })} disabled={p.locked || p.total <= 1} title={p.total <= 1 ? t('listening.clip.onlyOne') : undefined} onClick={p.onDelete}>
             <Trash aria-hidden="true" size={16} weight="bold" />
             {t('listening.clip.delete')}
-          </Button>
+          </Button>}
         </div>
       </header>
 
@@ -64,7 +71,7 @@ export function ClipCard(p: ClipCardProps) {
           </div>
           <div className="flex flex-col gap-1.5">
             <label htmlFor={anchorId(index, 'topic', draft.row)} className={label}>{t('listening.clip.topic')}</label>
-            <Input id={anchorId(index, 'topic', draft.row)} list={`topics-${index}`} value={draft.topic} invalid={invalid('topic', draft.row)} onChange={(e) => set({ ...draft, topic: e.target.value })} />
+            <Input id={anchorId(index, 'topic', draft.row)} readOnly={saved} list={`topics-${index}`} value={draft.topic} invalid={invalid('topic', draft.row)} onChange={(e) => set({ ...draft, topic: e.target.value })} />
             <datalist id={`topics-${index}`}>
               {p.topics.map((topic) => (
                 <option key={topic} value={topic}>
@@ -75,7 +82,7 @@ export function ClipCard(p: ClipCardProps) {
           </div>
           <div className="flex flex-col gap-1.5">
             <label htmlFor={anchorId(index, 'cefr_level', draft.row)} className={label}>{t('listening.clip.level')}</label>
-            <select id={anchorId(index, 'cefr_level', draft.row)} className={selectClass} aria-invalid={invalid('cefr_level', draft.row) || undefined} value={draft.cefrLevel} onChange={(e) => set({ ...draft, cefrLevel: e.target.value })}>
+            <select id={anchorId(index, 'cefr_level', draft.row)} disabled={saved} className={selectClass} aria-invalid={invalid('cefr_level', draft.row) || undefined} value={draft.cefrLevel} onChange={(e) => set({ ...draft, cefrLevel: e.target.value })}>
               {!(LISTENING_CEFR_LEVELS as readonly string[]).includes(draft.cefrLevel) ? <option value={draft.cefrLevel}>{draft.cefrLevel}</option> : null}
               {LISTENING_CEFR_LEVELS.map((l) => (
                 <option key={l} value={l}>
@@ -148,9 +155,9 @@ export function ClipCard(p: ClipCardProps) {
                     </option>
                   ))}
                 </select>
-                <button type="button" aria-label={t('listening.clip.removeQuestion', { n: qi + 1 })} className="flex size-10 cursor-pointer items-center justify-center rounded-full text-gray-500 hover:bg-coral-100 hover:text-coral-700" onClick={() => set(removeQuestion(draft, qi))}>
+                {saved ? null : <button type="button" aria-label={t('listening.clip.removeQuestion', { n: qi + 1 })} className="flex size-10 cursor-pointer items-center justify-center rounded-full text-gray-500 hover:bg-coral-100 hover:text-coral-700" onClick={() => set(removeQuestion(draft, qi))}>
                   <Trash aria-hidden="true" size={18} weight="bold" />
-                </button>
+                </button>}
               </div>
               <Input id={q.row === null ? undefined : anchorId(index, 'text_en', q.row)} aria-label={`${t('listening.clip.text')} ${qi + 1}`} value={q.text} invalid={invalid('text_en', q.row)} onChange={(e) => set(setQuestion(draft, qi, { text: e.target.value }))} />
               <div className="grid grid-cols-2 gap-3">
@@ -177,10 +184,12 @@ export function ClipCard(p: ClipCardProps) {
               />
             </div>
           ))}
-          <Button variant="soft" size="sm" className="w-fit" onClick={() => set(addQuestion(draft))}>
-            <Plus aria-hidden="true" size={16} weight="bold" />
-            {t('listening.clip.addQuestion')}
-          </Button>
+          {saved ? null : (
+            <Button variant="soft" size="sm" className="w-fit" onClick={() => set(addQuestion(draft))}>
+              <Plus aria-hidden="true" size={16} weight="bold" />
+              {t('listening.clip.addQuestion')}
+            </Button>
+          )}
         </section>
       </fieldset>
 

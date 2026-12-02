@@ -1,0 +1,253 @@
+import { ArrowLeft } from '@phosphor-icons/react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link, useParams } from 'react-router'
+import { speakersOf, validateListeningClip, type ListeningClipDraft } from '@pela/domain'
+import { useUseCases } from '@/app/useCases'
+import { useDocumentTitle } from '@/core/hooks/useDocumentTitle'
+import { Button } from '@/core/ui/button'
+import { ConfirmDialog } from '@/core/ui/confirm-dialog'
+import { ErrorState } from '@/core/ui/error-state'
+import { InlineAlert } from '@/core/ui/inline-alert'
+import { LoadingButton } from '@/core/ui/loading-button'
+import { notify } from '@/core/ui/notify'
+import { PageHeader } from '@/core/ui/page-header'
+import { Skeleton } from '@/core/ui/skeleton'
+import { UnsavedChangesGuard } from '@/core/ui/unsaved-changes-guard'
+import { mapImportError, needsReload, type ImportFailure } from '../application/importErrors'
+import type { AnswerKey, AudioState, ClipAudio, ClipAudioPreview, ListeningOptions, SavedClip } from '../application/types'
+import { ClipCard } from './ClipCard'
+import { ImportIssuesPanel } from './ImportIssuesPanel'
+import { audioFailureText, failureText } from './listeningErrorText'
+import { listeningKeys, useInvalidateListening, useListeningOptions } from './useListeningData'
+
+const toDraft = (clip: SavedClip): ListeningClipDraft => ({
+  clipCode: clip.clipId,
+  row: null,
+  title: clip.title,
+  topic: clip.topic,
+  cefrLevel: clip.cefrLevel,
+  voices: { ...clip.voices },
+  lines: clip.lines.map((l) => ({ ...l })),
+  questions: clip.questions.map((q) => ({ row: null, type: q.type, text: q.text, options: [...q.options], answer: q.answer, explanation: q.explanation })),
+})
+
+/** Phần của bản nháp quyết định audio: người nói, tiếng Anh và giọng (đổi thì phải tạo lại audio, BR-37). */
+const audioKey = (d: ListeningClipDraft) =>
+  JSON.stringify([d.lines.map((l) => [l.speaker.trim(), l.en.trim()]), speakersOf(d).map((s) => [s, (d.voices[s] ?? '').trim()])])
+
+/** Sửa bài nghe đã lưu: `/question-bank/listening/:itemId` (UC-19 A1). Dùng lại thẻ bài nghe của màn xem trước. */
+export function ListeningClipEditPage() {
+  const { t } = useTranslation()
+  const { listening } = useUseCases()
+  const { itemId = '' } = useParams()
+  const options = useListeningOptions()
+  const [version, setVersion] = useState(0)
+  const clip = useQuery({ queryKey: listeningKeys.clip(itemId), queryFn: () => listening.import.getClip(itemId), retry: false })
+  useDocumentTitle(t('listening.edit.title'))
+
+  if (clip.isError) {
+    return (
+      <>
+        <PageHeader title={t('listening.edit.title')} />
+        <div className="px-7 py-6">
+          <ErrorState title={t('listening.edit.loadFailed')} description={failureText(mapImportError(clip.error), t)} onRetry={() => void clip.refetch()} retrying={clip.isFetching} />
+        </div>
+      </>
+    )
+  }
+  if (!clip.data) {
+    return (
+      <>
+        <PageHeader title={t('listening.edit.title')} />
+        <div className="flex flex-col gap-3 px-7 py-6" aria-busy="true">
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-64 w-full" />
+        </div>
+      </>
+    )
+  }
+  return <EditForm key={`${clip.data.clipId}-${version}`} clip={clip.data} options={options} onSaved={() => setVersion((v) => v + 1)} />
+}
+
+interface Token extends ClipAudioPreview {
+  key: string
+}
+
+function EditForm({ clip, options, onSaved }: { clip: SavedClip; options: ListeningOptions; onSaved: () => void }) {
+  const { t } = useTranslation()
+  const { listening } = useUseCases()
+  const qc = useQueryClient()
+  const invalidate = useInvalidateListening()
+  const retired = clip.status === 'retired'
+  const base = useMemo(() => toDraft(clip), [clip])
+  const [draft, setDraft] = useState(base)
+  const [token, setToken] = useState<Token | null>(null)
+  const [generating, setGenerating] = useState(false)
+  const [audioError, setAudioError] = useState<ImportFailure | null>(null)
+  const [banner, setBanner] = useState<ImportFailure | null>(null)
+  const [retireOpen, setRetireOpen] = useState(false)
+
+  const rules = useMemo(() => ({ maxTranscriptChars: options.limits.maxTranscriptChars, maxSpeakers: options.limits.maxSpeakers, voices: options.voices }), [options])
+  const issues = useMemo(() => validateListeningClip(draft, rules, 0), [draft, rules])
+  const dirty = JSON.stringify(draft) !== JSON.stringify(base)
+  const key = audioKey(draft)
+  const changedAudio = key !== audioKey(base)
+
+  let state: AudioState
+  let audio: ClipAudio = { state: 'none', durationSec: clip.durationSec, audioUrl: clip.audioUrl, fingerprint: null, error: null }
+  if (generating) state = 'generating'
+  else if (token && token.key === key) {
+    state = 'ready'
+    audio = { ...audio, audioUrl: token.audioUrl, durationSec: token.durationSec }
+  } else if (!clip.hasAudio) state = token ? 'stale' : 'none'
+  else state = changedAudio ? 'stale' : 'ready'
+  audio = { ...audio, state, audioUrl: state === 'ready' ? audio.audioUrl : null }
+
+  const needsToken = changedAudio || !clip.hasAudio
+  const canSave = !retired && dirty && issues.length === 0 && state === 'ready'
+  const reason = retired ? t('listening.edit.retiredNote') : !dirty ? t('listening.edit.nothingChanged') : issues.length > 0 ? t('listening.audio.blockedIssues', { count: issues.length }) : state !== 'ready' ? t('listening.edit.needAudio') : ''
+
+  const generate = async () => {
+    setGenerating(true)
+    setAudioError(null)
+    try {
+      const out = await listening.import.previewClipAudio(clip.clipId, draft.voices, draft.lines)
+      setToken({ ...out, key })
+    } catch (error) {
+      setAudioError(mapImportError(error))
+    } finally {
+      setGenerating(false)
+    }
+  }
+
+  const save = useMutation({
+    mutationFn: () =>
+      listening.import.updateClip(clip.clipId, {
+        title: draft.title,
+        voices: draft.voices,
+        lines: draft.lines,
+        questions: draft.questions.map((q, i) => ({ questionId: clip.questions[i]!.questionId, text: q.text, options: q.options, answer: q.answer as AnswerKey, explanation: q.explanation })),
+        audioToken: needsToken ? token?.audioToken : undefined,
+      }),
+    onSuccess: () => {
+      notify.success(t('listening.edit.saved'))
+      void invalidate()
+      onSaved()
+    },
+    onError: (error) => {
+      const f = mapImportError(error)
+      if (f.kind === 'regenerationRequired') setToken(null)
+      setBanner(f)
+    },
+  })
+
+  const retire = useMutation({
+    mutationFn: () => listening.import.retireClip(clip.clipId),
+    onSuccess: () => {
+      setRetireOpen(false)
+      notify.success(t('listening.list.retired'))
+      void invalidate()
+      onSaved()
+    },
+    onError: (error) => {
+      setRetireOpen(false)
+      setBanner(mapImportError(error))
+    },
+  })
+
+  return (
+    <>
+      <UnsavedChangesGuard dirty={dirty && !retired} />
+      <PageHeader
+        title={retired ? t('listening.edit.view') : t('listening.edit.title')}
+        description={`${clip.topic} · ${clip.cefrLevel}`}
+        actions={
+          <>
+            <Button asChild variant="ghost">
+              <Link to="/question-bank?tab=listening">
+                <ArrowLeft aria-hidden="true" size={18} weight="bold" />
+                {t('listening.edit.back')}
+              </Link>
+            </Button>
+            {!retired ? (
+              <Button variant="destructive-soft" onClick={() => setRetireOpen(true)}>
+                {t('listening.list.retire')}
+              </Button>
+            ) : null}
+          </>
+        }
+      />
+      {retired ? (
+        <div className="mx-7 mt-5">
+          <InlineAlert tone="info">{t('listening.edit.retiredNote')}</InlineAlert>
+        </div>
+      ) : null}
+      {!retired && !clip.hasAudio ? (
+        <div className="mx-7 mt-5">
+          <InlineAlert tone="info">{t('listening.edit.noAudioNote')}</InlineAlert>
+        </div>
+      ) : null}
+      <ImportIssuesPanel issues={issues} />
+      {banner ? (
+        <div className="mx-7 mt-5">
+          <InlineAlert>
+            <span>{failureText(banner, t)}</span>
+            {needsReload(banner) ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                className="ml-3"
+                onClick={() => {
+                  setBanner(null)
+                  void qc.invalidateQueries({ queryKey: listeningKeys.clip(clip.clipId) })
+                }}
+              >
+                {t('listening.preview.reload')}
+              </Button>
+            ) : null}
+          </InlineAlert>
+        </div>
+      ) : null}
+      <ClipCard
+        variant="saved"
+        index={0}
+        total={1}
+        draft={draft}
+        audio={audio}
+        audioState={state}
+        generating={generating}
+        locked={generating || retired}
+        issues={issues}
+        voices={options.voices}
+        topics={options.topics}
+        audioBlockedReason={retired ? t('listening.edit.retiredNote') : issues.length > 0 ? t('listening.audio.blockedIssues', { count: issues.length }) : null}
+        audioError={audioError ? audioFailureText(audioError, t) : null}
+        onChange={setDraft}
+        onDelete={() => undefined}
+        onReprocess={() => undefined}
+        onGenerate={() => void generate()}
+        onAudioError={() => void qc.invalidateQueries({ queryKey: listeningKeys.clip(clip.clipId) })}
+      />
+      <div className="h-6" />
+      <div className="sticky bottom-0 z-20 flex items-center justify-end gap-4 border-t border-gray-200 bg-white px-7 py-3">
+        {reason ? <p className="text-caption font-bold text-gray-500">{reason}</p> : null}
+        <LoadingButton loading={save.isPending} loadingLabel={t('listening.edit.saving')} disabled={!canSave} onClick={() => save.mutate()}>
+          {t('listening.edit.save')}
+        </LoadingButton>
+      </div>
+      <ConfirmDialog
+        open={retireOpen}
+        onOpenChange={setRetireOpen}
+        title={t('listening.list.retireTitle')}
+        description={t('listening.list.retireBody')}
+        confirmLabel={t('listening.list.retire')}
+        pendingLabel={t('listening.list.retirePending')}
+        destructive
+        pending={retire.isPending}
+        onConfirm={() => retire.mutate()}
+      />
+    </>
+  )
+}
