@@ -328,10 +328,17 @@ class GamificationIT extends PostgresIntegrationTest {
         JsonNode pending = read(mvc.perform(as(get("/v1/milestones/pending"), learner)).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString());
         assertThat(pending).hasSize(3);
-        assertThat(pending.at("/0/kind").asText()).isEqualTo("badge");
-        assertThat(pending.at("/0/payload/category").asText()).isEqualTo("first_steps");
+        // Các milestone tạo cùng thời điểm nên thứ tự giữa chúng không xác định: tìm theo category
+        JsonNode firstStepsMilestone = null;
+        for (JsonNode m : pending) {
+            if ("first_steps".equals(m.at("/payload/category").asText())) {
+                firstStepsMilestone = m;
+            }
+        }
+        assertThat(firstStepsMilestone).isNotNull();
+        assertThat(firstStepsMilestone.path("kind").asText()).isEqualTo("badge");
         mvc.perform(as(post("/v1/milestones/seen"), learner).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"milestoneIds\":[\"" + pending.at("/0/milestoneId").asText() + "\"]}"))
+                .content("{\"milestoneIds\":[\"" + firstStepsMilestone.path("milestoneId").asText() + "\"]}"))
                 .andExpect(status().isNoContent());
         mvc.perform(as(get("/v1/milestones/pending"), learner)).andExpect(jsonPath("$.length()").value(2));
 
