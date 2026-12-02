@@ -22,6 +22,9 @@ import { WritingRetireDialog } from './WritingRetireDialog'
 import { WritingStatusBadge } from './WritingStatusBadge'
 import { writingFailureText } from './writingErrorText'
 
+/** Dấu phân cách dòng phụ: phần tử riêng, bỏ qua với trình đọc màn hình; khoảng cách do `gap` của cha quyết định. */
+const Dot = () => <span aria-hidden="true">·</span>
+
 const toInput = (item: SavedWritingItem): WritingItemInput => ({
   text: item.text,
   scoringNote: item.scoringNote,
@@ -101,9 +104,13 @@ function EditView({ item, options, onSaved }: { item: SavedWritingItem; options:
         title={retired ? t('writing.edit.view') : t('writing.edit.title')}
         description={
           <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span>{`${item.topic} · ${item.cefrLevel} ·`}</span>
+            <span>{item.topic}</span>
+            <Dot />
+            <span>{item.cefrLevel}</span>
+            <Dot />
             <WritingStatusBadge status={item.status} />
-            <span>{`· ${t('writing.edit.createdOn', { date: formatDate(item.createdAt) })}`}</span>
+            <Dot />
+            <span>{t('writing.edit.createdOn', { date: formatDate(item.createdAt) })}</span>
           </span>
         }
         actions={

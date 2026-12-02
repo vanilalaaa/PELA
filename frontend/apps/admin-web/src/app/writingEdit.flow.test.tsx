@@ -186,9 +186,15 @@ describe('Sửa đề Writing đã lưu', () => {
     setup(ACTIVE.itemId)
     await screen.findByDisplayValue(ACTIVE.text)
     const header = screen.getByRole('heading', { level: 1 }).parentElement!
-    expect(header).toHaveTextContent(`${ACTIVE.topic} · ${ACTIVE.cefrLevel} ·`)
-    expect(within(header).getByText(t('writing.list.status.active'))).toBeInTheDocument()
-    expect(header.textContent).toMatch(/· Tạo ngày \d{2}\/\d{2}\/\d{4}$/)
+    const line = header.querySelector('p > span')!
+    const parts = [...line.children]
+    expect(parts.map((e) => e.textContent)).toEqual([ACTIVE.topic, '·', ACTIVE.cefrLevel, '·', t('writing.list.status.active'), '·', expect.stringMatching(/^Tạo ngày \d{2}\/\d{2}\/\d{4}$/)])
+    const dots = parts.filter((e) => e.textContent === '·')
+    expect(dots).toHaveLength(3)
+    expect(dots.every((d) => d.getAttribute('aria-hidden') === 'true')).toBe(true)
+    // khoảng cách do gap của cha, huy hiệu không có margin riêng
+    expect(line.className).toContain('gap-x-2')
+    expect(parts[4]!.className).not.toMatch(/(^|\s)-?m[trblxy]?-\d/)
   })
 
   it('đề đã ngừng: dòng phụ hiện huy hiệu Đã ngừng', async () => {
