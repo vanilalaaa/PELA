@@ -1,0 +1,104 @@
+import { Plus } from '@phosphor-icons/react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { i18n } from '@/core/infrastructure/i18n'
+import devVi from '@/core/infrastructure/i18n/locales/dev.vi.json'
+import { Button } from '@/core/ui/button'
+import { ConfirmDialog } from '@/core/ui/confirm-dialog'
+import { EmptyState } from '@/core/ui/empty-state'
+import { ErrorState } from '@/core/ui/error-state'
+import { LoadingButton } from '@/core/ui/loading-button'
+import { notify } from '@/core/ui/notify'
+import { OfflineBanner } from '@/core/ui/offline-banner'
+import { PageHeader } from '@/core/ui/page-header'
+import { TableSkeleton } from '@/core/ui/table-skeleton'
+
+// Chữ của trang demo nằm ở dev.vi.json, nạp khi trang này được mở nên bản build thật không chứa.
+i18n.addResourceBundle('vi', 'translation', devVi, true, true)
+
+type Dlg = 'normal' | 'destructive' | 'pending' | null
+
+/** /dev (chỉ có khi chạy dev): trang demo mọi component dùng chung ở mọi trạng thái. */
+export default function DevComponentsPage() {
+  const { t } = useTranslation()
+  const [dialog, setDialog] = useState<Dlg>(null)
+  const [offline, setOffline] = useState(false)
+  const section = (title: string, children: React.ReactNode) => (
+    <section className="flex flex-col gap-3 border-b border-gray-200 px-7 py-6">
+      <h2 className="font-display text-heading font-bold">{title}</h2>
+      {children}
+    </section>
+  )
+  return (
+    <>
+      <PageHeader title={t('dev.page')} description={t('dev.intro')} />
+      {section(t('dev.button'), (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button>{t('dev.buttonDefault')}</Button>
+          <Button variant="secondary">{t('dev.buttonDefault')}</Button>
+          <Button variant="destructive">{t('dev.buttonDestructive')}</Button>
+          <LoadingButton loading>{t('dev.buttonLoading')}</LoadingButton>
+          <Button disabled>{t('dev.buttonDisabled')}</Button>
+        </div>
+      ))}
+      {section(t('dev.tableSkeleton'), <TableSkeleton rows={4} columns={5} />)}
+      {section(t('dev.emptyState'), (
+        <EmptyState
+          icon={Plus}
+          title={t('state.empty.title')}
+          description={t('state.empty.description')}
+          action={<Button variant="secondary">{t('common.retry')}</Button>}
+        />
+      ))}
+      {section(t('dev.errorState'), <ErrorState onRetry={() => notify.success(t('dev.toastSuccessText'))} />)}
+      {section(t('dev.offlineBanner'), (
+        <div className="flex flex-col gap-3">
+          <Button variant="soft" className="self-start" onClick={() => setOffline((v) => !v)} aria-pressed={offline}>
+            {t('dev.toggleOffline')}
+          </Button>
+          <OfflineBanner forceOffline={offline} />
+        </div>
+      ))}
+      {section(t('dev.confirmDialog'), (
+        <div className="flex flex-wrap gap-3">
+          <Button variant="secondary" onClick={() => setDialog('normal')}>{t('dev.openConfirm')}</Button>
+          <Button variant="secondary" onClick={() => setDialog('destructive')}>{t('dev.openDestructive')}</Button>
+          <Button variant="secondary" onClick={() => setDialog('pending')}>{t('dev.openPending')}</Button>
+        </div>
+      ))}
+      {section(t('dev.toast'), (
+        <div className="flex flex-wrap gap-3">
+          <Button variant="soft" onClick={() => notify.success(t('dev.toastSuccessText'))}>{t('dev.toastSuccess')}</Button>
+          <Button variant="soft" onClick={() => notify.error(t('dev.toastErrorText'))}>{t('dev.toastError')}</Button>
+        </div>
+      ))}
+      <ConfirmDialog
+        open={dialog === 'normal'}
+        onOpenChange={(o) => !o && setDialog(null)}
+        title={t('dev.confirmTitle')}
+        description={t('dev.confirmBody')}
+        confirmLabel={t('common.confirm')}
+        onConfirm={() => setDialog(null)}
+      />
+      <ConfirmDialog
+        open={dialog === 'destructive'}
+        onOpenChange={(o) => !o && setDialog(null)}
+        title={t('dev.destructiveTitle')}
+        description={t('dev.destructiveBody')}
+        confirmLabel={t('dev.buttonDestructive')}
+        destructive
+        onConfirm={() => setDialog(null)}
+      />
+      <ConfirmDialog
+        open={dialog === 'pending'}
+        onOpenChange={(o) => !o && setDialog(null)}
+        title={t('dev.pendingTitle')}
+        description={t('dev.pendingBody')}
+        confirmLabel={t('dev.buttonDestructive')}
+        destructive
+        pending
+        onConfirm={() => undefined}
+      />
+    </>
+  )
+}

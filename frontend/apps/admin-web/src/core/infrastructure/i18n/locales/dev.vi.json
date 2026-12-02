@@ -1,0 +1,31 @@
+{
+  "dev": {
+    "intro": "Trang demo các component dùng chung, chỉ có khi chạy dev.",
+    "toggleOffline": "Giả lập mất kết nối",
+    "tableSkeleton": "Skeleton bảng",
+    "emptyState": "EmptyState",
+    "errorState": "ErrorState",
+    "offlineBanner": "Banner mất kết nối",
+    "confirmDialog": "ConfirmDialog",
+    "openConfirm": "Mở hộp xác nhận",
+    "openDestructive": "Mở hộp xác nhận phá hủy",
+    "openPending": "Mở hộp đang xử lý",
+    "toast": "Toast",
+    "toastSuccess": "Toast thành công",
+    "toastError": "Toast lỗi",
+    "button": "Button",
+    "buttonDefault": "Mặc định",
+    "buttonLoading": "Đang xử lý",
+    "buttonDisabled": "Vô hiệu",
+    "buttonDestructive": "Xóa",
+    "confirmTitle": "Lưu thay đổi?",
+    "confirmBody": "Thay đổi sẽ có hiệu lực ngay.",
+    "destructiveTitle": "Xóa vĩnh viễn?",
+    "destructiveBody": "Không thể hoàn tác thao tác này.",
+    "pendingTitle": "Đang xóa",
+    "pendingBody": "Vui lòng chờ trong giây lát.",
+    "toastSuccessText": "Đã lưu thay đổi.",
+    "toastErrorText": "Không thể lưu thay đổi. Vui lòng thử lại.",
+    "page": "Thư viện component"
+  }
+}

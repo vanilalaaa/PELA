@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Outlet, useLocation, useMatches } from 'react-router'
 import { useDocumentTitle } from '@/core/hooks/useDocumentTitle'
+import { OfflineBanner } from '@/core/ui/offline-banner'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 import { isRouteHandle } from './routeHandle'
@@ -46,6 +47,7 @@ export function AdminLayout() {
       <Sidebar active={handle?.nav} />
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar section={handle?.nav} title={title} />
+        <OfflineBanner />
         <main id="main-content" tabIndex={-1} aria-label={t('app.mainRegion')} className="min-h-0 flex-1 overflow-y-auto outline-none">
           <Outlet />
         </main>

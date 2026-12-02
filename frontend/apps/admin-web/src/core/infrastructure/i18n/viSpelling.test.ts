@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import vi from './locales/vi.json'
+import dev from './locales/dev.vi.json'
+import viMain from './locales/vi.json'
+
+const vi = { ...viMain, ...dev }
 
 /**
  * Chính tả dấu thanh kiểu cũ (AGENTS.md, mục giọng văn): vần mở oa, oe, uy đặt dấu trên nguyên âm đầu.

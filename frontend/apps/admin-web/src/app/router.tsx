@@ -27,6 +27,20 @@ const h = (handle: RouteHandle): RouteHandle => handle
  * Bảng route (docs/ui/admin-flow-review.md, mục Route đề xuất). Mọi trang trong AdminLayout; /login đứng ngoài.
  * RoleGuard (chặn người chưa đăng nhập hoặc không phải Admin, UC-15 E2) để đợt 2: bọc nhóm route của AdminLayout.
  */
+/**
+ * /dev chỉ đăng ký khi chạy dev; `import.meta.env.DEV` là hằng số lúc build nên bản build thật loại bỏ cả
+ * nhánh này và chunk của trang demo.
+ */
+const devRoutes: RouteObject[] = import.meta.env.DEV
+  ? [
+      {
+        path: 'dev',
+        lazy: async () => ({ Component: (await import('./pages/DevComponentsPage')).default }),
+        handle: h({ titleKey: 'dev.page' }),
+      },
+    ]
+  : []
+
 export const appRoutes: RouteObject[] = [
   { path: '/login', element: <LoginPage />, errorElement: <RouteErrorPage /> },
   {
@@ -48,6 +62,7 @@ export const appRoutes: RouteObject[] = [
       { path: 'question-bank/:kind/:itemId', element: <QuestionBankItemPage />, handle: h({ titleKey: 'pages.questionBankItem', nav: 'questionBank' }) },
       { path: 'reports', element: <ReportsPage />, handle: h({ titleKey: 'pages.reports', nav: 'reports' }) },
       { path: 'activity-log', element: <ActivityLogPage />, handle: h({ titleKey: 'pages.activityLog', nav: 'activityLog' }) },
+      ...devRoutes,
       { path: '403', element: <ForbiddenPage />, handle: h({ titleKey: 'pages.forbidden' }) },
       { path: '*', element: <NotFoundPage />, handle: h({ titleKey: 'pages.notFound' }) },
     ],
