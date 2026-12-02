@@ -537,7 +537,8 @@
       "level": "Level (CEFR)",
       "minWords": "Số từ tối thiểu",
       "maxWords": "Số từ tối đa",
-      "choose": "Chọn"
+      "choose": "Chọn",
+      "wordRange": "Khoảng số từ"
     },
     "types": {
       "paragraph": "Đoạn văn",
@@ -554,7 +555,10 @@
       "TOPIC_UNKNOWN": "Topic không có trong danh sách.",
       "CEFR_INVALID": "Chưa chọn level hợp lệ.",
       "QUESTION_TYPE_INVALID": "Chưa chọn loại bài.",
-      "unknown": "Nội dung chưa hợp lệ."
+      "unknown": "Nội dung chưa hợp lệ.",
+      "title": "Còn {{count}} lỗi cần sửa",
+      "hint": "Bấm một lỗi để tới ô cần sửa.",
+      "where": "Đề {{n}} · {{field}}"
     },
     "errors": {
       "fileTooLarge": "Tệp vượt quá {{maxMb}} MB. Vui lòng chọn tệp nhỏ hơn.",
@@ -580,7 +584,14 @@
     },
     "save": {
       "action": "Lưu vào kho",
-      "pending": "Đang lưu"
+      "pending": "Đang lưu",
+      "done": "Đã lưu {{count}} đề vào kho",
+      "blocked": {
+        "issues": "Còn {{count}} lỗi cần sửa",
+        "noItems": "Chưa có đề nào để lưu",
+        "saving": "Đang lưu thay đổi…",
+        "readOnly": ""
+      }
     },
     "edit": {
       "cancel": "Hủy",

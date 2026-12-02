@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { mergeWritingIssues, validateWritingItems } from '@pela/domain'
+import { useQueryClient } from '@tanstack/react-query'
 import { useUseCases } from '@/app/useCases'
 import { Button } from '@/core/ui/button'
 import { ConfirmDialog } from '@/core/ui/confirm-dialog'
@@ -10,9 +11,12 @@ import { notify } from '@/core/ui/notify'
 import { UnsavedChangesGuard } from '@/core/ui/unsaved-changes-guard'
 import { mapImportError, needsReload, type ImportFailure } from '../application/importErrors'
 import type { WritingIssue, WritingItemDraft, WritingJob, WritingOptions } from '../application/writingTypes'
+import { writingSaveBlock } from '../application/writingSaveReadiness'
 import { ImportSteps } from './ImportSteps'
-import { useInvalidateWriting } from './useWritingData'
+import { SaveBar } from './SaveBar'
+import { useInvalidateWriting, writingKeys } from './useWritingData'
 import { useWritingDraft } from './useWritingDraft'
+import { WritingIssuesPanel } from './WritingIssuesPanel'
 import { WritingItemCard } from './WritingItemCard'
 import { writingFailureText } from './writingErrorText'
 
@@ -27,6 +31,8 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
   const { writing } = useUseCases()
   const invalidate = useInvalidateWriting()
   const { drafts, update, replace, flush, status, failure: syncFailure, hasUnsaved } = useWritingDraft(job)
+  const qc = useQueryClient()
+  const [serverIssues, setServerIssues] = useState<WritingIssue[]>([])
   const [banner, setBanner] = useState<ImportFailure | null>(null)
   const [deleteIndex, setDeleteIndex] = useState<number | null>(null)
   const [reprocessAsk, setReprocessAsk] = useState<number | null>(null)
@@ -35,7 +41,7 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
   const rules = useMemo(() => ({ topics: options.topics }), [options.topics])
   const clientIssues = useMemo(() => validateWritingItems(drafts, rules), [drafts, rules])
   const inSync = status === 'idle' || status === 'saved'
-  const issues = useMemo(() => mergeWritingIssues(clientIssues, inSync ? job.issues : []), [clientIssues, inSync, job.issues])
+  const issues = useMemo(() => mergeWritingIssues(clientIssues, inSync ? job.issues : [], serverIssues), [clientIssues, inSync, job.issues, serverIssues])
 
   const reprocess = useMutation({
     mutationFn: async (index: number) => {
@@ -51,12 +57,38 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
     onSettled: () => setReprocessing(null),
   })
 
+  const save = useMutation({
+    mutationFn: async () => {
+      if (!(await flush())) throw new Error('sync')
+      return writing.import.save(job.jobId)
+    },
+    onSuccess: (result) => {
+      setBanner(null)
+      notify.success(t('writing.save.done', { count: result.itemIds.length }))
+      void invalidate()
+    },
+    onError: (error) => {
+      const failure = mapImportError(error)
+      // Lỗi theo thẻ của server: hiện dưới ô. Lỗi AI (503): giữ nguyên bản xem trước để lưu lại.
+      if (failure.kind === 'itemInvalid') setServerIssues(failure.issues)
+      setBanner(failure)
+      void qc.invalidateQueries({ queryKey: writingKeys.job(job.jobId) })
+    },
+  })
+  const block = writingSaveBlock(job.status, drafts.length, issues)
+
   const draftsRef = useRef(drafts)
   useEffect(() => {
     draftsRef.current = drafts
   })
   const { mutate: runReprocess } = reprocess
-  const onChange = useCallback((index: number, next: WritingItemDraft) => update((prev) => prev.map((d, i) => (i === index ? next : d))), [update])
+  const onChange = useCallback(
+    (index: number, next: WritingItemDraft) => {
+      setServerIssues([])
+      update((prev) => prev.map((d, i) => (i === index ? next : d)))
+    },
+    [update],
+  )
   const onDelete = useCallback((index: number) => setDeleteIndex(index), [])
   const onReprocess = useCallback((index: number) => (draftsRef.current[index]?.edited ? setReprocessAsk(index) : runReprocess(index)), [runReprocess])
   const issuesByCard = useMemo(() => {
@@ -69,6 +101,7 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
     if (deleteIndex === null) return
     update(drafts.filter((_, i) => i !== deleteIndex))
     setDeleteIndex(null)
+    setServerIssues([])
     await flush()
   }
 
@@ -76,6 +109,7 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
     <>
       <UnsavedChangesGuard dirty={hasUnsaved} />
       <ImportSteps ns="writing" last="save" step={issues.length > 0 || drafts.length === 0 ? 2 : 3} />
+      <WritingIssuesPanel issues={issues} />
       {banner ? (
         <div className="mx-7 mt-5">
           <InlineAlert>
@@ -127,6 +161,7 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
         />
       ))}
       <div className="h-6" />
+      <SaveBar ns="writing" block={block} sync={status} saving={save.isPending} onSave={() => save.mutate()} />
       <ConfirmDialog
         open={deleteIndex !== null}
         onOpenChange={(open) => !open && setDeleteIndex(null)}

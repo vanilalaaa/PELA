@@ -16,3 +16,11 @@ export const writingFieldId = (idPrefix: string, field: WritingField) => `${idPr
 /** Id thẻ đề và tiền tố id các ô trong thẻ (bảng lỗi cuộn tới đúng thẻ và ô). */
 export const writingCardId = (index: number) => `writing-card-${index}`
 export const writingCardPrefix = (index: number) => `w${index}`
+
+/** Đưa tiêu điểm tới ô của lỗi; không có ô thì tới thẻ đề. */
+export function focusWritingIssue(issue: WritingIssue) {
+  const target = document.getElementById(writingFieldId(writingCardPrefix(issue.itemIndex), issue.field)) ?? document.getElementById(writingCardId(issue.itemIndex))
+  if (!target) return
+  target.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+  target.focus({ preventScroll: true })
+}
