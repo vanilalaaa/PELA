@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ApiRequestError } from '@/core/infrastructure/http/ApiRequestError'
+import { ApiRequestError } from '@pela/api-contract'
 import { createQueryClient } from './queryClient'
 
 describe('createQueryClient', () => {

@@ -1,12 +1,18 @@
 import type { PelaClient } from '@pela/api-contract'
-import { createApiClient } from '@/core/infrastructure/http/createApiClient'
+import { createAuthUseCases } from '@/features/auth/application/authUseCases'
+import type { AuthRepository } from '@/features/auth/application/types'
+import { createApiAuthRepository } from '@/features/auth/infrastructure/ApiAuthRepository'
+import { createAdminApiClient } from '@/core/infrastructure/http/createApiClient'
+import { createServerClock } from '@/core/infrastructure/http/serverClock'
 import { initI18n } from '@/core/infrastructure/i18n'
+import { createLocalStorageTokenStore } from '@/core/infrastructure/storage/localStorageTokenStore'
+import type { UseCases } from './useCases'
 import { readApiBaseUrl, resolveDataSource, type FeatureName } from './config/dataSources'
 import { createQueryClient } from './queryClient'
 import { useSession } from './session/sessionStore'
 
 /**
- * Composition root duy nhất của admin-web: chọn mock hay API, tạo QueryClient và ApiClient, khởi tạo i18n.
+ * Composition root duy nhất của admin-web: chọn mock hay API, tạo QueryClient, TokenStore và ApiClient, khởi tạo i18n.
  * Chỉ nơi này (và providers.tsx, main.tsx) được nối hạ tầng vào ứng dụng.
  */
 const env = {
@@ -15,25 +21,37 @@ const env = {
 }
 
 export const queryClient = createQueryClient()
+/** Phiên Admin luôn nằm ở localStorage (đọc lại mỗi lần, mọi tab dùng chung). */
+export const tokenStore = createLocalStorageTokenStore()
+export const serverClock = createServerClock()
 
-/** null khi chưa cấu hình VITE_API_BASE_URL (mọi màn chạy mock). */
-export const apiClient: PelaClient | null = env.apiBaseUrl ? createApiClient(env.apiBaseUrl) : null
+/** null khi chạy mock (chưa cấu hình VITE_API_BASE_URL hoặc VITE_DATA_SOURCE=mock). */
+export let apiClient: PelaClient | null = null
 
 export const sourceOf = (feature: FeatureName) => resolveDataSource(feature, env)
 
 /**
- * Phiên Admin giả cho chế độ mock. Điều kiện là hằng số lúc build: bản build thật (không đặt
- * VITE_DATA_SOURCE=mock) loại bỏ nhánh này nên không chứa dữ liệu mẫu.
+ * Điều kiện này là hằng số lúc build: bản build có VITE_API_BASE_URL (và không ép mock) loại bỏ nhánh mock nên không
+ * chứa fixture hay mã mock.
  */
-async function loadMockSession() {
-  if (import.meta.env.VITE_DATA_SOURCE === 'mock') {
-    const { default: me } = await import('@pela/fixtures/mock/admin-session.json')
-    useSession.getState().setMe({ adminId: me.adminId, fullName: me.fullName, email: me.email, avatarUrl: me.avatarUrl })
-  }
-}
+const USE_MOCK = import.meta.env.VITE_DATA_SOURCE === 'mock' || !import.meta.env.VITE_API_BASE_URL
 
-/** Gọi một lần trước khi render. */
-export async function bootstrap() {
+/** Gọi một lần trước khi render; trả use case để tiêm vào UseCasesProvider. */
+export async function bootstrap(): Promise<UseCases> {
   initI18n()
-  await loadMockSession()
+  let repo: AuthRepository
+  if (USE_MOCK) {
+    const { createMockAuthRepository } = await import('@/features/auth/infrastructure/mock/MockAuthRepository')
+    repo = createMockAuthRepository({ tokenStore, delayMs: 400 })
+  } else {
+    apiClient = createAdminApiClient({
+      baseUrl: env.apiBaseUrl!,
+      tokenStore,
+      serverClock,
+      // Đợt này chỉ đưa về trạng thái đăng xuất; thông báo hết hạn và chuyển trang do session bridge xử lý.
+      onSessionExpired: () => useSession.getState().signOut(),
+    })
+    repo = createApiAuthRepository(apiClient)
+  }
+  return { auth: createAuthUseCases(repo, tokenStore) }
 }

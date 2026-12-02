@@ -116,6 +116,20 @@
       "emailRequired": "Vui lòng nhập email.",
       "emailInvalid": "Email chưa đúng định dạng. Vui lòng kiểm tra lại.",
       "passwordRequired": "Vui lòng nhập mật khẩu."
-    }
+    },
+    "errors": {
+      "invalidCredentials": "Email hoặc mật khẩu không đúng. Vui lòng thử lại.",
+      "locked": "Tài khoản tạm khóa đăng nhập do nhập sai nhiều lần.",
+      "lockedWaitMinutes": "Có thể thử lại sau {{count}} phút nữa.",
+      "lockedWaitSeconds": "Có thể thử lại sau {{count}} giây nữa.",
+      "lockedWaitLater": "Vui lòng thử lại sau ít phút.",
+      "inactive": "Tài khoản không hoạt động. Vui lòng liên hệ nhóm phát triển.",
+      "tooManySeconds": "Đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau {{count}} giây.",
+      "tooManyLater": "Đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau ít phút.",
+      "network": "Không thể kết nối tới máy chủ. Vui lòng kiểm tra mạng rồi thử lại.",
+      "server": "Máy chủ đang gặp sự cố. Vui lòng thử lại sau.",
+      "unknown": "Không thể đăng nhập. Vui lòng thử lại."
+    },
+    "sessionExpired": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
   }
 }

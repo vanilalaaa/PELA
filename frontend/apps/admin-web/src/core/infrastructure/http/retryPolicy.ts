@@ -1,4 +1,4 @@
-import { ApiRequestError } from './ApiRequestError'
+import { ApiRequestError } from '@pela/api-contract'
 
 /** Số lần thử lại tối đa của truy vấn (lỗi mạng hoặc 5xx). */
 export const MAX_RETRIES = 1

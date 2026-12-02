@@ -5,15 +5,18 @@ import '@/core/ui/theme/index.css'
 import { bootstrap } from './app/container'
 import { Providers } from './app/providers'
 import { createAppRouter } from './app/router'
+import { UseCasesProvider } from './app/UseCasesProvider'
 
 const router = createAppRouter()
 
-void bootstrap().then(() => {
+void bootstrap().then((useCases) => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <Providers>
-        <RouterProvider router={router} />
-      </Providers>
+      <UseCasesProvider value={useCases}>
+        <Providers>
+          <RouterProvider router={router} />
+        </Providers>
+      </UseCasesProvider>
     </StrictMode>,
   )
 })

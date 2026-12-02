@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ApiRequestError } from './ApiRequestError'
+import { ApiRequestError } from '@pela/api-contract'
 import { isRetryable, shouldRetry } from './retryPolicy'
 
 describe('retryPolicy', () => {
