@@ -13,6 +13,8 @@ export const FEATURES = [
   'questionBank',
   'listeningImport',
   'listeningCatalog',
+  'writingImport',
+  'writingCatalog',
   'reports',
   'activityLog',
 ] as const
@@ -32,6 +34,9 @@ export const dataSources: Record<FeatureName, DataSource> = {
   listeningImport: 'api',
   // Danh sách, thứ tự và dải job: mock tới khi backend nối xong (không trộn với listeningImport: xem container.ts).
   listeningCatalog: 'mock',
+  // Nhập và danh sách Writing: openapi chưa có endpoint (API-34…API-37) nên mock; chạy API thật thì ẩn (writingWiring.ts).
+  writingImport: 'mock',
+  writingCatalog: 'mock',
   reports: 'mock',
   activityLog: 'mock',
 }
