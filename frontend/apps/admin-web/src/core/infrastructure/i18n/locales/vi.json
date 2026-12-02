@@ -330,7 +330,8 @@
       "noneSuspended": "Không đình chỉ được tài khoản nào. Trạng thái tài khoản có thể đã đổi, hãy tải lại danh sách.",
       "noneUnsuspended": "Không gỡ đình chỉ được tài khoản nào. Trạng thái tài khoản có thể đã đổi, hãy tải lại danh sách.",
       "skipNoteSuspend": "Bỏ qua {{count}} tài khoản đang bị đình chỉ hoặc chờ xóa.",
-      "skipNoteUnsuspend": "Bỏ qua {{count}} tài khoản không bị đình chỉ."
+      "skipNoteUnsuspend": "Bỏ qua {{count}} tài khoản không bị đình chỉ.",
+      "delete": "Xóa tài khoản"
     },
     "unsuspend": {
       "title": "Gỡ đình chỉ?",
@@ -339,6 +340,14 @@
       "bodyMany": "{{count}} tài khoản sẽ đăng nhập lại được và lý do đình chỉ được xóa.",
       "confirm": "Gỡ đình chỉ",
       "pending": "Đang gỡ đình chỉ"
+    },
+    "delete": {
+      "title": "Xóa vĩnh viễn tài khoản?",
+      "body": "{{name}} sẽ bị đăng xuất khỏi mọi thiết bị và ẩn khỏi người học khác ngay. Tài khoản bị xóa vĩnh viễn trong {{days}} ngày và không thể hoàn tác.",
+      "confirmLabel": "Nhập email {{email}} để xác nhận",
+      "confirm": "Xóa tài khoản",
+      "pending": "Đang xóa",
+      "done": "Đã xóa {{name}}. Tài khoản sẽ bị xóa vĩnh viễn ngày {{date}}."
     }
   },
   "listening": {

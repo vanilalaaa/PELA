@@ -9,8 +9,9 @@ import { ErrorState } from '@/core/ui/error-state'
 import { PageHeader } from '@/core/ui/page-header'
 import { Skeleton } from '@/core/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/core/ui/tabs'
-import { canSuspend, canUnsuspend } from '../application/learnerActions'
+import { canDelete, canSuspend, canUnsuspend } from '../application/learnerActions'
 import { mapLearnerError } from '../application/learnerErrors'
+import { DeleteLearnerDialog } from './DeleteLearnerDialog'
 import { LearnerActivityTab } from './LearnerActivityTab'
 import { LearnerProfileCard } from './LearnerProfileCard'
 import { LearnerReportsPanel } from './LearnerReportsPanel'
@@ -31,7 +32,7 @@ export function LearnerDetailPage() {
   const [params, setParams] = useSearchParams()
   const detail = useLearnerDetail(userId)
   useDocumentTitle(t('pages.learnerDetail'))
-  const [dialog, setDialog] = useState<'suspend' | 'unsuspend' | null>(null)
+  const [dialog, setDialog] = useState<'suspend' | 'unsuspend' | 'delete' | null>(null)
   const tab: Tab = TABS.find((x) => x === params.get('tab')) ?? 'activity'
 
   const back = (
@@ -86,11 +87,17 @@ export function LearnerDetailPage() {
           {t('learners.actions.unsuspend')}
         </Button>
       ) : null}
+      {canDelete(learner) ? (
+        <Button variant="destructive-soft" onClick={() => setDialog('delete')}>
+          {t('learners.actions.delete')}
+        </Button>
+      ) : null}
     </>
   )
   return (
     <>
       <PageHeader title={t('pages.learnerDetail')} actions={actions} />
+      <DeleteLearnerDialog target={dialog === 'delete' ? learner : null} graceDays={learner.deletionGraceDays} onClose={() => setDialog(null)} />
       <SuspendLearnersDialog targets={dialog === 'suspend' ? [learner] : null} onClose={() => setDialog(null)} />
       <UnsuspendLearnersDialog targets={dialog === 'unsuspend' ? [learner] : null} onClose={() => setDialog(null)} />
       <div className="grid grid-cols-[22.5rem_minmax(0,1fr)] items-start gap-6 px-7 py-6">

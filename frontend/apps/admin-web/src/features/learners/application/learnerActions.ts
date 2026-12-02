@@ -19,3 +19,9 @@ export function partition<T extends Pick<Learner, 'status'>>(targets: readonly T
   for (const t of targets) (allowed(t) ? eligible : skipped).push(t)
   return { eligible, skipped }
 }
+
+/**
+ * Ô "Nhập email {email} để xác nhận" của hộp Xóa (BR-33, ADMIN-FLOW-4): khớp khi bằng email của tài khoản, bỏ khoảng trắng hai
+ * đầu và không phân biệt hoa thường (email không phân biệt hoa thường). Chỉ kiểm ở client; không gửi lên server.
+ */
+export const matchesEmail = (input: string, email: string): boolean => input.trim().toLowerCase() === email.trim().toLowerCase() && email.trim() !== ''

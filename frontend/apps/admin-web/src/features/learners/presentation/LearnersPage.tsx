@@ -11,8 +11,9 @@ import { DataTableToolbar } from '@/core/ui/data-table/DataTableToolbar'
 import { DropdownMenuItem } from '@/core/ui/dropdown-menu'
 import { EmptyState } from '@/core/ui/empty-state'
 import { PageHeader } from '@/core/ui/page-header'
-import { canSuspend, canUnsuspend, hasActions } from '../application/learnerActions'
+import { canDelete, canSuspend, canUnsuspend, hasActions } from '../application/learnerActions'
 import { CEFR_LEVELS, LEARNER_SORT_FIELDS, LEARNER_STATUSES, type Learner } from '../application/types'
+import { DeleteLearnerDialog } from './DeleteLearnerDialog'
 import { LearnerStatusCell } from './LearnerStatusCell'
 import { SuspendLearnersDialog } from './SuspendLearnersDialog'
 import { UnsuspendLearnersDialog } from './UnsuspendLearnersDialog'
@@ -43,6 +44,7 @@ export function LearnersPage() {
     JSON.stringify([state.page, state.pageSize, state.q, state.selects, state.from, state.to, state.sort]),
   )
   const [dialog, setDialog] = useState<{ kind: 'suspend' | 'unsuspend'; targets: Learner[] } | null>(null)
+  const [deleting, setDeleting] = useState<Learner | null>(null)
   const picked = rows.filter((r) => selection.selected.has(r.userId))
 
   const columns: Column<Learner>[] = [
@@ -95,10 +97,11 @@ export function LearnersPage() {
               <DropdownMenuItem onSelect={() => open(r)}>{t('learners.list.viewDetail')}</DropdownMenuItem>
               {canSuspend(r) ? <DropdownMenuItem onSelect={() => setDialog({ kind: 'suspend', targets: [r] })}>{t('learners.actions.suspend')}</DropdownMenuItem> : null}
               {canUnsuspend(r) ? <DropdownMenuItem onSelect={() => setDialog({ kind: 'unsuspend', targets: [r] })}>{t('learners.actions.unsuspend')}</DropdownMenuItem> : null}
+              {canDelete(r) ? <DropdownMenuItem className="text-coral-700" onSelect={() => setDeleting(r)}>{t('learners.actions.delete')}</DropdownMenuItem> : null}
             </>
           ) : null
         }
-        // Hàng loạt chỉ có Đình chỉ và Gỡ đình chỉ (UC-16 A1); mỗi nút bật khi có ít nhất một dòng hợp lệ, dòng khác bị bỏ qua và báo trong toast.
+        // Xóa chỉ từng tài khoản (không xóa hàng loạt, UC-16 bước 5). Hàng loạt chỉ có Đình chỉ và Gỡ đình chỉ (UC-16 A1); mỗi nút bật khi có ít nhất một dòng hợp lệ, dòng khác bị bỏ qua và báo trong toast.
         bulkActions={
           <>
             <Button variant="destructive-soft" size="sm" disabled={!picked.some(canSuspend)} onClick={() => setDialog({ kind: 'suspend', targets: picked })}>
@@ -123,6 +126,7 @@ export function LearnersPage() {
           />
         }
       />
+      <DeleteLearnerDialog target={deleting} graceDays={result.data?.deletionGraceDays ?? null} onClose={() => setDeleting(null)} />
       <SuspendLearnersDialog targets={dialog?.kind === 'suspend' ? dialog.targets : null} onClose={() => setDialog(null)} onDone={selection.clear} />
       <UnsuspendLearnersDialog targets={dialog?.kind === 'unsuspend' ? dialog.targets : null} onClose={() => setDialog(null)} onDone={selection.clear} />
     </>
