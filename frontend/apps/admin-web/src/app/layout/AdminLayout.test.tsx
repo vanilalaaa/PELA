@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { useSession } from '@/app/session/sessionStore'
 import { vi as t } from '@/test/viText'
 import { AdminLayout } from './AdminLayout'
-import { PageHeader } from './PageHeader'
+import { PageHeader } from '@/core/ui/page-header'
 import type { RouteHandle } from './routeHandle'
 
 const page = (key: string) => () => (

@@ -1,0 +1,57 @@
+import { createBrowserRouter, type RouteObject } from 'react-router'
+import { LoginPage } from '@/features/auth/presentation/LoginPage'
+import { DashboardPage } from '@/features/dashboard/presentation/DashboardPage'
+import { RatingsPage } from '@/features/dashboard/presentation/RatingsPage'
+import { LearnersPage } from '@/features/learners/presentation/LearnersPage'
+import { LearnerDetailPage } from '@/features/learners/presentation/LearnerDetailPage'
+import { AdminsPage } from '@/features/admins/presentation/AdminsPage'
+import { ProfilePage } from '@/features/profile/presentation/ProfilePage'
+import { RoadmapPage } from '@/features/roadmap/presentation/RoadmapPage'
+import { RoadmapImportPage } from '@/features/roadmap/presentation/RoadmapImportPage'
+import { TopicDetailPage } from '@/features/roadmap/presentation/TopicDetailPage'
+import { SurveyMappingPage } from '@/features/roadmap/presentation/SurveyMappingPage'
+import { QuestionBankPage } from '@/features/question-bank/presentation/QuestionBankPage'
+import { QuestionBankNewPage } from '@/features/question-bank/presentation/QuestionBankNewPage'
+import { QuestionBankItemPage } from '@/features/question-bank/presentation/QuestionBankItemPage'
+import { ReportsPage } from '@/features/reports/presentation/ReportsPage'
+import { ActivityLogPage } from '@/features/activity-log/presentation/ActivityLogPage'
+import { AdminLayout } from './layout/AdminLayout'
+import type { RouteHandle } from './layout/routeHandle'
+import { ForbiddenPage } from './pages/ForbiddenPage'
+import { NotFoundPage } from './pages/NotFoundPage'
+import { RouteErrorPage } from './pages/RouteErrorPage'
+
+const h = (handle: RouteHandle): RouteHandle => handle
+
+/**
+ * Bảng route (docs/ui/admin-flow-review.md, mục Route đề xuất). Mọi trang trong AdminLayout; /login đứng ngoài.
+ * RoleGuard (chặn người chưa đăng nhập hoặc không phải Admin, UC-15 E2) để đợt 2: bọc nhóm route của AdminLayout.
+ */
+export const appRoutes: RouteObject[] = [
+  { path: '/login', element: <LoginPage />, errorElement: <RouteErrorPage /> },
+  {
+    element: <AdminLayout />,
+    errorElement: <RouteErrorPage />,
+    children: [
+      { index: true, element: <DashboardPage />, handle: h({ titleKey: 'pages.dashboard', nav: 'home' }) },
+      { path: 'ratings', element: <RatingsPage />, handle: h({ titleKey: 'pages.ratings', nav: 'home' }) },
+      { path: 'learners', element: <LearnersPage />, handle: h({ titleKey: 'pages.learners', nav: 'learners' }) },
+      { path: 'learners/:userId', element: <LearnerDetailPage />, handle: h({ titleKey: 'pages.learnerDetail', nav: 'learners' }) },
+      { path: 'admins', element: <AdminsPage />, handle: h({ titleKey: 'pages.admins', nav: 'admins' }) },
+      { path: 'profile', element: <ProfilePage />, handle: h({ titleKey: 'pages.profile' }) },
+      { path: 'roadmap', element: <RoadmapPage />, handle: h({ titleKey: 'pages.roadmap', nav: 'roadmap' }) },
+      { path: 'roadmap/import', element: <RoadmapImportPage />, handle: h({ titleKey: 'pages.roadmapImport', nav: 'roadmap' }) },
+      { path: 'roadmap/topics/:topicId', element: <TopicDetailPage />, handle: h({ titleKey: 'pages.topicDetail', nav: 'roadmap' }) },
+      { path: 'roadmap/survey-mapping', element: <SurveyMappingPage />, handle: h({ titleKey: 'pages.surveyMapping', nav: 'roadmap' }) },
+      { path: 'question-bank', element: <QuestionBankPage />, handle: h({ titleKey: 'pages.questionBank', nav: 'questionBank' }) },
+      { path: 'question-bank/new/:kind', element: <QuestionBankNewPage />, handle: h({ titleKey: 'pages.questionBankNew', nav: 'questionBank' }) },
+      { path: 'question-bank/:kind/:itemId', element: <QuestionBankItemPage />, handle: h({ titleKey: 'pages.questionBankItem', nav: 'questionBank' }) },
+      { path: 'reports', element: <ReportsPage />, handle: h({ titleKey: 'pages.reports', nav: 'reports' }) },
+      { path: 'activity-log', element: <ActivityLogPage />, handle: h({ titleKey: 'pages.activityLog', nav: 'activityLog' }) },
+      { path: '403', element: <ForbiddenPage />, handle: h({ titleKey: 'pages.forbidden' }) },
+      { path: '*', element: <NotFoundPage />, handle: h({ titleKey: 'pages.notFound' }) },
+    ],
+  },
+]
+
+export const createAppRouter = () => createBrowserRouter(appRoutes)

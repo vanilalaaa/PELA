@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Outlet, useLocation, useMatches } from 'react-router'
+import { useDocumentTitle } from '@/core/hooks/useDocumentTitle'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 import { isRouteHandle } from './routeHandle'
@@ -17,9 +18,7 @@ export function AdminLayout() {
   const title = handle ? t(handle.titleKey) : t('app.name')
   const firstRender = useRef(true)
 
-  useEffect(() => {
-    document.title = t('app.titleTemplate', { title })
-  }, [t, title])
+  useDocumentTitle(title)
 
   useEffect(() => {
     // Lần tải đầu giữ focus ở đầu trang để phím Tab gặp liên kết "Bỏ qua" trước.
