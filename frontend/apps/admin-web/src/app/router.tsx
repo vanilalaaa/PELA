@@ -14,6 +14,7 @@ import { QuestionBankPage } from '@/features/question-bank/presentation/Question
 import { QuestionBankNewPage } from '@/features/question-bank/presentation/QuestionBankNewPage'
 import { ListeningClipEditPage } from '@/features/question-bank/presentation/ListeningClipEditPage'
 import { ListeningImportPage } from '@/features/question-bank/presentation/ListeningImportPage'
+import { WritingItemEditPage } from '@/features/question-bank/presentation/WritingItemEditPage'
 import { WritingImportPage } from '@/features/question-bank/presentation/WritingImportPage'
 import { WritingManualPage } from '@/features/question-bank/presentation/WritingManualPage'
 import { QuestionBankItemPage } from '@/features/question-bank/presentation/QuestionBankItemPage'
@@ -78,6 +79,7 @@ export const appRoutes: RouteObject[] = [
           { path: 'question-bank/listening/:itemId', element: <ListeningClipEditPage />, handle: h({ titleKey: 'listening.edit.title', nav: 'questionBank', child: true }) },
           { path: 'question-bank/new/writing', element: <WritingImportPage />, handle: h({ titleKey: 'writing.newTitle', nav: 'questionBank', child: true }) },
           { path: 'question-bank/new/writing/manual', element: <WritingManualPage />, handle: h({ titleKey: 'writing.manual.title', nav: 'questionBank', child: true }) },
+          { path: 'question-bank/writing/:itemId', element: <WritingItemEditPage />, handle: h({ titleKey: 'writing.edit.title', nav: 'questionBank', child: true }) },
           { path: 'question-bank/new/:kind', element: <QuestionBankNewPage />, handle: h({ titleKey: 'pages.questionBankNew', nav: 'questionBank', child: true }) },
           { path: 'question-bank/:kind/:itemId', element: <QuestionBankItemPage />, handle: h({ titleKey: 'pages.questionBankItem', nav: 'questionBank', child: true }) },
           { path: 'reports', element: <ReportsPage />, handle: h({ titleKey: 'pages.reports', nav: 'reports' }) },

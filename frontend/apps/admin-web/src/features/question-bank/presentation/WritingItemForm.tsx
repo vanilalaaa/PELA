@@ -21,6 +21,8 @@ export interface WritingItemFormProps {
   saved?: boolean
   /** Khóa mọi ô và ẩn nút lưu (đề đã ngừng sử dụng). */
   readOnly?: boolean
+  /** Tắt nút lưu (kèm lý do) khi chưa có thay đổi so với `initial` (sửa đề đã lưu). */
+  requireChange?: boolean
   /** Lỗi theo trường do server báo (422) và lỗi chung (503, mất mạng…). */
   serverIssues?: readonly WritingIssue[]
   banner?: ReactNode
@@ -38,7 +40,7 @@ const same = (a: WritingItemInput, b: WritingItemInput) => JSON.stringify(a) ===
  * Form một đề Writing đã có hoặc nhập thủ công (UC-19 E2, A1). Kiểm bằng `validateWritingItem` (dùng chung với server); lỗi hiện
  * dưới ô sau lần bấm lưu đầu tiên, rồi cập nhật theo từng thay đổi. Server vẫn là nguồn đúng: lỗi 422 gộp vào.
  */
-export function WritingItemForm({ initial, topics, saveLabel, pendingLabel, saving, saved = false, readOnly = false, serverIssues = [], banner, cancelTo, headerActions, heading, onSave }: WritingItemFormProps) {
+export function WritingItemForm({ initial, topics, saveLabel, pendingLabel, saving, saved = false, readOnly = false, requireChange = false, serverIssues = [], banner, cancelTo, headerActions, heading, onSave }: WritingItemFormProps) {
   const { t } = useTranslation()
   const [value, setValue] = useState<WritingItemInput>(initial)
   const [attempted, setAttempted] = useState(false)
@@ -46,7 +48,9 @@ export function WritingItemForm({ initial, topics, saveLabel, pendingLabel, savi
   const rules = useMemo(() => ({ topics }), [topics])
   const clientIssues = useMemo(() => validateWritingItem({ ...value, noteSource: 'file', duplicates: [] }, rules, 0), [value, rules])
   const issues = useMemo(() => mergeWritingIssues(clientIssues, dismissedServer ? [] : serverIssues), [clientIssues, serverIssues, dismissedServer])
-  const dirty = !same(value, initial) && !saved
+  const changed = !same(value, initial)
+  const dirty = changed && !saved
+  const nothingToSave = requireChange && !changed
 
   const submit = () => {
     setAttempted(true)
@@ -93,10 +97,11 @@ export function WritingItemForm({ initial, topics, saveLabel, pendingLabel, savi
           <InlineAlert tone="info">{t('writing.edit.retiredNote')}</InlineAlert>
         ) : (
           <div className="flex items-center justify-end gap-3 border-t border-gray-200 pt-4">
+            {nothingToSave ? <p className="mr-auto text-caption font-bold text-gray-500">{t('writing.edit.nothingChanged')}</p> : null}
             <Button asChild variant="ghost">
               <Link to={cancelTo}>{t('writing.edit.cancel')}</Link>
             </Button>
-            <LoadingButton type="submit" loading={saving} loadingLabel={pendingLabel}>
+            <LoadingButton type="submit" loading={saving} loadingLabel={pendingLabel} disabled={nothingToSave}>
               {saveLabel}
             </LoadingButton>
           </div>

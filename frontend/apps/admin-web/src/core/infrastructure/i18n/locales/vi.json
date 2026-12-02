@@ -623,7 +623,14 @@
     },
     "edit": {
       "cancel": "Hủy",
-      "retiredNote": "Đề đã ngừng sử dụng nên không sửa được."
+      "retiredNote": "Đề đã ngừng sử dụng nên không sửa được.",
+      "title": "Sửa đề Writing",
+      "view": "Xem đề Writing",
+      "back": "Quay lại danh sách",
+      "save": "Lưu thay đổi",
+      "saved": "Đã lưu thay đổi.",
+      "nothingChanged": "Chưa có thay đổi để lưu.",
+      "loadFailed": "Không thể tải đề. Vui lòng thử lại."
     },
     "form": {
       "label": "Biểu mẫu đề Writing"
