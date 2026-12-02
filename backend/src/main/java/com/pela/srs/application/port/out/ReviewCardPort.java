@@ -17,6 +17,8 @@ public interface ReviewCardPort {
     /** BR-21: error_count + 1 cho từng từ; chưa có thẻ thì tạo thẻ ngoài pool (in_pool = false). */
     void incrementErrorCounts(UUID userId, Collection<UUID> vocabIds);
 
+    List<UUID> poolVocabIds(UUID userId);
+
     Set<String> wordsInPool(UUID userId, Collection<String> lowercaseWords);
 
     /** BR-9: thẻ mới (origin writing, EF {@code defaultEf}) hoặc đưa thẻ có sẵn vào pool, ngày ôn ≤ {@code today}. */

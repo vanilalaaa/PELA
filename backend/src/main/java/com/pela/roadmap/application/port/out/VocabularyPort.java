@@ -15,6 +15,8 @@ public interface VocabularyPort {
 
     List<UUID> topicVocabularyIds(UUID topicId);
 
+    List<com.pela.shared.domain.generator.VocabEntry> entries(Collection<UUID> vocabIds);
+
     List<com.pela.shared.domain.generator.VocabEntry> publishedLevelVocabulary(String cefrLevel);
 
     /** Từ của Lesson, sắp theo vocab_id. */

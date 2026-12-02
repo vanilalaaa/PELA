@@ -26,6 +26,9 @@ public interface VocabularyCatalogUseCase {
      */
     List<com.pela.shared.domain.generator.VocabEntry> levelVocabulary(String cefrLevel);
 
+    /** Dữ liệu sinh câu của các từ (kho chung hoặc từ riêng), theo vocab_id; id không có thì bỏ qua. */
+    List<com.pela.shared.domain.generator.VocabEntry> entries(Collection<UUID> vocabIds);
+
     /** @param cefrLevel A1–C2 hoặc null */
     record CatalogEntry(UUID vocabId, String cefrLevel) {
     }

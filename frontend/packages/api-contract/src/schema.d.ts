@@ -725,6 +725,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/challenge/daily": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lấy hoặc sinh Daily Challenge của hôm nay (UC-08, UC-21, BR-5, BR-6, BR-9, BR-26)
+         * @description Sinh tối đa một lần mỗi ngày theo giờ local; gọi lại trả đúng phiên. Cỡ bài theo daily_goal_minutes
+         *     (`challenge.daily.size_by_minutes`). Lấy thẻ đến hạn theo SM2.DueList (gồm từ dùng sai ở Writing, BR-9), thiếu thì bù
+         *     từ mới của cấp hiện tại (UC-21 E1). Chọn từ bằng `composeChallenge` và sinh câu bằng `generateItems` (packages/domain)
+         *     với seed = fnv1a32("{userId}:{date}:daily"); không gọi AI. Không trả đáp án.
+         */
+        get: operations["getDailyChallenge"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/challenge/weekly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lấy hoặc sinh Weekly Challenge - Chủ nhật thay Daily (UC-09, UC-22, BR-17)
+         * @description Cỡ bài `challenge.weekly.size_by_minutes` (25–40). Thẻ đến hạn → thẻ khác trong review pool → lặp lại từ đã chọn
+         *     ở dạng câu khác (mỗi từ tối đa 2 lần); không bù từ mới. Seed = fnv1a32("{userId}:{date}:weekly").
+         */
+        get: operations["getWeeklyChallenge"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/challenge/{sessionId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Nộp đáp án Challenge; cập nhật SM-2, Star và streak (UC-08, UC-09, BR-16, BR-17, BR-23, BR-26)
+         * @description Server chấm lại từ đáp án thô và câu đã phát; câu không gửi tính sai. Thẻ trong review pool được cập nhật SM-2
+         *     (ApplyReviewAnswers); phiên được ghi nhận cho Star, streak, huy hiệu và bộ đếm mở khoá Final Test
+         *     (RecordSessionCompleted). Daily 0–5 sao, Weekly thêm 1 sao khi đúng 100% (`weekly.bonus_star_on_perfect`).
+         */
+        post: operations["completeChallenge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/me": {
         parameters: {
             query?: never;
@@ -1589,6 +1655,41 @@ export interface components {
             newLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | null;
             /** Format: date-time */
             submittedAt: string;
+        };
+        ChallengeSession: {
+            /** Format: uuid */
+            sessionId: string;
+            /** @enum {string} */
+            type: "daily" | "weekly";
+            /**
+             * Format: date
+             * @description Ngày theo múi giờ learner (BR-5)
+             */
+            challengeDate: string;
+            /** @enum {string} */
+            status: "in_progress" | "completed";
+            starsEarned?: number | null;
+            /** @description Daily 5 */
+            maxStars: number;
+            /** @description Chỉ có khi completed (UC-08 E1 - xem tóm tắt */
+            correctCount?: number | null;
+            totalCount: number;
+            items: {
+                /** Format: uuid */
+                itemId: string;
+                position: number;
+                /** Format: uuid */
+                vocabId: string;
+                /** @enum {string} */
+                type: "mcq" | "fill_blank" | "spelling" | "listen_choose";
+                /** @enum {string} */
+                source: "due_review" | "weak" | "new_vocab";
+                prompt: string;
+                options: string[];
+                hint?: string | null;
+                answerLength?: number | null;
+                audioUrl?: string | null;
+            }[];
         };
         WritingSubmitRequest: {
             /**
@@ -3946,6 +4047,133 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    getDailyChallenge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Phiên hôm nay */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallengeSession"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description WEEKLY_TODAY (Chủ nhật - dùng /challenge/weekly) - details {date}; ONBOARDING_INCOMPLETE; NO_CHALLENGE_CONTENT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getWeeklyChallenge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Phiên Chủ nhật */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallengeSession"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description WEEKLY_NOT_TODAY - details {nextWeeklyDate}; NO_REVIEW_VOCABULARY; ONBOARDING_INCOMPLETE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    completeChallenge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    answers: {
+                        /** Format: uuid */
+                        itemId: string;
+                        answer?: string | null;
+                        /** Format: date-time */
+                        answeredAt?: string | null;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Kết quả */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        sessionId: string;
+                        /** @enum {string} */
+                        type: "daily" | "weekly";
+                        correctCount: number;
+                        totalCount: number;
+                        starsEarned: number;
+                        maxStars: number;
+                        currentStreak: number;
+                        reviewCardsUpdated: number;
+                        newBadgeIds: string[];
+                        unlockedTopicIds: string[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Mã: CHALLENGE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Đã nộp. Mã: ALREADY_COMPLETED, details {starsEarned, correctCount, totalCount} */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
         };
     };
     getAdminMe: {

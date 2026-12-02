@@ -1244,6 +1244,100 @@ paths:
         '404':
           description: "Mã: TOPIC_NOT_FOUND"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /challenge/daily:
+    get:
+      summary: Lấy hoặc sinh Daily Challenge của hôm nay (UC-08, UC-21, BR-5, BR-6, BR-9, BR-26)
+      description: |
+        Sinh tối đa một lần mỗi ngày theo giờ local; gọi lại trả đúng phiên. Cỡ bài theo daily_goal_minutes
+        (`challenge.daily.size_by_minutes`). Lấy thẻ đến hạn theo SM2.DueList (gồm từ dùng sai ở Writing, BR-9), thiếu thì bù
+        từ mới của cấp hiện tại (UC-21 E1). Chọn từ bằng `composeChallenge` và sinh câu bằng `generateItems` (packages/domain)
+        với seed = fnv1a32("{userId}:{date}:daily"); không gọi AI. Không trả đáp án.
+      operationId: getDailyChallenge
+      tags: [challenge]
+      responses:
+        '200':
+          description: Phiên hôm nay
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChallengeSession'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409':
+          description: "WEEKLY_TODAY (Chủ nhật - dùng /challenge/weekly) - details {date}; ONBOARDING_INCOMPLETE; NO_CHALLENGE_CONTENT"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /challenge/weekly:
+    get:
+      summary: Lấy hoặc sinh Weekly Challenge - Chủ nhật thay Daily (UC-09, UC-22, BR-17)
+      description: |
+        Cỡ bài `challenge.weekly.size_by_minutes` (25–40). Thẻ đến hạn → thẻ khác trong review pool → lặp lại từ đã chọn
+        ở dạng câu khác (mỗi từ tối đa 2 lần); không bù từ mới. Seed = fnv1a32("{userId}:{date}:weekly").
+      operationId: getWeeklyChallenge
+      tags: [challenge]
+      responses:
+        '200':
+          description: Phiên Chủ nhật
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChallengeSession'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409':
+          description: "WEEKLY_NOT_TODAY - details {nextWeeklyDate}; NO_REVIEW_VOCABULARY; ONBOARDING_INCOMPLETE"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /challenge/{sessionId}/complete:
+    post:
+      summary: Nộp đáp án Challenge; cập nhật SM-2, Star và streak (UC-08, UC-09, BR-16, BR-17, BR-23, BR-26)
+      description: |
+        Server chấm lại từ đáp án thô và câu đã phát; câu không gửi tính sai. Thẻ trong review pool được cập nhật SM-2
+        (ApplyReviewAnswers); phiên được ghi nhận cho Star, streak, huy hiệu và bộ đếm mở khoá Final Test
+        (RecordSessionCompleted). Daily 0–5 sao, Weekly thêm 1 sao khi đúng 100% (`weekly.bonus_star_on_perfect`).
+      operationId: completeChallenge
+      tags: [challenge]
+      parameters:
+        - {name: sessionId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [answers]
+              properties:
+                answers:
+                  type: array
+                  maxItems: 100
+                  items:
+                    type: object
+                    required: [itemId]
+                    properties:
+                      itemId: {type: string, format: uuid}
+                      answer: {type: [string, 'null'], maxLength: 200}
+                      answeredAt: {type: [string, 'null'], format: date-time}
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sessionId, type, correctCount, totalCount, starsEarned, maxStars, currentStreak, reviewCardsUpdated, newBadgeIds, unlockedTopicIds]
+                properties:
+                  sessionId: {type: string, format: uuid}
+                  type: {type: string, enum: [daily, weekly]}
+                  correctCount: {type: integer}
+                  totalCount: {type: integer}
+                  starsEarned: {type: integer}
+                  maxStars: {type: integer}
+                  currentStreak: {type: integer}
+                  reviewCardsUpdated: {type: integer}
+                  newBadgeIds: {type: array, items: {type: string, format: uuid}}
+                  unlockedTopicIds: {type: array, items: {type: string, format: uuid}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: "Mã: CHALLENGE_NOT_FOUND"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: "Đã nộp. Mã: ALREADY_COMPLETED, details {starsEarned, correctCount, totalCount}"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
   /admin/me:
     get:
       summary: Hồ sơ Admin — Admin web gọi để xác nhận quyền (SEC-3)
@@ -2337,6 +2431,34 @@ components:
         wordsAddedToReview: {type: integer, description: Số từ vào REVIEW_CARD khi đạt (BR-20)}
         newLevel: {type: [string, 'null'], enum: [A1, A2, B1, B2, C1, C2, null], description: Cấp mới khi đạt Topic cuối của cấp hiện tại}
         submittedAt: {type: string, format: date-time}
+    ChallengeSession:
+      type: object
+      required: [sessionId, type, challengeDate, status, maxStars, totalCount, items]
+      properties:
+        sessionId: {type: string, format: uuid}
+        type: {type: string, enum: [daily, weekly]}
+        challengeDate: {type: string, format: date, description: Ngày theo múi giờ learner (BR-5)}
+        status: {type: string, enum: [in_progress, completed]}
+        starsEarned: {type: [integer, 'null']}
+        maxStars: {type: integer, description: Daily 5, Weekly 6 (BR-17)}
+        correctCount: {type: [integer, 'null'], description: Chỉ có khi completed (UC-08 E1 - xem tóm tắt, không chấm lại)}
+        totalCount: {type: integer}
+        items:
+          type: array
+          items:
+            type: object
+            required: [itemId, position, vocabId, type, source, prompt, options]
+            properties:
+              itemId: {type: string, format: uuid}
+              position: {type: integer}
+              vocabId: {type: string, format: uuid}
+              type: {type: string, enum: [mcq, fill_blank, spelling, listen_choose]}
+              source: {type: string, enum: [due_review, weak, new_vocab]}
+              prompt: {type: string}
+              options: {type: array, items: {type: string}}
+              hint: {type: [string, 'null']}
+              answerLength: {type: [integer, 'null']}
+              audioUrl: {type: [string, 'null']}
     WritingSubmitRequest:
       type: object
       required: [submissionId, promptSource, text]

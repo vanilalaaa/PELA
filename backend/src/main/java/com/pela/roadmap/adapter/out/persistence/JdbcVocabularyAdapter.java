@@ -96,6 +96,19 @@ public class JdbcVocabularyAdapter implements VocabularyPort {
     }
 
     @Override
+    public List<com.pela.shared.domain.generator.VocabEntry> entries(Collection<UUID> vocabIds) {
+        if (vocabIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.query("""
+                SELECT vocab_id, word, meaning, example_sentence, audio_url, topic, cefr_level FROM vocabulary
+                WHERE vocab_id = ANY (?) ORDER BY vocab_id
+                """, ps -> ps.setArray(1, ps.getConnection().createArrayOf("uuid", vocabIds.toArray())),
+                (rs, i) -> new com.pela.shared.domain.generator.VocabEntry(rs.getObject(1, UUID.class), rs.getString(2),
+                        rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6), rs.getString(7)));
+    }
+
+    @Override
     public List<UUID> topicVocabularyIds(UUID topicId) {
         return jdbc.queryForList("""
                 SELECT DISTINCT lv.vocab_id FROM lesson_vocab lv

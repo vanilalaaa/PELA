@@ -30,6 +30,12 @@ public class JdbcReviewCardAdapter implements ReviewCardPort {
     private final TransactionTemplate tx;
 
     @Override
+    public List<UUID> poolVocabIds(UUID userId) {
+        return jdbc.queryForList("SELECT vocab_id FROM review_card WHERE user_id = ? AND in_pool ORDER BY vocab_id",
+                UUID.class, userId);
+    }
+
+    @Override
     public void incrementErrorCounts(UUID userId, Collection<UUID> vocabIds) {
         for (UUID vocabId : vocabIds) {
             jdbc.update("""

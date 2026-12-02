@@ -12,7 +12,7 @@ class LessonGradingTest {
 
     static AssessmentQuestion fill(String word) {
         return new AssessmentQuestion(UUID.randomUUID(), 1, UUID.randomUUID(), "fill_blank", null, "I like ___.",
-                List.of(word, "x"), null, null, word, word, "nghia", "I like " + word + ".");
+                List.of(word, "x"), null, null, word, word, "nghia", "I like " + word + ".", null);
     }
 
     @Test

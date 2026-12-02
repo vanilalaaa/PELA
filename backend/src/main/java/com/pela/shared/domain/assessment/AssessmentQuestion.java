@@ -15,7 +15,7 @@ import java.util.UUID;
  */
 public record AssessmentQuestion(UUID questionId, int position, UUID vocabId, String type, String direction,
         String prompt, List<String> options, String hint, Integer answerLength, String correctAnswer, String word,
-        String meaning, String exampleSentence) {
+        String meaning, String exampleSentence, String audioUrl) {
 
     public AssessmentQuestion {
         options = options == null ? List.of() : List.copyOf(options);
@@ -25,7 +25,7 @@ public record AssessmentQuestion(UUID questionId, int position, UUID vocabId, St
         return new AssessmentQuestion(item.questionId(), item.position(), item.vocabId(), item.type().code(),
                 item.direction() == null ? null : item.direction().name(), item.prompt(), item.options(),
                 item.hint(), item.answerLength(), item.correctAnswer(), vocab.word(), vocab.meaning(),
-                vocab.exampleSentence());
+                vocab.exampleSentence(), item.audioUrl());
     }
 
     public boolean isCorrect(String userAnswer) {

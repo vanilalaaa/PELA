@@ -65,6 +65,11 @@ final class SrsFakes {
         final List<UUID> errorIncrements = new ArrayList<>();
 
         @Override
+        public List<UUID> poolVocabIds(UUID userId) {
+            return List.copyOf(poolByVocab.keySet());
+        }
+
+        @Override
         public void incrementErrorCounts(UUID userId, java.util.Collection<UUID> vocabIds) {
             errorIncrements.addAll(vocabIds);
         }
