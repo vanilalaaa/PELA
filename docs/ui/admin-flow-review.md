@@ -108,16 +108,16 @@ Chưa đăng nhập hoặc không phải Admin: chuyển về `/login`; tài kho
 
 | Mã | Khung | Figma | Đã làm theo | Căn cứ |
 |---|---|---|---|---|
-| ADMIN-FLOW-20 | Cả ba | Có cột/bộ lọc/bộ chọn "Độ khó" (Dễ/Vừa/Khó) | Bỏ hẳn | DE-5, ADMIN-FLOW-2 |
-| ADMIN-FLOW-21 | Danh sách, chi tiết | Cột "Mã" W-0093, tiêu đề chi tiết "W-0088", cột "Ngày thêm" | Không có mã W-xxxx (DTO không có); cột Nội dung đứng đầu, ngày tạo giữ | `AdminWritingItem` không có mã |
-| ADMIN-FLOW-22 | Danh sách | Không có cột trạng thái, lọc theo Độ khó | Thêm cột trạng thái + bộ lọc Đang dùng/Đã ngừng, lọc loại bài | Hiển thị đề đã ngừng (BR-25) |
-| ADMIN-FLOW-23 | Cả ba | Không có loại bài; "Khoảng số từ" là một ô "80–100" | Thêm loại bài bắt buộc (Đoạn văn/Email/Bài luận); hai ô tối thiểu/tối đa 20–300 | SRS 4.1 bảng Question bank |
-| ADMIN-FLOW-24 | Xem trước, chi tiết | Tag "Rubric LLM đề xuất", "Rubric lấy từ file" | Giữ ý nghĩa, nhãn theo i18n của PELA ("AI đề xuất" / "Lấy từ tệp") | Tên gọi nhất quán |
-| ADMIN-FLOW-25 | Xem trước | Cảnh báo trùng "tương đồng 96%" | Hiện đề gần nhất + "và {n} đề khác", không hiện phần trăm, không chặn lưu | Quyết định đợt 2: không đặt ngưỡng ở client |
-| ADMIN-FLOW-26 | Chi tiết | "đã dùng trong 642 bài làm", "thêm bởi …" | Chưa có (không có trong API); ghi vào backlog nếu cần | Không bịa dữ liệu |
-| ADMIN-FLOW-27 | Danh sách | Phân trang "… 303" không khớp 58 đề | Phân trang theo tổng thật từ server | Lỗi dữ liệu mẫu trên Figma |
-| ADMIN-FLOW-28 | Chi tiết | "Xử lý lại" trên đề đã lưu | Không có (chỉ có ở thẻ xem trước) | Xử lý lại là thao tác của job nhập |
-| ADMIN-FLOW-29 | Chi tiết | Không có hộp xác nhận Ngừng sử dụng | Thêm hộp xác nhận nói rõ cache Writing AI hết hạn | BR-25 |
+| ADMIN-FLOW-26 | Cả ba | Có cột/bộ lọc/bộ chọn "Độ khó" (Dễ/Vừa/Khó) | Bỏ hẳn | DE-5, ADMIN-FLOW-2 |
+| ADMIN-FLOW-27 | Danh sách, chi tiết | Cột "Mã" W-0093, tiêu đề chi tiết "W-0088", cột "Ngày thêm" | Không có mã W-xxxx (DTO không có); cột Nội dung đứng đầu, ngày tạo giữ | `AdminWritingItem` không có mã |
+| ADMIN-FLOW-28 | Danh sách | Không có cột trạng thái, lọc theo Độ khó | Thêm cột trạng thái + bộ lọc Đang dùng/Đã ngừng, lọc loại bài | Hiển thị đề đã ngừng (BR-25) |
+| ADMIN-FLOW-29 | Cả ba | Không có loại bài; "Khoảng số từ" là một ô "80–100" | Thêm loại bài bắt buộc (Đoạn văn/Email/Bài luận); hai ô tối thiểu/tối đa 20–300 | SRS 4.1 bảng Question bank |
+| ADMIN-FLOW-30 | Xem trước, chi tiết | Tag "Rubric LLM đề xuất", "Rubric lấy từ file" | Giữ ý nghĩa, nhãn theo i18n của PELA ("AI đề xuất" / "Lấy từ tệp") | Tên gọi nhất quán |
+| ADMIN-FLOW-31 | Xem trước | Cảnh báo trùng "tương đồng 96%" | Hiện phần trăm từ similarity của server: "Giống đề có sẵn ({n}%)" cho đề gần nhất, nhiều đề thì kèm "và {n} đề khác"; không đặt ngưỡng ở client, không chặn lưu | Quyết định đợt 2: không đặt ngưỡng ở client |
+| ADMIN-FLOW-32 | Chi tiết | "đã dùng trong 642 bài làm", "thêm bởi …" | Chưa có (không có trong API); ghi vào backlog nếu cần | Không bịa dữ liệu |
+| ADMIN-FLOW-33 | Danh sách | Phân trang "… 303" không khớp 58 đề | Phân trang theo tổng thật từ server | Lỗi dữ liệu mẫu trên Figma |
+| ADMIN-FLOW-34 | Chi tiết | "Xử lý lại" trên đề đã lưu | Không có (chỉ có ở thẻ xem trước) | Xử lý lại là thao tác của job nhập |
+| ADMIN-FLOW-35 | Chi tiết | Không có hộp xác nhận Ngừng sử dụng | Thêm hộp xác nhận nói rõ cache Writing AI hết hạn | BR-25 |
 
 Chưa đối chiếu pixel; chỉ so cấu trúc, trường và nhãn.
 
