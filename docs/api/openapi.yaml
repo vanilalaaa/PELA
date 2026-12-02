@@ -95,6 +95,61 @@ paths:
         '422': {$ref: '#/components/responses/ValidationFailed'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
         '503': {$ref: '#/components/responses/AuthProviderUnavailable'}
+  /auth/resend-verification:
+    post:
+      summary: Gửi lại email xác minh (UC-01, Auth.Register.Verify)
+      description: Luôn trả 202 dù email có tồn tại hay đã xác minh hay chưa; chỉ gửi khi tài khoản đang `unverified`.
+      operationId: resendVerification
+      tags: [identity]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: {type: string, format: email}
+      responses:
+        '202': {description: Đã tiếp nhận}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '503': {$ref: '#/components/responses/AuthProviderUnavailable'}
+  /auth/social-login:
+    post:
+      summary: Đăng nhập bằng Google (UC-01)
+      description: |
+        App lấy ID token từ Google Sign-In rồi gửi lên; backend đổi qua Supabase Auth (`grant_type=id_token`).
+        Lần đầu Supabase tạo tài khoản; email Google đã xác minh nên tài khoản chuyển `active` ngay.
+        Tài khoản bị khoá / chờ xoá bị chặn như `/auth/login`.
+      operationId: socialLogin
+      tags: [identity]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, idToken]
+              properties:
+                provider: {type: string, enum: [google]}
+                idToken: {type: string, maxLength: 4096}
+                nonce: {type: string, maxLength: 255, description: Nonce gốc nếu đã dùng khi xin ID token}
+      responses:
+        '200':
+          description: Đăng nhập thành công
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TokenResponse'}
+        '401':
+          description: "ID token không hợp lệ hoặc hết hạn. Mã: INVALID_SOCIAL_TOKEN"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '503': {$ref: '#/components/responses/AuthProviderUnavailable'}
   /auth/refresh:
     post:
       summary: Làm mới phiên (Auth.Login.Session)

@@ -56,6 +56,37 @@ public class SupabaseAuthRestAdapter implements SupabaseAuthPort {
     }
 
     @Override
+    public void resendSignupVerification(String email) {
+        call("resend", Reason.UNKNOWN, () -> publicPost("/resend")
+                .body(Map.of("type", "signup", "email", email))
+                .retrieve().onStatus(HttpStatusCode::isError, errors("resend", Reason.UNKNOWN))
+                .toBodilessEntity());
+    }
+
+    @Override
+    public SupabaseSession signInWithIdToken(String provider, String idToken, String nonce) {
+        Map<String, String> body = new java.util.HashMap<>();
+        body.put("provider", provider);
+        body.put("id_token", idToken);
+        if (nonce != null) {
+            body.put("nonce", nonce);
+        }
+        return session("signInIdToken", Reason.INVALID_CREDENTIALS, () -> publicPost("/token?grant_type=id_token")
+                .body(body));
+    }
+
+    @Override
+    public void updateEmail(String accessToken, String newEmail) {
+        call("updateEmail", Reason.INVALID_ACCESS_TOKEN, () -> client.put().uri("/user")
+                .header("apikey", properties.anonKey())
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("email", newEmail))
+                .retrieve().onStatus(HttpStatusCode::isError, errors("updateEmail", Reason.INVALID_ACCESS_TOKEN))
+                .toBodilessEntity());
+    }
+
+    @Override
     public SupabaseSession refresh(String refreshToken) {
         return session("refresh", Reason.INVALID_REFRESH_TOKEN, () -> publicPost("/token?grant_type=refresh_token")
                 .body(Map.of("refresh_token", refreshToken)));

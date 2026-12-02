@@ -329,4 +329,73 @@ class AuthServiceTest {
             service.logout("t", false);
         }
     }
+
+    @Nested
+    class ResendVerification {
+
+        @Test
+        void resendsOnlyForUnverifiedAccounts() {
+            UserAccount pending = accounts.add("new@example.test", Role.LEARNER, AccountStatus.UNVERIFIED);
+
+            service.resendVerification(" NEW@example.test ");
+            service.resendVerification(EMAIL);
+            service.resendVerification("nobody@example.test");
+
+            verify(auth).resendSignupVerification(pending.email());
+            verify(auth, org.mockito.Mockito.times(1)).resendSignupVerification(anyString());
+        }
+
+        @Test
+        void rateLimitIsReportedButOtherErrorsAreSilent() {
+            accounts.add("a@example.test", Role.LEARNER, AccountStatus.UNVERIFIED);
+            accounts.add("b@example.test", Role.LEARNER, AccountStatus.UNVERIFIED);
+            org.mockito.Mockito.doThrow(new SupabaseAuthException(Reason.RATE_LIMITED, "slow"))
+                    .when(auth).resendSignupVerification("a@example.test");
+            org.mockito.Mockito.doThrow(new SupabaseAuthException(Reason.USER_NOT_FOUND, "x"))
+                    .when(auth).resendSignupVerification("b@example.test");
+
+            assertThatThrownBy(() -> service.resendVerification("a@example.test"))
+                    .satisfies(e -> assertThat(code(e)).isEqualTo("AUTH_RATE_LIMITED"));
+            service.resendVerification("b@example.test");
+        }
+    }
+
+    @Nested
+    class SocialLogin {
+
+        @Test
+        void googleLoginReturnsTokensAndActivatesConfirmedAccount() {
+            UserAccount fresh = accounts.add("g@example.test", Role.LEARNER, AccountStatus.UNVERIFIED);
+            when(auth.signInWithIdToken("google", "id-token", "n1")).thenReturn(session(fresh.userId(), true));
+
+            AuthTokens tokens = service.socialLogin(
+                    com.pela.identity.application.port.in.SocialLoginUseCase.SocialProvider.GOOGLE, "id-token", "n1");
+
+            assertThat(tokens.accessToken()).isEqualTo("access-token");
+            assertThat(accounts.get(fresh.userId()).status()).isEqualTo(AccountStatus.ACTIVE);
+        }
+
+        @Test
+        void rejectedIdTokenIs401() {
+            when(auth.signInWithIdToken(any(), any(), any()))
+                    .thenThrow(new SupabaseAuthException(Reason.INVALID_CREDENTIALS, "bad"));
+
+            assertThatThrownBy(() -> service.socialLogin(
+                    com.pela.identity.application.port.in.SocialLoginUseCase.SocialProvider.GOOGLE, "bad", null))
+                    .isInstanceOf(UnauthorizedException.class)
+                    .satisfies(e -> assertThat(code(e)).isEqualTo("INVALID_SOCIAL_TOKEN"));
+        }
+
+        @Test
+        void pendingDeletionAccountIsBlockedAndSessionRevoked() {
+            accounts.withStatus(learner.userId(), AccountStatus.PENDING_DELETION, null, null);
+            when(auth.signInWithIdToken(any(), any(), any())).thenReturn(session(learner.userId(), true));
+
+            assertThatThrownBy(() -> service.socialLogin(
+                    com.pela.identity.application.port.in.SocialLoginUseCase.SocialProvider.GOOGLE, "t", null))
+                    .isInstanceOf(ForbiddenException.class)
+                    .satisfies(e -> assertThat(code(e)).isEqualTo("ACCOUNT_PENDING_DELETION"));
+            verify(auth).logout("access-token", LogoutScope.LOCAL);
+        }
+    }
 }

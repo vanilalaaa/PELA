@@ -339,4 +339,25 @@ class IdentityIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.error.code").value("INVALID_RESET_TOKEN"));
         verify(supabase, times(1)).updatePassword(anyString(), anyString());
     }
+
+    @Test
+    void resendVerificationAndSocialLoginArePublic() throws Exception {
+        UUID id = createUser("learner", "unverified");
+        mvc.perform(post("/v1/auth/resend-verification").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + email(id) + "\"}"))
+                .andExpect(status().isAccepted());
+        verify(supabase).resendSignupVerification(email(id));
+
+        when(supabase.signInWithIdToken("google", "google-id-token", null)).thenReturn(session(id, true));
+        mvc.perform(post("/v1/auth/social-login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"provider\":\"google\",\"idToken\":\"google-id-token\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").value("access-" + id));
+        assertThat(jdbc.queryForObject("SELECT status FROM users WHERE user_id = ?", String.class, id))
+                .isEqualTo("active");
+
+        mvc.perform(post("/v1/auth/social-login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"provider\":\"facebook\",\"idToken\":\"x\"}"))
+                .andExpect(status().is4xxClientError());
+    }
 }
