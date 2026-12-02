@@ -2,7 +2,10 @@ import React from 'react';
 import { createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomNav, type BottomNavTab } from '../../core/ui/components';
-import { HomeScreen, LeaderboardScreen, PracticeScreen, ProfileScreen, RoadmapScreen } from './screens/placeholders';
+import { LeaderboardScreen, PracticeScreen } from './screens/placeholders';
+import { ProfileScreen } from '../../features/profile/presentation/ProfileScreen';
+import { HomeScreen } from '../../features/home/presentation/HomeScreen';
+import { RoadmapScreen } from '../../features/roadmap/presentation/RoadmapScreen';
 import type { MainTabParamList } from './types';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();

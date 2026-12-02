@@ -12,7 +12,7 @@ import {
   type PlacementProgress,
 } from './placementProgress';
 import { createPlacementUseCases, isAlreadyTaken } from './placementUseCases';
-import { clockOffsetMs, durationSec, formatMmSs, isWarning, remainingMs } from './timer';
+import { clockOffsetMs, durationSec, formatMmSs, isWarning, remainingMs } from '../../../core/application/countdown';
 import type { PlacementAttempt, PlacementResult } from './types';
 
 const T0 = Date.parse('2026-11-18T10:00:00Z');

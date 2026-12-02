@@ -1,0 +1,94 @@
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { useTableUrlState, type TableUrlSchema } from '@/core/hooks/useTableUrlState'
+import { vi as t } from '@/test/viText'
+import { DataTableToolbar } from './DataTableToolbar'
+
+const schema: TableUrlSchema = { selects: { status: ['active', 'suspended'] }, dateRange: true }
+const seen = { search: '' }
+const report = (value: string) => void (seen.search = value)
+
+function Harness() {
+  const url = useTableUrlState(schema)
+  report(useLocation().search)
+  return <DataTableToolbar url={url} searchLabel="Tìm tài khoản" dateRange selects={[{ key: 'status', label: 'Trạng thái', allLabel: 'Tất cả', options: [{ value: 'active', label: 'Đang hoạt động' }] }]} />
+}
+
+function setup(initial = '/') {
+  const router = createMemoryRouter([{ path: '/', element: <Harness /> }], { initialEntries: [initial] })
+  render(<RouterProvider router={router} />)
+  return { router, user: userEvent.setup({ delay: null }) }
+}
+
+describe('DataTableToolbar', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('ô tìm debounce 300 ms, trim, về trang 1; chỉ khoảng trắng thì không tính là bộ lọc', async () => {
+    vi.useFakeTimers()
+    setup('/?page=3')
+    const input = screen.getByLabelText('Tìm tài khoản')
+    fireEvent.change(input, { target: { value: ' ha ' } })
+    expect(seen.search).toBe('?page=3')
+    await act(() => vi.advanceTimersByTimeAsync(299))
+    expect(seen.search).toBe('?page=3')
+    await act(() => vi.advanceTimersByTimeAsync(2))
+    expect(seen.search).toBe('?q=ha')
+    expect(screen.getByRole('button', { name: t('state.noResults.clear') })).toBeInTheDocument()
+    fireEvent.change(input, { target: { value: '   ' } })
+    await act(() => vi.advanceTimersByTimeAsync(400))
+    expect(seen.search).toBe('')
+    expect(screen.queryByRole('button', { name: t('state.noResults.clear') })).not.toBeInTheDocument()
+  })
+
+  it('Xóa bộ lọc chỉ hiện khi có bộ lọc; xóa cả chữ trong ô tìm', async () => {
+    const { user } = setup('/?q=abc&status=active')
+    expect(screen.getByLabelText('Tìm tài khoản')).toHaveValue('abc')
+    expect(screen.getByLabelText('Trạng thái')).toHaveValue('active')
+    await user.click(screen.getByRole('button', { name: t('state.noResults.clear') }))
+    expect(seen.search).toBe('')
+    expect(screen.getByLabelText('Tìm tài khoản')).toHaveValue('')
+    expect(screen.queryByRole('button', { name: t('state.noResults.clear') })).not.toBeInTheDocument()
+  })
+
+  it('Back khôi phục chữ trong ô tìm theo URL', async () => {
+    const { router, user } = setup('/?q=abc')
+    await user.selectOptions(screen.getByLabelText('Trạng thái'), 'active')
+    expect(seen.search).toBe('?q=abc&status=active')
+    await act(() => router.navigate(-1))
+    expect(screen.getByLabelText('Trạng thái')).toHaveValue('')
+    expect(screen.getByLabelText('Tìm tài khoản')).toHaveValue('abc')
+  })
+
+  it('khoảng ngày hợp lệ: nhãn tóm tắt dd/mm/yyyy, URL lưu yyyy-mm-dd', () => {
+    setup('/?from=2026-11-01&to=2026-11-30')
+    expect(screen.getByText('01/11/2026 – 30/11/2026')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('từ > đến: báo lỗi dưới ô, không ghi lên URL, giữ bộ lọc hợp lệ gần nhất', () => {
+    setup('/?from=2026-11-01&to=2026-11-10')
+    fireEvent.change(screen.getByLabelText(t('table.dateFrom')), { target: { value: '2026-11-20' } })
+    expect(screen.getByRole('alert')).toHaveTextContent(t('table.rangeError.order'))
+    expect(screen.getByLabelText(t('table.dateFrom'))).toHaveAttribute('aria-invalid', 'true')
+    expect(seen.search).toBe('?from=2026-11-01&to=2026-11-10')
+    // sửa lại cho hợp lệ thì ghi lên URL và hết lỗi
+    fireEvent.change(screen.getByLabelText(t('table.dateTo')), { target: { value: '2026-11-25' } })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(seen.search).toBe('?from=2026-11-20&to=2026-11-25')
+  })
+
+  it('ngày tương lai: báo lỗi, không ghi lên URL', () => {
+    setup('/')
+    fireEvent.change(screen.getByLabelText(t('table.dateTo')), { target: { value: '2999-01-01' } })
+    expect(screen.getByRole('alert')).toHaveTextContent(t('table.rangeError.future'))
+    expect(seen.search).toBe('')
+  })
+
+  it('đổi ngày hợp lệ ghi lên URL và về trang 1', () => {
+    setup('/?page=2')
+    fireEvent.change(screen.getByLabelText(t('table.dateFrom')), { target: { value: '2026-11-01' } })
+    expect(seen.search).toBe('?from=2026-11-01')
+  })
+})

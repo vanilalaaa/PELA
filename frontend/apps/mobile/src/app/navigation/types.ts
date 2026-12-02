@@ -42,7 +42,8 @@ export type OnboardingStackParamList = {
 /** MainTabs — 5 tab theo figma-map: 16 Home, 17 Roadmap, 35 Practice Hub, 27 Leaderboard, 28 Profile. */
 export type MainTabParamList = {
   Home: undefined;
-  Roadmap: undefined;
+  /** `topicId`: Topic mở sẵn khi vào từ Home. */
+  Roadmap: { topicId?: string } | undefined;
   Practice: undefined;
   Leaderboard: undefined;
   Profile: undefined;
@@ -55,15 +56,34 @@ export type WritingComposeParams = {
   draftId?: string;
 };
 
+import type { FinalTestResult, FinalTestStatus } from '../../features/finalTest/application/types';
+import type { LevelUpResult } from '../../features/level/application/types';
+
+export type LessonResultParams = {
+  lessonId: string;
+  lessonTitle: string;
+  sessionId: string;
+  from?: 'home' | 'roadmap';
+  correct: number;
+  total: number;
+  provisionalStars: number;
+  /** Đếm số mục theo dạng (thẻ, trắc nghiệm, nghe, ghép chữ, điền từ). */
+  kinds: { card: number; mcq: number; listen_choose: number; spelling: number; fill_blank: number };
+};
+
 export type RootStackParamList = {
   Splash: undefined;
   Auth: NavigatorScreenParams<AuthStackParamList> | undefined;
   Onboarding: NavigatorScreenParams<OnboardingStackParamList> | undefined;
   Main: NavigatorScreenParams<MainTabParamList> | undefined;
   // Phiên học toàn màn (ẩn BottomNav).
-  LessonSession: { lessonId: string };
+  /** `from`: màn mở bài, để nút cuối ở 24 quay về đúng chỗ (FLOW-14). */
+  LessonSession: { lessonId: string; from?: 'home' | 'roadmap' };
+  LessonResult: LessonResultParams;
   FinalTestIntro: { topicId: string };
-  FinalTestSession: { topicId: string; attemptId: string };
+  FinalTestSession: { topicId: string };
+  /** `result` null: vào thẳng 26c khi Final Test đang khoá. */
+  FinalTestResult: { topicId: string; result: FinalTestResult | null; status: FinalTestStatus };
   ChallengeSession: { type: 'daily' | 'weekly' };
   ListeningTopics: undefined;
   ListeningSession: { clipId: string };
@@ -76,21 +96,30 @@ export type RootStackParamList = {
   Streak: undefined;
   Badges: undefined;
   ProgressReport: { from?: string; to?: string } | undefined;
-  Friends: undefined;
-  FriendRequests: undefined;
-  UserProfile: { userId: string };
-  ReportUser: { userId: string };
+  /** `tab`: mở thẳng tab Lời mời (từ chấm đỏ ở 28). */
+  Friends: { tab?: 'friends' | 'requests' } | undefined;
+  /** `reported`: vừa gửi báo cáo xong → hiện toast kèm "Chặn người này" (UC-26). */
+  UserProfile: { userId: string; reported?: boolean };
+  ReportUser: { userId: string; name: string };
   // Cài đặt.
-  Settings: undefined;
+  /** `notice`: thông báo hiện khi quay về từ màn tài khoản (44, 45). */
+  Settings: { notice?: 'passwordChanged' } | undefined;
   NotificationSettings: undefined;
   NotificationInbox: undefined;
   BlockedUsers: undefined;
   EditProfile: undefined;
   ChangePassword: undefined;
+  /** Quên mật khẩu hiện tại (từ 44): nhập mã rồi đặt mật khẩu mới, không đăng xuất. */
+  RecoverPasswordOtp: { email: string };
+  RecoverPasswordReset: { resetToken: string; email: string; expiresAt: string };
   ChangeEmail: undefined;
   DeleteAccount: undefined;
+  DeleteAccountConfirm: undefined;
   ChangeLevel: undefined;
-  LevelUpTest: { targetLevel: CefrLevel; attemptId: string };
+  LevelUpIntro: { target: CefrLevel };
+  /** Lượt đang làm đọc từ máy (server cấp khi bắt đầu). */
+  LevelUpTest: undefined;
+  LevelUpResult: { result: LevelUpResult };
   RateApp: undefined;
   ReportProblem: { questionId?: string; clipId?: string } | undefined;
   // Màn dev — chỉ đăng ký khi __DEV__.

@@ -6,43 +6,22 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   AnswerOption,
   Button,
-  Chip,
   ConfirmDialog,
   IconButton,
   InlineAlert,
   ProgressBar,
   Screen,
 } from '../../../core/ui/components';
-import { PelaIcon, UIIcon } from '../../../core/ui/icons';
+import { UIIcon } from '../../../core/ui/icons';
 import { useTheme } from '../../../core/ui/theme';
 import type { OnboardingStackParamList } from '../../../app/navigation/types';
-import { formatMmSs } from '../application/timer';
-import type { PlacementQuestion, PlacementResult } from '../application/types';
+import { formatMmSs } from '../../../core/application/countdown';
+import type { PlacementResult } from '../application/types';
 import { AlreadyTakenNotice } from './AlreadyTakenNotice';
+import { QuestionText, TimerChip } from '../../practice/presentation/TimedTestParts';
 import { usePlacementTestViewModel } from './usePlacementTestViewModel';
 
 const KEYS = ['A', 'B', 'C', 'D', 'E', 'F'];
-const BLANK = '___';
-
-/** Câu điền từ: tách `___` thành ô trống gạch chân (Figma 12). */
-function QuestionText({ q }: { q: PlacementQuestion }) {
-  const theme = useTheme();
-  const { t } = useTranslation();
-  const style = [theme.typeScale.bodyLg, styles.italic, { color: theme.colors.textPrimary }];
-  if (q.kind !== 'fill_blank' || !q.text.includes(BLANK)) {
-    return <Text style={[theme.typeScale.h2, { color: theme.colors.textPrimary }]}>{q.text}</Text>;
-  }
-  const [before, after] = q.text.split(BLANK);
-  return (
-    <Text style={style} accessibilityLabel={q.text.replace(BLANK, t('placement.test.blank'))}>
-      {'“'}
-      {before}
-      <Text style={{ color: theme.colors.bgPrimary }}>{' _______ '}</Text>
-      {after}
-      {'”'}
-    </Text>
-  );
-}
 
 /**
  * 12 Placement Question (Figma 615:14820 / 739:34546). ✕ và Back về 11, giữ tiến độ (đồng hồ vẫn chạy).
@@ -112,16 +91,12 @@ export function PlacementTestScreen() {
           <ProgressBar progress={(vm.index + 1) / vm.total} testID="placement-progress" />
         </View>
         {vm.remaining !== null ? (
-          // Không là live region: TalkBack chỉ đọc khi người dùng chạm tới; mốc 1 phút/hết giờ được announce riêng.
-          <View accessible accessibilityLabel={t('placement.test.timeLeftA11y', { time: formatMmSs(vm.remaining) })}>
-            <Chip
-              label={formatMmSs(vm.remaining)}
-              tone={vm.warning || vm.locked ? 'coral' : 'sky'}
-              size="md"
-              renderIcon={() => <PelaIcon name="Timer" size={16} />}
-              testID="placement-timer"
-            />
-          </View>
+          <TimerChip
+            remainingMs={vm.remaining}
+            warning={vm.warning || vm.locked}
+            a11yLabel={t('placement.test.timeLeftA11y', { time: formatMmSs(vm.remaining) })}
+            testID="placement-timer"
+          />
         ) : null}
       </View>
       <Text style={[theme.typeScale.captionBold, { color: theme.colors.textTertiary }]}>
@@ -129,7 +104,7 @@ export function PlacementTestScreen() {
       </Text>
       <Text style={[theme.typeScale.body, { color: theme.colors.textSecondary }]}>{t(`placement.test.instruction.${q.kind}`)}</Text>
       <View style={[styles.card, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface, borderRadius: theme.radii.xl + 4 }]}>
-        <QuestionText q={q} />
+        <QuestionText text={q.text} blankA11y={t('placement.test.blank')} />
       </View>
       <View style={{ gap: 12 }} accessibilityRole="radiogroup">
         {q.options.map((option, i) => (

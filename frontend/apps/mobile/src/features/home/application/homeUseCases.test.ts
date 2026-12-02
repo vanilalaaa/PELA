@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import homeFixture from '@pela/fixtures/mock/home.json';
+import { challengeCard, dayPart, parseHomeSummary, percent, visibleSkills } from './homeUseCases';
+import type { HomeSummary } from './types';
+
+const base = homeFixture as HomeSummary;
+const withChallenge = (c: Partial<HomeSummary['challenge']>, due = base.dueReviewCount): HomeSummary => ({
+  ...base,
+  dueReviewCount: due,
+  challenge: { ...base.challenge, ...c },
+});
+
+describe('home.percent', () => {
+  it('làm tròn, chặn 0–100, tổng 0 → 0', () => {
+    expect(percent({ done: 1, total: 3 })).toBe(33);
+    expect(percent({ done: 2, total: 3 })).toBe(67);
+    expect(percent({ done: 5, total: 4 })).toBe(100);
+    expect(percent({ done: -1, total: 4 })).toBe(0);
+    expect(percent({ done: 0, total: 0 })).toBe(0);
+  });
+});
+
+describe('home.visibleSkills (SRS 4.2.3)', () => {
+  it('ẩn kỹ năng chưa có nội dung ở cấp, giữ thứ tự Từ vựng · Nghe · Viết', () => {
+    const s: HomeSummary = { ...base, skills: { overall: { done: 1, total: 3 }, writing: { done: 1, total: 2 }, listening: { done: 0, total: 0 }, vocabulary: { done: 4, total: 5 } } };
+    expect(visibleSkills(s)).toEqual([
+      { key: 'vocabulary', percent: 80 },
+      { key: 'writing', percent: 50 },
+    ]);
+    expect(visibleSkills({ ...base, skills: { overall: { done: 0, total: 0 } } })).toEqual([]);
+  });
+});
+
+describe('home.challengeCard (GAP-9, FLOW-2, FLOW-15)', () => {
+  it('chưa làm: số câu và số thẻ đến hạn từ dữ liệu, tối đa sao từ server', () => {
+    expect(challengeCard(withChallenge({ status: 'not_started' }, 6))).toEqual({ state: 'start', type: 'daily', questionCount: 10, dueCount: 6, maxStars: 5 });
+    // Thẻ đến hạn nhiều hơn số câu: chỉ nhắc tối đa số câu.
+    expect(challengeCard(withChallenge({ status: 'not_started' }, 40))).toMatchObject({ dueCount: 10 });
+  });
+  it('làm dở: số câu còn lại và tiến độ', () => {
+    expect(challengeCard(withChallenge({ status: 'in_progress', answeredCount: 4 }))).toEqual({ state: 'resume', type: 'daily', remaining: 6, progress: 0.4, maxStars: 5 });
+  });
+  it('in_progress nhưng chưa trả lời câu nào → như chưa làm', () => {
+    expect(challengeCard(withChallenge({ status: 'in_progress', answeredCount: 0 }))).toMatchObject({ state: 'start' });
+  });
+  it('đã xong hôm nay: số sao server trả', () => {
+    expect(challengeCard(withChallenge({ status: 'completed', starsEarned: 4 }))).toEqual({ state: 'done', type: 'daily', starsEarned: 4, maxStars: 5 });
+  });
+  it('Chủ nhật: Weekly, tối đa 6 sao', () => {
+    expect(challengeCard(withChallenge({ type: 'weekly', questionCount: 20, maxStars: 6 }, 0))).toEqual({ state: 'start', type: 'weekly', questionCount: 20, dueCount: 0, maxStars: 6 });
+  });
+});
+
+describe('home.dayPart', () => {
+  it.each([[4, 'evening'], [5, 'morning'], [11, 'morning'], [12, 'afternoon'], [17, 'afternoon'], [18, 'evening'], [23, 'evening']] as const)(
+    '%i giờ → %s',
+    (h, part) => expect(dayPart(h)).toBe(part),
+  );
+});
+
+describe('home.parseHomeSummary', () => {
+  it('nhận fixture, từ chối dữ liệu hỏng', () => {
+    expect(parseHomeSummary(base)).toEqual(base);
+    expect(parseHomeSummary({ cefrLevel: 'B1' })).toBeNull();
+    expect(parseHomeSummary(null)).toBeNull();
+  });
+});

@@ -1,27 +1,250 @@
 {
-  "overview": {
-    "currentLevel": "A2",
-    "options": [
-      { "cefrLevel": "A1", "status": "completed", "requiresTest": false },
-      { "cefrLevel": "A2", "status": "unlocked", "requiresTest": false },
-      { "cefrLevel": "B1", "status": "locked", "requiresTest": true },
-      { "cefrLevel": "B2", "status": "locked", "requiresTest": true },
-      { "cefrLevel": "C1", "status": "locked", "requiresTest": true },
-      { "cefrLevel": "C2", "status": "locked", "requiresTest": true }
-    ],
-    "testConfig": { "questionCount": 20, "durationMinutes": 20, "passPercent": 80, "retryWaitDays": 7 },
-    "nextAttemptAt": null,
-    "inProgressAttemptId": null
+  "testConfig": {
+    "questionCount": 20,
+    "durationMinutes": 20,
+    "passPercent": 80,
+    "retryWaitDays": 7
   },
-  "test": {
-    "attemptId": "aa000000-0000-4000-8000-000000000001",
-    "fromLevel": "A2",
-    "targetLevel": "B1",
-    "startedAt": "2026-11-17T10:00:00Z",
-    "deadlineAt": "2026-11-17T10:20:00Z",
-    "questions": [
-      { "questionId": "ab000000-0000-4000-8000-000000000001", "vocabId": "f1000000-0000-4000-8000-000000000001", "type": "mcq", "prompt": "colleague", "options": ["đồng nghiệp", "hạn chót", "cuộc họp", "văn phòng"] }
-    ]
-  },
-  "result": { "attemptId": "aa000000-0000-4000-8000-000000000001", "targetLevel": "B1", "score": 85, "passed": true, "newLevel": "B1", "nextAttemptAt": null }
+  "bank": [
+    {
+      "questionId": "ab000000-0000-4000-8000-000000000001",
+      "kind": "fill_blank",
+      "text": "My ___ helps me with the report.",
+      "options": [
+        "colleague",
+        "deadline",
+        "salary",
+        "interview"
+      ],
+      "correctAnswer": "colleague"
+    },
+    {
+      "questionId": "ab000000-0000-4000-8000-000000000002",
+      "kind": "meaning",
+      "text": "deadline",
+      "options": [
+        "tiền lương",
+        "buổi phỏng vấn",
+        "lịch trình",
+        "hạn chót"
+      ],
+      "correctAnswer": "hạn chót"
+    },
+    {
+      "questionId": "ab000000-0000-4000-8000-000000000003",
+      "kind": "fill_blank",
+      "text": "She asked her boss for a higher ___.",
+      "options": [
+        "schedule",
+        "customer",
+        "salary",
+        "interview"
+      ],
+      "correctAnswer": "salary"
+    },
+    {
+      "questionId": "ab000000-0000-4000-8000-000000000004",
+      "kind": "meaning",
+      "text": "interview",
+      "options": [
+        "chuyến đi",
+        "buổi phỏng vấn",
+        "lịch trình",
+        "khách hàng"
+      ],
+      "correctAnswer": "buổi phỏng vấn"
+    },
+    {
+      "questionId": "ab000000-0000-4000-8000-000000000005",
+      "kind": "fill_blank",
+      "text": "Let me check my ___ for next week.",
+      "options": [
+        "schedule",
+        "customer",
+        "journey",
+        "luggage"
+      ],
+      "correctAnswer": "schedule"
+    },
+    {
+      "questionId": "ab000000-0000-4000-8000-000000000006",
+      "kind": "meaning",
+      "text": "customer",
+      "options": [
+        "chuyến đi",
+        "hành lý",
+        "hàng xóm",
+        "khách hàng"
+      ],
+      "correctAnswer": "khách hàng"
+    },
+    {
+      "questionId": "ab000000-0000-4000-8000-000000000007",
+      "kind": "fill_blank",
+      "text": "The ___ from Hanoi to Hue took twelve hours.",
+      "options": [
+        "neighbour",
+        "recipe",
+        "journey",
+        "luggage"
+      ],
+      "correctAnswer": "journey"
+    },
+    {
+      "questionId": "ab000000-0000-4000-8000-000000000008",
+      "kind": "meaning",
+      "text": "luggage",
+      "options": [
+        "ý kiến",
+        "hành lý",
+        "hàng xóm",
+        "công thức nấu ăn"
+      ],
+      "correctAnswer": "hành lý"
+    },
+    {
+      "questionId": "ab000000-0000-4000-8000-000000000009",
+      "kind": "fill_blank",
+      "text": "Our ___ has a big garden.",
+      "options": [
+        "neighbour",
+        "recipe",
+        "opinion",
+        "environment"
+      ],
+      "correctAnswer": "neighbour"
+    },
+    {
+      "questionId": "ab000000-0000-4000-8000-000000000010",
+      "kind": "meaning",
+      "text": "recipe",
+      "options": [
+        "ý kiến",
+        "môi trường",
+        "kiến thức",
+        "công thức nấu ăn"
+      ],
+      "correctAnswer": "công thức nấu ăn"
+    },
+    {
+      "questionId": "ab000000-0000-4000-8000-000000000011",
+      "kind": "fill_blank",
+      "text": "In my ___, the film was too long.",
+      "options": [
+        "knowledge",
+        "experience",
+        "opinion",
+        "environment"
+      ],
+      "correctAnswer": "opinion"
+    },
+    {
+      "questionId": "ab000000-0000-4000-8000-000000000012",
+      "kind": "meaning",
+      "text": "environment",
+      "options": [
+        "quyết định",
+        "môi trường",
+        "kiến thức",
+        "kinh nghiệm"
+      ],
+      "correctAnswer": "môi trường"
+    },
+    {
+      "questionId": "ab000000-0000-4000-8000-000000000013",
+      "kind": "fill_blank",
+      "text": "Reading gives you a lot of ___.",
+      "options": [
+        "knowledge",
+        "experience",
+        "decision",
+        "advantage"
+      ],
+      "correctAnswer": "knowledge"
+    },
+    {
+      "questionId": "ab000000-0000-4000-8000-000000000014",
+      "kind": "meaning",
+      "text": "experience",
+      "options": [
+        "quyết định",
+        "lợi thế",
+        "cải thiện",
+        "kinh nghiệm"
+      ],
+      "correctAnswer": "kinh nghiệm"
+    },
+    {
+      "questionId": "ab000000-0000-4000-8000-000000000015",
+      "kind": "fill_blank",
+      "text": "Moving abroad was a big ___ for him.",
+      "options": [
+        "improve",
+        "prepare",
+        "decision",
+        "advantage"
+      ],
+      "correctAnswer": "decision"
+    },
+    {
+      "questionId": "ab000000-0000-4000-8000-000000000016",
+      "kind": "meaning",
+      "text": "advantage",
+      "options": [
+        "mượn",
+        "lợi thế",
+        "cải thiện",
+        "chuẩn bị"
+      ],
+      "correctAnswer": "lợi thế"
+    },
+    {
+      "questionId": "ab000000-0000-4000-8000-000000000017",
+      "kind": "fill_blank",
+      "text": "I practise every day to ___ my listening.",
+      "options": [
+        "improve",
+        "prepare",
+        "borrow",
+        "suggest"
+      ],
+      "correctAnswer": "improve"
+    },
+    {
+      "questionId": "ab000000-0000-4000-8000-000000000018",
+      "kind": "meaning",
+      "text": "prepare",
+      "options": [
+        "đồng nghiệp",
+        "hạn chót",
+        "tiền lương",
+        "chuẩn bị"
+      ],
+      "correctAnswer": "chuẩn bị"
+    },
+    {
+      "questionId": "ab000000-0000-4000-8000-000000000019",
+      "kind": "fill_blank",
+      "text": "Can I ___ your pen for a minute?",
+      "options": [
+        "salary",
+        "interview",
+        "borrow",
+        "deadline"
+      ],
+      "correctAnswer": "borrow"
+    },
+    {
+      "questionId": "ab000000-0000-4000-8000-000000000020",
+      "kind": "meaning",
+      "text": "suggest",
+      "options": [
+        "lịch trình",
+        "gợi ý",
+        "tiền lương",
+        "buổi phỏng vấn"
+      ],
+      "correctAnswer": "gợi ý"
+    }
+  ]
 }

@@ -1,0 +1,63 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { useUseCases } from '../../../app/UseCasesContext';
+import { useSession } from '../../../app/session/sessionStore';
+import { useSnapshotResource } from '../../../app/hooks/useSnapshotResource';
+import { givenName } from '../../../core/ui/logic/display';
+import { challengeCard, dayPart, percent, visibleSkills } from '../application/homeUseCases';
+import { orderedTopics, topicView } from '../../roadmap/application/roadmapUseCases';
+
+/**
+ * ViewModel 16 Home (SRS 4.2.3, USE-2). Dữ liệu Home và Roadmap có ảnh chụp offline (dùng chung với 17
+ * Roadmap). Mọi số do server tính; VM chỉ chọn cách hiển thị.
+ */
+export function useHomeViewModel() {
+  const { home, roadmap, lesson } = useUseCases();
+  const summary = useSnapshotResource('home', home.snapshots, home.getSummary);
+  const road = useSnapshotResource('roadmap', roadmap.snapshots, roadmap.getRoadmap);
+  const fullName = useSession((s) => s.me?.fullName ?? null);
+  const userId = useSession((s) => s.me?.userId ?? null);
+  // Giờ máy cho lời chào và ngày; cập nhật mỗi lần vào màn.
+  const [now, setNow] = useState(() => new Date());
+  useFocusEffect(useCallback(() => setNow(new Date()), []));
+
+  const data = summary.data;
+  // Tải sẵn bài "Tiếp tục học" (nội dung + audio) khi có mạng, để học được offline.
+  const continueId = data?.continueLesson?.lessonId ?? null;
+  useEffect(() => {
+    if (userId && continueId && summary.online && !summary.stale) void lesson.prefetch(userId, continueId);
+  }, [lesson, userId, continueId, summary.online, summary.stale]);
+  const topics = road.data ? orderedTopics(road.data).map((t) => topicView(t)) : null;
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => {
+    setRefreshing(true);
+    await Promise.all([summary.refresh(), road.refresh()]);
+    setRefreshing(false);
+  };
+
+  const status: 'loading' | 'ready' | 'empty' | 'offline' | 'network' | 'unknown' = data
+    ? data.skills.overall.total === 0 && (topics?.length ?? 0) === 0
+      ? 'empty'
+      : 'ready'
+    : summary.loading
+      ? 'loading'
+      : (summary.error ?? 'unknown');
+
+  return {
+    status,
+    online: summary.online,
+    stale: !summary.loading && !road.loading && (summary.stale || road.stale),
+    refreshing,
+    refresh,
+    name: givenName(fullName),
+    initialSource: fullName ?? '',
+    dayPart: dayPart(now.getHours()),
+    now,
+    summary: data,
+    overallPercent: data ? percent(data.skills.overall) : 0,
+    skills: data ? visibleSkills(data) : [],
+    challenge: data ? challengeCard(data) : null,
+    continueLesson: data?.continueLesson ?? null,
+    topics,
+  };
+}

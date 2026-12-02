@@ -1,18 +1,398 @@
 {
-  "stats": { "starTotal": 1250, "currentStreak": 12 },
-  "streak": { "currentStreak": 12, "longestStreak": 20, "restoresUsed": 1, "lastActiveDate": "2026-11-16", "activeDates": ["2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13", "2026-11-14", "2026-11-15", "2026-11-16"] },
+  "stats": {
+    "starTotal": 1250,
+    "currentStreak": 12
+  },
+  "streak": {
+    "currentStreak": 12,
+    "longestStreak": 20,
+    "restoresUsed": 1,
+    "lastActiveDate": "2026-11-16",
+    "activeDates": [
+      "2026-11-10",
+      "2026-11-11",
+      "2026-11-12",
+      "2026-11-13",
+      "2026-11-14",
+      "2026-11-15",
+      "2026-11-16"
+    ]
+  },
   "badges": [
-    { "badgeId": "e7000000-0000-4000-8000-000000000001", "name": "Bước đầu tiên", "description": "Hoàn thành bài học đầu tiên", "iconUrl": "https://example.com/mock/badge-first.png", "category": "first_steps", "tier": 1, "threshold": 1, "progress": 1, "earnedAt": "2026-10-01T08:00:00Z", "isDisplayed": true },
-    { "badgeId": "e7000000-0000-4000-8000-000000000002", "name": "Chuỗi 7 ngày", "description": "Học 7 ngày liên tiếp", "iconUrl": "https://example.com/mock/badge-streak7.png", "category": "streak", "tier": 1, "threshold": 7, "progress": 7, "earnedAt": "2026-10-08T08:00:00Z", "isDisplayed": true },
-    { "badgeId": "e7000000-0000-4000-8000-000000000003", "name": "Chuỗi 30 ngày", "description": "Học 30 ngày liên tiếp", "iconUrl": "https://example.com/mock/badge-streak30.png", "category": "streak", "tier": 2, "threshold": 30, "progress": 12, "earnedAt": null, "isDisplayed": false }
+    {
+      "badgeId": "e7000000-0000-4000-8000-000000000001",
+      "name": "Cấp 1",
+      "description": "Học bài đầu tiên",
+      "iconUrl": "",
+      "category": "first_steps",
+      "tier": 1,
+      "threshold": 1,
+      "progress": 1,
+      "earnedAt": "2026-10-02T08:00:00Z",
+      "isDisplayed": false
+    },
+    {
+      "badgeId": "e7000000-0000-4000-8000-000000000002",
+      "name": "Cấp 2",
+      "description": "Xong 5 bài học",
+      "iconUrl": "",
+      "category": "first_steps",
+      "tier": 2,
+      "threshold": 5,
+      "progress": 5,
+      "earnedAt": "2026-10-03T08:00:00Z",
+      "isDisplayed": false
+    },
+    {
+      "badgeId": "e7000000-0000-4000-8000-000000000003",
+      "name": "Cấp 3",
+      "description": "Xong 20 bài học",
+      "iconUrl": "",
+      "category": "first_steps",
+      "tier": 3,
+      "threshold": 20,
+      "progress": 12,
+      "earnedAt": null,
+      "isDisplayed": false
+    },
+    {
+      "badgeId": "e7000000-0000-4000-8000-000000000004",
+      "name": "Cấp 4",
+      "description": "Xong 50 bài học",
+      "iconUrl": "",
+      "category": "first_steps",
+      "tier": 4,
+      "threshold": 50,
+      "progress": 12,
+      "earnedAt": null,
+      "isDisplayed": false
+    },
+    {
+      "badgeId": "e7000000-0000-4000-8000-000000000005",
+      "name": "Cấp 1",
+      "description": "Streak 3 ngày",
+      "iconUrl": "",
+      "category": "streak",
+      "tier": 1,
+      "threshold": 3,
+      "progress": 3,
+      "earnedAt": "2026-10-06T08:00:00Z",
+      "isDisplayed": true
+    },
+    {
+      "badgeId": "e7000000-0000-4000-8000-000000000006",
+      "name": "Cấp 2",
+      "description": "Streak 7 ngày",
+      "iconUrl": "",
+      "category": "streak",
+      "tier": 2,
+      "threshold": 7,
+      "progress": 7,
+      "earnedAt": "2026-10-07T08:00:00Z",
+      "isDisplayed": false
+    },
+    {
+      "badgeId": "e7000000-0000-4000-8000-000000000007",
+      "name": "Cấp 3",
+      "description": "Streak 30 ngày",
+      "iconUrl": "",
+      "category": "streak",
+      "tier": 3,
+      "threshold": 30,
+      "progress": 12,
+      "earnedAt": null,
+      "isDisplayed": false
+    },
+    {
+      "badgeId": "e7000000-0000-4000-8000-000000000008",
+      "name": "Cấp 4",
+      "description": "Streak 100 ngày",
+      "iconUrl": "",
+      "category": "streak",
+      "tier": 4,
+      "threshold": 100,
+      "progress": 12,
+      "earnedAt": null,
+      "isDisplayed": false
+    },
+    {
+      "badgeId": "e7000000-0000-4000-8000-000000000009",
+      "name": "Cấp 1",
+      "description": "Đã học 100 từ",
+      "iconUrl": "",
+      "category": "vocabulary",
+      "tier": 1,
+      "threshold": 100,
+      "progress": 100,
+      "earnedAt": "2026-10-01T08:00:00Z",
+      "isDisplayed": false
+    },
+    {
+      "badgeId": "e7000000-0000-4000-8000-000000000010",
+      "name": "Cấp 2",
+      "description": "Đã học 500 từ",
+      "iconUrl": "",
+      "category": "vocabulary",
+      "tier": 2,
+      "threshold": 500,
+      "progress": 500,
+      "earnedAt": "2026-10-02T08:00:00Z",
+      "isDisplayed": true
+    },
+    {
+      "badgeId": "e7000000-0000-4000-8000-000000000011",
+      "name": "Cấp 3",
+      "description": "Đã học 1.000 từ",
+      "iconUrl": "",
+      "category": "vocabulary",
+      "tier": 3,
+      "threshold": 1000,
+      "progress": 640,
+      "earnedAt": null,
+      "isDisplayed": false
+    },
+    {
+      "badgeId": "e7000000-0000-4000-8000-000000000012",
+      "name": "Cấp 4",
+      "description": "Đã học 3.000 từ",
+      "iconUrl": "",
+      "category": "vocabulary",
+      "tier": 4,
+      "threshold": 3000,
+      "progress": 640,
+      "earnedAt": null,
+      "isDisplayed": false
+    },
+    {
+      "badgeId": "e7000000-0000-4000-8000-000000000013",
+      "name": "Cấp 1",
+      "description": "Tốt nghiệp 1 chủ đề",
+      "iconUrl": "",
+      "category": "topic",
+      "tier": 1,
+      "threshold": 1,
+      "progress": 1,
+      "earnedAt": "2026-10-05T08:00:00Z",
+      "isDisplayed": false
+    },
+    {
+      "badgeId": "e7000000-0000-4000-8000-000000000014",
+      "name": "Cấp 2",
+      "description": "Tốt nghiệp 5 chủ đề",
+      "iconUrl": "",
+      "category": "topic",
+      "tier": 2,
+      "threshold": 5,
+      "progress": 3,
+      "earnedAt": null,
+      "isDisplayed": false
+    },
+    {
+      "badgeId": "e7000000-0000-4000-8000-000000000015",
+      "name": "Cấp 3",
+      "description": "Tốt nghiệp 10 chủ đề",
+      "iconUrl": "",
+      "category": "topic",
+      "tier": 3,
+      "threshold": 10,
+      "progress": 3,
+      "earnedAt": null,
+      "isDisplayed": false
+    },
+    {
+      "badgeId": "e7000000-0000-4000-8000-000000000016",
+      "name": "Cấp 4",
+      "description": "Tốt nghiệp 20 chủ đề",
+      "iconUrl": "",
+      "category": "topic",
+      "tier": 4,
+      "threshold": 20,
+      "progress": 3,
+      "earnedAt": null,
+      "isDisplayed": false
+    },
+    {
+      "badgeId": "e7000000-0000-4000-8000-000000000017",
+      "name": "Cấp 1",
+      "description": "Nộp 5 bài viết",
+      "iconUrl": "",
+      "category": "writing",
+      "tier": 1,
+      "threshold": 5,
+      "progress": 4,
+      "earnedAt": null,
+      "isDisplayed": false
+    },
+    {
+      "badgeId": "e7000000-0000-4000-8000-000000000018",
+      "name": "Cấp 2",
+      "description": "Nộp 20 bài viết",
+      "iconUrl": "",
+      "category": "writing",
+      "tier": 2,
+      "threshold": 20,
+      "progress": 4,
+      "earnedAt": null,
+      "isDisplayed": false
+    },
+    {
+      "badgeId": "e7000000-0000-4000-8000-000000000019",
+      "name": "Cấp 3",
+      "description": "Nộp 50 bài viết",
+      "iconUrl": "",
+      "category": "writing",
+      "tier": 3,
+      "threshold": 50,
+      "progress": 4,
+      "earnedAt": null,
+      "isDisplayed": false
+    },
+    {
+      "badgeId": "e7000000-0000-4000-8000-000000000020",
+      "name": "Cấp 4",
+      "description": "Nộp 100 bài viết",
+      "iconUrl": "",
+      "category": "writing",
+      "tier": 4,
+      "threshold": 100,
+      "progress": 4,
+      "earnedAt": null,
+      "isDisplayed": false
+    },
+    {
+      "badgeId": "e7000000-0000-4000-8000-000000000021",
+      "name": "Cấp 1",
+      "description": "Nghe xong 10 bài",
+      "iconUrl": "",
+      "category": "listening",
+      "tier": 1,
+      "threshold": 10,
+      "progress": 9,
+      "earnedAt": null,
+      "isDisplayed": false
+    },
+    {
+      "badgeId": "e7000000-0000-4000-8000-000000000022",
+      "name": "Cấp 2",
+      "description": "Nghe xong 50 bài",
+      "iconUrl": "",
+      "category": "listening",
+      "tier": 2,
+      "threshold": 50,
+      "progress": 9,
+      "earnedAt": null,
+      "isDisplayed": false
+    },
+    {
+      "badgeId": "e7000000-0000-4000-8000-000000000023",
+      "name": "Cấp 3",
+      "description": "Nghe xong 100 bài",
+      "iconUrl": "",
+      "category": "listening",
+      "tier": 3,
+      "threshold": 100,
+      "progress": 9,
+      "earnedAt": null,
+      "isDisplayed": false
+    },
+    {
+      "badgeId": "e7000000-0000-4000-8000-000000000024",
+      "name": "Cấp 4",
+      "description": "Nghe xong 200 bài",
+      "iconUrl": "",
+      "category": "listening",
+      "tier": 4,
+      "threshold": 200,
+      "progress": 9,
+      "earnedAt": null,
+      "isDisplayed": false
+    },
+    {
+      "badgeId": "e7000000-0000-4000-8000-000000000025",
+      "name": "Cấp 1",
+      "description": "Có 1 người bạn",
+      "iconUrl": "",
+      "category": "social",
+      "tier": 1,
+      "threshold": 1,
+      "progress": 1,
+      "earnedAt": "2026-10-08T08:00:00Z",
+      "isDisplayed": false
+    },
+    {
+      "badgeId": "e7000000-0000-4000-8000-000000000026",
+      "name": "Cấp 2",
+      "description": "Có 5 người bạn",
+      "iconUrl": "",
+      "category": "social",
+      "tier": 2,
+      "threshold": 5,
+      "progress": 5,
+      "earnedAt": "2026-10-09T08:00:00Z",
+      "isDisplayed": true
+    },
+    {
+      "badgeId": "e7000000-0000-4000-8000-000000000027",
+      "name": "Cấp 3",
+      "description": "Có 10 người bạn",
+      "iconUrl": "",
+      "category": "social",
+      "tier": 3,
+      "threshold": 10,
+      "progress": 8,
+      "earnedAt": null,
+      "isDisplayed": false
+    },
+    {
+      "badgeId": "e7000000-0000-4000-8000-000000000028",
+      "name": "Cấp 4",
+      "description": "Có 30 người bạn",
+      "iconUrl": "",
+      "category": "social",
+      "tier": 4,
+      "threshold": 30,
+      "progress": 8,
+      "earnedAt": null,
+      "isDisplayed": false
+    }
   ],
   "leaderboard": {
-    "period": "weekly", "periodStart": "2026-11-16", "computedAt": "2026-11-17T00:00:00Z",
+    "period": "weekly",
+    "periodStart": "2026-11-16",
+    "computedAt": "2026-11-17T00:00:00Z",
     "entries": [
-      { "userId": "6f1c2a3b-0000-4000-8000-000000000003", "fullName": "Lê Quốc Huy", "avatarUrl": null, "starTotal": 64, "rank": 1, "isMe": false },
-      { "userId": "6f1c2a3b-0000-4000-8000-000000000001", "fullName": "Nguyễn Minh Anh", "avatarUrl": null, "starTotal": 52, "rank": 2, "isMe": true },
-      { "userId": "6f1c2a3b-0000-4000-8000-000000000002", "fullName": "Trần Bảo Lan", "avatarUrl": null, "starTotal": 40, "rank": 3, "isMe": false }
+      {
+        "userId": "6f1c2a3b-0000-4000-8000-000000000003",
+        "fullName": "Lê Quốc Huy",
+        "avatarUrl": null,
+        "starTotal": 64,
+        "rank": 1,
+        "isMe": false
+      },
+      {
+        "userId": "6f1c2a3b-0000-4000-8000-000000000001",
+        "fullName": "Nguyễn Minh Anh",
+        "avatarUrl": null,
+        "starTotal": 52,
+        "rank": 2,
+        "isMe": true
+      },
+      {
+        "userId": "6f1c2a3b-0000-4000-8000-000000000002",
+        "fullName": "Trần Bảo Lan",
+        "avatarUrl": null,
+        "starTotal": 40,
+        "rank": 3,
+        "isMe": false
+      }
     ],
-    "me": { "userId": "6f1c2a3b-0000-4000-8000-000000000001", "fullName": "Nguyễn Minh Anh", "avatarUrl": null, "starTotal": 52, "rank": 2, "isMe": true }
+    "me": {
+      "userId": "6f1c2a3b-0000-4000-8000-000000000001",
+      "fullName": "Nguyễn Minh Anh",
+      "avatarUrl": null,
+      "starTotal": 52,
+      "rank": 2,
+      "isMe": true
+    }
   }
 }

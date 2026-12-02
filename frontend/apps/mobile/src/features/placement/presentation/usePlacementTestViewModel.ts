@@ -14,7 +14,7 @@ import {
   type PlacementProgress,
 } from '../application/placementProgress';
 import { isAlreadyTaken } from '../application/placementUseCases';
-import { isWarning, remainingMs } from '../application/timer';
+import { isWarning, remainingMs } from '../../../core/application/countdown';
 import type { PlacementResult } from '../application/types';
 import { useAlreadyTaken } from './useAlreadyTaken';
 

@@ -118,14 +118,33 @@ describe('Mock repositories', () => {
   });
 
   it('lesson: sao 0–5 (BR-16)', async () => {
-    const r = await run(createMockLessonRepository().submit({ sessionId: 's', lessonId: 'l', answers: [] }));
+    const r = await run(createMockLessonRepository(createMemoryKeyValueStore()).submit({ sessionId: 's', lessonId: 'l', startedAt: 'a', completedAt: 'b', answers: [] }));
     expect(r.starsEarned).toBeGreaterThanOrEqual(0);
     expect(r.starsEarned).toBeLessThanOrEqual(5);
   });
 
-  it('finalTest: tối đa 3 lượt, ngưỡng mở khoá 30 sao (AS-5)', async () => {
-    const s = await run(createMockFinalTestRepository().getStatus('t'));
-    expect(s).toMatchObject({ topicId: 't', attemptsAllowed: 3, starsRequiredToUnlock: 30 });
+  it('finalTest: lượt mới trộn đủ câu, start lại trả cùng lượt; nộp lại lượt đã chấm → 409; đề không lộ đáp án', async () => {
+    const repo = createMockFinalTestRepository(createMemoryKeyValueStore());
+    expect(await run(repo.getStatus('t'))).toMatchObject({ topicId: 't', attemptsAllowed: 3, attemptsUsed: 0, starsRequiredToUnlock: 30 });
+    const a = await run(repo.start('t'));
+    expect(a.questions).toHaveLength(20);
+    expect(JSON.stringify(a)).not.toContain('correctAnswer');
+    expect((await run(repo.start('t'))).attemptId).toBe(a.attemptId);
+    const r = await run(repo.submit({ attemptId: a.attemptId, topicId: 't', answers: [] }));
+    expect(r).toMatchObject({ passed: false, attemptNumber: 1, status: { attemptsUsed: 1 } });
+    expect(r.recommendedLessons.length).toBeGreaterThan(0);
+    await expect(run(repo.submit({ attemptId: a.attemptId, topicId: 't', answers: [] }))).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('finalTest: trượt lượt cuối thì khoá, start → 423', async () => {
+    const repo = createMockFinalTestRepository(createMemoryKeyValueStore());
+    let last;
+    for (let i = 0; i < 3; i++) {
+      const a = await run(repo.start('t'));
+      last = await run(repo.submit({ attemptId: a.attemptId, topicId: 't', answers: [] }));
+    }
+    expect(last).toMatchObject({ passed: false, status: { locked: true, starsEarnedSinceLock: 18 } });
+    await expect(run(repo.start('t'))).rejects.toMatchObject({ status: 423 });
   });
 
   it('challenge: daily 0–5 sao; chế độ lỗi ném MOCK_FORCED_ERROR', async () => {
@@ -171,8 +190,20 @@ describe('Mock repositories', () => {
     expect(r.recordsSynced).toBe(1);
   });
 
-  it('level: cấu hình Level-Up Test theo AS-12 (20 câu, 20 phút, 80%, chờ 7 ngày)', async () => {
-    const o = await run(createMockLevelRepository().getOverview());
+  it('level: cấu hình theo AS-12; đề 20 câu không lộ đáp án; trượt → chờ, start lại → 409 COOLDOWN_ACTIVE', async () => {
+    const repo = createMockLevelRepository(createMemoryKeyValueStore());
+    const o = await run(repo.getOverview());
     expect(o.testConfig).toEqual({ questionCount: 20, durationMinutes: 20, passPercent: 80, retryWaitDays: 7 });
+    expect(o.currentLevel).toBe('B1');
+    expect(o.options.find((x) => x.cefrLevel === 'A2')?.direction).toBe('down');
+    const t = await run(repo.startLevelUpTest('B2'));
+    expect(t.questions).toHaveLength(20);
+    expect(JSON.stringify(t)).not.toContain('correctAnswer');
+    expect((await run(repo.startLevelUpTest('B2'))).attemptId).toBe(t.attemptId);
+    const r = await run(repo.submitLevelUpTest(t.attemptId, []));
+    expect(r).toMatchObject({ passed: false, newLevel: 'B1' });
+    expect(r.nextAttemptAt).not.toBeNull();
+    await expect(run(repo.startLevelUpTest('B2'))).rejects.toMatchObject({ status: 409, code: 'COOLDOWN_ACTIVE' });
+    expect((await run(repo.moveDown('A2'))).currentLevel).toBe('A2');
   });
 });

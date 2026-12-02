@@ -1,7 +1,157 @@
+import type { AudioPrefetchPort } from '../../../core/application/audio';
+import type { IdGeneratorPort } from '../../../core/application/idGenerator';
 import type { LessonRepository } from './LessonRepository';
+import type { LessonContentCache, LessonOutbox, LessonProgressStore } from './LessonStores';
+import {
+  firstTryScore,
+  parseLessonSession,
+  provisionalStars,
+  startSession,
+  toSubmitInput,
+  type LessonSessionState,
+} from './lessonSession';
+import type { LessonContent, LessonResult } from './types';
 
-export type LessonUseCases = LessonRepository;
+export type OpenError = 'offline' | 'network' | 'unknown';
 
-export function createLessonUseCases(repo: LessonRepository): LessonUseCases {
-  return { getLesson: (id) => repo.getLesson(id), submit: (input) => repo.submit(input) };
+export interface OpenedLesson {
+  content: LessonContent;
+  /** Phiên dở trên máy (học tiếp) hoặc phiên mới. */
+  session: LessonSessionState;
+  resumed: boolean;
+}
+
+export interface FinishedLesson {
+  sessionId: string;
+  correct: number;
+  total: number;
+  provisionalStars: number;
+  /** null khi chưa có kết quả server (offline hoặc nộp lỗi): còn trong outbox. */
+  server: LessonResult | null;
+}
+
+export interface LessonUseCases {
+  open(userId: string, lessonId: string, online: boolean): Promise<OpenedLesson>;
+  /** Tải sẵn nội dung để học offline (vd. bài "Tiếp tục học"). Lỗi bỏ qua. */
+  prefetch(userId: string, lessonId: string): Promise<LessonContent | null>;
+  saveProgress(userId: string, state: LessonSessionState): Promise<void>;
+  /** Ghi outbox, xoá phiên dở; online thì nộp ngay. */
+  finish(userId: string, content: LessonContent, state: LessonSessionState, online: boolean): Promise<FinishedLesson>;
+  /** Gửi lại mọi bài chờ; trả số bài đã đồng bộ. */
+  syncPending(userId: string): Promise<number>;
+  /** Số bài học còn trong outbox chưa đồng bộ (cảnh báo khi đăng xuất, BR-13). */
+  pendingCount(userId: string): Promise<number>;
+  result(userId: string, sessionId: string): Promise<LessonResult | null>;
+  /** Tiến độ phiên dở trên máy theo bài (vòng tiến độ ở Roadmap khi offline). Bài không có phiên dở thì bỏ. */
+  localProgress(userId: string, lessonIds: readonly string[]): Promise<Record<string, { passed: number; total: number }>>;
+}
+
+const errorKind = (e: unknown): OpenError => ((e as { status?: number } | null)?.status === 0 ? 'network' : 'unknown');
+
+export class LessonOpenError extends Error {
+  constructor(readonly kind: OpenError) {
+    super(`Lesson open failed: ${kind}`);
+  }
+}
+
+/** Khuôn nội dung trong cache; khuôn cũ/hỏng → null. */
+export function parseLessonContent(raw: unknown, lessonId: string): LessonContent | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const c = raw as Partial<LessonContent>;
+  if (c.lessonId !== lessonId || !Array.isArray(c.items) || !Array.isArray(c.starBands)) return null;
+  return c as LessonContent;
+}
+
+export function createLessonUseCases(
+  repo: LessonRepository,
+  stores: { content: LessonContentCache; progress: LessonProgressStore; outbox: LessonOutbox },
+  ids: IdGeneratorPort,
+  now: () => Date,
+  audio: AudioPrefetchPort = { prefetch: async () => undefined },
+): LessonUseCases {
+  const cached = async (userId: string, lessonId: string) =>
+    parseLessonContent(await stores.content.load(userId, lessonId).catch(() => null), lessonId);
+
+  const fetchAndCache = async (userId: string, lessonId: string) => {
+    const content = await repo.getLesson(lessonId);
+    await stores.content.save(userId, content).catch(() => undefined);
+    return content;
+  };
+
+  return {
+    async open(userId, lessonId, online) {
+      let content = await cached(userId, lessonId);
+      // Phiên dở cần đúng bản nội dung đã dùng; không có phiên dở thì ưu tiên bản mới nhất.
+      const raw = content ? await stores.progress.load(userId, lessonId).catch(() => null) : null;
+      const saved = content ? parseLessonSession(raw, content) : null;
+      if (saved && content) return { content, session: saved, resumed: true };
+      if (online) {
+        try {
+          content = await fetchAndCache(userId, lessonId);
+        } catch (e) {
+          if (!content) throw new LessonOpenError(errorKind(e));
+        }
+      }
+      if (!content) throw new LessonOpenError('offline');
+      const session = startSession(content, ids.newId(), now().toISOString());
+      await stores.progress.save(userId, lessonId, session).catch(() => undefined);
+      return { content, session, resumed: false };
+    },
+    async prefetch(userId, lessonId) {
+      try {
+        const content = await fetchAndCache(userId, lessonId);
+        // Câu nghe: tải sẵn audio để học offline.
+        const urls = content.items.flatMap((i) => (i.kind === 'question' && i.audioUrl ? [i.audioUrl] : []));
+        await audio.prefetch(urls).catch(() => undefined);
+        return content;
+      } catch {
+        return null;
+      }
+    },
+    saveProgress: (userId, state) => stores.progress.save(userId, state.lessonId, state).catch(() => undefined),
+    async finish(userId, content, state, online) {
+      const input = toSubmitInput(state, now().toISOString());
+      await stores.outbox.enqueue(userId, input);
+      await stores.progress.clear(userId, state.lessonId).catch(() => undefined);
+      const score = firstTryScore(state, content);
+      const base = { sessionId: state.sessionId, correct: score.correct, total: score.total, provisionalStars: provisionalStars(state, content) };
+      if (!online) return { ...base, server: null };
+      try {
+        const server = await repo.submit(input);
+        await stores.outbox.markSynced(userId, input.sessionId, server).catch(() => undefined);
+        return { ...base, server };
+      } catch (e) {
+        await stores.outbox.markFailed(userId, input.sessionId, String((e as { code?: string })?.code ?? 'ERROR')).catch(() => undefined);
+        return { ...base, server: null };
+      }
+    },
+    async syncPending(userId) {
+      const pending = await stores.outbox.pending(userId).catch(() => []);
+      let synced = 0;
+      for (const input of pending) {
+        try {
+          const result = await repo.submit(input);
+          await stores.outbox.markSynced(userId, input.sessionId, result);
+          synced += 1;
+        } catch (e) {
+          await stores.outbox.markFailed(userId, input.sessionId, String((e as { code?: string })?.code ?? 'ERROR')).catch(() => undefined);
+        }
+      }
+      return synced;
+    },
+    pendingCount: async (userId) => (await stores.outbox.pending(userId)).length,
+    result: (userId, sessionId) => stores.outbox.result(userId, sessionId).catch(() => null),
+    async localProgress(userId, lessonIds) {
+      const out: Record<string, { passed: number; total: number }> = {};
+      for (const id of lessonIds) {
+        const content = await cached(userId, id);
+        if (!content) continue;
+        const state = parseLessonSession(await stores.progress.load(userId, id).catch(() => null), content);
+        if (!state) continue;
+        const total = content.items.filter((i) => i.kind === 'question').length;
+        out[id] = { passed: state.passed.length, total };
+      }
+      return out;
+    },
+  };
 }

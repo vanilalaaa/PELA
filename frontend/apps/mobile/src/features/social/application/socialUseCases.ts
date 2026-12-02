@@ -1,27 +1,45 @@
+import type { SnapshotStore } from '../../../core/application/snapshot';
+import type { IdGeneratorPort } from '../../../core/application/idGenerator';
 import type { SocialRepository } from './SocialRepository';
-import type { ReportUserInput } from './types';
+import type { FriendRequests, UserCard } from './types';
+import { matchesQuery, searchQueryValid, validateReport } from './socialRules';
 
-/** Lý do "khác" phải có ghi chú (SRS 4.1.34). */
-export function isValidReport(input: ReportUserInput): boolean {
-  return input.reason !== 'other' || (input.note?.trim().length ?? 0) > 0;
+/** Dữ liệu màn Bạn bè lưu để xem offline (danh sách bạn + lời mời). */
+export interface FriendsSnapshot {
+  friends: UserCard[];
+  requests: FriendRequests;
+}
+
+/** Dạng lưu ảnh chụp; dữ liệu hỏng hoặc khuôn cũ → null. */
+export function parseFriendsSnapshot(raw: unknown): FriendsSnapshot | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const s = raw as Partial<FriendsSnapshot>;
+  if (!Array.isArray(s.friends) || !s.requests || !Array.isArray(s.requests.incoming) || !Array.isArray(s.requests.outgoing)) return null;
+  return s as FriendsSnapshot;
 }
 
 export interface SocialUseCases extends SocialRepository {
-  isValidReport: typeof isValidReport;
+  loadFriends(): Promise<FriendsSnapshot>;
+  snapshots: SnapshotStore<FriendsSnapshot>;
+  searchQueryValid: typeof searchQueryValid;
+  validateReport: typeof validateReport;
+  matchesQuery: typeof matchesQuery;
+  /** Id báo cáo do client sinh, giữ nguyên khi gửi lại (UC-26). */
+  newReportId(): string;
 }
 
-export function createSocialUseCases(repo: SocialRepository): SocialUseCases {
+export function createSocialUseCases(repo: SocialRepository, snapshots: SnapshotStore<FriendsSnapshot>, ids: IdGeneratorPort): SocialUseCases {
   return {
-    listFriends: () => repo.listFriends(),
-    listRequests: () => repo.listRequests(),
+    ...repo,
     searchUsers: (q) => repo.searchUsers(q.trim()),
-    sendRequest: (id) => repo.sendRequest(id),
-    respondRequest: (id, accept) => repo.respondRequest(id, accept),
-    removeFriend: (id) => repo.removeFriend(id),
-    listBlocked: () => repo.listBlocked(),
-    block: (id) => repo.block(id),
-    unblock: (id) => repo.unblock(id),
-    report: (input) => repo.report(input),
-    isValidReport,
+    loadFriends: async () => {
+      const [friends, requests] = await Promise.all([repo.listFriends(), repo.listRequests()]);
+      return { friends, requests };
+    },
+    snapshots,
+    searchQueryValid,
+    validateReport,
+    matchesQuery,
+    newReportId: () => ids.newId(),
   };
 }

@@ -69,3 +69,7 @@ export { ChoiceCard } from './ChoiceCard';
 export type { ChoiceCardProps } from './ChoiceCard';
 export { RankBadge } from './RankBadge';
 export type { RankBadgeProps, RankTier } from './RankBadge';
+export { AchievementBadge } from './AchievementBadge';
+export type { AchievementBadgeProps } from './AchievementBadge';
+export { Toast } from './Toast';
+export type { ToastProps, ToastTone } from './Toast';

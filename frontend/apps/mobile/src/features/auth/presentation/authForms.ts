@@ -24,7 +24,8 @@ export const loginSchema = z.object({
 });
 export type LoginForm = z.infer<typeof loginSchema>;
 
-const newPassword = z
+/** Luật mật khẩu mới dùng chung (đăng ký, đặt lại, đổi mật khẩu trong Hồ sơ). */
+export const newPasswordRule = z
   .string()
   .min(1, 'required')
   .max(PASSWORD_MAX, 'passwordTooLong')
@@ -34,7 +35,7 @@ export const registerSchema = z
   .object({
     fullName: z.string().trim().min(1, 'required').max(FULL_NAME_MAX, 'nameTooLong'),
     email,
-    password: newPassword,
+    password: newPasswordRule,
     confirmPassword: z.string().min(1, 'required'),
   })
   .refine((d) => d.password === d.confirmPassword, { path: ['confirmPassword'], message: 'passwordMismatch' });
@@ -46,7 +47,7 @@ export type ForgotForm = z.infer<typeof forgotSchema>;
 
 /** 44d: mật khẩu mới theo luật như đăng ký (Auth.Recover.Reset, GAP-17). */
 export const resetSchema = z
-  .object({ password: newPassword, confirmPassword: z.string().min(1, 'required') })
+  .object({ password: newPasswordRule, confirmPassword: z.string().min(1, 'required') })
   .refine((d) => d.password === d.confirmPassword, { path: ['confirmPassword'], message: 'passwordMismatch' });
 export type ResetForm = z.infer<typeof resetSchema>;
 

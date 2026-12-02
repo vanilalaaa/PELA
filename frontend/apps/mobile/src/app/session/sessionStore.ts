@@ -13,8 +13,10 @@ interface SessionState {
   onboardingEntry: OnboardingEntry;
   /** Phiên đang dùng ảnh chụp trên máy, chưa xác nhận lại với server (lỗi tạm thời khi mở app). */
   stale: boolean;
+  /** Thông báo hiện ở Welcome sau khi đăng xuất có chủ đích (vd. tài khoản vừa xóa, BR-33). */
+  notice: { kind: 'accountDeleted'; deletionDate: string } | null;
   signIn: (me: Me, onboardingEntry: OnboardingEntry, options?: { stale?: boolean }) => void;
-  signOut: () => void;
+  signOut: (notice?: SessionState['notice']) => void;
   completeOnboarding: () => void;
   /** Ghi lại bước onboarding hiện tại (vd. khảo sát xong → PlacementIntro) để mở lại app đúng màn. */
   setOnboardingEntry: (entry: OnboardingEntry) => void;
@@ -26,9 +28,11 @@ export const useSession = create<SessionState>((set) => ({
   onboardingDone: false,
   onboardingEntry: { screen: 'Survey' },
   stale: false,
+  notice: null,
   signIn: (me, onboardingEntry, options) =>
-    set({ status: 'signedIn', me, onboardingEntry, onboardingDone: onboardingEntry === null, stale: options?.stale ?? false }),
-  signOut: () => set({ status: 'signedOut', me: null, onboardingDone: false, onboardingEntry: { screen: 'Survey' }, stale: false }),
+    set({ status: 'signedIn', me, onboardingEntry, onboardingDone: onboardingEntry === null, stale: options?.stale ?? false, notice: null }),
+  signOut: (notice) =>
+    set({ status: 'signedOut', me: null, onboardingDone: false, onboardingEntry: { screen: 'Survey' }, stale: false, notice: notice ?? null }),
   completeOnboarding: () => set({ onboardingDone: true, onboardingEntry: null }),
   setOnboardingEntry: (entry) => set({ onboardingEntry: entry, onboardingDone: entry === null }),
 }));

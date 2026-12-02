@@ -1,19 +1,373 @@
 {
-  "status": { "topicId": "d1000000-0000-4000-8000-000000000001", "unlockCycle": 1, "attemptsUsed": 1, "attemptsAllowed": 3, "locked": false, "starsEarnedSinceLock": 0, "starsRequiredToUnlock": 30, "passed": false },
-  "paper": {
-    "attemptId": "a3000000-0000-4000-8000-000000000001",
-    "topicId": "d1000000-0000-4000-8000-000000000001",
-    "questions": [
-      { "questionId": "a4000000-0000-4000-8000-000000000001", "vocabId": "f1000000-0000-4000-8000-000000000001", "type": "mcq", "prompt": "colleague", "options": ["đồng nghiệp", "hạn chót", "cuộc họp", "văn phòng"] }
-    ]
+  "topic": {
+    "topicId": "d1000000-0000-4000-8000-000000000002",
+    "topicName": "Family",
+    "topicOrder": 2,
+    "questionCount": 20,
+    "passPercent": 80,
+    "attemptsAllowed": 3,
+    "starsRequiredToUnlock": 30,
+    "wordsInTopic": 40
   },
-  "result": {
-    "attemptId": "a3000000-0000-4000-8000-000000000001",
-    "topicId": "d1000000-0000-4000-8000-000000000001",
-    "attemptNumber": 2,
-    "score": 85,
-    "passed": true,
-    "attemptedAt": "2026-11-16T15:00:00Z",
-    "status": { "topicId": "d1000000-0000-4000-8000-000000000001", "unlockCycle": 1, "attemptsUsed": 2, "attemptsAllowed": 3, "locked": false, "starsEarnedSinceLock": 0, "starsRequiredToUnlock": 30, "passed": true }
+  "nextTopic": {
+    "topicId": "d1000000-0000-4000-8000-000000000003",
+    "name": "School life",
+    "order": 3
+  },
+  "bank": [
+    {
+      "questionId": "a4000000-0000-4000-8000-000000000001",
+      "vocabId": "f1000000-0000-4000-8000-000000000001",
+      "type": "mcq",
+      "prompt": "aunt",
+      "options": [
+        "cô, dì",
+        "chú, bác",
+        "anh chị em họ",
+        "cháu gái"
+      ],
+      "audioUrl": null,
+      "hint": null,
+      "answerLength": null,
+      "correctAnswer": "cô, dì"
+    },
+    {
+      "questionId": "a4000000-0000-4000-8000-000000000002",
+      "vocabId": "f1000000-0000-4000-8000-000000000001",
+      "type": "mcq",
+      "prompt": "cô, dì",
+      "options": [
+        "aunt",
+        "uncle",
+        "cousin",
+        "niece"
+      ],
+      "audioUrl": null,
+      "hint": null,
+      "answerLength": null,
+      "correctAnswer": "aunt"
+    },
+    {
+      "questionId": "a4000000-0000-4000-8000-000000000003",
+      "vocabId": "f1000000-0000-4000-8000-000000000001",
+      "type": "spelling",
+      "prompt": "cô, dì",
+      "options": [
+        "T",
+        "A",
+        "E",
+        "U",
+        "N",
+        "I"
+      ],
+      "audioUrl": null,
+      "hint": null,
+      "answerLength": 4,
+      "correctAnswer": "AUNT"
+    },
+    {
+      "questionId": "a4000000-0000-4000-8000-000000000004",
+      "vocabId": "f1000000-0000-4000-8000-000000000001",
+      "type": "fill_blank",
+      "prompt": "My mother's sister is my ___.",
+      "options": [
+        "aunt",
+        "uncle",
+        "cousin",
+        "niece"
+      ],
+      "audioUrl": null,
+      "hint": "cô, dì",
+      "answerLength": null,
+      "correctAnswer": "aunt"
+    },
+    {
+      "questionId": "a4000000-0000-4000-8000-000000000005",
+      "vocabId": "f1000000-0000-4000-8000-000000000001",
+      "type": "listen_choose",
+      "prompt": "",
+      "options": [
+        "aunt",
+        "uncle",
+        "cousin",
+        "niece"
+      ],
+      "audioUrl": null,
+      "hint": null,
+      "answerLength": null,
+      "correctAnswer": "aunt"
+    },
+    {
+      "questionId": "a4000000-0000-4000-8000-000000000006",
+      "vocabId": "f1000000-0000-4000-8000-000000000002",
+      "type": "mcq",
+      "prompt": "uncle",
+      "options": [
+        "cô, dì",
+        "chú, bác",
+        "anh chị em họ",
+        "cháu gái"
+      ],
+      "audioUrl": null,
+      "hint": null,
+      "answerLength": null,
+      "correctAnswer": "chú, bác"
+    },
+    {
+      "questionId": "a4000000-0000-4000-8000-000000000007",
+      "vocabId": "f1000000-0000-4000-8000-000000000002",
+      "type": "mcq",
+      "prompt": "chú, bác",
+      "options": [
+        "aunt",
+        "uncle",
+        "cousin",
+        "niece"
+      ],
+      "audioUrl": null,
+      "hint": null,
+      "answerLength": null,
+      "correctAnswer": "uncle"
+    },
+    {
+      "questionId": "a4000000-0000-4000-8000-000000000008",
+      "vocabId": "f1000000-0000-4000-8000-000000000002",
+      "type": "spelling",
+      "prompt": "chú, bác",
+      "options": [
+        "L",
+        "U",
+        "C",
+        "E",
+        "N",
+        "A",
+        "O"
+      ],
+      "audioUrl": null,
+      "hint": null,
+      "answerLength": 5,
+      "correctAnswer": "UNCLE"
+    },
+    {
+      "questionId": "a4000000-0000-4000-8000-000000000009",
+      "vocabId": "f1000000-0000-4000-8000-000000000002",
+      "type": "fill_blank",
+      "prompt": "My father's brother is my ___.",
+      "options": [
+        "aunt",
+        "uncle",
+        "cousin",
+        "niece"
+      ],
+      "audioUrl": null,
+      "hint": "chú, bác",
+      "answerLength": null,
+      "correctAnswer": "uncle"
+    },
+    {
+      "questionId": "a4000000-0000-4000-8000-000000000010",
+      "vocabId": "f1000000-0000-4000-8000-000000000002",
+      "type": "listen_choose",
+      "prompt": "",
+      "options": [
+        "aunt",
+        "uncle",
+        "cousin",
+        "niece"
+      ],
+      "audioUrl": "mock://audio/uncle",
+      "hint": null,
+      "answerLength": null,
+      "correctAnswer": "uncle"
+    },
+    {
+      "questionId": "a4000000-0000-4000-8000-000000000011",
+      "vocabId": "f1000000-0000-4000-8000-000000000003",
+      "type": "mcq",
+      "prompt": "cousin",
+      "options": [
+        "cô, dì",
+        "chú, bác",
+        "anh chị em họ",
+        "cháu gái"
+      ],
+      "audioUrl": null,
+      "hint": null,
+      "answerLength": null,
+      "correctAnswer": "anh chị em họ"
+    },
+    {
+      "questionId": "a4000000-0000-4000-8000-000000000012",
+      "vocabId": "f1000000-0000-4000-8000-000000000003",
+      "type": "mcq",
+      "prompt": "anh chị em họ",
+      "options": [
+        "aunt",
+        "uncle",
+        "cousin",
+        "niece"
+      ],
+      "audioUrl": null,
+      "hint": null,
+      "answerLength": null,
+      "correctAnswer": "cousin"
+    },
+    {
+      "questionId": "a4000000-0000-4000-8000-000000000013",
+      "vocabId": "f1000000-0000-4000-8000-000000000003",
+      "type": "spelling",
+      "prompt": "anh chị em họ",
+      "options": [
+        "S",
+        "N",
+        "A",
+        "O",
+        "C",
+        "E",
+        "U",
+        "I"
+      ],
+      "audioUrl": null,
+      "hint": null,
+      "answerLength": 6,
+      "correctAnswer": "COUSIN"
+    },
+    {
+      "questionId": "a4000000-0000-4000-8000-000000000014",
+      "vocabId": "f1000000-0000-4000-8000-000000000003",
+      "type": "fill_blank",
+      "prompt": "My aunt's son is my ___.",
+      "options": [
+        "aunt",
+        "uncle",
+        "cousin",
+        "niece"
+      ],
+      "audioUrl": null,
+      "hint": "anh chị em họ",
+      "answerLength": null,
+      "correctAnswer": "cousin"
+    },
+    {
+      "questionId": "a4000000-0000-4000-8000-000000000015",
+      "vocabId": "f1000000-0000-4000-8000-000000000003",
+      "type": "listen_choose",
+      "prompt": "",
+      "options": [
+        "aunt",
+        "uncle",
+        "cousin",
+        "niece"
+      ],
+      "audioUrl": null,
+      "hint": null,
+      "answerLength": null,
+      "correctAnswer": "cousin"
+    },
+    {
+      "questionId": "a4000000-0000-4000-8000-000000000016",
+      "vocabId": "f1000000-0000-4000-8000-000000000004",
+      "type": "mcq",
+      "prompt": "niece",
+      "options": [
+        "cô, dì",
+        "chú, bác",
+        "anh chị em họ",
+        "cháu gái"
+      ],
+      "audioUrl": null,
+      "hint": null,
+      "answerLength": null,
+      "correctAnswer": "cháu gái"
+    },
+    {
+      "questionId": "a4000000-0000-4000-8000-000000000017",
+      "vocabId": "f1000000-0000-4000-8000-000000000004",
+      "type": "mcq",
+      "prompt": "cháu gái",
+      "options": [
+        "aunt",
+        "uncle",
+        "cousin",
+        "niece"
+      ],
+      "audioUrl": null,
+      "hint": null,
+      "answerLength": null,
+      "correctAnswer": "niece"
+    },
+    {
+      "questionId": "a4000000-0000-4000-8000-000000000018",
+      "vocabId": "f1000000-0000-4000-8000-000000000004",
+      "type": "spelling",
+      "prompt": "cháu gái",
+      "options": [
+        "E",
+        "C",
+        "N",
+        "I",
+        "A",
+        "E",
+        "U"
+      ],
+      "audioUrl": null,
+      "hint": null,
+      "answerLength": 5,
+      "correctAnswer": "NIECE"
+    },
+    {
+      "questionId": "a4000000-0000-4000-8000-000000000019",
+      "vocabId": "f1000000-0000-4000-8000-000000000004",
+      "type": "fill_blank",
+      "prompt": "My sister's daughter is my ___.",
+      "options": [
+        "aunt",
+        "uncle",
+        "cousin",
+        "niece"
+      ],
+      "audioUrl": null,
+      "hint": "cháu gái",
+      "answerLength": null,
+      "correctAnswer": "niece"
+    },
+    {
+      "questionId": "a4000000-0000-4000-8000-000000000020",
+      "vocabId": "f1000000-0000-4000-8000-000000000004",
+      "type": "listen_choose",
+      "prompt": "",
+      "options": [
+        "aunt",
+        "uncle",
+        "cousin",
+        "niece"
+      ],
+      "audioUrl": null,
+      "hint": null,
+      "answerLength": null,
+      "correctAnswer": "niece"
+    }
+  ],
+  "lessonOfVocab": {
+    "f1000000-0000-4000-8000-000000000001": {
+      "lessonId": "e1000000-0000-4000-8000-000000000021",
+      "title": "Family members",
+      "order": 1
+    },
+    "f1000000-0000-4000-8000-000000000002": {
+      "lessonId": "e1000000-0000-4000-8000-000000000022",
+      "title": "My home",
+      "order": 2
+    },
+    "f1000000-0000-4000-8000-000000000003": {
+      "lessonId": "e1000000-0000-4000-8000-000000000023",
+      "title": "Relatives",
+      "order": 3
+    },
+    "f1000000-0000-4000-8000-000000000004": {
+      "lessonId": "e1000000-0000-4000-8000-000000000025",
+      "title": "Talk about family",
+      "order": 5
+    }
   }
 }
