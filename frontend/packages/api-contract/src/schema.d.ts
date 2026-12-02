@@ -559,6 +559,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lessons/{lessonId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Toàn bộ nội dung và câu hỏi của Lesson để học offline (UC-06, Lesson.Practice.Content)
+         * @description Thẻ từ mới xen câu luyện (mỗi từ một câu), cứ hai từ mới xen một câu ôn từ Lesson liền trước
+         *     (`lesson.review_items_from_previous`). Câu sinh theo luật với seed = lessonId nên luôn giống nhau. Câu hỏi kèm
+         *     `correctAnswer` để app báo đúng/sai khi offline; server vẫn chấm lại khi nộp (BR-23). So đáp án:
+         *     fill_blank/spelling bỏ khoảng trắng hai đầu, không phân biệt hoa thường; mcq/listen_choose so nguyên văn.
+         */
+        get: operations["getLesson"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lessons/{lessonId}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Lưu vị trí đang học để học tiếp (UC-06 A1, Lesson.Practice.Resume)
+         * @description `resumeState` là JSON tuỳ app (tối đa `lesson.resume_state_max_bytes`); nếu có số `passed` và `total` thì
+         *     Roadmap hiển thị tiến độ phiên dở. Lesson đã hoàn thành vẫn giữ trạng thái completed.
+         */
+        put: operations["saveLessonProgress"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lessons/{lessonId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Nộp đáp án Lesson theo lô; server chấm lại và tính Star (UC-06, BR-16, BR-21, BR-23, BR-36)
+         * @description Gửi MỌI lần thử (kể cả sai) với `attemptNo`. Độ chính xác tính sao = câu đúng ngay lần đầu ÷ tổng câu hỏi
+         *     (không tính thẻ, câu không trả lời tính sai, không làm tròn). Sai `lesson.max_incorrect_attempts` lần liên tiếp
+         *     từ đầu thì tăng error_count của từ (BR-21). Làm lại chỉ cộng phần vượt kết quả tốt nhất (BR-36). `sessionId`
+         *     do client sinh: gửi lại cùng id trả kết quả cũ với `duplicate = true`.
+         */
+        post: operations["completeLesson"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lessons/{lessonId}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Xem lại các câu trả lời sai của lần học gần nhất (UC-06) */
+        get: operations["getLessonReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/me": {
         parameters: {
             query?: never;
@@ -3245,6 +3329,271 @@ export interface operations {
             };
             /** @description Mã: ONBOARDING_INCOMPLETE */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getLesson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lessonId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lesson */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        lessonId: string;
+                        /** Format: uuid */
+                        topicId: string;
+                        topicName: string;
+                        topicOrder: number;
+                        lessonOrder: number;
+                        lessonCount: number;
+                        /** @enum {string} */
+                        status: "not_started" | "in_progress" | "completed" | "locked";
+                        bestStars?: number | null;
+                        /** @description BR-21 (lesson.max_incorrect_attempts) */
+                        maxIncorrectAttempts: number;
+                        starBands: {
+                            minPercent: number;
+                            stars: number;
+                        }[];
+                        items: {
+                            /** @enum {string} */
+                            kind: "card" | "question";
+                            itemId: string;
+                            vocab?: {
+                                /** Format: uuid */
+                                vocabId?: string;
+                                word?: string;
+                                meaning?: string;
+                                partOfSpeech?: string | null;
+                                ipa?: string | null;
+                                exampleSentence?: string | null;
+                                exampleMeaning?: string | null;
+                                audioUrl?: string | null;
+                                imageUrl?: string | null;
+                            } | null;
+                            question?: {
+                                /** Format: uuid */
+                                questionId?: string;
+                                /** Format: uuid */
+                                vocabId?: string;
+                                /** @enum {string} */
+                                type?: "mcq" | "fill_blank" | "spelling" | "listen_choose";
+                                prompt?: string;
+                                options?: string[];
+                                hint?: string | null;
+                                answerLength?: number | null;
+                                correctAnswer?: string;
+                            } | null;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Mã: LESSON_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Mã: ONBOARDING_INCOMPLETE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    saveLessonProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lessonId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    resumeState: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Đã lưu */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Mã: LESSON_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Mã: LESSON_LOCKED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    completeLesson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lessonId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    sessionId: string;
+                    /** Format: date-time */
+                    startedAt?: string | null;
+                    /**
+                     * Format: date-time
+                     * @description Giờ thiết bị; tương lai thì dùng giờ server
+                     */
+                    completedAt?: string | null;
+                    answers: {
+                        /** Format: uuid */
+                        questionId: string;
+                        answer?: string | null;
+                        /** Format: date-time */
+                        answeredAt?: string | null;
+                        attemptNo: number;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Kết quả */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        sessionId: string;
+                        /** Format: uuid */
+                        lessonId: string;
+                        correctCount: number;
+                        totalCount: number;
+                        starsEarned: number;
+                        previousBest: number;
+                        starsAdded: number;
+                        errorWordCount: number;
+                        currentStreak: number;
+                        newBadgeIds: string[];
+                        /** @description Topic vừa được mở thêm lượt Final Test (BR-20) */
+                        unlockedTopicIds: string[];
+                        duplicate: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Mã: LESSON_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description LESSON_LOCKED; SESSION_ID_CONFLICT (sessionId đã dùng cho Lesson khác) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getLessonReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lessonId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Câu sai ở lần thử đầu */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        sessionId: string;
+                        /** Format: date-time */
+                        completedAt: string;
+                        items: {
+                            /** Format: uuid */
+                            questionId: string;
+                            /** Format: uuid */
+                            vocabId: string;
+                            type: string;
+                            prompt: string;
+                            options: string[];
+                            correctAnswer: string;
+                            userAnswers: (string | null)[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description LESSON_NOT_FOUND; LESSON_NOT_COMPLETED */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

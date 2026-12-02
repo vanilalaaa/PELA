@@ -31,6 +31,22 @@ public final class LearningContentFixture {
         return topic;
     }
 
+    /** Thêm Lesson thứ {@code order} với {@code words} từ mới vào Topic có sẵn. Trả lesson_id. */
+    public static UUID addLesson(JdbcTemplate jdbc, UUID topic, int order, int words) {
+        UUID lesson = UUID.randomUUID();
+        String level = jdbc.queryForObject("SELECT cefr_level FROM topic WHERE topic_id = ?", String.class, topic);
+        jdbc.update("INSERT INTO lesson (lesson_id, topic_id, order_index, new_word_count, status) VALUES (?, ?, ?, ?, 'published')",
+                lesson, topic, order, words);
+        for (int i = 0; i < words; i++) {
+            UUID vocab = UUID.randomUUID();
+            String word = "l" + order + letters(i) + lesson.toString().substring(0, 4).replaceAll("[0-9]", "y");
+            jdbc.update("INSERT INTO vocabulary (vocab_id, word, meaning, example_sentence, cefr_level) VALUES (?, ?, ?, ?, ?)",
+                    vocab, word, "nghia " + word, "We need the " + word + " today.", level);
+            jdbc.update("INSERT INTO lesson_vocab (lesson_id, vocab_id, is_new_word) VALUES (?, ?, true)", lesson, vocab);
+        }
+        return lesson;
+    }
+
     private static String letters(int i) {
         StringBuilder sb = new StringBuilder();
         int n = i;
