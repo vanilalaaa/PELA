@@ -73,7 +73,7 @@ function Content({ report, onBan, onIgnore }: { report: UserReport; onBan: (r: U
             </Button>
           ) : notice ? (
             // Người bị report đang bị đình chỉ hoặc chờ xóa: nút Đình chỉ được thay bằng trạng thái hiện tại, không đình chỉ chồng.
-            <Badge tone={report.target.status === 'suspended' ? 'danger' : 'warning'} className="h-12 px-5 text-body">
+            <Badge tone={report.target.status === 'suspended' ? 'danger' : 'warning'}>
               {notice}
             </Badge>
           ) : null}

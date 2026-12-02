@@ -45,6 +45,8 @@ describe('Báo lỗi và Report: danh sách Report người dùng', () => {
     expect(screen.getByText('14 report chưa xử lý')).toBeInTheDocument()
     for (const col of ['reporter', 'target', 'sent', 'reason'] as const) expect(screen.getAllByRole('columnheader', { name: new RegExp(t(`reports.user.cols.${col}`)) }).length).toBeGreaterThan(0)
     expect(screen.queryByRole('columnheader', { name: t('reports.user.cols.result') })).not.toBeInTheDocument()
+    // Hai nhóm Chưa xử lý / Đã xử lý nằm cùng hàng với hai tab loại report.
+    expect(screen.getByRole('tablist', { name: t('reports.tabs.label') }).parentElement?.parentElement).toBe(screen.getByRole('tablist', { name: t('reports.groups.label') }).parentElement?.parentElement)
     expect(dataRows()).toHaveLength(14)
     expect(dataRows()[0]).toHaveTextContent(name('sample:2'))
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()

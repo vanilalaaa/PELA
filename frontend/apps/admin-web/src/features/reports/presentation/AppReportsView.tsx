@@ -14,7 +14,7 @@ import { APP_CATEGORIES, APP_SOURCES, REPORT_SORT_FIELDS, type AppReport } from 
 import { AppReportDrawer } from './AppReportDrawer'
 import { DismissAppReportDialog } from './DismissAppReportDialog'
 import { ReportPersonCell } from './ReportTargetCell'
-import { ReportGroupSwitch, ReportTabs } from './ReportTabs'
+import { ReportTabs } from './ReportTabs'
 import { ResolveAppReportDialog } from './ResolveAppReportDialog'
 import { useAppReportsList, useReportsParams } from './useReportsData'
 
@@ -68,9 +68,8 @@ export function AppReportsView() {
       <PageHeader
         title={t('pages.reports')}
         description={total === undefined ? undefined : t(group === 'open' ? 'reports.app.subtitleOpen' : 'reports.app.subtitleClosed', { n: total })}
-        actions={<ReportGroupSwitch group={group} counts={counts} onChange={setGroup} />}
       />
-      <ReportTabs tab={tab} onChange={setTab} />
+      <ReportTabs tab={tab} onChange={setTab} group={group} counts={counts} onGroupChange={setGroup} />
       <DataTable
         caption={t('reports.app.caption')}
         columns={columns}

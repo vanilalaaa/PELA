@@ -35,6 +35,24 @@ const reply = (status: number, body: unknown) => new Response(JSON.stringify(bod
 const fail = (status: number, code: string, details: unknown = {}) => reply(status, { error: { code, message: code, details } })
 const sleep = (ms: number) => (ms > 0 ? new Promise<void>((r) => setTimeout(r, ms)) : Promise.resolve())
 
+/** Một tài khoản như các mock khác (Report) cần thấy: không có độ trễ riêng, đọc và ghi cùng kho với server giả này. */
+export interface MockAccountEntry {
+  userId: string
+  fullName: string
+  username: string | null
+  avatarUrl: string | null
+  status: 'active' | 'suspended' | 'pending_deletion'
+  suspendedUntil: string | null
+}
+
+export type MockAccountSuspend = 'ok' | 'already_suspended' | 'pending_deletion' | 'not_found'
+
+/** Cầu nối trong tiến trình tới kho Tài khoản (như hai module cùng một cơ sở dữ liệu): một lượt đọc hoặc ghi, không qua `fetch`. */
+export interface MockAccounts {
+  find(userId: string): MockAccountEntry | null
+  suspend(userId: string, spec: { days: number | null; reason: string }): MockAccountSuspend
+}
+
 export function createMockLearnersServer(options: MockServerOptions = {}) {
   const now = options.now ?? Date.now
   const store = options.store ?? createMockStore({ storage: options.storage ?? null, now })
@@ -187,6 +205,23 @@ export function createMockLearnersServer(options: MockServerOptions = {}) {
       return route(input)
     },
     store,
+    accounts: {
+      find(userId) {
+        const r = find(userId)
+        return r ? { userId, fullName: r.dto.fullName, username: r.username, avatarUrl: r.dto.avatarUrl, status: r.dto.status, suspendedUntil: r.dto.suspendedUntil } : null
+      },
+      suspend(userId, spec) {
+        const r = find(userId)
+        if (!r) return 'not_found'
+        if (r.dto.status === 'pending_deletion') return 'pending_deletion'
+        if (r.dto.status === 'suspended') return 'already_suspended'
+        r.dto.status = 'suspended'
+        r.dto.suspendedUntil = spec.days === null ? null : new Date(now() + spec.days * DAY).toISOString()
+        r.dto.suspendReason = spec.reason
+        store.save()
+        return 'ok'
+      },
+    } satisfies MockAccounts,
     /** Cho test và nút dev: id Admin mà server coi như không tồn tại. */
     adminId: data.admin.userId,
   }

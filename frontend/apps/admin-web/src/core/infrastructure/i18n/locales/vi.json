@@ -419,7 +419,7 @@
       "notFoundBody": "Report này không tồn tại hoặc đã bị xóa. Đóng lại để quay về danh sách."
     },
     "ban": {
-      "defaultReason": "Report của người học: {{reason}}",
+      "defaultReason": "Vi phạm quy định cộng đồng: {{reason}}",
       "closesOthers": "Đóng {{count}} report đang mở về người này.",
       "done": "Đã đình chỉ {{name}}. Đã đóng {{closed}} report."
     },
@@ -496,7 +496,7 @@
         "noNote": "Không có ghi chú",
         "related": "Nội dung liên quan",
         "relatedUntitled": "Nội dung không có tiêu đề",
-        "openQuestionBank": "Mở trong Ngân hàng câu hỏi",
+        "openQuestionBank": "Mở trong Question Bank",
         "screenshot": "Ảnh chụp màn hình",
         "screenshotAlt": "Ảnh chụp màn hình {{name}}",
         "screenshotRemoved": "Ảnh chụp đã xóa",

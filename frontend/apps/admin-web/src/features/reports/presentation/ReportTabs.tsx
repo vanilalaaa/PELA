@@ -4,17 +4,26 @@ import { Tabs, TabsList, TabsTrigger } from '@/core/ui/tabs'
 import type { ReportCounts, ReportGroup } from '../application/types'
 import type { ReportTab } from './useReportsData'
 
-/** Hai tab lớn: Report người dùng và Báo lỗi ứng dụng (Admin.Moderation.Tabs). */
-export function ReportTabs({ tab, onChange }: { tab: ReportTab; onChange: (tab: ReportTab) => void }) {
+interface ReportTabsProps {
+  tab: ReportTab
+  onChange: (tab: ReportTab) => void
+  group: ReportGroup
+  counts: ReportCounts | undefined
+  onGroupChange: (group: ReportGroup) => void
+}
+
+/** Hàng chuyển: hai tab lớn Report người dùng và Báo lỗi ứng dụng (Admin.Moderation.Tabs) ở bên trái, Chưa xử lý / Đã xử lý ở bên phải. */
+export function ReportTabs({ tab, onChange, group, counts, onGroupChange }: ReportTabsProps) {
   const { t } = useTranslation()
   return (
-    <div className="shrink-0 px-7 pt-5 pb-4">
+    <div className="flex shrink-0 items-center justify-between gap-4 px-7 pt-5 pb-4">
       <Tabs value={tab} onValueChange={(v) => onChange(v as ReportTab)}>
         <TabsList aria-label={t('reports.tabs.label')}>
           <TabsTrigger value="user">{t('reports.tabs.user')}</TabsTrigger>
           <TabsTrigger value="app">{t('reports.tabs.app')}</TabsTrigger>
         </TabsList>
       </Tabs>
+      <ReportGroupSwitch group={group} counts={counts} onChange={onGroupChange} />
     </div>
   )
 }

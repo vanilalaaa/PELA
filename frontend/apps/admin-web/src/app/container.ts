@@ -2,6 +2,7 @@ import type { PelaClient } from '@pela/api-contract'
 import { createAuthUseCases } from '@/features/auth/application/authUseCases'
 import type { AuthRepository } from '@/features/auth/application/types'
 import { createApiAuthRepository } from '@/features/auth/infrastructure/ApiAuthRepository'
+import type { MockAccounts } from '@/features/learners/infrastructure/mock/mockLearnersServer'
 import type { LearnersUseCases } from '@/features/learners/application/learnersUseCases'
 import { createAdminApiClient } from '@/core/infrastructure/http/createApiClient'
 import { createServerClock } from '@/core/infrastructure/http/serverClock'
@@ -61,17 +62,20 @@ export async function bootstrap(): Promise<UseCases> {
       },
     })
     // Server giả Tài khoản người học (cùng ApiLearnersRepository chạy trên một fetch giả); kho localStorage sống qua lần tải lại trang.
+    let learnerAccounts: MockAccounts | undefined
     learners = await wireLearners({
       client: null,
       loadMock: async () => {
         const { createMockLearners } = await import('@/features/learners/infrastructure/mock/createMockLearners')
-        return createMockLearners({ storage: safeLocalStorage(), latencyMs: 350 })
+        const mock = createMockLearners({ storage: safeLocalStorage(), latencyMs: 350 })
+        learnerAccounts = mock.accounts
+        return mock
       },
     })
     // Server giả Report: danh bạ nối vào mock Tài khoản (tên, trạng thái, đình chỉ), nên hai trang luôn khớp.
     reports = await wireReports({
       client: null,
-      learners,
+      accounts: learnerAccounts,
       loadMock: async (directory) => {
         const { createMockReports } = await import('@/features/reports/infrastructure/mock/createMockReports')
         return createMockReports({ storage: safeLocalStorage(), latencyMs: 350, directory })

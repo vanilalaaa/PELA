@@ -66,7 +66,7 @@ describe('Báo lỗi và Report: báo lỗi ứng dụng', () => {
     for (const row of dataRows()) expect(row).toHaveTextContent(t('reports.app.categories.bug'))
   })
 
-  it('drawer báo lỗi có ảnh chụp và clip liên quan: hiện ảnh, nút mở Ngân hàng câu hỏi', async () => {
+  it('drawer báo lỗi có ảnh chụp và clip liên quan: hiện ảnh, nút mở Question Bank', async () => {
     const { user, router } = setup(`/reports?tab=app&report=${appReportId(1)}`)
     const d = await drawer()
     expect(await within(d).findByRole('img', { name: /man-hinh-luyen-nghe\.png/ })).toBeInTheDocument()

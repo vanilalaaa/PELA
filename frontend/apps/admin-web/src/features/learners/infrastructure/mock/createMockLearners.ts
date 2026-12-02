@@ -1,10 +1,12 @@
 import { createPelaClient } from '@pela/api-contract'
 import type { LearnersPort } from '../../application/ports'
 import { createApiLearnersRepository } from '../ApiLearnersRepository'
-import { createMockLearnersServer, type MockServerOptions } from './mockLearnersServer'
+import { createMockLearnersServer, type MockAccounts, type MockServerOptions } from './mockLearnersServer'
 
 export interface MockLearners {
   learners: LearnersPort
+  /** Cầu nối đọc/ghi kho cho mock Report (một lượt, không qua fetch giả). */
+  accounts: MockAccounts
   /** Id Admin mà server giả coi như không tồn tại (UC-16 E1), cho test và dev. */
   adminId: string
   /** Đặt lại kho về dữ liệu mẫu (cho test và nút dev). */
@@ -18,5 +20,5 @@ export interface MockLearners {
 export function createMockLearners(options: MockServerOptions = {}): MockLearners {
   const server = createMockLearnersServer(options)
   const client = createPelaClient('http://mock.pela.local/v1', [], { fetch: server.fetch })
-  return { learners: createApiLearnersRepository(client), adminId: server.adminId, reset: () => server.store.reset() }
+  return { learners: createApiLearnersRepository(client), accounts: server.accounts, adminId: server.adminId, reset: () => server.store.reset() }
 }

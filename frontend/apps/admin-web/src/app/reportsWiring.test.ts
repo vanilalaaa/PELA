@@ -28,7 +28,7 @@ describe('wireReports', () => {
   it('mock nối vào Tài khoản: đình chỉ ở Report thì người học bị đình chỉ ở trang Tài khoản; người bị report đã bị đình chỉ ở Tài khoản thì Report báo 409', async () => {
     const mockLearners = createMockLearners({ now: () => NOW })
     const learners = createLearnersUseCases(mockLearners.learners)
-    const uc = await wireReports({ client: null, learners, loadMock: async (directory) => createMockReports({ now: () => NOW, directory }) })
+    const uc = await wireReports({ client: null, accounts: mockLearners.accounts, loadMock: async (directory) => createMockReports({ now: () => NOW, directory }) })
     // Tên lấy từ mock Tài khoản (học viên seed Khoa Demo đang bị đình chỉ), không phải từ fixture Report.
     const open = await uc.listUser(query)
     const khoa = open.items.find((r) => r.target.userId === seedId(8))!

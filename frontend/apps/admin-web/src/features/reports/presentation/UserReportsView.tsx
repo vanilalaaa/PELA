@@ -16,7 +16,7 @@ import { REPORT_REASONS, REPORT_SORT_FIELDS, type UserReport } from '../applicat
 import { BanReportDialog } from './BanReportDialog'
 import { IgnoreReportDialog } from './IgnoreReportDialog'
 import { IgnoreReportsDialog } from './IgnoreReportsDialog'
-import { ReportGroupSwitch, ReportTabs } from './ReportTabs'
+import { ReportTabs } from './ReportTabs'
 import { ReportPersonCell, ReportResultBadge, ReportTargetCell } from './ReportTargetCell'
 import { UserReportDrawer } from './UserReportDrawer'
 import { useReportsParams, useUserReportsList } from './useReportsData'
@@ -85,9 +85,8 @@ export function UserReportsView() {
       <PageHeader
         title={t('pages.reports')}
         description={total === undefined ? undefined : t(group === 'open' ? 'reports.user.subtitleOpen' : 'reports.user.subtitleClosed', { n: total })}
-        actions={<ReportGroupSwitch group={group} counts={counts} onChange={setGroup} />}
       />
-      <ReportTabs tab={tab} onChange={setTab} />
+      <ReportTabs tab={tab} onChange={setTab} group={group} counts={counts} onGroupChange={setGroup} />
       <DataTable
         caption={t('reports.user.caption')}
         columns={columns}

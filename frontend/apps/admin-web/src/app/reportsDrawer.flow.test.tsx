@@ -59,12 +59,18 @@ describe('Báo lỗi và Report: drawer report người dùng', () => {
     expect(await within(d).findByText('Đang bị đình chỉ đến 09/12/2026')).toBeInTheDocument()
     expect(within(d).queryByRole('button', { name: t('reports.drawer.suspend') })).not.toBeInTheDocument()
     expect(within(d).getByRole('button', { name: t('reports.drawer.ignore') })).toBeInTheDocument()
+    // Trạng thái hiện tại là chữ/huy hiệu: không phải nút, không focus được.
+    expect(within(d).queryByRole('button', { name: /Đang bị đình chỉ/ })).not.toBeInTheDocument()
+    const status = within(d).getByText('Đang bị đình chỉ đến 09/12/2026')
+    expect(status.closest('button, a, [role="button"]')).toBeNull()
   })
 
   it('người bị report đang chờ xóa: chỉ Bỏ qua và Xem tài khoản', async () => {
     setup(`/reports?report=${userReportId(6)}`)
     const d = await drawer()
-    expect(await within(d).findByText('Tài khoản đang chờ xóa')).toBeInTheDocument()
+    const status = await within(d).findByText('Tài khoản đang chờ xóa')
+    expect(within(d).queryByRole('button', { name: /Tài khoản đang chờ xóa/ })).not.toBeInTheDocument()
+    expect(status.closest('button, a, [role="button"]')).toBeNull()
     expect(within(d).queryByRole('button', { name: t('reports.drawer.suspend') })).not.toBeInTheDocument()
     expect(within(d).getByRole('link', { name: t('reports.user.viewAccount') })).toBeInTheDocument()
   })
@@ -83,7 +89,7 @@ describe('Báo lỗi và Report: drawer report người dùng', () => {
     await user.click(await within(d).findByRole('button', { name: t('reports.drawer.suspend') }))
     const dialog = await screen.findByRole('dialog', { name: t('suspend.title') })
     expect(within(dialog).getByText('Đóng 3 report đang mở về người này.')).toBeInTheDocument()
-    expect((within(dialog).getByLabelText(t('suspend.reason')) as HTMLTextAreaElement).value).toContain('Report của người học')
+    expect((within(dialog).getByLabelText(t('suspend.reason')) as HTMLTextAreaElement).value).toContain('Vi phạm quy định cộng đồng')
     await user.click(within(dialog).getByRole('button', { name: t('suspend.confirm') }))
     await waitFor(() => expect(notify.success).toHaveBeenCalledWith(`Đã đình chỉ ${name('sample:7')}. Đã đóng 3 report.`))
     await waitFor(() => expect(router.state.location.search).toBe(''))
