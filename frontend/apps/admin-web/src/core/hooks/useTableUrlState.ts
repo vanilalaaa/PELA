@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import { useSearchParams } from 'react-router'
-import { isIsoDate, validateDateRange, type DateRangeError } from '@/core/format'
+import { isIsoDate, validateDateRange } from '@/core/format'
 import { clampPage, DEFAULT_PAGE_SIZE, PAGE_SIZES, type PageSize } from '@/core/ui/data-table/pageMath'
 
 export type SortDir = 'asc' | 'desc'
@@ -51,8 +51,13 @@ export function parseTableState(params: URLSearchParams, schema: TableUrlSchema 
   const rawSize = Number(params.get('pageSize'))
   const pageSize = (PAGE_SIZES as readonly number[]).includes(rawSize) ? (rawSize as PageSize) : DEFAULT_PAGE_SIZE
 
-  const from = schema.dateRange && isIsoDate(params.get('from')) ? params.get('from') : null
-  const to = schema.dateRange && isIsoDate(params.get('to')) ? params.get('to') : null
+  let from = schema.dateRange && isIsoDate(params.get('from')) ? params.get('from') : null
+  let to = schema.dateRange && isIsoDate(params.get('to')) ? params.get('to') : null
+  // Khoảng ngày sai (từ > đến, ngày tương lai) coi như giá trị sai: bỏ cả hai, dùng mặc định.
+  if (validateDateRange(from, to) !== null) {
+    from = null
+    to = null
+  }
 
   return { q: (params.get('q') ?? '').trim(), selects, from, to, sort, page, pageSize }
 }
@@ -63,8 +68,6 @@ export interface TableUrl {
   state: TableState
   /** Có ô tìm hoặc bộ lọc đang áp dụng (không tính sắp xếp và phân trang). */
   hasFilters: boolean
-  /** Lỗi khoảng ngày (từ > đến, ngày tương lai); có lỗi thì trang không gọi API. */
-  rangeError: DateRangeError | null
   /** Ô tìm: `replace` (đang gõ), về trang 1. */
   setQ: (q: string) => void
   setSelect: (key: string, value: string | null) => void
@@ -86,7 +89,6 @@ export interface TableUrl {
 export function useTableUrlState(schema: TableUrlSchema = {}): TableUrl {
   const [params, setParams] = useSearchParams()
   const state = useMemo(() => parseTableState(params, schema), [params, schema])
-  const rangeError = schema.dateRange ? validateDateRange(state.from, state.to) : null
   const hasFilters = state.q !== '' || Object.values(state.selects).some((v) => v !== null) || state.from !== null || state.to !== null
 
   /** Ghi lại các khóa theo `next` (null/mặc định → xóa), giữ nguyên khóa lạ ngoài bảng. */
@@ -116,10 +118,12 @@ export function useTableUrlState(schema: TableUrlSchema = {}): TableUrl {
   return {
     state,
     hasFilters,
-    rangeError,
     setQ: (q) => write((s) => ({ ...s, q: q.trim(), page: 1 }), true),
     setSelect: (key, value) => write((s) => ({ ...s, selects: { ...s.selects, [key]: value }, page: 1 }), false),
-    setRange: (from, to) => write((s) => ({ ...s, from, to, page: 1 }), false),
+    // Khoảng ngày sai không ghi lên URL (nơi nhập báo lỗi và giữ kết quả của bộ lọc hợp lệ gần nhất).
+    setRange: (from, to) => {
+      if (validateDateRange(from, to) === null) write((s) => ({ ...s, from, to, page: 1 }), false)
+    },
     toggleSort: (field) =>
       write((s) => {
         let sort: Sort | null

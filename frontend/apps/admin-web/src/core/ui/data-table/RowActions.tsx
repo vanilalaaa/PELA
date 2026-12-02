@@ -11,7 +11,7 @@ export function RowActions({ name, children }: { name: string; children: ReactNo
       <DropdownMenuTrigger
         aria-label={t('table.rowActions', { name })}
         onClick={(e) => e.stopPropagation()}
-        className="flex size-9 cursor-pointer items-center justify-center rounded-full text-gray-700 hover:bg-blue-50"
+        className="flex size-10 cursor-pointer items-center justify-center rounded-full text-gray-700 hover:bg-blue-50"
       >
         <DotsThree aria-hidden="true" size={22} weight="bold" />
       </DropdownMenuTrigger>

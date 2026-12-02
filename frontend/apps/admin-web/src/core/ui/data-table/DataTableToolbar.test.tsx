@@ -67,20 +67,28 @@ describe('DataTableToolbar', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('từ > đến và ngày tương lai: báo lỗi dưới ô', () => {
-    setup('/?from=2026-11-10&to=2026-11-01')
+  it('từ > đến: báo lỗi dưới ô, không ghi lên URL, giữ bộ lọc hợp lệ gần nhất', () => {
+    setup('/?from=2026-11-01&to=2026-11-10')
+    fireEvent.change(screen.getByLabelText(t('table.dateFrom')), { target: { value: '2026-11-20' } })
     expect(screen.getByRole('alert')).toHaveTextContent(t('table.rangeError.order'))
     expect(screen.getByLabelText(t('table.dateFrom'))).toHaveAttribute('aria-invalid', 'true')
+    expect(seen.search).toBe('?from=2026-11-01&to=2026-11-10')
+    // sửa lại cho hợp lệ thì ghi lên URL và hết lỗi
+    fireEvent.change(screen.getByLabelText(t('table.dateTo')), { target: { value: '2026-11-25' } })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(seen.search).toBe('?from=2026-11-20&to=2026-11-25')
   })
 
-  it('ngày tương lai', () => {
-    setup('/?to=2999-01-01')
+  it('ngày tương lai: báo lỗi, không ghi lên URL', () => {
+    setup('/')
+    fireEvent.change(screen.getByLabelText(t('table.dateTo')), { target: { value: '2999-01-01' } })
     expect(screen.getByRole('alert')).toHaveTextContent(t('table.rangeError.future'))
+    expect(seen.search).toBe('')
   })
 
-  it('đổi ngày ghi lên URL và về trang 1', async () => {
-    const { user } = setup('/?page=2')
-    await user.type(screen.getByLabelText(t('table.dateFrom')), '2026-11-01')
+  it('đổi ngày hợp lệ ghi lên URL và về trang 1', () => {
+    setup('/?page=2')
+    fireEvent.change(screen.getByLabelText(t('table.dateFrom')), { target: { value: '2026-11-01' } })
     expect(seen.search).toBe('?from=2026-11-01')
   })
 })

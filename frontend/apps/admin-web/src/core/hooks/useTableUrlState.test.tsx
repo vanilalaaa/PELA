@@ -117,13 +117,23 @@ describe('useTableUrlState', () => {
     await act(() => router.navigate(-1).catch(() => undefined))
     expect(out.search).not.toBe('?page=9')
   })
-  it('khoảng ngày sai: có rangeError; hợp lệ thì null; xóa bộ lọc giữ sort và cỡ trang', () => {
+  it('khoảng ngày sai trên URL bị bỏ; setRange sai không ghi lên URL; xóa bộ lọc giữ sort và cỡ trang', () => {
     const { out } = setup('/?from=2026-11-10&to=2026-11-01&sort=name:asc&pageSize=50&q=x&status=active')
-    expect(out.url.rangeError).toBe('order')
+    expect(out.url.state.from).toBeNull()
+    expect(out.url.state.to).toBeNull()
+    act(() => out.url.setRange('2026-11-10', '2026-11-01'))
+    expect(out.search).toBe('?from=2026-11-10&to=2026-11-01&sort=name:asc&pageSize=50&q=x&status=active')
+    expect(out.url.state.from).toBeNull()
+    act(() => out.url.setRange(null, '2999-01-01'))
+    expect(out.url.state.to).toBeNull()
     act(() => out.url.clearFilters())
     expect(out.search).toBe('?sort=name%3Aasc&pageSize=50')
     expect(out.url.hasFilters).toBe(false)
-    expect(out.url.rangeError).toBeNull()
+  })
+  it('setRange hợp lệ ghi lên URL và về trang 1', () => {
+    const { out } = setup('/?page=3')
+    act(() => out.url.setRange('2026-11-01', '2026-11-10'))
+    expect(out.search).toBe('?from=2026-11-01&to=2026-11-10')
   })
   it('giữ nguyên khóa lạ không thuộc bảng', () => {
     const { out } = setup('/?tab=info')

@@ -35,7 +35,6 @@ export default function DevTablePage() {
     queryKey: ['dev-table', mode, state],
     queryFn: () => queryDemo({ q: state.q, status: state.selects.status ?? null, from: state.from, to: state.to, sort: state.sort, page: state.page, pageSize: state.pageSize, mode }),
     placeholderData: keepPreviousData,
-    enabled: url.rangeError === null,
     retry: false,
   })
 
@@ -46,7 +45,7 @@ export default function DevTablePage() {
   )
 
   const columns: Column<DemoRow>[] = [
-    { id: 'name', header: t('dev.table.name'), cell: (r) => <span className="font-bold">{r.name}</span>, sortable: true },
+    { id: 'name', header: t('dev.table.name'), cell: (r) => <span className="font-bold">{r.name}</span>, sortable: true, pinned: 'left' },
     { id: 'email', header: t('dev.table.email'), cell: (r) => r.email },
     {
       id: 'status',
@@ -57,9 +56,8 @@ export default function DevTablePage() {
     { id: 'note', header: t('dev.table.note'), cell: (r) => r.note, truncate: true, width: '16rem', titleText: (r) => r.note },
   ]
 
-  // Lỗi của URL hiện tại thì báo lỗi, không hiện dữ liệu trang trước. Khoảng ngày sai: không gọi API, bảng rỗng.
-  const waiting = url.rangeError !== null
-  const status = query.isError ? 'error' : query.data || waiting ? 'ready' : 'loading'
+  // Lỗi của URL hiện tại thì báo lỗi, không hiện dữ liệu trang trước. (Khoảng ngày sai không vào URL nên không tới đây.)
+  const status = query.isError ? 'error' : query.data ? 'ready' : 'loading'
 
   return (
     <>
@@ -80,8 +78,8 @@ export default function DevTablePage() {
       <DataTable
         caption={t('dev.table.title')}
         columns={columns}
-        rows={waiting ? [] : rows}
-        total={waiting ? 0 : (query.data?.total ?? 0)}
+        rows={rows}
+        total={query.data?.total ?? 0}
         getRowId={(r) => r.id}
         getRowLabel={(r) => r.name}
         status={status}

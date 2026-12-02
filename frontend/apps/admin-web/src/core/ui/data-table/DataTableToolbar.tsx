@@ -1,7 +1,7 @@
 import { MagnifyingGlass } from '@phosphor-icons/react'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { formatDate, todayVn } from '@/core/format'
+import { formatDate, todayVn, validateDateRange, type DateRangeError } from '@/core/format'
 import type { TableUrl } from '@/core/hooks/useTableUrlState'
 import { Button } from '../button'
 import { Input } from '../input'
@@ -54,6 +54,28 @@ export function DataTableToolbar({
     return () => window.clearTimeout(timer)
   }, [draft, state.q, setQ])
 
+  // Khoảng ngày: giữ giá trị đang nhập cục bộ. Sai thì chỉ báo lỗi dưới ô, không ghi lên URL (nên không gọi API và
+  // bảng giữ kết quả của bộ lọc hợp lệ gần nhất). Đồng bộ lại khi URL đổi từ ngoài (Back, Xóa bộ lọc).
+  const [dates, setDates] = useState({ from: state.from ?? '', to: state.to ?? '' })
+  const [rangeError, setRangeError] = useState<DateRangeError | null>(null)
+  const [syncedRange, setSyncedRange] = useState(`${state.from}|${state.to}`)
+  if (syncedRange !== `${state.from}|${state.to}`) {
+    setSyncedRange(`${state.from}|${state.to}`)
+    setDates({ from: state.from ?? '', to: state.to ?? '' })
+    setRangeError(null)
+  }
+  const changeDates = (next: { from: string; to: string }) => {
+    setDates(next)
+    const error = validateDateRange(next.from || null, next.to || null)
+    setRangeError(error)
+    if (!error) url.setRange(next.from || null, next.to || null)
+  }
+  const clearAll = () => {
+    setDates({ from: '', to: '' })
+    setRangeError(null)
+    url.clearFilters()
+  }
+
   const rangeId = `${id}-range`
   const summary =
     state.from && state.to
@@ -92,11 +114,11 @@ export function DataTableToolbar({
             <Input
               type="date"
               aria-label={t('table.dateFrom')}
-              aria-describedby={url.rangeError ? errorId(rangeId) : undefined}
-              invalid={url.rangeError !== null}
+              aria-describedby={rangeError ? errorId(rangeId) : undefined}
+              invalid={rangeError !== null}
               max={todayVn()}
-              value={state.from ?? ''}
-              onChange={(e) => url.setRange(e.target.value || null, state.to)}
+              value={dates.from}
+              onChange={(e) => changeDates({ ...dates, from: e.target.value })}
               className="w-44"
             />
             <span aria-hidden="true" className="text-gray-400">
@@ -105,25 +127,25 @@ export function DataTableToolbar({
             <Input
               type="date"
               aria-label={t('table.dateTo')}
-              aria-describedby={url.rangeError ? errorId(rangeId) : undefined}
-              invalid={url.rangeError !== null}
+              aria-describedby={rangeError ? errorId(rangeId) : undefined}
+              invalid={rangeError !== null}
               max={todayVn()}
-              value={state.to ?? ''}
-              onChange={(e) => url.setRange(state.from, e.target.value || null)}
+              value={dates.to}
+              onChange={(e) => changeDates({ ...dates, to: e.target.value })}
               className="w-44"
             />
           </div>
-          {url.rangeError ? (
+          {rangeError ? (
             <p id={errorId(rangeId)} role="alert" className="text-caption font-bold text-coral-700">
-              {t(`table.rangeError.${url.rangeError}`)}
+              {t(`table.rangeError.${rangeError}`)}
             </p>
           ) : summary ? (
             <p className="text-caption font-semibold text-gray-500">{summary}</p>
           ) : null}
         </div>
       ) : null}
-      {url.hasFilters ? (
-        <Button variant="ghost" className="h-12" onClick={url.clearFilters}>
+      {url.hasFilters || rangeError ? (
+        <Button variant="ghost" className="h-12" onClick={clearAll}>
           {t('state.noResults.clear')}
         </Button>
       ) : null}

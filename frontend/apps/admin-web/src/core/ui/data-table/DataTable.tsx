@@ -2,6 +2,7 @@ import { CaretDown, CaretUp, CaretUpDown } from '@phosphor-icons/react'
 import { flexRender, tableFeatures, useTable, type ColumnDef, type RowData } from '@tanstack/react-table'
 import { useEffect, useMemo, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useHorizontalScroll } from '@/core/hooks/useHorizontalScroll'
 import type { RowSelection } from '@/core/hooks/useRowSelection'
 import type { TableUrl } from '@/core/hooks/useTableUrlState'
 import { Checkbox } from '../checkbox'
@@ -26,6 +27,8 @@ export interface Column<T extends RowData> {
   /** Độ rộng (CSS). Cột `truncate` nên có `width` để biết cắt ở đâu. */
   width?: string
   align?: 'left' | 'right'
+  /** Cột nhận diện (vd. họ tên): cố định bên trái, cùng cột checkbox, khi cuộn ngang. Chỉ cột đầu tiên được ghim. */
+  pinned?: 'left'
 }
 
 export interface DataTableProps<T extends RowData> {
@@ -66,6 +69,10 @@ const features = tableFeatures({})
 const SELECT = '__select'
 const ACTIONS = '__actions'
 const stickyEdge = 'sticky z-20 bg-white'
+/** Chiều rộng cột checkbox (w-12) để cột ghim bám ngay sau nó. */
+const SELECT_WIDTH = '3rem'
+const SHADOW_LEFT = 'shadow-[4px_0_6px_-4px_var(--color-scrim)]'
+const SHADOW_RIGHT = 'shadow-[-4px_0_6px_-4px_var(--color-scrim)]'
 const INTERACTIVE = 'a,button,input,select,textarea,label,[role="menuitem"],[role="checkbox"]'
 
 /**
@@ -76,6 +83,11 @@ const INTERACTIVE = 'a,button,input,select,textarea,label,[role="menuitem"],[rol
 export function DataTable<T extends RowData>({ caption, columns, rows, total, getRowId, status, isFetching = false, onRetry, url, toolbar, emptyState, onRowOpen, selection, bulkActions, getRowLabel, rowActions }: DataTableProps<T>) {
   const { t } = useTranslation()
   const { page, pageSize, sort } = url.state
+  const { attach: attachScroll, onScroll, left: scrolledLeft, right: scrolledRight } = useHorizontalScroll<HTMLDivElement>()
+  const pinnedId = columns[0]?.pinned === 'left' ? columns[0].id : null
+  const pinLeft = selection ? SELECT_WIDTH : '0px'
+  // Mép cuối của nhóm cột cố định bên trái: cột ghim, hoặc cột checkbox khi không ghim cột nào.
+  const leftEdgeShadow = scrolledLeft ? SHADOW_LEFT : ''
 
   const defs = useMemo<ColumnDef<typeof features, T>[]>(
     () => [
@@ -124,18 +136,18 @@ export function DataTable<T extends RowData>({ caption, columns, rows, total, ge
               {group.headers.map((header) => {
                 if (header.column.id === SELECT)
                   return (
-                    <th key={header.id} scope="col" className={cn(stickyEdge, 'top-0 left-0 z-30 w-12 border-b border-gray-200 !bg-gray-100 px-4 py-3')}>
+                    <th key={header.id} scope="col" className={cn(stickyEdge, 'top-0 left-0 z-30 w-12 border-b border-gray-200 !bg-gray-100 px-1', !pinnedId && leftEdgeShadow)}>
                       <Checkbox
-                        aria-label={t('table.selectAll')}
-                        checked={allSelected}
-                        indeterminate={selectedCount > 0 && !allSelected}
-                        onChange={(e) => selection?.setAll(e.target.checked)}
-                      />
+                          aria-label={t('table.selectAll')}
+                          checked={allSelected}
+                          indeterminate={selectedCount > 0 && !allSelected}
+                          onChange={(e) => selection?.setAll(e.target.checked)}
+                        />
                     </th>
                   )
                 if (header.column.id === ACTIONS)
                   return (
-                    <th key={header.id} scope="col" className={cn(stickyEdge, 'top-0 right-0 z-30 w-16 border-b border-gray-200 !bg-gray-100 px-4 py-3')}>
+                    <th key={header.id} scope="col" className={cn(stickyEdge, 'top-0 right-0 z-30 w-16 border-b border-gray-200 !bg-gray-100 px-4 py-3', scrolledRight && SHADOW_RIGHT)}>
                       <span className="sr-only">{t('table.actionsColumn')}</span>
                     </th>
                   )
@@ -146,8 +158,12 @@ export function DataTable<T extends RowData>({ caption, columns, rows, total, ge
                     key={header.id}
                     scope="col"
                     aria-sort={col.sortable ? (active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined}
-                    style={{ width: col.width }}
-                    className={cn('sticky top-0 z-10 border-b border-gray-200 bg-gray-100 px-5 py-3 text-caption font-extrabold whitespace-nowrap text-gray-700', col.align === 'right' && 'text-right')}
+                    style={{ width: col.width, left: col.id === pinnedId ? pinLeft : undefined }}
+                    className={cn(
+                      'sticky top-0 z-10 border-b border-gray-200 bg-gray-100 px-5 py-3 text-caption font-extrabold whitespace-nowrap text-gray-700',
+                      col.align === 'right' && 'text-right',
+                      col.id === pinnedId && ['z-30', leftEdgeShadow],
+                    )}
                   >
                     {col.sortable ? (
                       <button
@@ -185,20 +201,28 @@ export function DataTable<T extends RowData>({ caption, columns, rows, total, ge
                 const picked = selection?.selected.has(row.id) ?? false
                 if (cell.column.id === SELECT)
                   return (
-                    <td key={cell.id} className={cn(stickyEdge, 'left-0 z-10 border-b border-gray-100 px-4 py-3', picked && '!bg-blue-50')}>
+                    <td key={cell.id} className={cn(stickyEdge, 'left-0 z-10 border-b border-gray-100 px-1 py-1.5', picked && '!bg-blue-50', !pinnedId && leftEdgeShadow)}>
                       <Checkbox aria-label={t('table.selectRow', { name: labelOf(row.original) })} checked={picked} onChange={() => selection?.toggle(row.id)} />
                     </td>
                   )
                 if (cell.column.id === ACTIONS)
                   return (
-                    <td key={cell.id} className={cn(stickyEdge, 'right-0 z-10 border-b border-gray-100 px-4 py-3', picked && '!bg-blue-50')}>
+                    <td key={cell.id} className={cn(stickyEdge, 'right-0 z-10 border-b border-gray-100 px-3 py-1.5', picked && '!bg-blue-50', scrolledRight && SHADOW_RIGHT)}>
                       <RowActions name={labelOf(row.original)}>{rowActions?.(row.original)}</RowActions>
                     </td>
                   )
                 const col = byId.get(cell.column.id)!
                 const content = flexRender(cell.column.columnDef.cell, cell.getContext())
                 return (
-                  <td key={cell.id} style={{ maxWidth: col.truncate ? col.width : undefined }} className={cn('border-b border-gray-100 px-5 py-3 align-middle', col.align === 'right' && 'text-right')}>
+                  <td
+                    key={cell.id}
+                    style={{ maxWidth: col.truncate ? col.width : undefined, left: col.id === pinnedId ? pinLeft : undefined }}
+                    className={cn(
+                      'border-b border-gray-100 px-5 py-1.5 align-middle',
+                      col.align === 'right' && 'text-right',
+                      col.id === pinnedId && [stickyEdge, 'z-10', picked ? '!bg-blue-50' : '', leftEdgeShadow],
+                    )}
+                  >
                     {col.truncate ? (
                       <span className="block truncate" title={col.titleText?.(row.original)}>
                         {content}
@@ -226,7 +250,9 @@ export function DataTable<T extends RowData>({ caption, columns, rows, total, ge
             {bulkActions}
           </BulkActionBar>
         ) : null}
-        <div className="min-h-0 flex-1 overflow-auto">{body}</div>
+        <div ref={attachScroll} onScroll={onScroll} className="min-h-0 flex-1 overflow-auto">
+          {body}
+        </div>
         {showFooter ? <Pagination page={page} pageSize={pageSize} total={total} onPage={url.setPage} onPageSize={url.setPageSize} /> : null}
       </div>
     </section>

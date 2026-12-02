@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -38,12 +38,15 @@ describe('DevTablePage', () => {
     await user.click(screen.getByRole('button', { name: 'Giả lập lỗi' }))
     expect(await screen.findByRole('table')).toBeInTheDocument()
   })
-  it('khoảng ngày sai → báo lỗi, không gọi server; Xóa bộ lọc thì gọi lại', async () => {
-    const { user } = setup('/dev/table?from=2026-11-10&to=2026-11-01')
-    expect(await screen.findByRole('alert')).toHaveTextContent(t('table.rangeError.order'))
-    expect(queryDemo).not.toHaveBeenCalled()
-    await user.click(screen.getAllByRole('button', { name: t('state.noResults.clear') })[0]!)
-    await waitFor(() => expect(queryDemo).toHaveBeenCalled())
+  it('khoảng ngày sai: báo lỗi, không gọi server thêm, giữ nguyên kết quả và không hiện "không có kết quả"', async () => {
+    setup('/dev/table?from=2026-11-01&to=2026-11-10')
+    await screen.findByRole('table')
+    const calls = vi.mocked(queryDemo).mock.calls.length
+    fireEvent.change(screen.getByLabelText(t('table.dateFrom')), { target: { value: '2026-11-20' } })
+    expect(screen.getByRole('alert')).toHaveTextContent(t('table.rangeError.order'))
+    expect(vi.mocked(queryDemo).mock.calls.length).toBe(calls)
+    expect(screen.getByRole('table')).toBeInTheDocument()
+    expect(screen.queryByText(t('state.noResults.title'))).not.toBeInTheDocument()
   })
   it('giả lập rỗng → trạng thái chưa có dữ liệu', async () => {
     const { user } = setup()

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -15,7 +15,10 @@ interface Row {
   name: string
 }
 const schema: TableUrlSchema = { selects: { status: ['a', 'b'] } }
-const columns: Column<Row>[] = [{ id: 'name', header: 'Tên', cell: (r) => r.name }]
+const columns: Column<Row>[] = [
+  { id: 'name', header: 'Tên', cell: (r) => r.name, pinned: 'left' },
+  { id: 'extra', header: 'Thêm', cell: () => 'x' },
+]
 const make = (ids: number[]): Row[] => ids.map((i) => ({ id: `r${i}`, name: `Tên ${i}` }))
 
 function Harness({ onOpen, onAction, onBulk }: { onOpen?: (r: Row) => void; onAction?: (r: Row) => void; onBulk?: () => void }) {
@@ -139,3 +142,42 @@ describe('DataTable: menu dòng', () => {
   })
 })
 
+describe('DataTable: cột cố định', () => {
+  const setScroll = (el: HTMLElement, v: { left: number; client: number; scroll: number }) => {
+    Object.defineProperty(el, 'scrollLeft', { configurable: true, value: v.left })
+    Object.defineProperty(el, 'clientWidth', { configurable: true, value: v.client })
+    Object.defineProperty(el, 'scrollWidth', { configurable: true, value: v.scroll })
+    act(() => void fireEvent.scroll(el))
+  }
+
+  it('cột nhận diện cố định bên trái ngay sau checkbox; vùng bấm checkbox và nút menu ≥ 40px', () => {
+    setup()
+    const cell = screen.getByText('Tên 1').closest('td')!
+    expect(cell.className).toContain('sticky')
+    expect(cell.style.left).toBe('3rem')
+    expect(rowBox(1).closest('label')).toHaveClass('size-10')
+    expect(screen.getByRole('button', { name: t('table.rowActions', { name: 'Tên 1' }) })).toHaveClass('size-10')
+    expect(cell.className).toContain('py-1.5')
+  })
+
+  it('bóng ở mép cột cố định chỉ hiện khi bảng đang cuộn ngang', () => {
+    setup()
+    const pinned = screen.getByText('Tên 1').closest('td')!
+    const actions = screen.getByRole('button', { name: t('table.rowActions', { name: 'Tên 1' }) }).closest('td')!
+    const box = screen.getByRole('table').parentElement!
+    // bảng vừa khung: không bóng
+    setScroll(box, { left: 0, client: 800, scroll: 800 })
+    expect(pinned.className).not.toContain('shadow-')
+    expect(actions.className).not.toContain('shadow-')
+    // còn nội dung bên phải: bóng ở cột thao tác, chưa có bóng ở cột ghim
+    setScroll(box, { left: 0, client: 500, scroll: 1000 })
+    expect(actions.className).toContain('shadow-[-4px')
+    expect(pinned.className).not.toContain('shadow-[4px')
+    // đã cuộn sang phải: bóng ở cột ghim
+    setScroll(box, { left: 120, client: 500, scroll: 1000 })
+    expect(pinned.className).toContain('shadow-[4px')
+    // cuộn tới cuối: hết bóng bên phải
+    setScroll(box, { left: 500, client: 500, scroll: 1000 })
+    expect(actions.className).not.toContain('shadow-')
+  })
+})
