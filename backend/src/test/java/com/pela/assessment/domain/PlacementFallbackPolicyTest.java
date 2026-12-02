@@ -1,5 +1,6 @@
 package com.pela.assessment.domain;
 
+import com.pela.shared.domain.assessment.AssessmentGrade;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.pela.assessment.domain.PlacementFallbackPolicy.Tier;

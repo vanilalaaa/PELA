@@ -3,7 +3,7 @@ package com.pela.assessment.adapter.out.persistence;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.pela.assessment.domain.AssessmentQuestion;
+import com.pela.shared.domain.assessment.AssessmentQuestion;
 import java.util.List;
 
 /** JSON của cột questions (jsonb) và answer_log. */

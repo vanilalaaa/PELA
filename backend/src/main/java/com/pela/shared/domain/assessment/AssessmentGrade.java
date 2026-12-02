@@ -1,4 +1,4 @@
-package com.pela.assessment.domain;
+package com.pela.shared.domain.assessment;
 
 import java.util.List;
 import java.util.Map;

@@ -1,5 +1,6 @@
 package com.pela.assessment.domain;
 
+import com.pela.shared.domain.assessment.AssessmentGrade;
 import com.pela.shared.domain.CefrLevel;
 import java.util.Comparator;
 import java.util.List;

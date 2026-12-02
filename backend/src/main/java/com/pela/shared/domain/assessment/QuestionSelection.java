@@ -1,4 +1,4 @@
-package com.pela.assessment.domain;
+package com.pela.shared.domain.assessment;
 
 import com.pela.shared.domain.generator.GeneratorConfig;
 import com.pela.shared.domain.generator.Mulberry32;

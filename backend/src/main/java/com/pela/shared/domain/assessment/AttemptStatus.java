@@ -1,4 +1,4 @@
-package com.pela.assessment.domain;
+package com.pela.shared.domain.assessment;
 
 /** Trạng thái lượt làm bài online (V13). */
 public enum AttemptStatus {

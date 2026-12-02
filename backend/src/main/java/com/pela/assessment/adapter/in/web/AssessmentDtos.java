@@ -1,6 +1,6 @@
 package com.pela.assessment.adapter.in.web;
 
-import com.pela.assessment.domain.AssessmentQuestion;
+import com.pela.shared.domain.assessment.AssessmentQuestion;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;

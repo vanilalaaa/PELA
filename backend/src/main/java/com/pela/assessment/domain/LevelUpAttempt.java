@@ -1,5 +1,7 @@
 package com.pela.assessment.domain;
 
+import com.pela.shared.domain.assessment.AssessmentQuestion;
+import com.pela.shared.domain.assessment.AttemptStatus;
 import com.pela.shared.domain.CefrLevel;
 import java.time.Instant;
 import java.util.List;

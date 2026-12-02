@@ -1,7 +1,7 @@
 package com.pela.assessment.adapter.out.persistence;
 
 import com.pela.assessment.application.port.out.PlacementAttemptPort;
-import com.pela.assessment.domain.AttemptStatus;
+import com.pela.shared.domain.assessment.AttemptStatus;
 import com.pela.assessment.domain.PlacementAttempt;
 import com.pela.shared.domain.CefrLevel;
 import java.sql.ResultSet;

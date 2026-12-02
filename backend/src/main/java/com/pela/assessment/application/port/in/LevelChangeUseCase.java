@@ -1,6 +1,6 @@
 package com.pela.assessment.application.port.in;
 
-import com.pela.assessment.domain.AssessmentQuestion;
+import com.pela.shared.domain.assessment.AssessmentQuestion;
 import com.pela.shared.domain.CefrLevel;
 import java.time.Instant;
 import java.util.List;

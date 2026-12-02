@@ -1,6 +1,6 @@
 package com.pela.assessment.application.port.out;
 
-import com.pela.assessment.domain.AttemptStatus;
+import com.pela.shared.domain.assessment.AttemptStatus;
 import com.pela.assessment.domain.PlacementAttempt;
 import com.pela.shared.domain.CefrLevel;
 import java.time.Instant;
