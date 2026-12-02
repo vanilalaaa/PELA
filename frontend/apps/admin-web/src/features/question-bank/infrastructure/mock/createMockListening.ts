@@ -10,6 +10,8 @@ import { createMockListeningServer, type MockServerOptions } from './mockListeni
 export interface MockListening {
   import: ListeningImportPort
   catalog: ListeningCatalogPort
+  /** Tạo job từ nội dung CSV, bỏ qua HTTP (test và dev). Trả jobId. */
+  createJob(csvText: string): string
   /** Đặt lại kho về dữ liệu mẫu (cho test và nút dev). */
   reset(): void
 }
@@ -52,6 +54,7 @@ export function createMockListening(options: MockServerOptions = {}): MockListen
   return {
     import: apiImport,
     catalog,
+    createJob: (text) => server.internals.createJob(text).jobId,
     reset: () => store.reset(),
   }
 }

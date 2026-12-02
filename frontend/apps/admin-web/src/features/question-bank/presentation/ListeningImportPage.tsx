@@ -2,7 +2,7 @@ import { ArrowLeft, CircleNotch } from '@phosphor-icons/react'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useSearchParams } from 'react-router'
+import { Link, Navigate, useSearchParams } from 'react-router'
 import { useUseCases } from '@/app/useCases'
 import { useDocumentTitle } from '@/core/hooks/useDocumentTitle'
 import { Badge } from '@/core/ui/badge'
@@ -155,7 +155,45 @@ function Body({
           </Button>
         </div>
       )
+    case 'saved':
+      return <SavedResult job={data} />
     default:
       return <PreviewEditor job={data} options={options} />
   }
+}
+
+/**
+ * Sau khi lưu: các bài cùng topic và level → danh sách lọc theo đó; khác nhau → danh sách không lọc. Khi danh sách chưa nối API
+ * (chế độ API) thì mở trang tóm tắt, không chuyển sang danh sách mock.
+ */
+function SavedResult({ job }: { job: ImportJob }) {
+  const { t } = useTranslation()
+  const { listening } = useUseCases()
+  const saved = job.clips.filter((c) => c.savedClipId)
+  if (listening.catalogConnected) {
+    const groups = new Set(saved.map((c) => `${c.draft.topic}|${c.draft.cefrLevel}`))
+    const first = saved[0]?.draft
+    const query = new URLSearchParams({ tab: 'listening' })
+    if (first && groups.size === 1) {
+      query.set('topic', first.topic)
+      query.set('cefrLevel', first.cefrLevel)
+    }
+    return <Navigate to={`/question-bank?${query.toString()}`} replace />
+  }
+  return (
+    <div className="flex flex-col gap-4 px-7 py-6">
+      <InlineAlert tone="info">{t('listening.save.devBanner')}</InlineAlert>
+      <h2 className="font-display text-heading font-bold text-gray-900">{t('listening.save.summaryTitle', { count: saved.length })}</h2>
+      <p className="text-gray-700">{t('listening.save.summaryBody')}</p>
+      <ul className="flex flex-col gap-2">
+        {saved.map((c) => (
+          <li key={c.savedClipId}>
+            <Link className="font-bold text-blue-700 hover:underline" to={`/question-bank/listening/${c.savedClipId}`}>
+              {c.draft.title}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
 }

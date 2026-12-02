@@ -47,7 +47,7 @@ describe('ListeningImportPage: tải tệp', () => {
     await user.upload(input(document.body), new File(['clip_code'], 'a.csv', { type: 'text/csv' }))
     await waitFor(() => expect(router.state.location.search).toBe(`?job=${JOB_ID}`))
     expect(uploadImport).toHaveBeenCalledTimes(1)
-    expect(await screen.findByText(`${t('listening.steps.preview')}: 2`)).toBeInTheDocument()
+    expect(await screen.findByText(t('listening.clip.heading', { n: 1, code: 'A1-01' }))).toBeInTheDocument()
   })
 
   it('server từ chối (422 FILE_TOO_LARGE, mất mạng) hiện đúng câu; có thể thử lại', async () => {
@@ -77,7 +77,7 @@ describe('ListeningImportPage: job nền', () => {
       setup({ getImport }, `/new?job=${JOB_ID}`)
       expect(await screen.findByText(t('listening.job.processing'))).toBeInTheDocument()
       await vi.advanceTimersByTimeAsync(2100)
-      expect(await screen.findByText(`${t('listening.steps.preview')}: 2`)).toBeInTheDocument()
+      expect(await screen.findByText(t('listening.clip.heading', { n: 1, code: 'A1-01' }))).toBeInTheDocument()
     } finally {
       vi.useRealTimers()
     }

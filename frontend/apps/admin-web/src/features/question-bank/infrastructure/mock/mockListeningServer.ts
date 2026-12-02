@@ -155,7 +155,11 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
     if (file.size === 0) return fail(422, 'FILE_EMPTY', 'FILE_EMPTY')
     if (file.size > adminData.limits.maxCsvBytes) return fail(422, 'FILE_TOO_LARGE', 'FILE_TOO_LARGE', { maxBytes: adminData.limits.maxCsvBytes, bytes: file.size })
 
-    const text = await file.text()
+    return reply(202, queuedBody(createJob(await file.text())))
+  }
+
+  /** Tạo job từ nội dung CSV (cả đường HTTP lẫn trợ giúp cho test). */
+  function createJob(text: string): StoredJob {
     const parsed = parseListeningCsv(text)
     d().seq += 1
     const fatal = parsed.issues.find((i) => i.code === 'WRONG_COLUMNS' || i.code === 'NO_CLIPS')
@@ -171,8 +175,10 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
     }
     d().jobs[job.jobId] = job
     store.save()
-    return reply(202, { ...jobDto(job), status: 'queued', clips: [], warnings: [] })
+    return job
   }
+
+  const queuedBody = (job: StoredJob) => ({ ...jobDto(job), status: 'queued', clips: [], warnings: [] })
 
   function editable(j: StoredJob | undefined): Response | null {
     if (!j) return notFound('IMPORT_JOB_NOT_FOUND')
@@ -445,7 +451,7 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
     fetch: fetchImpl,
     store,
     /** Cho catalog giả (danh sách giọng/giới hạn, dải job, đổi thứ tự): đọc/ghi trực tiếp kho. */
-    internals: { rules, jobDto, jobStatus, savedDto },
+    internals: { rules, jobDto, jobStatus, savedDto, createJob },
   }
 }
 

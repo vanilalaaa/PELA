@@ -5,15 +5,15 @@ export const jobClip = (code = 'A1-01', audio: AudioState = 'none'): JobClip => 
   draft: {
     clipCode: code,
     row: 2,
-    title: `Tiêu đề ${code}`,
+    title: `Title ${code}`,
     topic: 'Daily Life',
     cefrLevel: 'A1',
     voices: { A: 'Kore', B: 'Puck' },
     lines: [
-      { row: 2, speaker: 'A', en: 'Hello there.', vi: 'Xin chào.' },
-      { row: 3, speaker: 'B', en: 'Hi, how are you?', vi: 'Chào, bạn khỏe không?' },
+      { row: 2, speaker: 'A', en: 'Hello there.', vi: 'Xin chao.' },
+      { row: 3, speaker: 'B', en: 'Hi, how are you?', vi: 'Chao, ban khoe khong?' },
     ],
-    questions: [{ row: 4, type: 'choose_heard', text: 'How does B greet A?', options: ['Hi', 'Bye', 'No', 'Yes'], answer: 'A', explanation: 'B chào A.' }],
+    questions: [{ row: 4, type: 'choose_heard', text: 'How does B greet A?', options: ['Hi', 'Bye', 'No', 'Yes'], answer: 'A', explanation: 'B greets A.' }],
   },
   audio: {
     state: audio,
