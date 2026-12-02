@@ -9,6 +9,7 @@ import {
   type SessionTokens,
   type TokenStore,
 } from '@pela/api-contract'
+import { createBlockedMiddleware, type BlockedReason } from './blockedMiddleware'
 import { browserLocks, withRefreshLock, type Locks } from './refreshLock'
 import type { ServerClock } from './serverClock'
 
@@ -18,6 +19,8 @@ export interface AdminApiClientDeps {
   serverClock: ServerClock
   /** Phiên hết hạn hẳn (refresh bị từ chối): đưa app về trạng thái đăng xuất. */
   onSessionExpired: () => void
+  /** 403 giữa phiên: không còn là Admin đang hoạt động, hoặc tài khoản bị đình chỉ/chờ xóa. */
+  onBlocked: (reason: BlockedReason) => void
   /** Mặc định Web Locks của trình duyệt. */
   locks?: Locks | null
   fetchFn?: typeof fetch
@@ -47,8 +50,8 @@ export function createRefreshRequest(baseUrl: string, fetchFn: typeof fetch = (.
  * Client có kiểu cho /v1: gắn Bearer, làm mới phiên single-flight trong tab (api-contract) và có khóa Web Locks
  * giữa các tab (refreshLock). Đo lệch giờ server từ header Date.
  */
-export function createAdminApiClient({ baseUrl, tokenStore, serverClock, onSessionExpired, locks, fetchFn }: AdminApiClientDeps): PelaClient {
+export function createAdminApiClient({ baseUrl, tokenStore, serverClock, onSessionExpired, onBlocked, locks, fetchFn }: AdminApiClientDeps): PelaClient {
   const requestRefresh = withRefreshLock(createRefreshRequest(baseUrl, fetchFn), tokenStore, locks === undefined ? browserLocks() : locks)
   const coordinator = createRefreshCoordinator({ tokenStore, requestRefresh, onSessionExpired })
-  return createPelaClient(baseUrl, [serverClock.middleware, createAuthMiddleware({ tokenStore, coordinator, fetchFn })], { fetch: fetchFn })
+  return createPelaClient(baseUrl, [serverClock.middleware, createAuthMiddleware({ tokenStore, coordinator, fetchFn }), createBlockedMiddleware(onBlocked)], { fetch: fetchFn })
 }

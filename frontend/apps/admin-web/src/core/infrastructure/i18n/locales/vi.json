@@ -131,5 +131,8 @@
       "unknown": "Không thể đăng nhập. Vui lòng thử lại."
     },
     "sessionExpired": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+  },
+  "session": {
+    "checking": "Đang kiểm tra phiên đăng nhập…"
   }
 }

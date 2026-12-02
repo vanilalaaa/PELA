@@ -48,8 +48,13 @@ export async function bootstrap(): Promise<UseCases> {
       baseUrl: env.apiBaseUrl!,
       tokenStore,
       serverClock,
-      // Đợt này chỉ đưa về trạng thái đăng xuất; thông báo hết hạn và chuyển trang do session bridge xử lý.
-      onSessionExpired: () => useSession.getState().signOut(),
+      // Chỉ cập nhật trạng thái; chuyển trang do RoleGuard, xóa cache do SessionBridge.
+      onSessionExpired: () => useSession.getState().signOut('expired'),
+      onBlocked: (reason) => {
+        void tokenStore.clear()
+        if (reason === 'notAdmin') useSession.getState().forbid()
+        else useSession.getState().signOut('inactive')
+      },
     })
     repo = createApiAuthRepository(apiClient)
   }

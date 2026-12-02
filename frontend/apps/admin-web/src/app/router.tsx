@@ -16,6 +16,7 @@ import { QuestionBankItemPage } from '@/features/question-bank/presentation/Ques
 import { ReportsPage } from '@/features/reports/presentation/ReportsPage'
 import { ActivityLogPage } from '@/features/activity-log/presentation/ActivityLogPage'
 import { AdminLayout } from './layout/AdminLayout'
+import { GuestGuard, RoleGuard } from './session/guards'
 import type { RouteHandle } from './layout/routeHandle'
 import { ForbiddenPage } from './pages/ForbiddenPage'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -25,7 +26,7 @@ const h = (handle: RouteHandle): RouteHandle => handle
 
 /**
  * Bảng route (docs/ui/admin-flow-review.md, mục Route đề xuất). Mọi trang trong AdminLayout; /login đứng ngoài.
- * RoleGuard (chặn người chưa đăng nhập hoặc không phải Admin, UC-15 E2) để đợt 2: bọc nhóm route của AdminLayout.
+ * RoleGuard (chưa đăng nhập → /login?redirect=…, không phải Admin → /403) bọc nhóm route của AdminLayout.
  */
 /**
  * /dev chỉ đăng ký khi chạy dev; `import.meta.env.DEV` là hằng số lúc build nên bản build thật loại bỏ cả
@@ -42,30 +43,36 @@ const devRoutes: RouteObject[] = import.meta.env.DEV
   : []
 
 export const appRoutes: RouteObject[] = [
-  { path: '/login', element: <LoginPage />, errorElement: <RouteErrorPage /> },
+  // Đã đăng nhập mà mở /login thì chuyển về đích (GuestGuard).
+  { element: <GuestGuard />, errorElement: <RouteErrorPage />, children: [{ path: '/login', element: <LoginPage /> }] },
   // 403 đứng ngoài layout như /login: chỉ dành cho tài khoản không phải Admin (UC-15 E2), không có Sidebar.
   { path: '/403', element: <ForbiddenPage />, errorElement: <RouteErrorPage /> },
   {
-    element: <AdminLayout />,
+    element: <RoleGuard />,
     errorElement: <RouteErrorPage />,
     children: [
-      { index: true, element: <DashboardPage />, handle: h({ titleKey: 'pages.dashboard', nav: 'home' }) },
-      { path: 'ratings', element: <RatingsPage />, handle: h({ titleKey: 'pages.ratings', nav: 'home', child: true }) },
-      { path: 'learners', element: <LearnersPage />, handle: h({ titleKey: 'pages.learners', nav: 'learners' }) },
-      { path: 'learners/:userId', element: <LearnerDetailPage />, handle: h({ titleKey: 'pages.learnerDetail', nav: 'learners', child: true }) },
-      { path: 'admins', element: <AdminsPage />, handle: h({ titleKey: 'pages.admins', nav: 'admins' }) },
-      { path: 'profile', element: <ProfilePage />, handle: h({ titleKey: 'pages.profile' }) },
-      { path: 'roadmap', element: <RoadmapPage />, handle: h({ titleKey: 'pages.roadmap', nav: 'roadmap' }) },
-      { path: 'roadmap/import', element: <RoadmapImportPage />, handle: h({ titleKey: 'pages.roadmapImport', nav: 'roadmap', child: true }) },
-      { path: 'roadmap/topics/:topicId', element: <TopicDetailPage />, handle: h({ titleKey: 'pages.topicDetail', nav: 'roadmap', child: true }) },
-      { path: 'roadmap/survey-mapping', element: <SurveyMappingPage />, handle: h({ titleKey: 'pages.surveyMapping', nav: 'roadmap', child: true }) },
-      { path: 'question-bank', element: <QuestionBankPage />, handle: h({ titleKey: 'pages.questionBank', nav: 'questionBank' }) },
-      { path: 'question-bank/new/:kind', element: <QuestionBankNewPage />, handle: h({ titleKey: 'pages.questionBankNew', nav: 'questionBank', child: true }) },
-      { path: 'question-bank/:kind/:itemId', element: <QuestionBankItemPage />, handle: h({ titleKey: 'pages.questionBankItem', nav: 'questionBank', child: true }) },
-      { path: 'reports', element: <ReportsPage />, handle: h({ titleKey: 'pages.reports', nav: 'reports' }) },
-      { path: 'activity-log', element: <ActivityLogPage />, handle: h({ titleKey: 'pages.activityLog', nav: 'activityLog' }) },
-      ...devRoutes,
-      { path: '*', element: <NotFoundPage />, handle: h({ titleKey: 'pages.notFound' }) },
+      {
+        element: <AdminLayout />,
+        children: [
+          { index: true, element: <DashboardPage />, handle: h({ titleKey: 'pages.dashboard', nav: 'home' }) },
+          { path: 'ratings', element: <RatingsPage />, handle: h({ titleKey: 'pages.ratings', nav: 'home', child: true }) },
+          { path: 'learners', element: <LearnersPage />, handle: h({ titleKey: 'pages.learners', nav: 'learners' }) },
+          { path: 'learners/:userId', element: <LearnerDetailPage />, handle: h({ titleKey: 'pages.learnerDetail', nav: 'learners', child: true }) },
+          { path: 'admins', element: <AdminsPage />, handle: h({ titleKey: 'pages.admins', nav: 'admins' }) },
+          { path: 'profile', element: <ProfilePage />, handle: h({ titleKey: 'pages.profile' }) },
+          { path: 'roadmap', element: <RoadmapPage />, handle: h({ titleKey: 'pages.roadmap', nav: 'roadmap' }) },
+          { path: 'roadmap/import', element: <RoadmapImportPage />, handle: h({ titleKey: 'pages.roadmapImport', nav: 'roadmap', child: true }) },
+          { path: 'roadmap/topics/:topicId', element: <TopicDetailPage />, handle: h({ titleKey: 'pages.topicDetail', nav: 'roadmap', child: true }) },
+          { path: 'roadmap/survey-mapping', element: <SurveyMappingPage />, handle: h({ titleKey: 'pages.surveyMapping', nav: 'roadmap', child: true }) },
+          { path: 'question-bank', element: <QuestionBankPage />, handle: h({ titleKey: 'pages.questionBank', nav: 'questionBank' }) },
+          { path: 'question-bank/new/:kind', element: <QuestionBankNewPage />, handle: h({ titleKey: 'pages.questionBankNew', nav: 'questionBank', child: true }) },
+          { path: 'question-bank/:kind/:itemId', element: <QuestionBankItemPage />, handle: h({ titleKey: 'pages.questionBankItem', nav: 'questionBank', child: true }) },
+          { path: 'reports', element: <ReportsPage />, handle: h({ titleKey: 'pages.reports', nav: 'reports' }) },
+          { path: 'activity-log', element: <ActivityLogPage />, handle: h({ titleKey: 'pages.activityLog', nav: 'activityLog' }) },
+          ...devRoutes,
+          { path: '*', element: <NotFoundPage />, handle: h({ titleKey: 'pages.notFound' }) },
+        ],
+      },
     ],
   },
 ]
