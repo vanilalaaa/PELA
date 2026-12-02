@@ -1,6 +1,7 @@
 import { Plus } from '@phosphor-icons/react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import adminAuth from '@pela/fixtures/mock/admin-auth.json'
 import { i18n } from '@/core/infrastructure/i18n'
 import devVi from '@/core/infrastructure/i18n/locales/dev.vi.json'
 import { Button } from '@/core/ui/button'
@@ -79,6 +80,29 @@ export default function DevComponentsPage() {
           <Button variant="soft" onClick={() => notify.success(t('dev.toastSuccessText'))}>{t('dev.toastSuccess')}</Button>
           <Button variant="soft" onClick={() => notify.error(t('dev.toastErrorText'))}>{t('dev.toastError')}</Button>
         </div>
+      ))}
+      {section(t('dev.mockAccounts'), (
+        <>
+          <p className="text-gray-500">{t('dev.mockAccountsIntro', { password: adminAuth.password })}</p>
+          <table className="w-full border-collapse text-left">
+            <thead>
+              <tr className="border-b border-gray-200 text-caption text-gray-500">
+                <th className="py-2 pr-4">{t('dev.mockColEmail')}</th>
+                <th className="py-2 pr-4">{t('dev.mockColPassword')}</th>
+                <th className="py-2">{t('dev.mockColResult')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(adminAuth.accounts).map(([mail, account]) => (
+                <tr key={mail} className="border-b border-gray-100">
+                  <td className="py-2 pr-4 font-bold">{mail}</td>
+                  <td className="py-2 pr-4">{account.case === 'wrongPassword' ? t('dev.mockWrongPassword') : adminAuth.password}</td>
+                  <td className="py-2">{t(`dev.mockCase.${account.case}`, { minutes: adminAuth.lockMinutes })}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
       ))}
       <ConfirmDialog open={dialog === 'normal'} onOpenChange={close} title={t('dev.confirmTitle')} description={t('dev.confirmBody')} confirmLabel={t('common.confirm')} onConfirm={() => setDialog(null)} />
       <ConfirmDialog open={dialog === 'destructive'} onOpenChange={close} title={t('dev.destructiveTitle')} description={t('dev.destructiveBody')} confirmLabel={t('dev.buttonDestructive')} destructive onConfirm={() => setDialog(null)} />

@@ -34,6 +34,23 @@
     "emptyVariantAction": "Chưa có dữ liệu (có hành động)",
     "emptyVariantNoResults": "Không có kết quả",
     "addItem": "Thêm mới",
-    "clearedFilters": "Đã xóa bộ lọc."
+    "clearedFilters": "Đã xóa bộ lọc.",
+    "mockAccounts": "Tài khoản mẫu (đăng nhập)",
+    "mockAccountsIntro": "Chỉ dùng khi chạy dữ liệu mẫu. Mật khẩu chung: {{password}}. Đăng xuất rồi nhập email để thử từng trường hợp.",
+    "mockColEmail": "Email",
+    "mockColPassword": "Mật khẩu",
+    "mockColResult": "Kết quả mong đợi",
+    "mockWrongPassword": "Sai mật khẩu (dùng mật khẩu khác bất kỳ)",
+    "mockCase": {
+      "ok": "Đăng nhập thành công, vào Trang chủ",
+      "wrongPassword": "Báo sai email hoặc mật khẩu: nhập mật khẩu khác mật khẩu chung",
+      "learner": "Tài khoản người học: chuyển sang trang 403",
+      "locked": "Tạm khóa đăng nhập, đếm lùi {{minutes}} phút",
+      "inactive": "Báo tài khoản không hoạt động",
+      "offline": "Báo không kết nối được máy chủ",
+      "server": "Báo máy chủ gặp sự cố",
+      "rateLimited": "Báo quá nhiều yêu cầu",
+      "expired": "Đăng nhập được, sau đó phiên hết hạn và quay về trang đăng nhập"
+    }
   }
 }
