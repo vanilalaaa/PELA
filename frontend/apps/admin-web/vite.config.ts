@@ -16,5 +16,8 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
     css: false,
+    // Test luồng (jsdom, bảng 50 dòng) tốn CPU: chạy mọi worker cùng lúc với các package khác làm chúng chậm quá 5 giây khi máy tải cao.
+    // Giới hạn worker để mỗi test có đủ CPU; không tăng timeout để che.
+    maxWorkers: 4,
   },
 })
