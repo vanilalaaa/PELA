@@ -80,11 +80,11 @@ export function LoginPage() {
 
   return (
     <div className="flex min-h-screen bg-white">
-      <aside className="hidden w-160 shrink-0 flex-col justify-center gap-6 bg-blue-50 px-16 lg:flex">
-        <span className="w-fit rounded-full bg-blue-100 px-3 py-1 text-caption font-extrabold tracking-wide text-blue-700">{t('login.chip')}</span>
-        <p className="font-display text-title font-extrabold text-blue-700">{t('login.brand')}</p>
-        <h2 className="font-display text-display font-extrabold text-gray-900">{t('login.headline')}</h2>
-        <p className="text-gray-600">{t('login.tagline')}</p>
+      <aside className="relative hidden w-160 shrink-0 flex-col items-center justify-center gap-4 bg-blue-50 px-16 text-center lg:flex">
+        <span className="absolute top-8 left-8 rounded-full bg-blue-500 px-4 py-1.5 text-caption font-extrabold tracking-wide text-white">{t('login.chip')}</span>
+        <p className="font-display text-[4rem] leading-none font-extrabold tracking-wide text-blue-700">{t('login.brand')}</p>
+        <h2 className="mt-6 max-w-sm font-display text-title font-bold text-gray-900">{t('login.headline')}</h2>
+        <p className="max-w-xs text-gray-600">{t('login.tagline')}</p>
       </aside>
       <main className="flex flex-1 items-center justify-center px-6 py-10">
         <form noValidate onSubmit={onSubmit} className="flex w-full max-w-105 flex-col gap-5">
