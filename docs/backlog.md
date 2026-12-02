@@ -7,13 +7,14 @@ Việc đã biết phải làm nhưng chưa tới lượt. Khi bắt đầu mộ
 - **P13 lô G — Topic phải có ≥ 20 từ mới được publish (BR-20):** Final Test rút ngẫu nhiên 20 câu từ từ vựng của
   Topic (`final_test.question_count`); publish Topic ít hơn thì không sinh đủ đề. Kiểm tra ở use case publish lộ
   trình, trả 422. `topic_final_test_pool` không dùng ở R1.0.
-- **Làm tiếp bài thi dở (BR-19, BR-20, AS-12):** V13 đã thêm `status`, `questions`, `deadline_at`, `submitted_at`
-  cho `final_test_attempt`, `placement_test_attempt`, `level_up_attempt`. Use case start phải: tính lượt ngay khi
-  start; nếu còn bài `in_progress` chưa quá `deadline_at` thì trả lại đúng bài đó (cùng `questions`, kèm đáp án đã lưu
-  trong `answer_log` với `context_id = attempt_id`) thay vì tạo mới — cần sửa OpenAPI (endpoint hoặc trường trả về bài
-  đang làm). Quá hạn: `expired`, chấm phần đã trả lời, câu trống tính sai; Placement vẫn xếp cấp theo bảng tỉ lệ BR-19.
-  Placement/Final Test không có giờ làm bài: `deadline_at = attempted_at + assessment.abandon_timeout_minutes` chỉ để
-  đóng bài bỏ dở, không hiển thị. Level-Up dùng `level_up.duration_minutes`, có hiển thị.
+- **Làm tiếp bài thi dở - còn Final Test (BR-20):** Placement và Level-Up đã làm (lô B): start trả lại lượt
+  `in_progress` còn hạn (`resumed = true`), quá hạn thì đóng `expired` và chấm. Final Test làm theo cùng khuôn ở lô C.
+  Chưa có endpoint lưu đáp án giữa chừng, nên làm tiếp chỉ trả lại bộ câu, không trả đáp án đã chọn; nếu cần thì thêm
+  `PUT .../{attemptId}/answers` ghi vào `answer_log` (`context_id = attempt_id`).
+- **Placement: xếp cấp khi trượt cũng đánh dấu các cấp thấp hơn là completed** (`LevelProgressUseCase.placeAt`). SRS chỉ
+  nói rõ cho trường hợp đạt (BR-19); chốt lại nếu muốn trượt thì chỉ mở cấp được xếp.
+- **Luật ánh xạ khảo sát mặc định (V16) theo trình độ tự đánh giá:** chưa có trang Admin sửa `survey_level_rule`
+  (Admin.Roadmap.SurveyMapping); hiện chỉ sửa bằng SQL.
 - **Chấm lại từ đáp án thô (BR-23):** bản ghi `answer_log` mới phải có `question_type`, `question_payload`,
   `user_answer`; `is_correct` do server tính từ `user_answer` + vocabulary / `questions` của attempt, kiểm tra vocab
   thuộc Lesson/Topic và phương án đúng có trong các phương án đã phát.
