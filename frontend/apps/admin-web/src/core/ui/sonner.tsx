@@ -1,18 +1,21 @@
+import type { CSSProperties } from 'react'
 import { Toaster as Sonner, type ToasterProps } from 'sonner'
 
-/** Vùng hiện Toast (Figma Toast: nền mint cho thành công, coral cho lỗi). Đặt một lần ở Providers. */
+/** Biến màu của sonner trỏ vào token (Figma Toast: nền mint cho thành công, coral cho lỗi). */
+const tokens = {
+  '--normal-bg': 'var(--color-white)',
+  '--normal-text': 'var(--color-gray-900)',
+  '--normal-border': 'var(--color-gray-200)',
+  '--success-bg': 'var(--color-success-bg)',
+  '--success-text': 'var(--color-success-fg)',
+  '--success-border': 'var(--color-success-fg)',
+  '--error-bg': 'var(--color-coral-100)',
+  '--error-text': 'var(--color-coral-700)',
+  '--error-border': 'var(--color-coral-500)',
+  '--border-radius': 'var(--radius-lg)',
+} as CSSProperties
+
+/** Vùng hiện Toast. Đặt một lần ở Providers. */
 export function Toaster(props: ToasterProps) {
-  return (
-    <Sonner
-      position="top-center"
-      toastOptions={{
-        classNames: {
-          toast: 'rounded-lg border border-gray-200 bg-white font-bold text-gray-900 shadow-lg',
-          success: 'border-success-fg bg-success-bg text-success-fg',
-          error: 'border-coral-500 bg-coral-100 text-coral-700',
-        },
-      }}
-      {...props}
-    />
-  )
+  return <Sonner position="top-center" richColors style={tokens} toastOptions={{ classNames: { toast: 'font-bold shadow-lg' } }} {...props} />
 }
