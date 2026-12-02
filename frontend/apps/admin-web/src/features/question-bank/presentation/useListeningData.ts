@@ -21,7 +21,7 @@ export function useListeningOptions(): ListeningOptions {
   return query.data ?? DEFAULT_OPTIONS
 }
 
-/** Job nhập: tự poll 2 giây khi còn chạy (đang xếp hàng, đang xử lý hoặc có bài đang tạo audio); dừng khi xong. */
+/** Job nhập: tự poll 2 giây khi còn chạy (đang xếp hàng hoặc đang xử lý; tạo audio là request đồng bộ nên không tính, API-39); dừng khi xong. */
 export function useImportJob(jobId: string | null) {
   const { listening } = useUseCases()
   return useQuery({

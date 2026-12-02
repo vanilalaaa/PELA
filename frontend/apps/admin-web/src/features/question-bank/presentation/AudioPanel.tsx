@@ -74,6 +74,7 @@ export function AudioPanel({
           }}
         />
       ) : null}
+      {state === 'ready' && !audio.audioUrl && !generating ? <p className="text-caption font-bold text-gray-500">{t('listening.audio.noPreview')}</p> : null}
       {blockedReason ? <p className="text-caption font-bold text-gray-500">{blockedReason}</p> : null}
       {errorText ? (
         <p role="alert" className="text-caption font-bold text-coral-700">

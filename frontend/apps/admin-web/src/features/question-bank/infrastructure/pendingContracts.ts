@@ -9,11 +9,16 @@ import type { Client, PelaClient, Schemas } from '@pela/api-contract'
 
 type ImportJobDto = Schemas['ImportJob']
 
-/** B.8 `audio_status`, mở rộng `ImportJob.clips[].audio` của openapi (giữ nguyên `current`). */
+/**
+ * B.8 `audio_status`, mở rộng `ImportJob.clips[].audio` của openapi (giữ nguyên `current`). API-39 (docs/api-requests.md).
+ */
 export interface PendingAudioFields {
-  /** none | generating | ready | failed (B.8). */
-  status?: 'none' | 'generating' | 'ready' | 'failed'
-  /** URL ký hạn để nghe lại khi mở lại bản xem trước. */
+  /**
+   * none | ready | failed. KHÔNG có `generating`: backend sinh audio đồng bộ trong `POST …/clips/{clipIndex}/tts` và không bao giờ
+   * trả trạng thái đang tạo, nên "Đang tạo" là trạng thái của client trong lúc request chạy, không đọc từ server (API-39).
+   */
+  status?: 'none' | 'ready' | 'failed'
+  /** URL ký hạn để nghe lại khi mở lại bản xem trước (API-39). Có thể thiếu dù audio khớp: vẫn là "Đã có audio". */
   audioUrl?: string | null
   error?: string | null
 }

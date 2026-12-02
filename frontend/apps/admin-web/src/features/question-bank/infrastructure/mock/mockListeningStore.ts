@@ -11,8 +11,8 @@ export interface StoredAudio {
   durationSec: number
   audioUrl: string
   ttsModel: string
-  /** `ready` đã có audio; `generating` đang tạo; `failed` lần tạo gần nhất lỗi (audio cũ, nếu có, vẫn giữ). */
-  state: 'ready' | 'generating' | 'failed'
+  /** `ready` đã có audio; `failed` lần tạo gần nhất lỗi (audio cũ, nếu có, vẫn giữ). Không có `generating`: backend tạo đồng bộ (API-39). */
+  state: 'ready' | 'failed'
   error: string | null
 }
 

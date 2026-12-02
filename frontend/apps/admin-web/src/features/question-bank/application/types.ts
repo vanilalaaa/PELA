@@ -7,6 +7,7 @@ export type ImportJobStatus = 'queued' | 'processing' | 'preview_ready' | 'saved
 /**
  * Trạng thái audio của một bài nghe trong job. Suy từ `audio.status` (Phụ lục B.8) và `audio.current` của openapi:
  * `stale` = có audio nhưng không còn khớp lời thoại + giọng + cấp hiện tại (server quyết, client không tự so).
+ * `generating` chỉ do client đặt trong lúc request tạo audio chạy; server không bao giờ trả giá trị này (API-39).
  */
 export type AudioState = 'none' | 'generating' | 'ready' | 'stale' | 'failed'
 
@@ -35,9 +36,8 @@ export interface ImportJob {
   issues: ImportIssue[]
 }
 
-/** Giá trị đang tải/đã xong của job: còn chạy thì cần poll. */
-export const isJobActive = (job: ImportJob) =>
-  job.status === 'queued' || job.status === 'processing' || job.clips.some((c) => c.audio.state === 'generating')
+/** Job còn chạy nền thì cần poll. Tạo audio là request đồng bộ nên không làm job "đang chạy" (API-39). */
+export const isJobActive = (job: ImportJob) => job.status === 'queued' || job.status === 'processing'
 
 export const isJobEditable = (job: ImportJob) => job.status === 'preview_ready'
 

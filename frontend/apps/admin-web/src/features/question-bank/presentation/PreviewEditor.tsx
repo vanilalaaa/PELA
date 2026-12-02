@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { mergeIssues, validateListeningClip, type ImportIssue } from '@pela/domain'
 import { useUseCases } from '@/app/useCases'
@@ -21,7 +21,7 @@ import { listeningKeys, useInvalidateListening } from './useListeningData'
 
 /**
  * Bản xem trước theo bài nghe (UC-19 bước 2–4, BR-37): sửa tại chỗ (tự lưu), lỗi theo dòng CSV, giọng từng người nói, tạo audio
- * từng bài (chạy nền ở server, thẻ khác vẫn sửa được) và "Lưu vào kho" (một giao dịch).
+ * từng bài (request đồng bộ, thẻ khác vẫn sửa được; "Đang tạo" do client giữ, API-39) và "Lưu vào kho" (một giao dịch).
  */
 export function PreviewEditor({ job, options }: { job: ImportJob; options: ListeningOptions }) {
   const { t } = useTranslation()
@@ -37,6 +37,11 @@ export function PreviewEditor({ job, options }: { job: ImportJob; options: Liste
   const [banner, setBanner] = useState<ImportFailure | null>(null)
   const [deleteIndex, setDeleteIndex] = useState<number | null>(null)
 
+  // Phản hồi của PATCH …/preview mang trạng thái audio từng bài của server: bỏ các đánh dấu "cần tạo lại" cũ do client giữ (API-39).
+  useEffect(() => {
+    if (status === 'saved') setStaleMarks((marks) => (marks.size === 0 ? marks : new Set()))
+  }, [status])
+
   const rules = useMemo(() => ({ maxTranscriptChars: options.limits.maxTranscriptChars, maxSpeakers: options.limits.maxSpeakers, voices: options.voices }), [options])
   const clientIssues = useMemo(() => drafts.flatMap((d, i) => validateListeningClip(d, rules, i)), [drafts, rules])
   const inSync = status === 'idle' || status === 'saved'
@@ -47,6 +52,7 @@ export function PreviewEditor({ job, options }: { job: ImportJob; options: Liste
     const server = jobClipFor(draft.clipCode)
     const audio = server?.audio ?? { state: 'none' as AudioState, durationSec: null, audioUrl: null, fingerprint: null, error: null }
     let state: AudioState = audio.state
+    // "Đang tạo" là trạng thái cục bộ trong lúc request chạy; tải lại trang thì lấy trạng thái thật từ GET job và không tự gọi lại.
     if (generating.has(draft.clipCode)) state = 'generating'
     else if (state === 'ready' && staleMarks.has(draft.clipCode)) state = 'stale'
     return { draft, audio, state }
@@ -174,8 +180,8 @@ export function PreviewEditor({ job, options }: { job: ImportJob; options: Liste
             draft={draft}
             audio={audio}
             audioState={state}
-            generating={generating.has(code) || audio.state === 'generating'}
-            locked={generating.has(code) || audio.state === 'generating'}
+            generating={generating.has(code)}
+            locked={generating.has(code)}
             issues={mine}
             voices={options.voices}
             topics={options.topics}

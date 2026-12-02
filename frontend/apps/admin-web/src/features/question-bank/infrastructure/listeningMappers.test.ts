@@ -3,10 +3,16 @@ import { isPlayableAudioUrl, toAudio, toImportJob, toListItem, toSavedClip, type
 
 describe('toAudio: ánh xạ audio.status (B.8) và audio.current (openapi)', () => {
   it('không có audio → none', () => expect(toAudio(undefined).state).toBe('none'))
-  it('status generating/failed/none giữ nguyên', () => {
-    expect(toAudio({ status: 'generating' }).state).toBe('generating')
+  it('status failed/none giữ nguyên', () => {
     expect(toAudio({ status: 'failed', error: 'TTS_FAILED' })).toMatchObject({ state: 'failed', error: 'TTS_FAILED' })
     expect(toAudio({ status: 'none' }).state).toBe('none')
+  })
+  it('không đọc "generating" từ server (backend tạo audio đồng bộ, API-39): giá trị lạ rơi về ready/stale theo current', () => {
+    expect(toAudio({ status: 'generating', current: true } as never).state).toBe('ready')
+    expect(toAudio({ status: 'generating', current: false } as never).state).toBe('stale')
+  })
+  it('audio khớp nhưng thiếu audioUrl vẫn là ready (URL null)', () => {
+    expect(toAudio({ status: 'ready', current: true, fingerprint: 'f', durationSec: 5 })).toMatchObject({ state: 'ready', audioUrl: null, durationSec: 5 })
   })
   it('ready + current=false → stale (cần tạo lại); ready + current=true → ready', () => {
     expect(toAudio({ status: 'ready', current: false, fingerprint: 'f' }).state).toBe('stale')

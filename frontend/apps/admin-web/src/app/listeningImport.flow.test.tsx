@@ -1,7 +1,9 @@
 /** Luồng nhập Listening đầu-cuối (trang + hook + mock server giả). Đặt ở app/ vì nối hạ tầng mock vào giao diện. */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { ApiRequestError } from '@pela/api-contract'
 import userEvent from '@testing-library/user-event'
 import errorsCsv from '@pela/fixtures/mock/listening-import-errors.csv?raw'
+import noUrlCsv from '@pela/fixtures/mock/listening-import-nourl.csv?raw'
 import sampleCsv from '@pela/fixtures/mock/listening-import.csv?raw'
 import ttsFailCsv from '@pela/fixtures/mock/listening-import-ttsfail.csv?raw'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -26,9 +28,9 @@ function firstClips(n: number): string {
   return out.join('\r\n')
 }
 
-function setup(csv: string, opts: { ttsMs?: number; catalogConnected?: boolean } = {}) {
-  const mock = createMockListening({ ttsMs: opts.ttsMs ?? 0 })
-  const jobId = mock.createJob(csv)
+function setup(csv: string, opts: { ttsMs?: number; catalogConnected?: boolean; reuse?: { mock: ReturnType<typeof createMockListening>; jobId: string } } = {}) {
+  const mock = opts.reuse?.mock ?? createMockListening({ ttsMs: opts.ttsMs ?? 0 })
+  const jobId = opts.reuse?.jobId ?? mock.createJob(csv)
   const patch = vi.spyOn(mock.import, 'patchPreview')
   const router = createMemoryRouter(
     [
@@ -38,12 +40,12 @@ function setup(csv: string, opts: { ttsMs?: number; catalogConnected?: boolean }
     ],
     { initialEntries: [`/new?job=${jobId}`] },
   )
-  render(
+  const { unmount } = render(
     <TestProviders listening={{ import: mock.import, catalog: mock.catalog, catalogConnected: opts.catalogConnected ?? true }}>
       <RouterProvider router={router} />
     </TestProviders>,
   )
-  return { mock, jobId, router, patch, user: userEvent.setup({ pointerEventsCheck: 0 }) }
+  return { mock, jobId, router, patch, unmount, user: userEvent.setup({ pointerEventsCheck: 0 }) }
 }
 
 const card = (n: number) => document.getElementById(`clip-card-${n}`)!
@@ -199,6 +201,37 @@ describe('PreviewEditor: audio từng bài', () => {
     expect(within(card(0)).getByDisplayValue('Ordering a Meal')).toBeEnabled()
   })
 
+  it('tải lại trang giữa lúc đang tạo: lấy trạng thái thật từ GET job (chưa có audio), không tự gọi tạo lại', async () => {
+    const first = setup(firstClips(1), { ttsMs: 200 })
+    await screen.findByText(t('listening.clip.heading', { n: 1, code: 'A1-DLF-01' }))
+    const generate = vi.spyOn(first.mock.import, 'generateAudio')
+    await first.user.click(generateButton(0))
+    await waitFor(() => expect(screen.getByTestId('audio-state-0')).toHaveTextContent(t('listening.audio.state.generating')))
+    first.unmount()
+    setup(firstClips(1), { reuse: { mock: first.mock, jobId: first.jobId } })
+    await screen.findByText(t('listening.clip.heading', { n: 1, code: 'A1-DLF-01' }))
+    expect(screen.getByTestId('audio-state-0')).not.toHaveTextContent(t('listening.audio.state.generating'))
+    expect(within(card(0)).getByDisplayValue('Ordering a Meal')).toBeEnabled()
+    expect(generate).toHaveBeenCalledTimes(1)
+  })
+
+  it('audio khớp nhưng không có audioUrl: vẫn "Đã có audio", trình phát tắt kèm ghi chú, không báo lỗi, lưu được', async () => {
+    const { user, mock, jobId } = setup(noUrlCsv)
+    await screen.findByText(t('listening.clip.heading', { n: 1, code: 'A1-NOURL-01' }))
+    await user.click(generateButton(0))
+    await waitFor(() => expect(screen.getByTestId('audio-state-0')).toHaveTextContent(/Đã có audio/))
+    await user.click(generateButton(1))
+    await waitFor(() => expect(screen.getByTestId('audio-state-1')).toHaveTextContent(/Đã có audio/))
+    await waitFor(() => expect(within(card(0)).getByText(t('listening.audio.noPreview'))).toBeInTheDocument())
+    expect(within(card(0)).queryByLabelText(t('listening.audio.listen', { n: 1 }))).not.toBeInTheDocument()
+    expect(within(card(1)).getByLabelText(t('listening.audio.listen', { n: 2 }))).toBeInTheDocument()
+    expect(within(card(1)).queryByText(t('listening.audio.noPreview'))).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await waitFor(() => expect(saveButton()).toBeEnabled())
+    await user.click(saveButton())
+    await waitFor(async () => expect((await mock.import.getImport(jobId)).status).toBe('saved'))
+  })
+
   it('đổi lời thoại → Cần tạo lại audio; đổi tiêu đề thì giữ Đã có audio', async () => {
     const { user } = setup(firstClips(1))
     await screen.findByText(t('listening.clip.heading', { n: 1, code: 'A1-DLF-01' }))
@@ -223,7 +256,7 @@ describe('PreviewEditor: audio từng bài', () => {
 })
 
 describe('PreviewEditor: thẻ bài, xóa, xử lý lại và lưu', () => {
-  it('Xóa bài: hỏi xác nhận; xóa bài đứng trước không làm mất audio của bài sau; không xóa được bài cuối', async () => {
+  it('Xóa bài: hỏi xác nhận; backend gán audio theo vị trí nên bài sau không giữ "Đã có audio" của bài trước đó; không xóa được bài cuối', async () => {
     const { user, patch } = setup(firstClips(2))
     await screen.findByText(t('listening.clip.heading', { n: 2, code: 'A1-DLF-02' }))
     await user.click(generateButton(1))
@@ -233,8 +266,40 @@ describe('PreviewEditor: thẻ bài, xóa, xử lý lại và lưu', () => {
     await user.click(screen.getByRole('button', { name: t('listening.clip.deleteConfirm') }))
     await waitFor(() => expect(patch).toHaveBeenCalled())
     expect(await screen.findByText(t('listening.clip.heading', { n: 1, code: 'A1-DLF-02' }))).toBeInTheDocument()
-    expect(screen.getByTestId('audio-state-0')).toHaveTextContent(/Đã có audio/)
+    expect(screen.getByTestId('audio-state-0')).toHaveTextContent(t('listening.audio.state.none'))
+    expect(screen.getByTestId('audio-state-0')).not.toHaveTextContent(/Đã có audio/)
     expect(screen.getByRole('button', { name: t('listening.clip.deleteAria', { n: 1 }) })).toBeDisabled()
+  })
+
+  it('Xóa bài ở giữa: bài phía sau thành "Cần tạo lại audio" theo phản hồi server, bài đứng trước giữ nguyên; Lưu vào kho bị tắt', async () => {
+    const { user, patch } = setup(firstClips(3))
+    await screen.findByText(t('listening.clip.heading', { n: 3, code: 'A1-DLF-03' }))
+    for (const n of [0, 1, 2]) {
+      await user.click(generateButton(n))
+      await waitFor(() => expect(screen.getByTestId(`audio-state-${n}`)).toHaveTextContent(/Đã có audio/))
+    }
+    await user.click(screen.getByRole('button', { name: t('listening.clip.deleteAria', { n: 2 }) }))
+    await user.click(await screen.findByRole('button', { name: t('listening.clip.deleteConfirm') }))
+    await waitFor(() => expect(patch).toHaveBeenCalled())
+    await waitFor(() => expect(screen.getByTestId('audio-state-1')).toHaveTextContent(t('listening.audio.state.stale')))
+    expect(screen.getByTestId('audio-state-0')).toHaveTextContent(/Đã có audio/)
+    expect(saveButton()).toBeDisabled()
+  })
+
+  it('đánh dấu "cần tạo lại" do lưu báo lệch không sống sót qua lần đồng bộ kế tiếp: lấy lại trạng thái audio từ phản hồi server', async () => {
+    const { user, mock, jobId } = setup(firstClips(1))
+    await screen.findByText(t('listening.clip.heading', { n: 1, code: 'A1-DLF-01' }))
+    await user.click(generateButton(0))
+    await waitFor(() => expect(screen.getByTestId('audio-state-0')).toHaveTextContent(/Đã có audio/))
+    // server báo lệch khi lưu: thẻ bị đánh dấu cần tạo lại dù GET job vẫn nói khớp
+    vi.spyOn(mock.import, 'save').mockRejectedValueOnce(new ApiRequestError(409, 'AUDIO_OUT_OF_DATE', 'x', { clipIndexes: [0] }))
+    await user.click(saveButton())
+    await waitFor(() => expect(screen.getByTestId('audio-state-0')).toHaveTextContent(t('listening.audio.state.stale')))
+    // sửa tiêu đề → PATCH → phản hồi server (audio vẫn khớp) thay cho đánh dấu cũ
+    fireEvent.change(within(card(0)).getByDisplayValue('Ordering a Meal'), { target: { value: 'Tên khác' } })
+    await waitFor(() => expect(screen.getByText(t('listening.preview.saved'))).toBeInTheDocument())
+    expect(screen.getByTestId('audio-state-0')).toHaveTextContent(/Đã có audio/)
+    expect((await mock.import.getImport(jobId)).clips[0]!.audio.state).toBe('ready')
   })
 
   it('Xử lý lại một bài gọi reprocess và báo đã xử lý', async () => {

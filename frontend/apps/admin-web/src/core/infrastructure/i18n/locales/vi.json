@@ -376,6 +376,7 @@
       "generate": "Tạo audio",
       "regenerate": "Tạo lại audio",
       "listen": "Nghe thử bài {{n}}",
+      "noPreview": "Chưa nghe thử được. Audio vẫn được lưu bình thường.",
       "blockedIssues": "Còn {{count}} lỗi cần sửa",
       "blockedSaving": "Đang lưu thay đổi…",
       "blockedVoice": "Chưa chọn giọng cho mọi người nói",

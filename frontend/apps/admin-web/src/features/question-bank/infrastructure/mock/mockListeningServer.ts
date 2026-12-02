@@ -14,15 +14,25 @@ import { beepDataUri } from './wav'
  * Endpoint chưa có trong openapi (reprocess, cancel, question-bank) mô phỏng theo pendingContracts.ts: `MOCK_PENDING_ENDPOINTS`
  * là chỗ DUY NHẤT liệt kê để gỡ khi backend có.
  */
-export const MOCK_PENDING_ENDPOINTS = ['POST /admin/imports/{jobId}/reprocess', 'POST /admin/imports/{jobId}/cancel', 'GET /admin/question-bank', 'ImportJob.clips[].audio.status|audioUrl|error'] as const
+export const MOCK_PENDING_ENDPOINTS = ['POST /admin/imports/{jobId}/reprocess', 'POST /admin/imports/{jobId}/cancel', 'GET /admin/question-bank', 'ImportJob.clips[].audio.status|audioUrl|error (API-39)'] as const
+
+/**
+ * Cách backend gán audio đã tạo cho từng bài sau `PATCH …/preview`. Hiện tại backend gán theo VỊ TRÍ (index): sửa bài thì audio ở lại
+ * vị trí đó (thành "Cần tạo lại audio" nếu nội dung đã đổi), xóa bài ở giữa thì các bài phía sau nhận audio của bài đứng trước chúng
+ * nên đều thành "Cần tạo lại audio". Đổi sang 'fingerprint' khi backend gán theo dấu vân tay nội dung (API-39).
+ */
+export type AudioMatch = 'position' | 'fingerprint'
+export const AUDIO_MATCH: AudioMatch = 'position'
 
 export interface MockServerOptions {
   storage?: StorageLike | null
   now?: () => number
   /** Độ trễ mỗi yêu cầu (ms). */
   latencyMs?: number
-  /** Thời gian tạo audio (ms). */
+  /** Thời gian tạo audio (ms): chỉ làm chậm phản hồi của POST …/tts, server không có trạng thái "đang tạo" (API-39). */
   ttsMs?: number
+  /** Mặc định `AUDIO_MATCH`. */
+  audioMatch?: AudioMatch
   /** Job chuyển queued → processing → preview_ready theo từng mốc này (ms). */
   jobQueuedMs?: number
   jobProcessingMs?: number
@@ -45,6 +55,7 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
   const store = options.store ?? createMockStore({ storage: options.storage ?? null, now })
   const latency = options.latencyMs ?? 0
   const ttsMs = options.ttsMs ?? 0
+  const audioMatch = options.audioMatch ?? AUDIO_MATCH
   const queuedMs = options.jobQueuedMs ?? 0
   const processingMs = options.jobProcessingMs ?? 0
   const d = () => store.data
@@ -66,7 +77,9 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
   const audioDto = (c: StoredJobClip): NonNullable<ImportJobDto['clips'][number]['audio']> | null => {
     if (!c.audio) return null
     const base = { fingerprint: c.audio.fingerprint, durationSec: c.audio.durationSec, ttsModel: c.audio.ttsModel, format: 'wav', current: c.audio.fingerprint === fingerprintOf(c.draft) }
-    const pendingFields: PendingAudioFields = { status: c.audio.state, audioUrl: c.audio.state === 'generating' ? null : c.audio.audioUrl, error: c.audio.error }
+    // Bài có mã trong `audioUrlMissingCodes` mô phỏng audio khớp nhưng server không trả được URL ký (API-39): vẫn là "Đã có audio".
+    const noUrl = adminData.audioUrlMissingCodes.some((m) => c.draft.clipCode.includes(m))
+    const pendingFields: PendingAudioFields = { status: c.audio.state, audioUrl: noUrl ? null : c.audio.audioUrl, error: c.audio.error }
     return { ...base, ...pendingFields }
   }
 
@@ -192,12 +205,13 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
     if (blocked) return blocked
     const incoming = body.clips ?? []
     if (incoming.length === 0) return fail(422, 'NO_CLIPS', 'NO_CLIPS')
-    // Audio gắn theo clip (clipCode) chứ không theo vị trí: xóa clip đứng trước không làm lệch audio của clip sau (giả định, xem api-requests.md).
-    const prev = new Map(j!.clips.map((c) => [c.draft.clipCode, c]))
-    j!.clips = incoming.map((dto) => {
+    // Gán lại audio cho từng bài theo `AUDIO_MATCH` (xem chú thích ở đó): phản hồi luôn mang trạng thái audio từng bài của server.
+    const old = j!.clips
+    j!.clips = incoming.map((dto, i) => {
       const draft = fromDraftDto(dto)
-      const old = prev.get(draft.clipCode)
-      return { draft, audio: old?.audio ?? null, savedClipId: old?.savedClipId ?? null }
+      if (audioMatch === 'position') return { draft, audio: old[i]?.audio ?? null, savedClipId: null }
+      const fingerprint = fingerprintOf(draft)
+      return { draft, audio: old.find((c) => c.audio?.state === 'ready' && c.audio.fingerprint === fingerprint)?.audio ?? null, savedClipId: null }
     })
     store.save()
     return reply(200, jobDto(j!))
@@ -218,19 +232,21 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
 
     const fingerprint = fingerprintOf(clip.draft)
     const prevAudio = clip.audio
-    clip.audio = { fingerprint: prevAudio?.fingerprint ?? '', durationSec: prevAudio?.durationSec ?? 0, audioUrl: prevAudio?.audioUrl ?? '', ttsModel: adminData.ttsModel, state: 'generating', error: null }
-    store.save()
+    // Đồng bộ như backend: không có trạng thái "đang tạo" ở server, chỉ trễ phản hồi.
     await sleep(ttsMs)
+    // Ghi vào bài hiện đang ở vị trí đó (PATCH trong lúc chờ có thể đã dựng lại danh sách bài).
+    const target = j!.clips[clipIndex] ?? clip
     if (adminData.ttsFailCodes.some((c) => code.includes(c))) {
-      clip.audio = prevAudio ? { ...prevAudio, state: 'failed', error: 'TTS_FAILED' } : { fingerprint: '', durationSec: 0, audioUrl: '', ttsModel: adminData.ttsModel, state: 'failed', error: 'TTS_FAILED' }
+      target.audio = prevAudio ? { ...prevAudio, state: 'failed', error: 'TTS_FAILED' } : { fingerprint: '', durationSec: 0, audioUrl: '', ttsModel: adminData.ttsModel, state: 'failed', error: 'TTS_FAILED' }
       store.save()
       return fail(500, 'INTERNAL_ERROR', 'TTS_FAILED')
     }
     const durationSec = Math.max(2, Math.ceil(transcriptChars(clip.draft) / 14))
-    clip.audio = { fingerprint, durationSec, audioUrl: beepDataUri(), ttsModel: adminData.ttsModel, state: 'ready', error: null }
+    const audioUrl = beepDataUri()
+    target.audio = { fingerprint, durationSec, audioUrl, ttsModel: adminData.ttsModel, state: 'ready', error: null }
     j!.attempts += 1
     store.save()
-    return reply(200, { clipIndex, audioUrl: clip.audio.audioUrl, durationSec, fingerprint, attempts: j!.attempts })
+    return reply(200, { clipIndex, audioUrl, durationSec, fingerprint, attempts: j!.attempts })
   }
 
   function saveJob(id: string): Response {

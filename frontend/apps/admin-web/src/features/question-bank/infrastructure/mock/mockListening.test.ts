@@ -3,12 +3,14 @@ import { ApiRequestError } from '@pela/api-contract'
 import errorsCsv from '@pela/fixtures/mock/listening-import-errors.csv?raw'
 import badColumnsCsv from '@pela/fixtures/mock/listening-import-bad-columns.csv?raw'
 import ttsFailCsv from '@pela/fixtures/mock/listening-import-ttsfail.csv?raw'
+import noUrlCsv from '@pela/fixtures/mock/listening-import-nourl.csv?raw'
 import sampleCsv from '@pela/fixtures/mock/listening-import.csv?raw'
 import { describe, expect, it } from 'vitest'
 import { mapImportError } from '../../application/importErrors'
 import { saveBlock } from '../../application/saveReadiness'
 import type { ImportJob, ListeningListQuery } from '../../application/types'
 import { createMockListening, type MockListening } from './createMockListening'
+import { AUDIO_MATCH } from './mockListeningServer'
 import type { StorageLike } from './mockListeningStore'
 
 const header = sampleCsv.split(/\r?\n/)[0]!
@@ -151,17 +153,63 @@ describe('mock Listening: tạo audio và dấu vân tay', () => {
     expect((await m.import.patchPreview(job.jobId, drafts)).clips[0]!.audio.state).toBe('stale')
   })
 
-  it('xóa bài đứng trước không làm bài sau mất hoặc lệch audio', async () => {
+  describe('audio sau PATCH preview (AUDIO_MATCH, API-39)', () => {
+    async function threeWithAudio(m: MockListening) {
+      const job = await ready(m, firstClips(3))
+      await voiceAndGenerate(m, job, 0)
+      await voiceAndGenerate(m, await m.import.getImport(job.jobId), 1)
+      await voiceAndGenerate(m, await m.import.getImport(job.jobId), 2)
+      return m.import.getImport(job.jobId)
+    }
+
+    it('mặc định gán theo vị trí: xóa bài ở giữa thì các bài phía sau thành "Cần tạo lại audio"', async () => {
+      expect(AUDIO_MATCH).toBe('position')
+      const m = createMockListening()
+      const before = await threeWithAudio(m)
+      expect(before.clips.map((c) => c.audio.state)).toEqual(['ready', 'ready', 'ready'])
+      const after = await m.import.patchPreview(before.jobId, [before.clips[0]!.draft, before.clips[2]!.draft])
+      expect(after.clips.map((c) => c.draft.clipCode)).toEqual([before.clips[0]!.draft.clipCode, before.clips[2]!.draft.clipCode])
+      expect(after.clips.map((c) => c.audio.state)).toEqual(['ready', 'stale'])
+      expect(saveBlock(after, [])).toEqual({ kind: 'audio', count: 1 })
+    })
+
+    it('xóa bài đầu: mọi bài sau đều lệch (nhận audio của bài đứng trước vị trí của nó)', async () => {
+      const m = createMockListening()
+      const before = await threeWithAudio(m)
+      const after = await m.import.patchPreview(before.jobId, before.clips.slice(1).map((c) => c.draft))
+      expect(after.clips.map((c) => c.audio.state)).toEqual(['stale', 'stale'])
+    })
+
+    it('sửa lời thoại một bài (không xóa): chỉ bài đó thành "Cần tạo lại"', async () => {
+      const m = createMockListening()
+      const before = await threeWithAudio(m)
+      const drafts = before.clips.map((c) => c.draft)
+      drafts[1]!.lines[0]!.en = 'Something else entirely.'
+      const after = await m.import.patchPreview(before.jobId, drafts)
+      expect(after.clips.map((c) => c.audio.state)).toEqual(['ready', 'stale', 'ready'])
+    })
+
+    it('cờ fingerprint (khi backend đổi cách gán): xóa bài ở giữa không làm lệch audio của bài sau', async () => {
+      const m = createMockListening({ audioMatch: 'fingerprint' })
+      const before = await threeWithAudio(m)
+      const after = await m.import.patchPreview(before.jobId, [before.clips[0]!.draft, before.clips[2]!.draft])
+      expect(after.clips.map((c) => c.audio.state)).toEqual(['ready', 'ready'])
+      expect(after.clips.map((c) => c.audio.fingerprint)).toEqual([before.clips[0]!.audio.fingerprint, before.clips[2]!.audio.fingerprint])
+    })
+  })
+
+  it('audio khớp nhưng server không trả audioUrl: vẫn "ready", lưu được vào kho', async () => {
     const m = createMockListening()
-    const job = await ready(m, firstClips(3))
-    await voiceAndGenerate(m, job, 1)
-    await voiceAndGenerate(m, await m.import.getImport(job.jobId), 2)
-    const before = await m.import.getImport(job.jobId)
-    const withoutFirst = before.clips.slice(1).map((c) => c.draft)
-    const after = await m.import.patchPreview(job.jobId, withoutFirst)
-    expect(after.clips.map((c) => c.draft.clipCode)).toEqual(before.clips.slice(1).map((c) => c.draft.clipCode))
-    expect(after.clips.map((c) => c.audio.state)).toEqual(['ready', 'ready'])
-    expect(after.clips.map((c) => c.audio.fingerprint)).toEqual(before.clips.slice(1).map((c) => c.audio.fingerprint))
+    const job = await ready(m, noUrlCsv)
+    const noUrlIdx = job.clips.findIndex((c) => c.draft.clipCode.includes('NOURL'))
+    await voiceAndGenerate(m, job, noUrlIdx)
+    await voiceAndGenerate(m, await m.import.getImport(job.jobId), 1 - noUrlIdx)
+    const after = await m.import.getImport(job.jobId)
+    expect(after.clips[noUrlIdx]!.audio).toMatchObject({ state: 'ready', audioUrl: null })
+    expect(after.clips[1 - noUrlIdx]!.audio.audioUrl).toEqual(expect.stringContaining('data:audio/wav'))
+    expect(saveBlock(after, [])).toBeNull()
+    const saved = await m.import.save(job.jobId)
+    expect(saved.clipIds).toHaveLength(2)
   })
 
   it('PATCH không còn bài nào → 422 NO_CLIPS', async () => {
@@ -184,7 +232,7 @@ describe('mock Listening: tạo audio và dấu vân tay', () => {
     expect(r.failure).toEqual({ kind: 'rateLimited' })
   })
 
-  it('đang tạo audio: GET job thấy generating ngay cả khi người dùng đã rời trang', async () => {
+  it('tạo audio là request đồng bộ: server không có trạng thái "generating", GET job giữa chừng vẫn thấy trạng thái cũ', async () => {
     const m = createMockListening({ ttsMs: 50 })
     const job = await ready(m, firstClips(1))
     const clips = job.clips.map((c) => c.draft)
@@ -193,8 +241,8 @@ describe('mock Listening: tạo audio và dấu vân tay', () => {
     const pendingCall = m.import.generateAudio(job.jobId, 0)
     await new Promise((r) => setTimeout(r, 10))
     const mid = await m.import.getImport(job.jobId)
-    expect(mid.clips[0]!.audio.state).toBe('generating')
-    expect(saveBlock(mid, [])).toEqual({ kind: 'generating', count: 1 })
+    expect(mid.clips[0]!.audio.state).toBe('none')
+    expect(saveBlock(mid, [])).toEqual({ kind: 'audio', count: 1 })
     await pendingCall
     expect((await m.import.getImport(job.jobId)).clips[0]!.audio.state).toBe('ready')
   })

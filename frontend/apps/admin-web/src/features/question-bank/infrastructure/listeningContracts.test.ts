@@ -3,6 +3,7 @@ import { analyzeListeningCsv, DEFAULT_LISTENING_RULES } from '@pela/domain'
 import adminData from '@pela/fixtures/mock/listening-admin.json'
 import errorsCsv from '@pela/fixtures/mock/listening-import-errors.csv?raw'
 import badColumnsCsv from '@pela/fixtures/mock/listening-import-bad-columns.csv?raw'
+import noUrlCsv from '@pela/fixtures/mock/listening-import-nourl.csv?raw'
 import sampleCopy from '@pela/fixtures/mock/listening-import.csv?raw'
 import ttsFailCsv from '@pela/fixtures/mock/listening-import-ttsfail.csv?raw'
 import sampleOriginal from '../../../../../../../docs/content/listening/PELA-Listening-Import.csv?raw'
@@ -43,5 +44,6 @@ describe('hợp đồng fixture Listening', () => {
     expect(errors.clips).toHaveLength(5)
     expect(errors.issues.length).toBeGreaterThan(5)
     expect(analyzeListeningCsv(ttsFailCsv, rules).issues).toEqual([])
+    expect(analyzeListeningCsv(noUrlCsv, rules).issues).toEqual([])
   })
 })

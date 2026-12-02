@@ -68,7 +68,7 @@ export function toAudio(dto: JobClipDto['audio']): ClipAudio {
   if (!dto) return NO_AUDIO
   let state: AudioState
   switch (dto.status) {
-    case 'generating':
+    // Không đọc `generating` từ server: backend tạo audio đồng bộ (API-39), "Đang tạo" là trạng thái cục bộ của client.
     case 'failed':
     case 'none':
       state = dto.status
