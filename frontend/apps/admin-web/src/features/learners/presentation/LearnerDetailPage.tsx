@@ -1,4 +1,5 @@
 import { ArrowLeft } from '@phosphor-icons/react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { useDocumentTitle } from '@/core/hooks/useDocumentTitle'
@@ -8,10 +9,13 @@ import { ErrorState } from '@/core/ui/error-state'
 import { PageHeader } from '@/core/ui/page-header'
 import { Skeleton } from '@/core/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/core/ui/tabs'
+import { canSuspend, canUnsuspend } from '../application/learnerActions'
 import { mapLearnerError } from '../application/learnerErrors'
 import { LearnerActivityTab } from './LearnerActivityTab'
 import { LearnerProfileCard } from './LearnerProfileCard'
 import { LearnerReportsPanel } from './LearnerReportsPanel'
+import { SuspendLearnersDialog } from './SuspendLearnersDialog'
+import { UnsuspendLearnersDialog } from './UnsuspendLearnersDialog'
 import { useLearnerDetail } from './useLearnersData'
 
 const TABS = ['activity', 'reports'] as const
@@ -27,6 +31,7 @@ export function LearnerDetailPage() {
   const [params, setParams] = useSearchParams()
   const detail = useLearnerDetail(userId)
   useDocumentTitle(t('pages.learnerDetail'))
+  const [dialog, setDialog] = useState<'suspend' | 'unsuspend' | null>(null)
   const tab: Tab = TABS.find((x) => x === params.get('tab')) ?? 'activity'
 
   const back = (
@@ -67,9 +72,27 @@ export function LearnerDetailPage() {
   }
 
   const learner = detail.data
+  // Chờ xóa chỉ xem: không có nút thao tác. Đình chỉ và Gỡ đình chỉ loại trừ nhau theo trạng thái server trả.
+  const actions = (
+    <>
+      {back}
+      {canSuspend(learner) ? (
+        <Button variant="secondary" onClick={() => setDialog('suspend')}>
+          {t('learners.actions.suspend')}
+        </Button>
+      ) : null}
+      {canUnsuspend(learner) ? (
+        <Button variant="secondary" onClick={() => setDialog('unsuspend')}>
+          {t('learners.actions.unsuspend')}
+        </Button>
+      ) : null}
+    </>
+  )
   return (
     <>
-      <PageHeader title={t('pages.learnerDetail')} actions={back} />
+      <PageHeader title={t('pages.learnerDetail')} actions={actions} />
+      <SuspendLearnersDialog targets={dialog === 'suspend' ? [learner] : null} onClose={() => setDialog(null)} />
+      <UnsuspendLearnersDialog targets={dialog === 'unsuspend' ? [learner] : null} onClose={() => setDialog(null)} />
       <div className="grid grid-cols-[22.5rem_minmax(0,1fr)] items-start gap-6 px-7 py-6">
         <LearnerProfileCard learner={learner} />
         <Tabs value={tab} onValueChange={(next) => setParams({ tab: next }, { replace: true })} className="rounded-3xl border border-gray-200 bg-white p-6">

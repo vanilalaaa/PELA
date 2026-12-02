@@ -311,7 +311,34 @@
     },
     "errors": {
       "notFound": "Không tìm thấy tài khoản",
-      "notFoundBody": "Tài khoản này không tồn tại hoặc không xem được. Quay lại danh sách để chọn tài khoản khác."
+      "notFoundBody": "Tài khoản này không tồn tại hoặc không xem được. Quay lại danh sách để chọn tài khoản khác.",
+      "alreadyPendingDeletion": "Tài khoản đã ở trạng thái chờ xóa.",
+      "invalid": "Thông tin chưa hợp lệ. Kiểm tra lại rồi thử lại.",
+      "forbidden": "Bạn không có quyền thực hiện thao tác này.",
+      "rateLimited": "Thao tác quá nhanh. Vui lòng thử lại sau ít phút.",
+      "network": "Mất kết nối mạng. Vui lòng kiểm tra kết nối rồi thử lại.",
+      "server": "Máy chủ đang gặp sự cố. Vui lòng thử lại sau.",
+      "unknown": "Không thể thực hiện thao tác. Vui lòng thử lại."
+    },
+    "actions": {
+      "suspend": "Đình chỉ",
+      "unsuspend": "Gỡ đình chỉ",
+      "suspended": "Đã đình chỉ {{count}} tài khoản.",
+      "suspendedWithSkipped": "Đã đình chỉ {{done}} tài khoản. Bỏ qua {{skipped}} tài khoản đang bị đình chỉ hoặc chờ xóa.",
+      "unsuspended": "Đã gỡ đình chỉ {{count}} tài khoản.",
+      "unsuspendedWithSkipped": "Đã gỡ đình chỉ {{done}} tài khoản. Bỏ qua {{skipped}} tài khoản không bị đình chỉ.",
+      "noneSuspended": "Không đình chỉ được tài khoản nào. Trạng thái tài khoản có thể đã đổi, hãy tải lại danh sách.",
+      "noneUnsuspended": "Không gỡ đình chỉ được tài khoản nào. Trạng thái tài khoản có thể đã đổi, hãy tải lại danh sách.",
+      "skipNoteSuspend": "Bỏ qua {{count}} tài khoản đang bị đình chỉ hoặc chờ xóa.",
+      "skipNoteUnsuspend": "Bỏ qua {{count}} tài khoản không bị đình chỉ."
+    },
+    "unsuspend": {
+      "title": "Gỡ đình chỉ?",
+      "titleMany": "Gỡ đình chỉ {{count}} tài khoản?",
+      "bodyOne": "{{name}} sẽ đăng nhập lại được và lý do đình chỉ được xóa.",
+      "bodyMany": "{{count}} tài khoản sẽ đăng nhập lại được và lý do đình chỉ được xóa.",
+      "confirm": "Gỡ đình chỉ",
+      "pending": "Đang gỡ đình chỉ"
     }
   },
   "listening": {

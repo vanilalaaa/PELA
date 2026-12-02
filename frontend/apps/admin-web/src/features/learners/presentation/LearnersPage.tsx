@@ -1,17 +1,21 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { formatDate, formatNumber } from '@/core/format'
+import { useRowSelection } from '@/core/hooks/useRowSelection'
 import { useTableUrlState, type TableUrlSchema } from '@/core/hooks/useTableUrlState'
 import { Avatar } from '@/core/ui/avatar'
+import { Button } from '@/core/ui/button'
 import { DataTable, type Column } from '@/core/ui/data-table/DataTable'
 import { DataTableToolbar } from '@/core/ui/data-table/DataTableToolbar'
 import { DropdownMenuItem } from '@/core/ui/dropdown-menu'
 import { EmptyState } from '@/core/ui/empty-state'
 import { PageHeader } from '@/core/ui/page-header'
-import { hasActions } from '../application/learnerActions'
+import { canSuspend, canUnsuspend, hasActions } from '../application/learnerActions'
 import { CEFR_LEVELS, LEARNER_SORT_FIELDS, LEARNER_STATUSES, type Learner } from '../application/types'
 import { LearnerStatusCell } from './LearnerStatusCell'
+import { SuspendLearnersDialog } from './SuspendLearnersDialog'
+import { UnsuspendLearnersDialog } from './UnsuspendLearnersDialog'
 import { useLearnersList } from './useLearnersData'
 
 /** Khai báo URL của danh sách: hằng số ngoài component (trạng thái bảng nằm trên URL, kể cả kỳ Ngày/Tuần/Tháng/Năm). */
@@ -33,6 +37,13 @@ export function LearnersPage() {
   const url = useTableUrlState(SCHEMA)
   const { result } = useLearnersList(url.state)
   const rows = useMemo(() => result.data?.items ?? [], [result.data])
+  const { state } = url
+  const selection = useRowSelection(
+    rows.map((r) => r.userId),
+    JSON.stringify([state.page, state.pageSize, state.q, state.selects, state.from, state.to, state.sort]),
+  )
+  const [dialog, setDialog] = useState<{ kind: 'suspend' | 'unsuspend'; targets: Learner[] } | null>(null)
+  const picked = rows.filter((r) => selection.selected.has(r.userId))
 
   const columns: Column<Learner>[] = [
     {
@@ -75,9 +86,29 @@ export function LearnersPage() {
         onRetry={() => void result.refetch()}
         url={url}
         onRowOpen={open}
+        selection={selection}
         emptyState={<EmptyState title={t('learners.list.empty')} description={t('learners.list.emptyBody')} />}
         // Tài khoản Chờ xóa chỉ xem: không có menu thao tác (mở chi tiết bằng bấm dòng).
-        rowActions={(r) => (hasActions(r) ? <DropdownMenuItem onSelect={() => open(r)}>{t('learners.list.viewDetail')}</DropdownMenuItem> : null)}
+        rowActions={(r) =>
+          hasActions(r) ? (
+            <>
+              <DropdownMenuItem onSelect={() => open(r)}>{t('learners.list.viewDetail')}</DropdownMenuItem>
+              {canSuspend(r) ? <DropdownMenuItem onSelect={() => setDialog({ kind: 'suspend', targets: [r] })}>{t('learners.actions.suspend')}</DropdownMenuItem> : null}
+              {canUnsuspend(r) ? <DropdownMenuItem onSelect={() => setDialog({ kind: 'unsuspend', targets: [r] })}>{t('learners.actions.unsuspend')}</DropdownMenuItem> : null}
+            </>
+          ) : null
+        }
+        // Hàng loạt chỉ có Đình chỉ và Gỡ đình chỉ (UC-16 A1); mỗi nút bật khi có ít nhất một dòng hợp lệ, dòng khác bị bỏ qua và báo trong toast.
+        bulkActions={
+          <>
+            <Button variant="destructive-soft" size="sm" disabled={!picked.some(canSuspend)} onClick={() => setDialog({ kind: 'suspend', targets: picked })}>
+              {t('learners.actions.suspend')}
+            </Button>
+            <Button variant="secondary" size="sm" disabled={!picked.some(canUnsuspend)} onClick={() => setDialog({ kind: 'unsuspend', targets: picked })}>
+              {t('learners.actions.unsuspend')}
+            </Button>
+          </>
+        }
         toolbar={
           <DataTableToolbar
             url={url}
@@ -92,6 +123,8 @@ export function LearnersPage() {
           />
         }
       />
+      <SuspendLearnersDialog targets={dialog?.kind === 'suspend' ? dialog.targets : null} onClose={() => setDialog(null)} onDone={selection.clear} />
+      <UnsuspendLearnersDialog targets={dialog?.kind === 'unsuspend' ? dialog.targets : null} onClose={() => setDialog(null)} onDone={selection.clear} />
     </>
   )
 }
