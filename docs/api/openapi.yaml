@@ -639,6 +639,171 @@ paths:
         '409':
           description: "SURVEY_REQUIRED; PLACEMENT_NOT_REQUIRED; PLACEMENT_ALREADY_TAKEN (đã bắt đầu bài)"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /level-change/options:
+    get:
+      summary: Cấp hiện tại, các cấp chọn được và thời điểm được thi lại (UC-25, BR-28, AS-12)
+      description: Lượt Level-Up đang làm đã quá giờ được đóng (chấm như chưa trả lời) trước khi trả kết quả.
+      operationId: getLevelChangeOptions
+      tags: [assessment]
+      responses:
+        '200':
+          description: Tuỳ chọn đổi cấp
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [currentLevel, levels, testConfig, serverTime]
+                properties:
+                  currentLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+                  levels:
+                    type: array
+                    items:
+                      type: object
+                      required: [level, direction, status]
+                      properties:
+                        level: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+                        direction: {type: string, enum: [up, down]}
+                        status: {type: string, enum: [locked, unlocked, completed]}
+                  testConfig:
+                    type: object
+                    required: [questionCount, durationMinutes, passPercent, cooldownDays]
+                    properties:
+                      questionCount: {type: integer}
+                      durationMinutes: {type: integer}
+                      passPercent: {type: number}
+                      cooldownDays: {type: integer}
+                  nextAttemptAt: {type: [string, 'null'], format: date-time, description: null = thi được ngay}
+                  inProgress:
+                    type: [object, 'null']
+                    required: [attemptId, targetLevel, deadlineAt]
+                    properties:
+                      attemptId: {type: string, format: uuid}
+                      targetLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+                      deadlineAt: {type: string, format: date-time}
+                  serverTime: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409':
+          description: "Chưa có cấp CEFR. Mã: ONBOARDING_INCOMPLETE"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /level-change/down:
+    post:
+      summary: Chuyển xuống cấp thấp hơn, không cần làm bài (UC-25, BR-28)
+      operationId: moveLevelDown
+      tags: [assessment]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetLevel]
+              properties:
+                targetLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+      responses:
+        '200':
+          description: Cấp mới
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cefrLevel]
+                properties:
+                  cefrLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409':
+          description: "Mã: ONBOARDING_INCOMPLETE"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "Cấp đích không thấp hơn cấp hiện tại. Mã: INVALID_TARGET_LEVEL"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /level-up-tests:
+    post:
+      summary: Bắt đầu Level-Up Test (UC-25, BR-28, AS-12)
+      description: |
+        `level_up.question_count` câu sinh theo luật từ từ vựng các Topic đã phát hành của cấp đích, làm trong
+        `level_up.duration_minutes` phút (hiển thị đếm ngược theo deadlineAt - serverTime). Đang có lượt còn giờ cho cùng
+        cấp đích thì trả lại lượt đó (`resumed = true`).
+      operationId: startLevelUpTest
+      tags: [assessment]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetLevel]
+              properties:
+                targetLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+      responses:
+        '200':
+          description: Đề bài
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [attemptId, fromLevel, targetLevel, questions, startedAt, deadlineAt, serverTime, resumed]
+                properties:
+                  attemptId: {type: string, format: uuid}
+                  fromLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+                  targetLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+                  questions: {type: array, items: {$ref: '#/components/schemas/AssessmentQuestion'}}
+                  startedAt: {type: string, format: date-time}
+                  deadlineAt: {type: string, format: date-time}
+                  serverTime: {type: string, format: date-time}
+                  resumed: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409':
+          description: |
+            ONBOARDING_INCOMPLETE; COOLDOWN_ACTIVE — details {nextAttemptAt} (trượt thì chờ `level_up.cooldown_days_after_fail` ngày);
+            LEVEL_UP_CONFLICT — đang làm lượt cho cấp khác, details {attemptId, targetLevel}
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "Cấp đích không cao hơn cấp hiện tại. Mã: INVALID_TARGET_LEVEL"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '503':
+          description: "Không đủ nội dung đã phát hành ở cấp đích. Mã: LEVEL_UP_UNAVAILABLE"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /level-up-tests/{attemptId}/submit:
+    post:
+      summary: Nộp Level-Up Test (UC-25, BR-28, BR-23)
+      description: |
+        Server chấm lại; câu chưa làm tính sai (E2). Đạt → lên cấp đích, các cấp trung gian thành completed, không thêm
+        từ vựng vào review pool. Trượt → `nextAttemptAt`. Nộp sau giờ → status expired, vẫn chấm phần đã gửi.
+        Gửi lại lượt đã chấm trả đúng kết quả cũ.
+      operationId: submitLevelUpTest
+      tags: [assessment]
+      parameters:
+        - {name: attemptId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssessmentSubmitRequest'}
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [attemptId, status, fromLevel, targetLevel, score, correctCount, totalQuestions, passed, cefrLevel, submittedAt]
+                properties:
+                  attemptId: {type: string, format: uuid}
+                  status: {type: string, enum: [submitted, expired]}
+                  fromLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+                  targetLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+                  score: {type: integer, minimum: 0, maximum: 100}
+                  correctCount: {type: integer}
+                  totalQuestions: {type: integer}
+                  passed: {type: boolean}
+                  cefrLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+                  nextAttemptAt: {type: [string, 'null'], format: date-time}
+                  submittedAt: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: "Mã: ATTEMPT_NOT_FOUND"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
   /admin/me:
     get:
       summary: Hồ sơ Admin — Admin web gọi để xác nhận quyền (SEC-3)

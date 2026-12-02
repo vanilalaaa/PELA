@@ -157,7 +157,7 @@ class PlacementTestIT extends PostgresIntegrationTest {
 
     @Test
     void missingContentIs503() throws Exception {
-        oriented("C2"); // C1 chưa có Topic
+        oriented("B2"); // B1 chưa có Topic đã phát hành trong DB test
         mvc.perform(as(post("/v1/placement-test/start"))).andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.error.code").value("PLACEMENT_UNAVAILABLE"));
     }

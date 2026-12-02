@@ -419,6 +419,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/level-change/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cấp hiện tại, các cấp chọn được và thời điểm được thi lại (UC-25, BR-28, AS-12)
+         * @description Lượt Level-Up đang làm đã quá giờ được đóng (chấm như chưa trả lời) trước khi trả kết quả.
+         */
+        get: operations["getLevelChangeOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/level-change/down": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Chuyển xuống cấp thấp hơn, không cần làm bài (UC-25, BR-28) */
+        post: operations["moveLevelDown"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/level-up-tests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bắt đầu Level-Up Test (UC-25, BR-28, AS-12)
+         * @description `level_up.question_count` câu sinh theo luật từ từ vựng các Topic đã phát hành của cấp đích, làm trong
+         *     `level_up.duration_minutes` phút (hiển thị đếm ngược theo deadlineAt - serverTime). Đang có lượt còn giờ cho cùng
+         *     cấp đích thì trả lại lượt đó (`resumed = true`).
+         */
+        post: operations["startLevelUpTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/level-up-tests/{attemptId}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Nộp Level-Up Test (UC-25, BR-28, BR-23)
+         * @description Server chấm lại; câu chưa làm tính sai (E2). Đạt → lên cấp đích, các cấp trung gian thành completed, không thêm
+         *     từ vựng vào review pool. Trượt → `nextAttemptAt`. Nộp sau giờ → status expired, vẫn chấm phần đã gửi.
+         *     Gửi lại lượt đã chấm trả đúng kết quả cũ.
+         */
+        post: operations["submitLevelUpTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/me": {
         parameters: {
             query?: never;
@@ -2695,6 +2776,246 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    getLevelChangeOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tuỳ chọn đổi cấp */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        currentLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                        levels: {
+                            /** @enum {string} */
+                            level: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                            /** @enum {string} */
+                            direction: "up" | "down";
+                            /** @enum {string} */
+                            status: "locked" | "unlocked" | "completed";
+                        }[];
+                        testConfig: {
+                            questionCount: number;
+                            durationMinutes: number;
+                            passPercent: number;
+                            cooldownDays: number;
+                        };
+                        /**
+                         * Format: date-time
+                         * @description null = thi được ngay
+                         */
+                        nextAttemptAt?: string | null;
+                        inProgress?: {
+                            /** Format: uuid */
+                            attemptId: string;
+                            /** @enum {string} */
+                            targetLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                            /** Format: date-time */
+                            deadlineAt: string;
+                        } | null;
+                        /** Format: date-time */
+                        serverTime: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Chưa có cấp CEFR. Mã: ONBOARDING_INCOMPLETE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    moveLevelDown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    targetLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                };
+            };
+        };
+        responses: {
+            /** @description Cấp mới */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Mã: ONBOARDING_INCOMPLETE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Cấp đích không thấp hơn cấp hiện tại. Mã: INVALID_TARGET_LEVEL */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    startLevelUpTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    targetLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                };
+            };
+        };
+        responses: {
+            /** @description Đề bài */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        attemptId: string;
+                        /** @enum {string} */
+                        fromLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                        /** @enum {string} */
+                        targetLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                        questions: components["schemas"]["AssessmentQuestion"][];
+                        /** Format: date-time */
+                        startedAt: string;
+                        /** Format: date-time */
+                        deadlineAt: string;
+                        /** Format: date-time */
+                        serverTime: string;
+                        resumed: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /**
+             * @description ONBOARDING_INCOMPLETE; COOLDOWN_ACTIVE — details {nextAttemptAt} (trượt thì chờ `level_up.cooldown_days_after_fail` ngày);
+             *     LEVEL_UP_CONFLICT — đang làm lượt cho cấp khác, details {attemptId, targetLevel}
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Cấp đích không cao hơn cấp hiện tại. Mã: INVALID_TARGET_LEVEL */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Không đủ nội dung đã phát hành ở cấp đích. Mã: LEVEL_UP_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    submitLevelUpTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssessmentSubmitRequest"];
+            };
+        };
+        responses: {
+            /** @description Kết quả */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        attemptId: string;
+                        /** @enum {string} */
+                        status: "submitted" | "expired";
+                        /** @enum {string} */
+                        fromLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                        /** @enum {string} */
+                        targetLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                        score: number;
+                        correctCount: number;
+                        totalQuestions: number;
+                        passed: boolean;
+                        /** @enum {string} */
+                        cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                        /** Format: date-time */
+                        nextAttemptAt?: string | null;
+                        /** Format: date-time */
+                        submittedAt: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Mã: ATTEMPT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
         };
     };
     getAdminMe: {
