@@ -7,17 +7,20 @@ Việc đã biết phải làm nhưng chưa tới lượt. Khi bắt đầu mộ
 - **P13 lô G — Topic phải có ≥ 20 từ mới được publish (BR-20):** Final Test rút ngẫu nhiên 20 câu từ từ vựng của
   Topic (`final_test.question_count`); publish Topic ít hơn thì không sinh đủ đề. Kiểm tra ở use case publish lộ
   trình, trả 422. `topic_final_test_pool` không dùng ở R1.0.
-- **Làm tiếp bài thi dở - còn Final Test (BR-20):** Placement và Level-Up đã làm (lô B): start trả lại lượt
-  `in_progress` còn hạn (`resumed = true`), quá hạn thì đóng `expired` và chấm. Final Test làm theo cùng khuôn ở lô C.
-  Chưa có endpoint lưu đáp án giữa chừng, nên làm tiếp chỉ trả lại bộ câu, không trả đáp án đã chọn; nếu cần thì thêm
-  `PUT .../{attemptId}/answers` ghi vào `answer_log` (`context_id = attempt_id`).
+- **Lưu đáp án giữa chừng cho bài thi online (Placement, Level-Up, Final Test):** start đã trả lại lượt `in_progress`
+  còn hạn (`resumed = true`), quá hạn thì đóng `expired` và chấm. Chưa có endpoint lưu đáp án giữa chừng nên làm tiếp
+  chỉ trả lại bộ câu, không trả đáp án đã chọn; nếu cần thì thêm `PUT .../{attemptId}/answers` ghi vào `answer_log`.
 - **Placement: xếp cấp khi trượt cũng đánh dấu các cấp thấp hơn là completed** (`LevelProgressUseCase.placeAt`). SRS chỉ
   nói rõ cho trường hợp đạt (BR-19); chốt lại nếu muốn trượt thì chỉ mở cấp được xếp.
 - **Luật ánh xạ khảo sát mặc định (V16) theo trình độ tự đánh giá:** chưa có trang Admin sửa `survey_level_rule`
   (Admin.Roadmap.SurveyMapping); hiện chỉ sửa bằng SQL.
-- **Chấm lại từ đáp án thô (BR-23):** bản ghi `answer_log` mới phải có `question_type`, `question_payload`,
-  `user_answer`; `is_correct` do server tính từ `user_answer` + vocabulary / `questions` của attempt, kiểm tra vocab
-  thuộc Lesson/Topic và phương án đúng có trong các phương án đã phát.
+- **Chấm lại từ đáp án thô (BR-23) - còn Challenge (lô D):** Lesson, Final Test, Placement, Level-Up đã ghi
+  `answer_log` với `question_type`, `question_payload`, `user_answer` và `is_correct` do server tính (lô B, C).
+- **Lô C - các điểm tự quyết, cần chốt:** (1) Final Test chỉ mở khi mọi Lesson của Topic đã hoàn thành
+  (`LESSONS_INCOMPLETE`); (2) Lesson trong Topic mở tuần tự; (3) đạt Final Test của Topic cuối cấp thì tự lên cấp kế
+  (`users.cefr_level`, `level_progress`) theo Roadmap.Structure.Sequence; (4) Final Test không tăng error_count, chỉ
+  Lesson tăng (BR-21); (5) bảng `lesson` chưa có tên bài - API trả `lessonOrder`, app tự hiển thị "Bài n".
+- **Home summary chưa có trạng thái Challenge và tiến độ Listening/Writing (SRS 4.2.3, API-23):** thêm ở lô D.
 - **Giới hạn 20–300 từ (Writing) và tối đa 3 huy hiệu hiển thị (BR-22):** giữ CHECK/trigger trong DB, không có
   setting; use case kiểm tra trước để trả 422 rõ ràng thay vì lỗi ràng buộc DB.
 
