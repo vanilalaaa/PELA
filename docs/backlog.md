@@ -2,6 +2,24 @@
 
 Việc đã biết phải làm nhưng chưa tới lượt. Khi bắt đầu một mục, ghi mã UC/BR liên quan vào PR và xoá mục khỏi đây.
 
+## Roadmap / Final Test / Placement (P11–P15)
+
+- **P13 lô G — Topic phải có ≥ 20 từ mới được publish (BR-20):** Final Test rút ngẫu nhiên 20 câu từ từ vựng của
+  Topic (`final_test.question_count`); publish Topic ít hơn thì không sinh đủ đề. Kiểm tra ở use case publish lộ
+  trình, trả 422. `topic_final_test_pool` không dùng ở R1.0.
+- **Làm tiếp bài thi dở (BR-19, BR-20, AS-12):** V13 đã thêm `status`, `questions`, `deadline_at`, `submitted_at`
+  cho `final_test_attempt`, `placement_test_attempt`, `level_up_attempt`. Use case start phải: tính lượt ngay khi
+  start; nếu còn bài `in_progress` chưa quá `deadline_at` thì trả lại đúng bài đó (cùng `questions`, kèm đáp án đã lưu
+  trong `answer_log` với `context_id = attempt_id`) thay vì tạo mới — cần sửa OpenAPI (endpoint hoặc trường trả về bài
+  đang làm). Quá hạn: `expired`, chấm phần đã trả lời, câu trống tính sai; Placement vẫn xếp cấp theo bảng tỉ lệ BR-19.
+  Placement/Final Test không có giờ làm bài: `deadline_at = attempted_at + assessment.abandon_timeout_minutes` chỉ để
+  đóng bài bỏ dở, không hiển thị. Level-Up dùng `level_up.duration_minutes`, có hiển thị.
+- **Chấm lại từ đáp án thô (BR-23):** bản ghi `answer_log` mới phải có `question_type`, `question_payload`,
+  `user_answer`; `is_correct` do server tính từ `user_answer` + vocabulary / `questions` của attempt, kiểm tra vocab
+  thuộc Lesson/Topic và phương án đúng có trong các phương án đã phát.
+- **Giới hạn 20–300 từ (Writing) và tối đa 3 huy hiệu hiển thị (BR-22):** giữ CHECK/trigger trong DB, không có
+  setting; use case kiểm tra trước để trả 422 rõ ràng thay vì lỗi ràng buộc DB.
+
 ## Identity / Account
 
 - **Account.Delete (UC-04) và Admin.Accounts.Delete (UC-16):** khi tạo yêu cầu xoá phải gọi logout scope global (BR-33).

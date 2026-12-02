@@ -34,7 +34,50 @@ class FlywayMigrationIT extends PostgresIntegrationTest {
                 .extracting(MigrationInfo::getState)
                 .containsOnly(MigrationState.SUCCESS);
         assertThat(Arrays.stream(all).map(m -> m.getVersion().getVersion()))
-                .containsExactly("0.1", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12");
+                .containsExactly("0.1", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13");
+    }
+
+    @Test
+    void v13AddsSettingsRawAnswersAndServerIssuedAttempts() {
+        assertThat(setting("challenge.daily.size_by_minutes")).isEqualTo("{\"5\": 10, \"10\": 12, \"20\": 15, \"30\": 15}");
+        assertThat(setting("assessment.abandon_timeout_minutes")).isEqualTo("60");
+        assertThat(setting("leaderboard.timezone")).isEqualTo("\"Asia/Ho_Chi_Minh\"");
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM system_setting WHERE description IS NULL OR description = ''", Integer.class)).isZero();
+        assertThat(columns("answer_log")).contains("question_type", "question_payload", "user_answer");
+        for (String table : List.of("final_test_attempt", "placement_test_attempt", "level_up_attempt")) {
+            assertThat(columns(table)).contains("status", "questions", "deadline_at", "submitted_at");
+        }
+    }
+
+    @Test
+    @Transactional
+    void v13AllowsOneOpenFinalTestPerTopic() {
+        startFinalTest(1);
+        assertThatThrownBy(() -> startFinalTest(2)).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    @Transactional
+    void v13RequiresScoreWhenFinalTestIsSubmitted() {
+        startFinalTest(1);
+        assertThatThrownBy(() -> jdbc.update("UPDATE final_test_attempt SET status = 'submitted' WHERE attempt_number = 1"
+                + " AND user_id = '13000000-0000-4000-8000-000000000001'")).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    /** Bài in_progress chưa có điểm vẫn hợp lệ (score/passed nullable). */
+    private void startFinalTest(int attemptNumber) {
+        jdbc.update("""
+                INSERT INTO auth.users (id, email) VALUES ('13000000-0000-4000-8000-000000000001', 'v13@pela.test')
+                ON CONFLICT DO NOTHING""");
+        jdbc.update("""
+                INSERT INTO topic (topic_id, cefr_level, name, order_index)
+                VALUES ('13000000-0000-4000-8000-0000000000aa', 'C2', 'V13', 99) ON CONFLICT DO NOTHING""");
+        jdbc.update("""
+                INSERT INTO final_test_attempt (user_id, topic_id, attempt_number, status, questions, deadline_at)
+                VALUES ('13000000-0000-4000-8000-000000000001', '13000000-0000-4000-8000-0000000000aa', ?, 'in_progress',
+                        '[]', now() + interval '1 hour')
+                """, attemptNumber);
     }
 
     @Test
