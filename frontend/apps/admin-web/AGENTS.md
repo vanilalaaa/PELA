@@ -8,24 +8,41 @@ Quy tắc chung của repo nằm ở [`/AGENTS.md`](../../../AGENTS.md) và đư
 ## Lệnh
 
 ```bash
-pnpm --filter admin-web dev
+pnpm --filter admin-web dev          # VITE_DATA_SOURCE=mock pnpm --filter admin-web dev để ép dữ liệu mẫu
 pnpm --filter admin-web build
 pnpm --filter admin-web lint
 pnpm --filter admin-web typecheck
+pnpm --filter admin-web test         # vitest + Testing Library (jsdom)
+pnpm depcruise                       # trong frontend/: kiểm ranh giới tầng
 ```
+
+Biến môi trường (xem `.env.example`, không đặt bí mật): `VITE_DATA_SOURCE=mock` ép mọi màn dùng mock (kể cả phiên Admin giả ở `@pela/fixtures`, bản build thật không chứa); `VITE_API_BASE_URL` là URL backend (tự thêm `/v1`), chưa đặt thì chạy mock.
 
 ## Cấu trúc
 
-- Stack: React + Vite + TypeScript, react-router, TanStack Query, Zustand, react-hook-form + zod.
+- Stack: React + Vite + TypeScript, react-router, TanStack Query, Zustand, react-hook-form + zod, Tailwind CSS v4 (token trong `core/ui/theme/index.css`), component kiểu shadcn/ui (mã chép vào `core/ui`, dùng `radix-ui`), icon `@phosphor-icons/react`, i18next (chỉ tiếng Việt).
 - `src/app/`: khởi động app, router, provider, layout. Composition root duy nhất: `src/app/container.ts`. Chỉ nơi này khởi tạo infrastructure và chọn mock hay repository thật.
 - `src/core/ui/`: theme token và component dùng chung. `src/core/infrastructure/`: hạ tầng chung (HTTP client, auth, i18n).
-- Mỗi feature trùng tên module backend: `src/features/<module>/`
+- Mỗi feature theo màn hình nghiệp vụ: `src/features/{auth, profile, dashboard (gồm Ratings), learners, admins, roadmap, question-bank, reports, activity-log}/`. Một feature không import feature khác (luật `admin-features-no-cross-feature`): phần dùng chung giữa các feature (ví dụ nhật ký gần đây ở Dashboard và Danh bạ Admin) đặt ở `core` hoặc nối qua `app`.
   - `application/`: use case + interface repository (port). Không import React, infrastructure, presentation.
   - `infrastructure/`: hiện thực port (API client). Mock repository đặt ở `infrastructure/mock/`.
   - `presentation/`: page, component riêng của feature, hook ViewModel (TanStack Query gọi use case). Không import infrastructure.
+- `src/core/format`: định dạng hiển thị dùng chung (ngày dd/mm/yyyy, giờ HH:mm theo Asia/Ho_Chi_Minh, số vi-VN như 1.250). Không tự định dạng ngày/số trong trang.
 - `src/domain/`: tuỳ chọn, chỉ cho logic riêng của Admin; logic dùng chung ở `frontend/packages/domain`.
 - Fixture dùng chung: `frontend/packages/fixtures`.
 - Gọi API bằng `createPelaClient` của `@pela/api-contract` (dùng chung với mobile) trong Api repository; xem [README api-contract](../../packages/api-contract/README.md).
+
+## Kiến trúc 4 tầng (Clean Architecture, tài liệu thiết kế của nhóm)
+
+Phụ thuộc hướng vào trong: Presentation → Application → Domain; Infrastructure hiện thực port của Application.
+
+- **Presentation**: route, `RoleGuard`, trang, hook TanStack Query gọi use case. Không chứa logic nghiệp vụ.
+- **Application**: use case như `StartImport`, `SaveImport`, `RetireItem`, `SuspendAccounts`; port `AdminApi`, `FileUploader`, `Clock`.
+- **Domain**: `packages/domain` và `packages/api-contract` dùng chung: validator (4 lựa chọn khác nhau, đáp án thuộc lựa chọn), Topic 20–30 từ… Không import React hay thư viện ngoài.
+- **Infrastructure**: `ApiClient` gọi `/v1/admin/*` qua `createPelaClient` (không tự viết `fetch`, oxlint chặn), tải file thẳng lên Supabase Storage bằng signed upload URL.
+- **Trạng thái**: Zustand chỉ cho phiên đăng nhập và ngôn ngữ; dữ liệu máy chủ do TanStack Query giữ. Form: react-hook-form + Zod (`useFieldArray` cho màn xem trước).
+- **Sidebar** cố định 7 mục theo SRS (Admin.Navigation.Sidebar): Trang chủ, Tài khoản người học, Danh bạ Admin, Lộ trình, Question Bank, Report, Nhật ký hoạt động; "Hồ sơ của tôi" mở từ avatar. Bản PDF ghi 6 mục là bản cũ.
+- Ranh giới được kiểm tự động bằng `frontend/.dependency-cruiser.cjs` (luật `admin-*` và ba luật chung). Không nới lỏng luật để code qua được.
 
 ## Quy tắc UI
 
@@ -37,12 +54,23 @@ pnpm --filter admin-web typecheck
 - Dùng lại component trong `src/core/ui`; mở rộng component có sẵn thay vì tạo bản trùng.
 - Mọi trang có đủ trạng thái loading, empty, error và mất kết nối.
 - Form: react-hook-form + zod, báo lỗi ngay dưới trường (UI-2).
-- Thao tác được bằng bàn phím (focus thấy rõ); phần tử tương tác có nhãn (`aria-label` hoặc label gắn với input) và role đúng.
-- Mọi chuỗi hiển thị qua i18next. R1.0 chỉ cần tiếng Việt (en để sau). Không viết chuỗi cứng trong JSX. Dependency i18next thêm ở bước dựng nền Admin.
+- Thao tác được bằng bàn phím (focus thấy rõ); phần tử tương tác có nhãn (`aria-label` hoặc label gắn với input) và role đúng. Mọi `aria-label` lấy từ `vi.json`.
+- Mỗi trang đặt `document.title` theo mẫu "{Tiêu đề trang} · PELA Admin" (`AdminLayout` làm từ `handle` của route), đổi route thì focus về `h1` của `PageHeader`; đầu trang có liên kết "Bỏ qua tới nội dung chính".
+- Hộp xác nhận mọi thao tác phá hủy dùng `ConfirmDialog` (nút phá hủy màu coral; khi đang xử lý khóa cả hai nút, chặn Esc và bấm ra ngoài).
+- Trang demo component ở `/dev` (chỉ có khi chạy dev, nạp lazy; bản build thật không chứa mã và chữ của trang này).
+- QueryClient mặc định: không retry lỗi 4xx; retry tối đa 1 lần với lỗi mạng hoặc 5xx; tắt `refetchOnWindowFocus`.
+- Mọi chuỗi hiển thị qua i18next, nằm trong `core/infrastructure/i18n/locales/vi.json` (trang demo `/dev` có `dev.vi.json`). R1.0 chỉ cần tiếng Việt. Không viết chuỗi cứng trong JSX (test `noHardcodedText.test.ts` chặn).
 - Trang chỉ gọi use case / interface repository; dữ liệu lấy từ mock repository cho đến khi có API thật.
 - UI không tự tính Sao, streak hay quy tắc tiến độ (BR-23). Giá trị có thể chỉnh (MNT-3) không hard-code.
-- Hỏi trước khi thêm bất kỳ dependency nào (thư viện UI, bảng, biểu đồ…).
+- Hỏi trước khi thêm bất kỳ dependency nào (bảng TanStack Table, biểu đồ…).
 - Số liệu trên Figma chỉ là placeholder.
+
+## Giọng văn và chính tả (chữ tiếng Việt trong giao diện)
+
+- Giọng thông báo của ứng dụng: trung tính, không văn nói (bỏ "mình", "nha", "nhé", "!"), không emoji. Báo lỗi theo dạng "điều đã xảy ra + Vui lòng …", ví dụ "Không thể tải dữ liệu. Vui lòng thử lại."; đề nghị dạng "Vui lòng …".
+- Dấu thanh **kiểu cũ**: với vần mở oa, oe, uy, dấu đặt trên nguyên âm đầu. Dùng: xóa, khóa, hòa, tọa · khỏe, lòe · hủy, thủy, lũy. Không dùng: xoá, khoá, hoà, toạ · khoẻ, loè · huỷ, thuỷ, luỹ. (Vần có âm cuối như "hoàn", "khoản", "thoát" giữ nguyên; "qu" là phụ âm nên "quý", "quà" giữ nguyên.) Test `viSpelling.test.ts` quét `vi.json` và `dev.vi.json`.
+- Thuật ngữ đã chốt: **Đình chỉ / Gỡ đình chỉ** cho tài khoản và Report (trạng thái "Đang hoạt động" / "Đang bị đình chỉ"; "Tạm khóa" chỉ cho khóa đăng nhập do nhập sai), **Phát hành** ("Bản nháp" / "Đã phát hành"), **Ngừng sử dụng** không có kích hoạt lại ở R1.0. Chi tiết: [`docs/ui/admin-flow-review.md`](../../../docs/ui/admin-flow-review.md).
+- Nhãn trên Figma ghi kiểu mới hoặc tiếng Anh: theo quy tắc này và ghi vào `docs/ui/design-gaps.md`; Figma do nhóm tự cập nhật.
 
 ## Thiếu sót thiết kế
 
