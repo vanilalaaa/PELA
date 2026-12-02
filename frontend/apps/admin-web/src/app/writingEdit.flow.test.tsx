@@ -149,4 +149,33 @@ describe('Sửa đề Writing đã lưu', () => {
     expect(await screen.findByText(t('writing.notConnected'))).toBeInTheDocument()
     expect(screen.queryByRole('form')).not.toBeInTheDocument()
   })
+
+  it('Ngừng sử dụng ở trang sửa: cảnh báo cache Writing AI, xác nhận xong chuyển sang chỉ xem; đề đã ngừng không còn nút', async () => {
+    const { user, mock } = setup(ACTIVE.itemId)
+    await screen.findByDisplayValue(ACTIVE.text)
+    await user.click(screen.getByRole('button', { name: t('writing.retire.action') }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog.textContent).toContain(t('writing.retire.body'))
+    expect(dialog.textContent).toContain(t('writing.retire.cache'))
+    await user.click(within(dialog).getByRole('button', { name: t('writing.retire.action') }))
+    expect(await screen.findByText(t('writing.edit.retiredNote'))).toBeInTheDocument()
+    expect((await mock.import.getItem(ACTIVE.itemId)).status).toBe('retired')
+    expect(screen.queryByRole('button', { name: t('writing.retire.action') })).not.toBeInTheDocument()
+  })
+
+  it('đề đã ngừng sẵn: không có nút Ngừng sử dụng', async () => {
+    setup(RETIRED.itemId)
+    await screen.findByDisplayValue(RETIRED.text)
+    expect(screen.queryByRole('button', { name: t('writing.retire.action') })).not.toBeInTheDocument()
+  })
+
+  it('ngừng thất bại (lỗi máy chủ): đóng hộp, báo lỗi, đề giữ nguyên để sửa', async () => {
+    const { user, mock } = setup(ACTIVE.itemId)
+    vi.spyOn(mock.import, 'retireItem').mockRejectedValueOnce(new ApiRequestError(500, 'INTERNAL', 'x'))
+    await screen.findByDisplayValue(ACTIVE.text)
+    await user.click(screen.getByRole('button', { name: t('writing.retire.action') }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: t('writing.retire.action') }))
+    expect(await screen.findByText(t('writing.errors.server'))).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
 })

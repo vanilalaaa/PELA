@@ -1,6 +1,7 @@
 /** Danh sách đề Writing đầu-cuối với server giả (app/ vì nối hạ tầng mock vào giao diện). */
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import adminData from '@pela/fixtures/mock/writing-admin.json'
 import sampleTxt from '@pela/fixtures/mock/writing-import.txt?raw'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -169,5 +170,31 @@ describe('Tab Writing: nút Thêm và job nền', () => {
     await user.click(within(strip).getByRole('link', { name: t('writing.list.jobs.open') }))
     expect(router.state.location.pathname).toBe('/question-bank/new/writing')
     expect(router.state.location.search).toBe(`?job=${id}`)
+  })
+
+  it('Ngừng sử dụng từ danh sách: hộp xác nhận nêu rõ cache Writing AI hết hạn, hủy thì không đổi, xác nhận thì Đã ngừng', async () => {
+    const seed = adminData.seedItems.find((x) => x.status === 'active')!
+    const { user, mock } = setup(`/question-bank?tab=writing&q=${encodeURIComponent(seed.text.slice(0, 40))}`)
+    await screen.findByRole('table')
+    await user.click(screen.getByRole('button', { name: t('table.rowActions', { name: seed.text }) }))
+    await user.click(await screen.findByRole('menuitem', { name: t('writing.retire.action') }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog.textContent).toContain(t('writing.retire.body'))
+    expect(dialog.textContent).toContain(t('writing.retire.cache'))
+    await user.click(within(dialog).getByRole('button', { name: t('common.cancel') }))
+    expect((await mock.import.getItem(seed.itemId)).status).toBe('active')
+    await user.click(screen.getByRole('button', { name: t('table.rowActions', { name: seed.text }) }))
+    await user.click(await screen.findByRole('menuitem', { name: t('writing.retire.action') }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: t('writing.retire.action') }))
+    await waitFor(async () => expect((await mock.import.getItem(seed.itemId)).status).toBe('retired'))
+  })
+
+  it('đề đã ngừng không có thao tác Ngừng sử dụng ở hàng', async () => {
+    const seed = adminData.seedItems.find((x) => x.status === 'retired')!
+    const { user } = setup(`/question-bank?tab=writing&q=${encodeURIComponent(seed.text.slice(0, 40))}`)
+    await screen.findByRole('table')
+    await user.click(screen.getByRole('button', { name: t('table.rowActions', { name: seed.text }) }))
+    expect(await screen.findByRole('menuitem', { name: t('writing.list.viewEdit') })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: t('writing.retire.action') })).not.toBeInTheDocument()
   })
 })

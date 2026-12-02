@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { WRITING_CEFR_LEVELS, WRITING_QUESTION_TYPES } from '@pela/domain'
@@ -15,6 +15,7 @@ import { useWritingOptions } from './useWritingData'
 import { WRITING_SORTABLE, useWritingList } from './useWritingList'
 import { WritingActiveJobs } from './WritingActiveJobs'
 import { WritingNotConnected } from './WritingNotConnected'
+import { WritingRetireDialog } from './WritingRetireDialog'
 
 const STATUSES = ['active', 'retired'] as const
 
@@ -41,6 +42,7 @@ export function WritingListView() {
   const url = useTableUrlState(schema)
   const { result } = useWritingList(url.state, connected)
 
+  const [retiring, setRetiring] = useState<string | null>(null)
   const data = result.data
   const open = (r: WritingListItem) => void navigate(`/question-bank/writing/${r.itemId}`)
 
@@ -77,7 +79,12 @@ export function WritingListView() {
         url={url}
         onRowOpen={open}
         emptyState={<EmptyState title={t('writing.list.empty')} description={t('writing.list.emptyBody')} />}
-        rowActions={(r) => <DropdownMenuItem onSelect={() => open(r)}>{t('writing.list.viewEdit')}</DropdownMenuItem>}
+        rowActions={(r) => (
+          <>
+            <DropdownMenuItem onSelect={() => open(r)}>{t('writing.list.viewEdit')}</DropdownMenuItem>
+            {r.status === 'active' ? <DropdownMenuItem onSelect={() => setRetiring(r.itemId)}>{t('writing.retire.action')}</DropdownMenuItem> : null}
+          </>
+        )}
         toolbar={
           <DataTableToolbar
             url={url}
@@ -91,6 +98,7 @@ export function WritingListView() {
           />
         }
       />
+      <WritingRetireDialog itemId={retiring} onClose={() => setRetiring(null)} />
     </div>
   )
 }

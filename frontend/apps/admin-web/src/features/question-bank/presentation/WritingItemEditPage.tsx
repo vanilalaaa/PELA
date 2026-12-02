@@ -16,6 +16,7 @@ import type { SavedWritingItem, WritingItemInput, WritingOptions } from '../appl
 import { useInvalidateWriting, useWritingOptions, writingKeys } from './useWritingData'
 import { WritingItemForm } from './WritingItemForm'
 import { WritingNotConnected } from './WritingNotConnected'
+import { WritingRetireDialog } from './WritingRetireDialog'
 import { writingFailureText } from './writingErrorText'
 
 const toInput = (item: SavedWritingItem): WritingItemInput => ({
@@ -78,6 +79,7 @@ function EditView({ item, options, onSaved }: { item: SavedWritingItem; options:
   const retired = item.status === 'retired'
   const initial = useMemo(() => toInput(item), [item])
   const [failure, setFailure] = useState<ImportFailure | null>(null)
+  const [retireOpen, setRetireOpen] = useState(false)
 
   const save = useMutation({
     mutationFn: (input: WritingItemInput) => writing.import.updateItem(item.itemId, input),
@@ -95,12 +97,19 @@ function EditView({ item, options, onSaved }: { item: SavedWritingItem; options:
         title={retired ? t('writing.edit.view') : t('writing.edit.title')}
         description={`${item.topic} · ${item.cefrLevel}`}
         actions={
-          <Button asChild variant="ghost">
-            <Link to="/question-bank?tab=writing">
-              <ArrowLeft aria-hidden="true" size={18} weight="bold" />
-              {t('writing.edit.back')}
-            </Link>
-          </Button>
+          <>
+            <Button asChild variant="ghost">
+              <Link to="/question-bank?tab=writing">
+                <ArrowLeft aria-hidden="true" size={18} weight="bold" />
+                {t('writing.edit.back')}
+              </Link>
+            </Button>
+            {!retired ? (
+              <Button variant="destructive-soft" onClick={() => setRetireOpen(true)}>
+                {t('writing.retire.action')}
+              </Button>
+            ) : null}
+          </>
         }
       />
       <WritingItemForm
@@ -138,6 +147,7 @@ function EditView({ item, options, onSaved }: { item: SavedWritingItem; options:
           save.mutate(input)
         }}
       />
+      <WritingRetireDialog itemId={retireOpen ? item.itemId : null} onClose={() => setRetireOpen(false)} onRetired={onSaved} onFailed={setFailure} />
     </>
   )
 }
