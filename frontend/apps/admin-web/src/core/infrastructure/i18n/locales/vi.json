@@ -137,5 +137,34 @@
   },
   "session": {
     "checking": "Đang kiểm tra phiên đăng nhập…"
+  },
+  "table": {
+    "range": "Hiển thị {{from}}–{{to}} trên {{total}}",
+    "pagination": "Phân trang",
+    "prev": "Trang trước",
+    "next": "Trang sau",
+    "page": "Trang {{page}}",
+    "pageSize": "Số dòng mỗi trang",
+    "pageSizeOption": "{{count}} dòng",
+    "sortBy": "Sắp xếp theo {{column}}",
+    "selectAll": "Chọn tất cả trên trang này",
+    "selectRow": "Chọn {{name}}",
+    "rowActions": "Thao tác cho {{name}}",
+    "actionsColumn": "Thao tác",
+    "selected": "Đã chọn {{count}}",
+    "clearSelection": "Bỏ chọn",
+    "bulkBar": "Thao tác hàng loạt",
+    "search": "Tìm kiếm",
+    "filters": "Bộ lọc",
+    "dateFrom": "Từ ngày",
+    "dateTo": "Đến ngày",
+    "rangeBoth": "{{from}} – {{to}}",
+    "rangeFrom": "Từ {{from}}",
+    "rangeTo": "Đến {{to}}",
+    "rangeError": {
+      "order": "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.",
+      "future": "Không chọn ngày trong tương lai.",
+      "invalid": "Ngày không hợp lệ."
+    }
   }
 }

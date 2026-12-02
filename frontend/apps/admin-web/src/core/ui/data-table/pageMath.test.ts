@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampPage, displayRange, lastPageOf, pageItems } from './pagination'
+import { clampPage, displayRange, lastPageOf, pageItems } from './pageMath'
 
 describe('displayRange', () => {
   it('trang đầu, giữa, cuối (126 dòng, cỡ 20)', () => {
