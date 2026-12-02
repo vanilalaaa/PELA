@@ -154,8 +154,8 @@ public class AccountService implements AccountUseCase {
 
     private static void requireAvailable(String field, Instant changeableAt) {
         if (changeableAt != null) {
-            throw new ConflictException("PROFILE_CHANGE_COOLDOWN", "This field cannot be changed yet",
-                    Map.of("field", field, "changeableAt", changeableAt.toString()));
+            throw new ConflictException("COOLDOWN_ACTIVE", "This field cannot be changed yet",
+                    Map.of("field", field, "nextChangeAt", changeableAt.toString()));
         }
     }
 

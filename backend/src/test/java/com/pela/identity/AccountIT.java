@@ -100,7 +100,7 @@ class AccountIT extends PostgresIntegrationTest {
         mvc.perform(as(patch("/v1/account")).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"fullName\":\"Again\"}"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error.code").value("PROFILE_CHANGE_COOLDOWN"))
+                .andExpect(jsonPath("$.error.code").value("COOLDOWN_ACTIVE"))
                 .andExpect(jsonPath("$.error.details.field").value("fullName"));
         // Gửi lại đúng giá trị hiện tại không tính là đổi
         mvc.perform(as(patch("/v1/account")).contentType(MediaType.APPLICATION_JSON)

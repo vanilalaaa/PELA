@@ -332,7 +332,7 @@ paths:
         '403': {$ref: '#/components/responses/AccountBlocked'}
         '409':
           description: |
-            PROFILE_CHANGE_COOLDOWN — details {field, changeableAt}; USERNAME_TAKEN — details {field}.
+            COOLDOWN_ACTIVE — details {field, nextChangeAt}; USERNAME_TAKEN — details {field}.
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422': {$ref: '#/components/responses/ValidationFailed'}
     delete:

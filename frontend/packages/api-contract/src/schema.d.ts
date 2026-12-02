@@ -2112,7 +2112,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["AccountBlocked"];
-            /** @description PROFILE_CHANGE_COOLDOWN — details {field, changeableAt}; USERNAME_TAKEN — details {field}. */
+            /** @description COOLDOWN_ACTIVE — details {field, nextChangeAt}; USERNAME_TAKEN — details {field}. */
             409: {
                 headers: {
                     [name: string]: unknown;
