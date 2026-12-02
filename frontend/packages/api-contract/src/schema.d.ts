@@ -643,6 +643,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/topics/{topicId}/final-test/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bắt đầu Final Test - chỉ khi online (UC-07, FinalTest.Take, BR-20, Offline.OnlineOnly)
+         * @description Mở khi mọi Lesson của Topic đã hoàn thành. `final_test.question_count` câu sinh theo luật từ toàn bộ từ của Topic
+         *     (dạng câu của Daily Challenge), mỗi lượt một bộ mới; lượt được tính ngay khi bắt đầu. Đang có lượt chưa nộp thì
+         *     trả lại đúng lượt đó (`resumed = true`). Không có giờ thi; `deadlineAt` chỉ để đóng bài bỏ dở.
+         */
+        post: operations["startFinalTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/topics/{topicId}/final-test/{attemptId}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Nộp Final Test; trả kết quả và Lesson nên ôn lại (UC-07, BR-6, BR-10, BR-20, BR-23)
+         * @description Server chấm lại; câu không gửi tính sai. Đạt (≥ `final_test.pass_percent`) → Topic completed, mọi từ của Topic vào
+         *     review pool (từ có error_count ≥ `srs.weak_error_count` nhận EF thấp hơn), mở Topic kế hoặc lên cấp kế nếu là
+         *     Topic cuối. Trượt lượt cuối của chu kỳ → khoá tới khi đủ `final_test.unlock_stars` sao (mỗi lần mở 1 lượt).
+         *     Không cho Star (BR-10). Gửi lại lượt đã chấm trả đúng kết quả cũ.
+         */
+        post: operations["submitFinalTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/topics/{topicId}/final-test/{attemptId}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Xem kết quả chi tiết một lần làm (UC-07)
+         * @description Lượt bỏ dở đã quá hạn được chấm (expired) khi xem.
+         */
+        get: operations["getFinalTestResult"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/topics/{topicId}/final-test/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lịch sử các lần làm và số lượt còn lại (UC-07, BR-20, AS-5) */
+        get: operations["listFinalTestAttempts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/me": {
         parameters: {
             query?: never;
@@ -1467,6 +1549,46 @@ export interface components {
                 /** @description final_test.unlock_stars (AS-5) */
                 starsRequiredToUnlock: number;
             };
+        };
+        FinalTestResult: {
+            /** Format: uuid */
+            attemptId: string;
+            /** Format: uuid */
+            topicId: string;
+            /** @enum {string} */
+            status: "submitted" | "expired";
+            unlockCycle: number;
+            attemptNumber: number;
+            score: number;
+            correctCount: number;
+            totalCount: number;
+            passed: boolean;
+            /** @enum {string} */
+            topicStatus: "available" | "in_progress" | "completed" | "locked";
+            /** @description Trong chu kỳ hiện tại (0 khi đã đạt hoặc đang khoá) */
+            attemptsRemaining: number;
+            /** @description Lesson có nhiều từ sai nhất trước (FinalTest.Take.Progress); rỗng khi đạt */
+            recommendedLessons: {
+                /** Format: uuid */
+                lessonId: string;
+                orderIndex: number;
+                missedCount: number;
+            }[];
+            unlockedTopic?: {
+                /** Format: uuid */
+                topicId: string;
+                name: string;
+                orderIndex: number;
+            } | null;
+            /** @description Số từ vào REVIEW_CARD khi đạt (BR-20) */
+            wordsAddedToReview: number;
+            /**
+             * @description Cấp mới khi đạt Topic cuối của cấp hiện tại
+             * @enum {string|null}
+             */
+            newLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | null;
+            /** Format: date-time */
+            submittedAt: string;
         };
         WritingSubmitRequest: {
             /**
@@ -3593,6 +3715,229 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             /** @description LESSON_NOT_FOUND; LESSON_NOT_COMPLETED */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    startFinalTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đề bài (không kèm đáp án) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        attemptId: string;
+                        /** Format: uuid */
+                        topicId: string;
+                        unlockCycle: number;
+                        attemptNumber: number;
+                        attemptsAllowed: number;
+                        questions: {
+                            /** Format: uuid */
+                            questionId: string;
+                            position: number;
+                            /** Format: uuid */
+                            vocabId: string;
+                            /** @enum {string} */
+                            type: "mcq" | "fill_blank" | "spelling" | "listen_choose";
+                            prompt: string;
+                            options: string[];
+                            hint?: string | null;
+                            answerLength?: number | null;
+                        }[];
+                        /** Format: date-time */
+                        deadlineAt: string;
+                        /** Format: date-time */
+                        serverTime: string;
+                        resumed: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Mã: TOPIC_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description FINAL_TEST_PASSED; LESSONS_INCOMPLETE; TOPIC_LOCKED (Topic chưa mở); ONBOARDING_INCOMPLETE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Hết lượt / đang khoá (BR-20). Mã: FINAL_TEST_LOCKED, details {starsEarnedSinceLock, starsRequiredToUnlock} */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Topic không đủ từ. Mã: FINAL_TEST_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    submitFinalTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topicId: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssessmentSubmitRequest"];
+            };
+        };
+        responses: {
+            /** @description Kết quả */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinalTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description ATTEMPT_NOT_FOUND; TOPIC_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getFinalTestResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topicId: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kết quả */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinalTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description ATTEMPT_NOT_FOUND; TOPIC_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Chưa nộp và còn hạn. Mã: ATTEMPT_IN_PROGRESS */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listFinalTestAttempts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lịch sử */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        topicId: string;
+                        /** @enum {string} */
+                        finalTestStatus: "locked" | "available" | "passed";
+                        lockReason?: string | null;
+                        unlockCycle: number;
+                        attemptsUsed: number;
+                        attemptsAllowed: number;
+                        attemptsRemaining: number;
+                        starsEarnedSinceLock: number;
+                        starsRequiredToUnlock: number;
+                        attempts: {
+                            /** Format: uuid */
+                            attemptId: string;
+                            unlockCycle: number;
+                            attemptNumber: number;
+                            /** @enum {string} */
+                            status: "in_progress" | "submitted" | "expired";
+                            score?: number | null;
+                            passed?: boolean | null;
+                            /** Format: date-time */
+                            attemptedAt: string;
+                            /** Format: date-time */
+                            submittedAt?: string | null;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Mã: TOPIC_NOT_FOUND */
             404: {
                 headers: {
                     [name: string]: unknown;

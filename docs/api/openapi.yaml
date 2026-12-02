@@ -1095,6 +1095,155 @@ paths:
         '404':
           description: "LESSON_NOT_FOUND; LESSON_NOT_COMPLETED"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /topics/{topicId}/final-test/start:
+    post:
+      summary: Bắt đầu Final Test - chỉ khi online (UC-07, FinalTest.Take, BR-20, Offline.OnlineOnly)
+      description: |
+        Mở khi mọi Lesson của Topic đã hoàn thành. `final_test.question_count` câu sinh theo luật từ toàn bộ từ của Topic
+        (dạng câu của Daily Challenge), mỗi lượt một bộ mới; lượt được tính ngay khi bắt đầu. Đang có lượt chưa nộp thì
+        trả lại đúng lượt đó (`resumed = true`). Không có giờ thi; `deadlineAt` chỉ để đóng bài bỏ dở.
+      operationId: startFinalTest
+      tags: [roadmap]
+      parameters:
+        - {name: topicId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Đề bài (không kèm đáp án)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [attemptId, topicId, unlockCycle, attemptNumber, attemptsAllowed, questions, deadlineAt, serverTime, resumed]
+                properties:
+                  attemptId: {type: string, format: uuid}
+                  topicId: {type: string, format: uuid}
+                  unlockCycle: {type: integer}
+                  attemptNumber: {type: integer}
+                  attemptsAllowed: {type: integer}
+                  questions:
+                    type: array
+                    items:
+                      type: object
+                      required: [questionId, position, vocabId, type, prompt, options]
+                      properties:
+                        questionId: {type: string, format: uuid}
+                        position: {type: integer}
+                        vocabId: {type: string, format: uuid}
+                        type: {type: string, enum: [mcq, fill_blank, spelling, listen_choose]}
+                        prompt: {type: string}
+                        options: {type: array, items: {type: string}}
+                        hint: {type: [string, 'null']}
+                        answerLength: {type: [integer, 'null']}
+                  deadlineAt: {type: string, format: date-time}
+                  serverTime: {type: string, format: date-time}
+                  resumed: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: "Mã: TOPIC_NOT_FOUND"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: "FINAL_TEST_PASSED; LESSONS_INCOMPLETE; TOPIC_LOCKED (Topic chưa mở); ONBOARDING_INCOMPLETE"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '423':
+          description: "Hết lượt / đang khoá (BR-20). Mã: FINAL_TEST_LOCKED, details {starsEarnedSinceLock, starsRequiredToUnlock}"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '503':
+          description: "Topic không đủ từ. Mã: FINAL_TEST_UNAVAILABLE"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /topics/{topicId}/final-test/{attemptId}/submit:
+    post:
+      summary: Nộp Final Test; trả kết quả và Lesson nên ôn lại (UC-07, BR-6, BR-10, BR-20, BR-23)
+      description: |
+        Server chấm lại; câu không gửi tính sai. Đạt (≥ `final_test.pass_percent`) → Topic completed, mọi từ của Topic vào
+        review pool (từ có error_count ≥ `srs.weak_error_count` nhận EF thấp hơn), mở Topic kế hoặc lên cấp kế nếu là
+        Topic cuối. Trượt lượt cuối của chu kỳ → khoá tới khi đủ `final_test.unlock_stars` sao (mỗi lần mở 1 lượt).
+        Không cho Star (BR-10). Gửi lại lượt đã chấm trả đúng kết quả cũ.
+      operationId: submitFinalTest
+      tags: [roadmap]
+      parameters:
+        - {name: topicId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: attemptId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssessmentSubmitRequest'}
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinalTestResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: "ATTEMPT_NOT_FOUND; TOPIC_NOT_FOUND"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /topics/{topicId}/final-test/{attemptId}/result:
+    get:
+      summary: Xem kết quả chi tiết một lần làm (UC-07)
+      description: Lượt bỏ dở đã quá hạn được chấm (expired) khi xem.
+      operationId: getFinalTestResult
+      tags: [roadmap]
+      parameters:
+        - {name: topicId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: attemptId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinalTestResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: "ATTEMPT_NOT_FOUND; TOPIC_NOT_FOUND"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: "Chưa nộp và còn hạn. Mã: ATTEMPT_IN_PROGRESS"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /topics/{topicId}/final-test/attempts:
+    get:
+      summary: Lịch sử các lần làm và số lượt còn lại (UC-07, BR-20, AS-5)
+      operationId: listFinalTestAttempts
+      tags: [roadmap]
+      parameters:
+        - {name: topicId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Lịch sử
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [topicId, finalTestStatus, unlockCycle, attemptsUsed, attemptsAllowed, attemptsRemaining, starsEarnedSinceLock, starsRequiredToUnlock, attempts]
+                properties:
+                  topicId: {type: string, format: uuid}
+                  finalTestStatus: {type: string, enum: [locked, available, passed]}
+                  lockReason: {type: [string, 'null']}
+                  unlockCycle: {type: integer}
+                  attemptsUsed: {type: integer}
+                  attemptsAllowed: {type: integer}
+                  attemptsRemaining: {type: integer}
+                  starsEarnedSinceLock: {type: integer}
+                  starsRequiredToUnlock: {type: integer}
+                  attempts:
+                    type: array
+                    items:
+                      type: object
+                      required: [attemptId, unlockCycle, attemptNumber, status, attemptedAt]
+                      properties:
+                        attemptId: {type: string, format: uuid}
+                        unlockCycle: {type: integer}
+                        attemptNumber: {type: integer}
+                        status: {type: string, enum: [in_progress, submitted, expired]}
+                        score: {type: [integer, 'null']}
+                        passed: {type: [boolean, 'null']}
+                        attemptedAt: {type: string, format: date-time}
+                        submittedAt: {type: [string, 'null'], format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: "Mã: TOPIC_NOT_FOUND"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /admin/me:
     get:
       summary: Hồ sơ Admin — Admin web gọi để xác nhận quyền (SEC-3)
@@ -2153,6 +2302,41 @@ components:
             questionCount: {type: integer}
             starsEarnedSinceLock: {type: integer}
             starsRequiredToUnlock: {type: integer, description: final_test.unlock_stars (AS-5)}
+    FinalTestResult:
+      type: object
+      required: [attemptId, topicId, status, unlockCycle, attemptNumber, score, correctCount, totalCount, passed, topicStatus, attemptsRemaining, recommendedLessons, wordsAddedToReview, submittedAt]
+      properties:
+        attemptId: {type: string, format: uuid}
+        topicId: {type: string, format: uuid}
+        status: {type: string, enum: [submitted, expired]}
+        unlockCycle: {type: integer}
+        attemptNumber: {type: integer}
+        score: {type: integer, minimum: 0, maximum: 100}
+        correctCount: {type: integer}
+        totalCount: {type: integer}
+        passed: {type: boolean}
+        topicStatus: {type: string, enum: [available, in_progress, completed, locked]}
+        attemptsRemaining: {type: integer, description: Trong chu kỳ hiện tại (0 khi đã đạt hoặc đang khoá)}
+        recommendedLessons:
+          type: array
+          description: Lesson có nhiều từ sai nhất trước (FinalTest.Take.Progress); rỗng khi đạt
+          items:
+            type: object
+            required: [lessonId, orderIndex, missedCount]
+            properties:
+              lessonId: {type: string, format: uuid}
+              orderIndex: {type: integer}
+              missedCount: {type: integer}
+        unlockedTopic:
+          type: [object, 'null']
+          required: [topicId, name, orderIndex]
+          properties:
+            topicId: {type: string, format: uuid}
+            name: {type: string}
+            orderIndex: {type: integer}
+        wordsAddedToReview: {type: integer, description: Số từ vào REVIEW_CARD khi đạt (BR-20)}
+        newLevel: {type: [string, 'null'], enum: [A1, A2, B1, B2, C1, C2, null], description: Cấp mới khi đạt Topic cuối của cấp hiện tại}
+        submittedAt: {type: string, format: date-time}
     WritingSubmitRequest:
       type: object
       required: [submissionId, promptSource, text]
