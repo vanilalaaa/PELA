@@ -78,6 +78,19 @@ flowchart LR
   RP --> BL[Báo lỗi ứng dụng → Xử lý xong / Bỏ qua]
 ```
 
+## P8 đợt 3: Tài khoản người học, đối chiếu Figma với SRS (03/12/2026)
+
+Đã xem 6 khung: chi tiết [978:66159](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=978-66159), tab Hoạt động [978:66515](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=978-66515), Dialog Tạm khóa [1016:82834](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=1016-82834), Mở khóa [1016:82868](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=1016-82868), Xóa [1016:82885](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=1016-82885) (danh sách ADMIN-FLOW-3, 20, 21 đã duyệt từ trước). Lệch thì theo SRS; ADMIN-FLOW-3, 4, 5, 13, 16, 20, 21 ở bảng trên vẫn là chuẩn của hộp thoại, nhãn và trạng thái.
+
+| Mã | Khung | Figma | Đã làm theo | Căn cứ |
+|---|---|---|---|---|
+| ADMIN-FLOW-36 | Chi tiết | Tab "Lịch sử học tập" (bảng Topic, Lesson, Ngày hoàn thành, Điểm), dòng "Topic đang học" và danh hiệu "Thợ học nghề" | Không dựng. Hai tab là "Hoạt động gần đây" và "Report" (ADMIN-FLOW-16); "Hoạt động gần nhất" lấy từ hoạt động mới nhất | UC-16 bước 2 chỉ có hoạt động học gần đây, Sao, streak và lịch sử report; Bảng 6.13 không có dữ liệu bảng Topic/Lesson, danh hiệu |
+| ADMIN-FLOW-37 | Chi tiết | "Gửi report #R-…" lẫn trong danh sách hoạt động; ô Streak màu cam | Report tách khỏi hoạt động học, nằm ở tab Report (về họ và do họ gửi, mỗi loại tối đa 10 report gần nhất kèm tổng số, API-42). Ô Streak dùng màu coral của theme vì chưa có token cam | ADMIN-FLOW-16; quy tắc không hard-code màu |
+| ADMIN-FLOW-38 | Dialog Tạm khóa | Chỉ 7 ngày / 30 ngày / Vĩnh viễn, ô lý do một dòng, câu mô tả "không đăng nhập được… dữ liệu học vẫn được giữ", nút "Suspend" | "Đình chỉ tài khoản?" với 7 ngày / 30 ngày / Số ngày khác (≥ 1) / Vĩnh viễn; Lý do bắt buộc ≤ 255 ký tự (ô nhiều dòng, có đếm ký tự); ghi "Người học bị đăng xuất khỏi mọi thiết bị, bị ẩn khỏi người học khác và nhận email thông báo." và "Người học sẽ thấy lý do này khi đăng nhập." Hộp dùng chung với Report (`core/ui/suspend-dialog.tsx`) | UC-16 bước 3, A1; UC-01 2.0.E4; bổ sung "bị ẩn khỏi người học khác" cho ADMIN-FLOW-5 |
+| ADMIN-FLOW-39 | Danh sách | Chọn kỳ Ngày / Tuần / Tháng / Năm nhưng không nói kỳ làm gì | Nút nhanh đặt khoảng "Ngày đăng ký": hôm nay, 7 ngày, 30 ngày, 12 tháng (tính lùi từ hôm nay theo giờ Việt Nam, gồm cả hôm nay). Kỳ nằm trên URL (`period`); Admin sửa ngày bằng tay thì bỏ chọn kỳ, "Xóa bộ lọc" bỏ cả kỳ; mở lại liên kết sang ngày khác thì kỳ không còn khớp nên bỏ kỳ, giữ ngày. Server chỉ nhận `registeredFrom/registeredTo` | UC-16 bước 1 chỉ nói "chọn kỳ", không định nghĩa |
+| ADMIN-FLOW-40 | Chọn nhiều | Thanh chọn nhiều có Suspend/Unlock (ADMIN-FLOW-3) nhưng chưa nói dòng không hợp lệ | Nút Đình chỉ bật khi có ít nhất một dòng đang hoạt động; nút Gỡ đình chỉ bật khi có ít nhất một dòng đang bị đình chỉ. Dòng không hợp lệ (Đình chỉ: đang bị đình chỉ hoặc Chờ xóa, để không rút ngắn đình chỉ vĩnh viễn; Gỡ: không bị đình chỉ) bị bỏ qua, ghi ở dòng phụ của hộp và trong toast "Bỏ qua {m} tài khoản…"; chỉ gửi id hợp lệ. Lỗi giữ hộp và lựa chọn để thử lại. Không có xóa hàng loạt | UC-16 A1, bước 5; AGENTS admin (thao tác hàng loạt thành công một phần) |
+| ADMIN-FLOW-41 | Chi tiết, danh sách | Chưa nói tài khoản Admin và trạng thái hết hạn | Id thuộc Admin hiện "Không tìm thấy tài khoản" như id không tồn tại (404 giống hệt, không lộ là Admin). Trạng thái hiển thị đúng `status` server trả, không suy từ `suspendedUntil` (hết hạn thì server tự gỡ) | UC-16 E1, A2 |
+
 ## Route đề xuất cho admin-web (react-router)
 
 | Path | Màn | Quyền |
