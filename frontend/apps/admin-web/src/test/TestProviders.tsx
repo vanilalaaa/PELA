@@ -3,21 +3,25 @@ import type { ReactNode } from 'react'
 import type { AuthUseCases } from '@/features/auth/application/authUseCases'
 import { UseCasesContext, type ListeningUseCases, type UseCases } from '@/app/useCases'
 import type { LearnersUseCases } from '@/features/learners/application/learnersUseCases'
+import type { ReportsUseCases } from '@/features/reports/application/reportsUseCases'
 import { stubLearners } from './stubLearners'
 import { stubListening } from './stubListening'
+import { stubReports } from './stubReports'
 
-/** Bọc test của trang cần use case và QueryClient; `auth`, `listening` và `learners` ghi đè từng hàm khi cần. */
+/** Bọc test của trang cần use case và QueryClient; `auth`, `listening`, `learners` và `reports` ghi đè từng hàm khi cần. */
 export function TestProviders({
   children,
   auth,
   listening,
   learners,
+  reports,
   queryClient,
 }: {
   children: ReactNode
   auth?: Partial<AuthUseCases>
   listening?: ListeningUseCases
   learners?: Partial<LearnersUseCases>
+  reports?: Partial<ReportsUseCases>
   queryClient?: QueryClient
 }) {
   const value: UseCases = {
@@ -29,6 +33,7 @@ export function TestProviders({
     },
     listening: listening ?? stubListening(),
     learners: stubLearners(learners),
+    reports: stubReports(reports),
     serverClock: { offsetMs: () => 0 },
   }
   return (

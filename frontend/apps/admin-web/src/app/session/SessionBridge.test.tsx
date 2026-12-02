@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthUseCases } from '@/features/auth/application/authUseCases'
 import { stubLearners } from '@/test/stubLearners'
 import { stubListening } from '@/test/stubListening'
+import { stubReports } from '@/test/stubReports'
 import { UseCasesContext } from '../useCases'
 import { SessionBridge } from './SessionBridge'
 import { useSession } from './sessionStore'
@@ -16,7 +17,7 @@ function setup(loadSession: AuthUseCases['loadSession']) {
   queryClient.setQueryData(['x'], 1)
   const auth = { loadSession } as AuthUseCases
   render(
-    <UseCasesContext.Provider value={{ auth, listening: stubListening(), learners: stubLearners(), serverClock: { offsetMs: () => 0 } }}>
+    <UseCasesContext.Provider value={{ auth, listening: stubListening(), learners: stubLearners(), reports: stubReports(), serverClock: { offsetMs: () => 0 } }}>
       <QueryClientProvider client={queryClient}>
         <SessionBridge />
       </QueryClientProvider>

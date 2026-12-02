@@ -33,7 +33,9 @@ export const dataSources: Record<FeatureName, DataSource> = {
   listeningImport: 'api',
   // Danh sách, thứ tự và dải job: mock tới khi backend nối xong (không trộn với listeningImport: xem container.ts).
   listeningCatalog: 'mock',
-  reports: 'mock',
+  // Report người dùng và Báo lỗi ứng dụng (UC-29): `/admin/reports`, `/admin/app-reports` theo Bảng 6.13, DTO tạm ở features/reports/infrastructure/pendingContracts.ts (API-45…49).
+  // Bỏ qua hàng loạt (API-33) không có trong thiết kế nên bị ẩn khi chạy API thật.
+  reports: 'api',
   activityLog: 'mock',
 }
 

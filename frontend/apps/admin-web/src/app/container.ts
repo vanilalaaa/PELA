@@ -7,8 +7,10 @@ import { createAdminApiClient } from '@/core/infrastructure/http/createApiClient
 import { createServerClock } from '@/core/infrastructure/http/serverClock'
 import { initI18n } from '@/core/infrastructure/i18n'
 import { createLocalStorageTokenStore } from '@/core/infrastructure/storage/localStorageTokenStore'
+import type { ReportsUseCases } from '@/features/reports/application/reportsUseCases'
 import { wireLearners } from './learnersWiring'
 import { wireListening } from './listeningWiring'
+import { wireReports } from './reportsWiring'
 import type { ListeningUseCases, UseCases } from './useCases'
 import { readApiBaseUrl, resolveDataSource, type FeatureName } from './config/dataSources'
 import { createQueryClient } from './queryClient'
@@ -45,6 +47,7 @@ export async function bootstrap(): Promise<UseCases> {
   let repo: AuthRepository
   let listening: ListeningUseCases
   let learners: LearnersUseCases
+  let reports: ReportsUseCases
   if (USE_MOCK) {
     const { createMockAuthRepository } = await import('@/features/auth/infrastructure/mock/MockAuthRepository')
     repo = createMockAuthRepository({ tokenStore, delayMs: 400 })
@@ -65,6 +68,15 @@ export async function bootstrap(): Promise<UseCases> {
         return createMockLearners({ storage: safeLocalStorage(), latencyMs: 350 })
       },
     })
+    // Server giả Report: danh bạ nối vào mock Tài khoản (tên, trạng thái, đình chỉ), nên hai trang luôn khớp.
+    reports = await wireReports({
+      client: null,
+      learners,
+      loadMock: async (directory) => {
+        const { createMockReports } = await import('@/features/reports/infrastructure/mock/createMockReports')
+        return createMockReports({ storage: safeLocalStorage(), latencyMs: 350, directory })
+      },
+    })
   } else {
     apiClient = createAdminApiClient({
       baseUrl: env.apiBaseUrl!,
@@ -81,8 +93,9 @@ export async function bootstrap(): Promise<UseCases> {
     repo = createApiAuthRepository(apiClient)
     listening = await wireListening({ client: apiClient, catalogSource: sourceOf('listeningCatalog') })
     learners = await wireLearners({ client: apiClient })
+    reports = await wireReports({ client: apiClient })
   }
-  return { auth: createAuthUseCases(repo, tokenStore), listening, learners, serverClock }
+  return { auth: createAuthUseCases(repo, tokenStore), listening, learners, reports, serverClock }
 }
 
 function safeLocalStorage(): Storage | null {
