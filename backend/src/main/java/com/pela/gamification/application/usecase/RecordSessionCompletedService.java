@@ -1,0 +1,122 @@
+package com.pela.gamification.application.usecase;
+
+import com.pela.gamification.application.port.in.RecordSessionCompletedUseCase;
+import com.pela.gamification.application.port.out.GamificationStorePort;
+import com.pela.gamification.application.port.out.GamificationStorePort.StatCounter;
+import com.pela.gamification.domain.LeaderboardWeek;
+import com.pela.gamification.domain.SessionSource;
+import com.pela.gamification.domain.StreakPolicy;
+import com.pela.gamification.domain.StreakState;
+import com.pela.roadmap.application.port.in.AccumulateFinalTestUnlockStarsUseCase;
+import com.pela.shared.application.port.out.IdGeneratorPort;
+import com.pela.shared.application.port.out.SettingsPort;
+import com.pela.shared.application.port.out.TransactionPort;
+import com.pela.shared.domain.exception.ValidationFailedException;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+
+@Service
+public class RecordSessionCompletedService implements RecordSessionCompletedUseCase {
+
+    static final String STREAK_MILESTONES_SETTING = "streak.milestones";
+
+    private final GamificationStorePort store;
+    private final AccumulateFinalTestUnlockStarsUseCase unlock;
+    private final BadgeAwarder badges;
+    private final GamificationClock clock;
+    private final SettingsPort settings;
+    private final IdGeneratorPort ids;
+    private final TransactionPort tx;
+
+    public RecordSessionCompletedService(GamificationStorePort store, AccumulateFinalTestUnlockStarsUseCase unlock,
+            BadgeAwarder badges, GamificationClock clock, SettingsPort settings, IdGeneratorPort ids,
+            TransactionPort tx) {
+        this.store = store;
+        this.unlock = unlock;
+        this.badges = badges;
+        this.clock = clock;
+        this.settings = settings;
+        this.ids = ids;
+        this.tx = tx;
+    }
+
+    @Override
+    public Result record(Command c) {
+        validate(c);
+        SessionSource source = c.source();
+        int starsAdded = source.replayable() ? c.starsAdded() : c.rating();
+        Instant now = clock.now();
+        Instant completedAt = c.completedAt() == null || c.completedAt().isAfter(now) ? now : c.completedAt();
+        LocalDate day = LocalDate.ofInstant(completedAt, clock.learnerZone(c.userId()));
+        LocalDate weekStart = LeaderboardWeek.containing(completedAt, clock.leaderboardZone()).start();
+
+        return tx.inTransaction(() -> {
+            if (!store.claimRecord(source.code(), c.sourceId(), c.userId(), c.rating(), starsAdded, completedAt)) {
+                StreakState s = store.findStreak(c.userId());
+                return new Result(true, 0, StreakPolicy.currentAt(s, clock.learnerToday(c.userId())), List.of(),
+                        List.of());
+            }
+            if (starsAdded > 0) {
+                store.insertStarEvent(ids.newId(), c.userId(), source.code(), c.sourceId(), starsAdded, completedAt,
+                        day, weekStart);
+            }
+            store.incrementStats(c.userId(), counterOf(source), starsAdded);
+
+            StreakState before = store.lockStreak(c.userId());
+            StreakState after = StreakPolicy.recordActivity(before, day);
+            store.saveStreak(c.userId(), after);
+            store.markStreakDay(c.userId(), day, "active");
+            streakMilestone(c.userId(), before, after, now);
+
+            // BR-20: Listening theo phần tăng (BR-36); Lesson đủ rating nhưng chỉ khi Topic của Lesson đang khoá
+            int unlockStars = source == SessionSource.LISTENING ? starsAdded : c.rating();
+            List<UUID> unlocked = unlock.accumulate(c.userId(), unlockStars,
+                    source == SessionSource.LESSON ? c.lessonId() : null);
+
+            int today = StreakPolicy.currentAt(after, clock.learnerToday(c.userId()));
+            List<UUID> newBadges = badges.evaluate(c.userId(), today, now);
+            return new Result(false, starsAdded, today, newBadges, unlocked);
+        });
+    }
+
+    private void streakMilestone(UUID userId, StreakState before, StreakState after, Instant at) {
+        if (after.current() == before.current()) {
+            return;
+        }
+        Integer[] marks = settings.json(STREAK_MILESTONES_SETTING, Integer[].class).orElse(new Integer[0]);
+        if (Arrays.asList(marks).contains(after.current())) {
+            store.insertMilestone(ids.newId(), userId, "streak", Map.of("days", after.current()), at);
+        }
+    }
+
+    private static StatCounter counterOf(SessionSource source) {
+        return switch (source) {
+            case LESSON -> StatCounter.LESSONS_COMPLETED;
+            case DAILY -> StatCounter.DAILY_CHALLENGES_DONE;
+            case WEEKLY -> null;
+            case LISTENING -> StatCounter.LISTENING_COMPLETED;
+            case WRITING -> StatCounter.WRITINGS_SUBMITTED;
+        };
+    }
+
+    private static void validate(Command c) {
+        if (c == null || c.userId() == null || c.source() == null || c.sourceId() == null) {
+            throw new ValidationFailedException("userId, source and sourceId are required");
+        }
+        int max = c.source().maxStars();
+        if (c.rating() < 0 || c.rating() > max) {
+            throw new ValidationFailedException("rating must be between 0 and " + max);
+        }
+        if (c.source().replayable() && (c.starsAdded() < 0 || c.starsAdded() > c.rating())) {
+            throw new ValidationFailedException("starsAdded must be between 0 and rating");
+        }
+        if (c.source() == SessionSource.LESSON && c.lessonId() == null) {
+            throw new ValidationFailedException("lessonId is required for lesson sessions");
+        }
+    }
+}
