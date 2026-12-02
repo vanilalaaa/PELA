@@ -62,7 +62,7 @@ export interface DataTableProps<T extends RowData> {
   bulkActions?: ReactNode
   /** Tên dòng cho aria-label ("Chọn {tên}", "Thao tác cho {tên}"); mặc định là id. */
   getRowLabel?: (row: T) => string
-  /** Menu thao tác cuối dòng: các `DropdownMenuItem`. */
+  /** Menu thao tác cuối dòng: các `DropdownMenuItem`. Trả `null`/`false` thì dòng đó không có menu (vd. tài khoản Chờ xóa). */
   rowActions?: (row: T) => ReactNode
   /** Đổi thứ tự dòng (kéo thả + nút Lên/Xuống). Chỉ bật khi trang cho phép (xem điều kiện ở trang). */
   reorder?: ReorderConfig
@@ -226,12 +226,14 @@ export function DataTable<T extends RowData>({ caption, columns, rows, total, ge
                       <Checkbox aria-label={t('table.selectRow', { name: labelOf(row.original) })} checked={picked} onChange={() => selection?.toggle(row.id)} />
                     </td>
                   )
-                if (cell.column.id === ACTIONS)
+                if (cell.column.id === ACTIONS) {
+                  const items = rowActions?.(row.original)
                   return (
                     <td key={cell.id} className={cn(stickyEdge, 'right-0 z-10 border-b border-gray-100 px-3 py-1.5', picked && '!bg-blue-50', scrolledRight && SHADOW_RIGHT)}>
-                      <RowActions name={labelOf(row.original)}>{rowActions?.(row.original)}</RowActions>
+                      {items ? <RowActions name={labelOf(row.original)}>{items}</RowActions> : null}
                     </td>
                   )
+                }
                 const col = byId.get(cell.column.id)!
                 const content = flexRender(cell.column.columnDef.cell, cell.getContext())
                 return (

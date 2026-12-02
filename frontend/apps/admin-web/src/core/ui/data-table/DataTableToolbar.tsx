@@ -1,11 +1,12 @@
 import { MagnifyingGlass } from '@phosphor-icons/react'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { formatDate, todayVn, validateDateRange, type DateRangeError } from '@/core/format'
+import { formatDate, PERIODS, todayVn, validateDateRange, type DateRangeError } from '@/core/format'
 import type { TableUrl } from '@/core/hooks/useTableUrlState'
 import { Button } from '../button'
 import { Input } from '../input'
 import { errorId } from '../lib/ids'
+import { cn } from '../lib/cn'
 
 export const SEARCH_DEBOUNCE_MS = 300
 
@@ -28,12 +29,18 @@ export function DataTableToolbar({
   searchLabel,
   selects = [],
   dateRange = false,
+  periods = false,
+  dateLabels,
   children,
 }: {
   url: TableUrl
   searchLabel: string
   selects?: SelectFilter[]
   dateRange?: boolean
+  /** Nút kỳ nhanh Ngày / Tuần / Tháng / Năm đặt khoảng ngày (cần `dateRange` và `period` ở schema của trang). */
+  periods?: boolean
+  /** Nhãn của hai ô ngày khi cần nói rõ ngày nào (vd. "Đăng ký từ ngày"); mặc định "Từ ngày" / "Đến ngày". */
+  dateLabels?: { from: string; to: string }
   children?: ReactNode
 }) {
   const { t } = useTranslation()
@@ -108,12 +115,31 @@ export function DataTableToolbar({
           ))}
         </select>
       ))}
+      {dateRange && periods ? (
+        <div role="group" aria-label={t('table.period.label')} className="flex h-12 items-center gap-1 rounded-full bg-gray-100 p-1">
+          {PERIODS.map((p) => (
+            <button
+              key={p}
+              type="button"
+              aria-pressed={state.period === p}
+              title={t(`table.period.hint.${p}`)}
+              onClick={() => url.setPeriod(state.period === p ? null : p)}
+              className={cn(
+                'h-full cursor-pointer rounded-full px-4 font-display font-bold transition-colors',
+                state.period === p ? 'bg-white text-blue-700 shadow-sm' : 'text-gray-500 hover:text-gray-900',
+              )}
+            >
+              {t(`table.period.${p}`)}
+            </button>
+          ))}
+        </div>
+      ) : null}
       {dateRange ? (
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2">
             <Input
               type="date"
-              aria-label={t('table.dateFrom')}
+              aria-label={dateLabels?.from ?? t('table.dateFrom')}
               aria-describedby={rangeError ? errorId(rangeId) : undefined}
               invalid={rangeError !== null}
               max={todayVn()}
@@ -126,7 +152,7 @@ export function DataTableToolbar({
             </span>
             <Input
               type="date"
-              aria-label={t('table.dateTo')}
+              aria-label={dateLabels?.to ?? t('table.dateTo')}
               aria-describedby={rangeError ? errorId(rangeId) : undefined}
               invalid={rangeError !== null}
               max={todayVn()}

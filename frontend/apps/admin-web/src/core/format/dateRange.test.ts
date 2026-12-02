@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, isIsoDate, toApiDateRange, todayVn, validateDateRange } from './dateRange'
+import { addDays, isIsoDate, isPeriod, PERIODS, periodRange, toApiDateRange, todayVn, validateDateRange } from './dateRange'
 
 describe('toApiDateRange', () => {
   it('from 00:00 +07:00; to là 00:00 +07:00 của ngày hôm sau (bao trọn ngày cuối)', () => {
@@ -46,4 +46,28 @@ describe('helpers', () => {
     expect(isIsoDate('26-02-28')).toBe(false)
   })
   it('addDays', () => expect(addDays('2026-12-31', 1)).toBe('2027-01-01'))
+})
+
+describe('periodRange', () => {
+  const now = Date.parse('2026-12-03T05:00:00Z') // 12:00 ngày 03/12/2026 giờ Việt Nam
+  it('Ngày = hôm nay; Tuần = 7 ngày; Tháng = 30 ngày; Năm = 365 ngày (gồm cả hôm nay)', () => {
+    expect(periodRange('day', now)).toEqual({ from: '2026-12-03', to: '2026-12-03' })
+    expect(periodRange('week', now)).toEqual({ from: '2026-11-27', to: '2026-12-03' })
+    expect(periodRange('month', now)).toEqual({ from: '2026-11-04', to: '2026-12-03' })
+    expect(periodRange('year', now)).toEqual({ from: '2025-12-04', to: '2026-12-03' })
+  })
+  it('tính theo giờ Việt Nam: 17:30 UTC đã là ngày hôm sau', () => {
+    expect(periodRange('day', Date.parse('2026-12-03T17:30:00Z'))).toEqual({ from: '2026-12-04', to: '2026-12-04' })
+  })
+  it('mọi khoảng kỳ đều hợp lệ (không tương lai, từ ≤ đến)', () => {
+    for (const p of PERIODS) {
+      const r = periodRange(p, now)
+      expect(validateDateRange(r.from, r.to, now)).toBeNull()
+    }
+  })
+  it('isPeriod', () => {
+    expect(isPeriod('week')).toBe(true)
+    expect(isPeriod('decade')).toBe(false)
+    expect(isPeriod(null)).toBe(false)
+  })
 })

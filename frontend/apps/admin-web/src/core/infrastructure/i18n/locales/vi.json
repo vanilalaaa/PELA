@@ -175,7 +175,20 @@
     "orderColumn": "Thứ tự",
     "reorderHandle": "Kéo để đổi thứ tự {{name}}",
     "moveUp": "Chuyển {{name}} lên",
-    "moveDown": "Chuyển {{name}} xuống"
+    "moveDown": "Chuyển {{name}} xuống",
+    "period": {
+      "label": "Kỳ",
+      "day": "Ngày",
+      "week": "Tuần",
+      "month": "Tháng",
+      "year": "Năm",
+      "hint": {
+        "day": "Hôm nay",
+        "week": "7 ngày gần nhất",
+        "month": "30 ngày gần nhất",
+        "year": "12 tháng gần nhất"
+      }
+    }
   },
   "upload": {
     "drop": "Kéo thả tệp vào đây",
@@ -210,6 +223,39 @@
     },
     "confirm": "Đình chỉ",
     "pending": "Đang đình chỉ"
+  },
+  "learners": {
+    "list": {
+      "caption": "Danh sách tài khoản người học",
+      "intro": "Xem, đình chỉ và xóa tài khoản người học. Tài khoản do người học tự đăng ký trên ứng dụng.",
+      "searchLabel": "Tìm theo tên hoặc email",
+      "cols": {
+        "name": "Họ tên",
+        "email": "Email",
+        "registered": "Ngày đăng ký",
+        "level": "Cấp độ",
+        "lessons": "Bài hoàn thành",
+        "status": "Trạng thái"
+      },
+      "level": "Cấp độ",
+      "allLevels": "Tất cả cấp độ",
+      "statusLabel": "Trạng thái",
+      "allStatuses": "Tất cả trạng thái",
+      "registeredFrom": "Đăng ký từ ngày",
+      "registeredTo": "Đăng ký đến ngày",
+      "noLevel": "Chưa xếp",
+      "empty": "Chưa có tài khoản người học",
+      "emptyBody": "Khi người học đăng ký trên ứng dụng, tài khoản sẽ hiện ở đây.",
+      "viewDetail": "Xem chi tiết"
+    },
+    "status": {
+      "active": "Đang hoạt động",
+      "suspended": "Đang bị đình chỉ",
+      "pending_deletion": "Chờ xóa",
+      "until": "Đến {{date}}",
+      "permanent": "Vĩnh viễn",
+      "deleteOn": "Xóa vĩnh viễn ngày {{date}}"
+    }
   },
   "listening": {
     "title": "Bài nghe",
