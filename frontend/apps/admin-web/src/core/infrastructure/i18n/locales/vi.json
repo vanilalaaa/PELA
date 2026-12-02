@@ -447,6 +447,79 @@
       "network": "Mất kết nối mạng. Vui lòng kiểm tra kết nối rồi thử lại.",
       "server": "Máy chủ đang gặp sự cố. Vui lòng thử lại sau.",
       "unknown": "Không thể thực hiện thao tác. Vui lòng thử lại."
+    },
+    "app": {
+      "caption": "Danh sách báo lỗi ứng dụng",
+      "subtitleOpen": "{{n}} báo lỗi chưa xử lý",
+      "subtitleClosed": "{{n}} báo lỗi đã xử lý",
+      "emptyOpen": "Không còn báo lỗi nào cần xử lý",
+      "emptyOpenBody": "Báo lỗi mới từ người dùng sẽ hiện ở đây.",
+      "emptyClosed": "Chưa có báo lỗi đã xử lý",
+      "emptyClosedBody": "Báo lỗi đã xử lý hoặc bỏ qua sẽ hiện ở đây.",
+      "allCategories": "Tất cả loại",
+      "allSources": "Tất cả nguồn",
+      "reporterDeleted": "Tài khoản đã bị xóa",
+      "cols": {
+        "category": "Loại",
+        "message": "Nội dung",
+        "reporter": "Người gửi",
+        "source": "Nguồn",
+        "sent": "Ngày gửi",
+        "result": "Kết quả"
+      },
+      "categories": {
+        "bug": "Lỗi ứng dụng",
+        "wrong_content": "Sai nội dung",
+        "suggestion": "Góp ý",
+        "other": "Khác"
+      },
+      "sources": {
+        "settings": "Từ Cài đặt",
+        "shake": "Lắc điện thoại"
+      },
+      "status": {
+        "open": "Chờ xử lý",
+        "resolved": "Đã xử lý",
+        "dismissed": "Đã bỏ qua"
+      },
+      "drawer": {
+        "title": "Chi tiết báo lỗi",
+        "description": "Thông tin báo lỗi ứng dụng và các hành động xử lý",
+        "reporter": "Người gửi",
+        "sent": "Ngày gửi",
+        "source": "Nguồn",
+        "screen": "Màn hình",
+        "device": "Thiết bị",
+        "appVersion": "Phiên bản ứng dụng",
+        "resolvedAt": "Xử lý lúc",
+        "resolutionNote": "Ghi chú xử lý",
+        "noNote": "Không có ghi chú",
+        "related": "Nội dung liên quan",
+        "relatedUntitled": "Nội dung không có tiêu đề",
+        "openQuestionBank": "Mở trong Ngân hàng câu hỏi",
+        "screenshot": "Ảnh chụp màn hình",
+        "screenshotAlt": "Ảnh chụp màn hình {{name}}",
+        "screenshotRemoved": "Ảnh chụp đã xóa",
+        "dismiss": "Bỏ qua",
+        "resolve": "Xử lý xong"
+      },
+      "resolve": {
+        "title": "Đánh dấu đã xử lý?",
+        "body": "Báo lỗi chuyển sang Đã xử lý và ảnh chụp màn hình đính kèm sẽ bị xóa.",
+        "note": "Ghi chú xử lý (không bắt buộc)",
+        "notePlaceholder": "Ví dụ: Đã sửa đáp án, bản cập nhật tới sẽ có.",
+        "tooLong": "Ghi chú tối đa {{max}} ký tự.",
+        "confirm": "Xử lý xong",
+        "pending": "Đang lưu",
+        "done": "Đã xử lý báo lỗi."
+      },
+      "dismiss": {
+        "title": "Bỏ qua báo lỗi này?",
+        "body": "Báo lỗi chuyển sang Đã xử lý và ảnh chụp màn hình đính kèm sẽ bị xóa.",
+        "confirm": "Bỏ qua",
+        "pending": "Đang bỏ qua",
+        "done": "Đã bỏ qua báo lỗi."
+      }
     }
   },
   "listening": {

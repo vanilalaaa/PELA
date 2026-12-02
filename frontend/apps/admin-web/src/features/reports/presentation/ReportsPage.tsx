@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next'
+import { AppReportsView } from './AppReportsView'
 import { UserReportsView } from './UserReportsView'
 import { useReportsParams } from './useReportsData'
 
@@ -7,7 +7,6 @@ import { useReportsParams } from './useReportsData'
  * Tab, nhóm, bộ lọc và report đang mở nằm trên URL.
  */
 export function ReportsPage() {
-  const { t } = useTranslation()
   const { tab } = useReportsParams()
-  return tab === 'app' ? <p className="px-7 py-6 text-gray-500">{t('pages.placeholder')}</p> : <UserReportsView />
+  return tab === 'app' ? <AppReportsView /> : <UserReportsView />
 }
