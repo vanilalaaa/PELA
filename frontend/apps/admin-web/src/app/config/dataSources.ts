@@ -1,0 +1,52 @@
+/**
+ * Bảng chọn nguồn dữ liệu cho từng màn nghiệp vụ. Chuyển một màn sang API thật = đổi một dòng ở đây
+ * (giao diện không đổi). Chỉ màn đã có endpoint trong OpenAPI mới được đặt 'api'.
+ * `VITE_DATA_SOURCE=mock` ép mọi màn dùng mock; chưa cấu hình `VITE_API_BASE_URL` thì cũng là mock.
+ */
+export const FEATURES = [
+  'auth',
+  'profile',
+  'dashboard',
+  'learners',
+  'admins',
+  'roadmap',
+  'questionBank',
+  'reports',
+  'activityLog',
+] as const
+
+export type FeatureName = (typeof FEATURES)[number]
+export type DataSource = 'api' | 'mock'
+
+export const dataSources: Record<FeatureName, DataSource> = {
+  auth: 'mock',
+  profile: 'mock',
+  dashboard: 'mock',
+  learners: 'mock',
+  admins: 'mock',
+  roadmap: 'mock',
+  questionBank: 'mock',
+  reports: 'mock',
+  activityLog: 'mock',
+}
+
+export interface DataSourceEnv {
+  /** VITE_DATA_SOURCE: 'mock' ép mọi màn dùng mock; giá trị khác bị bỏ qua. */
+  forced: string | undefined
+  /** Base URL đã ghép /v1; null = chưa cấu hình backend. */
+  apiBaseUrl: string | null
+}
+
+/** Chuẩn hóa VITE_API_BASE_URL: bỏ khoảng trắng và dấu / cuối, thêm /v1 nếu chưa có; rỗng → null. */
+export function readApiBaseUrl(raw: string | undefined): string | null {
+  const trimmed = raw?.trim().replace(/\/+$/, '')
+  if (!trimmed) return null
+  return trimmed.endsWith('/v1') ? trimmed : `${trimmed}/v1`
+}
+
+/** Nguồn thực tế của một màn: ép mock, hoặc chưa có backend, thì luôn là mock. */
+export function resolveDataSource(feature: FeatureName, env: DataSourceEnv, table = dataSources): DataSource {
+  if (env.forced?.trim().toLowerCase() === 'mock') return 'mock'
+  if (!env.apiBaseUrl) return 'mock'
+  return table[feature]
+}

@@ -36,3 +36,5 @@ export function createPelaClient(
   for (const m of middleware) client.use(m);
   return client;
 }
+
+export * from './http';

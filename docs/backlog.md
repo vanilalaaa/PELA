@@ -56,3 +56,10 @@ Việc đã biết phải làm nhưng chưa tới lượt. Khi bắt đầu mộ
   khi mở app và khi có mạng trở lại (`useLessonOutboxSync`). Khi làm sync: gom vào worker chung cho mọi loại bản ghi, có
   backoff, giới hạn `retry_count`, và dọn dòng `synced`. Nội dung bài và phiên dở đang ở `database.localStorage`
   (`lesson.content.*`, `lesson.progress.*`, `lesson.result.*`); chuyển sang bảng WatermelonDB cùng lúc.
+
+## Admin web
+
+- **Select dùng chung (U8):** thay `<select>` mặc định của trình duyệt (bộ lọc trạng thái ở `DataTableToolbar`, cỡ trang ở
+  `Pagination`) bằng một `Select` dùng chung trong `core/ui`, cùng hình thức với `Input` (viền 2, bo 16, màu focus, trạng thái
+  lỗi) và dùng bàn phím/đọc màn hình nhất quán. Làm cùng đợt dựng danh sách Tài khoản người học, nơi bộ lọc trạng thái xuất
+  hiện đầu tiên.
