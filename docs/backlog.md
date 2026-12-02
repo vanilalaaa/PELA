@@ -35,9 +35,19 @@ Việc đã biết phải làm nhưng chưa tới lượt. Khi bắt đầu mộ
 
 ## Identity / Account
 
-- **Account.Delete (UC-04) và Admin.Accounts.Delete (UC-16):** khi tạo yêu cầu xoá phải gọi logout scope global (BR-33).
-  Đặt `status = 'pending_deletion'` và `deletion_requested_at`, rồi gọi `SupabaseAuthPort.logout(..., LogoutScope.GLOBAL)`.
-  Bộ lọc trạng thái tài khoản đã chặn mọi request `/v1/**` của tài khoản `pending_deletion`, nhưng refresh token phía Supabase vẫn cần thu hồi.
+- **Admin.Accounts.Delete (UC-16, lô G):** dùng lại `AccountProfilePort.markPendingDeletion` và gọi Supabase Admin API
+  đăng xuất mọi phiên của user (không có access token của user) - cần thêm `SupabaseAuthPort.adminSignOut(userId)`
+  (`POST /admin/users/{id}/logout` hoặc tương đương; kiểm tra trên Supabase dev trước khi dùng). Job xoá hẳn đã có
+  (`AccountPurgeJob`).
+- **Bucket `avatars` (riêng tư) chưa tạo trên Supabase:** tạo trên Dashboard như `imports` / `listening-audio`
+  trước khi chạy `POST /v1/account/avatar` ở dev (Flyway không quản lý schema storage).
+- **Google Sign-In thật chưa cấu hình:** bật provider Google trong Supabase Auth (Client ID web + Android/iOS) và kiểm
+  tra `POST /v1/auth/social-login` với ID token thật; hiện chỉ test bằng mock `SupabaseAuthPort`.
+- **Tài khoản chỉ đăng nhập Google không có mật khẩu:** đổi email / đổi mật khẩu / xoá tài khoản đều cần nhập lại
+  mật khẩu (UC-04, BR-33) nên các tài khoản này hiện không làm được. Cần chốt cách xác nhận khác (vd đăng nhập lại
+  Google để lấy ID token mới) trước khi làm.
+- **avatar_url là đường dẫn trong bucket riêng tư:** `GET /v1/account` đã đổi sang URL ký tạm; leaderboard và hồ sơ
+  công khai (`PublicProfilePort`) vẫn trả nguyên giá trị cột - đổi sang URL ký tạm ở lô E.
 
 ## Writing
 

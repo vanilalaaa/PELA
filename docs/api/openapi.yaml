@@ -335,6 +335,45 @@ paths:
             PROFILE_CHANGE_COOLDOWN — details {field, changeableAt}; USERNAME_TAKEN — details {field}.
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422': {$ref: '#/components/responses/ValidationFailed'}
+    delete:
+      summary: Yêu cầu xoá tài khoản (UC-04, Account.Delete, BR-33, DI-3)
+      description: |
+        Cần nhập lại mật khẩu. Tài khoản chuyển `pending_deletion`, bị đăng xuất khỏi mọi thiết bị (thu hồi refresh
+        token), ẩn khỏi learner khác và bị xoá hẳn sau `account.deletion_grace_days` ngày. Không huỷ được.
+        Mọi request sau đó của tài khoản trả 403 ACCOUNT_PENDING_DELETION.
+      operationId: deleteAccount
+      tags: [identity]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: {type: string, maxLength: 72}
+      responses:
+        '202':
+          description: Đã tiếp nhận yêu cầu xoá
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deletionScheduledAt]
+                properties:
+                  deletionScheduledAt: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '409':
+          description: "Mã: ACCOUNT_NOT_DELETABLE"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "INVALID_CURRENT_PASSWORD (details field = password); VALIDATION_FAILED"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '423':
+          description: "Sai mật khẩu quá nhiều lần. Mã: ACCOUNT_LOCKED, details {lockedUntil}"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '503': {$ref: '#/components/responses/AuthProviderUnavailable'}
   /account/avatar:
     post:
       summary: Tải ảnh đại diện (UC-04, Profile.Edit.Avatar)

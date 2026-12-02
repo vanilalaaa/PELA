@@ -3,6 +3,7 @@ package com.pela.identity.adapter.out.persistence;
 import com.pela.identity.application.port.out.AccountProfilePort;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -48,6 +49,29 @@ public class JdbcAccountProfileAdapter implements AccountProfilePort {
                 UPDATE users u SET avatar_url = ? FROM (SELECT avatar_url FROM users WHERE user_id = ? FOR UPDATE) old
                 WHERE u.user_id = ? RETURNING old.avatar_url
                 """, (rs, i) -> rs.getString(1), avatarPath, userId, userId).stream().findFirst().orElse(null);
+    }
+
+    @Override
+    public boolean markPendingDeletion(UUID userId, Instant requestedAt) {
+        return jdbc.update("""
+                UPDATE users SET status = 'pending_deletion', deletion_requested_at = ?
+                WHERE user_id = ? AND status IN ('active', 'unverified')
+                """, Timestamp.from(requestedAt), userId) > 0;
+    }
+
+    @Override
+    public List<DeletionDue> findDeletionDue(Instant cutoff, int limit) {
+        return jdbc.query("""
+                SELECT user_id, avatar_url FROM users
+                WHERE status = 'pending_deletion' AND deletion_requested_at <= ?
+                ORDER BY deletion_requested_at LIMIT ?
+                """, (rs, i) -> new DeletionDue(rs.getObject(1, UUID.class), rs.getString(2)),
+                Timestamp.from(cutoff), limit);
+    }
+
+    @Override
+    public void deleteProfile(UUID userId) {
+        jdbc.update("DELETE FROM users WHERE user_id = ? AND status = 'pending_deletion'", userId);
     }
 
     private static Instant instant(Timestamp value) {

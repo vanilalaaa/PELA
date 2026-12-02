@@ -19,6 +19,9 @@ import com.pela.identity.application.port.out.SupabaseAuthPort.LogoutScope;
 import com.pela.identity.application.port.out.SupabaseSession;
 import static org.mockito.Mockito.never;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.mockito.Mockito.doThrow;
+import com.pela.identity.application.port.in.PurgeDeletedAccountsUseCase;
 import com.pela.shared.application.port.out.StoragePort;
 import com.pela.support.PostgresIntegrationTest;
 import java.awt.image.BufferedImage;
@@ -52,6 +55,9 @@ class AccountIT extends PostgresIntegrationTest {
 
     @MockitoBean
     StoragePort storage;
+
+    @Autowired
+    PurgeDeletedAccountsUseCase purge;
 
     UUID userId;
 
@@ -217,6 +223,71 @@ class AccountIT extends PostgresIntegrationTest {
         mvc.perform(as(post("/v1/account/change-password")).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"currentPassword\":\"Secret123\",\"newPassword\":\"weak\",\"confirmPassword\":\"weak\"}"))
                 .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void deleteAccountLogsOutEverywhereAndBlocksFurtherRequests() throws Exception {
+        when(supabase.signInWithPassword(email(), "Secret123")).thenReturn(reauthSession());
+
+        mvc.perform(as(delete("/v1/account")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"password\":\"Secret123\"}"))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.deletionScheduledAt").isString());
+
+        verify(supabase).logout("reauth-" + userId, LogoutScope.GLOBAL);
+        assertThat(jdbc.queryForMap("SELECT status, deletion_requested_at FROM users WHERE user_id = ?", userId))
+                .containsEntry("status", "pending_deletion")
+                .extractingByKey("deletion_requested_at").isNotNull();
+
+        // Token cũ còn hạn cũng bị chặn (AccountStatusFilter)
+        mvc.perform(as(get("/v1/account")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("ACCOUNT_PENDING_DELETION"));
+    }
+
+    @Test
+    void deleteAccountNeedsCorrectPassword() throws Exception {
+        when(supabase.signInWithPassword(email(), "wrong"))
+                .thenThrow(new SupabaseAuthException(SupabaseAuthException.Reason.INVALID_CREDENTIALS, "x"));
+        mvc.perform(as(delete("/v1/account")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"password\":\"wrong\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.code").value("INVALID_CURRENT_PASSWORD"));
+        assertThat(jdbc.queryForObject("SELECT status FROM users WHERE user_id = ?", String.class, userId))
+                .isEqualTo("active");
+    }
+
+    @Test
+    void purgeDeletesOnlyAccountsPastGracePeriod() throws Exception {
+        UUID recent = UUID.randomUUID();
+        jdbc.update("INSERT INTO auth.users (id, email) VALUES (?, ?)", recent, "recent-" + recent + "@example.test");
+        jdbc.update("UPDATE users SET status = 'pending_deletion', deletion_requested_at = now() - interval '29 days' "
+                + "WHERE user_id = ?", recent);
+        jdbc.update("UPDATE users SET status = 'pending_deletion', deletion_requested_at = now() - interval '31 days', "
+                + "avatar_url = ? WHERE user_id = ?", userId + "/a.jpg", userId);
+        // Mock Supabase: xoá auth.users như Admin API thật (cascade sang users)
+        org.mockito.Mockito.doAnswer(inv -> jdbc.update("DELETE FROM auth.users WHERE id = ?", (Object) inv.getArgument(0)))
+                .when(supabase).deleteUser(any());
+
+        assertThat(purge.purgeDue()).isGreaterThanOrEqualTo(1);
+
+        verify(supabase).deleteUser(userId);
+        verify(supabase, never()).deleteUser(recent);
+        verify(storage).delete(StoragePort.AVATARS_BUCKET, userId + "/a.jpg");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE user_id = ?", Integer.class, userId)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE user_id = ?", Integer.class, recent)).isOne();
+    }
+
+    @Test
+    void purgeKeepsAccountWhenSupabaseIsUnavailable() {
+        jdbc.update("UPDATE users SET status = 'pending_deletion', deletion_requested_at = now() - interval '31 days' "
+                + "WHERE user_id = ?", userId);
+        doThrow(new SupabaseAuthException(SupabaseAuthException.Reason.UNAVAILABLE, "down"))
+                .when(supabase).deleteUser(any());
+
+        purge.purgeDue();
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE user_id = ?", Integer.class, userId)).isOne();
     }
 
     @Test

@@ -2,6 +2,9 @@ package com.pela.identity.adapter.in.web;
 
 import com.pela.identity.application.port.in.AccountUseCase;
 import com.pela.identity.application.port.in.AccountSecurityUseCase;
+import com.pela.identity.application.port.in.DeleteAccountUseCase;
+import java.time.Instant;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import com.pela.identity.application.port.in.AccountUseCase.AccountView;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -29,10 +32,30 @@ public class AccountController {
 
     private final AccountUseCase account;
     private final AccountSecurityUseCase security;
+    private final DeleteAccountUseCase deletion;
 
-    public AccountController(AccountUseCase account, AccountSecurityUseCase security) {
+    public AccountController(AccountUseCase account, AccountSecurityUseCase security, DeleteAccountUseCase deletion) {
         this.account = account;
         this.security = security;
+        this.deletion = deletion;
+    }
+
+    /** BR-33: không huỷ được; client xoá dữ liệu cục bộ và về màn đăng nhập. */
+    @DeleteMapping
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public DeletionResponse delete(@CurrentUserId UUID userId, @Valid @RequestBody DeleteAccountRequest request) {
+        return new DeletionResponse(deletion.requestDeletion(userId, request.password()));
+    }
+
+    public record DeleteAccountRequest(@NotBlank @Size(max = 72) String password) {
+
+        @Override
+        public String toString() {
+            return "DeleteAccountRequest[***]";
+        }
+    }
+
+    public record DeletionResponse(Instant deletionScheduledAt) {
     }
 
     @GetMapping
