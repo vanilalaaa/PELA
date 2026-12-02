@@ -191,14 +191,13 @@ describe('PreviewEditor: audio từng bài', () => {
   })
 
   it('đang tạo audio: ô nhập của bài đó bị khóa, bài khác vẫn sửa được; xong thì mở lại', async () => {
-    // ttsMs đủ dài để bước kiểm "đang tạo" không trượt khi máy bận (chạy song song nhiều file test).
-    const { user } = setup(firstClips(2), { ttsMs: 600 })
+    const { user } = setup(firstClips(2), { ttsMs: 500 })
     await screen.findByText(t('listening.clip.heading', { n: 2, code: 'A1-DLF-02' }))
     await user.click(generateButton(0))
     await waitFor(() => expect(screen.getByTestId('audio-state-0')).toHaveTextContent(t('listening.audio.state.generating')))
     expect(within(card(0)).getByDisplayValue('Ordering a Meal')).toBeDisabled()
     expect(within(card(1)).getByDisplayValue('At the Supermarket')).toBeEnabled()
-    await waitFor(() => expect(screen.getByTestId('audio-state-0')).toHaveTextContent(/Đã có audio/), { timeout: 4000 })
+    await waitFor(() => expect(screen.getByTestId('audio-state-0')).toHaveTextContent(/Đã có audio/))
     expect(within(card(0)).getByDisplayValue('Ordering a Meal')).toBeEnabled()
   })
 
