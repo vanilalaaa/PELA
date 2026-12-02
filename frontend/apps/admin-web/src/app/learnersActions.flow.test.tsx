@@ -44,9 +44,6 @@ async function pickAndOpen(user: ReturnType<typeof userEvent.setup>, names: stri
   await user.click(within(bulkBar()).getByRole('button', { name: t(`learners.actions.${action}`) }))
 }
 
-// Bảng 50 dòng + nhiều lần bấm: chậm khi cả bộ test chạy song song.
-vi.setConfig({ testTimeout: 20_000 })
-
 describe('Đình chỉ và gỡ đình chỉ tài khoản', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'], now: NOW })
