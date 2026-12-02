@@ -75,7 +75,8 @@ export function ListeningImportPage() {
           </>
         }
       />
-      <ImportSteps step={!data ? 1 : data.status === 'preview_ready' ? (data.issues.length > 0 || data.clips.some((c) => c.audio.state !== 'ready') ? 2 : 3) : data.status === 'saved' ? 3 : 1} />
+      {/* Bản xem trước tự hiện thanh bước theo số lỗi hiện tại. */}
+      {data?.status === 'preview_ready' ? null : <ImportSteps step={data?.status === 'saved' ? 3 : 1} />}
       <Body jobId={jobId} job={job} onUploaded={(j) => setJob(j.jobId)} onRestart={() => setJob(null)} options={options} />
       <ConfirmDialog
         open={cancelOpen}

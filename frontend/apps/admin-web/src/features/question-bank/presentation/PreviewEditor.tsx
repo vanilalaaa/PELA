@@ -13,6 +13,7 @@ import { saveBlock } from '../application/saveReadiness'
 import type { AudioState, ImportJob, ListeningOptions } from '../application/types'
 import { ClipCard } from './ClipCard'
 import { ImportIssuesPanel } from './ImportIssuesPanel'
+import { ImportSteps } from './ImportSteps'
 import { audioFailureText, failureText } from './listeningErrorText'
 import { SaveBar } from './SaveBar'
 import { useClipsDraft } from './useClipsDraft'
@@ -126,6 +127,8 @@ export function PreviewEditor({ job, options }: { job: ImportJob; options: Liste
   return (
     <>
       <UnsavedChangesGuard dirty={hasUnsaved} />
+      {/* Bước 3 sáng khi không còn lỗi; bước 2 hoàn thành lúc đó. */}
+      <ImportSteps step={issues.length > 0 ? 2 : 3} />
       <ImportIssuesPanel issues={issues} />
       {banner ? (
         <div className="mx-7 mt-5">

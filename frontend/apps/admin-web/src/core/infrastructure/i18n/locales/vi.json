@@ -312,8 +312,14 @@
         "OPTIONS_NOT_DISTINCT": "4 lựa chọn phải khác nhau.",
         "ANSWER_INVALID": "Đáp án phải là A, B, C hoặc D.",
         "EXPLANATION_REQUIRED": "Thiếu giải thích đáp án.",
-        "default": "Nội dung chưa hợp lệ."
-      }
+        "default": "Nội dung chưa hợp lệ.",
+        "VOICE_REQUIRED_WITH": "Chưa chọn giọng cho người nói {{speaker}}.",
+        "VOICE_UNKNOWN_WITH": "Giọng của người nói {{speaker}} không có trong danh sách giọng.",
+        "SAME_VOICE_WITH": "Người nói {{speaker}} đang dùng cùng giọng với người nói còn lại.",
+        "OPTION_EMPTY_WITH": "Lựa chọn {{option}} đang trống.",
+        "OPTIONS_NOT_DISTINCT_WITH": "Lựa chọn {{option}} trùng với lựa chọn đứng trước."
+      },
+      "questionPrefix": "Câu hỏi {{n}}: "
     },
     "clip": {
       "heading": "Bài {{n}} · {{code}}",
@@ -353,7 +359,10 @@
         "choose_heard": "Chọn điều nghe được",
         "fill_blank": "Điền vào chỗ trống",
         "dialogue_question": "Hỏi về đoạn hội thoại"
-      }
+      },
+      "questionLabel": "Câu hỏi",
+      "explanationLabel": "Giải thích",
+      "metaFixed": "Chưa đổi được topic và level của bài đã lưu."
     },
     "audio": {
       "label": "Audio",

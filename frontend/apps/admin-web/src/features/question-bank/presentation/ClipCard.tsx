@@ -11,6 +11,8 @@ import { addLine, addQuestion, anchorId, cardId, removeLine, removeQuestion, set
 
 const selectClass = 'h-12 w-full cursor-pointer rounded-input border-2 border-gray-200 bg-white px-3 font-semibold text-gray-900 outline-none focus:border-blue-500 disabled:bg-gray-100 disabled:text-gray-400'
 const label = 'text-caption font-extrabold text-gray-700'
+/** Id ô nội dung câu hỏi: theo dòng CSV khi có (để bấm lỗi tới đúng ô), không thì theo số thứ tự câu. */
+const questionTextId = (index: number, qi: number, row: number | null) => (row === null ? `clip-${index}-q${qi}-text` : anchorId(index, 'text_en', row))
 
 export interface ClipCardProps {
   /** `saved`: bài nghe đã lưu: không có Xóa/Xử lý lại, topic và level cố định, không thêm/bớt câu hỏi. */
@@ -50,7 +52,7 @@ export function ClipCard(p: ClipCardProps) {
   return (
     <article id={cardId(index)} tabIndex={-1} className={cn('mx-7 mt-5 rounded-2xl border bg-white p-5 outline-none', p.issues.length > 0 ? 'border-coral-500' : 'border-gray-200')}>
       <header className="flex items-center gap-3">
-        <h2 className="font-display text-heading font-bold text-gray-900">{t('listening.clip.heading', { n: index + 1, code: draft.clipCode })}</h2>
+        <h2 className="font-display text-heading font-bold text-gray-900">{saved ? draft.title : t('listening.clip.heading', { n: index + 1, code: draft.clipCode })}</h2>
         <div className="ml-auto flex items-center gap-2">
           {saved ? p.headerActions : null}
           {saved ? null : <Button variant="ghost" size="sm" aria-label={t('listening.clip.reprocessAria', { n: index + 1 })} disabled={p.locked} onClick={p.onReprocess}>
@@ -71,7 +73,7 @@ export function ClipCard(p: ClipCardProps) {
           </div>
           <div className="flex flex-col gap-1.5">
             <label htmlFor={anchorId(index, 'topic', draft.row)} className={label}>{t('listening.clip.topic')}</label>
-            <Input id={anchorId(index, 'topic', draft.row)} readOnly={saved} list={`topics-${index}`} value={draft.topic} invalid={invalid('topic', draft.row)} onChange={(e) => set({ ...draft, topic: e.target.value })} />
+            <Input id={anchorId(index, 'topic', draft.row)} disabled={saved} aria-describedby={saved ? `meta-fixed-${index}` : undefined} list={`topics-${index}`} value={draft.topic} invalid={invalid('topic', draft.row)} onChange={(e) => set({ ...draft, topic: e.target.value })} />
             <datalist id={`topics-${index}`}>
               {p.topics.map((topic) => (
                 <option key={topic} value={topic}>
@@ -82,7 +84,7 @@ export function ClipCard(p: ClipCardProps) {
           </div>
           <div className="flex flex-col gap-1.5">
             <label htmlFor={anchorId(index, 'cefr_level', draft.row)} className={label}>{t('listening.clip.level')}</label>
-            <select id={anchorId(index, 'cefr_level', draft.row)} disabled={saved} className={selectClass} aria-invalid={invalid('cefr_level', draft.row) || undefined} value={draft.cefrLevel} onChange={(e) => set({ ...draft, cefrLevel: e.target.value })}>
+            <select id={anchorId(index, 'cefr_level', draft.row)} disabled={saved} aria-describedby={saved ? `meta-fixed-${index}` : undefined} className={selectClass} aria-invalid={invalid('cefr_level', draft.row) || undefined} value={draft.cefrLevel} onChange={(e) => set({ ...draft, cefrLevel: e.target.value })}>
               {!(LISTENING_CEFR_LEVELS as readonly string[]).includes(draft.cefrLevel) ? <option value={draft.cefrLevel}>{draft.cefrLevel}</option> : null}
               {LISTENING_CEFR_LEVELS.map((l) => (
                 <option key={l} value={l}>
@@ -91,6 +93,11 @@ export function ClipCard(p: ClipCardProps) {
               ))}
             </select>
           </div>
+          {saved ? (
+            <p id={`meta-fixed-${index}`} className="col-span-3 -mt-2 text-caption font-bold text-gray-500">
+              {t('listening.clip.metaFixed')}
+            </p>
+          ) : null}
         </div>
 
         <section aria-label={t('listening.clip.transcript')} className="flex flex-col gap-2">
@@ -159,7 +166,10 @@ export function ClipCard(p: ClipCardProps) {
                   <Trash aria-hidden="true" size={18} weight="bold" />
                 </button>}
               </div>
-              <Input id={q.row === null ? undefined : anchorId(index, 'text_en', q.row)} aria-label={`${t('listening.clip.text')} ${qi + 1}`} value={q.text} invalid={invalid('text_en', q.row)} onChange={(e) => set(setQuestion(draft, qi, { text: e.target.value }))} />
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor={questionTextId(index, qi, q.row)} className={label}>{t('listening.clip.questionLabel')}</label>
+                <Input id={questionTextId(index, qi, q.row)} aria-label={`${t('listening.clip.text')} ${qi + 1}`} value={q.text} invalid={invalid('text_en', q.row)} onChange={(e) => set(setQuestion(draft, qi, { text: e.target.value }))} />
+              </div>
               <div className="grid grid-cols-2 gap-3">
                 {ANSWER_KEYS.map((key, oi) => (
                   <div key={key} className="flex items-center gap-2">
@@ -173,8 +183,9 @@ export function ClipCard(p: ClipCardProps) {
                   {t('listening.issues.code.ANSWER_INVALID')}
                 </p>
               ) : null}
+              <label htmlFor={anchorId(index, 'explanation', q.row ?? qi + 1000)} className={label}>{t('listening.clip.explanationLabel')}</label>
               <textarea
-                id={anchorId(index, 'explanation', q.row)}
+                id={anchorId(index, 'explanation', q.row ?? qi + 1000)}
                 aria-label={`${t('listening.clip.explanation')} ${qi + 1}`}
                 aria-invalid={invalid('explanation', q.row) || undefined}
                 rows={2}

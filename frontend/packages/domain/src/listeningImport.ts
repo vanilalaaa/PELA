@@ -75,6 +75,12 @@ export interface ImportIssue {
   code: string;
   /** Chỉ có khi lỗi đến từ server (câu của server dùng cho mã lạ). */
   message?: string;
+  /** Chi tiết để phân biệt lỗi cùng loại trong một bài: tên người nói (lỗi giọng). */
+  speaker?: string;
+  /** Chi tiết để phân biệt lỗi cùng loại trong một bài: số thứ tự câu hỏi (từ 1). */
+  question?: number;
+  /** Chi tiết: chữ cái lựa chọn (A–D) bị trống hoặc trùng với lựa chọn đứng trước. */
+  option?: string;
 }
 
 export interface ListeningRules {
@@ -113,7 +119,8 @@ const norm = (s: string) => s.trim().toLowerCase();
  */
 export function validateListeningClip(clip: ListeningClipDraft, rules: ListeningRules, clipIndex: number): ImportIssue[] {
   const issues: ImportIssue[] = [];
-  const add = (code: string, column: string | null, row: number | null = clip.row) => issues.push({ clipIndex, row, column, code });
+  const add = (code: string, column: string | null, row: number | null = clip.row, detail: { speaker?: string; question?: number; option?: string } = {}) =>
+    issues.push({ clipIndex, row, column, code, ...detail });
 
   if (!clip.title.trim()) add('TITLE_REQUIRED', 'title');
   if (!clip.topic.trim()) add('TOPIC_REQUIRED', 'topic');
@@ -131,40 +138,51 @@ export function validateListeningClip(clip: ListeningClipDraft, rules: Listening
   for (const speaker of speakers) {
     const voice = (clip.voices[speaker] ?? '').trim();
     const firstRow = clip.lines.find((l) => l.speaker.trim() === speaker)?.row ?? null;
-    if (!voice) add('VOICE_REQUIRED', 'voice', firstRow);
-    else if (rules.voices.length > 0 && !rules.voices.includes(voice)) add('VOICE_UNKNOWN', 'voice', firstRow);
+    if (!voice) add('VOICE_REQUIRED', 'voice', firstRow, { speaker });
+    else if (rules.voices.length > 0 && !rules.voices.includes(voice)) add('VOICE_UNKNOWN', 'voice', firstRow, { speaker });
   }
   if (speakers.length === 2) {
     const [a, b] = speakers.map((s) => norm(clip.voices[s] ?? ''));
-    if (a && b && a === b) add('SAME_VOICE', 'voice', clip.lines.find((l) => l.speaker.trim() === speakers[1])?.row ?? null);
+    if (a && b && a === b) add('SAME_VOICE', 'voice', clip.lines.find((l) => l.speaker.trim() === speakers[1])?.row ?? null, { speaker: speakers[1]! });
   }
 
   if (transcriptChars(clip) > rules.maxTranscriptChars) add('TRANSCRIPT_TOO_LONG', 'text_en');
 
   if (clip.questions.length === 0) add('NO_QUESTIONS', 'row_type');
-  for (const q of clip.questions) {
+  for (const [qi, q] of clip.questions.entries()) {
     const row = q.row;
-    if (!(LISTENING_QUESTION_TYPES as readonly string[]).includes(q.type.trim())) add('QUESTION_TYPE_INVALID', 'question_type', row);
-    if (!q.text.trim()) add('QUESTION_TEXT_REQUIRED', 'text_en', row);
-    else if (q.type.trim() === 'fill_blank' && !q.text.includes('___')) add('FILL_BLANK_NO_BLANK', 'text_en', row);
+    const question = { question: qi + 1 };
+    if (!(LISTENING_QUESTION_TYPES as readonly string[]).includes(q.type.trim())) add('QUESTION_TYPE_INVALID', 'question_type', row, question);
+    if (!q.text.trim()) add('QUESTION_TEXT_REQUIRED', 'text_en', row, question);
+    else if (q.type.trim() === 'fill_blank' && !q.text.includes('___')) add('FILL_BLANK_NO_BLANK', 'text_en', row, question);
 
-    if (q.options.length !== 4) add('OPTIONS_COUNT', 'option_a', row);
-    else if (q.options.some((o) => !o.trim())) add('OPTION_EMPTY', 'option_a', row);
-    else if (new Set(q.options.map(norm)).size !== 4) add('OPTIONS_NOT_DISTINCT', 'option_a', row);
+    if (q.options.length !== 4) add('OPTIONS_COUNT', 'option_a', row, question);
+    else if (q.options.some((o) => !o.trim())) add('OPTION_EMPTY', 'option_a', row, { ...question, option: ANSWER_KEYS[q.options.findIndex((o) => !o.trim())] });
+    else if (new Set(q.options.map(norm)).size !== 4) {
+      const seen = new Set<string>();
+      const dup = q.options.findIndex((o) => seen.size === seen.add(norm(o)).size);
+      add('OPTIONS_NOT_DISTINCT', 'option_a', row, { ...question, option: ANSWER_KEYS[dup] });
+    }
 
-    if (!(ANSWER_KEYS as readonly string[]).includes(q.answer.trim())) add('ANSWER_INVALID', 'answer', row);
-    if (!q.explanation.trim()) add('EXPLANATION_REQUIRED', 'explanation', row);
+    if (!(ANSWER_KEYS as readonly string[]).includes(q.answer.trim())) add('ANSWER_INVALID', 'answer', row, question);
+    if (!q.explanation.trim()) add('EXPLANATION_REQUIRED', 'explanation', row, question);
   }
   return issues;
 }
 
 /** Khoá để gộp lỗi client và server mà không trùng. */
-export const issueKey = (i: ImportIssue) => `${i.clipIndex ?? '-'}|${i.row ?? '-'}|${i.column ?? '-'}|${i.code}`;
+export const issueKey = (i: ImportIssue) => `${i.clipIndex ?? '-'}|${i.row ?? '-'}|${i.column ?? '-'}|${i.code}|${i.speaker ?? ''}|${i.question ?? ''}|${i.option ?? ''}`;
 
 export function mergeIssues(...lists: readonly (readonly ImportIssue[])[]): ImportIssue[] {
   const out = new Map<string, ImportIssue>();
   for (const list of lists) for (const i of list) if (!out.has(issueKey(i))) out.set(issueKey(i), i);
-  return [...out.values()];
+  const all = [...out.values()];
+  // Lỗi của server không có chi tiết (người nói, số câu, lựa chọn) trùng vị trí và mã với một lỗi có chi tiết thì bỏ,
+  // để mỗi lỗi chỉ hiện một lần (bản có chi tiết dễ phân biệt hơn).
+  const base = (i: ImportIssue) => `${i.clipIndex ?? '-'}|${i.row ?? '-'}|${i.column ?? '-'}|${i.code}`;
+  const hasDetail = (i: ImportIssue) => i.speaker !== undefined || i.question !== undefined || i.option !== undefined;
+  const detailed = new Set(all.filter(hasDetail).map(base));
+  return all.filter((i) => hasDetail(i) || !detailed.has(base(i)));
 }
 
 /**

@@ -1,10 +1,6 @@
-import { useParams } from 'react-router'
 import { PlaceholderPage } from '@/core/ui/placeholder-page'
-import { ListeningClipEditPage } from './ListeningClipEditPage'
 
-/** `/question-bank/:kind/:itemId`: Listening (đợt 1); Writing dựng ở đợt 2. */
+/** `/question-bank/:kind/:itemId` cho các loại chưa dựng (Writing ở đợt 2); Listening có route riêng. */
 export function QuestionBankItemPage() {
-  const { kind } = useParams()
-  if (kind === 'listening') return <ListeningClipEditPage />
   return <PlaceholderPage titleKey="pages.questionBankItem" />
 }

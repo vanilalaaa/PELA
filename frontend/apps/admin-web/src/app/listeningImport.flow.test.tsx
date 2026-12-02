@@ -85,6 +85,63 @@ describe('PreviewEditor: hiển thị và lỗi', () => {
   })
 })
 
+describe('PreviewEditor: số lỗi và thanh bước', () => {
+  it('tiêu đề, số dòng liệt kê và thanh lưu cùng một số; lỗi không gắn dòng vẫn được liệt kê; lỗi giọng ghi tên người nói', async () => {
+    setup(errorsCsv)
+    const panel = await screen.findByRole('region', { name: /Còn \d+ lỗi cần sửa/ })
+    const n = Number(/Còn (\d+) lỗi/.exec(panel.getAttribute('aria-label')!)![1])
+    expect(within(panel).getByRole('heading')).toHaveTextContent(`Còn ${n} lỗi cần sửa`)
+    expect(within(panel).getAllByRole('button')).toHaveLength(n)
+    expect(within(screen.getByTestId('save-bar')).getByText(`Còn ${n} lỗi cần sửa`)).toBeInTheDocument()
+    expect(within(panel).getByRole('button', { name: /Chưa chọn giọng cho người nói [A-Z]/ })).toBeInTheDocument()
+    expect(within(panel).getByRole('button', { name: /Câu hỏi \d+: .*lựa chọn/i })).toBeInTheDocument()
+    // mỗi lỗi hiện đúng một lần (lỗi server không chi tiết trùng lỗi client có chi tiết bị gộp)
+    const texts = within(panel).getAllByRole('button').map((b) => b.textContent)
+    expect(new Set(texts).size).toBe(texts.length)
+    expect(texts.filter((x) => /: 4 lựa chọn phải khác nhau/.test(x ?? '') && !/Câu hỏi/.test(x ?? ''))).toHaveLength(0)
+    expect(texts.filter((x) => /Chưa chọn giọng cho người nói\.$/.test(x ?? ''))).toHaveLength(0)
+  })
+
+  it('lỗi không gắn dòng CSV (dòng thoại Admin vừa thêm) vẫn được liệt kê kèm "Bài n"', async () => {
+    const { user } = setup(firstClips(1))
+    await screen.findByText(t('listening.clip.heading', { n: 1, code: 'A1-DLF-01' }))
+    await user.click(within(card(0)).getByRole('button', { name: t('listening.clip.addLine') }))
+    const panel = await screen.findByRole('region', { name: /Còn 1 lỗi cần sửa/ })
+    expect(within(panel).getAllByRole('button')).toHaveLength(1)
+    expect(within(panel).getByRole('button')).toHaveTextContent(/^Bài 1 · tiếng Anh/)
+    expect(within(screen.getByTestId('save-bar')).getByText('Còn 1 lỗi cần sửa')).toBeInTheDocument()
+  })
+
+  it('còn lỗi: đang ở bước 2; hết lỗi: bước 3 "Giọng và audio" sáng và bước 2 hoàn thành', async () => {
+    setup(errorsCsv)
+    await screen.findByRole('region', { name: /Còn \d+ lỗi cần sửa/ })
+    const steps = () => screen.getByRole('list', { name: t('listening.steps.label') })
+    expect(within(steps()).getByText(t('listening.steps.preview')).closest('li')).toHaveAttribute('aria-current', 'step')
+  })
+
+  it('hết lỗi: bước 3 sáng', async () => {
+    setup(firstClips(1))
+    await screen.findByText(t('listening.clip.heading', { n: 1, code: 'A1-DLF-01' }))
+    const steps = screen.getByRole('list', { name: t('listening.steps.label') })
+    expect(within(steps).getByText(t('listening.steps.audio')).closest('li')).toHaveAttribute('aria-current', 'step')
+    expect(within(steps).getByText(t('listening.steps.preview')).closest('li')).not.toHaveAttribute('aria-current')
+    expect(within(steps).getByText(t('listening.steps.preview')).closest('li')!.querySelector('svg')).not.toBeNull()
+  })
+
+  it('mỗi câu hỏi có nhãn hiện "Câu hỏi" và "Giải thích" gắn với ô nhập', async () => {
+    setup(firstClips(1))
+    await screen.findByText(t('listening.clip.heading', { n: 1, code: 'A1-DLF-01' }))
+    const c = card(0)
+    expect(within(c).getAllByText(t('listening.clip.questionLabel')).length).toBeGreaterThan(0)
+    const q = c.querySelector(`label[for]`) as HTMLLabelElement
+    expect(q).not.toBeNull()
+    const label = [...c.querySelectorAll('label')].find((l) => l.textContent === t('listening.clip.explanationLabel'))!
+    expect(document.getElementById(label.htmlFor)).toBeInstanceOf(HTMLTextAreaElement)
+    const qLabel = [...c.querySelectorAll('label')].find((l) => l.textContent === t('listening.clip.questionLabel'))!
+    expect(document.getElementById(qLabel.htmlFor)).toBeInstanceOf(HTMLInputElement)
+  })
+})
+
 describe('PreviewEditor: tự lưu và rời trang', () => {
   it('sửa xong ~800 ms tự PATCH preview một lần (gộp nhiều lần gõ); báo Đã lưu', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })

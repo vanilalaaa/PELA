@@ -87,7 +87,7 @@ export function ListeningListView() {
 
   const columns: Column<ListeningListItem>[] = [
     { id: 'title', header: t('listening.list.cols.title'), cell: (r) => <span className="font-bold">{r.title}</span>, sortable: !orderable, truncate: true, width: '22rem', titleText: (r) => r.title, pinned: 'left' },
-    { id: 'topic', header: t('listening.list.cols.topic'), cell: (r) => <span className="whitespace-nowrap">{r.topic}</span>, sortable: !orderable },
+    { id: 'topic', header: t('listening.list.cols.topic'), cell: (r) => r.topic, sortable: !orderable, truncate: true, width: '9rem', titleText: (r) => r.topic },
     { id: 'cefrLevel', header: t('listening.list.cols.level'), cell: (r) => r.cefrLevel, sortable: !orderable },
     { id: 'questionCount', header: t('listening.list.cols.questions'), cell: (r) => formatNumber(r.questionCount), sortable: !orderable, align: 'right' },
     { id: 'durationSec', header: t('listening.list.cols.duration'), cell: (r) => formatDuration(r.durationSec), sortable: !orderable },

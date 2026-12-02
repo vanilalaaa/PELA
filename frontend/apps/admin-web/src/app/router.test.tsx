@@ -95,4 +95,15 @@ describe('router', () => {
     renderAt('/learners')
     expect(screen.getByText(t('session.checking'))).toBeInTheDocument()
   })
+
+  it.each([
+    ['/question-bank/new/listening', 'listening.newTitle'],
+    ['/question-bank/listening/c1', 'listening.edit.title'],
+  ])('%s: Topbar ghi "Question Bank › tiêu đề trang"', (path, key) => {
+    renderAt(path)
+    const crumb = screen.getByRole('navigation', { name: t('topbar.breadcrumb') })
+    expect(crumb).toHaveTextContent(t(key))
+    expect(crumb).not.toHaveTextContent(t('pages.questionBankNew'))
+    expect(crumb).not.toHaveTextContent(t('pages.questionBankItem'))
+  })
 })

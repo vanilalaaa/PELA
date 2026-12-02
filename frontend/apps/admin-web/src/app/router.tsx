@@ -12,6 +12,8 @@ import { TopicDetailPage } from '@/features/roadmap/presentation/TopicDetailPage
 import { SurveyMappingPage } from '@/features/roadmap/presentation/SurveyMappingPage'
 import { QuestionBankPage } from '@/features/question-bank/presentation/QuestionBankPage'
 import { QuestionBankNewPage } from '@/features/question-bank/presentation/QuestionBankNewPage'
+import { ListeningClipEditPage } from '@/features/question-bank/presentation/ListeningClipEditPage'
+import { ListeningImportPage } from '@/features/question-bank/presentation/ListeningImportPage'
 import { QuestionBankItemPage } from '@/features/question-bank/presentation/QuestionBankItemPage'
 import { ReportsPage } from '@/features/reports/presentation/ReportsPage'
 import { ActivityLogPage } from '@/features/activity-log/presentation/ActivityLogPage'
@@ -70,6 +72,8 @@ export const appRoutes: RouteObject[] = [
           { path: 'roadmap/topics/:topicId', element: <TopicDetailPage />, handle: h({ titleKey: 'pages.topicDetail', nav: 'roadmap', child: true }) },
           { path: 'roadmap/survey-mapping', element: <SurveyMappingPage />, handle: h({ titleKey: 'pages.surveyMapping', nav: 'roadmap', child: true }) },
           { path: 'question-bank', element: <QuestionBankPage />, handle: h({ titleKey: 'pages.questionBank', nav: 'questionBank' }) },
+          { path: 'question-bank/new/listening', element: <ListeningImportPage />, handle: h({ titleKey: 'listening.newTitle', nav: 'questionBank', child: true }) },
+          { path: 'question-bank/listening/:itemId', element: <ListeningClipEditPage />, handle: h({ titleKey: 'listening.edit.title', nav: 'questionBank', child: true }) },
           { path: 'question-bank/new/:kind', element: <QuestionBankNewPage />, handle: h({ titleKey: 'pages.questionBankNew', nav: 'questionBank', child: true }) },
           { path: 'question-bank/:kind/:itemId', element: <QuestionBankItemPage />, handle: h({ titleKey: 'pages.questionBankItem', nav: 'questionBank', child: true }) },
           { path: 'reports', element: <ReportsPage />, handle: h({ titleKey: 'pages.reports', nav: 'reports' }) },

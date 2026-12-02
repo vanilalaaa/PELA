@@ -43,6 +43,13 @@ describe('Danh sách bài nghe', () => {
     expect(screen.getAllByText(t('listening.list.status.published')).length).toBeGreaterThan(0)
   })
 
+  it('cột Topic không ngắt dòng, cắt … kèm title đầy đủ', async () => {
+    setup('/question-bank?topic=Daily+Life')
+    await screen.findByRole('table')
+    const cell = screen.getAllByTitle('Daily Life')[0]!
+    expect(cell).toHaveClass('truncate')
+  })
+
   it('tab nằm trên URL; Writing là chỗ giữ chỗ; nút Thêm bài nghe dẫn tới trang nhập', async () => {
     const { user, router } = setup('/question-bank?tab=listening')
     await user.click(await screen.findByRole('tab', { name: t('listening.tabs.writing') }))
@@ -157,7 +164,7 @@ describe('Sửa bài nghe đã lưu', () => {
   it('bài có audio: topic và level cố định; đổi tiêu đề lưu được không cần tạo lại audio', async () => {
     const { user, mock } = setup(`/question-bank/listening/${WITH_AUDIO}`)
     const title = await screen.findByDisplayValue('Ordering a Meal')
-    expect(screen.getByDisplayValue('Daily Life')).toHaveAttribute('readonly')
+    expect(screen.getByDisplayValue('Daily Life')).toBeDisabled()
     expect(screen.getByDisplayValue('A1')).toBeDisabled()
     expect(screen.queryByRole('button', { name: t('listening.clip.reprocess') })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: t('listening.clip.addQuestion') })).not.toBeInTheDocument()
@@ -166,6 +173,23 @@ describe('Sửa bài nghe đã lưu', () => {
     expect(screen.getByTestId('audio-state-0')).toHaveTextContent(/Đã có audio/)
     await user.click(screen.getByRole('button', { name: t('listening.edit.save') }))
     await waitFor(async () => expect((await mock.import.getClip(WITH_AUDIO)).title).toBe('Ordering a Meal (đã sửa)'))
+  })
+
+  it('trang sửa: tiêu đề thẻ chỉ là tiêu đề bài (không có "Bài 1 · mã"), topic và level khóa kèm ghi chú, payload PATCH không có topic/cefrLevel', async () => {
+    const { user, mock } = setup(`/question-bank/listening/${WITH_AUDIO}`)
+    expect(await screen.findByRole('heading', { level: 2, name: 'Ordering a Meal' })).toBeInTheDocument()
+    expect(screen.queryByText(/Bài 1 ·/)).not.toBeInTheDocument()
+    expect(screen.getByText(t('listening.clip.metaFixed'))).toBeInTheDocument()
+    expect(screen.getByDisplayValue('Daily Life')).toBeDisabled()
+    expect(screen.getByDisplayValue('A1')).toBeDisabled()
+    const update = vi.spyOn(mock.import, 'updateClip')
+    fireEvent.change(screen.getByDisplayValue('Ordering a Meal'), { target: { value: 'Ordering a Meal 2' } })
+    await user.click(screen.getByRole('button', { name: t('listening.edit.save') }))
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
+    const sent = update.mock.calls[0]![1] as Record<string, unknown>
+    expect(Object.keys(sent)).not.toContain('topic')
+    expect(Object.keys(sent)).not.toContain('cefrLevel')
+    expect(sent.title).toBe('Ordering a Meal 2')
   })
 
   it('đổi lời thoại → Cần tạo lại audio, Lưu tắt cho tới khi tạo lại; sau đó lưu được', async () => {

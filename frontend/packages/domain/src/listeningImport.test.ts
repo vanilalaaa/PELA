@@ -97,3 +97,51 @@ describe('mergeIssues', () => {
     expect(mergeIssues([a], [b, c])).toEqual([a, c]);
   });
 });
+
+describe('mergeIssues: lỗi server không chi tiết trùng lỗi client có chi tiết', () => {
+  it('chỉ giữ bản có chi tiết; hai lỗi cùng loại ở hai câu khác nhau vẫn giữ cả hai', () => {
+    const client = [
+      { clipIndex: 0, row: 11, column: 'option_a', code: 'OPTIONS_NOT_DISTINCT', question: 1, option: 'B' },
+      { clipIndex: 0, row: 14, column: 'voice', code: 'VOICE_REQUIRED', speaker: 'A' },
+    ];
+    const server = [
+      { clipIndex: 0, row: 11, column: 'option_a', code: 'OPTIONS_NOT_DISTINCT', message: 'x' },
+      { clipIndex: 0, row: 14, column: 'voice', code: 'VOICE_REQUIRED', message: 'y' },
+      { clipIndex: 1, row: 5, column: 'title', code: 'TITLE_REQUIRED', message: 'z' },
+    ];
+    expect(mergeIssues(client, server)).toEqual([...client, server[2]]);
+    const twoQuestions = [{ ...client[0]!, row: null, question: 1 }, { ...client[0]!, row: null, question: 2 }];
+    expect(mergeIssues(twoQuestions)).toHaveLength(2);
+  });
+});
+
+describe('chi tiết phân biệt lỗi cùng loại trong một bài', () => {
+  const base = cases.cases.find((c) => c.id === 'valid')!.clip as ListeningClipDraft;
+  const rules = cases.rules;
+  it('giọng: ghi tên người nói', () => {
+    const clip: ListeningClipDraft = { ...base, voices: {} };
+    const issues = validateListeningClip(clip, rules, 0);
+    expect(issues.map((i) => [i.code, i.speaker])).toEqual([['VOICE_REQUIRED', 'A'], ['VOICE_REQUIRED', 'B']]);
+    expect(mergeIssues(issues)).toHaveLength(2);
+  });
+  it('câu hỏi: ghi số thứ tự; lựa chọn trống hoặc trùng ghi chữ cái; hai câu cùng lỗi không bị gộp dù cùng dòng', () => {
+    const q = { ...base.questions[0]!, row: null };
+    const clip: ListeningClipDraft = {
+      ...base,
+      questions: [
+        { ...q, options: ['a', '', 'c', 'd'] },
+        { ...q, options: ['a', 'b', 'A', 'd'] },
+        { ...q, explanation: '' },
+        { ...q, explanation: '' },
+      ],
+    };
+    const issues = validateListeningClip(clip, rules, 0);
+    expect(issues.map((i) => [i.code, i.question, i.option])).toEqual([
+      ['OPTION_EMPTY', 1, 'B'],
+      ['OPTIONS_NOT_DISTINCT', 2, 'C'],
+      ['EXPLANATION_REQUIRED', 3, undefined],
+      ['EXPLANATION_REQUIRED', 4, undefined],
+    ]);
+    expect(mergeIssues(issues)).toHaveLength(4);
+  });
+});

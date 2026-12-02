@@ -23,7 +23,7 @@ export function ImportIssuesPanel({ issues }: { issues: readonly ImportIssue[] }
         {t('listening.issues.title', { count: issues.length })}
       </h2>
       <p className="mt-1 text-caption font-semibold text-coral-700">{t('listening.issues.hint')}</p>
-      <ul className="mt-3 flex max-h-48 flex-col gap-1 overflow-y-auto">
+      <ul className="mt-3 flex flex-col gap-1">
         {sorted.map((issue, i) => (
           <li key={`${issue.clipIndex}-${issue.row}-${issue.column}-${issue.code}-${i}`}>
             <button type="button" onClick={() => focusIssue(issue)} className="w-full cursor-pointer rounded-lg px-2 py-1 text-left text-body text-coral-700 hover:bg-white/60">
