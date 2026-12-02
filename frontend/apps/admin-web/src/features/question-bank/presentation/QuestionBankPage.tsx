@@ -1,6 +1,7 @@
 import { Plus } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
+import { useUseCases } from '@/app/useCases'
 import { useDocumentTitle } from '@/core/hooks/useDocumentTitle'
 import { Button } from '@/core/ui/button'
 import { PageHeader } from '@/core/ui/page-header'
@@ -13,6 +14,7 @@ type Tab = (typeof TABS)[number]
 /** `/question-bank?tab=listening|writing`: Listening dựng ở đợt 1; Writing ở đợt 2. Tab nằm trên URL. */
 export function QuestionBankPage() {
   const { t } = useTranslation()
+  const { writing } = useUseCases()
   const [params, setParams] = useSearchParams()
   const tab: Tab = (TABS as readonly string[]).includes(params.get('tab') ?? '') ? (params.get('tab') as Tab) : 'listening'
   useDocumentTitle(t('pages.questionBank'))
@@ -27,6 +29,13 @@ export function QuestionBankPage() {
               <Link to="/question-bank/new/listening">
                 <Plus aria-hidden="true" size={18} weight="bold" />
                 {t('listening.list.add')}
+              </Link>
+            </Button>
+          ) : writing.connected ? (
+            <Button asChild>
+              <Link to="/question-bank/new/writing">
+                <Plus aria-hidden="true" size={18} weight="bold" />
+                {t('writing.list.add')}
               </Link>
             </Button>
           ) : null

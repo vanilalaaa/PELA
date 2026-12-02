@@ -27,6 +27,8 @@ describe('mapImportError', () => {
     [e(403, 'ADMIN_REQUIRED'), { kind: 'forbidden' }],
     [e(503, 'UNAVAILABLE'), { kind: 'server' }],
     [e(503, 'EMBEDDING_UNAVAILABLE'), { kind: 'embeddingUnavailable' }],
+    [e(422, 'NO_ITEMS'), { kind: 'noItems' }],
+    [e(422, 'WRITING_ITEM_INVALID', { issues: [{ itemIndex: 2, field: 'topic', code: 'TOPIC_UNKNOWN' }, { itemIndex: 'x', code: 'BAD' }, { itemIndex: 0, field: 'lạ', code: 'TEXT_REQUIRED' }] }), { kind: 'itemInvalid', issues: [{ itemIndex: 2, field: 'topic', code: 'TOPIC_UNKNOWN', message: undefined }, { itemIndex: 0, field: 'text', code: 'TEXT_REQUIRED', message: undefined }] }],
     [e(500, 'INTERNAL_ERROR'), { kind: 'server' }],
     [e(0, 'NETWORK_ERROR'), { kind: 'network' }],
     [e(400, 'BAD_REQUEST'), { kind: 'unknown' }],

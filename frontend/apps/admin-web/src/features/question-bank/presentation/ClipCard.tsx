@@ -7,10 +7,9 @@ import { Input } from '@/core/ui/input'
 import { cn } from '@/core/ui/lib/cn'
 import type { AudioState, ClipAudio } from '../application/types'
 import { AudioPanel } from './AudioPanel'
+import { fieldLabel as label, selectClass } from './fieldStyles'
 import { addLine, addQuestion, anchorId, cardId, removeLine, removeQuestion, setLine, setOption, setQuestion, setVoice } from './clipDraft'
 
-const selectClass = 'h-12 w-full cursor-pointer rounded-input border-2 border-gray-200 bg-white px-3 font-semibold text-gray-900 outline-none focus:border-blue-500 disabled:bg-gray-100 disabled:text-gray-400'
-const label = 'text-caption font-extrabold text-gray-700'
 /** Id ô nội dung câu hỏi: theo dòng CSV khi có (để bấm lỗi tới đúng ô), không thì theo số thứ tự câu. */
 const questionTextId = (index: number, qi: number, row: number | null) => (row === null ? `clip-${index}-q${qi}-text` : anchorId(index, 'text_en', row))
 

@@ -1,5 +1,5 @@
 import { ApiRequestError } from '@pela/api-contract'
-import type { ImportIssue } from '@pela/domain'
+import type { ImportIssue, WritingField, WritingIssue } from '@pela/domain'
 
 /** Lỗi của luồng nhập Listening đã phân loại; giao diện dịch sang chữ theo `kind` (vi.json `listening.errors.*`). */
 export type ImportFailure =
@@ -16,6 +16,8 @@ export type ImportFailure =
   | { kind: 'regenerationRequired' }
   | { kind: 'clipRetired' }
   | { kind: 'embeddingUnavailable' }
+  | { kind: 'itemInvalid'; issues: WritingIssue[] }
+  | { kind: 'noItems' }
   | { kind: 'rateLimited' }
   | { kind: 'conflict' }
   | { kind: 'forbidden' }
@@ -49,6 +51,20 @@ function issuesOf(details: unknown): ImportIssue[] {
   })
 }
 
+const WRITING_FIELDS: readonly string[] = ['text', 'scoringNote', 'minWords', 'maxWords', 'wordRange', 'topic', 'cefrLevel', 'questionType']
+
+/** Lỗi theo thẻ Writing trong `details.issues` (UC-19 bước lưu): giữ (itemIndex, field, code); phần tử sai khuôn bị bỏ. */
+export function writingIssuesOf(details: unknown): WritingIssue[] {
+  const raw = field<unknown[]>(details, 'issues')
+  if (!Array.isArray(raw)) return []
+  return raw.flatMap((r) => {
+    if (typeof r !== 'object' || r === null) return []
+    const i = r as Record<string, unknown>
+    if (typeof i.code !== 'string' || typeof i.itemIndex !== 'number') return []
+    return [{ itemIndex: i.itemIndex, field: (WRITING_FIELDS.includes(String(i.field)) ? i.field : 'text') as WritingField, code: i.code, message: typeof i.message === 'string' ? i.message : undefined }]
+  })
+}
+
 /** Ánh xạ mọi lỗi của luồng nhập/tạo audio/lưu/sửa bài nghe (UC-19 E1–E3). Mã theo openapi; 413/415 vẫn được nhận. */
 export function mapImportError(error: unknown): ImportFailure {
   if (!(error instanceof ApiRequestError)) return { kind: 'unknown' }
@@ -75,6 +91,10 @@ export function mapImportError(error: unknown): ImportFailure {
       return { kind: 'clipInvalid', issues: issuesOf(details) }
     case 'VOICE_REQUIRED':
       return { kind: 'voiceRequired', speaker: field<string>(details, 'speaker') ?? null }
+    case 'WRITING_ITEM_INVALID':
+      return { kind: 'itemInvalid', issues: writingIssuesOf(details) }
+    case 'NO_ITEMS':
+      return { kind: 'noItems' }
     case 'NO_CLIPS':
       return { kind: 'noClips' }
     case 'IMPORT_JOB_NOT_FOUND':

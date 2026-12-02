@@ -468,5 +468,129 @@
       "loadFailed": "Không thể tải bài nghe. Vui lòng thử lại.",
       "metaFixed": "Topic và level của bài đã lưu không đổi được ở đây."
     }
+  },
+  "writing": {
+    "newTitle": "Thêm đề Writing",
+    "newSubtitle": "Tải tệp chứa nhiều đề, xem trước từng đề, sửa tại chỗ rồi lưu vào kho.",
+    "back": "Quay lại danh sách",
+    "notConnected": "Writing chưa nối API",
+    "notConnectedBody": "Chưa có API cho Question Bank Writing nên chưa nhập hoặc xem đề ở đây.",
+    "steps": {
+      "label": "Các bước nhập",
+      "upload": "Tải tệp",
+      "preview": "Xem trước và sửa",
+      "save": "Lưu vào kho"
+    },
+    "upload": {
+      "hint": "Nhận tệp {{formats}}, tối đa {{maxMb}} MB, chứa nhiều đề.",
+      "hintNoLimit": "Nhận tệp {{formats}}, chứa nhiều đề.",
+      "uploading": "Đang tải tệp lên",
+      "note": "Sau khi tải lên, việc tách đề và tạo bản xem trước chạy nền. Bạn có thể rời trang và quay lại sau."
+    },
+    "job": {
+      "queued": "Đang chờ xử lý tệp…",
+      "processing": "Đang tách đề từ tệp…",
+      "leaveNote": "Bạn có thể rời trang; bản nhập này vẫn được giữ.",
+      "failedTitle": "Không thể xử lý tệp",
+      "failedCode": {
+        "EXTRACTION_FAILED": "Không tách được đề nào từ tệp. Vui lòng thử lại, chọn tệp khác hoặc nhập thủ công.",
+        "default": "Không thể xử lý tệp. Vui lòng thử lại hoặc chọn tệp khác."
+      },
+      "retry": "Thử lại",
+      "retrying": "Đang thử lại",
+      "manual": "Nhập thủ công",
+      "chooseAgain": "Chọn lại tệp",
+      "cancelled": "Đã hủy",
+      "cancelledNote": "Bản nhập này đã hủy nên không thể sửa. Bản xem trước đã bị xóa.",
+      "status": {
+        "queued": "Đang xử lý",
+        "processing": "Đang xử lý",
+        "preview_ready": "Sẵn sàng xem trước",
+        "failed": "Lỗi",
+        "saved": "Đã lưu",
+        "cancelled": "Đã hủy"
+      },
+      "loadFailed": "Không thể tải bản nhập. Vui lòng thử lại.",
+      "cancelAction": "Hủy nhập",
+      "cancelTitle": "Hủy bản nhập này?",
+      "cancelBody": "Bản xem trước sẽ bị xóa.",
+      "cancelConfirm": "Hủy nhập",
+      "cancelKeep": "Giữ lại",
+      "cancelPending": "Đang hủy"
+    },
+    "list": {
+      "add": "Thêm đề Writing",
+      "jobs": {
+        "title": "Bản nhập đang chạy",
+        "open": "Mở",
+        "line": "{{count}} đề · {{when}}"
+      }
+    },
+    "fields": {
+      "text": "Nội dung đề",
+      "scoringNote": "Ghi chú chấm",
+      "scoringNoteHint": "Chỉ dùng cho tiêu chí hoàn thành yêu cầu của đề khi chấm bài.",
+      "aiSuggested": "AI đề xuất",
+      "questionType": "Loại bài",
+      "topic": "Topic",
+      "topicReadOnly": "Chưa đổi được topic khi chưa có danh sách topic từ máy chủ.",
+      "level": "Level (CEFR)",
+      "minWords": "Số từ tối thiểu",
+      "maxWords": "Số từ tối đa",
+      "choose": "Chọn"
+    },
+    "types": {
+      "paragraph": "Đoạn văn",
+      "email": "Email",
+      "essay": "Bài luận"
+    },
+    "issues": {
+      "TEXT_REQUIRED": "Chưa nhập nội dung đề.",
+      "SCORING_NOTE_REQUIRED": "Chưa nhập ghi chú chấm.",
+      "MIN_WORDS_TOO_LOW": "Số từ tối thiểu không được dưới {{min}}.",
+      "MAX_WORDS_TOO_HIGH": "Số từ tối đa không được vượt quá {{max}}.",
+      "WORD_RANGE_INVERTED": "Số từ tối thiểu không được lớn hơn số từ tối đa.",
+      "TOPIC_REQUIRED": "Chưa chọn topic.",
+      "TOPIC_UNKNOWN": "Topic không có trong danh sách.",
+      "CEFR_INVALID": "Chưa chọn level hợp lệ.",
+      "QUESTION_TYPE_INVALID": "Chưa chọn loại bài.",
+      "unknown": "Nội dung chưa hợp lệ."
+    },
+    "errors": {
+      "fileTooLarge": "Tệp vượt quá {{maxMb}} MB. Vui lòng chọn tệp nhỏ hơn.",
+      "fileTooLargeNoLimit": "Tệp vượt quá dung lượng cho phép. Vui lòng chọn tệp nhỏ hơn.",
+      "unsupportedType": "Chỉ nhận tệp {{formats}}. Vui lòng chọn lại.",
+      "fileEmpty": "Tệp không có nội dung. Vui lòng chọn tệp khác.",
+      "notEditable": "Bản nhập không còn sửa được. Vui lòng tải lại.",
+      "noItems": "Cần ít nhất một đề.",
+      "notFound": "Không tìm thấy dữ liệu. Vui lòng tải lại.",
+      "rateLimited": "Đã vượt giới hạn thao tác. Vui lòng thử lại sau ít phút.",
+      "conflict": "Dữ liệu đã thay đổi. Vui lòng tải lại.",
+      "forbidden": "Không có quyền thực hiện thao tác này.",
+      "network": "Không thể kết nối tới máy chủ. Vui lòng kiểm tra mạng rồi thử lại.",
+      "server": "Máy chủ đang gặp sự cố. Vui lòng thử lại sau.",
+      "unknown": "Không thể hoàn tất thao tác. Vui lòng thử lại.",
+      "embeddingUnavailable": "Chưa lưu được vì dịch vụ AI không phản hồi. Vui lòng thử lại.",
+      "itemInvalid": "Còn {{count}} đề có lỗi. Vui lòng sửa lỗi rồi lưu lại."
+    },
+    "manual": {
+      "title": "Nhập thủ công một đề",
+      "subtitle": "Nhập một đề Writing trực tiếp, không qua tệp.",
+      "done": "Đã lưu đề vào kho."
+    },
+    "save": {
+      "action": "Lưu vào kho",
+      "pending": "Đang lưu"
+    },
+    "edit": {
+      "cancel": "Hủy",
+      "retiredNote": "Đề đã ngừng sử dụng nên không sửa được."
+    },
+    "preview": {
+      "count": "Đã tách {{count}} đề."
+    },
+    "form": {
+      "label": "Biểu mẫu đề Writing"
+    }
   }
 }

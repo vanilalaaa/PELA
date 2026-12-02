@@ -1,0 +1,85 @@
+import { ArrowLeft } from '@phosphor-icons/react'
+import { useMutation } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link, useNavigate } from 'react-router'
+import { WRITING_WORD_LIMITS, type WritingIssue } from '@pela/domain'
+import { useUseCases } from '@/app/useCases'
+import { useDocumentTitle } from '@/core/hooks/useDocumentTitle'
+import { Button } from '@/core/ui/button'
+import { InlineAlert } from '@/core/ui/inline-alert'
+import { notify } from '@/core/ui/notify'
+import { PageHeader } from '@/core/ui/page-header'
+import { mapImportError, type ImportFailure } from '../application/importErrors'
+import type { WritingItemInput } from '../application/writingTypes'
+import { WritingItemForm } from './WritingItemForm'
+import { WritingNotConnected } from './WritingNotConnected'
+import { useInvalidateWriting, useWritingOptions } from './useWritingData'
+import { writingFailureText } from './writingErrorText'
+
+const BLANK: WritingItemInput = { text: '', scoringNote: '', topic: '', cefrLevel: 'A1', questionType: 'paragraph', minWords: WRITING_WORD_LIMITS.min, maxWords: WRITING_WORD_LIMITS.max }
+
+/**
+ * Nhập thủ công một đề Writing (UC-19 E2): `/question-bank/new/writing/manual`. Chỉ có khi catalog khai `manualEntry` (mock;
+ * API-37 chưa có endpoint nên chế độ API ẩn). Lưu tính embedding; lỗi AI (503) giữ nguyên nội dung đã nhập.
+ */
+export function WritingManualPage() {
+  const { t } = useTranslation()
+  const { writing } = useUseCases()
+  const options = useWritingOptions()
+  const invalidate = useInvalidateWriting()
+  const navigate = useNavigate()
+  const [failure, setFailure] = useState<ImportFailure | null>(null)
+  const [saved, setSaved] = useState(false)
+  useDocumentTitle(t('writing.manual.title'))
+
+  const create = useMutation({
+    mutationFn: (input: WritingItemInput) => writing.import.createItem(input),
+    onSuccess: () => {
+      setSaved(true)
+      notify.success(t('writing.manual.done'))
+      void invalidate()
+      // Chờ bộ chặn "thay đổi chưa lưu" nhận `saved` rồi mới chuyển trang.
+      setTimeout(() => navigate('/question-bank?tab=writing'), 0)
+    },
+    onError: (error) => setFailure(mapImportError(error)),
+  })
+
+  const allowed = writing.connected && writing.catalog.capabilities.manualEntry
+  const serverIssues: WritingIssue[] = failure?.kind === 'itemInvalid' ? failure.issues : []
+  return (
+    <>
+      <PageHeader
+        title={t('writing.manual.title')}
+        description={t('writing.manual.subtitle')}
+        actions={
+          <Button asChild variant="ghost">
+            <Link to="/question-bank?tab=writing">
+              <ArrowLeft aria-hidden="true" size={18} weight="bold" />
+              {t('writing.back')}
+            </Link>
+          </Button>
+        }
+      />
+      {allowed ? (
+        <WritingItemForm
+          initial={BLANK}
+          topics={options.topics}
+          saveLabel={t('writing.save.action')}
+          pendingLabel={t('writing.save.pending')}
+          saving={create.isPending}
+          saved={saved}
+          serverIssues={serverIssues}
+          cancelTo="/question-bank?tab=writing"
+          banner={failure ? <InlineAlert>{writingFailureText(failure, t)}</InlineAlert> : null}
+          onSave={(input) => {
+            setFailure(null)
+            create.mutate(input)
+          }}
+        />
+      ) : (
+        <WritingNotConnected />
+      )}
+    </>
+  )
+}
