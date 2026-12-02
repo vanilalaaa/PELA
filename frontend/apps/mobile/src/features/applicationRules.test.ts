@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { nextLesson } from './roadmap/application/roadmapUseCases';
 import type { Roadmap } from './roadmap/application/types';
 import { isValidAppReport } from './settings/application/settingsUseCases';
-import { isValidReport } from './social/application/socialUseCases';
+import { validateReport } from './social/application/socialRules';
 import { buildSubmitInput } from './writing/application';
 
 describe('writing.buildSubmitInput', () => {
@@ -34,8 +34,8 @@ describe('roadmap.nextLesson', () => {
 
 describe('báo cáo người dùng / báo lỗi app', () => {
   it('lý do "khác" phải có ghi chú (SRS 4.1.34)', () => {
-    expect(isValidReport({ reportId: 'r', targetId: 't', reason: 'other', note: '  ' })).toBe(false);
-    expect(isValidReport({ reportId: 'r', targetId: 't', reason: 'spam', note: null })).toBe(true);
+    expect(validateReport('other', '  ').ok).toBe(false);
+    expect(validateReport('spam', '').ok).toBe(true);
   });
   it('báo lỗi app: không rỗng, ≤ 1.000 ký tự (UC-31)', () => {
     expect(isValidAppReport({ message: ' ' })).toBe(false);

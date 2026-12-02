@@ -6,6 +6,12 @@ import { audioFileName, type AudioPlayerPort, type AudioPrefetchPort } from '../
 const dir = () => new Directory(Paths.document, 'audio');
 const localFile = (url: string) => new File(dir(), audioFileName(url));
 
+/** Xóa mọi audio đã tải (khi xóa tài khoản). */
+export async function clearDownloadedAudio(): Promise<void> {
+  const d = dir();
+  if (d.exists) d.delete();
+}
+
 /** Tải sẵn audio bằng expo-file-system; file đã có thì bỏ qua. */
 export function createExpoAudioPrefetch(): AudioPrefetchPort {
   return {

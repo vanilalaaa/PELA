@@ -96,19 +96,25 @@ export type RootStackParamList = {
   Streak: undefined;
   Badges: undefined;
   ProgressReport: { from?: string; to?: string } | undefined;
-  Friends: undefined;
-  FriendRequests: undefined;
-  UserProfile: { userId: string };
-  ReportUser: { userId: string };
+  /** `tab`: mở thẳng tab Lời mời (từ chấm đỏ ở 28). */
+  Friends: { tab?: 'friends' | 'requests' } | undefined;
+  /** `reported`: vừa gửi báo cáo xong → hiện toast kèm "Chặn người này" (UC-26). */
+  UserProfile: { userId: string; reported?: boolean };
+  ReportUser: { userId: string; name: string };
   // Cài đặt.
-  Settings: undefined;
+  /** `notice`: thông báo hiện khi quay về từ màn tài khoản (44, 45). */
+  Settings: { notice?: 'passwordChanged' } | undefined;
   NotificationSettings: undefined;
   NotificationInbox: undefined;
   BlockedUsers: undefined;
   EditProfile: undefined;
   ChangePassword: undefined;
+  /** Quên mật khẩu hiện tại (từ 44): nhập mã rồi đặt mật khẩu mới, không đăng xuất. */
+  RecoverPasswordOtp: { email: string };
+  RecoverPasswordReset: { resetToken: string; email: string; expiresAt: string };
   ChangeEmail: undefined;
   DeleteAccount: undefined;
+  DeleteAccountConfirm: undefined;
   ChangeLevel: undefined;
   LevelUpIntro: { target: CefrLevel };
   /** Lượt đang làm đọc từ máy (server cấp khi bắt đầu). */

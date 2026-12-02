@@ -50,3 +50,11 @@ describe('popoverLayout', () => {
     expect(guide.x).toBe(175 - 46 - 76);
   });
 });
+
+describe('popoverLayout chữ lớn', () => {
+  it('thẻ nằm dưới node, rộng hết đường đi; Thỏ dưới thẻ', () => {
+    const { card, guide } = popoverLayout({ x: 175, y: 242 }, 320, 150, true);
+    expect(card).toEqual({ x: 0, y: 288, width: 320 });
+    expect(guide.y).toBe(288 + 150 + 4);
+  });
+});

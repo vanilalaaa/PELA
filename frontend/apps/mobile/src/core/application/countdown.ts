@@ -35,3 +35,19 @@ export function formatMmSs(ms: number): string {
 export function isWarning(ms: number): boolean {
   return ms > 0 && ms <= WARNING_MS;
 }
+
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+
+/** Thời gian chờ còn lại để hiển thị "còn n ngày / n giờ nữa": làm tròn lên; dưới 1 ngày tính theo giờ. */
+export type WaitLeft = { unit: 'days' | 'hours'; count: number };
+
+/** null khi đã hết thời gian chờ hoặc mốc không hợp lệ (BR-32, UC-25 E3). */
+export function waitLeft(untilIso: string | null, now: number): WaitLeft | null {
+  if (!untilIso) return null;
+  const until = Date.parse(untilIso);
+  if (Number.isNaN(until) || until <= now) return null;
+  const ms = until - now;
+  if (ms < DAY_MS) return { unit: 'hours', count: Math.max(1, Math.ceil(ms / HOUR_MS)) };
+  return { unit: 'days', count: Math.ceil(ms / DAY_MS) };
+}

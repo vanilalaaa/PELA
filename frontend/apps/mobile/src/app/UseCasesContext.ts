@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { AudioPlayerPort } from '../core/application/audio';
+import type { ImagePickerPort } from '../core/application/image';
 import type { AuthUseCases } from '../features/auth/application';
 import type { ChallengeUseCases } from '../features/challenge/application/challengeUseCases';
 import type { FinalTestUseCases } from '../features/finalTest/application/finalTestUseCases';
@@ -11,6 +12,7 @@ import type { ListeningUseCases } from '../features/listening/application/listen
 import type { OnboardingUseCases } from '../features/onboarding/application/onboardingUseCases';
 import type { PlacementUseCases } from '../features/placement/application/placementUseCases';
 import type { ProfileUseCases } from '../features/profile/application/profileUseCases';
+import type { AccountUseCases } from '../features/profile/application/accountUseCases';
 import type { RoadmapUseCases } from '../features/roadmap/application/roadmapUseCases';
 import type { SettingsUseCases } from '../features/settings/application/settingsUseCases';
 import type { SocialUseCases } from '../features/social/application/socialUseCases';
@@ -33,6 +35,7 @@ export interface UseCases {
   writing: WritingUseCases;
   listening: ListeningUseCases;
   profile: ProfileUseCases;
+  account: AccountUseCases;
   social: SocialUseCases;
   gamification: GamificationUseCases;
   settings: SettingsUseCases;
@@ -40,6 +43,8 @@ export interface UseCases {
   level: LevelUseCases;
   /** Phát audio dùng chung (câu nghe của Lesson, Listening). */
   audio: AudioPlayerPort;
+  /** Chọn/chụp ảnh (ảnh đại diện, Profile.Edit.Avatar). */
+  imagePicker: ImagePickerPort;
 }
 
 export const UseCasesContext = createContext<UseCases | null>(null);

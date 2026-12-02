@@ -1,11 +1,139 @@
+import type { SnapshotStore } from '../../../core/application/snapshot';
+import type { ImageProcessorPort, PickedImage } from '../../../core/application/image';
 import type { ProfileRepository } from './ProfileRepository';
+import {
+  COOLDOWN_ACTIVE,
+  USERNAME_TAKEN,
+  type AvatarUpload,
+  type FieldSaveError,
+  type Profile,
+  type ProfileField,
+} from './types';
 
-export type ProfileUseCases = ProfileRepository;
+/** Profile.Edit.Avatar: JPG/PNG (HEIC của iPhone được nhận vì luôn chuyển sang JPEG), ≤ 5 MB sau khi nén. */
+export const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
+export const AVATAR_MAX_SIDE = 512;
+export const AVATAR_JPEG_QUALITY = 0.8;
+const AVATAR_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/heic', 'image/heif'];
+const AVATAR_EXT = /\.(jpe?g|png|heic|heif)$/i;
 
-export function createProfileUseCases(repo: ProfileRepository): ProfileUseCases {
+/** full_name varchar(100), cùng quy tắc Register. */
+export const FULL_NAME_MAX = 100;
+
+const code = (e: unknown) => (e as { code?: string } | null)?.code;
+const status = (e: unknown) => (e as { status?: number } | null)?.status;
+
+/** Còn trong thời gian chờ thì trả thời điểm được đổi; đổi được ngay thì null (BR-32, UC-04 E2). */
+export function cooldownUntil(nextChangeAt: string | null, now: number): string | null {
+  if (!nextChangeAt) return null;
+  const t = Date.parse(nextChangeAt);
+  return Number.isFinite(t) && t > now ? nextChangeAt : null;
+}
+
+/** Trường bị khoá tới lúc nào. Username chưa đặt thì đặt lần đầu không bị khoá. */
+export function fieldLockedUntil(profile: Profile, field: ProfileField, now: number): string | null {
+  if (field === 'username') return profile.username === null ? null : cooldownUntil(profile.usernameNextChangeAt, now);
+  return cooldownUntil(profile.fullNameNextChangeAt, now);
+}
+
+export interface ProfileFormValues {
+  fullName: string;
+  username: string;
+}
+
+/** Chỉ các trường đã đổi (so sau khi bỏ khoảng trắng hai đầu). */
+export function changedFields(profile: Profile, values: ProfileFormValues): Partial<ProfileFormValues> {
+  const out: Partial<ProfileFormValues> = {};
+  const name = values.fullName.trim();
+  const username = values.username.trim();
+  if (name !== profile.fullName) out.fullName = name;
+  if (username !== (profile.username ?? '')) out.username = username;
+  return out;
+}
+
+/** Trường đổi lần này có bị chờ sau khi lưu không (đặt username lần đầu cũng tính chờ cho lần sau). */
+export function cooldownDaysFor(profile: Profile, changes: Partial<ProfileFormValues>): { field: ProfileField; days: number }[] {
+  const out: { field: ProfileField; days: number }[] = [];
+  if (changes.fullName !== undefined) out.push({ field: 'fullName', days: profile.fullNameCooldownDays });
+  if (changes.username !== undefined) out.push({ field: 'username', days: profile.usernameCooldownDays });
+  return out;
+}
+
+export function mapFieldError(e: unknown): FieldSaveError {
+  if (code(e) === COOLDOWN_ACTIVE) {
+    const next = (e as { details?: { nextChangeAt?: unknown } }).details?.nextChangeAt;
+    return { kind: 'cooldown', nextChangeAt: typeof next === 'string' ? next : null };
+  }
+  if (code(e) === USERNAME_TAKEN) return { kind: 'taken' };
+  if (status(e) === 422) return { kind: 'invalid' };
+  if (status(e) === 0) return { kind: 'network' };
+  return { kind: 'unknown' };
+}
+
+export interface SaveResult {
+  /** Hồ sơ mới nhất server trả; null nếu không trường nào lưu được. */
+  profile: Profile | null;
+  saved: ProfileField[];
+  errors: Partial<Record<ProfileField, FieldSaveError>>;
+}
+
+/** Lưu từng trường riêng (2 endpoint): trường lỗi không chặn trường kia. */
+export async function saveProfile(repo: ProfileRepository, changes: Partial<ProfileFormValues>): Promise<SaveResult> {
+  const result: SaveResult = { profile: null, saved: [], errors: {} };
+  const steps: [ProfileField, (() => Promise<Profile>) | null][] = [
+    ['fullName', changes.fullName !== undefined ? () => repo.updateFullName(changes.fullName as string) : null],
+    ['username', changes.username !== undefined ? () => repo.updateUsername(changes.username as string) : null],
+  ];
+  for (const [field, run] of steps) {
+    if (!run) continue;
+    try {
+      result.profile = await run();
+      result.saved.push(field);
+    } catch (e) {
+      result.errors[field] = mapFieldError(e);
+    }
+  }
+  return result;
+}
+
+export type AvatarCheck = { ok: true; file: AvatarUpload } | { ok: false; reason: 'format' | 'tooLarge' };
+
+/** Thứ tự: kiểm định dạng → thu nhỏ 512px JPEG 0.8 → kiểm ≤ 5 MB trên file đã nén. Ảnh gốc > 5 MB vẫn nhận. */
+export async function prepareAvatar(image: PickedImage, processor: ImageProcessorPort): Promise<AvatarCheck> {
+  const typeOk = image.mimeType ? AVATAR_TYPES.includes(image.mimeType.toLowerCase()) : AVATAR_EXT.test(image.uri);
+  if (!typeOk) return { ok: false, reason: 'format' };
+  const out = await processor.toJpeg(image.uri, AVATAR_MAX_SIDE, AVATAR_JPEG_QUALITY);
+  if (out.size > AVATAR_MAX_BYTES) return { ok: false, reason: 'tooLarge' };
+  return { ok: true, file: { uri: out.uri, mimeType: 'image/jpeg', size: out.size } };
+}
+
+/** Dạng lưu ảnh chụp; dữ liệu hỏng hoặc khuôn cũ → null. */
+export function parseProfile(raw: unknown): Profile | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const p = raw as Partial<Profile>;
+  if (typeof p.userId !== 'string' || typeof p.fullName !== 'string' || !Array.isArray(p.displayedBadges)) return null;
+  if (typeof p.wordsLearned !== 'number' || typeof p.usernameCooldownDays !== 'number') return null;
+  return { ...(p as Profile), hasPassword: p.hasPassword ?? true };
+}
+
+export interface ProfileUseCases {
+  getProfile(): Promise<Profile>;
+  save(changes: Partial<ProfileFormValues>): Promise<SaveResult>;
+  prepareAvatar(image: PickedImage): Promise<AvatarCheck>;
+  uploadAvatar(file: AvatarUpload): Promise<Profile>;
+  snapshots: SnapshotStore<Profile>;
+}
+
+export function createProfileUseCases(
+  repo: ProfileRepository,
+  snapshots: SnapshotStore<Profile>,
+  processor: ImageProcessorPort,
+): ProfileUseCases {
   return {
     getProfile: () => repo.getProfile(),
-    updateFullName: (name) => repo.updateFullName(name.trim()),
-    updateUsername: (username) => repo.updateUsername(username.trim()),
+    save: (changes) => saveProfile(repo, changes),
+    prepareAvatar: (image) => prepareAvatar(image, processor),
+    uploadAvatar: (file) => repo.uploadAvatar(file),
+    snapshots,
   };
 }

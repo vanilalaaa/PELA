@@ -40,7 +40,9 @@ import {
   createWatermelonLessonOutbox,
   createWatermelonLessonProgressStore,
 } from '../features/lesson/infrastructure/WatermelonLessonStores';
-import { createExpoAudioPlayer, createExpoAudioPrefetch } from '../core/infrastructure/audio/expoAudioPlayer';
+import { wipeLocalUserData } from '../features/profile/application/localWipe';
+import { resetLocalDatabase } from '../core/infrastructure/database/resetDatabase';
+import { clearDownloadedAudio, createExpoAudioPlayer, createExpoAudioPrefetch } from '../core/infrastructure/audio/expoAudioPlayer';
 import { createMockLessonRepository } from '../features/lesson/infrastructure/MockLessonRepository';
 import { createFinalTestUseCases } from '../features/finalTest/application/finalTestUseCases';
 import { createMockFinalTestRepository, resetMockFinalTest } from '../features/finalTest/infrastructure/MockFinalTestRepository';
@@ -49,12 +51,16 @@ import { createChallengeUseCases } from '../features/challenge/application/chall
 import { createMockChallengeRepository } from '../features/challenge/infrastructure/MockChallengeRepository';
 import { createListeningUseCases } from '../features/listening/application/listeningUseCases';
 import { createMockListeningRepository } from '../features/listening/infrastructure/MockListeningRepository';
-import { createProfileUseCases } from '../features/profile/application/profileUseCases';
-import { createMockProfileRepository } from '../features/profile/infrastructure/MockProfileRepository';
-import { createSocialUseCases } from '../features/social/application/socialUseCases';
-import { createMockSocialRepository } from '../features/social/infrastructure/MockSocialRepository';
+import { createProfileUseCases, parseProfile } from '../features/profile/application/profileUseCases';
+import { createMockProfileRepository, readMockGoogleAccount, setMockGoogleAccount, resetMockProfile } from '../features/profile/infrastructure/MockProfileRepository';
+import { createAccountUseCases } from '../features/profile/application/accountUseCases';
+import { createMockAccountRepository, resetMockAccount } from '../features/profile/infrastructure/MockAccountRepository';
+import { resetSnapshotResources } from './hooks/useSnapshotResource';
+import { createExpoImagePicker, createExpoImageProcessor } from '../core/infrastructure/image/expoImage';
+import { createSocialUseCases, parseFriendsSnapshot } from '../features/social/application/socialUseCases';
+import { createMockSocialRepository, resetMockSocial } from '../features/social/infrastructure/MockSocialRepository';
 import { createGamificationUseCases } from '../features/gamification/application/gamificationUseCases';
-import { createMockGamificationRepository } from '../features/gamification/infrastructure/MockGamificationRepository';
+import { createMockGamificationRepository, resetMockBadges } from '../features/gamification/infrastructure/MockGamificationRepository';
 import { createSettingsUseCases } from '../features/settings/application/settingsUseCases';
 import { createMockSettingsRepository } from '../features/settings/infrastructure/MockSettingsRepository';
 import { createLevelUseCases } from '../features/level/application/levelUseCases';
@@ -183,6 +189,36 @@ export async function resetMockLevelForDev(): Promise<void> {
   await createWatermelonLevelProgressStore(getDatabase).clear();
 }
 
+/** Chỉ dùng ở DevUiKit (__DEV__): đưa hồ sơ mock (tên, username, ảnh, hạn đổi) và huy hiệu ghim về ban đầu. */
+export async function resetMockProfileForDev(): Promise<void> {
+  if (!__DEV__) return;
+  await Promise.all([resetMockProfile(mockStore), resetMockBadges(mockStore), useCases.profile.snapshots.clear()]);
+}
+
+/** Chỉ dùng ở DevUiKit (__DEV__): đưa bạn bè, lời mời, danh sách chặn và báo cáo mock về ban đầu. */
+export async function resetMockSocialForDev(): Promise<void> {
+  if (!__DEV__) return;
+  await Promise.all([resetMockSocial(mockStore), useCases.social.snapshots.clear(), useCases.profile.snapshots.clear()]);
+}
+
+/** Chỉ dùng ở DevUiKit (__DEV__): xóa email chờ xác minh, bộ đếm mật khẩu sai và đánh dấu tài khoản đã xóa (mock). */
+export async function resetMockAccountForDev(): Promise<void> {
+  if (!__DEV__) return;
+  await resetMockAccount(mockStore);
+  await setMockGoogleAccount(mockStore, false);
+  await useCases.profile.snapshots.clear();
+}
+
+/** Chỉ dùng ở DevUiKit (__DEV__): bật/tắt tài khoản Google chưa có mật khẩu (CO-6) để thử 44 ẩn và 46b gõ XÓA. */
+export async function toggleMockGoogleAccountForDev(): Promise<boolean> {
+  if (!__DEV__) return false;
+  const next = !(await readMockGoogleAccount(mockStore));
+  await setMockGoogleAccount(mockStore, next);
+  await useCases.profile.snapshots.clear();
+  resetSnapshotResources();
+  return next;
+}
+
 /** Chỉ dùng ở DevUiKit (__DEV__): xoá ảnh chụp Home/Roadmap để thử trạng thái chưa có dữ liệu. */
 export async function clearLearningSnapshotsForDev(): Promise<void> {
   if (!__DEV__) return;
@@ -191,7 +227,7 @@ export async function clearLearningSnapshotsForDev(): Promise<void> {
 
 /** Use case của mọi tính năng, đã tiêm repository (mock hoặc API). */
 export const useCases: UseCases = {
-  auth: createAuthUseCases(pick('auth', createMockAuthRepository, createApiAuthRepository), tokenStore),
+  auth: createAuthUseCases(pick('auth', () => createMockAuthRepository(mockStore), createApiAuthRepository), tokenStore),
   onboarding: createOnboardingUseCases(pick('onboarding', () => createMockOnboardingRepository(mockStore)), surveyDrafts),
   placement: createPlacementUseCases(
     pick('placement', () => createMockPlacementRepository(mockStore)),
@@ -225,9 +261,35 @@ export const useCases: UseCases = {
   challenge: createChallengeUseCases(pick('challenge', createMockChallengeRepository)),
   writing: createWritingUseCases(pick('writing', createMockWritingRepository, createApiWritingRepository)),
   listening: createListeningUseCases(pick('listening', createMockListeningRepository)),
-  profile: createProfileUseCases(pick('profile', createMockProfileRepository)),
-  social: createSocialUseCases(pick('social', createMockSocialRepository)),
-  gamification: createGamificationUseCases(pick('gamification', createMockGamificationRepository)),
+  profile: createProfileUseCases(
+    pick('profile', () => createMockProfileRepository(mockStore, () => useSession.getState().me?.fullName ?? null)),
+    createWatermelonSnapshotStore(getDatabase, 'profile.snapshot', parseProfile),
+    createExpoImageProcessor(),
+  ),
+  imagePicker: createExpoImagePicker(),
+  account: createAccountUseCases(
+    createMockAccountRepository(mockStore, () => useSession.getState().me?.email ?? null),
+    {
+      // Đổi mật khẩu: server thu hồi token cũ, lưu token mới để thiết bị này không bị đăng xuất.
+      onTokens: (tokens) => tokenStore.set(tokens),
+      // Xóa tài khoản xong: xóa token, toàn bộ WatermelonDB (bảng, outbox, localStorage), audio đã tải, bộ nhớ đệm (BR-33).
+      onDeleted: async () => {
+        await wipeLocalUserData([
+          { name: 'token', run: () => tokenStore.clear() },
+          { name: 'database', run: async () => resetLocalDatabase(await getDatabase()) },
+          { name: 'audio', run: clearDownloadedAudio },
+          { name: 'snapshots', run: () => sessionSnapshots.clear() },
+          { name: 'memory', run: async () => resetSnapshotResources() },
+        ]);
+      },
+    },
+  ),
+  social: createSocialUseCases(
+    pick('social', () => createMockSocialRepository(mockStore)),
+    createWatermelonSnapshotStore(getDatabase, 'friends.snapshot', parseFriendsSnapshot),
+    idGenerator,
+  ),
+  gamification: createGamificationUseCases(pick('gamification', () => createMockGamificationRepository(mockStore))),
   settings: createSettingsUseCases(pick('settings', createMockSettingsRepository)),
   sync: createSyncUseCases(pick('sync', createMockSyncRepository)),
   level: createLevelUseCases(
@@ -235,7 +297,7 @@ export const useCases: UseCases = {
     createWatermelonLevelProgressStore(getDatabase),
     () => Date.now(),
     async () => {
-      await Promise.all([useCases.home.snapshots.clear(), useCases.roadmap.snapshots.clear()]);
+      await Promise.all([useCases.home.snapshots.clear(), useCases.roadmap.snapshots.clear(), useCases.profile.snapshots.clear()]);
     },
   ),
 };

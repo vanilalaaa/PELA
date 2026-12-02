@@ -12,6 +12,7 @@ import type { CefrLevel } from '../../../domain/types';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
 import { useChangeLevelViewModel } from './useLevelViewModels';
 import { TIER } from './tier';
+import { waitMessage } from './waitMessage';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -79,7 +80,11 @@ export function ChangeLevelScreen() {
         testID="level-select"
       />
       {blockedUp && o.nextAttemptAt ? (
-        <InlineAlert message={t('level.change.cooldown', { time: formatDateTime(o.nextAttemptAt, i18n.language) })} testID="level-cooldown" />
+        <InlineAlert
+          message={waitMessage(t, o.nextAttemptAt, 'level.change.cooldown', 'level.change.cooldownHours')}
+          detail={t('level.change.cooldownAt', { time: formatDateTime(o.nextAttemptAt, i18n.language) })}
+          testID="level-cooldown"
+        />
       ) : null}
       {vm.direction !== 'down' ? (
         <View style={[styles.info, { backgroundColor: theme.colors.infoBg }]}>

@@ -55,6 +55,8 @@ export interface ScreenProps {
   header?: React.ReactNode;
   /** Kéo xuống để làm mới (RefreshControl). */
   refreshControl?: React.ReactElement<React.ComponentProps<typeof RefreshControl>>;
+  /** Nhận ScrollView của màn (khi `scroll`) để màn tự cuộn tới một vị trí. */
+  onScrollView?: (view: React.ComponentRef<typeof ScrollView> | null) => void;
   testID?: string;
 }
 
@@ -62,7 +64,7 @@ export interface ScreenProps {
  * Khung màn chung: nền bgCanvas, chừa safe area trên/dưới (tai thỏ, thanh điều hướng Android),
  * tuỳ chọn cuộn. Mọi màn dùng khung này thay vì tự xử lý inset.
  */
-export function Screen({ children, scroll = true, edges = ['top', 'bottom'], padded = true, contentStyle, transparent = false, footer, footerWithKeyboard = false, header, refreshControl, testID }: ScreenProps) {
+export function Screen({ children, scroll = true, edges = ['top', 'bottom'], padded = true, contentStyle, transparent = false, footer, footerWithKeyboard = false, header, refreshControl, onScrollView, testID }: ScreenProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const topInset = edges.includes('top') ? insets.top : 0;
@@ -150,7 +152,10 @@ export function Screen({ children, scroll = true, edges = ['top', 'bottom'], pad
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <KeyboardRevealContext.Provider value={reveal}>
         <ScrollView
-          ref={setScrollView}
+          ref={(v) => {
+            setScrollView(v);
+            onScrollView?.(v);
+          }}
           onScroll={(e) => scrollY.set(e.nativeEvent.contentOffset.y)}
           scrollEventThrottle={16}
           style={{ flex: 1 }}

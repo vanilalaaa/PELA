@@ -56,6 +56,12 @@ npx expo-doctor
 - Hỏi trước khi thêm bất kỳ dependency nào; thêm bằng `npx expo install`.
 - Số liệu trên Figma (điểm, số câu, số sao) và nút Apple chỉ là placeholder.
 
+## Giọng văn và chính tả (chuỗi hiển thị tiếng Việt)
+
+- Giọng thông báo của ứng dụng: trung tính, không văn nói (bỏ "mình", "nha", "nhé", "!"), không dùng cách nói "mới … được", "bớt … trước", "chưa … được"; báo lỗi dạng "Không thể …", đề nghị dạng "Vui lòng …".
+- Dấu thanh **kiểu cũ**: với vần mở oa, oe, uy, dấu đặt trên nguyên âm đầu. Dùng: xóa, khóa, hòa, tọa · khỏe, lòe · hủy, thủy, lũy. Không dùng: xoá, khoá, hoà, toạ · khoẻ, loè · huỷ, thuỷ, luỹ. (Vần có âm cuối như "hoàn", "khoản", "thoát" giữ nguyên; "qu" là phụ âm nên "quý", "quà" giữ nguyên.) Chỉ áp dụng cho nhãn hiển thị, không đổi khóa i18n. Test `viSpelling.test.ts` quét `vi.json` để chặn đổi ngược.
+- Nhãn tiếng Việt khi Figma ghi kiểu mới ("Huỷ", "Xoá"): theo quy tắc này và ghi vào `docs/ui/design-gaps.md`; Figma do nhóm tự cập nhật.
+
 ## Thiếu sót thiết kế
 
 Figma có thể thiếu trạng thái hoặc luồng phụ. Đối chiếu mỗi màn với UC (luồng chính, luồng phụ, ngoại lệ) và BR trong SRS.

@@ -98,7 +98,10 @@
     },
     "finalTestHint": "Final Test and Level-Up (mock): result on submit",
     "resetFinalTest": "Reset Final Test",
-    "resetLevel": "Reset level change"
+    "resetLevel": "Reset level change",
+    "resetSocial": "Reset friends",
+    "resetAccount": "Reset account",
+    "toggleGoogle": "Toggle Google account (mock)"
   },
   "dbCheck": {
     "title": "DB check (dev)",
@@ -203,7 +206,10 @@
       "ChangeLevel": "Change level",
       "LevelUpTest": "Level-up test",
       "RateApp": "Rate the app",
-      "ReportProblem": "Report a problem"
+      "ReportProblem": "Report a problem",
+      "DeleteAccountConfirm": "Confirm account deletion",
+      "RecoverPasswordOtp": "Change password",
+      "RecoverPasswordReset": "Change password"
     },
     "action": {
       "toRegister": "Create account",
@@ -352,7 +358,7 @@
       "resendCode": "Resend code",
       "done": "Your password has been changed. Log in with your new password.",
       "cancelTitle": "Cancel password reset?",
-      "cancelMessage": "Your password hasn't been changed. You'll return to the login screen.",
+      "cancelMessage": "Your password stays the same. You will return to the sign-in screen.",
       "cancelConfirm": "Leave",
       "cancelKeep": "Stay"
     }
@@ -545,7 +551,7 @@
     "notifications": "Notifications",
     "tierA11y": "Level {{tier}}",
     "starsA11y": "{{count}} stars in total",
-    "streakA11y": "{{count}}-day streak, open streak page",
+    "streakA11y": "{{count}}-day streak",
     "progress": {
       "eyebrow": "Roadmap progress",
       "title": "{{tier}} roadmap",
@@ -849,14 +855,18 @@
       "moveDown": "Move down to this level",
       "resume": "Continue the test",
       "inProgress": "You are taking the test for {{tier}}.",
-      "cooldown": "You cannot retake the test yet. Available {{time}}.",
-      "ruleWait": "If you fail, wait {{count}} days before retrying",
+      "ruleWait": "If you do not pass, you can retake the test after {{count}} days",
       "rulePass": "Score {{percent}}% or more to move up",
       "ruleKeep": "If you do not pass, your level stays the same",
       "offline": "You need an internet connection to change your level.",
       "downTitle": "Move down to {{tier}}?",
       "downMessage": "Your roadmap restarts at Topic 1 of {{tier}}. To return to {{current}}, you need to pass the level-up test.",
-      "downConfirm": "Move down"
+      "downConfirm": "Move down",
+      "cooldown_one": "You can retake the test in {{count}} day.",
+      "cooldown_other": "You can retake the test in {{count}} days.",
+      "cooldownHours_one": "You can retake the test in {{count}} hour.",
+      "cooldownHours_other": "You can retake the test in {{count}} hours.",
+      "cooldownAt": "Available from: {{time}}"
     },
     "intro": {
       "bubble": "Answer one question at a time; you cannot go back.",
@@ -893,9 +903,327 @@
       "chip": "{{correct}}/{{total}} correct · {{score}}%",
       "passedBody": "The roadmap for your new level is open.",
       "passedBodyJump": "The roadmap for your new level is open. The levels in between count as completed.",
-      "failedBody": "You stay at {{tier}}. You can retake the test from {{time}}.",
       "failedBodyNoWait": "You stay at {{tier}}.",
-      "toRoadmap": "Back to roadmap"
+      "toRoadmap": "Back to roadmap",
+      "failedBody_one": "You stay at {{tier}}. You can retake the test in {{count}} day.",
+      "failedBody_other": "You stay at {{tier}}. You can retake the test in {{count}} days.",
+      "failedBodyHours_one": "You stay at {{tier}}. You can retake the test in {{count}} hour.",
+      "failedBodyHours_other": "You stay at {{tier}}. You can retake the test in {{count}} hours.",
+      "failedAt": "Available from: {{time}}"
+    }
+  },
+  "profile": {
+    "title": "Profile",
+    "friends": "Friends",
+    "friendsWithRequests": "Friends, {{count}} pending requests",
+    "settings": "Settings",
+    "edit": "Edit profile",
+    "offlineBody": "Connect to the internet to load your profile the first time.",
+    "stat": {
+      "stars": "Stars",
+      "streak": "Day streak",
+      "words": "Words learned"
+    },
+    "featured": {
+      "title": "Featured badges",
+      "seeAll": "See all",
+      "empty": "No badges pinned yet. Pin up to 3 earned badges to show on your profile and the leaderboard.",
+      "pin": "Pin badges"
+    },
+    "report": {
+      "title": "Progress report",
+      "body": "Words mastered, Writing scores, stars and streak by day"
+    },
+    "ladder": {
+      "title": "Rank badges",
+      "step": "Rank {{n}}/6",
+      "achieved": "{{tier}}, passed",
+      "current": "{{tier}}, current level",
+      "locked": "{{tier}}, locked"
+    },
+    "logout": {
+      "action": "Log out",
+      "title": "Log out of PELA?",
+      "message": "Your progress has been saved.",
+      "pending_one": "{{count}} lesson has not been synced. Logging out now will lose this result.",
+      "pending_other": "{{count}} lessons have not been synced. Logging out now will lose these results.",
+      "pendingUnknown": "Some learning results have not been synced. Logging out now will lose them.",
+      "syncFirst": "Sync first",
+      "anyway": "Log out anyway"
+    }
+  },
+  "editProfile": {
+    "changeAvatar": "Change profile photo",
+    "sheetTitle": "Change profile photo",
+    "fromLibrary": "Choose from library",
+    "fromCamera": "Take a photo",
+    "uploading": "Uploading photo…",
+    "fullName": "Display name",
+    "username": "Username",
+    "usernamePlaceholder": "Not set",
+    "hint": "Can be changed again {{count}} days after the last change.",
+    "save": "Save changes",
+    "saved": "Changes saved",
+    "confirmTitle": "Save changes?",
+    "confirmOne": "After saving, your {{field}} can only be changed again after {{days}} days.",
+    "confirmBoth": "After saving, your display name can only be changed again after {{nameDays}} days and your username after {{usernameDays}} days.",
+    "fieldName": {
+      "fullName": "display name",
+      "username": "username"
+    },
+    "offline": "An internet connection is needed to save changes.",
+    "error": {
+      "required": "Enter your {{field}}",
+      "nameTooLong": "Name can be at most 100 characters",
+      "usernameTooLong": "Username can be at most {{max}} characters",
+      "taken": "This username is already in use. Please choose another one.",
+      "invalid": "This {{field}} is not valid",
+      "network": "Unable to save because the connection was lost. Please try again.",
+      "unknown": "Unable to save changes. Please try again."
+    },
+    "avatarError": {
+      "format": "Only JPG or PNG images are supported.",
+      "tooLarge": "The image is larger than 5 MB. Please choose another image.",
+      "denied": "The app does not have access to photos or the camera. Please turn it on in the device settings.",
+      "upload": "Unable to upload the photo. Please try again."
+    },
+    "openSettings": "Open Settings",
+    "discardTitle": "Discard changes?",
+    "discardMessage": "Unsaved changes will be lost.",
+    "discard": "Discard",
+    "keepEditing": "Keep editing",
+    "lockedUntil_one": "Can be changed again in {{count}} day.",
+    "lockedUntil_other": "Can be changed again in {{count}} days.",
+    "lockedHours_one": "Can be changed again in {{count}} hour.",
+    "lockedHours_other": "Can be changed again in {{count}} hours."
+  },
+  "badges": {
+    "pinned": "Pinned",
+    "pinnedCount": "{{n}}/{{max}}",
+    "unpinAll": "Unpin all",
+    "noPinned": "No badges pinned",
+    "earned": "Earned {{n}}/{{total}}",
+    "tier": "Tier {{n}}",
+    "progress": "{{progress}}/{{threshold}}",
+    "group": {
+      "first_steps": "First Steps",
+      "streak": "Streak",
+      "vocabulary": "Vocabulary",
+      "topic": "Topic Graduate",
+      "writing": "Writer",
+      "listening": "Listener",
+      "social": "Friends"
+    },
+    "a11y": {
+      "pin": "Pin {{tier}}, {{goal}}",
+      "unpin": "Unpin {{tier}}, {{goal}}",
+      "locked": "{{tier}}, {{goal}}, not earned, {{progress}}/{{threshold}}"
+    },
+    "toast": {
+      "saved": "Featured badges saved",
+      "max": "You can pin up to 3 badges. Unpin one to replace it.",
+      "saveFailed": "Unable to save changes. Your pinned badges are unchanged."
+    },
+    "offline": "An internet connection is needed to pin badges.",
+    "offlineBody": "Connect to the internet to load your badges."
+  },
+  "friends": {
+    "title": "Friends",
+    "tabFriends": "Friends · {{count}}",
+    "tabRequests": "Requests ({{count}})",
+    "searchPlaceholder": "Enter a name or ID",
+    "searchHint": "Enter at least 2 characters to search.",
+    "searchEmpty": "No matching users found.",
+    "searchOffline": "An internet connection is needed to search.",
+    "searchClear": "Clear search",
+    "emptyTitle": "No friends yet",
+    "emptyBody": "Search by name or ID to add friends.",
+    "offlineBody": "Connect to the internet to load your friends the first time.",
+    "write": "An internet connection is needed for this action.",
+    "action": {
+      "add": "Add friend",
+      "sent": "Sent",
+      "accept": "Accept",
+      "reject": "Decline",
+      "cancelRequest": "Cancel request",
+      "friends": "Friends"
+    },
+    "menu": {
+      "title": "Options",
+      "view": "View profile",
+      "remove": "Remove friend",
+      "for": "Options for {{name}}"
+    },
+    "remove": {
+      "title": "Remove {{name}} from friends?",
+      "message": "{{name}} will not be notified.",
+      "confirm": "Remove friend",
+      "keep": "Keep"
+    },
+    "received": "Received · {{count}}",
+    "sentTitle": "Sent · {{count}}",
+    "emptyReceived": "No requests.",
+    "emptySent": "No requests sent.",
+    "a11yRow": "{{name}}, {{tier}}, @{{username}}",
+    "toast": {
+      "accepted": "Accepted {{name}}'s request",
+      "rejected": "Request declined",
+      "sent": "Friend request sent",
+      "nowFriends": "You and {{name}} are now friends",
+      "removed": "Friend removed",
+      "cancelled": "Request cancelled"
+    },
+    "error": {
+      "duplicate": "A request has already been sent.",
+      "notFound": "User not found.",
+      "unknown": "Unable to complete the action. Please try again."
+    }
+  },
+  "userProfile": {
+    "notFoundTitle": "User not found",
+    "notFoundBody": "This profile does not exist or is not available.",
+    "streak": "Day streak",
+    "badges": "Featured badges",
+    "noBadges": "No badges pinned.",
+    "menuTitle": "Options",
+    "report": "Report",
+    "block": "Block",
+    "removeFriend": "Remove friend",
+    "add": "Add friend",
+    "sentNotice": "Friend request sent.",
+    "cancel": "Cancel request",
+    "accept": "Accept request",
+    "friends": "Friends",
+    "blockTitle": "Block {{name}}?",
+    "blockMessage": "You will no longer be friends and will not see each other in search, profiles and the friends leaderboard. {{name}} will not be notified.",
+    "blockConfirm": "Block",
+    "toastBlocked": "Blocked {{name}}",
+    "write": "An internet connection is needed for this action."
+  },
+  "report": {
+    "title": "Report {{name}}",
+    "subtitle": "Reports are confidential. {{name}} will not know who sent the report.",
+    "reason": {
+      "spam": "Spam or advertising",
+      "offensive_name": "Inappropriate name",
+      "impersonation": "Impersonation",
+      "inappropriate_avatar": "Inappropriate profile photo",
+      "other": "Other"
+    },
+    "noteLabel": "Note",
+    "notePlaceholder": "Briefly describe the problem you ran into",
+    "noteCounter": "{{count}}/200",
+    "submit": "Submit report",
+    "sent": "Report sent. Thank you for your feedback.",
+    "blockAction": "Block this user",
+    "close": "Close",
+    "error": {
+      "noteRequired": "Please enter a note.",
+      "noteTooLong": "The note can be at most 200 characters.",
+      "pending": "Your previous report is under review.",
+      "offline": "An internet connection is needed to send a report.",
+      "unknown": "Unable to send the report. Please try again."
+    }
+  },
+  "blocked": {
+    "description": "Blocked users cannot view your profile, send requests or find you.",
+    "unblock": "Unblock",
+    "unblockTitle": "Unblock {{name}}?",
+    "unblockMessage": "{{name}} will be able to view your profile, send requests and find you. Unblocking does not restore the previous friendship.",
+    "emptyTitle": "No one blocked",
+    "emptyBody": "People you block will appear here.",
+    "offlineBody": "Connect to the internet to load your blocked list the first time.",
+    "toast": "Unblocked {{name}}"
+  },
+  "account": {
+    "offline": "No connection. A network connection is required for this action.",
+    "alert": {
+      "offline": "Unable to connect. Please check your network and try again.",
+      "unknown": "Unable to complete this action. Please try again later.",
+      "tooMany": "Too many attempts.",
+      "tooManyWait_one": "Please try again in {{count}} second.",
+      "tooManyWait_other": "Please try again in {{count}} seconds.",
+      "tooManyLater": "Please try again in a few minutes."
+    },
+    "error": {
+      "required": "This field is required.",
+      "weakPassword": "Password is not strong enough. Meet all the conditions below.",
+      "passwordMismatch": "Passwords do not match. Please re-enter.",
+      "samePassword": "The new password must differ from the current one.",
+      "invalidEmail": "Invalid email format. Please check again.",
+      "emailTooLong": "Email must be at most 150 characters",
+      "sameEmail": "The new email must differ from the current one.",
+      "wrongPassword": "Incorrect password. Please try again.",
+      "emailTaken": "This email is already in use. Please use another email.",
+      "confirmWord": "Incorrect. Please type DELETE to confirm."
+    },
+    "toast": {
+      "passwordChanged": "Password updated"
+    },
+    "password": {
+      "intro": "Enter your current password to continue.",
+      "currentLabel": "Current password",
+      "currentPlaceholder": "Enter current password",
+      "forgot": "Forgot current password?",
+      "verify": "Confirm",
+      "verified": "Current password confirmed",
+      "newLabel": "New password",
+      "newPlaceholder": "Enter new password",
+      "confirmLabel": "Confirm new password",
+      "confirmPlaceholder": "Re-enter new password",
+      "submit": "Update password"
+    },
+    "email": {
+      "current": "Current email",
+      "newLabel": "New email",
+      "newPlaceholder": "you@email.com",
+      "note": "A verification email is sent to the new address. You keep signing in with your current email until the new email is verified.",
+      "submit": "Send verification email",
+      "pending": "Waiting for verification of {{email}}",
+      "pendingBody": "You keep signing in with your current email until the new email is verified.",
+      "resend": "Resend email",
+      "resendIn_one": "Resend in {{count}} second",
+      "resendIn_other": "Resend in {{count}} seconds",
+      "cancelChange": "Cancel change",
+      "sentTitle": "Check your email",
+      "sentBody": "A verification link was sent to ",
+      "sentBodyEnd": ". Open the email and tap the link to finish.",
+      "sentBack": "Back to settings",
+      "sentNote": "You keep signing in with your current email until the new email is verified."
+    },
+    "delete": {
+      "title": "Delete account permanently?",
+      "intro": "When the account is deleted, the following data is lost and cannot be recovered:",
+      "loss": {
+        "progress": "All learning progress and test results",
+        "starsStreak": "{{stars}} stars and a {{streak}}-day streak",
+        "badges": "Earned badges",
+        "friends_one": "{{count}} friend and friend requests",
+        "friends_other": "{{count}} friends and friend requests"
+      },
+      "retention_one": "The account is signed out on all devices immediately and permanently deleted within {{count}} day. It cannot be restored after you confirm.",
+      "retention_other": "The account is signed out on all devices immediately and permanently deleted within {{count}} days. It cannot be restored after you confirm.",
+      "retentionUnknown": "The account is signed out on all devices immediately and permanently deleted after the retention period. It cannot be restored after you confirm.",
+      "continue": "Continue deleting account",
+      "keep": "Keep account",
+      "outbox": {
+        "title": "Unsynced learning results",
+        "pending_one": "{{count}} lesson is not synced. Deleting the account now loses this result.",
+        "pending_other": "{{count}} lessons are not synced. Deleting the account now loses these results.",
+        "pendingUnknown": "Some learning results are not synced. Deleting the account now loses these results.",
+        "syncFirst": "Sync first",
+        "anyway": "Delete anyway"
+      },
+      "confirmBody": "Enter your password to confirm deleting the account. This cannot be undone.",
+      "passwordLabel": "Password",
+      "passwordPlaceholder": "Enter your password",
+      "submit": "Delete account permanently",
+      "confirmBodyGoogle": "This account signs in with Google and has no password. Type DELETE to confirm deleting the account. This cannot be undone.",
+      "wordLabel": "Confirmation",
+      "wordPlaceholder": "Type DELETE"
+    },
+    "deleted": {
+      "notice": "The account has been deleted. Data will be permanently removed on {{date}}."
     }
   }
 }

@@ -12,10 +12,14 @@ export interface ConfirmDialogProps {
   onConfirm: () => void;
   /** Gọi khi bấm Huỷ, chạm nền mờ hoặc nút Back Android. */
   onCancel: () => void;
+  /** Back Android / chạm nền: mặc định như nút huỷ; đặt riêng khi nút huỷ làm việc khác (vd. "Đồng bộ trước"). */
+  onDismiss?: () => void;
   /** Hành động phá huỷ: vòng icon và nút xác nhận dùng màu cảnh báo (coral). */
   destructive?: boolean;
   /** Glyph trắng trong vòng tròn 60 (nhận màu và cỡ). */
   renderIcon?: (color: string, size: number) => React.ReactNode;
+  /** Thay vòng icon bằng hình minh hoạ (vd. Thỏ PELA ở 50 Logout), không có nền tròn. */
+  illustration?: React.ReactNode;
   testID?: string;
 }
 
@@ -24,8 +28,15 @@ const ICON_BOX = 60;
 /** Dưới độ rộng này (dp) hai nút LG cạnh nhau không đủ chỗ cho nhãn 2 từ. */
 const NARROW_WIDTH = 340;
 const STACK_FONT_SCALE = 1.2;
-/** Nhãn dài hơn số ký tự này không vừa nửa hộp (nút LG) → xếp dọc. */
-const LONG_LABEL = 10;
+/**
+ * Hai nút LG cạnh nhau có vừa nhãn không: ước lượng bề rộng chữ (Baloo 18, ~0.6 em/ký tự) + lề nút 2×28 so với
+ * nửa hộp (hộp = min(màn − 2×16, 342) − lề 2×20 − khoảng 12). Không vừa thì xếp dọc.
+ */
+function labelsFit(screenW: number, fontScale: number, ...labels: string[]): boolean {
+  const box = Math.min(screenW - 32, DIALOG_MAX_W) - 40;
+  const half = (box - 12) / 2;
+  return labels.every((l) => l.length * 18 * 0.6 * fontScale + 56 <= half);
+}
 const DIALOG_MAX_W = 342;
 
 /**
@@ -42,15 +53,16 @@ export function ConfirmDialog({
   cancelLabel,
   onConfirm,
   onCancel,
+  onDismiss,
   destructive = false,
   renderIcon,
+  illustration,
   testID,
 }: ConfirmDialogProps) {
   const theme = useTheme();
   const { fontScale, width } = useWindowDimensions();
   // Chữ lớn, màn hẹp (phóng to cỡ hiển thị) hoặc nhãn dài: hai nút cạnh nhau sẽ cắt chữ → xếp dọc.
-  const stacked =
-    fontScale >= STACK_FONT_SCALE || width < NARROW_WIDTH || Math.max(confirmLabel.length, cancelLabel.length) > LONG_LABEL;
+  const stacked = fontScale >= STACK_FONT_SCALE || width < NARROW_WIDTH || !labelsFit(width, fontScale, confirmLabel, cancelLabel);
   const titleRef = useRef<React.ComponentRef<typeof Text>>(null);
 
   useEffect(() => {
@@ -66,10 +78,10 @@ export function ConfirmDialog({
   const accent = destructive ? theme.colors.warnAccent : theme.colors.bgPrimary;
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel} statusBarTranslucent>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onDismiss ?? onCancel} statusBarTranslucent>
       <View style={[styles.backdrop, { backgroundColor: theme.colors.scrim, padding: theme.spacing.screenGutter }]}>
         {/* Chạm nền mờ = Huỷ; ẩn với trình đọc màn hình (đã có nút Huỷ). */}
-        <Pressable style={StyleSheet.absoluteFill} onPress={onCancel} accessible={false} importantForAccessibility="no" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={onDismiss ?? onCancel} accessible={false} importantForAccessibility="no" />
         <View
           testID={testID}
           accessibilityViewIsModal
@@ -79,9 +91,15 @@ export function ConfirmDialog({
             { backgroundColor: theme.colors.bgSurface, borderRadius: theme.radii.dialog },
           ]}
         >
-          <View style={[styles.icon, { backgroundColor: accent, borderRadius: theme.radii.full }]}>
-            {renderIcon ? renderIcon(theme.colors.textOnPrimary, 28) : null}
-          </View>
+          {illustration ? (
+            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              {illustration}
+            </View>
+          ) : (
+            <View style={[styles.icon, { backgroundColor: accent, borderRadius: theme.radii.full }]}>
+              {renderIcon ? renderIcon(theme.colors.textOnPrimary, 28) : null}
+            </View>
+          )}
           <Text ref={titleRef} accessibilityRole="header" style={[theme.typeScale.h2, styles.center, { color: theme.colors.textPrimary }]}>
             {title}
           </Text>

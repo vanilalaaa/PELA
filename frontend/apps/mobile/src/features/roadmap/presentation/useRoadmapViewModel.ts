@@ -9,10 +9,9 @@ import { percent } from '../../home/application/homeUseCases';
 import { defaultExpandedTopic, orderedTopics, topicView } from '../application/roadmapUseCases';
 
 /**
- * ViewModel 17 Roadmap (UC-06, BR-20). Dùng chung dữ liệu với Home (ảnh chụp offline). `focusTopicId`: Topic
- * cần mở khi vào từ Home.
+ * ViewModel 17 Roadmap (UC-06, BR-20). Dùng chung dữ liệu với Home (ảnh chụp offline). Mọi Topic luôn mở (GAP-75).
  */
-export function useRoadmapViewModel(focusTopicId: string | undefined) {
+export function useRoadmapViewModel() {
   const { home, roadmap, lesson } = useUseCases();
   const userId = useSession((s) => s.me?.userId ?? null);
   const road = useSnapshotResource('roadmap', roadmap.snapshots, roadmap.getRoadmap);
@@ -33,15 +32,8 @@ export function useRoadmapViewModel(focusTopicId: string | undefined) {
   );
   const topics = road.data ? orderedTopics(road.data).map((t) => topicView(t, local)) : null;
 
-  // Người dùng mở/đóng thì ghi đè; mặc định mở Topic đang học và Topic được chọn từ Home.
-  const [overrides, setOverrides] = useState<Record<string, boolean>>({});
-  const [lastFocus, setLastFocus] = useState(focusTopicId);
-  if (focusTopicId !== lastFocus) {
-    setLastFocus(focusTopicId);
-    if (focusTopicId) setOverrides((o) => ({ ...o, [focusTopicId]: true }));
-  }
+  // Mọi Topic luôn mở (bỏ nút thu/mở, đổi thiết kế theo yêu cầu GAP-75).
   const defaultId = road.data ? defaultExpandedTopic(road.data) : null;
-  const isExpanded = (id: string) => overrides[id] ?? (id === focusTopicId || id === defaultId);
 
   // Một thẻ nổi mở tại một thời điểm; mặc định mở bài hiện tại của Topic đang học.
   const [openOverride, setOpenOverride] = useState<{ topicId: string; target: OpenTarget } | null | undefined>(undefined);
@@ -78,8 +70,6 @@ export function useRoadmapViewModel(focusTopicId: string | undefined) {
     starTotal: summary.data?.starTotal ?? null,
     streak: summary.data?.currentStreak ?? null,
     topics,
-    isExpanded,
-    toggle: (id: string) => setOverrides((o) => ({ ...o, [id]: !isExpanded(id) })),
     openFor: (topicId: string): OpenTarget => (open && open.topicId === topicId ? open.target : null),
     setOpen: (topicId: string, target: OpenTarget) => setOpenOverride(target ? { topicId, target } : null),
   };
