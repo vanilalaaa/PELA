@@ -1,7 +1,7 @@
 import { MagnifyingGlass } from '@phosphor-icons/react'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { formatDate, PERIODS, todayVn, validateDateRange, type DateRangeError } from '@/core/format'
+import { PERIODS, todayVn, validateDateRange, type DateRangeError } from '@/core/format'
 import type { TableUrl } from '@/core/hooks/useTableUrlState'
 import { Button } from '../button'
 import { Input } from '../input'
@@ -84,15 +84,6 @@ export function DataTableToolbar({
   }
 
   const rangeId = `${id}-range`
-  const summary =
-    state.from && state.to
-      ? t('table.rangeBoth', { from: formatDate(state.from), to: formatDate(state.to) })
-      : state.from
-        ? t('table.rangeFrom', { from: formatDate(state.from) })
-        : state.to
-          ? t('table.rangeTo', { to: formatDate(state.to) })
-          : null
-
   return (
     <search aria-label={t('table.filters')} className="mb-4 flex shrink-0 flex-wrap items-start gap-3">
       <div className="relative w-80 max-w-full">
@@ -165,8 +156,6 @@ export function DataTableToolbar({
             <p id={errorId(rangeId)} role="alert" className="text-caption font-bold text-coral-700">
               {t(`table.rangeError.${rangeError}`)}
             </p>
-          ) : summary ? (
-            <p className="text-caption font-semibold text-gray-500">{summary}</p>
           ) : null}
         </div>
       ) : null}

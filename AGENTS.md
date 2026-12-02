@@ -124,6 +124,7 @@ Mobile: thêm thư viện bằng `npx expo install <pkg>` (trong `frontend/apps/
 - Đọc file và tài liệu liên quan trước khi sửa.
 - Thay đổi nhỏ, tập trung; mỗi thay đổi logic có test.
 - Chạy build/test liên quan trước khi báo xong; báo kết quả thật, kể cả khi lỗi.
+- Chuỗi kiểm tra trước commit nối bằng `&&`, không dùng `;`, và không đặt `|` (tail, grep, tee…) sau lệnh kiểm tra vì pipe che mã thoát; cần lọc output thì dùng `set -o pipefail` và kiểm tra mã thoát.
 - Hỏi trước khi: xoá file, reset DB, chạy migration trên Supabase thật, thêm/đổi/nâng cấp dependency lớn, đổi quyết định ở mục 3.
 - Không viết tính năng ngoài phạm vi được yêu cầu.
 - Báo rõ cái gì chưa kiểm chứng (chưa chạy, chưa test trên thiết bị, chưa test offline).

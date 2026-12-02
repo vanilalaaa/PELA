@@ -1,5 +1,5 @@
 import data from '@pela/fixtures/mock/learners-admin.json'
-import { addDays, todayVn } from '@/core/format'
+import { addDays, normalizeVi, todayVn } from '@/core/format'
 import type { AdminUserListItemDto, LearnerActivityDto, LearnerActivityKindDto, ReportReasonDto } from '../pendingContracts'
 
 /** Kho trong bộ nhớ của server giả Tài khoản người học; có thể lưu vào localStorage để sống qua lần tải lại trang. */
@@ -39,11 +39,12 @@ export interface StorageLike {
 const KEY = 'pela.admin.mock.learners.v1'
 const DAY = 86_400_000
 const KINDS: LearnerActivityKindDto[] = ['lesson_completed', 'challenge_completed', 'listening_completed', 'writing_graded', 'final_test_passed', 'final_test_failed']
+const STATUSES: StoredReport['status'][] = ['open', 'actioned', 'dismissed']
 const REASONS: ReportReasonDto[] = ['spam', 'offensive_name', 'impersonation', 'inappropriate_avatar', 'other']
 
 const pad = (n: number) => String(n).padStart(12, '0')
 export const seedId = (n: number) => `de5e0000-0000-4000-8000-${pad(n)}`
-const sampleId = (n: number) => `5a3d0000-0000-4000-8000-${pad(n)}`
+export const sampleId = (n: number) => `5a3d0000-0000-4000-8000-${pad(n)}`
 const activityId = (userSeq: number, j: number) => `ac710000-0000-4000-8000-${pad(userSeq * 100 + j)}`
 const reportId = (k: number) => `de5e7e00-0000-4000-8000-${pad(k)}`
 
@@ -98,20 +99,28 @@ export function seedData(nowMs: number): MockData {
 
   const sm = data.sample
   const sampleIds: string[] = []
+  let reportSeq = 200
+  const pendingReports: StoredReport[] = []
+  const slug = (v: string) => normalizeVi(v).replace(/[^a-z0-9]+/g, '')
   for (let i = 0; i < sm.count; i++) {
     const id = sampleId(i + 1)
     sampleIds.push(id)
+    // Khoảng một nửa số dòng mẫu (chỉ số chẵn) có hoạt động, Sao, streak và report; nửa còn lại là tài khoản mới, chưa học.
+    const hasData = i % 2 === 0
     const level = sm.levels[i % sm.levels.length] ?? null
-    const lessons = level === null ? 0 : (i * 7) % 31
+    const lessons = level === null || !hasData ? 0 : 3 + ((i * 7) % 28)
     const permanent = sm.permanentIndexes.includes(i)
     const pendingDeletion = sm.pendingDeletionIndexes.includes(i)
     const timedSuspend = !permanent && !pendingDeletion && i % sm.suspendedEvery === 4
     const status = pendingDeletion ? 'pending_deletion' : permanent || timedSuspend ? 'suspended' : 'active'
+    const last = sm.lastNames[i % sm.lastNames.length]!
+    const middle = sm.middleNames[(i * 5 + (i % 3)) % sm.middleNames.length]!
+    const first = sm.firstNames[(i * 7 + 1) % sm.firstNames.length]!
     add(id, {
       dto: {
         userId: id,
-        fullName: `${sm.lastNames[i % sm.lastNames.length]} ${sm.middleNames[(i * 5 + (i % 3)) % sm.middleNames.length]} ${sm.firstNames[(i * 7 + 1) % sm.firstNames.length]}`,
-        email: `sample${i + 1}@pela.local`,
+        fullName: `${last} ${middle} ${first}`,
+        email: `${slug(first)}.${slug(last)}@example.com`,
         avatarUrl: null,
         createdAt: dayAt(nowMs, sm.registeredDaysAgo[i % sm.registeredDaysAgo.length]!),
         cefrLevel: level as AdminUserListItemDto['cefrLevel'],
@@ -121,17 +130,24 @@ export function seedData(nowMs: number): MockData {
         suspendReason: permanent || timedSuspend ? sm.suspendReasons[i % sm.suspendReasons.length]! : null,
         deletionScheduledAt: pendingDeletion ? dayAt(nowMs, -(data.deletionGraceDays - ((i % 5) + 1))) : null,
       },
-      username: null,
+      username: `${slug(first)}_${slug(last)}`,
       nativeLanguage: i % 2 === 0 ? 'vi' : 'en',
-      stars: lessons * 4 + (i % 7),
-      streakDays: status === 'active' ? i % 12 : 0,
-      activity: activityFor(100 + i, lessons, nowMs),
+      stars: hasData ? lessons * 4 + (i % 7) : 0,
+      streakDays: hasData && status === 'active' ? 1 + (i % 12) : 0,
+      activity: hasData ? activityFor(100 + i, lessons, nowMs) : [],
     })
+    if (hasData && i !== sm.manyReports.targetIndex) {
+      // Một report về người này (người gửi là dòng mẫu khác) và một report do người này gửi.
+      const at = dayAt(nowMs, 1 + (i % 20), '12:00')
+      pendingReports.push({ reportId: reportId(reportSeq++), reporterId: sampleId(((i + 2) % sm.count) + 1), targetId: id, reason: REASONS[i % REASONS.length]!, status: STATUSES[i % STATUSES.length]!, createdAt: at })
+      pendingReports.push({ reportId: reportId(reportSeq++), reporterId: id, targetId: sampleId(((i + 6) % sm.count === sm.manyReports.targetIndex ? i + 7 : i + 6) % sm.count + 1), reason: REASONS[(i + 1) % REASONS.length]!, status: STATUSES[(i + 1) % STATUSES.length]!, createdAt: at })
+    }
   }
 
   data.seedReports.forEach((r) => {
     out.reports.push({ reportId: reportId(r.k), reporterId: seedId(r.reporter), targetId: seedId(r.target), reason: r.reason as ReportReasonDto, status: r.status as StoredReport['status'], createdAt: dayAt(nowMs, r.daysAgo, '12:00') })
   })
+  out.reports.push(...pendingReports)
   // Một tài khoản bị nhiều report để thử giới hạn "10 report gần nhất kèm tổng số" (API-42).
   const target = sampleIds[sm.manyReports.targetIndex]!
   for (let k = 0; k < sm.manyReports.count; k++) {

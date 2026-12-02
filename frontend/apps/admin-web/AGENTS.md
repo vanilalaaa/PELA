@@ -18,7 +18,7 @@ pnpm depcruise                       # trong frontend/: kiểm ranh giới tần
 
 Test `noHardcodedText` và `viSpelling` quét mã nguồn bằng `import.meta.glob`; cache cục bộ của vitest (`frontend/node_modules/.vitest-cache`) giữ danh sách file cũ nên **có thể bỏ sót file mới thêm** (qua trên máy nhưng fail trên CI sạch). Thêm hoặc đổi tên file `.ts/.tsx` thì xóa thư mục cache đó rồi chạy lại `pnpm test` trước khi push. Chữ tiếng Việt dùng cho dữ liệu mẫu (demo, mock) đặt trong `@pela/fixtures`, không viết trong mã nguồn.
 
-**Chuỗi lệnh kiểm tra trước khi commit phải nối bằng `&&`** (không dùng `;`), để lệnh nào fail thì dừng và không commit: `cd frontend && rm -rf node_modules/.vitest-cache && pnpm typecheck && pnpm lint && pnpm test && pnpm depcruise && pnpm --filter admin-web build && git commit …`.
+**Chuỗi lệnh kiểm tra trước khi commit phải nối bằng `&&`** (không dùng `;`), để lệnh nào fail thì dừng và không commit. **Không đặt `|` (tail, grep, tee…) sau lệnh kiểm tra**: pipe lấy mã thoát của lệnh cuối nên che lệnh hỏng (đã xảy ra hai lần: lần 1 do `;`, lần 2 do `| tail`). Cần lọc output thì chạy với `set -o pipefail` và kiểm tra mã thoát, hoặc ghi ra file rồi đọc file sau khi lệnh kiểm tra đã xong: `cd frontend && rm -rf node_modules/.vitest-cache && pnpm typecheck && pnpm lint && pnpm test && pnpm depcruise && pnpm --filter admin-web build && git commit …`.
 
 Biến môi trường (xem `.env.example`, không đặt bí mật): `VITE_DATA_SOURCE=mock` ép mọi màn dùng mock (kể cả phiên Admin giả ở `@pela/fixtures`, bản build thật không chứa); `VITE_API_BASE_URL` là URL backend (tự thêm `/v1`), chưa đặt thì chạy mock.
 

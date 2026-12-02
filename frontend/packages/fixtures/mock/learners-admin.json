@@ -1,5 +1,5 @@
 {
-  "_note": "Dữ liệu mẫu cho mock Tài khoản người học (admin-web). 'seed' bám db/seed/R__dev_seed_learners.sql (8 học viên giả, id de5e0000-…, email learnerN@pela.local, Khoa đang bị đình chỉ 7 ngày). 'sample' là dữ liệu mẫu do FE tạo cố định (không random) để thử phân trang, lọc và trạng thái; KHÔNG phải seed của backend. Mốc thời gian tính lùi từ lúc mock chạy (registeredDaysAgo).",
+  "_note": "Dữ liệu mẫu cho mock Tài khoản người học (admin-web). 'seed' bám db/seed/R__dev_seed_learners.sql (8 học viên giả, id de5e0000-…, email learnerN@pela.local, Khoa đang bị đình chỉ 7 ngày). 'sample' là dữ liệu mẫu do FE tạo cố định (không random) để thử phân trang, lọc và trạng thái, email dạng ten.ho@example.com và có username; chỉ số chẵn có hoạt động, Sao, streak và report, chỉ số lẻ là tài khoản mới chưa học; KHÔNG phải seed của backend. Mốc thời gian tính lùi từ lúc mock chạy (registeredDaysAgo).",
   "deletionGraceDays": 30,
   "admin": {
     "userId": "ad000000-0000-4000-8000-000000000001",
@@ -212,7 +212,7 @@
       25
     ],
     "manyReports": {
-      "targetIndex": 3,
+      "targetIndex": 2,
       "count": 13
     }
   },

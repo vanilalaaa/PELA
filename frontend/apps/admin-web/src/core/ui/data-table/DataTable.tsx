@@ -210,7 +210,7 @@ export function DataTable<T extends RowData>({ caption, columns, rows, total, ge
               tabIndex={onRowOpen ? 0 : undefined}
               onClick={onRowOpen ? (e) => onRowClick(e, row.original) : undefined}
               onKeyDown={onRowOpen ? (e) => onRowKey(e, row.original) : undefined}
-              className={cn('hover:bg-blue-50/50', selection?.selected.has(row.id) && 'bg-blue-50', onRowOpen && 'cursor-pointer focus-visible:bg-blue-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500')}
+              className={cn(selection?.selected.has(row.id) ? 'bg-blue-50 hover:bg-blue-50' : 'hover:bg-blue-50/50', onRowOpen && 'cursor-pointer focus-visible:bg-blue-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500')}
             >
               {row.getAllCells().map((cell) => {
                 const picked = selection?.selected.has(row.id) ?? false

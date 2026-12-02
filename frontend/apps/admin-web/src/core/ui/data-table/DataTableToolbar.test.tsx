@@ -61,9 +61,10 @@ describe('DataTableToolbar', () => {
     expect(screen.getByLabelText('Tìm tài khoản')).toHaveValue('abc')
   })
 
-  it('khoảng ngày hợp lệ: nhãn tóm tắt dd/mm/yyyy, URL lưu yyyy-mm-dd', () => {
+  it('khoảng ngày hợp lệ: không hiện dòng nhắc lại khoảng ngày dưới hai ô', () => {
     setup('/?from=2026-11-01&to=2026-11-30')
-    expect(screen.getByText('01/11/2026 – 30/11/2026')).toBeInTheDocument()
+    expect(screen.getByLabelText(t('table.dateFrom'))).toHaveValue('2026-11-01')
+    expect(screen.queryByText(/01\/11\/2026/)).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 

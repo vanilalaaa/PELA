@@ -164,9 +164,6 @@
     "filters": "Bộ lọc",
     "dateFrom": "Từ ngày",
     "dateTo": "Đến ngày",
-    "rangeBoth": "{{from}} – {{to}}",
-    "rangeFrom": "Từ {{from}}",
-    "rangeTo": "Đến {{to}}",
     "rangeError": {
       "order": "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.",
       "future": "Không chọn ngày trong tương lai.",

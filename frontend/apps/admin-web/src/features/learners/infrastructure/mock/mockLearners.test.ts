@@ -1,8 +1,9 @@
 import { ApiRequestError } from '@pela/api-contract'
+import data from '@pela/fixtures/mock/learners-admin.json'
 import { describe, expect, it } from 'vitest'
 import type { LearnerListQuery } from '../../application/types'
 import { createMockLearners } from './createMockLearners'
-import { seedId } from './mockLearnersStore'
+import { sampleId, seedId } from './mockLearnersStore'
 
 const NOW = Date.parse('2026-12-03T05:00:00Z') // 12:00 ngày 03/12/2026 giờ Việt Nam
 const query = (patch: Partial<LearnerListQuery> = {}): LearnerListQuery => ({ q: '', status: null, cefrLevel: null, from: null, to: null, sort: null, page: 1, pageSize: 100, ...patch })
@@ -78,6 +79,40 @@ describe('mock Tài khoản người học: danh sách', () => {
   })
 })
 
+describe('mock Tài khoản người học: dữ liệu mẫu', () => {
+  it('dòng mẫu có email thật và username; seed của Văn giữ email learnerN@pela.local', async () => {
+    const { learners } = make()
+    const { items } = await learners.list(query())
+    const samples = items.filter((u) => !u.email.startsWith('learner'))
+    expect(samples).toHaveLength(40)
+    for (const u of samples) expect(u.email).toMatch(/^[a-z]+\.[a-z]+@example\.com$/)
+    expect(new Set(samples.map((u) => u.email)).size).toBe(40)
+    const first = await learners.get(sampleId(1))
+    expect(first.username).toMatch(/^[a-z]+_[a-z]+$/)
+    for (const u of items) expect((await learners.get(u.userId)).username).toBeTruthy()
+    expect((await learners.get(seedId(3))).email).toBe('learner3@pela.local')
+  })
+
+  it('một nửa dòng mẫu có hoạt động, Sao, streak và report (về họ và do họ gửi), nửa còn lại chưa học', async () => {
+    const { learners } = make()
+    let withData = 0
+    for (let n = 1; n <= 40; n++) {
+      const d = await learners.get(sampleId(n))
+      const has = d.activity.length > 0
+      if (has) {
+        withData++
+        expect(d.progress.stars).toBeGreaterThan(0)
+        expect(d.reportsAbout.total).toBeGreaterThan(0)
+        expect(d.reportsBy.total).toBeGreaterThan(0)
+        if (d.status === 'active') expect(d.progress.streakDays).toBeGreaterThan(0)
+      } else {
+        expect([d.progress.stars, d.progress.streakDays, d.lessonsCompleted]).toEqual([0, 0, 0])
+      }
+    }
+    expect(withData).toBe(20)
+  })
+})
+
 describe('mock Tài khoản người học: chi tiết', () => {
   it('hồ sơ, tiến độ, hoạt động và report về/do người này', async () => {
     const { learners } = make()
@@ -95,8 +130,7 @@ describe('mock Tài khoản người học: chi tiết', () => {
 
   it('mỗi loại report tối đa 10 mục gần nhất kèm tổng số', async () => {
     const { learners } = make()
-    const page = await learners.list(query({ q: 'sample4@pela.local' }))
-    const detail = await learners.get(page.items[0]!.userId)
+    const detail = await learners.get(sampleId(data.sample.manyReports.targetIndex + 1))
     expect(detail.reportsAbout.total).toBe(13)
     expect(detail.reportsAbout.items).toHaveLength(10)
     expect(detail.reportsAbout.openCount).toBe(2)

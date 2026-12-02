@@ -1,10 +1,11 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import data from '@pela/fixtures/mock/learners-admin.json'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createLearnersUseCases } from '@/features/learners/application/learnersUseCases'
 import { createMockLearners, type MockLearners } from '@/features/learners/infrastructure/mock/createMockLearners'
-import { seedId } from '@/features/learners/infrastructure/mock/mockLearnersStore'
+import { sampleId, seedId } from '@/features/learners/infrastructure/mock/mockLearnersStore'
 import { LearnerDetailPage } from '@/features/learners/presentation/LearnerDetailPage'
 import { TestProviders } from '@/test/TestProviders'
 import { vi as t } from '@/test/viText'
@@ -73,8 +74,7 @@ describe('Chi tiết Tài khoản người học', () => {
 
   it('mở thẳng ?tab=reports; mỗi loại tối đa 10 report gần nhất kèm tổng số', async () => {
     const mock = createMockLearners()
-    const target = (await mock.learners.list({ q: 'sample4@pela.local', status: null, cefrLevel: null, from: null, to: null, sort: null, page: 1, pageSize: 20 })).items[0]!
-    setup(`/learners/${target.userId}?tab=reports`, { mock })
+    setup(`/learners/${sampleId(data.sample.manyReports.targetIndex + 1)}?tab=reports`, { mock })
     const about = await screen.findByRole('region', { name: t('learners.detail.reports.about') })
     expect(about).toHaveTextContent('13 report, 2 đang mở')
     expect(within(about).getAllByRole('listitem')).toHaveLength(10)
