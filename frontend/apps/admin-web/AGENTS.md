@@ -88,6 +88,16 @@ Phụ thuộc hướng vào trong: Presentation → Application → Domain; Infr
 - Kéo thả thứ tự (`order_index`) chỉ bật khi đủ bốn điều kiện: 1 topic + 1 level, trạng thái Đang dùng, không có từ khóa tìm kiếm, tổng ≤ 50; thiếu điều kiện nào hiện đúng câu gợi ý (`reorderMode`), không tắt im lặng. Luôn có nút Lên/Xuống cho bàn phím; lưu ngay, lỗi thì trả thứ tự cũ.
 - Thao tác thay đổi dữ liệu: nút đang xử lý (`LoadingButton`), phá hủy có `ConfirmDialog`, xong thì toast và `invalidateQueries` (danh sách, chi tiết, job).
 
+## Nhập Writing (UC-19, BR-14, BR-25, BR-34, BR-35)
+
+- Luồng: tải tệp `.doc/.docx/.txt/.pdf` lên bằng signed URL (`FileUploader`, port ở `core/application`; bản thật `core/infrastructure/http/signedUpload.ts`) → job nền → xem trước thẻ đề → "Lưu vào kho". Sửa thẻ **tự lưu** như Listening (`useJobDraft`); xóa thẻ = gửi danh sách không còn thẻ đó; "Xử lý lại" một thẻ đã sửa phải hỏi "Các thay đổi trên thẻ này sẽ bị thay bằng kết quả mới.", thẻ chưa sửa thì không hỏi (cờ `edited` do server tính).
+- Trường của đề: nội dung, ghi chú chấm, topic (danh sách đóng 7 topic, API mode chỉ xem), level, loại bài (`paragraph|email|essay`, bắt buộc), khoảng từ 20 ≤ min ≤ max ≤ 300. Luật dùng chung ở `packages/domain/src/writingImport.ts` (vector `@pela/fixtures/writing-import-cases.json`); client báo ngay, **server là nguồn đúng**. Không kiểm độ dài nội dung/ghi chú ở client. Không có Độ khó (DE-5).
+- Đề trùng chỉ **cảnh báo** (đề gần nhất + "và {n} đề khác"), không chặn lưu, client không tự đặt ngưỡng. Lưu lỗi `EMBEDFAIL`/`EMBEDDING_UNAVAILABLE` (503) giữ nguyên bản xem trước để thử lại. Thanh lưu tắt thì phải hiện lý do (`SaveBar`, `writingSaveReadiness`).
+- Danh sách: cột trạng thái (`active|retired`, nhãn giống Listening), lọc topic/level/loại bài/trạng thái, tìm theo nội dung, phân trang ở server, URL giữ `tab=writing` cùng bộ lọc.
+- **Ngừng sử dụng** (BR-25): `WritingRetireDialog` dùng ở trang sửa và hàng danh sách; hộp xác nhận phải nói rõ các đề AI đã sinh từ đề này (cache Writing AI) sẽ hết hạn. Đề đã ngừng chỉ xem.
+- "Nhập thủ công" chỉ có ở mock, trong trạng thái job lỗi. API mode: `writingWiring` ẩn Writing (banner "Writing chưa nối API", không gọi mạng) cho tới khi openapi có endpoint; hợp đồng chờ nằm ở `infrastructure/pendingContracts.ts` và `docs/api-requests.md` (API-30…38).
+- Mock là server giả chạy dưới `fetch` (`infrastructure/mock/mockWriting*.ts`); marker tên tệp `extractfail`/`embedfail` và chữ `EMBEDFAIL` chỉ để thử lỗi, không được lọt vào bản build thật (kiểm bằng grep `dist`).
+
 ## Quy tắc UI
 
 - Figma là nguồn chuẩn cho hình thức (UI-1); `docs/srs/SRS_1.md` (SRS v4.3) là nguồn chuẩn cho nghiệp vụ.
