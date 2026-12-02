@@ -809,7 +809,7 @@ paths:
       summary: Dữ liệu Trang chủ (UC-06)
       description: |
         Tổng Star, streak, số thẻ cần ôn hôm nay, số thông báo chưa đọc, tiến độ Lesson ở cấp hiện tại và Lesson nên học
-        tiếp (Lesson đầu tiên chưa hoàn thành và đang mở). Trạng thái Daily/Weekly Challenge thêm ở lô D.
+        tiếp (Lesson đầu tiên chưa hoàn thành và đang mở), trạng thái Challenge hôm nay (không sinh phiên).
       operationId: getHomeSummary
       tags: [roadmap]
       responses:
@@ -842,6 +842,7 @@ paths:
                       lessonId: {type: string, format: uuid}
                       lessonOrder: {type: integer}
                       lessonCount: {type: integer}
+                  challenge: {$ref: '#/components/schemas/TodayChallenge'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '409':
           description: "Mã: ONBOARDING_INCOMPLETE"
@@ -1338,6 +1339,24 @@ paths:
           description: "Đã nộp. Mã: ALREADY_COMPLETED, details {starsEarned, correctCount, totalCount}"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422': {$ref: '#/components/responses/ValidationFailed'}
+  /practice/hub:
+    get:
+      summary: Trung tâm luyện tập - trạng thái Daily/Weekly Challenge, số thẻ cần ôn (UC-08, UC-09)
+      description: Không sinh phiên; mở bài bằng GET /challenge/daily hoặc /challenge/weekly theo `challenge.type`.
+      operationId: getPracticeHub
+      tags: [challenge]
+      responses:
+        '200':
+          description: Trung tâm luyện tập
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [challenge, dueReviewCount]
+                properties:
+                  challenge: {$ref: '#/components/schemas/TodayChallenge'}
+                  dueReviewCount: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /admin/me:
     get:
       summary: Hồ sơ Admin — Admin web gọi để xác nhận quyền (SEC-3)
@@ -2459,6 +2478,19 @@ components:
               hint: {type: [string, 'null']}
               answerLength: {type: [integer, 'null']}
               audioUrl: {type: [string, 'null']}
+    TodayChallenge:
+      type: object
+      required: [date, type, status, questionCount, answeredCount, maxStars, nextWeeklyDate]
+      properties:
+        date: {type: string, format: date}
+        type: {type: string, enum: [daily, weekly], description: weekly vào Chủ nhật (giờ local)}
+        sessionId: {type: [string, 'null'], format: uuid}
+        status: {type: string, enum: [not_started, in_progress, completed]}
+        questionCount: {type: integer, description: Số câu của phiên, hoặc cỡ dự kiến khi chưa sinh}
+        answeredCount: {type: integer}
+        starsEarned: {type: [integer, 'null']}
+        maxStars: {type: integer}
+        nextWeeklyDate: {type: string, format: date}
     WritingSubmitRequest:
       type: object
       required: [submissionId, promptSource, text]

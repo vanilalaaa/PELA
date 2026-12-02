@@ -170,4 +170,24 @@ class ChallengeIT extends PostgresIntegrationTest {
                         .content("{\"answers\":[]}"))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    void hubAndHomeShowTodaysChallengeStatus() throws Exception {
+        putInPool(4);
+        mvc.perform(as(get("/v1/practice/hub")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.challenge.type").value("daily"))
+                .andExpect(jsonPath("$.challenge.status").value("not_started"))
+                .andExpect(jsonPath("$.challenge.questionCount").value(10))
+                .andExpect(jsonPath("$.challenge.nextWeeklyDate").value("2026-12-06"))
+                .andExpect(jsonPath("$.dueReviewCount").value(4));
+        UUID sessionId = UUID.fromString(getJson("/v1/challenge/daily").get("sessionId").asText());
+        mvc.perform(as(post("/v1/challenge/" + sessionId + "/complete")).contentType(MediaType.APPLICATION_JSON)
+                        .content(answers(sessionId, true)))
+                .andExpect(status().isOk());
+        mvc.perform(as(get("/v1/home/summary")))
+                .andExpect(jsonPath("$.challenge.status").value("completed"))
+                .andExpect(jsonPath("$.challenge.starsEarned").value(5))
+                .andExpect(jsonPath("$.challenge.answeredCount").value(10));
+    }
 }

@@ -1,5 +1,6 @@
 package com.pela.roadmap.application.port.in;
 
+import com.pela.challenge.application.port.in.ChallengeStatusUseCase.TodayChallenge;
 import com.pela.shared.domain.CefrLevel;
 import java.util.UUID;
 
@@ -10,7 +11,7 @@ public interface HomeSummaryUseCase {
 
     /** {@code continueLesson} null khi không còn Lesson nào để học ở cấp hiện tại. */
     record HomeSummary(CefrLevel cefrLevel, int starTotal, int currentStreak, long dueReviewCount,
-            int unreadNotificationCount, Progress vocabulary, ContinueLesson continueLesson) {
+            int unreadNotificationCount, Progress vocabulary, ContinueLesson continueLesson, TodayChallenge challenge) {
     }
 
     record Progress(int done, int total) {

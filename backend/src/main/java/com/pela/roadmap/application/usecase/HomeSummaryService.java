@@ -1,5 +1,6 @@
 package com.pela.roadmap.application.usecase;
 
+import com.pela.challenge.application.port.in.ChallengeStatusUseCase;
 import com.pela.gamification.application.port.in.LearnerStatsUseCase;
 import com.pela.notification.application.port.in.NotificationInboxUseCase;
 import com.pela.roadmap.application.port.in.HomeSummaryUseCase;
@@ -19,9 +20,11 @@ public class HomeSummaryService implements HomeSummaryUseCase {
     private final LearnerStatsUseCase stats;
     private final GetDueReviewCardsUseCase dueCards;
     private final NotificationInboxUseCase notifications;
+    private final ChallengeStatusUseCase challenges;
 
     public HomeSummaryService(RoadmapService roadmap, LearnerStatsUseCase stats, GetDueReviewCardsUseCase dueCards,
-            NotificationInboxUseCase notifications) {
+            NotificationInboxUseCase notifications, ChallengeStatusUseCase challenges) {
+        this.challenges = challenges;
         this.roadmap = roadmap;
         this.stats = stats;
         this.dueCards = dueCards;
@@ -49,6 +52,6 @@ public class HomeSummaryService implements HomeSummaryUseCase {
         var s = stats.stats(userId);
         long due = dueCards.dueCards(userId, 1, 1).total();
         return new HomeSummary(level, s.starTotal(), s.currentStreak(), due, notifications.unreadCount(userId),
-                new Progress(done, total), next);
+                new Progress(done, total), next, challenges.today(userId));
     }
 }

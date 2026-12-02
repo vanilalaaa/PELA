@@ -510,7 +510,7 @@ export interface paths {
         /**
          * Dữ liệu Trang chủ (UC-06)
          * @description Tổng Star, streak, số thẻ cần ôn hôm nay, số thông báo chưa đọc, tiến độ Lesson ở cấp hiện tại và Lesson nên học
-         *     tiếp (Lesson đầu tiên chưa hoàn thành và đang mở). Trạng thái Daily/Weekly Challenge thêm ở lô D.
+         *     tiếp (Lesson đầu tiên chưa hoàn thành và đang mở), trạng thái Challenge hôm nay (không sinh phiên).
          */
         get: operations["getHomeSummary"];
         put?: never;
@@ -785,6 +785,26 @@ export interface paths {
          *     (RecordSessionCompleted). Daily 0–5 sao, Weekly thêm 1 sao khi đúng 100% (`weekly.bonus_star_on_perfect`).
          */
         post: operations["completeChallenge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/practice/hub": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Trung tâm luyện tập - trạng thái Daily/Weekly Challenge, số thẻ cần ôn (UC-08, UC-09)
+         * @description Không sinh phiên; mở bài bằng GET /challenge/daily hoặc /challenge/weekly theo `challenge.type`.
+         */
+        get: operations["getPracticeHub"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1690,6 +1710,26 @@ export interface components {
                 answerLength?: number | null;
                 audioUrl?: string | null;
             }[];
+        };
+        TodayChallenge: {
+            /** Format: date */
+            date: string;
+            /**
+             * @description weekly vào Chủ nhật (giờ local)
+             * @enum {string}
+             */
+            type: "daily" | "weekly";
+            /** Format: uuid */
+            sessionId?: string | null;
+            /** @enum {string} */
+            status: "not_started" | "in_progress" | "completed";
+            /** @description Số câu của phiên */
+            questionCount: number;
+            answeredCount: number;
+            starsEarned?: number | null;
+            maxStars: number;
+            /** Format: date */
+            nextWeeklyDate: string;
         };
         WritingSubmitRequest: {
             /**
@@ -3467,6 +3507,7 @@ export interface operations {
                             lessonOrder: number;
                             lessonCount: number;
                         } | null;
+                        challenge?: components["schemas"]["TodayChallenge"];
                     };
                 };
             };
@@ -4174,6 +4215,30 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getPracticeHub: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trung tâm luyện tập */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        challenge: components["schemas"]["TodayChallenge"];
+                        dueReviewCount: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getAdminMe: {
