@@ -14,13 +14,21 @@ Việc đã biết phải làm nhưng chưa tới lượt. Khi bắt đầu mộ
   nói rõ cho trường hợp đạt (BR-19); chốt lại nếu muốn trượt thì chỉ mở cấp được xếp.
 - **Luật ánh xạ khảo sát mặc định (V16) theo trình độ tự đánh giá:** chưa có trang Admin sửa `survey_level_rule`
   (Admin.Roadmap.SurveyMapping); hiện chỉ sửa bằng SQL.
-- **Chấm lại từ đáp án thô (BR-23) - còn Challenge (lô D):** Lesson, Final Test, Placement, Level-Up đã ghi
-  `answer_log` với `question_type`, `question_payload`, `user_answer` và `is_correct` do server tính (lô B, C).
+- **Đồng bộ Challenge làm offline (UC-21 A1, BR-23):** app sinh phiên offline bằng `composeChallenge` + `generateItems`
+  với seed = fnv1a32("{userId}:{date}:{type}") và session_id = `deterministicQuestionId(seed, 0)`. Server hiện chỉ chấm
+  phiên do chính server sinh (`POST /challenge/{id}/complete`); nhận phiên sinh trên máy (kiểm tra payload bằng
+  `isPayloadConsistentWithVocab`) thuộc module sync (UC-14). Nhiễu của app offline phải lấy từ cùng kho từ cấp hiện tại
+  thì mới ra đúng bộ câu như server.
+- **Lô D - các điểm tự quyết, cần chốt:** (1) Chủ nhật `GET /challenge/daily` trả 409 `WEEKLY_TODAY`, ngày khác
+  `GET /challenge/weekly` trả 409 `WEEKLY_NOT_TODAY`; (2) Weekly không có thẻ trong review pool (tài khoản mới) → 409
+  `NO_REVIEW_VOCABULARY`, không bù từ mới (theo mô tả setting V13); (3) chưa có hồ sơ thời gian học thì dùng cỡ nhỏ nhất;
+  (4) nộp lại phiên đã nộp → 409 `ALREADY_COMPLETED` kèm kết quả (theo phụ lục B.5), không idempotent 200.
 - **Lô C - các điểm tự quyết, cần chốt:** (1) Final Test chỉ mở khi mọi Lesson của Topic đã hoàn thành
   (`LESSONS_INCOMPLETE`); (2) Lesson trong Topic mở tuần tự; (3) đạt Final Test của Topic cuối cấp thì tự lên cấp kế
   (`users.cefr_level`, `level_progress`) theo Roadmap.Structure.Sequence; (4) Final Test không tăng error_count, chỉ
   Lesson tăng (BR-21); (5) bảng `lesson` chưa có tên bài - API trả `lessonOrder`, app tự hiển thị "Bài n".
-- **Home summary chưa có trạng thái Challenge và tiến độ Listening/Writing (SRS 4.2.3, API-23):** thêm ở lô D.
+- **Home summary chưa có tiến độ kỹ năng Listening/Writing (SRS 4.2.3, API-23):** đã có trạng thái Challenge (lô D);
+  công thức `skills` theo SRS 4.2.3 cần dữ liệu Listening/Writing theo cấp, chưa làm.
 - **Giới hạn 20–300 từ (Writing) và tối đa 3 huy hiệu hiển thị (BR-22):** giữ CHECK/trigger trong DB, không có
   setting; use case kiểm tra trước để trả 422 rõ ràng thay vì lỗi ràng buộc DB.
 
