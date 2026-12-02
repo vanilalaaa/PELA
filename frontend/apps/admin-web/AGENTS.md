@@ -54,6 +54,19 @@ Phụ thuộc hướng vào trong: Presentation → Application → Domain; Infr
 - Đếm lùi tạm khóa dùng độ lệch giờ server (header `Date`, `serverClock`); khác origin cần backend khai `Access-Control-Expose-Headers: Date, Retry-After` (API-29 trong `docs/api-requests.md`).
 - Tài khoản mẫu cho dữ liệu mock nằm ở `@pela/fixtures/mock/admin-auth.json`, liệt kê ở `/dev`.
 
+## Bảng dữ liệu dùng chung (`core/ui/data-table`)
+
+- Dùng `DataTable` + `DataTableToolbar` + `useTableUrlState` + `useRowSelection` cho mọi danh sách. Bảng **chỉ hiển thị**: lọc, sắp xếp, phân trang làm ở server (`@tanstack/react-table` chỉ dựng cột/dòng). Mẫu đầy đủ: `app/pages/DevTablePage.tsx` (`/dev/table`).
+- **Trạng thái nằm trên URL** (`q`, bộ lọc, `sort=trường:asc|desc`, `page`, `pageSize`, `from`/`to` dạng yyyy-mm-dd). Mặc định (trang 1, cỡ 20, sort mặc định) không ghi lên URL; giá trị sai bị bỏ. Schema của trang (`TableUrlSchema`) phải là hằng số ngoài component. Đổi bộ lọc, trang, sắp xếp, cỡ trang → đẩy lịch sử (Back quay lại); gõ tìm kiếm (debounce 300 ms) và clamp trang → `replace`. Đổi bộ lọc, ô tìm, sắp xếp, cỡ trang → về trang 1. `q` được trim; rỗng thì bỏ và không tính là bộ lọc.
+- Sắp xếp: tăng → giảm → quay về `defaultSort` của trang (không phải "không thứ tự"). Chỉ cột `sortable` mới sắp xếp được; `id` cột là tên trường gửi server.
+- Trạng thái dữ liệu (trang truyền `status`): `loading` → skeleton; `error` (truy vấn của URL hiện tại lỗi) → `ErrorState` "Thử lại", **không hiện dữ liệu trang trước**; `ready` + 0 dòng → "chưa có dữ liệu" hoặc, khi có bộ lọc, "không có kết quả" + "Xóa bộ lọc". `keepPreviousData` chỉ dùng khi đang tải (`isFetching && isPlaceholderData` → làm mờ nhẹ, không nháy skeleton). Trang vượt trang cuối (dữ liệu đổi) tự về trang cuối bằng `replace`; tổng và trang cuối luôn tính từ cùng một `total` của server.
+- Khoảng ngày: hai `<input type="date">`; `from` ≤ `to`, không chọn ngày tương lai (theo giờ Việt Nam); sai thì báo lỗi dưới ô và **không gọi API** (`enabled: url.rangeError === null`). Gửi server bằng `toApiDateRange(from, to)` (`core/format`): `from` = 00:00 +07:00; `to` = 00:00 +07:00 của ngày hôm sau (loại trừ), để bao trọn ngày cuối.
+- Tìm không phân biệt dấu (UC-30): `normalizeVi` (`core/format`) ở phía server giả lập/mock; server thật lo phần của mình.
+- **Chọn nhiều**: `useRowSelection(rowIds, resetKey)`; `resetKey` gồm trang, cỡ trang, `q`, bộ lọc, sắp xếp → đổi là bỏ chọn. Sau mỗi lần có rows mới chỉ giữ id còn trong rows. "Chọn tất cả" chỉ chọn các dòng đang hiển thị. aria-label: checkbox đầu "Chọn tất cả trên trang này", checkbox dòng "Chọn {tên}", nút menu "Thao tác cho {tên}" (trang truyền `getRowLabel`).
+- **Thao tác hàng loạt** (vd. Đình chỉ nhiều tài khoản): kết quả có thể thành công một phần. Toast báo đủ số thành công và số bỏ qua ("Đã đình chỉ {n} tài khoản. Bỏ qua {m} tài khoản đã bị đình chỉ."); sau đó tải lại bảng (`invalidateQueries`) và bỏ chọn (`selection.clear()`). Không đóng thanh hành động khi lỗi toàn bộ: giữ lựa chọn để thử lại.
+- Dòng: `onRowOpen` mở chi tiết bằng bấm hoặc Enter/Space; checkbox, nút, liên kết và menu `RowActions` trong dòng không kích hoạt mở. Chữ dài dùng `truncate` + `titleText` (cột cần `width`).
+- Bố cục 1366×768 (UI-4): đặt bảng ngay dưới `PageHeader` (cha `main` là `flex-col`, bảng chiếm phần còn lại); thanh lọc và chân trang cố định, thân bảng cuộn trong vùng của nó, tiêu đề cột dính khi cuộn dọc, cột checkbox và thao tác dính hai bên khi cuộn ngang. Không để cả trang cuộn ngang.
+
 ## Quy tắc UI
 
 - Figma là nguồn chuẩn cho hình thức (UI-1); `docs/srs/SRS_1.md` (SRS v4.3) là nguồn chuẩn cho nghiệp vụ.
