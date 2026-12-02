@@ -82,6 +82,16 @@ Phụ thuộc hướng vào trong: Presentation → Application → Domain; Infr
 - **UC-16 E1**: id thuộc Admin và id không tồn tại cho cùng một lỗi 404 `USER_NOT_FOUND`; trang chi tiết hiện "Không tìm thấy tài khoản", không lộ là Admin.
 - Test luồng: `app/learnersList.flow.test.tsx`, `learnersDetail.flow.test.tsx`, `learnersActions.flow.test.tsx`, `learnersDelete.flow.test.tsx` (dùng `createMockLearners`; giả đồng hồ bằng `vi.useFakeTimers({ toFake: ['Date'] })`).
 
+## Báo lỗi và Report (UC-29, UC-31; P8 đợt 4)
+
+- **Hợp đồng**: `/admin/reports` và `/admin/app-reports` theo Bảng 6.13 (API-45…49), DTO tạm ở `features/reports/infrastructure/pendingContracts.ts`. `reports` đặt `'api'` (quy tắc ở mục "Nguồn dữ liệu"); chỉ **bỏ qua hàng loạt** (API-33) không có trong thiết kế nên chạy mock và ẩn ở chế độ API (`bulkIgnoreEnabled`).
+- **Luật thao tác** ở một chỗ `application/reportActions.ts` cho dòng, menu và drawer: Đình chỉ chỉ khi report còn mở **và** người bị report đang hoạt động (đang bị đình chỉ thì hiện "Đang bị đình chỉ đến …" thay nút, chờ xóa thì "Tài khoản đang chờ xóa"); Bỏ qua khi report còn mở; Xem tài khoản khi tài khoản còn tồn tại (đã xóa thì không có liên kết). Không có "Gỡ đình chỉ" ở Report (làm ở trang Tài khoản).
+- **Hộp Đình chỉ** dùng lại `core/ui/suspend-dialog.tsx`: lý do điền sẵn từ report (sửa được), dòng "Đóng n report đang mở về người này". 409 vì trạng thái đổi giữa chừng (`isStaleConflict`): đóng hộp, tải lại, toast giải thích; lỗi khác giữ hộp. Lỗi dịch ở `reports.errors.*` qua `reportErrorText.ts`.
+- **Mock nối Tài khoản**: `app/reportsWiring.ts` cho mock Report đọc và đình chỉ qua `LearnersUseCases` (`AccountDirectory`), nên đình chỉ ở Report thì trang Tài khoản thấy ngay. Người bị report đã xóa thì report tự đóng (E1).
+- **Báo lỗi ứng dụng**: lọc Loại + Nguồn + ngày gửi, không có ô tìm; "Xử lý xong" có ghi chú không bắt buộc ≤ 500 ký tự; Bỏ qua không cần ghi chú; ảnh chụp bị xóa khi đóng (DI-7) nên drawer ghi "Ảnh chụp đã xóa". Nút mở Ngân hàng câu hỏi chỉ khi `related.kind` có trang (`relatedItemPath`).
+- **URL**: `?tab=app`, `?group=closed`, `?report=:id` (mở drawer đẩy lịch sử, đóng thì thay thế); đổi tab hoặc nhóm bỏ bộ lọc và drawer cũ. Drawer là hộp thoại modal: phần phía sau ẩn khỏi cây trợ năng khi mở.
+- Test luồng: `app/reportsList`, `reportsDrawer`, `reportsBulk`, `reportsApp` `.flow.test.tsx` (dùng `createMockReports`, giả đồng hồ `vi.useFakeTimers({ toFake: ['Date'] })`).
+
 ## Nguồn dữ liệu và quy tắc mock (toàn P8)
 
 - **Hợp đồng API**: endpoint có trong `docs/api/openapi.yaml` thì theo openapi (kiểu sinh bằng `pnpm gen:api`). Endpoint chỉ có trong Bảng 6.13 của `docs/architecture/Thiet_Ke_Clean_Architect-SRS4.3.md` thì theo đường dẫn đó và mẫu ở Phụ lục B, tên trường camelCase theo openapi; kiểu DTO tạm khai báo trong **một file duy nhất** `pendingContracts.ts` của feature (chú thích nguồn Bảng 6.13 / B.x); khi openapi có thì xóa file này và đổi import. Chức năng SRS cần mà tài liệu không có endpoint: dựng đầy đủ, chạy mock, **ẩn khi chạy API thật**, ghi một dòng vào `docs/api-requests.md`. Các giả định đang dùng nằm ở mục "Giả định đang dùng" của file đó.
