@@ -184,6 +184,33 @@
     "dropActive": "Thả tệp để tải lên",
     "selected": "Đã chọn {{name}}"
   },
+  "suspend": {
+    "title": "Đình chỉ tài khoản?",
+    "titleMany": "Đình chỉ {{count}} tài khoản?",
+    "effects": "Người học bị đăng xuất khỏi mọi thiết bị, bị ẩn khỏi người học khác và nhận email thông báo.",
+    "duration": "Thời hạn",
+    "options": {
+      "7": "7 ngày",
+      "30": "30 ngày",
+      "custom": "Số ngày khác",
+      "permanent": "Vĩnh viễn"
+    },
+    "daysLabel": "Số ngày đình chỉ",
+    "daysUnit": "ngày",
+    "reason": "Lý do",
+    "reasonPlaceholder": "Nhập lý do đình chỉ",
+    "reasonHint": "Người học sẽ thấy lý do này khi đăng nhập.",
+    "counter": "{{n}}/{{max}}",
+    "errors": {
+      "days": "Nhập số ngày nguyên, tối thiểu 1.",
+      "reason": {
+        "required": "Nhập lý do đình chỉ.",
+        "tooLong": "Lý do tối đa {{max}} ký tự."
+      }
+    },
+    "confirm": "Đình chỉ",
+    "pending": "Đang đình chỉ"
+  },
   "listening": {
     "title": "Bài nghe",
     "newTitle": "Thêm bài nghe",
@@ -468,32 +495,5 @@
       "loadFailed": "Không thể tải bài nghe. Vui lòng thử lại.",
       "metaFixed": "Topic và level của bài đã lưu không đổi được ở đây."
     }
-  },
-  "suspend": {
-    "title": "Đình chỉ tài khoản?",
-    "titleMany": "Đình chỉ {{count}} tài khoản?",
-    "effects": "Người học bị đăng xuất khỏi mọi thiết bị, bị ẩn khỏi người học khác và nhận email thông báo.",
-    "duration": "Thời hạn",
-    "options": {
-      "7": "7 ngày",
-      "30": "30 ngày",
-      "custom": "Số ngày khác",
-      "permanent": "Vĩnh viễn"
-    },
-    "daysLabel": "Số ngày đình chỉ",
-    "daysUnit": "ngày",
-    "reason": "Lý do",
-    "reasonPlaceholder": "Nhập lý do đình chỉ",
-    "reasonHint": "Người học sẽ thấy lý do này khi đăng nhập.",
-    "counter": "{{n}}/{{max}}",
-    "errors": {
-      "days": "Nhập số ngày nguyên, tối thiểu 1.",
-      "reason": {
-        "required": "Nhập lý do đình chỉ.",
-        "tooLong": "Lý do tối đa {{max}} ký tự."
-      }
-    },
-    "confirm": "Đình chỉ",
-    "pending": "Đang đình chỉ"
   }
 }

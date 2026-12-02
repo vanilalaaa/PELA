@@ -1,0 +1,227 @@
+{
+  "_note": "Dữ liệu mẫu cho mock Tài khoản người học (admin-web). 'seed' bám db/seed/R__dev_seed_learners.sql (8 học viên giả, id de5e0000-…, email learnerN@pela.local, Khoa đang bị đình chỉ 7 ngày). 'sample' là dữ liệu mẫu do FE tạo cố định (không random) để thử phân trang, lọc và trạng thái; KHÔNG phải seed của backend. Mốc thời gian tính lùi từ lúc mock chạy (registeredDaysAgo).",
+  "deletionGraceDays": 30,
+  "admin": {
+    "userId": "ad000000-0000-4000-8000-000000000001",
+    "fullName": "Quản trị viên mẫu",
+    "email": "admin@pela.vn"
+  },
+  "seed": [
+    {
+      "n": 1,
+      "fullName": "Minh Anh Demo",
+      "username": "demo_minhanh",
+      "cefrLevel": "A2",
+      "lessonsCompleted": 18,
+      "registeredDaysAgo": 60,
+      "stars": 142,
+      "streakDays": 45
+    },
+    {
+      "n": 2,
+      "fullName": "Bao Demo",
+      "username": "demo_bao",
+      "cefrLevel": "A2",
+      "lessonsCompleted": 9,
+      "registeredDaysAgo": 52,
+      "stars": 71,
+      "streakDays": 0
+    },
+    {
+      "n": 3,
+      "fullName": "Chi Demo",
+      "username": "demo_chi",
+      "cefrLevel": "A2",
+      "lessonsCompleted": 14,
+      "registeredDaysAgo": 47,
+      "stars": 98,
+      "streakDays": 6
+    },
+    {
+      "n": 4,
+      "fullName": "Dung Demo",
+      "username": "demo_dung",
+      "cefrLevel": "A1",
+      "lessonsCompleted": 3,
+      "registeredDaysAgo": 33,
+      "stars": 25,
+      "streakDays": 1
+    },
+    {
+      "n": 5,
+      "fullName": "Em Demo",
+      "username": "demo_em",
+      "cefrLevel": "A1",
+      "lessonsCompleted": 5,
+      "registeredDaysAgo": 28,
+      "stars": 31,
+      "streakDays": 2
+    },
+    {
+      "n": 6,
+      "fullName": "Giang Demo",
+      "username": "demo_giang",
+      "cefrLevel": "A1",
+      "lessonsCompleted": 7,
+      "registeredDaysAgo": 21,
+      "stars": 44,
+      "streakDays": 3
+    },
+    {
+      "n": 7,
+      "fullName": "Hoa Demo",
+      "username": "demo_hoa",
+      "cefrLevel": "A2",
+      "lessonsCompleted": 11,
+      "registeredDaysAgo": 15,
+      "stars": 83,
+      "streakDays": 9
+    },
+    {
+      "n": 8,
+      "fullName": "Khoa Demo",
+      "username": "demo_khoa",
+      "cefrLevel": "A2",
+      "lessonsCompleted": 6,
+      "registeredDaysAgo": 10,
+      "stars": 40,
+      "streakDays": 0,
+      "suspend": {
+        "daysLeft": 6,
+        "reason": "Spam trong lời mời kết bạn"
+      }
+    }
+  ],
+  "seedReports": [
+    {
+      "k": 1,
+      "reporter": 7,
+      "target": 8,
+      "reason": "spam",
+      "status": "actioned",
+      "daysAgo": 2
+    },
+    {
+      "k": 2,
+      "reporter": 2,
+      "target": 6,
+      "reason": "offensive_name",
+      "status": "open",
+      "daysAgo": 1
+    },
+    {
+      "k": 3,
+      "reporter": 3,
+      "target": 5,
+      "reason": "other",
+      "status": "open",
+      "daysAgo": 0
+    },
+    {
+      "k": 4,
+      "reporter": 1,
+      "target": 6,
+      "reason": "impersonation",
+      "status": "dismissed",
+      "daysAgo": 4
+    }
+  ],
+  "sample": {
+    "count": 40,
+    "lastNames": [
+      "Nguyễn",
+      "Trần",
+      "Lê",
+      "Phạm",
+      "Hoàng",
+      "Vũ",
+      "Đặng",
+      "Bùi",
+      "Đỗ",
+      "Ngô"
+    ],
+    "middleNames": [
+      "Văn",
+      "Thị",
+      "Minh",
+      "Ngọc",
+      "Gia",
+      "Quốc"
+    ],
+    "firstNames": [
+      "An",
+      "Bình",
+      "Cường",
+      "Dương",
+      "Hà",
+      "Hiếu",
+      "Khánh",
+      "Lan",
+      "Linh",
+      "Mai",
+      "Nam",
+      "Phúc",
+      "Quân",
+      "Thảo",
+      "Trang",
+      "Tú",
+      "Vy",
+      "Yến"
+    ],
+    "levels": [
+      "A1",
+      "A2",
+      "B1",
+      "B2",
+      "C1",
+      null
+    ],
+    "registeredDaysAgo": [
+      0,
+      1,
+      3,
+      5,
+      6,
+      12,
+      20,
+      28,
+      40,
+      90,
+      200,
+      330,
+      380,
+      450
+    ],
+    "suspendedEvery": 9,
+    "permanentIndexes": [
+      11
+    ],
+    "pendingDeletionIndexes": [
+      17,
+      29
+    ],
+    "suspendReasons": [
+      "Spam bảng xếp hạng",
+      "Tên hiển thị không phù hợp",
+      "Quấy rối người học khác"
+    ],
+    "suspendDaysLeft": [
+      3,
+      7,
+      14,
+      25
+    ],
+    "manyReports": {
+      "targetIndex": 3,
+      "count": 13
+    }
+  },
+  "activityTitles": {
+    "lesson_completed": "Hoàn thành Lesson Giao tiếp hằng ngày",
+    "challenge_completed": "Hoàn thành Daily Challenge",
+    "final_test_passed": "Đạt Final Test Du lịch",
+    "final_test_failed": "Chưa đạt Final Test Du lịch",
+    "writing_graded": "Bài Writing được chấm",
+    "listening_completed": "Hoàn thành bài nghe"
+  }
+}

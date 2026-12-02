@@ -57,11 +57,13 @@ export interface LearnerActivityDto {
   occurredAt: string
 }
 
+/** `user_report.reason` (5 lý do theo SRS) và `user_report.status` của schema DB. */
+export type ReportReasonDto = 'spam' | 'offensive_name' | 'impersonation' | 'inappropriate_avatar' | 'other'
+
 export interface LearnerReportBriefDto {
   reportId: string
-  /** Lý do theo SRS (spam, quấy rối…); đợt 4 chốt danh sách. */
-  reason: string
-  status: 'open' | 'closed'
+  reason: ReportReasonDto
+  status: 'open' | 'actioned' | 'dismissed'
   createdAt: string
 }
 
