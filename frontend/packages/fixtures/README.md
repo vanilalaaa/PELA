@@ -4,6 +4,8 @@ Test vector JSON dùng chung cho `packages/domain` (Vitest) và backend Java (JU
 Khoá JSON dùng `snake_case`. Khi đổi luật nghiệp vụ, sửa fixture trước rồi cho cả hai phía pass.
 
 - `sm2-cases.json` — SM-2 (BR-26)
+- `stars-cases.json` — tính sao theo độ chính xác / điểm Writing và phần tăng khi làm lại (BR-16, BR-17, BR-18, BR-36)
+- `item-generator-cases.json` — PRNG Mulberry32, FNV-1a, sinh câu hỏi luyện từ theo luật và chấm đáp án tất định (Challenge.Generate.Rules, BR-23)
 - `word-count-cases.json` — đếm từ Writing (UC-10): `countWords` (TS) và `TextAnalysis.countWords` (Java)
 - `password-cases.json` — luật mật khẩu (Auth.Register.Validate) và mức độ mạnh: `evaluatePassword` (TS)
 

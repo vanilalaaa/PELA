@@ -1,0 +1,1134 @@
+{
+  "generator_version": 1,
+  "catalogue": [
+    {
+      "vocab_id": "f1000000-0000-4000-8000-000000000001",
+      "word": "colleague",
+      "meaning": "đồng nghiệp",
+      "example_sentence": "My colleague helps me with the report.",
+      "audio_url": "https://cdn.pela.local/audio/colleague.mp3",
+      "topic": "work",
+      "cefr_level": "B1"
+    },
+    {
+      "vocab_id": "f1000000-0000-4000-8000-000000000002",
+      "word": "deadline",
+      "meaning": "hạn chót",
+      "example_sentence": "The deadline is Friday afternoon.",
+      "audio_url": "https://cdn.pela.local/audio/deadline.mp3",
+      "topic": "work",
+      "cefr_level": "B1"
+    },
+    {
+      "vocab_id": "f1000000-0000-4000-8000-000000000003",
+      "word": "salary",
+      "meaning": "tiền lương",
+      "example_sentence": "She asked her boss for a higher salary.",
+      "audio_url": null,
+      "topic": "work",
+      "cefr_level": "B1"
+    },
+    {
+      "vocab_id": "f1000000-0000-4000-8000-000000000004",
+      "word": "interview",
+      "meaning": "buổi phỏng vấn",
+      "example_sentence": "He prepared carefully for the job interview.",
+      "audio_url": "https://cdn.pela.local/audio/interview.mp3",
+      "topic": "work",
+      "cefr_level": "B1"
+    },
+    {
+      "vocab_id": "f1000000-0000-4000-8000-000000000005",
+      "word": "take off",
+      "meaning": "cất cánh",
+      "example_sentence": "The plane will take off in twenty minutes.",
+      "audio_url": null,
+      "topic": "travel",
+      "cefr_level": "B1"
+    },
+    {
+      "vocab_id": "f1000000-0000-4000-8000-000000000006",
+      "word": "luggage",
+      "meaning": "hành lý",
+      "example_sentence": null,
+      "audio_url": null,
+      "topic": "travel",
+      "cefr_level": "B1"
+    },
+    {
+      "vocab_id": "f1000000-0000-4000-8000-000000000007",
+      "word": "niece",
+      "meaning": "cháu gái",
+      "example_sentence": "My sister's daughter is my niece.",
+      "audio_url": "https://cdn.pela.local/audio/niece.mp3",
+      "topic": "family",
+      "cefr_level": "A2"
+    },
+    {
+      "vocab_id": "f1000000-0000-4000-8000-000000000008",
+      "word": "coworker",
+      "meaning": "Đồng nghiệp",
+      "example_sentence": "Every coworker joined the meeting.",
+      "audio_url": null,
+      "topic": "work",
+      "cefr_level": "B1"
+    }
+  ],
+  "fnv1a_cases": [
+    {
+      "id": "fnv-1",
+      "input": "",
+      "expected_seed": -2128831035
+    },
+    {
+      "id": "fnv-2",
+      "input": "pela-2026-12-02",
+      "expected_seed": 492310439
+    },
+    {
+      "id": "fnv-3",
+      "input": "11111111-1111-4111-8111-111111111111:2026-12-02:daily",
+      "expected_seed": -1478474001
+    },
+    {
+      "id": "fnv-4",
+      "input": "Tiếng Việt có dấu: đồng nghiệp, cháu gái",
+      "expected_seed": 1531207180
+    }
+  ],
+  "prng_cases": [
+    {
+      "id": "prng-1",
+      "seed": 0,
+      "expected_uint32": [
+        1144304738,
+        1416247,
+        958946056,
+        627933444,
+        2007157716
+      ],
+      "bounds": [
+        1,
+        2,
+        4,
+        6,
+        26,
+        1000
+      ],
+      "expected_ints": [
+        0,
+        0,
+        0,
+        0,
+        12,
+        545
+      ],
+      "shuffle_input": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "expected_shuffled": [
+        "F",
+        "C",
+        "D",
+        "E",
+        "A",
+        "B"
+      ],
+      "expected_uuid_pos_1": "5be036b8-1b1c-49e4-acdf-d63ceafdc25e",
+      "expected_uuid_pos_2": "733f5c4d-38ca-4fd0-bf6d-4ab61d34ac5e"
+    },
+    {
+      "id": "prng-2",
+      "seed": 1,
+      "expected_uint32": [
+        2693262067,
+        11749833,
+        2265367787,
+        4213581821,
+        4159151403
+      ],
+      "bounds": [
+        1,
+        2,
+        4,
+        6,
+        26,
+        1000
+      ],
+      "expected_ints": [
+        0,
+        0,
+        2,
+        5,
+        25,
+        281
+      ],
+      "shuffle_input": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "expected_shuffled": [
+        "E",
+        "B",
+        "F",
+        "C",
+        "A",
+        "D"
+      ],
+      "expected_uuid_pos_1": "308eb0d7-515a-47ce-8877-fbe388dfa407",
+      "expected_uuid_pos_2": "b2b48dd6-398e-45d7-8008-00e27f5889fa"
+    },
+    {
+      "id": "prng-3",
+      "seed": -1,
+      "expected_uint32": [
+        3850105811,
+        813802916,
+        3073704848,
+        4054706436,
+        3630262831
+      ],
+      "bounds": [
+        1,
+        2,
+        4,
+        6,
+        26,
+        1000
+      ],
+      "expected_ints": [
+        0,
+        0,
+        2,
+        5,
+        21,
+        539
+      ],
+      "shuffle_input": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "expected_shuffled": [
+        "E",
+        "B",
+        "D",
+        "C",
+        "A",
+        "F"
+      ],
+      "expected_uuid_pos_1": "fdef6cd4-7677-4a28-b9be-265d887a336f",
+      "expected_uuid_pos_2": "b3383a4e-3c74-4955-965c-8bf07dc41d32"
+    },
+    {
+      "id": "prng-4",
+      "seed": 2147483647,
+      "expected_uint32": [
+        1842962257,
+        546041740,
+        1654754255,
+        1702490205,
+        513796057
+      ],
+      "bounds": [
+        1,
+        2,
+        4,
+        6,
+        26,
+        1000
+      ],
+      "expected_ints": [
+        0,
+        0,
+        1,
+        2,
+        3,
+        953
+      ],
+      "shuffle_input": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "expected_shuffled": [
+        "F",
+        "E",
+        "D",
+        "B",
+        "A",
+        "C"
+      ],
+      "expected_uuid_pos_1": "2b851370-0ecd-4ec5-9f33-c2606f6be126",
+      "expected_uuid_pos_2": "db0b8886-f3b2-4c40-9dfb-1b6e1b06483d"
+    },
+    {
+      "id": "prng-5",
+      "seed": -2147483648,
+      "expected_uint32": [
+        3524353788,
+        1924613307,
+        3365584844,
+        2199219949,
+        3602660773
+      ],
+      "bounds": [
+        1,
+        2,
+        4,
+        6,
+        26,
+        1000
+      ],
+      "expected_ints": [
+        0,
+        0,
+        3,
+        3,
+        21,
+        420
+      ],
+      "shuffle_input": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "expected_shuffled": [
+        "A",
+        "F",
+        "B",
+        "D",
+        "C",
+        "E"
+      ],
+      "expected_uuid_pos_1": "3bf968db-7cf0-4050-b5d2-e40d8f703e6f",
+      "expected_uuid_pos_2": "b43e6245-2091-44bf-bf9e-eb7c5fffcd77"
+    },
+    {
+      "id": "prng-6",
+      "seed": -536923299,
+      "expected_uint32": [
+        4247105150,
+        2485978204,
+        4208459435,
+        1839124816,
+        1218723795
+      ],
+      "bounds": [
+        1,
+        2,
+        4,
+        6,
+        26,
+        1000
+      ],
+      "expected_ints": [
+        0,
+        1,
+        3,
+        2,
+        7,
+        972
+      ],
+      "shuffle_input": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "expected_shuffled": [
+        "E",
+        "A",
+        "B",
+        "D",
+        "C",
+        "F"
+      ],
+      "expected_uuid_pos_1": "11261e0e-f1d6-4e9e-bf07-923a9f7f0e80",
+      "expected_uuid_pos_2": "117895ca-7293-4ef1-b609-102d200e984e"
+    }
+  ],
+  "mask_word_cases": [
+    {
+      "id": "mask-normal",
+      "sentence": "My colleague helps me with the report.",
+      "word": "colleague",
+      "expected": "My ___ helps me with the report."
+    },
+    {
+      "id": "mask-case-insensitive-start",
+      "sentence": "Aunt Mary lives in Hue.",
+      "word": "aunt",
+      "expected": "___ Mary lives in Hue."
+    },
+    {
+      "id": "mask-skip-substring-inside-longer-word",
+      "sentence": "At the party, she talked about modern art.",
+      "word": "art",
+      "expected": "At the party, she talked about modern ___."
+    },
+    {
+      "id": "mask-phrase",
+      "sentence": "The plane will take off in twenty minutes.",
+      "word": "take off",
+      "expected": "The plane will ___ in twenty minutes."
+    },
+    {
+      "id": "mask-not-found",
+      "sentence": "She went to school yesterday.",
+      "word": "go",
+      "expected": null
+    },
+    {
+      "id": "mask-null-sentence",
+      "sentence": null,
+      "word": "colleague",
+      "expected": null
+    }
+  ],
+  "spellable_cases": [
+    {
+      "word": "niece",
+      "expected": true
+    },
+    {
+      "word": "AUNT",
+      "expected": true
+    },
+    {
+      "word": "a",
+      "expected": false
+    },
+    {
+      "word": "take off",
+      "expected": false
+    },
+    {
+      "word": "well-known",
+      "expected": false
+    },
+    {
+      "word": "internationalization",
+      "expected": false
+    }
+  ],
+  "generation_cases": [
+    {
+      "id": "gen-all-types-daily",
+      "description": "Sinh đủ 4 dạng câu hỏi và cả 2 chiều MCQ, lọc trùng nghĩa đồng âm tiếng Việt",
+      "seed": 3,
+      "targets": [
+        {
+          "vocab_id": "f1000000-0000-4000-8000-000000000001",
+          "source": "due_review"
+        },
+        {
+          "vocab_id": "f1000000-0000-4000-8000-000000000002",
+          "source": "weak"
+        },
+        {
+          "vocab_id": "f1000000-0000-4000-8000-000000000003",
+          "source": "due_review"
+        },
+        {
+          "vocab_id": "f1000000-0000-4000-8000-000000000004",
+          "source": "new_vocab"
+        },
+        {
+          "vocab_id": "f1000000-0000-4000-8000-000000000005",
+          "source": "due_review"
+        },
+        {
+          "vocab_id": "f1000000-0000-4000-8000-000000000006",
+          "source": "weak"
+        },
+        {
+          "vocab_id": "f1000000-0000-4000-8000-000000000007",
+          "source": "new_vocab"
+        },
+        {
+          "vocab_id": "f1000000-0000-4000-8000-000000000001",
+          "source": "due_review"
+        },
+        {
+          "vocab_id": "f1000000-0000-4000-8000-000000000002",
+          "source": "weak"
+        },
+        {
+          "vocab_id": "f1000000-0000-4000-8000-000000000004",
+          "source": "new_vocab"
+        }
+      ],
+      "config": null,
+      "expected_items": [
+        {
+          "position": 1,
+          "question_id": "e4361842-01ac-41fa-b6ce-0758511eddd5",
+          "vocab_id": "f1000000-0000-4000-8000-000000000001",
+          "type": "spelling",
+          "direction": null,
+          "source": "due_review",
+          "prompt": "đồng nghiệp",
+          "options": [
+            "E",
+            "G",
+            "L",
+            "L",
+            "O",
+            "Q",
+            "C",
+            "E",
+            "Y",
+            "A",
+            "U"
+          ],
+          "audio_url": "https://cdn.pela.local/audio/colleague.mp3",
+          "hint": null,
+          "answer_length": 9,
+          "correct_answer": "colleague"
+        },
+        {
+          "position": 2,
+          "question_id": "ac9ec078-a0b9-496f-bfa9-cf52ba4431e3",
+          "vocab_id": "f1000000-0000-4000-8000-000000000002",
+          "type": "spelling",
+          "direction": null,
+          "source": "weak",
+          "prompt": "hạn chót",
+          "options": [
+            "D",
+            "E",
+            "E",
+            "X",
+            "D",
+            "A",
+            "L",
+            "Y",
+            "N",
+            "I"
+          ],
+          "audio_url": "https://cdn.pela.local/audio/deadline.mp3",
+          "hint": null,
+          "answer_length": 8,
+          "correct_answer": "deadline"
+        },
+        {
+          "position": 3,
+          "question_id": "e4c582b3-9668-41fb-9b43-d48255ab70f6",
+          "vocab_id": "f1000000-0000-4000-8000-000000000003",
+          "type": "spelling",
+          "direction": null,
+          "source": "due_review",
+          "prompt": "tiền lương",
+          "options": [
+            "R",
+            "A",
+            "A",
+            "Y",
+            "N",
+            "L",
+            "S",
+            "G"
+          ],
+          "audio_url": null,
+          "hint": null,
+          "answer_length": 6,
+          "correct_answer": "salary"
+        },
+        {
+          "position": 4,
+          "question_id": "1530bfdc-f0c0-4ab0-b7c8-ce29fdd3bb28",
+          "vocab_id": "f1000000-0000-4000-8000-000000000004",
+          "type": "listen_choose",
+          "direction": null,
+          "source": "new_vocab",
+          "prompt": "",
+          "options": [
+            "interview",
+            "colleague",
+            "deadline",
+            "salary"
+          ],
+          "audio_url": "https://cdn.pela.local/audio/interview.mp3",
+          "hint": null,
+          "answer_length": null,
+          "correct_answer": "interview"
+        },
+        {
+          "position": 5,
+          "question_id": "4397bb94-7d8e-4b93-8dee-88d241c28133",
+          "vocab_id": "f1000000-0000-4000-8000-000000000005",
+          "type": "mcq",
+          "direction": "word_to_meaning",
+          "source": "due_review",
+          "prompt": "take off",
+          "options": [
+            "tiền lương",
+            "đồng nghiệp",
+            "hành lý",
+            "cất cánh"
+          ],
+          "audio_url": null,
+          "hint": null,
+          "answer_length": null,
+          "correct_answer": "cất cánh"
+        },
+        {
+          "position": 6,
+          "question_id": "114556b6-69ff-4c46-afcb-38a4bb7d85c1",
+          "vocab_id": "f1000000-0000-4000-8000-000000000006",
+          "type": "mcq",
+          "direction": "word_to_meaning",
+          "source": "weak",
+          "prompt": "luggage",
+          "options": [
+            "buổi phỏng vấn",
+            "hành lý",
+            "hạn chót",
+            "cất cánh"
+          ],
+          "audio_url": null,
+          "hint": null,
+          "answer_length": null,
+          "correct_answer": "hành lý"
+        },
+        {
+          "position": 7,
+          "question_id": "a8b5df25-2cff-4c49-8de2-d4798245fa95",
+          "vocab_id": "f1000000-0000-4000-8000-000000000007",
+          "type": "spelling",
+          "direction": null,
+          "source": "new_vocab",
+          "prompt": "cháu gái",
+          "options": [
+            "E",
+            "E",
+            "C",
+            "I",
+            "K",
+            "V",
+            "N"
+          ],
+          "audio_url": "https://cdn.pela.local/audio/niece.mp3",
+          "hint": null,
+          "answer_length": 5,
+          "correct_answer": "niece"
+        },
+        {
+          "position": 8,
+          "question_id": "8fa12a89-8f93-4e04-970b-ace4c77e0cc4",
+          "vocab_id": "f1000000-0000-4000-8000-000000000001",
+          "type": "fill_blank",
+          "direction": null,
+          "source": "due_review",
+          "prompt": "My ___ helps me with the report.",
+          "options": [
+            "deadline",
+            "salary",
+            "interview",
+            "colleague"
+          ],
+          "audio_url": null,
+          "hint": "đồng nghiệp",
+          "answer_length": null,
+          "correct_answer": "colleague"
+        },
+        {
+          "position": 9,
+          "question_id": "44ad1c44-c9fa-47bb-a1c3-5c4b44e28faf",
+          "vocab_id": "f1000000-0000-4000-8000-000000000002",
+          "type": "mcq",
+          "direction": "meaning_to_word",
+          "source": "weak",
+          "prompt": "hạn chót",
+          "options": [
+            "colleague",
+            "interview",
+            "coworker",
+            "deadline"
+          ],
+          "audio_url": null,
+          "hint": null,
+          "answer_length": null,
+          "correct_answer": "deadline"
+        },
+        {
+          "position": 10,
+          "question_id": "12e27cc9-1c72-460a-a43c-1410b7dbe3b7",
+          "vocab_id": "f1000000-0000-4000-8000-000000000004",
+          "type": "mcq",
+          "direction": "word_to_meaning",
+          "source": "new_vocab",
+          "prompt": "interview",
+          "options": [
+            "tiền lương",
+            "hạn chót",
+            "buổi phỏng vấn",
+            "đồng nghiệp"
+          ],
+          "audio_url": "https://cdn.pela.local/audio/interview.mp3",
+          "hint": null,
+          "answer_length": null,
+          "correct_answer": "buổi phỏng vấn"
+        }
+      ]
+    },
+    {
+      "id": "gen-repeated-vocab-distinct-variants",
+      "description": "Cùng một từ xuất hiện nhiều lần sẽ chọn sang biến thể dạng câu chưa dùng",
+      "seed": 99,
+      "targets": [
+        {
+          "vocab_id": "f1000000-0000-4000-8000-000000000005",
+          "source": "due_review"
+        },
+        {
+          "vocab_id": "f1000000-0000-4000-8000-000000000005",
+          "source": "due_review"
+        },
+        {
+          "vocab_id": "f1000000-0000-4000-8000-000000000005",
+          "source": "due_review"
+        },
+        {
+          "vocab_id": "f1000000-0000-4000-8000-000000000006",
+          "source": "weak"
+        },
+        {
+          "vocab_id": "f1000000-0000-4000-8000-000000000006",
+          "source": "weak"
+        }
+      ],
+      "config": null,
+      "expected_items": [
+        {
+          "position": 1,
+          "question_id": "b506cea4-64c7-4fd6-854f-ebf0ad5d8100",
+          "vocab_id": "f1000000-0000-4000-8000-000000000005",
+          "type": "mcq",
+          "direction": "word_to_meaning",
+          "source": "due_review",
+          "prompt": "take off",
+          "options": [
+            "hành lý",
+            "hạn chót",
+            "cất cánh",
+            "đồng nghiệp"
+          ],
+          "audio_url": null,
+          "hint": null,
+          "answer_length": null,
+          "correct_answer": "cất cánh"
+        },
+        {
+          "position": 2,
+          "question_id": "99e76670-4f80-420d-a23f-147931cdce25",
+          "vocab_id": "f1000000-0000-4000-8000-000000000005",
+          "type": "mcq",
+          "direction": "meaning_to_word",
+          "source": "due_review",
+          "prompt": "cất cánh",
+          "options": [
+            "luggage",
+            "salary",
+            "take off",
+            "coworker"
+          ],
+          "audio_url": null,
+          "hint": null,
+          "answer_length": null,
+          "correct_answer": "take off"
+        },
+        {
+          "position": 3,
+          "question_id": "80ed4216-ec61-4701-a7ba-e968c6f55fbb",
+          "vocab_id": "f1000000-0000-4000-8000-000000000005",
+          "type": "fill_blank",
+          "direction": null,
+          "source": "due_review",
+          "prompt": "The plane will ___ in twenty minutes.",
+          "options": [
+            "take off",
+            "salary",
+            "luggage",
+            "coworker"
+          ],
+          "audio_url": null,
+          "hint": "cất cánh",
+          "answer_length": null,
+          "correct_answer": "take off"
+        },
+        {
+          "position": 4,
+          "question_id": "84781f7f-5a9b-4d8b-a81d-11bbeb6fb300",
+          "vocab_id": "f1000000-0000-4000-8000-000000000006",
+          "type": "spelling",
+          "direction": null,
+          "source": "weak",
+          "prompt": "hành lý",
+          "options": [
+            "G",
+            "G",
+            "T",
+            "A",
+            "D",
+            "L",
+            "U",
+            "G",
+            "E"
+          ],
+          "audio_url": null,
+          "hint": null,
+          "answer_length": 7,
+          "correct_answer": "luggage"
+        },
+        {
+          "position": 5,
+          "question_id": "80aabb88-9f55-49d8-81f0-83b17b5f4b72",
+          "vocab_id": "f1000000-0000-4000-8000-000000000006",
+          "type": "mcq",
+          "direction": "meaning_to_word",
+          "source": "weak",
+          "prompt": "hành lý",
+          "options": [
+            "luggage",
+            "colleague",
+            "take off",
+            "interview"
+          ],
+          "audio_url": null,
+          "hint": null,
+          "answer_length": null,
+          "correct_answer": "luggage"
+        }
+      ]
+    },
+    {
+      "id": "gen-placement-restricted-types",
+      "description": "Giới hạn dạng câu cho Placement / Level-Up (chỉ MCQ từ->nghĩa và điền từ)",
+      "seed": 2026,
+      "targets": [
+        {
+          "vocab_id": "f1000000-0000-4000-8000-000000000001",
+          "source": null
+        },
+        {
+          "vocab_id": "f1000000-0000-4000-8000-000000000002",
+          "source": null
+        },
+        {
+          "vocab_id": "f1000000-0000-4000-8000-000000000003",
+          "source": null
+        },
+        {
+          "vocab_id": "f1000000-0000-4000-8000-000000000004",
+          "source": null
+        },
+        {
+          "vocab_id": "f1000000-0000-4000-8000-000000000005",
+          "source": null
+        }
+      ],
+      "config": {
+        "allowed_types": [
+          "mcq",
+          "fill_blank"
+        ],
+        "allowed_mcq_directions": [
+          "word_to_meaning"
+        ],
+        "option_count": 4,
+        "spelling_extra_letters": null
+      },
+      "expected_items": [
+        {
+          "position": 1,
+          "question_id": "97e300ea-cd23-4b77-98c0-7f986b0ef0e0",
+          "vocab_id": "f1000000-0000-4000-8000-000000000001",
+          "type": "mcq",
+          "direction": "word_to_meaning",
+          "source": null,
+          "prompt": "colleague",
+          "options": [
+            "buổi phỏng vấn",
+            "hạn chót",
+            "đồng nghiệp",
+            "tiền lương"
+          ],
+          "audio_url": "https://cdn.pela.local/audio/colleague.mp3",
+          "hint": null,
+          "answer_length": null,
+          "correct_answer": "đồng nghiệp"
+        },
+        {
+          "position": 2,
+          "question_id": "37813673-ad7f-4843-8a9d-0ec749530563",
+          "vocab_id": "f1000000-0000-4000-8000-000000000002",
+          "type": "fill_blank",
+          "direction": null,
+          "source": null,
+          "prompt": "The ___ is Friday afternoon.",
+          "options": [
+            "interview",
+            "colleague",
+            "salary",
+            "deadline"
+          ],
+          "audio_url": null,
+          "hint": "hạn chót",
+          "answer_length": null,
+          "correct_answer": "deadline"
+        },
+        {
+          "position": 3,
+          "question_id": "4f750f93-9bbb-421c-acf6-733d04f9726f",
+          "vocab_id": "f1000000-0000-4000-8000-000000000003",
+          "type": "mcq",
+          "direction": "word_to_meaning",
+          "source": null,
+          "prompt": "salary",
+          "options": [
+            "buổi phỏng vấn",
+            "tiền lương",
+            "hạn chót",
+            "Đồng nghiệp"
+          ],
+          "audio_url": null,
+          "hint": null,
+          "answer_length": null,
+          "correct_answer": "tiền lương"
+        },
+        {
+          "position": 4,
+          "question_id": "3ca12bd4-f4bb-4e75-be2c-38b590744013",
+          "vocab_id": "f1000000-0000-4000-8000-000000000004",
+          "type": "mcq",
+          "direction": "word_to_meaning",
+          "source": null,
+          "prompt": "interview",
+          "options": [
+            "đồng nghiệp",
+            "buổi phỏng vấn",
+            "tiền lương",
+            "hạn chót"
+          ],
+          "audio_url": "https://cdn.pela.local/audio/interview.mp3",
+          "hint": null,
+          "answer_length": null,
+          "correct_answer": "buổi phỏng vấn"
+        },
+        {
+          "position": 5,
+          "question_id": "c4e03618-de01-4e50-96e1-6f0b49794f20",
+          "vocab_id": "f1000000-0000-4000-8000-000000000005",
+          "type": "mcq",
+          "direction": "word_to_meaning",
+          "source": null,
+          "prompt": "take off",
+          "options": [
+            "buổi phỏng vấn",
+            "cất cánh",
+            "đồng nghiệp",
+            "hành lý"
+          ],
+          "audio_url": null,
+          "hint": null,
+          "answer_length": null,
+          "correct_answer": "cất cánh"
+        }
+      ]
+    },
+    {
+      "id": "gen-small-pool",
+      "description": "Kho từ ít hơn 4 từ vẫn sinh câu hỏi hợp lệ không trùng phương án",
+      "seed": 7,
+      "pool_vocab_ids": [
+        "f1000000-0000-4000-8000-000000000001",
+        "f1000000-0000-4000-8000-000000000002"
+      ],
+      "targets": [
+        {
+          "vocab_id": "f1000000-0000-4000-8000-000000000001",
+          "source": "new_vocab"
+        }
+      ],
+      "config": null,
+      "expected_items": [
+        {
+          "position": 1,
+          "question_id": "fb7e32a8-5589-441d-b072-e6bb20630d5f",
+          "vocab_id": "f1000000-0000-4000-8000-000000000001",
+          "type": "mcq",
+          "direction": "word_to_meaning",
+          "source": "new_vocab",
+          "prompt": "colleague",
+          "options": [
+            "hạn chót",
+            "đồng nghiệp"
+          ],
+          "audio_url": "https://cdn.pela.local/audio/colleague.mp3",
+          "hint": null,
+          "answer_length": null,
+          "correct_answer": "đồng nghiệp"
+        }
+      ]
+    }
+  ],
+  "grading_cases": [
+    {
+      "id": "grade-mcq-w2m-exact",
+      "vocab_id": "f1000000-0000-4000-8000-000000000001",
+      "type": "mcq",
+      "direction": "word_to_meaning",
+      "options": [
+        "đồng nghiệp",
+        "hạn chót",
+        "tiền lương",
+        "hành lý"
+      ],
+      "user_answer": "đồng nghiệp",
+      "expected_correct": true,
+      "expected_consistent": true
+    },
+    {
+      "id": "grade-mcq-w2m-case-mismatch",
+      "vocab_id": "f1000000-0000-4000-8000-000000000001",
+      "type": "mcq",
+      "direction": "word_to_meaning",
+      "options": [
+        "đồng nghiệp",
+        "hạn chót",
+        "tiền lương",
+        "hành lý"
+      ],
+      "user_answer": "Đồng nghiệp",
+      "expected_correct": false,
+      "expected_consistent": true
+    },
+    {
+      "id": "grade-mcq-m2w-exact",
+      "vocab_id": "f1000000-0000-4000-8000-000000000001",
+      "type": "mcq",
+      "direction": "meaning_to_word",
+      "options": [
+        "colleague",
+        "deadline",
+        "salary",
+        "luggage"
+      ],
+      "user_answer": "colleague",
+      "expected_correct": true,
+      "expected_consistent": true
+    },
+    {
+      "id": "grade-listen-choose-correct",
+      "vocab_id": "f1000000-0000-4000-8000-000000000002",
+      "type": "listen_choose",
+      "direction": null,
+      "options": [
+        "colleague",
+        "deadline",
+        "salary",
+        "interview"
+      ],
+      "user_answer": "deadline",
+      "expected_correct": true,
+      "expected_consistent": true
+    },
+    {
+      "id": "grade-fill-blank-case-and-trim",
+      "vocab_id": "f1000000-0000-4000-8000-000000000007",
+      "type": "fill_blank",
+      "direction": null,
+      "options": [
+        "niece",
+        "colleague",
+        "salary",
+        "luggage"
+      ],
+      "user_answer": "  NIECE ",
+      "expected_correct": true,
+      "expected_consistent": true
+    },
+    {
+      "id": "grade-spelling-case-insensitive",
+      "vocab_id": "f1000000-0000-4000-8000-000000000007",
+      "type": "spelling",
+      "direction": null,
+      "options": [
+        "N",
+        "I",
+        "E",
+        "C",
+        "E",
+        "A",
+        "U"
+      ],
+      "user_answer": "Niece",
+      "expected_correct": true,
+      "expected_consistent": true
+    },
+    {
+      "id": "grade-spelling-missing-duplicate-letter-in-payload",
+      "vocab_id": "f1000000-0000-4000-8000-000000000007",
+      "type": "spelling",
+      "direction": null,
+      "options": [
+        "N",
+        "I",
+        "E",
+        "C",
+        "A",
+        "U"
+      ],
+      "user_answer": "niece",
+      "expected_correct": true,
+      "expected_consistent": false
+    },
+    {
+      "id": "grade-tampered-mcq-missing-correct-option",
+      "vocab_id": "f1000000-0000-4000-8000-000000000001",
+      "type": "mcq",
+      "direction": "word_to_meaning",
+      "options": [
+        "hạn chót",
+        "tiền lương",
+        "hành lý",
+        "cháu gái"
+      ],
+      "user_answer": "hạn chót",
+      "expected_correct": false,
+      "expected_consistent": false
+    },
+    {
+      "id": "grade-null-answer",
+      "vocab_id": "f1000000-0000-4000-8000-000000000001",
+      "type": "fill_blank",
+      "direction": null,
+      "options": [],
+      "user_answer": null,
+      "expected_correct": false,
+      "expected_consistent": true
+    }
+  ]
+}
