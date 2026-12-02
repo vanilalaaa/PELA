@@ -61,22 +61,21 @@ function Content({ report, onBan, onIgnore }: { report: UserReport; onBan: (r: U
         </figure>
       ) : null}
       {report.status === 'open' ? (
-        <div className="mt-6 flex justify-end gap-2.5">
-          {canIgnoreReport(report) ? (
-            <Button variant="secondary" onClick={() => onIgnore(report)}>
-              {t('reports.drawer.ignore')}
-            </Button>
-          ) : null}
-          {canBanReport(report) ? (
-            <Button variant="destructive-soft" onClick={() => onBan(report)}>
-              {t('reports.drawer.suspend')}
-            </Button>
-          ) : notice ? (
-            // Người bị report đang bị đình chỉ hoặc chờ xóa: nút Đình chỉ được thay bằng trạng thái hiện tại, không đình chỉ chồng.
-            <Badge tone={report.target.status === 'suspended' ? 'danger' : 'warning'}>
-              {notice}
-            </Badge>
-          ) : null}
+        <div className="mt-6 flex items-center justify-between gap-4">
+          {/* Người bị report đang bị đình chỉ hoặc chờ xóa: chữ trạng thái thay cho nút Đình chỉ (không đình chỉ chồng); không phải nút, không focus được. */}
+          {!canBanReport(report) && notice ? <p className={report.target.status === 'suspended' ? 'font-bold text-coral-700' : 'font-bold text-amber-700'}>{notice}</p> : <span />}
+          <div className="flex gap-2.5">
+            {canIgnoreReport(report) ? (
+              <Button variant="secondary" onClick={() => onIgnore(report)}>
+                {t('reports.drawer.ignore')}
+              </Button>
+            ) : null}
+            {canBanReport(report) ? (
+              <Button variant="destructive-soft" onClick={() => onBan(report)}>
+                {t('reports.drawer.suspend')}
+              </Button>
+            ) : null}
+          </div>
         </div>
       ) : null}
     </>
