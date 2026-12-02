@@ -467,6 +467,75 @@ paths:
           description: "Sai mật khẩu quá nhiều lần. Mã: ACCOUNT_LOCKED, details {lockedUntil}"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '503': {$ref: '#/components/responses/AuthProviderUnavailable'}
+  /onboarding/survey:
+    get:
+      summary: Lấy khảo sát định hướng (UC-02, Onboarding.Survey.Present)
+      description: Năm câu do Admin cấu hình (mỗi câu gắn một trường hồ sơ), câu trả lời đã lưu (null nếu chưa khảo sát) và trạng thái onboarding.
+      operationId: getSurvey
+      tags: [onboarding]
+      responses:
+        '200':
+          description: Khảo sát
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [questions, status]
+                properties:
+                  questions:
+                    type: array
+                    items:
+                      type: object
+                      required: [questionId, position, field, text, options, maxChoices, required]
+                      properties:
+                        questionId: {type: string, format: uuid}
+                        position: {type: integer}
+                        field: {type: string, enum: [occupation, learning_goals, interests, daily_goal_minutes, self_assessed_level]}
+                        text: {type: string}
+                        options:
+                          type: array
+                          items:
+                            type: object
+                            required: [key, text]
+                            properties:
+                              key: {type: string}
+                              text: {type: string}
+                        maxChoices: {type: integer}
+                        required: {type: boolean}
+                  answers:
+                    oneOf:
+                      - {$ref: '#/components/schemas/SurveyAnswers'}
+                      - {type: 'null'}
+                  status: {$ref: '#/components/schemas/OnboardingStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+    post:
+      summary: Lưu khảo sát; trả cấp định hướng và bước tiếp theo (UC-02, Onboarding.Survey.Map/SkipRule, Onboarding.Profile.Store)
+      description: |
+        Lưu hồ sơ người học (gửi lại để sửa). Lần đầu: ánh xạ ra cấp định hướng theo bảng luật (AS-3). Định hướng A1 → xếp A1
+        ngay, `nextStep = done`; cao hơn → `nextStep = placement`. Gửi lại sau đó không đổi cấp định hướng (BR-19).
+      operationId: submitSurvey
+      tags: [onboarding]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SurveyAnswers'}
+      responses:
+        '200':
+          description: Đã lưu
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [orientedLevel, nextStep, status]
+                properties:
+                  orientedLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+                  nextStep: {type: string, enum: [placement, done]}
+                  status: {$ref: '#/components/schemas/OnboardingStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
   /admin/me:
     get:
       summary: Hồ sơ Admin — Admin web gọi để xác nhận quyền (SEC-3)
@@ -1408,6 +1477,30 @@ components:
         status: {type: string, enum: [unverified, active, suspended, pending_deletion]}
         cefrLevel: {type: [string, 'null'], enum: [A1, A2, B1, B2, C1, C2, null]}
         timezone: {type: string}
+        onboardingStatus:
+          type: [string, 'null']
+          enum: [surveyPending, placementPending, done, null]
+          description: |
+            Chỉ có ở `/me` (API-1): có cấp CEFR → done; đã khảo sát, chưa xếp cấp → placementPending; còn lại surveyPending.
+        orientedLevel: {type: [string, 'null'], enum: [A1, A2, B1, B2, C1, C2, null], description: Cấp định hướng từ khảo sát}
+    OnboardingStatus:
+      type: object
+      required: [onboardingStatus]
+      properties:
+        onboardingStatus: {type: string, enum: [surveyPending, placementPending, done]}
+        orientedLevel: {type: [string, 'null'], enum: [A1, A2, B1, B2, C1, C2, null]}
+        cefrLevel: {type: [string, 'null'], enum: [A1, A2, B1, B2, C1, C2, null]}
+    SurveyAnswers:
+      type: object
+      description: |
+        Giá trị là `key` lựa chọn của câu tương ứng (GET /onboarding/survey). occupationOther chỉ lưu khi occupation = other.
+      properties:
+        occupation: {type: [string, 'null'], maxLength: 20}
+        occupationOther: {type: [string, 'null'], maxLength: 100}
+        learningGoals: {type: array, items: {type: string}, description: Tối đa maxChoices của câu (3)}
+        interests: {type: array, items: {type: string}}
+        dailyGoalMinutes: {type: [integer, 'null'], enum: [5, 10, 20, 30, null]}
+        selfAssessedLevel: {type: [string, 'null'], enum: [A1, A2, B1, B2, C1, C2, null]}
     Account:
       type: object
       required: [userId, email, fullName, status, timezone]

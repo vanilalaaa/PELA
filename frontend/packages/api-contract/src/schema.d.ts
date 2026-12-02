@@ -312,6 +312,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/onboarding/survey": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lấy khảo sát định hướng (UC-02, Onboarding.Survey.Present)
+         * @description Năm câu do Admin cấu hình (mỗi câu gắn một trường hồ sơ), câu trả lời đã lưu (null nếu chưa khảo sát) và trạng thái onboarding.
+         */
+        get: operations["getSurvey"];
+        put?: never;
+        /**
+         * Lưu khảo sát; trả cấp định hướng và bước tiếp theo (UC-02, Onboarding.Survey.Map/SkipRule, Onboarding.Profile.Store)
+         * @description Lưu hồ sơ người học (gửi lại để sửa). Lần đầu: ánh xạ ra cấp định hướng theo bảng luật (AS-3). Định hướng A1 → xếp A1
+         *     ngay, `nextStep = done`; cao hơn → `nextStep = placement`. Gửi lại sau đó không đổi cấp định hướng (BR-19).
+         */
+        post: operations["submitSurvey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/me": {
         parameters: {
             query?: never;
@@ -988,6 +1013,36 @@ export interface components {
             /** @enum {string|null} */
             cefrLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | null;
             timezone: string;
+            /**
+             * @description Chỉ có ở `/me` (API-1): có cấp CEFR → done; đã khảo sát, chưa xếp cấp → placementPending; còn lại surveyPending.
+             * @enum {string|null}
+             */
+            onboardingStatus?: "surveyPending" | "placementPending" | "done" | null;
+            /**
+             * @description Cấp định hướng từ khảo sát
+             * @enum {string|null}
+             */
+            orientedLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | null;
+        };
+        OnboardingStatus: {
+            /** @enum {string} */
+            onboardingStatus: "surveyPending" | "placementPending" | "done";
+            /** @enum {string|null} */
+            orientedLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | null;
+            /** @enum {string|null} */
+            cefrLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | null;
+        };
+        /** @description Giá trị là `key` lựa chọn của câu tương ứng (GET /onboarding/survey). occupationOther chỉ lưu khi occupation = other. */
+        SurveyAnswers: {
+            occupation?: string | null;
+            occupationOther?: string | null;
+            /** @description Tối đa maxChoices của câu (3) */
+            learningGoals?: string[];
+            interests?: string[];
+            /** @enum {integer|null} */
+            dailyGoalMinutes?: 5 | 10 | 20 | 30 | null;
+            /** @enum {string|null} */
+            selfAssessedLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | null;
         };
         Account: {
             /** Format: uuid */
@@ -2273,6 +2328,78 @@ export interface operations {
                 };
             };
             503: components["responses"]["AuthProviderUnavailable"];
+        };
+    };
+    getSurvey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Khảo sát */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        questions: {
+                            /** Format: uuid */
+                            questionId: string;
+                            position: number;
+                            /** @enum {string} */
+                            field: "occupation" | "learning_goals" | "interests" | "daily_goal_minutes" | "self_assessed_level";
+                            text: string;
+                            options: {
+                                key: string;
+                                text: string;
+                            }[];
+                            maxChoices: number;
+                            required: boolean;
+                        }[];
+                        answers?: components["schemas"]["SurveyAnswers"] | null;
+                        status: components["schemas"]["OnboardingStatus"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+        };
+    };
+    submitSurvey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SurveyAnswers"];
+            };
+        };
+        responses: {
+            /** @description Đã lưu */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        orientedLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                        /** @enum {string} */
+                        nextStep: "placement" | "done";
+                        status: components["schemas"]["OnboardingStatus"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     getAdminMe: {

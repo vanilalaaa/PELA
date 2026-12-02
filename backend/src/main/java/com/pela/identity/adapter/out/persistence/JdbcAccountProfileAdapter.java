@@ -43,6 +43,11 @@ public class JdbcAccountProfileAdapter implements AccountProfilePort {
     }
 
     @Override
+    public void setCefrLevel(UUID userId, String cefrLevel) {
+        jdbc.update("UPDATE users SET cefr_level = ? WHERE user_id = ?", cefrLevel, userId);
+    }
+
+    @Override
     public String replaceAvatar(UUID userId, String avatarPath) {
         // Một câu lệnh: đọc giá trị cũ và ghi giá trị mới trong cùng dòng bị khoá
         return jdbc.query("""
