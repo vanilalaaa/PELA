@@ -35,5 +35,8 @@ export function mapLoginError(error: unknown): LoginError {
   return { kind: 'unknown' }
 }
 
-/** Lỗi nào giữ nguyên cả hai ô; sai email/mật khẩu thì giữ email, xóa mật khẩu, focus ô mật khẩu. */
-export const keepsPassword = (e: LoginError) => e.kind === 'network' || e.kind === 'server'
+/** Chỉ sai email/mật khẩu mới xóa mật khẩu và focus ô mật khẩu; mọi lỗi khác (khóa, 429, mạng, máy chủ…) giữ nguyên cả hai ô. */
+export const clearsPassword = (e: LoginError) => e.kind === 'invalidCredentials'
+
+/** So sánh email giữa các lần thử: bỏ khoảng trắng hai đầu, chữ thường (khóa đăng nhập theo tài khoản, Auth.Login.Lockout). */
+export const normalizeEmail = (email: string) => email.trim().toLowerCase()

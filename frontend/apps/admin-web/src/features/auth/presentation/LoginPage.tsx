@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState, type FormEvent } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { useSession } from '@/app/session/sessionStore'
@@ -15,7 +15,7 @@ import { LoadingButton } from '@/core/ui/loading-button'
 import { PasswordInput } from '@/core/ui/password-input'
 import type { LockWait } from '../application/lockCountdown'
 import { useLockWait } from './useLockWait'
-import { keepsPassword, mapLoginError, type LoginError } from '../application/loginErrors'
+import { clearsPassword, mapLoginError, normalizeEmail, type LoginError } from '../application/loginErrors'
 import { loginSchema, type LoginForm } from '../application/loginSchema'
 
 /** Trang đăng nhập Admin (UC-15, Figma 975:56378). Nằm ngoài AdminLayout: không có Sidebar và Topbar. */
@@ -34,6 +34,7 @@ export function LoginPage() {
     handleSubmit,
     setValue,
     setFocus,
+    control,
     formState: { errors },
   } = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
@@ -42,12 +43,13 @@ export function LoginPage() {
     defaultValues: { email: '', password: '' },
   })
 
-  const lockUntil = error?.kind === 'locked' ? error.until : null
-  const { wait, expired } = useLockWait(lockUntil, serverClock.offsetMs)
-  const locked = error?.kind === 'locked' && !expired
-
-  // Hết giờ khóa: bỏ banner (nút đã bật lại).
-  const shown = expired ? null : error
+  // Tạm khóa theo tài khoản (Auth.Login.Lockout): nhớ mốc khóa của từng email đã bị khóa. Đổi sang email khác thì ẩn
+  // banner và bật nút; quay lại đúng email đó thì hiện lại banner với thời gian còn lại.
+  const [locks, setLocks] = useState<Record<string, string | null>>({})
+  const emailKey = normalizeEmail(useWatch({ control, name: 'email' }))
+  const lockUntil = emailKey in locks ? locks[emailKey] : undefined
+  const { wait, expired } = useLockWait(lockUntil ?? null, serverClock.offsetMs)
+  const locked = lockUntil !== undefined && !expired
 
   const submit = handleSubmit(async ({ email, password }) => {
     if (pending) return
@@ -64,8 +66,9 @@ export function LoginPage() {
         void navigate('/403', { replace: true })
         return
       }
-      setError(mapped)
-      if (!keepsPassword(mapped)) {
+      if (mapped.kind === 'locked') setLocks((prev) => ({ ...prev, [normalizeEmail(email)]: mapped.until }))
+      else setError(mapped)
+      if (clearsPassword(mapped)) {
         setValue('password', '')
         setFocus('password')
       }
@@ -75,14 +78,14 @@ export function LoginPage() {
   })
   const onSubmit = (e: FormEvent<HTMLFormElement>) => void submit(e)
 
-  const banner = shown ? errorText(shown, wait, t) : null
+  const banner = locked ? errorText({ kind: 'locked', until: lockUntil }, wait, t) : error ? errorText(error, wait, t) : null
   const noticeText = !banner && notice ? t(notice === 'expired' ? 'login.sessionExpired' : 'login.inactiveNotice') : null
 
   return (
     <div className="flex min-h-screen bg-white">
       <aside className="relative hidden w-160 shrink-0 flex-col items-center justify-center gap-4 bg-blue-50 px-16 text-center lg:flex">
         <span className="absolute top-8 left-8 rounded-full bg-blue-500 px-4 py-1.5 text-caption font-extrabold tracking-wide text-white">{t('login.chip')}</span>
-        <p className="font-display text-[4rem] leading-none font-extrabold tracking-wide text-blue-700">{t('login.brand')}</p>
+        <img src="/brand/pela-logo-stacked.svg" alt="" width={168} height={260} />
         <h2 className="mt-6 max-w-sm font-display text-title font-bold text-gray-900">{t('login.headline')}</h2>
         <p className="max-w-xs text-gray-600">{t('login.tagline')}</p>
       </aside>
@@ -103,6 +106,7 @@ export function LoginPage() {
               placeholder={t('login.emailPlaceholder')}
               invalid={!!errors.email}
               aria-describedby={errors.email ? errorId('login-email') : undefined}
+              readOnly={pending}
               {...register('email')}
             />
           </FormField>
@@ -117,13 +121,14 @@ export function LoginPage() {
               placeholder={t('login.passwordPlaceholder')}
               invalid={!!errors.password}
               aria-describedby={errors.password ? errorId('login-password') : undefined}
+              readOnly={pending}
               {...register('password')}
             />
           </FormField>
           <LoadingButton type="submit" loading={pending} loadingLabel={t('login.submitting')} disabled={locked} className="w-full">
             {t('login.submit')}
           </LoadingButton>
-          <p className="text-center text-caption font-semibold text-gray-500">{t('login.support')}</p>
+          <p className="text-center text-caption font-semibold text-balance text-gray-500">{t('login.support')}</p>
         </form>
       </main>
     </div>

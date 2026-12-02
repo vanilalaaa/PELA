@@ -142,6 +142,51 @@ describe('LoginPage', () => {
     expect(submit()).toBeEnabled()
   })
 
+  it('tạm khóa theo tài khoản: đổi sang email khác thì ẩn banner và bật nút, quay lại thì hiện lại', async () => {
+    const until = new Date(Date.now() + 5 * 60_000).toISOString()
+    const login = vi.fn().mockRejectedValue(new ApiRequestError(423, 'ACCOUNT_LOCKED', 'x', { lockedUntil: until }))
+    const { user } = setup(login)
+    await fill(user, 'locked@pela.vn')
+    await user.click(submit())
+    expect(await screen.findByText(new RegExp(t('login.errors.locked')))).toBeInTheDocument()
+    expect(submit()).toBeDisabled()
+    expect(email().value).toBe('locked@pela.vn')
+    expect(password().value).toBe('secret')
+
+    await user.clear(email())
+    await user.type(email(), 'other@pela.vn')
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    expect(submit()).toBeEnabled()
+
+    await user.clear(email())
+    await user.type(email(), '  Locked@PELA.vn ')
+    expect(await screen.findByText(new RegExp(t('login.errors.lockedWaitMinutes', { count: 5 })))).toBeInTheDocument()
+    expect(submit()).toBeDisabled()
+  })
+
+  it('429 giữ nguyên cả email và mật khẩu, không đổi focus; chỉ sai thông tin mới xóa mật khẩu', async () => {
+    const { user } = setup(vi.fn().mockRejectedValue(new ApiRequestError(429, 'RATE', 'x', undefined, 30)))
+    await fill(user)
+    await user.click(submit())
+    expect(await screen.findByText(t('login.errors.tooManySeconds', { count: 30 }))).toBeInTheDocument()
+    expect(email().value).toBe('admin@pela.vn')
+    expect(password().value).toBe('secret')
+    expect(password()).not.toHaveFocus()
+  })
+
+  it('đang đăng nhập: hai ô readOnly (giữ giá trị), mở lại khi có kết quả', async () => {
+    let reject!: (e: unknown) => void
+    const { user } = setup(vi.fn(() => new Promise<AdminMe>((_, r) => (reject = r))))
+    await fill(user)
+    await user.click(submit())
+    expect(email()).toHaveAttribute('readonly')
+    expect(password()).toHaveAttribute('readonly')
+    expect(email().value).toBe('admin@pela.vn')
+    reject(new ApiRequestError(0, 'NETWORK', 'x'))
+    await waitFor(() => expect(email()).not.toHaveAttribute('readonly'))
+    expect(password()).not.toHaveAttribute('readonly')
+  })
+
   it('hiện thông báo phiên hết hạn kèm giữ redirect', () => {
     useSession.setState({ notice: 'expired' })
     setup(vi.fn())

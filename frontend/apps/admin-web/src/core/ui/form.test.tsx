@@ -20,6 +20,9 @@ describe('FormField + Input', () => {
     expect(input).toHaveAttribute('aria-invalid', 'true')
     expect(input).toHaveAccessibleDescription('lỗi')
     expect(input.className).toContain('border-coral-500')
+    // Giữ viền đỏ và vòng focus đỏ khi đang focus (không đổi sang xanh).
+    expect(input.className).toContain('focus:border-coral-500')
+    expect(input.className).toContain('focus:ring-coral-500/25')
   })
   it('không lỗi: không có dòng lỗi và không aria-invalid', () => {
     render(

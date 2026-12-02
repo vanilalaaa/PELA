@@ -1,6 +1,6 @@
 import { ApiRequestError } from '@pela/api-contract'
 import { describe, expect, it } from 'vitest'
-import { keepsPassword, mapLoginError } from './loginErrors'
+import { clearsPassword, mapLoginError, normalizeEmail } from './loginErrors'
 import { NotAdminError } from './types'
 
 const err = (status: number, code: string, details?: unknown, retryAfterSec: number | null = null) =>
@@ -39,8 +39,10 @@ describe('mapLoginError', () => {
     expect(mapLoginError('x')).toEqual({ kind: 'unknown' })
   })
   it('chỉ mất mạng và lỗi máy chủ giữ nguyên ô mật khẩu', () => {
-    expect(keepsPassword({ kind: 'network' })).toBe(true)
-    expect(keepsPassword({ kind: 'server' })).toBe(true)
-    expect(keepsPassword({ kind: 'invalidCredentials' })).toBe(false)
+    expect(clearsPassword({ kind: 'invalidCredentials' })).toBe(true)
+    for (const kind of ['network', 'server', 'inactive', 'unknown', 'notAdmin'] as const) expect(clearsPassword({ kind })).toBe(false)
+    expect(clearsPassword({ kind: 'locked', until: null })).toBe(false)
+    expect(clearsPassword({ kind: 'tooMany', retryAfterSec: 30 })).toBe(false)
+    expect(normalizeEmail('  Admin@PELA.vn ')).toBe('admin@pela.vn')
   })
 })
