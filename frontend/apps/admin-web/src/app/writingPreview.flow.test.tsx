@@ -1,6 +1,7 @@
 /** Bản xem trước Writing đầu-cuối (thẻ, sửa tại chỗ, xóa thẻ, xử lý lại, cảnh báo trùng) trên mock server. */
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import adminData from '@pela/fixtures/mock/writing-admin.json'
 import sampleTxt from '@pela/fixtures/mock/writing-import.txt?raw'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -74,6 +75,60 @@ describe('WritingPreviewEditor: hiển thị', () => {
     )
     await ready()
     expect(within(card(0)).getByRole('note')).toHaveTextContent(t('writing.duplicates.others', { count: 1 }))
+  })
+})
+
+describe('WritingPreviewEditor: cảnh báo đề trùng sau khi sửa', () => {
+  const seedText = adminData.seedItems[1]!.text
+
+  it('đổi nội dung: ẩn cảnh báo cũ ngay, rồi hiện theo similarity server trả về cho nội dung mới', async () => {
+    const { patch } = setup()
+    await ready()
+    expect(within(card(0)).getByRole('note')).toHaveTextContent(t('writing.duplicates.similar', { percent: 100 }))
+    fireEvent.change(textBox(0), { target: { value: seedText } })
+    expect(within(card(0)).queryByRole('note')).not.toBeInTheDocument()
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1), { timeout: 3000 })
+    const note = await within(card(0)).findByRole('note')
+    expect(note).toHaveTextContent(t('writing.duplicates.similar', { percent: 100 }))
+    expect(within(note).getByRole('link', { name: t('writing.duplicates.open') })).toHaveAttribute('href', expect.stringContaining(adminData.seedItems[1]!.itemId))
+  })
+
+  it('đổi sang nội dung không trùng: cảnh báo biến mất và không quay lại sau khi server phản hồi', async () => {
+    const { patch } = setup()
+    await ready()
+    fireEvent.change(textBox(0), { target: { value: 'Completely unrelated sentence about volcanoes and deep sea fishing near the coast.' } })
+    expect(within(card(0)).queryByRole('note')).not.toBeInTheDocument()
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1), { timeout: 3000 })
+    await screen.findByText(t('writing.preview.saved'))
+    expect(within(card(0)).queryByRole('note')).not.toBeInTheDocument()
+  })
+
+  it('nội dung trống: không hiện cảnh báo, kể cả khi server chưa phản hồi', async () => {
+    const { patch } = setup()
+    await ready()
+    fireEvent.change(textBox(0), { target: { value: '' } })
+    expect(within(card(0)).queryByRole('note')).not.toBeInTheDocument()
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1), { timeout: 3000 })
+    await screen.findByText(t('writing.preview.saved'))
+    expect(within(card(0)).queryByRole('note')).not.toBeInTheDocument()
+  })
+
+  it('sửa trường khác (không phải nội dung) không làm mất cảnh báo', async () => {
+    setup()
+    await ready()
+    fireEvent.change(within(card(0)).getByLabelText(t('writing.fields.maxWords')), { target: { value: '45' } })
+    expect(within(card(0)).getByRole('note')).toBeInTheDocument()
+  })
+
+  it('"Xử lý lại" và "Xóa thẻ" cùng cỡ nút phụ: viền xanh cho Xử lý lại, nền đỏ nhạt cho Xóa thẻ', async () => {
+    setup()
+    await ready()
+    const reprocess = within(card(0)).getByRole('button', { name: t('writing.card.reprocessAria', { n: 1 }) })
+    const del = within(card(0)).getByRole('button', { name: t('writing.card.deleteAria', { n: 1 }) })
+    expect(reprocess.className).toContain('border-2')
+    expect(del.className).toContain('bg-coral-100')
+    expect(reprocess.className).toContain('h-9')
+    expect(del.className).toContain('h-9')
   })
 })
 

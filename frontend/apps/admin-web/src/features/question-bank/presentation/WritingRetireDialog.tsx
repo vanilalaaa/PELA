@@ -8,7 +8,7 @@ import { useInvalidateWriting } from './useWritingData'
 import { writingFailureText } from './writingErrorText'
 
 /**
- * Hộp xác nhận "Ngừng sử dụng" đề Writing (BR-25): ngừng đề làm hết hạn cache đề AI sinh từ đề này nên phải nói rõ trước khi xác nhận.
+ * Hộp xác nhận "Ngừng sử dụng" đề Writing (BR-25, ADMIN-FLOW-10): ngừng đề làm hết hạn các đề AI đã sinh từ đề này, nên hộp xác nhận nói rõ điều đó.
  * Dùng chung cho nút ở trang sửa và thao tác ở hàng danh sách. `itemId` null = đóng.
  */
 export function WritingRetireDialog({ itemId, onClose, onRetired, onFailed }: { itemId: string | null; onClose: () => void; onRetired?: () => void; onFailed?: (failure: ImportFailure) => void }) {
@@ -36,7 +36,7 @@ export function WritingRetireDialog({ itemId, onClose, onRetired, onFailed }: { 
       open={itemId !== null}
       onOpenChange={(open) => !open && onClose()}
       title={t('writing.retire.title')}
-      description={`${t('writing.retire.body')} ${t('writing.retire.cache')}`}
+      description={t('writing.retire.body')}
       confirmLabel={t('writing.retire.action')}
       pendingLabel={t('writing.retire.pending')}
       destructive

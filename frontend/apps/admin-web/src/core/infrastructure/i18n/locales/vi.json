@@ -544,7 +544,7 @@
         "status": "Trạng thái",
         "created": "Ngày tạo"
       },
-      "wordRange": "{{min}}–{{max}} từ",
+      "wordRange": "{{min}}–{{max}}",
       "status": {
         "active": "Đang dùng",
         "retired": "Đã ngừng"
@@ -630,13 +630,13 @@
       "save": "Lưu thay đổi",
       "saved": "Đã lưu thay đổi.",
       "nothingChanged": "Chưa có thay đổi để lưu.",
+      "createdOn": "Tạo ngày {{date}}",
       "loadFailed": "Không thể tải đề. Vui lòng thử lại."
     },
     "retire": {
       "action": "Ngừng sử dụng",
       "title": "Ngừng sử dụng đề Writing?",
       "body": "Không thể hoàn tác. Các đề AI đã sinh từ đề này sẽ hết hạn.",
-      "cache": "Bộ nhớ đệm đề do AI tạo (Writing AI cache) của đề này sẽ bị làm hết hạn, người học sẽ không còn nhận lại các đề đã sinh từ đề gốc này.",
       "pending": "Đang ngừng",
       "done": "Đã ngừng sử dụng đề Writing."
     },

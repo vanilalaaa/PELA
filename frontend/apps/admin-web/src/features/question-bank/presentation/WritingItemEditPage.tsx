@@ -4,7 +4,9 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { useUseCases } from '@/app/useCases'
+import { formatDate } from '@/core/format'
 import { useDocumentTitle } from '@/core/hooks/useDocumentTitle'
+import { usePageTitleOverride } from '@/core/hooks/pageTitleOverride'
 import { Button } from '@/core/ui/button'
 import { ErrorState } from '@/core/ui/error-state'
 import { InlineAlert } from '@/core/ui/inline-alert'
@@ -17,6 +19,7 @@ import { useInvalidateWriting, useWritingOptions, writingKeys } from './useWriti
 import { WritingItemForm } from './WritingItemForm'
 import { WritingNotConnected } from './WritingNotConnected'
 import { WritingRetireDialog } from './WritingRetireDialog'
+import { WritingStatusBadge } from './WritingStatusBadge'
 import { writingFailureText } from './writingErrorText'
 
 const toInput = (item: SavedWritingItem): WritingItemInput => ({
@@ -80,6 +83,7 @@ function EditView({ item, options, onSaved }: { item: SavedWritingItem; options:
   const initial = useMemo(() => toInput(item), [item])
   const [failure, setFailure] = useState<ImportFailure | null>(null)
   const [retireOpen, setRetireOpen] = useState(false)
+  usePageTitleOverride(retired ? t('writing.edit.view') : t('writing.edit.title'))
 
   const save = useMutation({
     mutationFn: (input: WritingItemInput) => writing.import.updateItem(item.itemId, input),
@@ -95,7 +99,13 @@ function EditView({ item, options, onSaved }: { item: SavedWritingItem; options:
     <>
       <PageHeader
         title={retired ? t('writing.edit.view') : t('writing.edit.title')}
-        description={`${item.topic} · ${item.cefrLevel}`}
+        description={
+          <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>{`${item.topic} · ${item.cefrLevel} ·`}</span>
+            <WritingStatusBadge status={item.status} />
+            <span>{`· ${t('writing.edit.createdOn', { date: formatDate(item.createdAt) })}`}</span>
+          </span>
+        }
         actions={
           <>
             <Button asChild variant="ghost">

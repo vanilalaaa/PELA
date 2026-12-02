@@ -1,4 +1,4 @@
-import { Trash } from '@phosphor-icons/react'
+import { ArrowsClockwise, Trash } from '@phosphor-icons/react'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { WritingIssue } from '@pela/domain'
@@ -36,7 +36,8 @@ function WritingItemCardView(p: WritingItemCardProps) {
         <h2 className="font-display text-heading font-bold text-gray-900">{t('writing.card.heading', { n: index + 1 })}</h2>
         {draft.edited ? <Badge tone="neutral">{t('writing.card.edited')}</Badge> : null}
         <div className="ml-auto flex items-center gap-2">
-          <Button variant="ghost" size="sm" aria-label={t('writing.card.reprocessAria', { n: index + 1 })} disabled={p.locked} onClick={() => p.onReprocess(index)}>
+          <Button variant="secondary" size="sm" aria-label={t('writing.card.reprocessAria', { n: index + 1 })} disabled={p.locked} onClick={() => p.onReprocess(index)}>
+            <ArrowsClockwise aria-hidden="true" size={16} weight="bold" />
             {p.reprocessing ? t('writing.card.reprocessing') : t('writing.card.reprocess')}
           </Button>
           <Button variant="destructive-soft" size="sm" aria-label={t('writing.card.deleteAria', { n: index + 1 })} disabled={p.locked} onClick={() => p.onDelete(index)}>
@@ -53,9 +54,9 @@ function WritingItemCardView(p: WritingItemCardProps) {
           topics={p.topics}
           disabled={p.locked}
           noteTag={draft.noteSource === 'ai'}
-          onChange={(patch) => p.onChange(index, { ...draft, ...patch, edited: true })}
+          onChange={(patch) => p.onChange(index, { ...draft, ...patch, edited: true, ...(patch.text !== undefined ? { duplicates: [] } : {}) })}
         >
-          <DuplicateWarning duplicates={draft.duplicates} />
+          <DuplicateWarning duplicates={draft.text.trim() === '' ? [] : draft.duplicates} />
         </WritingFields>
       </div>
     </article>

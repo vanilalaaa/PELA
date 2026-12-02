@@ -13,6 +13,8 @@ interface Options<T, J> {
   jobKey: QueryKey
   /** `PATCH …/preview`: gửi bản nháp, nhận job mới. */
   patch: (jobId: string, drafts: T[]) => Promise<J>
+  /** Gộp phần do server tính (vd. đề trùng) vào bản nháp cục bộ sau mỗi lần lưu; trả `null` nếu không có gì đổi. Không đánh dấu chưa lưu. */
+  onSynced?: (out: J, current: T[]) => T[] | null
 }
 
 /**
@@ -20,7 +22,7 @@ interface Options<T, J> {
  * thắng, không chồng yêu cầu). Phản hồi của server (lỗi theo dòng, trạng thái audio) được đặt vào cache của job; bản nháp cục bộ
  * không bị ghi đè khi đang gõ.
  */
-export function useJobDraft<T, J>({ jobId, initial, jobKey, patch }: Options<T, J>) {
+export function useJobDraft<T, J>({ jobId, initial, jobKey, patch, onSynced }: Options<T, J>) {
   const qc = useQueryClient()
   const [drafts, setDrafts] = useState<T[]>(initial)
   const [status, setStatus] = useState<SyncStatus>('idle')
@@ -33,9 +35,11 @@ export function useJobDraft<T, J>({ jobId, initial, jobKey, patch }: Options<T, 
   const dirty = useRef(false)
   const patchRef = useRef(patch)
   const keyRef = useRef(jobKey)
+  const syncedRef = useRef(onSynced)
   useEffect(() => {
     patchRef.current = patch
     keyRef.current = jobKey
+    syncedRef.current = onSynced
   })
 
   const run = useCallback(async () => {
@@ -45,6 +49,12 @@ export function useJobDraft<T, J>({ jobId, initial, jobKey, patch }: Options<T, 
       try {
         const out = await patchRef.current(jobId, latest.current ?? [])
         qc.setQueryData(keyRef.current, out)
+        const merged = syncedRef.current?.(out, current.current)
+        if (merged) {
+          current.current = merged
+          latest.current = merged
+          setDrafts(merged)
+        }
         setFailure(null)
         setStatus(dirty.current ? 'dirty' : 'saved')
       } catch (error) {

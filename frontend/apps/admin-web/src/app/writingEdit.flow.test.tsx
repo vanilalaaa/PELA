@@ -5,6 +5,8 @@ import userEvent from '@testing-library/user-event'
 import adminData from '@pela/fixtures/mock/writing-admin.json'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
+import { AdminLayout } from '@/app/layout/AdminLayout'
+import { useSession } from '@/app/session/sessionStore'
 import { createMockWriting } from '@/features/question-bank/infrastructure/mock/createMockWriting'
 import { WritingItemEditPage } from '@/features/question-bank/presentation/WritingItemEditPage'
 import { stubWriting } from '@/test/stubWriting'
@@ -156,7 +158,8 @@ describe('Sửa đề Writing đã lưu', () => {
     await user.click(screen.getByRole('button', { name: t('writing.retire.action') }))
     const dialog = await screen.findByRole('dialog')
     expect(dialog.textContent).toContain(t('writing.retire.body'))
-    expect(dialog.textContent).toContain(t('writing.retire.cache'))
+    expect(within(dialog).getByText(t('writing.retire.body'))).toBeInTheDocument()
+    expect(dialog.textContent).not.toMatch(/cache/i)
     await user.click(within(dialog).getByRole('button', { name: t('writing.retire.action') }))
     expect(await screen.findByText(t('writing.edit.retiredNote'))).toBeInTheDocument()
     expect((await mock.import.getItem(ACTIVE.itemId)).status).toBe('retired')
@@ -177,5 +180,65 @@ describe('Sửa đề Writing đã lưu', () => {
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: t('writing.retire.action') }))
     expect(await screen.findByText(t('writing.errors.server'))).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('dòng phụ ở đầu trang: "{topic} · {level} · [trạng thái] · Tạo ngày dd/mm/yyyy"; đề đã ngừng hiện huy hiệu Đã ngừng', async () => {
+    setup(ACTIVE.itemId)
+    await screen.findByDisplayValue(ACTIVE.text)
+    const header = screen.getByRole('heading', { level: 1 }).parentElement!
+    expect(header).toHaveTextContent(`${ACTIVE.topic} · ${ACTIVE.cefrLevel} ·`)
+    expect(within(header).getByText(t('writing.list.status.active'))).toBeInTheDocument()
+    expect(header.textContent).toMatch(/· Tạo ngày \d{2}\/\d{2}\/\d{4}$/)
+  })
+
+  it('đề đã ngừng: dòng phụ hiện huy hiệu Đã ngừng', async () => {
+    setup(RETIRED.itemId)
+    await screen.findByDisplayValue(RETIRED.text)
+    expect(within(screen.getByRole('heading', { level: 1 }).parentElement!).getByText(t('writing.list.status.retired'))).toBeInTheDocument()
+  })
+})
+
+describe('Topbar của trang sửa đề Writing', () => {
+  function setupWithLayout(id: string) {
+    useSession.setState({ me: { adminId: '1', fullName: 'Trần Thu Hà', email: 'a@b.c', avatarUrl: null } })
+    const mock = createMockWriting()
+    const router = createMemoryRouter(
+      [
+        {
+          element: <AdminLayout />,
+          children: [{ path: '/question-bank/writing/:itemId', element: <WritingItemEditPage />, handle: { titleKey: 'writing.edit.title', nav: 'questionBank', child: true } }],
+        },
+      ],
+      { initialEntries: [`/question-bank/writing/${id}`] },
+    )
+    render(
+      <TestProviders writing={{ import: mock.import, catalog: mock.catalog, connected: true }}>
+        <RouterProvider router={router} />
+      </TestProviders>,
+    )
+    return { user: userEvent.setup({ pointerEventsCheck: 0 }) }
+  }
+  const crumb = () => screen.getByRole('navigation', { name: t('topbar.breadcrumb') }).querySelector('[aria-current="page"]')
+
+  it('đề đang dùng ghi "Sửa đề Writing", khớp tiêu đề trang', async () => {
+    setupWithLayout(ACTIVE.itemId)
+    await screen.findByDisplayValue(ACTIVE.text)
+    expect(crumb()).toHaveTextContent(t('writing.edit.title'))
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(t('writing.edit.title'))
+  })
+
+  it('đề đã ngừng ghi "Xem đề Writing", khớp tiêu đề trang', async () => {
+    setupWithLayout(RETIRED.itemId)
+    await screen.findByDisplayValue(RETIRED.text)
+    expect(crumb()).toHaveTextContent(t('writing.edit.view'))
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(t('writing.edit.view'))
+  })
+
+  it('ngừng sử dụng xong thì Topbar đổi sang "Xem đề Writing"', async () => {
+    const { user } = setupWithLayout(ACTIVE.itemId)
+    await screen.findByDisplayValue(ACTIVE.text)
+    await user.click(screen.getByRole('button', { name: t('writing.retire.action') }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: t('writing.retire.action') }))
+    await waitFor(() => expect(crumb()).toHaveTextContent(t('writing.edit.view')))
   })
 })

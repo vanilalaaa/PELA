@@ -5,7 +5,6 @@ import { WRITING_CEFR_LEVELS, WRITING_QUESTION_TYPES } from '@pela/domain'
 import { useUseCases } from '@/app/useCases'
 import { formatDate } from '@/core/format'
 import { useTableUrlState, type TableUrlSchema } from '@/core/hooks/useTableUrlState'
-import { Badge } from '@/core/ui/badge'
 import { DataTable, type Column } from '@/core/ui/data-table/DataTable'
 import { DataTableToolbar } from '@/core/ui/data-table/DataTableToolbar'
 import { DropdownMenuItem } from '@/core/ui/dropdown-menu'
@@ -16,6 +15,7 @@ import { WRITING_SORTABLE, useWritingList } from './useWritingList'
 import { WritingActiveJobs } from './WritingActiveJobs'
 import { WritingNotConnected } from './WritingNotConnected'
 import { WritingRetireDialog } from './WritingRetireDialog'
+import { WritingStatusBadge } from './WritingStatusBadge'
 
 const STATUSES = ['active', 'retired'] as const
 
@@ -47,13 +47,13 @@ export function WritingListView() {
   const open = (r: WritingListItem) => void navigate(`/question-bank/writing/${r.itemId}`)
 
   const columns: Column<WritingListItem>[] = [
-    { id: 'text', header: t('writing.list.cols.text'), cell: (r) => <span className="font-bold">{r.text}</span>, sortable: true, truncate: true, width: '28rem', titleText: (r) => r.text, pinned: 'left' },
-    { id: 'questionType', header: t('writing.list.cols.type'), cell: (r) => t(`writing.types.${r.questionType}`, { defaultValue: r.questionType }), sortable: true, width: '8rem' },
-    { id: 'topic', header: t('writing.list.cols.topic'), cell: (r) => r.topic, sortable: true, truncate: true, width: '9rem', titleText: (r) => r.topic },
+    { id: 'text', header: t('writing.list.cols.text'), cell: (r) => <span className="font-bold">{r.text}</span>, sortable: true, truncate: true, width: '17rem', titleText: (r) => r.text, pinned: 'left' },
+    { id: 'questionType', header: t('writing.list.cols.type'), cell: (r) => <span className="whitespace-nowrap">{t(`writing.types.${r.questionType}`, { defaultValue: r.questionType })}</span>, sortable: true, width: '7rem' },
+    { id: 'topic', header: t('writing.list.cols.topic'), cell: (r) => r.topic, sortable: true, truncate: true, width: '8rem', titleText: (r) => r.topic },
     { id: 'cefrLevel', header: t('writing.list.cols.level'), cell: (r) => r.cefrLevel, sortable: true },
-    { id: 'minWords', header: t('writing.list.cols.words'), cell: (r) => t('writing.list.wordRange', { min: r.minWords, max: r.maxWords }), sortable: true },
-    { id: 'status', header: t('writing.list.cols.status'), cell: (r) => <Badge tone={r.status === 'active' ? 'success' : 'neutral'}>{t(`writing.list.status.${r.status}`)}</Badge> },
-    { id: 'createdAt', header: t('writing.list.cols.created'), cell: (r) => formatDate(r.createdAt), sortable: true },
+    { id: 'minWords', header: t('writing.list.cols.words'), cell: (r) => <span className="whitespace-nowrap">{t('writing.list.wordRange', { min: r.minWords, max: r.maxWords })}</span>, sortable: true, width: '7rem' },
+    { id: 'status', header: t('writing.list.cols.status'), cell: (r) => <WritingStatusBadge status={r.status} />, width: '7.5rem' },
+    { id: 'createdAt', header: t('writing.list.cols.created'), cell: (r) => <span className="whitespace-nowrap">{formatDate(r.createdAt)}</span>, sortable: true, width: '8rem' },
   ]
 
   if (!connected) return <WritingNotConnected />
