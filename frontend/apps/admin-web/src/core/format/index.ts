@@ -3,7 +3,9 @@
  * ngày dd/mm/yyyy, giờ HH:mm, múi giờ Asia/Ho_Chi_Minh; số kiểu vi-VN (1.250; thập phân dùng dấu phẩy: 4,2).
  * Tự ghép từ các phần của Intl.DateTimeFormat để kết quả giống nhau ở mọi trình duyệt và Node.
  */
-export const TIME_ZONE = 'Asia/Ho_Chi_Minh'
+import { TIME_ZONE } from './timeZone'
+
+export { TIME_ZONE }
 
 const parts = new Intl.DateTimeFormat('en-GB', {
   timeZone: TIME_ZONE,
@@ -53,3 +55,6 @@ export function formatNumber(value: number | null | undefined, fractionDigits = 
   const sign = value < 0 && Number(fixed) !== 0 ? '-' : ''
   return frac ? `${sign}${grouped},${frac}` : `${sign}${grouped}`
 }
+
+export * from './dateRange'
+export * from './normalizeVi'
