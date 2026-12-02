@@ -26,6 +26,7 @@ export function useJobDraft<T, J>({ jobId, initial, jobKey, patch }: Options<T, 
   const [status, setStatus] = useState<SyncStatus>('idle')
   const [failure, setFailure] = useState<ImportFailure | null>(null)
   const latest = useRef<T[] | null>(null)
+  const current = useRef<T[]>(initial)
   const statusRef = useRef<SyncStatus>('idle')
   const timer = useRef<number | undefined>(undefined)
   const inflight = useRef<Promise<void> | null>(null)
@@ -68,7 +69,9 @@ export function useJobDraft<T, J>({ jobId, initial, jobKey, patch }: Options<T, 
   }, [status])
 
   const update = useCallback(
-    (next: T[]) => {
+    (change: T[] | ((prev: T[]) => T[])) => {
+      const next = typeof change === 'function' ? change(current.current) : change
+      current.current = next
       latest.current = next
       dirty.current = true
       setDrafts(next)
@@ -81,7 +84,14 @@ export function useJobDraft<T, J>({ jobId, initial, jobKey, patch }: Options<T, 
     [run],
   )
 
+  /** Thay bản nháp bằng dữ liệu mới từ server (vd. sau "Xử lý lại"); không đánh dấu chưa lưu. */
+  const replace = useCallback((next: T[]) => {
+    current.current = next
+    latest.current = next
+    setDrafts(next)
+  }, [])
+
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
-  return { drafts, update, flush, status, failure, hasUnsaved: status === 'dirty' || status === 'saving' || status === 'failed' }
+  return { drafts, update, replace, flush, status, failure, hasUnsaved: status === 'dirty' || status === 'saving' || status === 'failed' }
 }

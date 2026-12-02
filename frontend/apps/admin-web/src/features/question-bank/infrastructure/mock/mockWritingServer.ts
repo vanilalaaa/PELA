@@ -43,6 +43,10 @@ const rules = (): WritingRules => ({ topics: adminData.topics })
 const { markers } = adminData
 const EXTRACTION_FAILED = 'EXTRACTION_FAILED'
 
+/** Thẻ đã khác kết quả trích gốc ở trường nào do Admin sửa được (duplicates và noteSource do server tính). */
+const isEdited = (item: WritingItemDto, original: WritingItemDto | undefined) =>
+  !!original && (['text', 'scoringNote', 'minWords', 'maxWords', 'topic', 'cefrLevel', 'questionType'] as const).some((k) => item[k] !== original[k])
+
 export function createMockWritingServer(options: MockWritingServerOptions) {
   const now = options.now ?? Date.now
   const store = options.store ?? createMockWritingStore({ storage: options.storage ?? null, now })
@@ -83,7 +87,7 @@ export function createMockWritingServer(options: MockWritingServerOptions) {
       createdAt: new Date(j.createdAtMs).toISOString(),
       finishedAt: j.finishedAtMs ? new Date(j.finishedAtMs).toISOString() : null,
       fileName: j.fileName,
-      items: ready && status !== 'cancelled' ? j.items : [],
+      items: ready && status !== 'cancelled' ? j.items.map((item, i) => ({ ...item, edited: isEdited(item, j.originals[i]) })) : [],
       warnings: status === 'preview_ready' ? validateWritingItems(drafts(j), rules()).map((i) => ({ itemIndex: i.itemIndex, field: i.field, code: i.code, message: i.code })) : [],
       savedItemIds: j.savedItemIds,
     }

@@ -586,11 +586,39 @@
       "cancel": "Hủy",
       "retiredNote": "Đề đã ngừng sử dụng nên không sửa được."
     },
-    "preview": {
-      "count": "Đã tách {{count}} đề."
-    },
     "form": {
       "label": "Biểu mẫu đề Writing"
+    },
+    "preview": {
+      "saving": "Đang lưu thay đổi…",
+      "saved": "Đã lưu thay đổi",
+      "failed": "Lưu thất bại. Vui lòng thử lại.",
+      "dirty": "Chưa lưu thay đổi",
+      "retry": "Thử lại",
+      "reload": "Tải lại",
+      "empty": "Đã xóa hết đề trong bản nhập này. Vui lòng hủy nhập hoặc tải tệp khác."
+    },
+    "card": {
+      "heading": "Đề {{n}}",
+      "edited": "Đã sửa",
+      "reprocess": "Xử lý lại",
+      "reprocessing": "Đang xử lý lại",
+      "reprocessAria": "Xử lý lại đề {{n}}",
+      "reprocessTitle": "Xử lý lại đề này?",
+      "reprocessBody": "Các thay đổi trên thẻ này sẽ bị thay bằng kết quả mới.",
+      "reprocessConfirm": "Xử lý lại",
+      "reprocessed": "Đã xử lý lại đề {{n}}.",
+      "delete": "Xóa thẻ",
+      "deleteAria": "Xóa thẻ đề {{n}}",
+      "deleteTitle": "Xóa thẻ này?",
+      "deleteBody": "Đề sẽ bị xóa khỏi bản xem trước và không được lưu vào kho. Không thể hoàn tác.",
+      "deleteConfirm": "Xóa thẻ",
+      "deletePending": "Đang xóa"
+    },
+    "duplicates": {
+      "similar": "Giống đề có sẵn ({{percent}}%).",
+      "open": "Xem đề có sẵn",
+      "others": "và {{count}} đề khác."
     }
   }
 }

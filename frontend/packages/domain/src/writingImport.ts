@@ -30,6 +30,8 @@ export interface WritingItemDraft {
   cefrLevel: string;
   questionType: string;
   duplicates: WritingDuplicate[];
+  /** Server tính: thẻ đã khác kết quả trích gốc (để "Xử lý lại" hỏi trước khi ghi đè). Client chỉ đặt true tạm khi người dùng sửa. */
+  edited?: boolean
 }
 
 export type WritingField = 'text' | 'scoringNote' | 'minWords' | 'maxWords' | 'wordRange' | 'topic' | 'cefrLevel' | 'questionType';

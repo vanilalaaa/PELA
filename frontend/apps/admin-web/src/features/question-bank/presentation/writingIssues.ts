@@ -12,3 +12,7 @@ export function issueText(issue: WritingIssue, t: TFunction): string {
 
 /** Id ô của một trường, để bảng lỗi và nút lỗi đưa focus tới đúng ô (lỗi khoảng số từ gắn vào ô số từ tối đa). */
 export const writingFieldId = (idPrefix: string, field: WritingField) => `${idPrefix}-${field === 'wordRange' ? 'maxWords' : field}`
+
+/** Id thẻ đề và tiền tố id các ô trong thẻ (bảng lỗi cuộn tới đúng thẻ và ô). */
+export const writingCardId = (index: number) => `writing-card-${index}`
+export const writingCardPrefix = (index: number) => `w${index}`

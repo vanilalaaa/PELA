@@ -83,6 +83,8 @@ export interface WritingItemDto {
   questionType: string
   /** Server tính (RAG.Embed); client chỉ hiện cảnh báo. */
   duplicates: { itemId: string; similarity: number }[]
+  /** Server tính: thẻ đã khác kết quả trích gốc. Client không gửi. */
+  edited?: boolean
 }
 
 export interface WritingIssueDto {

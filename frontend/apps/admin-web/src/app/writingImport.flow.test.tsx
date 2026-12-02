@@ -43,7 +43,7 @@ describe('Writing: bước tải tệp', () => {
   it('tải tệp .txt: job chạy nền rồi vào bản xem trước với số đề đã tách; địa chỉ giữ ?job=', async () => {
     const { container, router, user } = setup()
     await user.upload(fileInput(container), new File([sampleTxt], 'Writing-Prompts-A1.txt', { type: 'text/plain' }))
-    expect(await screen.findByText(t('writing.preview.count', { count: 28 }), undefined, { timeout: 4000 })).toBeInTheDocument()
+    expect(await screen.findByText(t('writing.card.heading', { n: 28 }), undefined, { timeout: 4000 })).toBeInTheDocument()
     expect(router.state.location.search).toMatch(/^\?job=/)
   })
 
@@ -99,7 +99,7 @@ describe('Writing: job nền', () => {
     expect(screen.getByText(t('writing.job.failedCode.EXTRACTION_FAILED'))).toBeInTheDocument()
     expect(screen.getByRole('link', { name: t('writing.job.manual') })).toHaveAttribute('href', '/question-bank/new/writing/manual')
     await user.click(screen.getByRole('button', { name: t('writing.job.retry') }))
-    expect(await screen.findByText(t('writing.preview.count', { count: 28 }), undefined, { timeout: 4000 })).toBeInTheDocument()
+    expect(await screen.findByText(t('writing.card.heading', { n: 28 }), undefined, { timeout: 4000 })).toBeInTheDocument()
   })
 
   it('job lỗi khi chạy API (không có nhập thủ công): chỉ Thử lại và Chọn lại tệp', async () => {
@@ -115,7 +115,7 @@ describe('Writing: job nền', () => {
     const mock = createMockWriting()
     const id = mock.createJob('a.txt', sampleTxt)
     const { user } = setup({ mock, path: `/new?job=${id}` })
-    await screen.findByText(t('writing.preview.count', { count: 28 }))
+    await screen.findByText(t('writing.card.heading', { n: 28 }))
     await user.click(screen.getByRole('button', { name: t('writing.job.cancelAction') }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText(t('writing.job.cancelBody'))).toBeInTheDocument()

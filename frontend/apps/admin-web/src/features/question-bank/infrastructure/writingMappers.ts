@@ -15,6 +15,7 @@ export function toItemDraft(dto: WritingItemDto): WritingItemDraft {
     cefrLevel: dto.cefrLevel ?? '',
     questionType: dto.questionType ?? '',
     duplicates: (dto.duplicates ?? []).map((d) => ({ itemId: d.itemId, similarity: d.similarity })),
+    edited: dto.edited === true,
   }
 }
 
