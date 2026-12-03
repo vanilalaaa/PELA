@@ -1,0 +1,319 @@
+{
+ "description": "Test vector kiểm một thẻ đề Writing (UC-19, BR-34; 20 ≤ minWords ≤ maxWords ≤ 300). Dùng chung vitest (packages/domain) và JUnit về sau. `expect` là danh sách lỗi (field, code) theo đúng thứ tự.",
+ "rules": {
+  "topics": [
+   "Daily Life",
+   "Education",
+   "Environment",
+   "Society",
+   "Technology",
+   "Travel",
+   "Work"
+  ]
+ },
+ "cases": [
+  {
+   "id": "valid",
+   "description": "thẻ hợp lệ",
+   "item": {
+    "text": "Write an email to a friend about your weekend.",
+    "scoringNote": "Nêu ít nhất hai hoạt động.",
+    "noteSource": "file",
+    "minWords": 20,
+    "maxWords": 40,
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "questionType": "email",
+    "duplicates": []
+   },
+   "expect": []
+  },
+  {
+   "id": "valid-boundary",
+   "description": "khoảng số từ đúng biên 20–300",
+   "item": {
+    "text": "Write an email to a friend about your weekend.",
+    "scoringNote": "Nêu ít nhất hai hoạt động.",
+    "noteSource": "file",
+    "minWords": 20,
+    "maxWords": 300,
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "questionType": "email",
+    "duplicates": []
+   },
+   "expect": []
+  },
+  {
+   "id": "text-blank",
+   "description": "đề trống hoặc chỉ có khoảng trắng",
+   "item": {
+    "text": "   ",
+    "scoringNote": "Nêu ít nhất hai hoạt động.",
+    "noteSource": "file",
+    "minWords": 20,
+    "maxWords": 40,
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "questionType": "email",
+    "duplicates": []
+   },
+   "expect": [
+    {
+     "field": "text",
+     "code": "TEXT_REQUIRED"
+    }
+   ]
+  },
+  {
+   "id": "note-blank",
+   "description": "ghi chú chấm trống",
+   "item": {
+    "text": "Write an email to a friend about your weekend.",
+    "scoringNote": "",
+    "noteSource": "file",
+    "minWords": 20,
+    "maxWords": 40,
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "questionType": "email",
+    "duplicates": []
+   },
+   "expect": [
+    {
+     "field": "scoringNote",
+     "code": "SCORING_NOTE_REQUIRED"
+    }
+   ]
+  },
+  {
+   "id": "min-too-low",
+   "description": "minWords dưới 20",
+   "item": {
+    "text": "Write an email to a friend about your weekend.",
+    "scoringNote": "Nêu ít nhất hai hoạt động.",
+    "noteSource": "file",
+    "minWords": 19,
+    "maxWords": 40,
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "questionType": "email",
+    "duplicates": []
+   },
+   "expect": [
+    {
+     "field": "minWords",
+     "code": "MIN_WORDS_TOO_LOW"
+    }
+   ]
+  },
+  {
+   "id": "max-too-high",
+   "description": "maxWords trên 300",
+   "item": {
+    "text": "Write an email to a friend about your weekend.",
+    "scoringNote": "Nêu ít nhất hai hoạt động.",
+    "noteSource": "file",
+    "minWords": 20,
+    "maxWords": 301,
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "questionType": "email",
+    "duplicates": []
+   },
+   "expect": [
+    {
+     "field": "maxWords",
+     "code": "MAX_WORDS_TOO_HIGH"
+    }
+   ]
+  },
+  {
+   "id": "range-inverted",
+   "description": "min lớn hơn max",
+   "item": {
+    "text": "Write an email to a friend about your weekend.",
+    "scoringNote": "Nêu ít nhất hai hoạt động.",
+    "noteSource": "file",
+    "minWords": 80,
+    "maxWords": 40,
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "questionType": "email",
+    "duplicates": []
+   },
+   "expect": [
+    {
+     "field": "wordRange",
+     "code": "WORD_RANGE_INVERTED"
+    }
+   ]
+  },
+  {
+   "id": "equal-range",
+   "description": "min bằng max được phép",
+   "item": {
+    "text": "Write an email to a friend about your weekend.",
+    "scoringNote": "Nêu ít nhất hai hoạt động.",
+    "noteSource": "file",
+    "minWords": 50,
+    "maxWords": 50,
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "questionType": "email",
+    "duplicates": []
+   },
+   "expect": []
+  },
+  {
+   "id": "not-integer",
+   "description": "số từ không nguyên",
+   "item": {
+    "text": "Write an email to a friend about your weekend.",
+    "scoringNote": "Nêu ít nhất hai hoạt động.",
+    "noteSource": "file",
+    "minWords": 20.5,
+    "maxWords": 40,
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "questionType": "email",
+    "duplicates": []
+   },
+   "expect": [
+    {
+     "field": "minWords",
+     "code": "MIN_WORDS_TOO_LOW"
+    }
+   ]
+  },
+  {
+   "id": "topic-blank",
+   "description": "chưa chọn topic",
+   "item": {
+    "text": "Write an email to a friend about your weekend.",
+    "scoringNote": "Nêu ít nhất hai hoạt động.",
+    "noteSource": "file",
+    "minWords": 20,
+    "maxWords": 40,
+    "topic": "",
+    "cefrLevel": "A1",
+    "questionType": "email",
+    "duplicates": []
+   },
+   "expect": [
+    {
+     "field": "topic",
+     "code": "TOPIC_REQUIRED"
+    }
+   ]
+  },
+  {
+   "id": "topic-unknown",
+   "description": "topic ngoài danh sách",
+   "item": {
+    "text": "Write an email to a friend about your weekend.",
+    "scoringNote": "Nêu ít nhất hai hoạt động.",
+    "noteSource": "file",
+    "minWords": 20,
+    "maxWords": 40,
+    "topic": "Sports",
+    "cefrLevel": "A1",
+    "questionType": "email",
+    "duplicates": []
+   },
+   "expect": [
+    {
+     "field": "topic",
+     "code": "TOPIC_UNKNOWN"
+    }
+   ]
+  },
+  {
+   "id": "level-invalid",
+   "description": "cấp độ ngoài A1–C2",
+   "item": {
+    "text": "Write an email to a friend about your weekend.",
+    "scoringNote": "Nêu ít nhất hai hoạt động.",
+    "noteSource": "file",
+    "minWords": 20,
+    "maxWords": 40,
+    "topic": "Daily Life",
+    "cefrLevel": "D1",
+    "questionType": "email",
+    "duplicates": []
+   },
+   "expect": [
+    {
+     "field": "cefrLevel",
+     "code": "CEFR_INVALID"
+    }
+   ]
+  },
+  {
+   "id": "type-invalid",
+   "description": "loại bài ngoài paragraph/email/essay",
+   "item": {
+    "text": "Write an email to a friend about your weekend.",
+    "scoringNote": "Nêu ít nhất hai hoạt động.",
+    "noteSource": "file",
+    "minWords": 20,
+    "maxWords": 40,
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "questionType": "poem",
+    "duplicates": []
+   },
+   "expect": [
+    {
+     "field": "questionType",
+     "code": "QUESTION_TYPE_INVALID"
+    }
+   ]
+  },
+  {
+   "id": "many",
+   "description": "nhiều lỗi, theo thứ tự ổn định",
+   "item": {
+    "text": "",
+    "scoringNote": "",
+    "noteSource": "file",
+    "minWords": 5,
+    "maxWords": 400,
+    "topic": "",
+    "cefrLevel": "",
+    "questionType": "",
+    "duplicates": []
+   },
+   "expect": [
+    {
+     "field": "text",
+     "code": "TEXT_REQUIRED"
+    },
+    {
+     "field": "scoringNote",
+     "code": "SCORING_NOTE_REQUIRED"
+    },
+    {
+     "field": "minWords",
+     "code": "MIN_WORDS_TOO_LOW"
+    },
+    {
+     "field": "maxWords",
+     "code": "MAX_WORDS_TOO_HIGH"
+    },
+    {
+     "field": "topic",
+     "code": "TOPIC_REQUIRED"
+    },
+    {
+     "field": "cefrLevel",
+     "code": "CEFR_INVALID"
+    },
+    {
+     "field": "questionType",
+     "code": "QUESTION_TYPE_INVALID"
+    }
+   ]
+  }
+ ]
+}

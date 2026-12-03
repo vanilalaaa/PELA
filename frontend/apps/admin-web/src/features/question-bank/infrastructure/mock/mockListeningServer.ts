@@ -6,6 +6,7 @@ import { normalizeVi } from '@/core/format'
 import type { ImportJobDto } from '../listeningMappers'
 import type { PendingAudioFields, QuestionBankListDto, QuestionBankListItemDto } from '../pendingContracts'
 import { createMockStore, fingerprintOf, uuid, type MockStore, type SavedClipDto, type StorageLike, type StoredJob, type StoredJobClip } from './mockListeningStore'
+import { fail, reply, sleep } from './mockHttp'
 import { beepDataUri } from './wav'
 
 /**
@@ -40,15 +41,6 @@ export interface MockServerOptions {
 }
 
 const rules = (): ListeningRules => ({ maxTranscriptChars: adminData.limits.maxTranscriptChars, maxSpeakers: adminData.limits.maxSpeakers, voices: adminData.voices })
-
-const reply = (status: number, body: unknown, headers: Record<string, string> = {}) =>
-  new Response(body === undefined ? null : typeof body === 'string' ? body : JSON.stringify(body), {
-    status,
-    headers: { ...(typeof body === 'string' ? { 'Content-Type': 'text/csv; charset=utf-8' } : { 'Content-Type': 'application/json' }), ...headers },
-  })
-const fail = (status: number, code: string, message: string, details: unknown = {}, headers: Record<string, string> = {}) => reply(status, { error: { code, message, details } }, headers)
-
-const sleep = (ms: number) => (ms > 0 ? new Promise<void>((r) => setTimeout(r, ms)) : Promise.resolve())
 
 export function createMockListeningServer(options: MockServerOptions = {}) {
   const now = options.now ?? Date.now

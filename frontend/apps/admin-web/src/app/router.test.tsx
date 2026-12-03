@@ -32,6 +32,9 @@ const PAGES: [string, string][] = [
   ['/question-bank', 'pages.questionBank'],
   ['/question-bank/new/listening', 'listening.newTitle'],
   ['/question-bank/listening/l-1', 'listening.edit.title'],
+  ['/question-bank/new/writing', 'writing.newTitle'],
+  ['/question-bank/new/writing/manual', 'writing.manual.title'],
+  ['/question-bank/writing/w-1', 'writing.edit.title'],
   ['/reports', 'pages.reports'],
   ['/activity-log', 'pages.activityLog'],
 ]
@@ -99,6 +102,8 @@ describe('router', () => {
   it.each([
     ['/question-bank/new/listening', 'listening.newTitle'],
     ['/question-bank/listening/c1', 'listening.edit.title'],
+    ['/question-bank/new/writing', 'writing.newTitle'],
+    ['/question-bank/writing/w1', 'writing.edit.title'],
   ])('%s: Topbar ghi "Question Bank › tiêu đề trang"', (path, key) => {
     renderAt(path)
     const crumb = screen.getByRole('navigation', { name: t('topbar.breadcrumb') })

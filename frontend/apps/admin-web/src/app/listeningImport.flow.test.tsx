@@ -191,7 +191,7 @@ describe('PreviewEditor: audio từng bài', () => {
   })
 
   it('đang tạo audio: ô nhập của bài đó bị khóa, bài khác vẫn sửa được; xong thì mở lại', async () => {
-    const { user } = setup(firstClips(2), { ttsMs: 150 })
+    const { user } = setup(firstClips(2), { ttsMs: 500 })
     await screen.findByText(t('listening.clip.heading', { n: 2, code: 'A1-DLF-02' }))
     await user.click(generateButton(0))
     await waitFor(() => expect(screen.getByTestId('audio-state-0')).toHaveTextContent(t('listening.audio.state.generating')))

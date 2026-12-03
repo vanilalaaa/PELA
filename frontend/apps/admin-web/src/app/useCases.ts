@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react'
 import type { AuthUseCases } from '@/features/auth/application/authUseCases'
 import type { ListeningCatalogPort, ListeningImportPort } from '@/features/question-bank/application/ports'
+import type { WritingCatalogPort, WritingImportPort } from '@/features/question-bank/application/writingPorts'
 
 /**
  * Nhập và quản lý bài nghe. `catalogConnected = false` khi nhập chạy API thật mà danh sách chưa có endpoint: trang danh sách
@@ -12,10 +13,21 @@ export interface ListeningUseCases {
   catalogConnected: boolean
 }
 
+/**
+ * Nhập và quản lý đề Writing. `connected = false` khi chạy API thật mà openapi chưa có endpoint Writing (API-34…API-37):
+ * trang Writing hiện banner dev "Writing chưa nối API", ẩn nút Thêm và không gọi gì (không dùng mock).
+ */
+export interface WritingUseCases {
+  import: WritingImportPort
+  catalog: WritingCatalogPort
+  connected: boolean
+}
+
 /** Use case của toàn app, tiêm từ composition root (app/container.ts); trang chỉ gọi qua hook `useUseCases`. */
 export interface UseCases {
   auth: AuthUseCases
   listening: ListeningUseCases
+  writing: WritingUseCases
   /** Độ lệch giờ server − máy (ms), dùng cho đếm lùi tạm khóa đăng nhập. */
   serverClock: { offsetMs(): number }
 }
