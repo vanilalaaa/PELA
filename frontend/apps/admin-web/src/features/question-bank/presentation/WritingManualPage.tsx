@@ -2,7 +2,7 @@ import { ArrowLeft } from '@phosphor-icons/react'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router'
+import { Link, Navigate, useNavigate } from 'react-router'
 import { WRITING_WORD_LIMITS, type WritingIssue } from '@pela/domain'
 import { useUseCases } from '@/app/useCases'
 import { useDocumentTitle } from '@/core/hooks/useDocumentTitle'
@@ -13,7 +13,6 @@ import { PageHeader } from '@/core/ui/page-header'
 import { mapImportError, type ImportFailure } from '../application/importErrors'
 import type { WritingItemInput } from '../application/writingTypes'
 import { WritingItemForm } from './WritingItemForm'
-import { WritingNotConnected } from './WritingNotConnected'
 import { useInvalidateWriting, useWritingOptions } from './useWritingData'
 import { writingFailureText } from './writingErrorText'
 
@@ -45,7 +44,8 @@ export function WritingManualPage() {
     onError: (error) => setFailure(mapImportError(error)),
   })
 
-  const allowed = writing.connected && writing.catalog.capabilities.manualEntry
+  // Nhập thủ công (API-37) không có trong thiết kế: chạy API thật thì khai `manualEntry = false` và trang này quay về danh sách.
+  const allowed = writing.catalog.capabilities.manualEntry
   const serverIssues: WritingIssue[] = failure?.kind === 'itemInvalid' ? failure.issues : []
   return (
     <>
@@ -78,7 +78,7 @@ export function WritingManualPage() {
           }}
         />
       ) : (
-        <WritingNotConnected />
+        <Navigate to="/question-bank?tab=writing" replace />
       )}
     </>
   )

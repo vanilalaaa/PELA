@@ -26,18 +26,22 @@ export const dataSources: Record<FeatureName, DataSource> = {
   auth: 'mock',
   profile: 'mock',
   dashboard: 'mock',
-  learners: 'mock',
+  // Tài khoản người học (UC-16): `/admin/users` theo Bảng 6.13, kiểu DTO tạm ở features/learners/infrastructure/pendingContracts.ts (API-41…44).
+  learners: 'api',
   admins: 'mock',
   roadmap: 'mock',
   questionBank: 'mock',
-  // Nhập Listening (upload, job, xem trước, tạo audio, lưu, sửa bài đã lưu) dùng API thật khi có backend.
+  // Nhập, danh sách, sửa và ngừng sử dụng Listening: `/admin/imports`, `/admin/question-bank`, `/admin/listening/clips` theo Bảng 6.13,
+  // DTO tạm ở features/question-bank/infrastructure/pendingContracts.ts. Đổi thứ tự (API-26) không có trong thiết kế nên bị ẩn khi chạy API thật.
   listeningImport: 'api',
-  // Danh sách, thứ tự và dải job: mock tới khi backend nối xong (không trộn với listeningImport: xem container.ts).
-  listeningCatalog: 'mock',
-  // Nhập và danh sách Writing: openapi chưa có endpoint (API-34…API-37) nên mock; chạy API thật thì ẩn (writingWiring.ts).
-  writingImport: 'mock',
-  writingCatalog: 'mock',
-  reports: 'mock',
+  listeningCatalog: 'api',
+  // Nhập và danh sách Writing (UC-19): `/admin/imports`, `/admin/question-bank` theo Bảng 6.13, DTO tạm ở features/question-bank/infrastructure/pendingContracts.ts (API-34…36).
+  // Nhập thủ công (API-37) không có trong thiết kế nên bị ẩn khi chạy API thật.
+  writingImport: 'api',
+  writingCatalog: 'api',
+  // Report người dùng và Báo lỗi ứng dụng (UC-29): `/admin/reports`, `/admin/app-reports` theo Bảng 6.13, DTO tạm ở features/reports/infrastructure/pendingContracts.ts (API-45…49).
+  // Bỏ qua hàng loạt (API-33) không có trong thiết kế nên bị ẩn khi chạy API thật.
+  reports: 'api',
   activityLog: 'mock',
 }
 

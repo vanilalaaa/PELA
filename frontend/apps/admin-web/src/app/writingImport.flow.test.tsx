@@ -11,7 +11,7 @@ import { createMockWriting, type MockWriting } from '@/features/question-bank/in
 import { WritingImportPage } from '@/features/question-bank/presentation/WritingImportPage'
 import { WritingManualPage } from '@/features/question-bank/presentation/WritingManualPage'
 
-function setup(opts: { path?: string; mock?: MockWriting; connected?: boolean; manualEntry?: boolean } = {}) {
+function setup(opts: { path?: string; mock?: MockWriting; manualEntry?: boolean } = {}) {
   const mock = opts.mock ?? createMockWriting()
   const catalog = opts.manualEntry === false ? { ...mock.catalog, capabilities: { ...mock.catalog.capabilities, manualEntry: false } } : mock.catalog
   const router = createMemoryRouter(
@@ -23,7 +23,7 @@ function setup(opts: { path?: string; mock?: MockWriting; connected?: boolean; m
     { initialEntries: [opts.path ?? '/new'] },
   )
   const { container } = render(
-    <TestProviders writing={{ import: mock.import, catalog, connected: opts.connected ?? true }}>
+    <TestProviders writing={{ import: mock.import, catalog }}>
       <RouterProvider router={router} />
     </TestProviders>,
   )
@@ -73,12 +73,6 @@ describe('Writing: bước tải tệp', () => {
     vi.spyOn(mock.import, 'uploadImport').mockRejectedValue(Object.assign(new Error('x'), { status: 0 }))
     await user.upload(fileInput(container), new File(['x'], 'a.txt'))
     expect(await screen.findByText(t('writing.errors.unknown'))).toBeInTheDocument()
-  })
-
-  it('chạy API thật mà chưa nối: banner "chưa nối API", không có vùng tải tệp', async () => {
-    const { container } = setup({ connected: false })
-    expect(await screen.findByText(t('writing.notConnected'))).toBeInTheDocument()
-    expect(fileInput(container)).toBeNull()
   })
 })
 
@@ -190,9 +184,9 @@ describe('Writing: nhập thủ công', () => {
     expect((await mock.catalog.listItems({ q: 'EMBEDFAIL', topic: null, cefrLevel: null, questionType: null, status: null, sort: null, page: 1, pageSize: 20 })).total).toBe(0)
   })
 
-  it('chạy API (chưa có API-37): trang chỉ có banner, không có form', async () => {
+  it('chạy API (không có API-37): trang Nhập thủ công quay về danh sách, không có form', async () => {
     setup({ path: '/question-bank/new/writing/manual', manualEntry: false })
-    expect(await screen.findByText(t('writing.notConnected'))).toBeInTheDocument()
+    expect(await screen.findByText('trang danh sách')).toBeInTheDocument()
     expect(screen.queryByRole('form')).not.toBeInTheDocument()
   })
 })

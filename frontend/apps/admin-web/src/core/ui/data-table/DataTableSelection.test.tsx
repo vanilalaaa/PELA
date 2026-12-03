@@ -181,3 +181,20 @@ describe('DataTable: cột cố định', () => {
     expect(actions.className).not.toContain('shadow-')
   })
 })
+
+describe('DataTable: dòng được chọn', () => {
+  it('tô đủ cả dòng và giữ màu đậm khi hover; dòng chưa chọn chỉ tô nhạt khi hover', async () => {
+    const user = userEvent.setup()
+    const router = createMemoryRouter([{ path: '/', element: <Harness /> }])
+    render(<RouterProvider router={router} />)
+    const rowOf = (name: string) => screen.getByText(name).closest('tr')!
+    expect(rowOf('Tên 1').className).toContain('hover:bg-blue-50/50')
+    expect(rowOf('Tên 1').className).not.toMatch(/(^|\s)bg-blue-50(\s|$)/)
+    await user.click(screen.getByRole('checkbox', { name: t('table.selectRow', { name: 'Tên 1' }) }))
+    const picked = rowOf('Tên 1')
+    expect(picked.className).toMatch(/(^|\s)bg-blue-50(\s|$)/)
+    expect(picked.className).toContain('hover:bg-blue-50')
+    expect(picked.className).not.toContain('hover:bg-blue-50/50')
+    for (const td of Array.from(picked.querySelectorAll('td')).filter((c) => c.className.includes('sticky'))) expect(td.className).toContain('!bg-blue-50')
+  })
+})

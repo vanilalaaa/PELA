@@ -164,9 +164,6 @@
     "filters": "Bộ lọc",
     "dateFrom": "Từ ngày",
     "dateTo": "Đến ngày",
-    "rangeBoth": "{{from}} – {{to}}",
-    "rangeFrom": "Từ {{from}}",
-    "rangeTo": "Đến {{to}}",
     "rangeError": {
       "order": "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.",
       "future": "Không chọn ngày trong tương lai.",
@@ -175,7 +172,20 @@
     "orderColumn": "Thứ tự",
     "reorderHandle": "Kéo để đổi thứ tự {{name}}",
     "moveUp": "Chuyển {{name}} lên",
-    "moveDown": "Chuyển {{name}} xuống"
+    "moveDown": "Chuyển {{name}} xuống",
+    "period": {
+      "label": "Kỳ",
+      "day": "Ngày",
+      "week": "Tuần",
+      "month": "Tháng",
+      "year": "Năm",
+      "hint": {
+        "day": "Hôm nay",
+        "week": "7 ngày gần nhất",
+        "month": "30 ngày gần nhất",
+        "year": "12 tháng gần nhất"
+      }
+    }
   },
   "upload": {
     "drop": "Kéo thả tệp vào đây",
@@ -183,6 +193,334 @@
     "choose": "Chọn tệp",
     "dropActive": "Thả tệp để tải lên",
     "selected": "Đã chọn {{name}}"
+  },
+  "suspend": {
+    "title": "Đình chỉ tài khoản?",
+    "titleMany": "Đình chỉ {{count}} tài khoản?",
+    "effects": "Người học bị đăng xuất khỏi mọi thiết bị, bị ẩn khỏi người học khác và nhận email thông báo.",
+    "duration": "Thời hạn",
+    "options": {
+      "7": "7 ngày",
+      "30": "30 ngày",
+      "custom": "Số ngày khác",
+      "permanent": "Vĩnh viễn"
+    },
+    "daysLabel": "Số ngày đình chỉ",
+    "daysUnit": "ngày",
+    "reason": "Lý do",
+    "reasonPlaceholder": "Nhập lý do đình chỉ",
+    "reasonHint": "Người học sẽ thấy lý do này khi đăng nhập.",
+    "counter": "{{n}}/{{max}}",
+    "errors": {
+      "days": "Nhập số ngày nguyên, tối thiểu 1.",
+      "reason": {
+        "required": "Nhập lý do đình chỉ.",
+        "tooLong": "Lý do tối đa {{max}} ký tự."
+      }
+    },
+    "confirm": "Đình chỉ",
+    "pending": "Đang đình chỉ"
+  },
+  "learners": {
+    "list": {
+      "caption": "Danh sách tài khoản người học",
+      "intro": "Xem, đình chỉ và xóa tài khoản người học. Tài khoản do người học tự đăng ký trên ứng dụng.",
+      "searchLabel": "Tìm theo tên hoặc email",
+      "cols": {
+        "name": "Họ tên",
+        "email": "Email",
+        "registered": "Ngày đăng ký",
+        "level": "Cấp độ",
+        "lessons": "Bài hoàn thành",
+        "status": "Trạng thái"
+      },
+      "level": "Cấp độ",
+      "allLevels": "Tất cả cấp độ",
+      "statusLabel": "Trạng thái",
+      "allStatuses": "Tất cả trạng thái",
+      "registeredFrom": "Đăng ký từ ngày",
+      "registeredTo": "Đăng ký đến ngày",
+      "noLevel": "Chưa xếp",
+      "empty": "Chưa có tài khoản người học",
+      "emptyBody": "Khi người học đăng ký trên ứng dụng, tài khoản sẽ hiện ở đây.",
+      "viewDetail": "Xem chi tiết"
+    },
+    "status": {
+      "active": "Đang hoạt động",
+      "suspended": "Đang bị đình chỉ",
+      "pending_deletion": "Chờ xóa",
+      "until": "Đến {{date}}",
+      "permanent": "Vĩnh viễn",
+      "deleteOn": "Xóa vĩnh viễn ngày {{date}}"
+    },
+    "detail": {
+      "back": "Quay lại danh sách",
+      "profile": "Hồ sơ người học",
+      "email": "Email",
+      "username": "Tên người dùng",
+      "registered": "Ngày đăng ký",
+      "level": "Cấp độ",
+      "lastActive": "Hoạt động gần nhất",
+      "none": "Chưa có",
+      "suspendReason": "Lý do đình chỉ",
+      "pendingDeletion": "Tài khoản đang chờ xóa",
+      "pendingDeletionBody": "Tài khoản bị ẩn và sẽ xóa vĩnh viễn ngày {{date}}. Chỉ xem, không thao tác được.",
+      "streak": "Streak hiện tại",
+      "stars": "Tổng sao",
+      "lessons": "Bài hoàn thành",
+      "days": "{{n}} ngày",
+      "lessonCount": "{{n}} bài",
+      "tabs": {
+        "activity": "Hoạt động gần đây",
+        "reports": "Report"
+      },
+      "activityEmpty": "Chưa có hoạt động",
+      "activityEmptyBody": "Hoạt động học sẽ hiện ở đây khi người học bắt đầu học.",
+      "starsEarned": "+{{n}} sao",
+      "kind": {
+        "lesson_completed": "Hoàn thành Lesson",
+        "challenge_completed": "Hoàn thành Challenge",
+        "final_test_passed": "Đạt Final Test",
+        "final_test_failed": "Chưa đạt Final Test",
+        "writing_graded": "Bài Writing được chấm",
+        "listening_completed": "Hoàn thành bài nghe"
+      },
+      "reports": {
+        "about": "Report về tài khoản này",
+        "aboutTotal": "{{total}} report, {{open}} đang mở",
+        "by": "Report do tài khoản này gửi",
+        "total": "{{n}} report",
+        "none": "Chưa có report.",
+        "latest": "Hiển thị {{shown}} report gần nhất trên tổng {{total}}.",
+        "reason": {
+          "spam": "Spam hoặc quảng cáo",
+          "offensive_name": "Tên không phù hợp",
+          "impersonation": "Giả mạo người khác",
+          "inappropriate_avatar": "Ảnh đại diện không phù hợp",
+          "other": "Khác"
+        },
+        "status": {
+          "open": "Đang mở",
+          "actioned": "Đã xử lý",
+          "dismissed": "Đã bỏ qua"
+        }
+      }
+    },
+    "errors": {
+      "notFound": "Không tìm thấy tài khoản",
+      "notFoundBody": "Tài khoản này không tồn tại hoặc không xem được. Quay lại danh sách để chọn tài khoản khác.",
+      "alreadyPendingDeletion": "Tài khoản đã ở trạng thái chờ xóa.",
+      "invalid": "Thông tin chưa hợp lệ. Kiểm tra lại rồi thử lại.",
+      "forbidden": "Bạn không có quyền thực hiện thao tác này.",
+      "rateLimited": "Thao tác quá nhanh. Vui lòng thử lại sau ít phút.",
+      "network": "Mất kết nối mạng. Vui lòng kiểm tra kết nối rồi thử lại.",
+      "server": "Máy chủ đang gặp sự cố. Vui lòng thử lại sau.",
+      "unknown": "Không thể thực hiện thao tác. Vui lòng thử lại."
+    },
+    "actions": {
+      "suspend": "Đình chỉ",
+      "unsuspend": "Gỡ đình chỉ",
+      "suspended": "Đã đình chỉ {{count}} tài khoản.",
+      "suspendedWithSkipped": "Đã đình chỉ {{done}} tài khoản. Bỏ qua {{skipped}} tài khoản đang bị đình chỉ hoặc chờ xóa.",
+      "unsuspended": "Đã gỡ đình chỉ {{count}} tài khoản.",
+      "unsuspendedWithSkipped": "Đã gỡ đình chỉ {{done}} tài khoản. Bỏ qua {{skipped}} tài khoản không bị đình chỉ.",
+      "noneSuspended": "Không đình chỉ được tài khoản nào. Trạng thái tài khoản có thể đã đổi, hãy tải lại danh sách.",
+      "noneUnsuspended": "Không gỡ đình chỉ được tài khoản nào. Trạng thái tài khoản có thể đã đổi, hãy tải lại danh sách.",
+      "skipNoteSuspend": "Bỏ qua {{count}} tài khoản đang bị đình chỉ hoặc chờ xóa.",
+      "skipNoteUnsuspend": "Bỏ qua {{count}} tài khoản không bị đình chỉ.",
+      "delete": "Xóa tài khoản"
+    },
+    "unsuspend": {
+      "title": "Gỡ đình chỉ?",
+      "titleMany": "Gỡ đình chỉ {{count}} tài khoản?",
+      "bodyOne": "{{name}} sẽ đăng nhập lại được và lý do đình chỉ được xóa.",
+      "bodyMany": "{{count}} tài khoản sẽ đăng nhập lại được và lý do đình chỉ được xóa.",
+      "confirm": "Gỡ đình chỉ",
+      "pending": "Đang gỡ đình chỉ"
+    },
+    "delete": {
+      "title": "Xóa vĩnh viễn tài khoản?",
+      "body": "{{name}} sẽ bị đăng xuất khỏi mọi thiết bị và ẩn khỏi người học khác ngay. Tài khoản bị xóa vĩnh viễn trong {{days}} ngày và không thể hoàn tác.",
+      "confirmLabel": "Nhập email {{email}} để xác nhận",
+      "confirm": "Xóa tài khoản",
+      "pending": "Đang xóa",
+      "done": "Đã xóa {{name}}. Tài khoản sẽ bị xóa vĩnh viễn ngày {{date}}."
+    }
+  },
+  "reports": {
+    "tabs": {
+      "label": "Loại báo cáo",
+      "user": "Report người dùng",
+      "app": "Báo lỗi ứng dụng"
+    },
+    "groups": {
+      "label": "Trạng thái xử lý",
+      "open": "Chưa xử lý ({{n}})",
+      "closed": "Đã xử lý ({{n}})"
+    },
+    "reasons": {
+      "spam": "Spam hoặc quảng cáo",
+      "offensive_name": "Tên không phù hợp",
+      "impersonation": "Giả mạo người khác",
+      "inappropriate_avatar": "Ảnh đại diện không phù hợp",
+      "other": "Khác"
+    },
+    "user": {
+      "caption": "Danh sách report người dùng",
+      "subtitleOpen": "{{n}} report chưa xử lý",
+      "subtitleClosed": "{{n}} report đã xử lý",
+      "emptyOpen": "Không còn report nào cần xử lý",
+      "emptyOpenBody": "Report mới của người học sẽ hiện ở đây.",
+      "emptyClosed": "Chưa có report đã xử lý",
+      "emptyClosedBody": "Report đã đình chỉ hoặc bỏ qua sẽ hiện ở đây.",
+      "cols": {
+        "reporter": "Người report",
+        "target": "Người bị report",
+        "sent": "Ngày gửi",
+        "reason": "Lý do",
+        "result": "Kết quả xử lý"
+      },
+      "reasonFilter": "Lý do",
+      "allReasons": "Tất cả lý do",
+      "sentFrom": "Gửi từ ngày",
+      "sentTo": "Gửi đến ngày",
+      "viewDetail": "Xem chi tiết",
+      "viewAccount": "Xem tài khoản",
+      "targetDeleted": "Tài khoản đã bị xóa",
+      "targetPendingDeletion": "Tài khoản đang chờ xóa",
+      "targetSuspendedUntil": "Đang bị đình chỉ đến {{date}}",
+      "targetSuspendedPermanent": "Đang bị đình chỉ vĩnh viễn",
+      "result": {
+        "ban": "Đã đình chỉ · {{days}} ngày",
+        "banPermanent": "Đã đình chỉ · Vĩnh viễn",
+        "dismissed": "Đã bỏ qua",
+        "autoClosed": "Tự đóng · tài khoản đã bị xóa"
+      }
+    },
+    "drawer": {
+      "title": "Chi tiết report",
+      "description": "Thông tin report người dùng và các hành động xử lý",
+      "status": {
+        "open": "Chờ xử lý",
+        "actioned": "Đã đình chỉ",
+        "dismissed": "Đã bỏ qua"
+      },
+      "target": "Người bị report",
+      "openAbout": "{{count}} report đang mở về người này",
+      "reporter": "Người report",
+      "sent": "Ngày gửi",
+      "reason": "Lý do",
+      "result": "Kết quả xử lý",
+      "resolvedAt": "Xử lý lúc",
+      "note": "Ghi chú của người gửi",
+      "ignore": "Bỏ qua",
+      "suspend": "Đình chỉ",
+      "notFound": "Không tìm thấy report",
+      "notFoundBody": "Report này không tồn tại hoặc đã bị xóa. Đóng lại để quay về danh sách."
+    },
+    "ban": {
+      "defaultReason": "Vi phạm quy định cộng đồng: {{reason}}",
+      "closesOthers": "Đóng {{count}} report đang mở về người này.",
+      "done": "Đã đình chỉ {{name}}. Đã đóng {{closed}} report."
+    },
+    "ignore": {
+      "title": "Bỏ qua report này?",
+      "body": "Report chuyển sang Đã xử lý và không có hành động nào với tài khoản.",
+      "confirm": "Bỏ qua",
+      "pending": "Đang bỏ qua",
+      "done": "Đã bỏ qua report.",
+      "titleMany": "Bỏ qua {{count}} report?",
+      "bodyMany": "{{count}} report chuyển sang Đã xử lý và không có hành động nào với tài khoản.",
+      "skipNote": "{{count}} report đã được xử lý nên sẽ không gửi.",
+      "doneMany": "Đã bỏ qua {{count}} report.",
+      "doneManyWithSkipped": "Đã bỏ qua {{done}} report, {{skipped}} report không xử lý được."
+    },
+    "errors": {
+      "notFound": "Không tìm thấy report.",
+      "targetAlreadySuspended": "Người bị report vừa bị đình chỉ bởi Admin khác. Trạng thái đã được cập nhật.",
+      "targetPendingDeletion": "Người bị report đang chờ xóa nên không đình chỉ được. Trạng thái đã được cập nhật.",
+      "alreadyClosed": "Report này đã được xử lý. Trạng thái đã được cập nhật.",
+      "conflict": "Trạng thái report đã thay đổi. Vui lòng tải lại.",
+      "invalid": "Thông tin chưa hợp lệ. Kiểm tra lại rồi thử lại.",
+      "forbidden": "Bạn không có quyền thực hiện thao tác này.",
+      "rateLimited": "Thao tác quá nhanh. Vui lòng thử lại sau ít phút.",
+      "network": "Mất kết nối mạng. Vui lòng kiểm tra kết nối rồi thử lại.",
+      "server": "Máy chủ đang gặp sự cố. Vui lòng thử lại sau.",
+      "unknown": "Không thể thực hiện thao tác. Vui lòng thử lại."
+    },
+    "app": {
+      "caption": "Danh sách báo lỗi ứng dụng",
+      "subtitleOpen": "{{n}} báo lỗi chưa xử lý",
+      "subtitleClosed": "{{n}} báo lỗi đã xử lý",
+      "emptyOpen": "Không còn báo lỗi nào cần xử lý",
+      "emptyOpenBody": "Báo lỗi mới từ người dùng sẽ hiện ở đây.",
+      "emptyClosed": "Chưa có báo lỗi đã xử lý",
+      "emptyClosedBody": "Báo lỗi đã xử lý hoặc bỏ qua sẽ hiện ở đây.",
+      "allCategories": "Tất cả loại",
+      "allSources": "Tất cả nguồn",
+      "reporterDeleted": "Tài khoản đã bị xóa",
+      "cols": {
+        "category": "Loại",
+        "message": "Nội dung",
+        "reporter": "Người gửi",
+        "source": "Nguồn",
+        "sent": "Ngày gửi",
+        "result": "Kết quả"
+      },
+      "categories": {
+        "bug": "Lỗi ứng dụng",
+        "wrong_content": "Sai nội dung",
+        "suggestion": "Góp ý",
+        "other": "Khác"
+      },
+      "sources": {
+        "settings": "Từ Cài đặt",
+        "shake": "Lắc điện thoại"
+      },
+      "status": {
+        "open": "Chờ xử lý",
+        "resolved": "Đã xử lý",
+        "dismissed": "Đã bỏ qua"
+      },
+      "drawer": {
+        "title": "Chi tiết báo lỗi",
+        "description": "Thông tin báo lỗi ứng dụng và các hành động xử lý",
+        "reporter": "Người gửi",
+        "sent": "Ngày gửi",
+        "source": "Nguồn",
+        "screen": "Màn hình",
+        "device": "Thiết bị",
+        "appVersion": "Phiên bản ứng dụng",
+        "resolvedAt": "Xử lý lúc",
+        "resolutionNote": "Ghi chú xử lý",
+        "noNote": "Không có ghi chú",
+        "related": "Nội dung liên quan",
+        "relatedUntitled": "Nội dung không có tiêu đề",
+        "openQuestionBank": "Mở trong Question Bank",
+        "screenshot": "Ảnh chụp màn hình",
+        "screenshotAlt": "Ảnh chụp màn hình {{name}}",
+        "screenshotRemoved": "Ảnh chụp đã xóa",
+        "dismiss": "Bỏ qua",
+        "resolve": "Xử lý xong"
+      },
+      "resolve": {
+        "title": "Đánh dấu đã xử lý?",
+        "body": "Báo lỗi chuyển sang Đã xử lý và ảnh chụp màn hình đính kèm sẽ bị xóa.",
+        "note": "Ghi chú xử lý (không bắt buộc)",
+        "notePlaceholder": "Ví dụ: Đã sửa đáp án, bản cập nhật tới sẽ có.",
+        "tooLong": "Ghi chú tối đa {{max}} ký tự.",
+        "confirm": "Xử lý xong",
+        "pending": "Đang lưu",
+        "done": "Đã xử lý báo lỗi."
+      },
+      "dismiss": {
+        "title": "Bỏ qua báo lỗi này?",
+        "body": "Báo lỗi chuyển sang Đã xử lý và ảnh chụp màn hình đính kèm sẽ bị xóa.",
+        "confirm": "Bỏ qua",
+        "pending": "Đang bỏ qua",
+        "done": "Đã bỏ qua báo lỗi."
+      }
+    }
   },
   "listening": {
     "title": "Bài nghe",
@@ -392,10 +730,7 @@
         "generating": "Còn {{count}} bài nghe đang tạo audio",
         "saving": "Đang lưu thay đổi…",
         "readOnly": ""
-      },
-      "summaryTitle": "Đã lưu {{count}} bài nghe",
-      "summaryBody": "Mở từng bài nghe để xem hoặc sửa.",
-      "devBanner": "Danh sách chưa nối API"
+      }
     },
     "tabs": {
       "label": "Loại kho đề",
@@ -436,8 +771,6 @@
       "retireBody": "Không thể hoàn tác. Bài nghe sẽ ẩn khỏi người học, lịch sử luyện tập vẫn được giữ.",
       "retirePending": "Đang ngừng",
       "retired": "Đã ngừng sử dụng bài nghe.",
-      "notConnected": "Danh sách chưa nối API",
-      "notConnectedBody": "Chưa có API danh sách bài nghe nên không hiện dữ liệu ở đây. Vẫn nhập và sửa bài nghe được.",
       "jobs": {
         "title": "Bản nhập đang chạy",
         "open": "Mở",
@@ -473,8 +806,6 @@
     "newTitle": "Thêm đề Writing",
     "newSubtitle": "Tải tệp chứa nhiều đề, xem trước từng đề, sửa tại chỗ rồi lưu vào kho.",
     "back": "Quay lại danh sách",
-    "notConnected": "Writing chưa nối API",
-    "notConnectedBody": "Chưa có API cho Question Bank Writing nên chưa nhập hoặc xem đề ở đây.",
     "steps": {
       "label": "Các bước nhập",
       "upload": "Tải tệp",

@@ -22,14 +22,13 @@ export function toWritingQuery(state: TableState): WritingListQuery {
 }
 
 /** Danh sách đề Writing: giữ dữ liệu cũ chỉ khi đang tải; lỗi của truy vấn hiện tại thì báo lỗi, không hiện dữ liệu trang trước. */
-export function useWritingList(state: TableState, enabled: boolean) {
+export function useWritingList(state: TableState) {
   const { writing } = useUseCases()
   const query = useMemo(() => toWritingQuery(state), [state])
   const result = useQuery({
     queryKey: writingKeys.list(query),
     queryFn: () => writing.catalog.listItems(query),
     placeholderData: keepPreviousData,
-    enabled,
     retry: false,
   })
   return { query, result }

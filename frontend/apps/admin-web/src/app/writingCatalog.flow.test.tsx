@@ -22,7 +22,7 @@ function setup(path: string, opts: { mock?: MockWriting; writing?: WritingUseCas
     ],
     { initialEntries: [path] },
   )
-  const writing = opts.writing ?? { import: mock.import, catalog: mock.catalog, connected: true }
+  const writing = opts.writing ?? { import: mock.import, catalog: mock.catalog }
   const list = vi.spyOn(writing.catalog, 'listItems' as never) as unknown as ReturnType<typeof vi.fn>
   render(
     <TestProviders writing={writing}>
@@ -149,15 +149,6 @@ describe('Tab Writing: nút Thêm và job nền', () => {
     expect(router.state.location.search).toBe('?tab=writing')
     await user.click(await screen.findByRole('link', { name: t('writing.list.add') }))
     expect(router.state.location.pathname).toBe('/question-bank/new/writing')
-  })
-
-  it('chạy API chưa nối: banner "Writing chưa nối API", không có nút Thêm, không gọi danh sách', async () => {
-    const listItems = vi.fn()
-    const writing = stubWriting({ connected: false, catalog: { listItems } })
-    setup('/question-bank?tab=writing', { writing })
-    expect(await screen.findByText(t('writing.notConnected'))).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: t('writing.list.add') })).not.toBeInTheDocument()
-    expect(listItems).not.toHaveBeenCalled()
   })
 
   it('dải "Bản nhập đang chạy": hiện job đang xử lý, sẵn sàng xem trước; bấm Mở vào đúng job', async () => {

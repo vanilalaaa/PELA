@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import { useSearchParams } from 'react-router'
-import { isIsoDate, validateDateRange } from '@/core/format'
+import { isIsoDate, isPeriod, periodRange, validateDateRange, type Period } from '@/core/format'
 import { clampPage, DEFAULT_PAGE_SIZE, PAGE_SIZES, type PageSize } from '@/core/ui/data-table/pageMath'
 
 export type SortDir = 'asc' | 'desc'
@@ -16,6 +16,8 @@ export interface TableUrlSchema {
   selects?: Record<string, readonly string[]>
   /** Khoảng ngày dùng hai khóa URL `from` và `to` (yyyy-mm-dd). */
   dateRange?: boolean
+  /** Kỳ nhanh Ngày/Tuần/Tháng/Năm (khóa URL `period`); cần `dateRange`. */
+  period?: boolean
 }
 
 export interface TableState {
@@ -24,12 +26,14 @@ export interface TableState {
   selects: Record<string, string | null>
   from: string | null
   to: string | null
+  /** Kỳ đang chọn; null khi không chọn hoặc khoảng ngày không còn khớp kỳ (Admin sửa ngày, hoặc sang ngày mới). */
+  period: Period | null
   sort: Sort | null
   page: number
   pageSize: PageSize
 }
 
-const RESERVED = ['q', 'sort', 'page', 'pageSize', 'from', 'to']
+const RESERVED = ['q', 'sort', 'page', 'pageSize', 'from', 'to', 'period']
 
 /** Đọc trạng thái bảng từ URL; giá trị không hợp lệ bị bỏ và dùng mặc định. */
 export function parseTableState(params: URLSearchParams, schema: TableUrlSchema = {}): TableState {
@@ -59,7 +63,15 @@ export function parseTableState(params: URLSearchParams, schema: TableUrlSchema 
     to = null
   }
 
-  return { q: (params.get('q') ?? '').trim(), selects, from, to, sort, page, pageSize }
+  // Kỳ chỉ đứng khi khoảng ngày vẫn đúng bằng khoảng của kỳ tính từ hôm nay; sai (sửa tay, mở lại sang ngày khác) thì bỏ kỳ, giữ ngày.
+  const rawPeriod = params.get('period')
+  let period: Period | null = null
+  if (schema.dateRange && schema.period && isPeriod(rawPeriod) && from && to) {
+    const range = periodRange(rawPeriod)
+    if (range.from === from && range.to === to) period = rawPeriod
+  }
+
+  return { q: (params.get('q') ?? '').trim(), selects, from, to, period, sort, page, pageSize }
 }
 
 const sameSort = (a: Sort | null, b: Sort | null) => a?.field === b?.field && a?.dir === b?.dir
@@ -71,7 +83,10 @@ export interface TableUrl {
   /** Ô tìm: `replace` (đang gõ), về trang 1. */
   setQ: (q: string) => void
   setSelect: (key: string, value: string | null) => void
+  /** Sửa khoảng ngày bằng tay: bỏ chọn kỳ. */
   setRange: (from: string | null, to: string | null) => void
+  /** Chọn kỳ nhanh: đặt khoảng ngày của kỳ và ghi `period`; `null` bỏ kỳ và xóa khoảng ngày. */
+  setPeriod: (period: Period | null) => void
   /** Bấm tiêu đề cột: tăng → giảm → sắp xếp mặc định của trang. */
   toggleSort: (field: string) => void
   setPage: (page: number) => void
@@ -104,6 +119,7 @@ export function useTableUrlState(schema: TableUrlSchema = {}): TableUrl {
           for (const [key, value] of Object.entries(next.selects)) if (value) out.set(key, value)
           if (next.from) out.set('from', next.from)
           if (next.to) out.set('to', next.to)
+          if (next.period) out.set('period', next.period)
           if (next.sort && !sameSort(next.sort, schema.defaultSort ?? null)) out.set('sort', `${next.sort.field}:${next.sort.dir}`)
           if (next.page > 1) out.set('page', String(next.page))
           if (next.pageSize !== DEFAULT_PAGE_SIZE) out.set('pageSize', String(next.pageSize))
@@ -122,8 +138,9 @@ export function useTableUrlState(schema: TableUrlSchema = {}): TableUrl {
     setSelect: (key, value) => write((s) => ({ ...s, selects: { ...s.selects, [key]: value }, page: 1 }), false),
     // Khoảng ngày sai không ghi lên URL (nơi nhập báo lỗi và giữ kết quả của bộ lọc hợp lệ gần nhất).
     setRange: (from, to) => {
-      if (validateDateRange(from, to) === null) write((s) => ({ ...s, from, to, page: 1 }), false)
+      if (validateDateRange(from, to) === null) write((s) => ({ ...s, from, to, period: null, page: 1 }), false)
     },
+    setPeriod: (period) => write((s) => (period ? { ...s, ...periodRange(period), period, page: 1 } : { ...s, from: null, to: null, period: null, page: 1 }), false),
     toggleSort: (field) =>
       write((s) => {
         let sort: Sort | null
@@ -135,7 +152,7 @@ export function useTableUrlState(schema: TableUrlSchema = {}): TableUrl {
     setPage: (page) => write((s) => ({ ...s, page: Math.max(1, page) }), false),
     setPageSize: (pageSize) => write((s) => ({ ...s, pageSize, page: 1 }), false),
     clearFilters: () =>
-      write((s) => ({ ...s, q: '', selects: Object.fromEntries(Object.keys(s.selects).map((k) => [k, null])), from: null, to: null, page: 1 }), false),
+      write((s) => ({ ...s, q: '', selects: Object.fromEntries(Object.keys(s.selects).map((k) => [k, null])), from: null, to: null, period: null, page: 1 }), false),
     clampTo: (total) => {
       if (state.page !== clampPage(state.page, total, state.pageSize)) write((s) => ({ ...s, page: clampPage(s.page, total, s.pageSize) }), true)
     },

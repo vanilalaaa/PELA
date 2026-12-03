@@ -11,7 +11,7 @@ import { vi as t } from '@/test/viText'
 
 /** Danh sách, thứ tự và sửa bài đã lưu, đầu-cuối với server giả (app/ vì nối hạ tầng mock vào giao diện). */
 
-function setup(path: string, opts: { catalogConnected?: boolean; mock?: MockListening } = {}) {
+function setup(path: string, opts: { mock?: MockListening } = {}) {
   const mock = opts.mock ?? createMockListening()
   const router = createMemoryRouter(
     [
@@ -22,7 +22,7 @@ function setup(path: string, opts: { catalogConnected?: boolean; mock?: MockList
     { initialEntries: [path] },
   )
   render(
-    <TestProviders listening={{ import: mock.import, catalog: mock.catalog, catalogConnected: opts.catalogConnected ?? true }}>
+    <TestProviders listening={{ import: mock.import, catalog: mock.catalog }}>
       <RouterProvider router={router} />
     </TestProviders>,
   )
@@ -72,15 +72,6 @@ describe('Danh sách bài nghe', () => {
     expect(router.state.location.search).toBe('')
     fireEvent.change(screen.getByLabelText(t('listening.list.searchLabel')), { target: { value: 'CHECK-IN' } })
     expect(await screen.findByText('At the check-in desk', {}, { timeout: 2000 })).toBeInTheDocument()
-  })
-
-  it('danh sách chưa nối API: banner dev, không hiện dữ liệu và không gọi danh sách', async () => {
-    const mock = createMockListening()
-    const list = vi.spyOn(mock.catalog, 'listClips')
-    setup('/question-bank', { mock, catalogConnected: false })
-    expect(await screen.findByText(t('listening.list.notConnected'))).toBeInTheDocument()
-    expect(screen.queryByRole('table')).not.toBeInTheDocument()
-    expect(list).not.toHaveBeenCalled()
   })
 
   it('dải "Bản nhập đang chạy": job sẵn sàng xem trước có liên kết mở đúng bản xem trước', async () => {

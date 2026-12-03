@@ -16,14 +16,13 @@ export function toListQuery(state: TableState): ListeningListQuery {
 }
 
 /** Danh sách bài nghe: giữ dữ liệu cũ chỉ khi đang tải; lỗi của truy vấn hiện tại thì báo lỗi, không hiện dữ liệu trang trước. */
-export function useListeningList(state: TableState, enabled: boolean) {
+export function useListeningList(state: TableState) {
   const { listening } = useUseCases()
   const query = useMemo(() => toListQuery(state), [state])
   const result = useQuery({
     queryKey: listeningKeys.list(query),
     queryFn: () => listening.catalog.listClips(query),
     placeholderData: keepPreviousData,
-    enabled,
     retry: false,
   })
   return { query, result }

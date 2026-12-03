@@ -28,7 +28,7 @@ function firstClips(n: number): string {
   return out.join('\r\n')
 }
 
-function setup(csv: string, opts: { ttsMs?: number; catalogConnected?: boolean; reuse?: { mock: ReturnType<typeof createMockListening>; jobId: string } } = {}) {
+function setup(csv: string, opts: { ttsMs?: number; reuse?: { mock: ReturnType<typeof createMockListening>; jobId: string } } = {}) {
   const mock = opts.reuse?.mock ?? createMockListening({ ttsMs: opts.ttsMs ?? 0 })
   const jobId = opts.reuse?.jobId ?? mock.createJob(csv)
   const patch = vi.spyOn(mock.import, 'patchPreview')
@@ -41,7 +41,7 @@ function setup(csv: string, opts: { ttsMs?: number; catalogConnected?: boolean; 
     { initialEntries: [`/new?job=${jobId}`] },
   )
   const { unmount } = render(
-    <TestProviders listening={{ import: mock.import, catalog: mock.catalog, catalogConnected: opts.catalogConnected ?? true }}>
+    <TestProviders listening={{ import: mock.import, catalog: mock.catalog }}>
       <RouterProvider router={router} />
     </TestProviders>,
   )
@@ -323,18 +323,6 @@ describe('PreviewEditor: thẻ bài, xóa, xử lý lại và lưu', () => {
     await user.click(saveButton())
     await waitFor(() => expect(router.state.location.pathname).toBe('/question-bank'))
     expect(router.state.location.search).toBe('?tab=listening&topic=Daily+Life&cefrLevel=A1')
-  })
-
-  it('danh sách chưa nối API: lưu xong mở trang tóm tắt "Đã lưu n bài nghe", không chuyển sang danh sách', async () => {
-    const { user, router } = setup(firstClips(1), { catalogConnected: false })
-    await screen.findByText(t('listening.clip.heading', { n: 1, code: 'A1-DLF-01' }))
-    await user.click(generateButton(0))
-    await waitFor(() => expect(saveButton()).toBeEnabled())
-    await user.click(saveButton())
-    expect(await screen.findByText(t('listening.save.summaryTitle', { count: 1 }))).toBeInTheDocument()
-    expect(screen.getByText(t('listening.save.devBanner'))).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/new')
-    expect(screen.getByRole('link', { name: 'Ordering a Meal' })).toHaveAttribute('href', expect.stringMatching(/^\/question-bank\/listening\/.+/))
   })
 
   it('lưu bị 409 AUDIO_OUT_OF_DATE: báo, đánh dấu Cần tạo lại audio, không bài nào được lưu', async () => {

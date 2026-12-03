@@ -2,12 +2,17 @@ import type { PelaClient } from '@pela/api-contract'
 import { createAuthUseCases } from '@/features/auth/application/authUseCases'
 import type { AuthRepository } from '@/features/auth/application/types'
 import { createApiAuthRepository } from '@/features/auth/infrastructure/ApiAuthRepository'
+import type { MockAccounts } from '@/features/learners/infrastructure/mock/mockLearnersServer'
+import type { LearnersUseCases } from '@/features/learners/application/learnersUseCases'
 import { createAdminApiClient } from '@/core/infrastructure/http/createApiClient'
 import { createServerClock } from '@/core/infrastructure/http/serverClock'
 import { initI18n } from '@/core/infrastructure/i18n'
 import { createLocalStorageTokenStore } from '@/core/infrastructure/storage/localStorageTokenStore'
+import type { ReportsUseCases } from '@/features/reports/application/reportsUseCases'
 import { createSignedFileUploader } from '@/core/infrastructure/http/signedUpload'
+import { wireLearners } from './learnersWiring'
 import { wireListening } from './listeningWiring'
+import { wireReports } from './reportsWiring'
 import { wireWriting } from './writingWiring'
 import type { ListeningUseCases, UseCases, WritingUseCases } from './useCases'
 import { readApiBaseUrl, resolveDataSource, type FeatureName } from './config/dataSources'
@@ -44,6 +49,8 @@ export async function bootstrap(): Promise<UseCases> {
   initI18n()
   let repo: AuthRepository
   let listening: ListeningUseCases
+  let learners: LearnersUseCases
+  let reports: ReportsUseCases
   let writing: WritingUseCases
   if (USE_MOCK) {
     const { createMockAuthRepository } = await import('@/features/auth/infrastructure/mock/MockAuthRepository')
@@ -51,16 +58,33 @@ export async function bootstrap(): Promise<UseCases> {
     // Server giả Listening (cùng ApiRepository chạy trên một fetch giả); kho lưu localStorage để sống qua lần tải lại trang.
     listening = await wireListening({
       client: null,
-      catalogSource: 'mock',
       loadMock: async () => {
         const { createMockListening } = await import('@/features/question-bank/infrastructure/mock/createMockListening')
         return createMockListening({ storage: safeLocalStorage(), latencyMs: 250, ttsMs: 1500, jobQueuedMs: 800, jobProcessingMs: 1500 })
       },
     })
+    // Server giả Tài khoản người học (cùng ApiLearnersRepository chạy trên một fetch giả); kho localStorage sống qua lần tải lại trang.
+    let learnerAccounts: MockAccounts | undefined
+    learners = await wireLearners({
+      client: null,
+      loadMock: async () => {
+        const { createMockLearners } = await import('@/features/learners/infrastructure/mock/createMockLearners')
+        const mock = createMockLearners({ storage: safeLocalStorage(), latencyMs: 350 })
+        learnerAccounts = mock.accounts
+        return mock
+      },
+    })
+    // Server giả Report: danh bạ nối vào mock Tài khoản (tên, trạng thái, đình chỉ), nên hai trang luôn khớp.
+    reports = await wireReports({
+      client: null,
+      accounts: learnerAccounts,
+      loadMock: async (directory) => {
+        const { createMockReports } = await import('@/features/reports/infrastructure/mock/createMockReports')
+        return createMockReports({ storage: safeLocalStorage(), latencyMs: 350, directory })
+      },
+    })
     writing = await wireWriting({
       client: null,
-      importSource: 'mock',
-      catalogSource: 'mock',
       loadMock: async () => {
         const { createMockWriting } = await import('@/features/question-bank/infrastructure/mock/createMockWriting')
         return createMockWriting({ storage: safeLocalStorage(), latencyMs: 250, jobQueuedMs: 800, jobProcessingMs: 1500 })
@@ -80,10 +104,12 @@ export async function bootstrap(): Promise<UseCases> {
       },
     })
     repo = createApiAuthRepository(apiClient)
-    listening = await wireListening({ client: apiClient, catalogSource: sourceOf('listeningCatalog') })
-    writing = await wireWriting({ client: apiClient, importSource: sourceOf('writingImport'), catalogSource: sourceOf('writingCatalog'), uploader: createSignedFileUploader(apiClient) })
+    listening = await wireListening({ client: apiClient })
+    learners = await wireLearners({ client: apiClient })
+    reports = await wireReports({ client: apiClient })
+    writing = await wireWriting({ client: apiClient, uploader: createSignedFileUploader(apiClient) })
   }
-  return { auth: createAuthUseCases(repo, tokenStore), listening, writing, serverClock }
+  return { auth: createAuthUseCases(repo, tokenStore), listening, learners, reports, writing, serverClock }
 }
 
 function safeLocalStorage(): Storage | null {

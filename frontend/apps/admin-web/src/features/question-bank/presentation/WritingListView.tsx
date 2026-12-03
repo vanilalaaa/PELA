@@ -13,7 +13,6 @@ import type { WritingListItem } from '../application/writingTypes'
 import { useWritingOptions } from './useWritingData'
 import { WRITING_SORTABLE, useWritingList } from './useWritingList'
 import { WritingActiveJobs } from './WritingActiveJobs'
-import { WritingNotConnected } from './WritingNotConnected'
 import { WritingRetireDialog } from './WritingRetireDialog'
 import { WritingStatusBadge } from './WritingStatusBadge'
 
@@ -29,7 +28,6 @@ export function WritingListView() {
   const { writing } = useUseCases()
   const navigate = useNavigate()
   const options = useWritingOptions()
-  const connected = writing.connected
 
   const schema = useMemo<TableUrlSchema>(
     () => ({
@@ -40,7 +38,7 @@ export function WritingListView() {
     [options.topics],
   )
   const url = useTableUrlState(schema)
-  const { result } = useWritingList(url.state, connected)
+  const { result } = useWritingList(url.state)
 
   const [retiring, setRetiring] = useState<string | null>(null)
   const data = result.data
@@ -55,8 +53,6 @@ export function WritingListView() {
     { id: 'status', header: t('writing.list.cols.status'), cell: (r) => <WritingStatusBadge status={r.status} />, width: '7.5rem' },
     { id: 'createdAt', header: t('writing.list.cols.created'), cell: (r) => <span className="whitespace-nowrap">{formatDate(r.createdAt)}</span>, sortable: true, width: '8rem' },
   ]
-
-  if (!connected) return <WritingNotConnected />
 
   const status: 'loading' | 'error' | 'ready' = result.isError ? 'error' : result.data ? 'ready' : 'loading'
   return (
