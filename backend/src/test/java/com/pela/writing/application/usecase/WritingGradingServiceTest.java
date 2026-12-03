@@ -21,6 +21,7 @@ import com.pela.shared.application.port.out.ContentFilterPort.ContentCheck;
 import com.pela.shared.application.port.out.LlmPort;
 import com.pela.shared.application.port.out.LlmPort.LlmResult;
 import com.pela.shared.application.port.out.SettingsPort;
+import com.pela.srs.application.port.in.PromoteMisusedWordsUseCase;
 import com.pela.srs.application.port.in.ReviewQueueUseCase;
 import com.pela.writing.application.port.out.WritingGradedEventPort;
 import com.pela.writing.application.port.out.WritingGradedEventPort.WritingGraded;
@@ -33,7 +34,6 @@ import com.pela.writing.application.usecase.GradingResponse.Issue;
 import com.pela.writing.application.usecase.GradingResponse.VocabCandidate;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -65,6 +65,7 @@ class WritingGradingServiceTest {
     private final GetCurrentUserUseCase users = mock(GetCurrentUserUseCase.class);
     private final VocabularyCatalogUseCase vocabulary = mock(VocabularyCatalogUseCase.class);
     private final ReviewQueueUseCase reviewQueue = mock(ReviewQueueUseCase.class);
+    private final PromoteMisusedWordsUseCase promoteWords = mock(PromoteMisusedWordsUseCase.class);
     private final WritingGradedEventPort events = mock(WritingGradedEventPort.class);
     private final SettingsPort settings = key -> Optional.ofNullable(SETTINGS.get(key));
     /** Chặn mọi đoạn có chữ "badword". */
@@ -75,7 +76,7 @@ class WritingGradingServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new WritingGradingService(submissions, prompts, llm, filter, users, vocabulary, reviewQueue, settings,
+        service = new WritingGradingService(submissions, prompts, llm, filter, users, vocabulary, reviewQueue, promoteWords, settings,
                 () -> NOW, UUID::randomUUID, events);
         UserAccount learner = mock(UserAccount.class);
         when(learner.cefrLevel()).thenReturn("B1");
@@ -205,7 +206,7 @@ class WritingGradingServiceTest {
         UUID adviceId = UUID.randomUUID();
         UUID cardId = UUID.randomUUID();
         when(vocabulary.findCurated(any())).thenReturn(Map.of("advice", new CatalogEntry(adviceId, "A2")));
-        when(reviewQueue.pushForReviewToday(USER, adviceId, LocalDate.of(2026, 11, 2))).thenReturn(cardId);
+        when(promoteWords.promote(USER, adviceId)).thenReturn(cardId);
         llmReturns(response(List.of(), List.of(),
                 List.of(new VocabCandidate("advices", "advice", "wrong_form", "lời khuyên", "A2"),
                         new VocabCandidate("recieve", "receive", "misspelled", "nhận", "B1"),
@@ -221,7 +222,7 @@ class WritingGradingServiceTest {
         assertThat(g.suggestions().get(0).reviewCardId()).isEqualTo(cardId);
         assertThat(g.suggestions().get(1).status()).isEqualTo("suggested");
         assertThat(g.suggestions().get(1).vocabId()).isNull();
-        verify(reviewQueue, times(1)).pushForReviewToday(any(), any(), any());
+        verify(promoteWords, times(1)).promote(any(), any());
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.pela.roadmap.application.port.in;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -15,6 +16,9 @@ public interface VocabularyCatalogUseCase {
      * trả vocab_id.
      */
     UUID addPrivateWord(UUID ownerId, String word, String meaningVi, String exampleSentence, String cefrLevel);
+
+    /** BR-20: vocab_id của mọi từ thuộc các Lesson của Topic (lesson_vocab), không trùng. */
+    List<UUID> topicVocabularyIds(UUID topicId);
 
     /** @param cefrLevel A1–C2 hoặc null */
     record CatalogEntry(UUID vocabId, String cefrLevel) {

@@ -11,6 +11,7 @@ import com.pela.shared.application.port.out.IdGeneratorPort;
 import com.pela.shared.application.port.out.LlmPort;
 import com.pela.shared.application.port.out.LlmPort.LlmResult;
 import com.pela.shared.application.port.out.SettingsPort;
+import com.pela.srs.application.port.in.PromoteMisusedWordsUseCase;
 import com.pela.srs.application.port.in.ReviewQueueUseCase;
 import com.pela.writing.application.port.in.GradeWritingUseCase;
 import com.pela.writing.application.port.out.WritingGradedEventPort;
@@ -34,8 +35,6 @@ import com.pela.writing.domain.WritingGrading.LocatedIssue;
 import com.pela.writing.domain.WritingGrading.StarBand;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -73,6 +72,7 @@ public class WritingGradingService implements GradeWritingUseCase {
     private final GetCurrentUserUseCase users;
     private final VocabularyCatalogUseCase vocabulary;
     private final ReviewQueueUseCase reviewQueue;
+    private final PromoteMisusedWordsUseCase promoteWords;
     private final SettingsPort settings;
     private final ClockPort clock;
     private final IdGeneratorPort ids;
@@ -80,7 +80,7 @@ public class WritingGradingService implements GradeWritingUseCase {
 
     public WritingGradingService(WritingSubmissionPort submissions, WritingPromptPort prompts, LlmPort llm,
             ContentFilterPort contentFilter, GetCurrentUserUseCase users, VocabularyCatalogUseCase vocabulary,
-            ReviewQueueUseCase reviewQueue, SettingsPort settings, ClockPort clock, IdGeneratorPort ids,
+            ReviewQueueUseCase reviewQueue, PromoteMisusedWordsUseCase promoteWords, SettingsPort settings, ClockPort clock, IdGeneratorPort ids,
             WritingGradedEventPort gradedEvents) {
         this.submissions = submissions;
         this.prompts = prompts;
@@ -89,6 +89,7 @@ public class WritingGradingService implements GradeWritingUseCase {
         this.users = users;
         this.vocabulary = vocabulary;
         this.reviewQueue = reviewQueue;
+        this.promoteWords = promoteWords;
         this.settings = settings;
         this.clock = clock;
         this.ids = ids;
@@ -249,12 +250,11 @@ public class WritingGradingService implements GradeWritingUseCase {
                 new WorthLearningWords.Context(CefrLevel.parse(learner.cefrLevel()), repeatedWords, catalogue, inPool,
                         settings.requiredInt(VOCAB_MAX_SETTING)));
 
-        LocalDate today = LocalDate.ofInstant(clock.now(), zoneOf(learner));
         List<SuggestionToSave> result = new ArrayList<>();
         for (WorthLearningWords.Selected word : selected) {
             if (word.catalogueWord().isPresent()) {
                 UUID vocabId = word.catalogueWord().get().vocabId();
-                UUID cardId = reviewQueue.pushForReviewToday(userId, vocabId, today);
+                UUID cardId = promoteWords.promote(userId, vocabId);
                 result.add(new SuggestionToSave(ids.newId(), userId, word, "auto_added", vocabId, cardId));
             } else {
                 result.add(new SuggestionToSave(ids.newId(), userId, word, "suggested", null, null));
@@ -265,14 +265,6 @@ public class WritingGradingService implements GradeWritingUseCase {
 
     private boolean isClean(String text) {
         return text == null || text.isBlank() || contentFilter.check(text).allowed();
-    }
-
-    private static ZoneId zoneOf(UserAccount learner) {
-        try {
-            return ZoneId.of(learner.timezone());
-        } catch (Exception e) {
-            return ZoneId.of("Asia/Ho_Chi_Minh");
-        }
     }
 
     /** Một phần tử của setting star.writing_bands. */
