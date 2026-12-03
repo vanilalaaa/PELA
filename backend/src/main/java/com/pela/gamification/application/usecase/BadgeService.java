@@ -39,6 +39,12 @@ public class BadgeService implements BadgeUseCase {
     }
 
     @Override
+    public Map<UUID, List<com.pela.gamification.application.port.in.LeaderboardUseCase.FeaturedBadge>> featuredBadges(
+            java.util.Collection<UUID> userIds) {
+        return userIds.isEmpty() ? Map.of() : store.featuredBadges(userIds);
+    }
+
+    @Override
     public List<UUID> setFeatured(UUID userId, List<UUID> badgeIds) {
         if (badgeIds == null || badgeIds.stream().anyMatch(java.util.Objects::isNull)) {
             throw new ValidationFailedException("badgeIds is required");
