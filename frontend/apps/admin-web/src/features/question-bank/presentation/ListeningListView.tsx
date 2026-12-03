@@ -12,7 +12,6 @@ import { DataTable, type Column } from '@/core/ui/data-table/DataTable'
 import { DataTableToolbar } from '@/core/ui/data-table/DataTableToolbar'
 import { DropdownMenuItem } from '@/core/ui/dropdown-menu'
 import { EmptyState } from '@/core/ui/empty-state'
-import { InlineAlert } from '@/core/ui/inline-alert'
 import { notify } from '@/core/ui/notify'
 import { mapImportError } from '../application/importErrors'
 import { reorderMode } from '../application/reorderMode'
@@ -33,7 +32,6 @@ export function ListeningListView() {
   const qc = useQueryClient()
   const invalidate = useInvalidateListening()
   const options = useListeningOptions()
-  const connected = listening.catalogConnected
 
   const schema = useMemo<TableUrlSchema>(
     () => ({
@@ -44,13 +42,13 @@ export function ListeningListView() {
     [options.topics],
   )
   const url = useTableUrlState(schema)
-  const { query, result } = useListeningList(url.state, connected)
+  const { query, result } = useListeningList(url.state)
   const [retiring, setRetiring] = useState<ListeningListItem | null>(null)
 
   const data = result.data
   const items = data?.items ?? []
   const mode = reorderMode({ topic: query.topic, cefrLevel: query.cefrLevel, status: query.status, q: query.q }, data?.total ?? 0)
-  const orderable = connected && listening.catalog.capabilities.reorder && mode.enabled
+  const orderable = listening.catalog.capabilities.reorder && mode.enabled
 
   const retire = useMutation({
     mutationFn: (item: ListeningListItem) => listening.import.retireClip(item.clipId),
@@ -103,17 +101,6 @@ export function ListeningListView() {
     },
     { id: 'createdAt', header: t('listening.list.cols.created'), cell: (r) => formatDate(r.createdAt), sortable: !orderable },
   ]
-
-  if (!connected) {
-    return (
-      <div className="px-7 py-5">
-        <InlineAlert tone="info">
-          <p className="font-extrabold">{t('listening.list.notConnected')}</p>
-          <p>{t('listening.list.notConnectedBody')}</p>
-        </InlineAlert>
-      </div>
-    )
-  }
 
   const status: 'loading' | 'error' | 'ready' = result.isError ? 'error' : result.data ? 'ready' : 'loading'
   const hint = !mode.enabled && listening.catalog.capabilities.reorder ? t(`listening.list.order.${mode.hint}`, { count: data?.total ?? 0, max: 50 }) : null

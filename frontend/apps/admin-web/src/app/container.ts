@@ -58,7 +58,6 @@ export async function bootstrap(): Promise<UseCases> {
     // Server giả Listening (cùng ApiRepository chạy trên một fetch giả); kho lưu localStorage để sống qua lần tải lại trang.
     listening = await wireListening({
       client: null,
-      catalogSource: 'mock',
       loadMock: async () => {
         const { createMockListening } = await import('@/features/question-bank/infrastructure/mock/createMockListening')
         return createMockListening({ storage: safeLocalStorage(), latencyMs: 250, ttsMs: 1500, jobQueuedMs: 800, jobProcessingMs: 1500 })
@@ -105,7 +104,7 @@ export async function bootstrap(): Promise<UseCases> {
       },
     })
     repo = createApiAuthRepository(apiClient)
-    listening = await wireListening({ client: apiClient, catalogSource: sourceOf('listeningCatalog') })
+    listening = await wireListening({ client: apiClient })
     learners = await wireLearners({ client: apiClient })
     reports = await wireReports({ client: apiClient })
     writing = await wireWriting({ client: apiClient, uploader: createSignedFileUploader(apiClient) })

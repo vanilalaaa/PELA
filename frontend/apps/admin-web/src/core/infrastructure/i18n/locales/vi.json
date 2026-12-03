@@ -730,10 +730,7 @@
         "generating": "Còn {{count}} bài nghe đang tạo audio",
         "saving": "Đang lưu thay đổi…",
         "readOnly": ""
-      },
-      "summaryTitle": "Đã lưu {{count}} bài nghe",
-      "summaryBody": "Mở từng bài nghe để xem hoặc sửa.",
-      "devBanner": "Danh sách chưa nối API"
+      }
     },
     "tabs": {
       "label": "Loại kho đề",
@@ -774,8 +771,6 @@
       "retireBody": "Không thể hoàn tác. Bài nghe sẽ ẩn khỏi người học, lịch sử luyện tập vẫn được giữ.",
       "retirePending": "Đang ngừng",
       "retired": "Đã ngừng sử dụng bài nghe.",
-      "notConnected": "Danh sách chưa nối API",
-      "notConnectedBody": "Chưa có API danh sách bài nghe nên không hiện dữ liệu ở đây. Vẫn nhập và sửa bài nghe được.",
       "jobs": {
         "title": "Bản nhập đang chạy",
         "open": "Mở",

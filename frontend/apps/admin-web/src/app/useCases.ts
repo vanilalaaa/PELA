@@ -6,13 +6,13 @@ import type { ListeningCatalogPort, ListeningImportPort } from '@/features/quest
 import type { WritingCatalogPort, WritingImportPort } from '@/features/question-bank/application/writingPorts'
 
 /**
- * Nhập và quản lý bài nghe. `catalogConnected = false` khi nhập chạy API thật mà danh sách chưa có endpoint: trang danh sách
- * hiện banner dev "Danh sách chưa nối API" và sau khi lưu mở trang tóm tắt thay vì chuyển sang danh sách mock.
+ * Nhập và quản lý bài nghe. Chạy API thật thì mọi thao tác đi qua `/admin/imports`, `/admin/listening/clips` và
+ * `/admin/question-bank` (Bảng 6.13); phần không có trong thiết kế (đổi thứ tự API-26, giọng và giới hạn API-30, dải job API-31)
+ * khai ở `catalog.capabilities` để giao diện ẩn.
  */
 export interface ListeningUseCases {
   import: ListeningImportPort
   catalog: ListeningCatalogPort
-  catalogConnected: boolean
 }
 
 /**

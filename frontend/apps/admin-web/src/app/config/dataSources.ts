@@ -31,10 +31,10 @@ export const dataSources: Record<FeatureName, DataSource> = {
   admins: 'mock',
   roadmap: 'mock',
   questionBank: 'mock',
-  // Nhập Listening (upload, job, xem trước, tạo audio, lưu, sửa bài đã lưu) dùng API thật khi có backend.
+  // Nhập, danh sách, sửa và ngừng sử dụng Listening: `/admin/imports`, `/admin/question-bank`, `/admin/listening/clips` theo Bảng 6.13,
+  // DTO tạm ở features/question-bank/infrastructure/pendingContracts.ts. Đổi thứ tự (API-26) không có trong thiết kế nên bị ẩn khi chạy API thật.
   listeningImport: 'api',
-  // Danh sách, thứ tự và dải job: mock tới khi backend nối xong (không trộn với listeningImport: xem container.ts).
-  listeningCatalog: 'mock',
+  listeningCatalog: 'api',
   // Nhập và danh sách Writing (UC-19): `/admin/imports`, `/admin/question-bank` theo Bảng 6.13, DTO tạm ở features/question-bank/infrastructure/pendingContracts.ts (API-34…36).
   // Nhập thủ công (API-37) không có trong thiết kế nên bị ẩn khi chạy API thật.
   writingImport: 'api',
