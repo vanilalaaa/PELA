@@ -811,6 +811,220 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/profile/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hồ sơ của người học - số liệu hiển thị (UC-04, BR-22, AS-14)
+         * @description Sửa họ tên, username, ảnh đại diện qua /account. `wordsLearned` = số thẻ đã thuộc (user_stats).
+         */
+        get: operations["getMyProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profile/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hồ sơ công khai của người khác (UC-05, BR-31, SAF-2) */
+        get: operations["getPublicProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/friends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Danh sách bạn bè (UC-05)
+         * @description Bỏ người có quan hệ chặn và tài khoản không khả dụng. Sắp theo họ tên.
+         */
+        get: operations["listFriends"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/friends/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tìm người dùng theo họ tên hoặc username (UC-05, Friend.Search.Query)
+         * @description Không phân biệt dấu tiếng Việt và hoa thường (đ → d), khớp một phần. Loại chính mình, tài khoản đình chỉ / chờ xoá
+         *     / chưa xác minh (SAF-2) và người đã chặn nhau (hai chiều). Từ khoá tối thiểu `social.search_min_chars` ký tự,
+         *     tối đa `social.search_max_results` kết quả.
+         */
+        get: operations["searchUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/friends/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lời mời kết bạn đang chờ (UC-05) */
+        get: operations["listFriendRequests"];
+        put?: never;
+        /**
+         * Gửi lời mời kết bạn (UC-05, Friend.Request.Duplicate)
+         * @description Người kia đã mời mình thì coi là chấp nhận, không tạo lời mời thứ hai (trả relation = friend).
+         */
+        post: operations["sendFriendRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/friends/requests/{requestId}/respond": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chấp nhận, từ chối (người nhận) hoặc huỷ (người gửi) lời mời (UC-05)
+         * @description Từ chối và huỷ không báo cho người kia.
+         */
+        post: operations["respondFriendRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/friends/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Huỷ kết bạn (UC-05) - không báo cho người kia; không phải bạn thì không làm gì */
+        delete: operations["unfriend"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{userId}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chặn người dùng (UC-26, BR-31)
+         * @description Xoá quan hệ bạn bè và lời mời hai phía, ẩn hai chiều khỏi tìm kiếm, hồ sơ, bảng xếp hạng Bạn bè. Người bị chặn
+         *     không nhận thông báo. Gọi lại không lỗi.
+         */
+        post: operations["blockUser"];
+        /** Bỏ chặn (UC-26) - không khôi phục quan hệ bạn bè trước đó */
+        delete: operations["unblockUser"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/blocked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh sách người đã chặn (UC-26) */
+        get: operations["listBlockedUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/reasons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lý do báo cáo người dùng (UC-26); nhãn hiển thị do client dịch */
+        get: operations["listReportReasons"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Báo cáo một người dùng (UC-26)
+         * @description `reportId` do client sinh: gửi lại cùng id trả lại báo cáo cũ (200). Báo cáo được cả người đã chặn nhau.
+         *     `note` bắt buộc khi reason = other, tối đa 200 ký tự.
+         */
+        post: operations["reportUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/me": {
         parameters: {
             query?: never;
@@ -1730,6 +1944,38 @@ export interface components {
             maxStars: number;
             /** Format: date */
             nextWeeklyDate: string;
+        };
+        /** @description Không có email, sao hay bài viết (UC-05) */
+        UserCard: {
+            /** Format: uuid */
+            userId: string;
+            fullName: string;
+            username?: string | null;
+            /** @description URL ký tạm */
+            avatarUrl?: string | null;
+            cefrLevel?: string | null;
+            /** @enum {string} */
+            relation: "self" | "none" | "friend" | "outgoing" | "incoming";
+            /**
+             * Format: uuid
+             * @description Id dòng kết bạn/lời mời khi relation khác none
+             */
+            requestId?: string | null;
+        };
+        FriendRequestItem: {
+            /** Format: uuid */
+            requestId: string;
+            user: components["schemas"]["UserCard"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        RelationResult: {
+            /** Format: uuid */
+            userId: string;
+            /** @enum {string} */
+            relation: "none" | "friend" | "outgoing";
+            /** Format: uuid */
+            requestId?: string | null;
         };
         WritingSubmitRequest: {
             /**
@@ -4239,6 +4485,473 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getMyProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hồ sơ */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        userId: string;
+                        fullName: string;
+                        username?: string | null;
+                        avatarUrl?: string | null;
+                        cefrLevel?: string | null;
+                        starTotal: number;
+                        currentStreak: number;
+                        wordsLearned: number;
+                        friendCount: number;
+                        /** @description Lời mời đến đang chờ */
+                        pendingRequestCount: number;
+                        featuredBadges: components["schemas"]["FeaturedBadge"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getPublicProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hồ sơ công khai (không có email, sao, bài viết) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        userId: string;
+                        fullName: string;
+                        username?: string | null;
+                        avatarUrl?: string | null;
+                        cefrLevel?: string | null;
+                        currentStreak: number;
+                        featuredBadges: components["schemas"]["FeaturedBadge"][];
+                        /** @enum {string} */
+                        relation: "self" | "none" | "friend" | "outgoing" | "incoming";
+                        /** Format: uuid */
+                        requestId?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description USER_NOT_FOUND - không tồn tại, không khả dụng (đình chỉ, chờ xoá) hoặc có quan hệ chặn */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listFriends: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bạn bè */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["UserCard"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    searchUsers: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kết quả */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["UserCard"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    listFriendRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lời mời đến và đã gửi, mới nhất trước */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        incoming: components["schemas"]["FriendRequestItem"][];
+                        outgoing: components["schemas"]["FriendRequestItem"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    sendFriendRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    userId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description relation = outgoing (đã gửi) hoặc friend (chấp nhận lời mời của người kia) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelationResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description USER_NOT_FOUND - không tồn tại, không khả dụng (đình chỉ, chờ xoá) hoặc có quan hệ chặn */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description REQUEST_PENDING (đã gửi), ALREADY_FRIENDS */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description CANNOT_FRIEND_SELF; VALIDATION_FAILED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    respondFriendRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "accept" | "reject" | "cancel";
+                };
+            };
+        };
+        responses: {
+            /** @description relation = friend (accept) hoặc none */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelationResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description REQUEST_NOT_FOUND - không có, không phải của mình, đã huỷ, hoặc có quan hệ chặn */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description REQUEST_NOT_PENDING - đã được chấp nhận/từ chối */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    unfriend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đã huỷ */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    blockUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đã chặn */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description USER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description CANNOT_BLOCK_SELF */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    unblockUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đã bỏ chặn */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listBlockedUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mới chặn nhất trước */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            userId: string;
+                            fullName: string;
+                            username?: string | null;
+                            avatarUrl?: string | null;
+                            /** Format: date-time */
+                            blockedAt: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listReportReasons: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lý do */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** @enum {string} */
+                            code: "spam" | "offensive_name" | "impersonation" | "inappropriate_avatar" | "other";
+                            requiresNote: boolean;
+                            noteMaxLength: number;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    reportUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    reportId: string;
+                    /**
+                     * Format: uuid
+                     * @description Người bị báo cáo
+                     */
+                    userId: string;
+                    /** @enum {string} */
+                    reason: "spam" | "offensive_name" | "impersonation" | "inappropriate_avatar" | "other";
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Đã ghi nhận */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        reportId: string;
+                        /** @enum {string} */
+                        status: "open" | "actioned" | "dismissed";
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description USER_NOT_FOUND - không tồn tại, không khả dụng (đình chỉ, chờ xoá) hoặc có quan hệ chặn */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description REPORT_PENDING (đã có báo cáo đang mở về người này, UC-26 E1); REPORT_ID_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description VALIDATION_FAILED (details[].field = note | reason); CANNOT_REPORT_SELF */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     getAdminMe: {

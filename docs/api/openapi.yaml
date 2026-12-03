@@ -1357,6 +1357,310 @@ paths:
                   challenge: {$ref: '#/components/schemas/TodayChallenge'}
                   dueReviewCount: {type: integer}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /profile/me:
+    get:
+      summary: Hồ sơ của người học - số liệu hiển thị (UC-04, BR-22, AS-14)
+      description: Sửa họ tên, username, ảnh đại diện qua /account. `wordsLearned` = số thẻ đã thuộc (user_stats).
+      operationId: getMyProfile
+      tags: [social]
+      responses:
+        '200':
+          description: Hồ sơ
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [userId, fullName, starTotal, currentStreak, wordsLearned, friendCount, pendingRequestCount, featuredBadges]
+                properties:
+                  userId: {type: string, format: uuid}
+                  fullName: {type: string}
+                  username: {type: [string, 'null']}
+                  avatarUrl: {type: [string, 'null']}
+                  cefrLevel: {type: [string, 'null']}
+                  starTotal: {type: integer}
+                  currentStreak: {type: integer}
+                  wordsLearned: {type: integer}
+                  friendCount: {type: integer}
+                  pendingRequestCount: {type: integer, description: Lời mời đến đang chờ}
+                  featuredBadges: {type: array, items: {$ref: '#/components/schemas/FeaturedBadge'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /profile/{userId}:
+    get:
+      summary: Hồ sơ công khai của người khác (UC-05, BR-31, SAF-2)
+      operationId: getPublicProfile
+      tags: [social]
+      parameters:
+        - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Hồ sơ công khai (không có email, sao, bài viết)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [userId, fullName, currentStreak, featuredBadges, relation]
+                properties:
+                  userId: {type: string, format: uuid}
+                  fullName: {type: string}
+                  username: {type: [string, 'null']}
+                  avatarUrl: {type: [string, 'null']}
+                  cefrLevel: {type: [string, 'null']}
+                  currentStreak: {type: integer}
+                  featuredBadges: {type: array, items: {$ref: '#/components/schemas/FeaturedBadge'}}
+                  relation: {type: string, enum: [self, none, friend, outgoing, incoming]}
+                  requestId: {type: [string, 'null'], format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: "USER_NOT_FOUND - không tồn tại, không khả dụng (đình chỉ, chờ xoá) hoặc có quan hệ chặn"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /friends:
+    get:
+      summary: Danh sách bạn bè (UC-05)
+      description: Bỏ người có quan hệ chặn và tài khoản không khả dụng. Sắp theo họ tên.
+      operationId: listFriends
+      tags: [social]
+      responses:
+        '200':
+          description: Bạn bè
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/UserCard'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /friends/search:
+    get:
+      summary: Tìm người dùng theo họ tên hoặc username (UC-05, Friend.Search.Query)
+      description: |
+        Không phân biệt dấu tiếng Việt và hoa thường (đ → d), khớp một phần. Loại chính mình, tài khoản đình chỉ / chờ xoá
+        / chưa xác minh (SAF-2) và người đã chặn nhau (hai chiều). Từ khoá tối thiểu `social.search_min_chars` ký tự,
+        tối đa `social.search_max_results` kết quả.
+      operationId: searchUsers
+      tags: [social]
+      parameters:
+        - {name: q, in: query, required: true, schema: {type: string, maxLength: 100}}
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/UserCard'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /friends/requests:
+    get:
+      summary: Lời mời kết bạn đang chờ (UC-05)
+      operationId: listFriendRequests
+      tags: [social]
+      responses:
+        '200':
+          description: Lời mời đến và đã gửi, mới nhất trước
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [incoming, outgoing]
+                properties:
+                  incoming: {type: array, items: {$ref: '#/components/schemas/FriendRequestItem'}}
+                  outgoing: {type: array, items: {$ref: '#/components/schemas/FriendRequestItem'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      summary: Gửi lời mời kết bạn (UC-05, Friend.Request.Duplicate)
+      description: Người kia đã mời mình thì coi là chấp nhận, không tạo lời mời thứ hai (trả relation = friend).
+      operationId: sendFriendRequest
+      tags: [social]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId]
+              properties:
+                userId: {type: string, format: uuid}
+      responses:
+        '200':
+          description: relation = outgoing (đã gửi) hoặc friend (chấp nhận lời mời của người kia)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RelationResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: "USER_NOT_FOUND - không tồn tại, không khả dụng (đình chỉ, chờ xoá) hoặc có quan hệ chặn"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: "REQUEST_PENDING (đã gửi), ALREADY_FRIENDS"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "CANNOT_FRIEND_SELF; VALIDATION_FAILED"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /friends/requests/{requestId}/respond:
+    post:
+      summary: Chấp nhận, từ chối (người nhận) hoặc huỷ (người gửi) lời mời (UC-05)
+      description: Từ chối và huỷ không báo cho người kia.
+      operationId: respondFriendRequest
+      tags: [social]
+      parameters:
+        - {name: requestId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: {type: string, enum: [accept, reject, cancel]}
+      responses:
+        '200':
+          description: relation = friend (accept) hoặc none
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RelationResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: "REQUEST_NOT_FOUND - không có, không phải của mình, đã huỷ, hoặc có quan hệ chặn"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: "REQUEST_NOT_PENDING - đã được chấp nhận/từ chối"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /friends/{userId}:
+    delete:
+      summary: Huỷ kết bạn (UC-05) - không báo cho người kia; không phải bạn thì không làm gì
+      operationId: unfriend
+      tags: [social]
+      parameters:
+        - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Đã huỷ}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /users/{userId}/block:
+    post:
+      summary: Chặn người dùng (UC-26, BR-31)
+      description: |
+        Xoá quan hệ bạn bè và lời mời hai phía, ẩn hai chiều khỏi tìm kiếm, hồ sơ, bảng xếp hạng Bạn bè. Người bị chặn
+        không nhận thông báo. Gọi lại không lỗi.
+      operationId: blockUser
+      tags: [social]
+      parameters:
+        - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Đã chặn}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: "USER_NOT_FOUND"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "CANNOT_BLOCK_SELF"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    delete:
+      summary: Bỏ chặn (UC-26) - không khôi phục quan hệ bạn bè trước đó
+      operationId: unblockUser
+      tags: [social]
+      parameters:
+        - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Đã bỏ chặn}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /users/blocked:
+    get:
+      summary: Danh sách người đã chặn (UC-26)
+      operationId: listBlockedUsers
+      tags: [social]
+      responses:
+        '200':
+          description: Mới chặn nhất trước
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [userId, fullName, blockedAt]
+                      properties:
+                        userId: {type: string, format: uuid}
+                        fullName: {type: string}
+                        username: {type: [string, 'null']}
+                        avatarUrl: {type: [string, 'null']}
+                        blockedAt: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /reports/reasons:
+    get:
+      summary: Lý do báo cáo người dùng (UC-26); nhãn hiển thị do client dịch
+      operationId: listReportReasons
+      tags: [social]
+      responses:
+        '200':
+          description: Lý do
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [code, requiresNote, noteMaxLength]
+                      properties:
+                        code: {type: string, enum: [spam, offensive_name, impersonation, inappropriate_avatar, other]}
+                        requiresNote: {type: boolean}
+                        noteMaxLength: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /reports:
+    post:
+      summary: Báo cáo một người dùng (UC-26)
+      description: |
+        `reportId` do client sinh: gửi lại cùng id trả lại báo cáo cũ (200). Báo cáo được cả người đã chặn nhau.
+        `note` bắt buộc khi reason = other, tối đa 200 ký tự.
+      operationId: reportUser
+      tags: [social]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reportId, userId, reason]
+              properties:
+                reportId: {type: string, format: uuid}
+                userId: {type: string, format: uuid, description: Người bị báo cáo}
+                reason: {type: string, enum: [spam, offensive_name, impersonation, inappropriate_avatar, other]}
+                note: {type: [string, 'null'], maxLength: 200}
+      responses:
+        '200':
+          description: Đã ghi nhận
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reportId, status, createdAt]
+                properties:
+                  reportId: {type: string, format: uuid}
+                  status: {type: string, enum: [open, actioned, dismissed]}
+                  createdAt: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: "USER_NOT_FOUND - không tồn tại, không khả dụng (đình chỉ, chờ xoá) hoặc có quan hệ chặn"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: "REPORT_PENDING (đã có báo cáo đang mở về người này, UC-26 E1); REPORT_ID_CONFLICT"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "VALIDATION_FAILED (details[].field = note | reason); CANNOT_REPORT_SELF"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /admin/me:
     get:
       summary: Hồ sơ Admin — Admin web gọi để xác nhận quyền (SEC-3)
@@ -2491,6 +2795,32 @@ components:
         starsEarned: {type: [integer, 'null']}
         maxStars: {type: integer}
         nextWeeklyDate: {type: string, format: date}
+    UserCard:
+      type: object
+      description: Không có email, sao hay bài viết (UC-05)
+      required: [userId, fullName, relation]
+      properties:
+        userId: {type: string, format: uuid}
+        fullName: {type: string}
+        username: {type: [string, 'null']}
+        avatarUrl: {type: [string, 'null'], description: URL ký tạm}
+        cefrLevel: {type: [string, 'null']}
+        relation: {type: string, enum: [self, none, friend, outgoing, incoming]}
+        requestId: {type: [string, 'null'], format: uuid, description: Id dòng kết bạn/lời mời khi relation khác none}
+    FriendRequestItem:
+      type: object
+      required: [requestId, user, createdAt]
+      properties:
+        requestId: {type: string, format: uuid}
+        user: {$ref: '#/components/schemas/UserCard'}
+        createdAt: {type: string, format: date-time}
+    RelationResult:
+      type: object
+      required: [userId, relation]
+      properties:
+        userId: {type: string, format: uuid}
+        relation: {type: string, enum: [none, friend, outgoing]}
+        requestId: {type: [string, 'null'], format: uuid}
     WritingSubmitRequest:
       type: object
       required: [submissionId, promptSource, text]
