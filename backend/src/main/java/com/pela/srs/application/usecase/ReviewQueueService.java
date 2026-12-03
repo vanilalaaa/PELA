@@ -2,7 +2,6 @@ package com.pela.srs.application.usecase;
 
 import com.pela.srs.application.port.in.ReviewQueueUseCase;
 import com.pela.srs.application.port.out.ReviewCardPort;
-import java.time.LocalDate;
 import java.util.Collection;
 import java.util.Locale;
 import java.util.Set;
@@ -26,10 +25,5 @@ public class ReviewQueueService implements ReviewQueueUseCase {
                 .map(w -> w.trim().toLowerCase(Locale.ROOT))
                 .collect(Collectors.toSet());
         return lowercase.isEmpty() ? Set.of() : cards.wordsInPool(userId, lowercase);
-    }
-
-    @Override
-    public UUID pushForReviewToday(UUID userId, UUID vocabId, LocalDate today) {
-        return cards.upsertForWritingReview(userId, vocabId, today);
     }
 }

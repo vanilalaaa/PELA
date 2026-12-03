@@ -9,10 +9,12 @@ import { createServerClock } from '@/core/infrastructure/http/serverClock'
 import { initI18n } from '@/core/infrastructure/i18n'
 import { createLocalStorageTokenStore } from '@/core/infrastructure/storage/localStorageTokenStore'
 import type { ReportsUseCases } from '@/features/reports/application/reportsUseCases'
+import { createSignedFileUploader } from '@/core/infrastructure/http/signedUpload'
 import { wireLearners } from './learnersWiring'
 import { wireListening } from './listeningWiring'
 import { wireReports } from './reportsWiring'
-import type { ListeningUseCases, UseCases } from './useCases'
+import { wireWriting } from './writingWiring'
+import type { ListeningUseCases, UseCases, WritingUseCases } from './useCases'
 import { readApiBaseUrl, resolveDataSource, type FeatureName } from './config/dataSources'
 import { createQueryClient } from './queryClient'
 import { useSession } from './session/sessionStore'
@@ -49,6 +51,7 @@ export async function bootstrap(): Promise<UseCases> {
   let listening: ListeningUseCases
   let learners: LearnersUseCases
   let reports: ReportsUseCases
+  let writing: WritingUseCases
   if (USE_MOCK) {
     const { createMockAuthRepository } = await import('@/features/auth/infrastructure/mock/MockAuthRepository')
     repo = createMockAuthRepository({ tokenStore, delayMs: 400 })
@@ -81,6 +84,15 @@ export async function bootstrap(): Promise<UseCases> {
         return createMockReports({ storage: safeLocalStorage(), latencyMs: 350, directory })
       },
     })
+    writing = await wireWriting({
+      client: null,
+      importSource: 'mock',
+      catalogSource: 'mock',
+      loadMock: async () => {
+        const { createMockWriting } = await import('@/features/question-bank/infrastructure/mock/createMockWriting')
+        return createMockWriting({ storage: safeLocalStorage(), latencyMs: 250, jobQueuedMs: 800, jobProcessingMs: 1500 })
+      },
+    })
   } else {
     apiClient = createAdminApiClient({
       baseUrl: env.apiBaseUrl!,
@@ -98,8 +110,9 @@ export async function bootstrap(): Promise<UseCases> {
     listening = await wireListening({ client: apiClient, catalogSource: sourceOf('listeningCatalog') })
     learners = await wireLearners({ client: apiClient })
     reports = await wireReports({ client: apiClient })
+    writing = await wireWriting({ client: apiClient, importSource: sourceOf('writingImport'), catalogSource: sourceOf('writingCatalog'), uploader: createSignedFileUploader(apiClient) })
   }
-  return { auth: createAuthUseCases(repo, tokenStore), listening, learners, reports, serverClock }
+  return { auth: createAuthUseCases(repo, tokenStore), listening, learners, reports, writing, serverClock }
 }
 
 function safeLocalStorage(): Storage | null {

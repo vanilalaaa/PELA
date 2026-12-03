@@ -10,7 +10,7 @@ import com.pela.shared.domain.exception.ConflictException;
 import com.pela.shared.domain.exception.NotFoundException;
 import com.pela.shared.domain.exception.TooManyRequestsException;
 import com.pela.shared.domain.exception.ValidationFailedException;
-import com.pela.srs.application.port.in.ReviewQueueUseCase;
+import com.pela.srs.application.port.in.PromoteMisusedWordsUseCase;
 import com.pela.writing.application.port.in.AddSuggestedWordUseCase;
 import com.pela.writing.application.port.in.SubmitWritingUseCase;
 import com.pela.writing.application.port.in.WritingQueryUseCase;
@@ -45,21 +45,21 @@ public class WritingSubmissionService implements SubmitWritingUseCase, WritingQu
     private final GradingTriggerPort trigger;
     private final GetCurrentUserUseCase users;
     private final VocabularyCatalogUseCase vocabulary;
-    private final ReviewQueueUseCase reviewQueue;
+    private final PromoteMisusedWordsUseCase promoteWords;
     private final SettingsPort settings;
     private final ClockPort clock;
     private final GetServedPromptUseCase servedPrompts;
 
     public WritingSubmissionService(WritingSubmissionPort submissions, WritingPromptPort prompts,
             GradingTriggerPort trigger, GetCurrentUserUseCase users, VocabularyCatalogUseCase vocabulary,
-            ReviewQueueUseCase reviewQueue, SettingsPort settings, ClockPort clock,
+            PromoteMisusedWordsUseCase promoteWords, SettingsPort settings, ClockPort clock,
             GetServedPromptUseCase servedPrompts) {
         this.submissions = submissions;
         this.prompts = prompts;
         this.trigger = trigger;
         this.users = users;
         this.vocabulary = vocabulary;
-        this.reviewQueue = reviewQueue;
+        this.promoteWords = promoteWords;
         this.settings = settings;
         this.clock = clock;
         this.servedPrompts = servedPrompts;
@@ -150,7 +150,7 @@ public class WritingSubmissionService implements SubmitWritingUseCase, WritingQu
         }
         UUID vocabId = suggestion.vocabId() != null ? suggestion.vocabId()
                 : vocabulary.addPrivateWord(userId, suggestion.word(), suggestion.meaningVi(), null, suggestion.cefrLevel());
-        UUID cardId = reviewQueue.pushForReviewToday(userId, vocabId, LocalDate.ofInstant(clock.now(), zoneOf(userId)));
+        UUID cardId = promoteWords.promote(userId, vocabId);
         submissions.markSuggestionAdded(suggestionId, "added", vocabId, cardId);
         return new AddedWord(suggestionId, "added", vocabId, cardId);
     }

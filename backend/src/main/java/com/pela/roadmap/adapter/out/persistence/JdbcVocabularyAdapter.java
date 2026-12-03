@@ -53,4 +53,13 @@ public class JdbcVocabularyAdapter implements VocabularyPort {
                 WHERE owner_user_id = ? AND lower(word) = lower(?) AND part_of_speech IS NULL
                 """, UUID.class, ownerId, word);
     }
+
+    @Override
+    public List<UUID> topicVocabularyIds(UUID topicId) {
+        return jdbc.queryForList("""
+                SELECT DISTINCT lv.vocab_id FROM lesson_vocab lv
+                JOIN lesson l ON l.lesson_id = lv.lesson_id
+                WHERE l.topic_id = ?
+                """, UUID.class, topicId);
+    }
 }

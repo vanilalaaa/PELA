@@ -50,7 +50,7 @@ describe('Danh sách bài nghe', () => {
     expect(cell).toHaveClass('truncate')
   })
 
-  it('tab nằm trên URL; Writing là chỗ giữ chỗ; nút Thêm bài nghe dẫn tới trang nhập', async () => {
+  it('tab nằm trên URL; nút Thêm bài nghe chỉ ở tab Listening và dẫn tới trang nhập', async () => {
     const { user, router } = setup('/question-bank?tab=listening')
     await user.click(await screen.findByRole('tab', { name: t('listening.tabs.writing') }))
     expect(router.state.location.search).toBe('?tab=writing')

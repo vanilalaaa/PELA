@@ -34,7 +34,14 @@ class FlywayMigrationIT extends PostgresIntegrationTest {
                 .extracting(MigrationInfo::getState)
                 .containsOnly(MigrationState.SUCCESS);
         assertThat(Arrays.stream(all).map(m -> m.getVersion().getVersion()))
-                .containsExactly("0.1", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13");
+                .containsExactly("0.1", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14");
+    }
+
+    @Test
+    void v14AddsGamificationRecordMilestoneAndStreakMilestonesSetting() {
+        assertThat(setting("streak.milestones")).isEqualTo("[3, 7, 14, 30, 50, 100, 200, 365]");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM information_schema.tables WHERE table_name IN "
+                + "('gamification_record', 'milestone')", Integer.class)).isEqualTo(2);
     }
 
     @Test

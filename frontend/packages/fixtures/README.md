@@ -6,6 +6,7 @@ Khoá JSON dùng `snake_case`. Khi đổi luật nghiệp vụ, sửa fixture tr
 - `sm2-cases.json` — SM-2 (BR-26)
 - `word-count-cases.json` — đếm từ Writing (UC-10): `countWords` (TS) và `TextAnalysis.countWords` (Java)
 - `password-cases.json` — luật mật khẩu (Auth.Register.Validate) và mức độ mạnh: `evaluatePassword` (TS)
+- `writing-import-cases.json` — kiểm một thẻ đề Writing khi nhập (UC-19, 20 ≤ minWords ≤ maxWords ≤ 300): `validateWritingItem` (TS); JUnit nhờ Văn nối (API-38)
 
 ## `mock/` — dữ liệu giả cho Mock repository (ngoại lệ camelCase)
 

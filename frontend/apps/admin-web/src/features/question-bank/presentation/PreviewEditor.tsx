@@ -199,7 +199,7 @@ export function PreviewEditor({ job, options }: { job: ImportJob; options: Liste
         )
       })}
       <div className="h-6" />
-      <SaveBar block={block} sync={status} saving={save.isPending} onSave={() => save.mutate()} />
+      <SaveBar ns="listening" block={block} sync={status} saving={save.isPending} onSave={() => save.mutate()} />
       <ConfirmDialog
         open={deleteIndex !== null}
         onOpenChange={(open) => !open && setDeleteIndex(null)}

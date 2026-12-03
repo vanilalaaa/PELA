@@ -4,3 +4,4 @@ export * from './wordCount';
 export * from './password';
 export * from './countdown';
 export * from './listeningImport';
+export * from './writingImport';

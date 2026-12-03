@@ -5,6 +5,7 @@
   "description": "Test vector JSON dùng chung giữa packages/domain (TS) và backend (Java).",
   "exports": {
     "./*.json": "./*.json",
-    "./*.csv": "./*.csv"
+    "./*.csv": "./*.csv",
+    "./*.txt": "./*.txt"
   }
 }

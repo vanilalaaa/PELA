@@ -1,0 +1,11 @@
+package com.pela.identity.application.port.out;
+
+import com.pela.identity.application.port.in.GetPublicProfilesUseCase.PublicProfile;
+import java.util.Collection;
+import java.util.List;
+import java.util.UUID;
+
+public interface PublicProfilePort {
+
+    List<PublicProfile> findPublicProfiles(Collection<UUID> userIds);
+}
