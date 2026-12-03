@@ -58,8 +58,22 @@ Việc đã biết phải làm nhưng chưa tới lượt. Khi bắt đầu mộ
 - **Tài khoản chỉ đăng nhập Google không có mật khẩu:** đổi email / đổi mật khẩu / xoá tài khoản đều cần nhập lại
   mật khẩu (UC-04, BR-33) nên các tài khoản này hiện không làm được. Cần chốt cách xác nhận khác (vd đăng nhập lại
   Google để lấy ID token mới) trước khi làm.
-- **avatar_url là đường dẫn trong bucket riêng tư:** `GET /v1/account` đã đổi sang URL ký tạm; leaderboard và hồ sơ
-  công khai (`PublicProfilePort`) vẫn trả nguyên giá trị cột - đổi sang URL ký tạm ở lô E.
+
+## Social (lô E)
+
+- **Lô E - các điểm tự quyết, cần chốt:** (1) Tài khoản "khả dụng" = learner `status = 'active'`; chưa xác minh, đình
+  chỉ, chờ xoá đều trả 404 `USER_NOT_FOUND` như có quan hệ chặn. (2) Huỷ lời mời đã gửi dùng `respond` với
+  `action = cancel` (không thêm endpoint). (3) Huỷ kết bạn khi không phải bạn trả 204. (4) Chặn và báo cáo được cả người
+  đã chặn mình. (5) `/profile/me` chỉ trả số liệu hiển thị; sửa thông tin vẫn qua `/account`; `wordsLearned` lấy
+  `user_stats.words_mastered` - AS-14 nói thẻ review/mastered, cần đối chiếu. (6) Gửi lại báo cáo cùng `reportId`
+  trả 200 với báo cáo cũ; `reportId` của người khác trả 409 `REPORT_ID_CONFLICT`.
+- **Thông báo `friend_request` / `friend_accepted` (CI-2):** chưa tạo vì cài đặt thông báo và push thuộc lô F. Khi
+  làm: không tạo thông báo khi có quan hệ chặn.
+- **Tìm kiếm người dùng chưa có index:** so khớp bằng `translate()` + `position()` quét bảng `users`. Đủ cho quy mô đồ
+  án; nhiều người dùng thì thêm cột chuẩn hoá + index trigram (`pg_trgm`).
+- **Danh sách bạn và lời mời chưa phân trang:** trả toàn bộ. Cần khi có giới hạn số bạn hoặc danh sách dài.
+- **Bảng xếp hạng Global chưa ẩn người đã chặn nhau:** BR-31 chỉ ghi Friends; nếu muốn ẩn cả Global thì lọc ở
+  `LeaderboardService`. Leaderboard nay trả `avatarUrl` dạng URL ký tạm (qua `GetPublicProfilesUseCase`).
 
 ## Writing
 
