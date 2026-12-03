@@ -65,15 +65,33 @@ Việc đã biết phải làm nhưng chưa tới lượt. Khi bắt đầu mộ
   chỉ, chờ xoá đều trả 404 `USER_NOT_FOUND` như có quan hệ chặn. (2) Huỷ lời mời đã gửi dùng `respond` với
   `action = cancel` (không thêm endpoint). (3) Huỷ kết bạn khi không phải bạn trả 204. (4) Chặn và báo cáo được cả người
   đã chặn mình. (5) `/profile/me` chỉ trả số liệu hiển thị; sửa thông tin vẫn qua `/account`; `wordsLearned` lấy
-  `user_stats.words_mastered` - AS-14 nói thẻ review/mastered, cần đối chiếu. (6) Gửi lại báo cáo cùng `reportId`
+  `user_stats.words_mastered` (D-7: "thuộc" = thẻ review/mastered, khớp AS-14). (6) Gửi lại báo cáo cùng `reportId`
   trả 200 với báo cáo cũ; `reportId` của người khác trả 409 `REPORT_ID_CONFLICT`.
-- **Thông báo `friend_request` / `friend_accepted` (CI-2):** chưa tạo vì cài đặt thông báo và push thuộc lô F. Khi
-  làm: không tạo thông báo khi có quan hệ chặn.
+- **Thông báo `friend_accepted`:** chưa tạo (lô F chỉ nối `friend_request`; cài đặt không có công tắc riêng).
 - **Tìm kiếm người dùng chưa có index:** so khớp bằng `translate()` + `position()` quét bảng `users`. Đủ cho quy mô đồ
   án; nhiều người dùng thì thêm cột chuẩn hoá + index trigram (`pg_trgm`).
 - **Danh sách bạn và lời mời chưa phân trang:** trả toàn bộ. Cần khi có giới hạn số bạn hoặc danh sách dài.
 - **Bảng xếp hạng Global chưa ẩn người đã chặn nhau:** BR-31 chỉ ghi Friends; nếu muốn ẩn cả Global thì lọc ở
   `LeaderboardService`. Leaderboard nay trả `avatarUrl` dạng URL ký tạm (qua `GetPublicProfilesUseCase`).
+
+## Notification / phản hồi (lô F)
+
+- **Adapter FCM/APNs thật (SI-4):** hiện `LoggingPushAdapter` chỉ ghi loại + số thiết bị. Cần bạn đồng ý cấu hình
+  Firebase (service account chỉ ở backend) trước khi làm. Khi làm cần thêm tiêu đề/nội dung push theo ngôn ngữ của
+  learner (hiện payload chỉ có `type`, `notificationId`) và xoá token FCM trả lỗi "unregistered".
+- **Lô F - các điểm tự quyết, cần chốt:** (1) Tắt công tắc tổng hoặc công tắc loại thì không tạo cả thông báo trong
+  app lẫn push. (2) Nhắc học gửi khi đã tới `remind_time` và hôm nay chưa học; nhắc "sắp mất streak" từ
+  `notification.streak_at_risk_local_time` (21:00) khi có streak, chưa học hôm nay và hôm qua có học. Mỗi loại tối đa 1
+  lần/ngày local (khoá `dedupe_key`, V19). Job quét 15 phút một lần nên trễ tối đa ~15 phút. (3) Huy hiệu
+  (`badge_earned`) chỉ theo công tắc tổng. (4) Thông báo chỉ chứa id, không có tên; client tự lấy hồ sơ.
+  (5) `/settings/help`, `/settings/about` đọc JSON trong `system_setting`; liên kết điều khoản/chính sách/email hỗ
+  trợ đang null - cần nội dung thật.
+- **Chưa nối các nguồn thông báo khác:** `writing_graded` (mục Writing), `badge_earned`, `new_content` (Admin publish
+  Topic, lô G), `friend_overtake` (bảng xếp hạng). Dùng `NotifyUseCase`.
+- **Ảnh chụp trong báo cáo sự cố (UC-31, `app_report.screenshot_path`):** chưa hỗ trợ tải ảnh. Cần signed upload URL
+  vào bucket riêng tư và xoá khi đóng báo cáo (DI-7).
+- **Dọn thông báo cũ (giữ 90 ngày):** chưa có job xoá.
+- **Job nhắc học quét toàn bộ learner mỗi 15 phút:** theo lô 500; quy mô lớn thì lọc theo giờ local trong SQL.
 
 ## Writing
 
