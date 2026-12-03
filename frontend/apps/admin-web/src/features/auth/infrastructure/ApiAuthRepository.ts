@@ -1,17 +1,6 @@
-import { toApiRequestError, toNetworkError, type PelaClient } from '@pela/api-contract'
+import { toApiRequestError, type PelaClient } from '@pela/api-contract'
+import { send } from '@/core/infrastructure/http/send'
 import type { AdminMe, AuthRepository } from '../application/types'
-
-/** Chạy lời gọi openapi-fetch: lỗi mạng (fetch reject) thành ApiRequestError status 0; HTTP lỗi thành ApiRequestError theo khuôn chung. */
-async function send<T>(run: () => Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T | undefined> {
-  let result: { data?: T; error?: unknown; response: Response }
-  try {
-    result = await run()
-  } catch (cause) {
-    throw toNetworkError(cause)
-  }
-  if (!result.response.ok) throw toApiRequestError(result.response.status, result.error, result.response.headers)
-  return result.data
-}
 
 /** Hiện thực AuthRepository qua createPelaClient (openapi: /auth/login, /admin/me, /auth/logout). */
 export function createApiAuthRepository(client: PelaClient): AuthRepository {

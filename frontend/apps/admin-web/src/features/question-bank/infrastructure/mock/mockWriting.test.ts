@@ -1,0 +1,230 @@
+// @vitest-environment node
+import { ApiRequestError } from '@pela/api-contract'
+import adminData from '@pela/fixtures/mock/writing-admin.json'
+import sampleTxt from '@pela/fixtures/mock/writing-import.txt?raw'
+import { describe, expect, it } from 'vitest'
+import { mapImportError } from '../../application/importErrors'
+import type { WritingItemInput, WritingJob, WritingListQuery } from '../../application/writingTypes'
+import { createMockWriting, type MockWriting } from './createMockWriting'
+import type { StorageLike } from '../mock/mockListeningStore'
+
+const file = (text: string, name = 'Writing-Prompts-A1.txt') => new File([text], name, { type: 'text/plain' })
+const query = (over: Partial<WritingListQuery> = {}): WritingListQuery => ({ q: '', topic: null, cefrLevel: null, questionType: null, status: null, sort: null, page: 1, pageSize: 20, ...over })
+const input = (over: Partial<WritingItemInput> = {}): WritingItemInput => ({ text: 'Write about your best friend and why you like them.', scoringNote: 'Nêu đủ ý.', topic: 'Daily Life', cefrLevel: 'A1', questionType: 'paragraph', minWords: 20, maxWords: 40, ...over })
+
+async function ready(m: MockWriting, text = sampleTxt, name?: string): Promise<WritingJob> {
+  const queued = await m.import.uploadImport(file(text, name))
+  expect(queued.status).toBe('queued')
+  return m.import.getImport(queued.jobId)
+}
+const failureOf = async (p: Promise<unknown>) => {
+  try {
+    await p
+  } catch (e) {
+    expect(e).toBeInstanceOf(ApiRequestError)
+    return mapImportError(e)
+  }
+  throw new Error('expected rejection')
+}
+
+describe('mock Writing: nhập', () => {
+  it('tải tệp .txt mẫu: job queued rồi preview_ready với 28 thẻ, ghi chú AI và từ tệp', async () => {
+    const m = createMockWriting()
+    const job = await ready(m)
+    expect(job.status).toBe('preview_ready')
+    expect(job.items).toHaveLength(28)
+    expect(job.items[0]).toMatchObject({ topic: 'Travel', questionType: 'email', cefrLevel: 'A1', minWords: 20, maxWords: 40, noteSource: 'ai' })
+    expect(job.items[3]!.noteSource).toBe('file')
+    expect(job.issues).toEqual([])
+  })
+
+  it('cảnh báo trùng: đề mẫu giống đề đã lưu thì có duplicates kèm độ giống; đề khác thì không', async () => {
+    const m = createMockWriting()
+    const job = await ready(m)
+    const withDup = job.items.filter((i) => i.duplicates.length > 0)
+    expect(withDup.length).toBeGreaterThan(0)
+    expect(withDup[0]!.duplicates[0]!.similarity).toBeGreaterThanOrEqual(adminData.duplicateThreshold)
+    const unique = await ready(m, '1. [Travel - email] Describe a completely unrelated adventure involving zebras and submarines yesterday. (~20-40 words)')
+    expect(unique.items[0]!.duplicates).toEqual([])
+  })
+
+  it('.docx dùng tệp mẫu theo cấp trong tên tệp; sai định dạng, rỗng, quá cỡ bị từ chối', async () => {
+    const m = createMockWriting()
+    const docx = await m.import.uploadImport(new File(['x'], 'Writing-Prompts-A1.docx'))
+    expect((await m.import.getImport(docx.jobId)).items.length).toBe(28)
+    expect(await failureOf(m.import.uploadImport(new File(['x'], 'de.doc')))).toEqual({ kind: 'unsupportedType' })
+    expect(await failureOf(m.import.uploadImport(new File([''], 'de.txt')))).toEqual({ kind: 'fileEmpty' })
+    const big = new File([new Uint8Array(adminData.limits.maxFileBytes + 1)], 'big.txt')
+    expect(await failureOf(m.import.uploadImport(big))).toEqual({ kind: 'fileTooLarge', maxMb: 5 })
+  })
+
+  it('mốc extractfail: job failed EXTRACTION_FAILED, "Thử lại" (reprocess cả job) lần hai thành công', async () => {
+    const m = createMockWriting()
+    const job = await ready(m, sampleTxt, 'extractfail-A1.txt')
+    expect(job).toMatchObject({ status: 'failed', error: 'EXTRACTION_FAILED', items: [] })
+    const retried = await m.import.reprocess(job.jobId, null)
+    expect(retried.status).toBe('queued')
+    expect((await m.import.getImport(job.jobId)).status).toBe('preview_ready')
+  })
+
+  it('tệp .txt không có dòng đề nào: failed EXTRACTION_FAILED', async () => {
+    const job = await ready(createMockWriting(), 'not a prompt list at all')
+    expect(job).toMatchObject({ status: 'failed', error: 'EXTRACTION_FAILED' })
+  })
+
+  it('sửa thẻ tự lưu (PATCH preview), tính lại duplicates và lỗi theo thẻ; xóa thẻ = gửi danh sách ngắn hơn', async () => {
+    const m = createMockWriting()
+    const job = await ready(m)
+    const items = job.items.map((i) => ({ ...i }))
+    items[1] = { ...items[1]!, text: '', topic: 'Sports' }
+    const after = await m.import.patchPreview(job.jobId, items)
+    expect(after.issues.map((i) => [i.itemIndex, i.code])).toEqual([[1, 'TEXT_REQUIRED'], [1, 'TOPIC_UNKNOWN']])
+    const removed = await m.import.patchPreview(job.jobId, items.slice(2))
+    expect(removed.items).toHaveLength(26)
+  })
+
+  it('Xử lý lại một thẻ: quay về kết quả trích gốc và ghi chú AI; thẻ lạ → 404', async () => {
+    const m = createMockWriting()
+    const job = await ready(m)
+    const items = job.items.map((i) => ({ ...i }))
+    items[0] = { ...items[0]!, text: 'Edited text', scoringNote: 'Tự sửa', minWords: 25 }
+    await m.import.patchPreview(job.jobId, items)
+    const out = await m.import.reprocess(job.jobId, 0)
+    expect(out.items[0]).toMatchObject({ text: job.items[0]!.text, minWords: 20, noteSource: 'ai' })
+    expect(out.items[0]!.scoringNote).not.toBe('Tự sửa')
+    expect(await failureOf(m.import.reprocess(job.jobId, 99))).toEqual({ kind: 'notFound' })
+  })
+
+  it('Xử lý lại đúng thẻ sau khi đã xóa một thẻ phía trước', async () => {
+    const m = createMockWriting()
+    const job = await ready(m)
+    const withoutFirst = job.items.slice(1)
+    await m.import.patchPreview(job.jobId, withoutFirst)
+    const edited = withoutFirst.map((i) => ({ ...i }))
+    edited[0] = { ...edited[0]!, text: 'Changed' }
+    await m.import.patchPreview(job.jobId, edited)
+    const out = await m.import.reprocess(job.jobId, 0)
+    expect(out.items[0]!.text).toBe(job.items[1]!.text)
+  })
+
+  it('hủy job: cancelled và không sửa được nữa (409)', async () => {
+    const m = createMockWriting()
+    const job = await ready(m)
+    expect((await m.import.cancel(job.jobId)).status).toBe('cancelled')
+    expect(await failureOf(m.import.patchPreview(job.jobId, []))).toEqual({ kind: 'notEditable' })
+  })
+})
+
+describe('mock Writing: lưu', () => {
+  it('lưu job hợp lệ tạo đề active trong kho; job chuyển saved; lưu lại → 409', async () => {
+    const m = createMockWriting()
+    const before = (await m.catalog.listItems(query())).total
+    const job = await ready(m)
+    const result = await m.import.save(job.jobId)
+    expect(result.itemIds).toHaveLength(28)
+    expect((await m.catalog.listItems(query())).total).toBe(before + 28)
+    expect((await m.import.getImport(job.jobId)).status).toBe('saved')
+    expect(await failureOf(m.import.save(job.jobId))).toEqual({ kind: 'notEditable' })
+  })
+
+  it('còn thẻ lỗi: 422 WRITING_ITEM_INVALID kèm details.issues, không lưu gì', async () => {
+    const m = createMockWriting()
+    const job = await ready(m)
+    const items = job.items.map((i) => ({ ...i }))
+    items[2] = { ...items[2]!, scoringNote: '' }
+    await m.import.patchPreview(job.jobId, items)
+    const before = (await m.catalog.listItems(query())).total
+    try {
+      await m.import.save(job.jobId)
+      throw new Error('expected rejection')
+    } catch (e) {
+      expect(e).toMatchObject({ status: 422, code: 'WRITING_ITEM_INVALID', details: { issues: [{ itemIndex: 2, field: 'scoringNote', code: 'SCORING_NOTE_REQUIRED' }] } })
+    }
+    expect((await m.catalog.listItems(query())).total).toBe(before)
+  })
+
+  it('xóa hết thẻ rồi lưu: 422 NO_ITEMS', async () => {
+    const m = createMockWriting()
+    const job = await ready(m)
+    await m.import.patchPreview(job.jobId, [])
+    await expect(m.import.save(job.jobId)).rejects.toMatchObject({ status: 422, code: 'NO_ITEMS' })
+  })
+
+  it('mốc embedfail: lần lưu đầu 503 EMBEDDING_UNAVAILABLE, giữ nguyên bản xem trước, lưu lại thành công', async () => {
+    const m = createMockWriting()
+    const job = await ready(m, sampleTxt, 'embedfail-A1.txt')
+    const before = (await m.catalog.listItems(query())).total
+    expect(await failureOf(m.import.save(job.jobId))).toEqual({ kind: 'embeddingUnavailable' })
+    expect((await m.catalog.listItems(query())).total).toBe(before)
+    expect((await m.import.getImport(job.jobId)).status).toBe('preview_ready')
+    expect((await m.import.save(job.jobId)).itemIds).toHaveLength(28)
+  })
+
+  it('đề chứa EMBEDFAIL luôn 503 (lưu, sửa, tạo thủ công)', async () => {
+    const m = createMockWriting()
+    const job = await ready(m)
+    const items = job.items.map((i) => ({ ...i }))
+    items[0] = { ...items[0]!, text: `${items[0]!.text} ${adminData.markers.embedFailText}` }
+    await m.import.patchPreview(job.jobId, items)
+    expect(await failureOf(m.import.save(job.jobId))).toEqual({ kind: 'embeddingUnavailable' })
+    expect(await failureOf(m.import.createItem(input({ text: `x ${adminData.markers.embedFailText}` })))).toEqual({ kind: 'embeddingUnavailable' })
+  })
+})
+
+describe('mock Writing: danh sách, sửa, ngừng sử dụng', () => {
+  it('danh sách phân trang phía server, lọc và tìm không dấu', async () => {
+    const m = createMockWriting()
+    const all = await m.catalog.listItems(query())
+    expect(all.total).toBe(adminData.seedItems.length)
+    expect(all.items).toHaveLength(20)
+    expect((await m.catalog.listItems(query({ page: 3 }))).items).toHaveLength(adminData.seedItems.length - 40)
+    const retired = await m.catalog.listItems(query({ status: 'retired' }))
+    expect(retired.items.every((i) => i.status === 'retired')).toBe(true)
+    expect(retired.total).toBeGreaterThan(0)
+    expect((await m.catalog.listItems(query({ cefrLevel: 'B2' }))).items.every((i) => i.cefrLevel === 'B2')).toBe(true)
+    expect((await m.catalog.listItems(query({ q: 'TRIP' }))).total).toBeGreaterThan(0)
+    expect((await m.catalog.listItems(query({ sort: { field: 'cefrLevel', dir: 'desc' } }))).items[0]!.cefrLevel).toBe('C2')
+  })
+
+  it('sửa đề đã lưu; sai luật 422; đề đã ngừng 409', async () => {
+    const m = createMockWriting()
+    const { items } = await m.catalog.listItems(query({ status: 'active' }))
+    const id = items[0]!.itemId
+    const saved = await m.import.updateItem(id, input({ text: 'New prompt text for this item please.' }))
+    expect(saved.text).toBe('New prompt text for this item please.')
+    await expect(m.import.updateItem(id, input({ minWords: 5 }))).rejects.toMatchObject({ status: 422, code: 'WRITING_ITEM_INVALID' })
+    await m.import.retireItem(id)
+    expect(await failureOf(m.import.updateItem(id, input()))).toEqual({ kind: 'conflict' })
+  })
+
+  it('ngừng sử dụng đặt retired kèm retiredAt, gọi lại vẫn 200; nhập thủ công tạo đề active', async () => {
+    const m = createMockWriting()
+    const created = await m.import.createItem(input())
+    expect(created.status).toBe('active')
+    const retired = await m.import.retireItem(created.itemId)
+    expect(retired).toMatchObject({ status: 'retired' })
+    expect(retired.retiredAt).not.toBeNull()
+    expect((await m.import.retireItem(created.itemId)).retiredAt).toBe(retired.retiredAt)
+    expect((await m.import.getItem(created.itemId)).status).toBe('retired')
+  })
+
+  it('options và dải job từ kho giả', async () => {
+    const m = createMockWriting()
+    expect((await m.catalog.getOptions()).topics).toHaveLength(7)
+    const job = await ready(m)
+    expect((await m.catalog.listJobs()).map((j) => j.jobId)).toEqual([job.jobId])
+    await m.import.save(job.jobId)
+    expect(await m.catalog.listJobs()).toEqual([])
+  })
+
+  it('kho lưu vào storage và đọc lại được; reset về dữ liệu mẫu', async () => {
+    const mem = new Map<string, string>()
+    const storage: StorageLike = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => void mem.set(k, v) }
+    const a = createMockWriting({ storage })
+    const created = await a.import.createItem(input())
+    const b = createMockWriting({ storage })
+    expect((await b.import.getItem(created.itemId)).text).toBe(created.text)
+    b.reset()
+    expect((await b.catalog.listItems(query())).total).toBe(adminData.seedItems.length)
+  })
+})

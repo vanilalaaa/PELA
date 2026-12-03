@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Outlet, useLocation, useMatches } from 'react-router'
 import { useDocumentTitle } from '@/core/hooks/useDocumentTitle'
+import { usePageTitleStore } from '@/core/hooks/pageTitleOverride'
 import { OfflineBanner } from '@/core/ui/offline-banner'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
@@ -16,7 +17,8 @@ export function AdminLayout() {
   const { t } = useTranslation()
   const { pathname } = useLocation()
   const handle = useMatches().map((m) => m.handle).filter(isRouteHandle).at(-1)
-  const title = handle ? t(handle.titleKey) : t('app.name')
+  const override = usePageTitleStore((s) => s.title)
+  const title = override ?? (handle ? t(handle.titleKey) : t('app.name'))
   const firstRender = useRef(true)
 
   useDocumentTitle(title)

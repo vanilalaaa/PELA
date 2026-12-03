@@ -19,7 +19,7 @@ const columns: Column<Row>[] = [
 ]
 const make = (n: number): Row[] => Array.from({ length: n }, (_, i) => ({ id: `r${i + 1}`, name: `Tên ${i + 1}`, note: `Ghi chú rất dài số ${i + 1}` }))
 
-type Extra = Partial<Pick<DataTableProps<Row>, 'status' | 'isFetching' | 'onRetry' | 'onRowOpen' | 'emptyState'>> & { rows?: Row[]; total?: number }
+type Extra = Partial<Pick<DataTableProps<Row>, 'status' | 'isFetching' | 'onRetry' | 'onRowOpen' | 'emptyState' | 'rowActions'>> & { rows?: Row[]; total?: number }
 const seen = { search: '' }
 const report = (value: string) => void (seen.search = value)
 
@@ -110,6 +110,16 @@ describe('DataTable: sắp xếp', () => {
     await user.click(btn())
     expect(seen.search).toBe('')
     expect(th).toHaveAttribute('aria-sort', 'descending')
+  })
+})
+
+describe('DataTable: menu thao tác của dòng', () => {
+  it('rowActions trả null thì dòng đó không có nút menu; dòng khác vẫn có', () => {
+    setup({ rows: make(2), total: 2, rowActions: (r) => (r.id === 'r1' ? null : <span>mục</span>) })
+    const first = screen.getByText('Tên 1').closest('tr')!
+    const second = screen.getByText('Tên 2').closest('tr')!
+    expect(within(first).queryByRole('button', { name: t('table.rowActions', { name: 'r1' }) })).not.toBeInTheDocument()
+    expect(within(second).getByRole('button', { name: t('table.rowActions', { name: 'r2' }) })).toBeInTheDocument()
   })
 })
 

@@ -1,0 +1,656 @@
+{
+  "_note": "Dữ liệu mẫu cho mock Report và Báo lỗi (admin-web, UC-29). Tham chiếu 'seed:N' và 'sample:N' là học viên của learners-admin.json (cùng id); 'gone:N' là tài khoản đã xóa hẳn. 'accounts' chỉ dùng khi mock Report chạy riêng; trong app, tên và trạng thái người dùng lấy từ mock Tài khoản người học để hai trang luôn khớp. Mốc thời gian tính lùi từ lúc mock chạy (daysAgo, giờ Việt Nam). Dữ liệu mẫu do FE tạo, KHÔNG phải seed của backend.",
+  "accounts": [
+    {
+      "ref": "seed:1",
+      "fullName": "Minh Anh Demo",
+      "username": "demo_minhanh",
+      "status": "active"
+    },
+    {
+      "ref": "seed:2",
+      "fullName": "Bao Demo",
+      "username": "demo_bao",
+      "status": "active"
+    },
+    {
+      "ref": "seed:3",
+      "fullName": "Chi Demo",
+      "username": "demo_chi",
+      "status": "active"
+    },
+    {
+      "ref": "seed:4",
+      "fullName": "Dung Demo",
+      "username": "demo_dung",
+      "status": "active"
+    },
+    {
+      "ref": "seed:5",
+      "fullName": "Em Demo",
+      "username": "demo_em",
+      "status": "active"
+    },
+    {
+      "ref": "seed:6",
+      "fullName": "Giang Demo",
+      "username": "demo_giang",
+      "status": "active"
+    },
+    {
+      "ref": "seed:7",
+      "fullName": "Hoa Demo",
+      "username": "demo_hoa",
+      "status": "active"
+    },
+    {
+      "ref": "seed:8",
+      "fullName": "Khoa Demo",
+      "username": "demo_khoa",
+      "status": "suspended",
+      "suspendedDaysLeft": 6
+    },
+    {
+      "ref": "sample:1",
+      "fullName": "Nguyễn Văn Bình",
+      "username": "binh_nguyen",
+      "status": "active"
+    },
+    {
+      "ref": "sample:2",
+      "fullName": "Trần Văn Linh",
+      "username": "linh_tran",
+      "status": "active"
+    },
+    {
+      "ref": "sample:3",
+      "fullName": "Lê Văn Tú",
+      "username": "tu_le",
+      "status": "active"
+    },
+    {
+      "ref": "sample:4",
+      "fullName": "Phạm Ngọc Hà",
+      "username": "ha_pham",
+      "status": "active"
+    },
+    {
+      "ref": "sample:5",
+      "fullName": "Hoàng Ngọc Phúc",
+      "username": "phuc_hoang",
+      "status": "suspended",
+      "suspendedDaysLeft": 3
+    },
+    {
+      "ref": "sample:6",
+      "fullName": "Vũ Ngọc An",
+      "username": "an_vu",
+      "status": "active"
+    },
+    {
+      "ref": "sample:7",
+      "fullName": "Đặng Văn Lan",
+      "username": "lan_dang",
+      "status": "active"
+    },
+    {
+      "ref": "sample:8",
+      "fullName": "Bùi Văn Trang",
+      "username": "trang_bui",
+      "status": "active"
+    },
+    {
+      "ref": "sample:9",
+      "fullName": "Đỗ Văn Dương",
+      "username": "duong_do",
+      "status": "active"
+    },
+    {
+      "ref": "sample:10",
+      "fullName": "Ngô Ngọc Nam",
+      "username": "nam_ngo",
+      "status": "active"
+    },
+    {
+      "ref": "sample:11",
+      "fullName": "Nguyễn Ngọc Yến",
+      "username": "yen_nguyen",
+      "status": "active"
+    },
+    {
+      "ref": "sample:12",
+      "fullName": "Trần Ngọc Khánh",
+      "username": "khanh_tran",
+      "status": "suspended",
+      "suspendedDaysLeft": null
+    },
+    {
+      "ref": "sample:13",
+      "fullName": "Lê Văn Thảo",
+      "username": "thao_le",
+      "status": "active"
+    },
+    {
+      "ref": "sample:14",
+      "fullName": "Phạm Văn Cường",
+      "username": "cuong_pham",
+      "status": "suspended",
+      "suspendedDaysLeft": 7
+    },
+    {
+      "ref": "sample:15",
+      "fullName": "Hoàng Văn Mai",
+      "username": "mai_hoang",
+      "status": "active"
+    },
+    {
+      "ref": "sample:16",
+      "fullName": "Vũ Ngọc Vy",
+      "username": "vy_vu",
+      "status": "active"
+    },
+    {
+      "ref": "sample:17",
+      "fullName": "Đặng Ngọc Hiếu",
+      "username": "hieu_dang",
+      "status": "active"
+    },
+    {
+      "ref": "sample:18",
+      "fullName": "Bùi Ngọc Quân",
+      "username": "quan_bui",
+      "status": "pending_deletion"
+    },
+    {
+      "ref": "sample:19",
+      "fullName": "Đỗ Văn Bình",
+      "username": "binh_do",
+      "status": "active"
+    },
+    {
+      "ref": "sample:20",
+      "fullName": "Ngô Văn Linh",
+      "username": "linh_ngo",
+      "status": "active"
+    },
+    {
+      "ref": "sample:21",
+      "fullName": "Nguyễn Văn Tú",
+      "username": "tu_nguyen",
+      "status": "active"
+    },
+    {
+      "ref": "sample:22",
+      "fullName": "Trần Ngọc Hà",
+      "username": "ha_tran",
+      "status": "active"
+    },
+    {
+      "ref": "sample:23",
+      "fullName": "Lê Ngọc Phúc",
+      "username": "phuc_le",
+      "status": "suspended",
+      "suspendedDaysLeft": 14
+    },
+    {
+      "ref": "sample:24",
+      "fullName": "Phạm Ngọc An",
+      "username": "an_pham",
+      "status": "active"
+    }
+  ],
+  "userReports": [
+    {
+      "k": 1,
+      "reporter": "sample:2",
+      "target": "sample:7",
+      "reason": "spam",
+      "daysAgo": 0,
+      "time": "08:40",
+      "status": "open"
+    },
+    {
+      "k": 2,
+      "reporter": "sample:4",
+      "target": "sample:7",
+      "reason": "offensive_name",
+      "daysAgo": 0,
+      "time": "07:15",
+      "status": "open"
+    },
+    {
+      "k": 3,
+      "reporter": "seed:2",
+      "target": "sample:7",
+      "reason": "other",
+      "daysAgo": 1,
+      "time": "21:05",
+      "status": "open",
+      "note": "Tên và ảnh đại diện giống một giáo viên trong ứng dụng, dễ gây hiểu lầm."
+    },
+    {
+      "k": 4,
+      "reporter": "sample:6",
+      "target": "sample:9",
+      "reason": "impersonation",
+      "daysAgo": 1,
+      "time": "16:30",
+      "status": "open"
+    },
+    {
+      "k": 5,
+      "reporter": "seed:5",
+      "target": "seed:8",
+      "reason": "spam",
+      "daysAgo": 1,
+      "time": "09:20",
+      "status": "open"
+    },
+    {
+      "k": 6,
+      "reporter": "sample:10",
+      "target": "sample:18",
+      "reason": "offensive_name",
+      "daysAgo": 2,
+      "time": "11:45",
+      "status": "open"
+    },
+    {
+      "k": 7,
+      "reporter": "sample:11",
+      "target": "sample:15",
+      "reason": "inappropriate_avatar",
+      "daysAgo": 2,
+      "time": "14:10",
+      "status": "open"
+    },
+    {
+      "k": 8,
+      "reporter": "sample:13",
+      "target": "sample:16",
+      "reason": "other",
+      "daysAgo": 3,
+      "time": "19:00",
+      "status": "open",
+      "note": "Liên tục gửi lời mời kết bạn kèm đường dẫn quảng cáo."
+    },
+    {
+      "k": 9,
+      "reporter": "seed:1",
+      "target": "sample:12",
+      "reason": "spam",
+      "daysAgo": 3,
+      "time": "10:25",
+      "status": "open"
+    },
+    {
+      "k": 10,
+      "reporter": "sample:20",
+      "target": "sample:21",
+      "reason": "spam",
+      "daysAgo": 4,
+      "time": "08:05",
+      "status": "open"
+    },
+    {
+      "k": 11,
+      "reporter": "sample:22",
+      "target": "sample:19",
+      "reason": "offensive_name",
+      "daysAgo": 4,
+      "time": "22:15",
+      "status": "open"
+    },
+    {
+      "k": 12,
+      "reporter": "sample:24",
+      "target": "sample:17",
+      "reason": "impersonation",
+      "daysAgo": 5,
+      "time": "13:40",
+      "status": "open"
+    },
+    {
+      "k": 13,
+      "reporter": "sample:8",
+      "target": "sample:20",
+      "reason": "inappropriate_avatar",
+      "daysAgo": 6,
+      "time": "17:55",
+      "status": "open"
+    },
+    {
+      "k": 14,
+      "reporter": "sample:1",
+      "target": "sample:24",
+      "reason": "spam",
+      "daysAgo": 7,
+      "time": "09:35",
+      "status": "open"
+    },
+    {
+      "k": 15,
+      "reporter": "sample:2",
+      "target": "sample:14",
+      "reason": "offensive_name",
+      "daysAgo": 9,
+      "time": "10:10",
+      "status": "actioned",
+      "action": "ban_temporary",
+      "banDays": 7
+    },
+    {
+      "k": 16,
+      "reporter": "sample:3",
+      "target": "sample:5",
+      "reason": "spam",
+      "daysAgo": 11,
+      "time": "15:20",
+      "status": "actioned",
+      "action": "ban_temporary",
+      "banDays": 30
+    },
+    {
+      "k": 17,
+      "reporter": "sample:6",
+      "target": "sample:12",
+      "reason": "impersonation",
+      "daysAgo": 14,
+      "time": "09:00",
+      "status": "actioned",
+      "action": "ban_permanent",
+      "banDays": null
+    },
+    {
+      "k": 18,
+      "reporter": "sample:7",
+      "target": "sample:3",
+      "reason": "spam",
+      "daysAgo": 16,
+      "time": "12:30",
+      "status": "dismissed"
+    },
+    {
+      "k": 19,
+      "reporter": "sample:9",
+      "target": "sample:4",
+      "reason": "offensive_name",
+      "daysAgo": 18,
+      "time": "18:45",
+      "status": "dismissed"
+    },
+    {
+      "k": 20,
+      "reporter": "seed:3",
+      "target": "sample:10",
+      "reason": "other",
+      "daysAgo": 20,
+      "time": "08:15",
+      "status": "dismissed",
+      "note": "Biệt danh có từ ngữ gây khó chịu nhưng không vi phạm."
+    },
+    {
+      "k": 21,
+      "reporter": "sample:4",
+      "target": "gone:1",
+      "reason": "spam",
+      "daysAgo": 23,
+      "time": "20:00",
+      "status": "dismissed"
+    },
+    {
+      "k": 22,
+      "reporter": "seed:6",
+      "target": "sample:23",
+      "reason": "inappropriate_avatar",
+      "daysAgo": 25,
+      "time": "11:10",
+      "status": "actioned",
+      "action": "ban_temporary",
+      "banDays": 14
+    },
+    {
+      "k": 23,
+      "reporter": "sample:15",
+      "target": "sample:2",
+      "reason": "impersonation",
+      "daysAgo": 28,
+      "time": "14:50",
+      "status": "dismissed"
+    },
+    {
+      "k": 24,
+      "reporter": "sample:16",
+      "target": "sample:8",
+      "reason": "spam",
+      "daysAgo": 31,
+      "time": "09:45",
+      "status": "dismissed"
+    },
+    {
+      "k": 25,
+      "reporter": "sample:18",
+      "target": "sample:11",
+      "reason": "offensive_name",
+      "daysAgo": 35,
+      "time": "16:05",
+      "status": "dismissed"
+    },
+    {
+      "k": 26,
+      "reporter": "seed:7",
+      "target": "sample:6",
+      "reason": "other",
+      "daysAgo": 40,
+      "time": "13:20",
+      "status": "dismissed",
+      "note": "Báo nhầm người."
+    }
+  ],
+  "appReports": [
+    {
+      "k": 1,
+      "reporter": "sample:2",
+      "category": "bug",
+      "source": "shake",
+      "message": "Bấm nút phát audio ở câu 3 thì app đứng, phải tắt app mở lại mới dùng tiếp được.",
+      "screen": "Luyện nghe · Bài 12, câu 3",
+      "appVersion": "1.4.2",
+      "platform": "Android",
+      "device": "Samsung Galaxy A54",
+      "os": "Android 14",
+      "daysAgo": 0,
+      "time": "10:12",
+      "status": "open",
+      "related": {
+        "kind": "listening_clip",
+        "id": "c1c00000-0000-4000-8000-000000000001",
+        "title": "Clip nghe: Nhận phòng khách sạn"
+      },
+      "screenshot": {
+        "fileName": "man-hinh-luyen-nghe.png",
+        "sizeBytes": 421888
+      }
+    },
+    {
+      "k": 2,
+      "reporter": "sample:4",
+      "category": "wrong_content",
+      "source": "settings",
+      "message": "Đáp án câu 5 bài Giao tiếp hằng ngày ghi sai, đáp án đúng phải là B.",
+      "screen": "Bài học 12",
+      "appVersion": "1.4.2",
+      "platform": "iOS",
+      "device": "iPhone 13",
+      "os": "iOS 17.2",
+      "daysAgo": 0,
+      "time": "08:55",
+      "status": "open",
+      "related": {
+        "kind": "lesson_question",
+        "id": "9b900000-0000-4000-8000-000000000105",
+        "title": "Câu hỏi 5 · Giao tiếp hằng ngày"
+      }
+    },
+    {
+      "k": 3,
+      "reporter": "sample:6",
+      "category": "suggestion",
+      "source": "settings",
+      "message": "Nên có chế độ tối cho màn hình Luyện nghe.",
+      "screen": "Hồ sơ",
+      "appVersion": "1.4.1",
+      "platform": "Android",
+      "device": "Google Pixel 7",
+      "os": "Android 14",
+      "daysAgo": 1,
+      "time": "21:30",
+      "status": "open"
+    },
+    {
+      "k": 4,
+      "reporter": null,
+      "category": "bug",
+      "source": "shake",
+      "message": "Màn hình trắng sau khi nộp bài Writing, phải mở lại ứng dụng.",
+      "screen": "Writing · Nộp bài",
+      "appVersion": "1.4.2",
+      "platform": "iOS",
+      "device": "iPhone 12",
+      "os": "iOS 16.6",
+      "daysAgo": 2,
+      "time": "09:40",
+      "status": "open",
+      "screenshot": {
+        "fileName": "man-hinh-trang.png",
+        "sizeBytes": 305152
+      }
+    },
+    {
+      "k": 5,
+      "reporter": "sample:9",
+      "category": "other",
+      "source": "settings",
+      "message": "Thông báo nhắc học gửi sai giờ so với giờ tôi đã đặt.",
+      "screen": "Cài đặt · Thông báo",
+      "appVersion": "1.4.1",
+      "platform": "Android",
+      "device": "Xiaomi Redmi Note 12",
+      "os": "Android 13",
+      "daysAgo": 3,
+      "time": "18:20",
+      "status": "open"
+    },
+    {
+      "k": 6,
+      "reporter": "sample:11",
+      "category": "bug",
+      "source": "shake",
+      "message": "Streak không tăng dù tôi đã học xong bài hôm qua.",
+      "screen": "Trang chủ",
+      "appVersion": "1.4.2",
+      "platform": "Android",
+      "device": "OPPO Reno 8",
+      "os": "Android 13",
+      "daysAgo": 5,
+      "time": "07:50",
+      "status": "open",
+      "screenshot": {
+        "fileName": "streak-khong-tang.png",
+        "sizeBytes": 268288
+      }
+    },
+    {
+      "k": 7,
+      "reporter": "sample:3",
+      "category": "bug",
+      "source": "shake",
+      "message": "Âm thanh bài nghe bị rè ở cuối đoạn hội thoại.",
+      "screen": "Luyện nghe · Bài 7, câu 1",
+      "appVersion": "1.4.1",
+      "platform": "Android",
+      "device": "Samsung Galaxy S22",
+      "os": "Android 13",
+      "daysAgo": 9,
+      "time": "12:00",
+      "status": "resolved",
+      "related": {
+        "kind": "listening_clip",
+        "id": "c1c00000-0000-4000-8000-000000000001",
+        "title": "Clip nghe: Nhận phòng khách sạn"
+      },
+      "resolutionNote": "Đã tạo lại audio cho bài nghe này.",
+      "screenshotRemoved": true
+    },
+    {
+      "k": 8,
+      "reporter": "sample:5",
+      "category": "suggestion",
+      "source": "settings",
+      "message": "Cho phép đặt mục tiêu học theo số phút.",
+      "screen": "Hồ sơ",
+      "appVersion": "1.4.1",
+      "platform": "iOS",
+      "device": "iPhone 14",
+      "os": "iOS 17.1",
+      "daysAgo": 12,
+      "time": "20:10",
+      "status": "dismissed",
+      "screenshotRemoved": true
+    },
+    {
+      "k": 9,
+      "reporter": "sample:7",
+      "category": "wrong_content",
+      "source": "settings",
+      "message": "Bản dịch tiếng Việt của câu 2 bài Du lịch chưa đúng nghĩa.",
+      "screen": "Bài học 6",
+      "appVersion": "1.4.0",
+      "platform": "Android",
+      "device": "Vivo Y36",
+      "os": "Android 13",
+      "daysAgo": 15,
+      "time": "11:35",
+      "status": "resolved",
+      "related": {
+        "kind": "lesson_question",
+        "id": "9b900000-0000-4000-8000-000000000105",
+        "title": "Câu hỏi 5 · Giao tiếp hằng ngày"
+      },
+      "resolutionNote": "Đã sửa bản dịch.",
+      "screenshotRemoved": true
+    },
+    {
+      "k": 10,
+      "reporter": "sample:8",
+      "category": "other",
+      "source": "settings",
+      "message": "Không nhận được email xác nhận khi đổi mật khẩu.",
+      "screen": "Cài đặt · Tài khoản",
+      "appVersion": "1.4.0",
+      "platform": "iOS",
+      "device": "iPhone SE",
+      "os": "iOS 16.3",
+      "daysAgo": 21,
+      "time": "15:25",
+      "status": "dismissed",
+      "screenshotRemoved": true
+    },
+    {
+      "k": 11,
+      "reporter": null,
+      "category": "bug",
+      "source": "shake",
+      "message": "Ứng dụng thoát đột ngột khi mở Daily Challenge.",
+      "screen": "Daily Challenge",
+      "appVersion": "1.4.0",
+      "platform": "Android",
+      "device": "Realme 10",
+      "os": "Android 12",
+      "daysAgo": 30,
+      "time": "08:30",
+      "status": "resolved",
+      "screenshotRemoved": true
+    }
+  ]
+}

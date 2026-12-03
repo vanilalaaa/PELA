@@ -9,6 +9,7 @@ Khoá JSON dùng `snake_case`. Khi đổi luật nghiệp vụ, sửa fixture tr
 - `challenge-compose-cases.json` — chọn từ cho Daily/Weekly Challenge trước khi sinh câu (UC-21, UC-22, Challenge.Generate.DueList/Size): `composeChallenge` (TS) và `ChallengeComposer` (Java)
 - `word-count-cases.json` — đếm từ Writing (UC-10): `countWords` (TS) và `TextAnalysis.countWords` (Java)
 - `password-cases.json` — luật mật khẩu (Auth.Register.Validate) và mức độ mạnh: `evaluatePassword` (TS)
+- `writing-import-cases.json` — kiểm một thẻ đề Writing khi nhập (UC-19, 20 ≤ minWords ≤ maxWords ≤ 300): `validateWritingItem` (TS); JUnit nhờ Văn nối (API-38)
 
 ## `mock/` — dữ liệu giả cho Mock repository (ngoại lệ camelCase)
 

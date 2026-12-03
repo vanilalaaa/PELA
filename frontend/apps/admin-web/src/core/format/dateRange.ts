@@ -49,3 +49,19 @@ export function toApiDateRange(from: string | null | undefined, to: string | nul
     to: isIsoDate(to) ? `${addDays(to, 1)}T00:00:00+07:00` : null,
   }
 }
+
+/**
+ * Kỳ nhanh của bộ lọc ngày: nút Ngày / Tuần / Tháng / Năm đặt khoảng ngày tính lùi từ hôm nay (giờ Việt Nam, gồm cả hôm nay):
+ * Ngày = hôm nay, Tuần = 7 ngày, Tháng = 30 ngày, Năm = 12 tháng (365 ngày). Server chỉ nhận khoảng ngày, không có tham số kỳ.
+ */
+export const PERIODS = ['day', 'week', 'month', 'year'] as const
+export type Period = (typeof PERIODS)[number]
+const PERIOD_DAYS: Record<Period, number> = { day: 1, week: 7, month: 30, year: 365 }
+
+export const isPeriod = (value: string | null | undefined): value is Period => PERIODS.includes(value as Period)
+
+/** Khoảng ngày (yyyy-mm-dd, hai đầu gồm cả) của một kỳ, tính từ hôm nay theo giờ Việt Nam. */
+export function periodRange(period: Period, now: number = Date.now()): { from: string; to: string } {
+  const to = todayVn(now)
+  return { from: addDays(to, -(PERIOD_DAYS[period] - 1)), to }
+}
