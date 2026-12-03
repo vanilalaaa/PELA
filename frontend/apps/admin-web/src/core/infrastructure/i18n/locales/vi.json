@@ -811,8 +811,6 @@
     "newTitle": "Thêm đề Writing",
     "newSubtitle": "Tải tệp chứa nhiều đề, xem trước từng đề, sửa tại chỗ rồi lưu vào kho.",
     "back": "Quay lại danh sách",
-    "notConnected": "Writing chưa nối API",
-    "notConnectedBody": "Chưa có API cho Question Bank Writing nên chưa nhập hoặc xem đề ở đây.",
     "steps": {
       "label": "Các bước nhập",
       "upload": "Tải tệp",

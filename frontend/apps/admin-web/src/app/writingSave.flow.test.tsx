@@ -24,7 +24,7 @@ function setup(opts: { text?: string; name?: string } = {}) {
     { initialEntries: [`/new?job=${jobId}`] },
   )
   render(
-    <TestProviders writing={{ import: mock.import, catalog: mock.catalog, connected: true }}>
+    <TestProviders writing={{ import: mock.import, catalog: mock.catalog }}>
       <RouterProvider router={router} />
     </TestProviders>,
   )

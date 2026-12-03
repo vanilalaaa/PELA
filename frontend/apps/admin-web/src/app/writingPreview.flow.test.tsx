@@ -17,7 +17,7 @@ function setup(text = sampleTxt, name = 'Writing-Prompts-A1.txt') {
   const reprocess = vi.spyOn(mock.import, 'reprocess')
   const router = createMemoryRouter([{ path: '/new', element: <WritingImportPage /> }], { initialEntries: [`/new?job=${jobId}`] })
   render(
-    <TestProviders writing={{ import: mock.import, catalog: mock.catalog, connected: true }}>
+    <TestProviders writing={{ import: mock.import, catalog: mock.catalog }}>
       <RouterProvider router={router} />
     </TestProviders>,
   )
@@ -69,7 +69,7 @@ describe('WritingPreviewEditor: hiển thị', () => {
     const jobId = mock.createJob('a.txt', `1. [Travel - email] ${first} (~20-40 words)`)
     const router = createMemoryRouter([{ path: '/new', element: <WritingImportPage /> }], { initialEntries: [`/new?job=${jobId}`] })
     render(
-      <TestProviders writing={{ import: mock.import, catalog: mock.catalog, connected: true }}>
+      <TestProviders writing={{ import: mock.import, catalog: mock.catalog }}>
         <RouterProvider router={router} />
       </TestProviders>,
     )

@@ -17,7 +17,6 @@ import { mapImportError, needsReload, type ImportFailure } from '../application/
 import type { SavedWritingItem, WritingItemInput, WritingOptions } from '../application/writingTypes'
 import { useInvalidateWriting, useWritingOptions, writingKeys } from './useWritingData'
 import { WritingItemForm } from './WritingItemForm'
-import { WritingNotConnected } from './WritingNotConnected'
 import { WritingRetireDialog } from './WritingRetireDialog'
 import { WritingStatusBadge } from './WritingStatusBadge'
 import { writingFailureText } from './writingErrorText'
@@ -42,17 +41,9 @@ export function WritingItemEditPage() {
   const { itemId = '' } = useParams()
   const options = useWritingOptions()
   const [version, setVersion] = useState(0)
-  const item = useQuery({ queryKey: writingKeys.item(itemId), queryFn: () => writing.import.getItem(itemId), enabled: writing.connected, retry: false })
+  const item = useQuery({ queryKey: writingKeys.item(itemId), queryFn: () => writing.import.getItem(itemId), retry: false })
   useDocumentTitle(t('writing.edit.title'))
 
-  if (!writing.connected) {
-    return (
-      <>
-        <PageHeader title={t('writing.edit.title')} />
-        <WritingNotConnected />
-      </>
-    )
-  }
   if (item.isError) {
     return (
       <>

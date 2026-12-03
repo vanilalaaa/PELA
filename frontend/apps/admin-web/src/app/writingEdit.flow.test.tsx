@@ -26,7 +26,7 @@ function setup(id: string, opts: { writing?: WritingUseCases } = {}) {
     ],
     { initialEntries: [`/question-bank/writing/${id}`] },
   )
-  const writing = opts.writing ?? { import: mock.import, catalog: mock.catalog, connected: true }
+  const writing = opts.writing ?? { import: mock.import, catalog: mock.catalog }
   render(
     <TestProviders writing={writing}>
       <RouterProvider router={router} />
@@ -146,12 +146,6 @@ describe('Sửa đề Writing đã lưu', () => {
     expect((textBox() as HTMLTextAreaElement).value).toContain(' x')
   })
 
-  it('chạy API chưa nối: banner thay cho form', async () => {
-    setup('x', { writing: stubWriting({ connected: false }) })
-    expect(await screen.findByText(t('writing.notConnected'))).toBeInTheDocument()
-    expect(screen.queryByRole('form')).not.toBeInTheDocument()
-  })
-
   it('Ngừng sử dụng ở trang sửa: cảnh báo cache Writing AI, xác nhận xong chuyển sang chỉ xem; đề đã ngừng không còn nút', async () => {
     const { user, mock } = setup(ACTIVE.itemId)
     await screen.findByDisplayValue(ACTIVE.text)
@@ -218,7 +212,7 @@ describe('Topbar của trang sửa đề Writing', () => {
       { initialEntries: [`/question-bank/writing/${id}`] },
     )
     render(
-      <TestProviders writing={{ import: mock.import, catalog: mock.catalog, connected: true }}>
+      <TestProviders writing={{ import: mock.import, catalog: mock.catalog }}>
         <RouterProvider router={router} />
       </TestProviders>,
     )

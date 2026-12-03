@@ -86,8 +86,6 @@ export async function bootstrap(): Promise<UseCases> {
     })
     writing = await wireWriting({
       client: null,
-      importSource: 'mock',
-      catalogSource: 'mock',
       loadMock: async () => {
         const { createMockWriting } = await import('@/features/question-bank/infrastructure/mock/createMockWriting')
         return createMockWriting({ storage: safeLocalStorage(), latencyMs: 250, jobQueuedMs: 800, jobProcessingMs: 1500 })
@@ -110,7 +108,7 @@ export async function bootstrap(): Promise<UseCases> {
     listening = await wireListening({ client: apiClient, catalogSource: sourceOf('listeningCatalog') })
     learners = await wireLearners({ client: apiClient })
     reports = await wireReports({ client: apiClient })
-    writing = await wireWriting({ client: apiClient, importSource: sourceOf('writingImport'), catalogSource: sourceOf('writingCatalog'), uploader: createSignedFileUploader(apiClient) })
+    writing = await wireWriting({ client: apiClient, uploader: createSignedFileUploader(apiClient) })
   }
   return { auth: createAuthUseCases(repo, tokenStore), listening, learners, reports, writing, serverClock }
 }

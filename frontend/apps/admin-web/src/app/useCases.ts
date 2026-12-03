@@ -16,13 +16,12 @@ export interface ListeningUseCases {
 }
 
 /**
- * Nhập và quản lý đề Writing. `connected = false` khi chạy API thật mà openapi chưa có endpoint Writing (API-34…API-37):
- * trang Writing hiện banner dev "Writing chưa nối API", ẩn nút Thêm và không gọi gì (không dùng mock).
+ * Nhập và quản lý đề Writing. Chạy API thật thì mọi thao tác đi qua `/admin/imports` và `/admin/question-bank` (Bảng 6.13);
+ * phần không có trong thiết kế (nhập thủ công API-37, topic API-30, dải job API-31) khai ở `catalog.capabilities` để giao diện ẩn.
  */
 export interface WritingUseCases {
   import: WritingImportPort
   catalog: WritingCatalogPort
-  connected: boolean
 }
 
 /** Use case của toàn app, tiêm từ composition root (app/container.ts); trang chỉ gọi qua hook `useUseCases`. */

@@ -18,7 +18,6 @@ import { mapImportError } from '../application/importErrors'
 import type { WritingJob, WritingOptions } from '../application/writingTypes'
 import { ImportSteps } from './ImportSteps'
 import { useInvalidateWriting, useWritingJob, useWritingOptions, writingKeys } from './useWritingData'
-import { WritingNotConnected } from './WritingNotConnected'
 import { WritingPreviewEditor } from './WritingPreviewEditor'
 import { WritingUploadStep } from './WritingUploadStep'
 import { writingFailureText } from './writingErrorText'
@@ -35,7 +34,7 @@ export function WritingImportPage() {
   const jobId = params.get('job')
   const options = useWritingOptions()
   const invalidate = useInvalidateWriting()
-  const job = useWritingJob(writing.connected ? jobId : null)
+  const job = useWritingJob(jobId)
   const [cancelOpen, setCancelOpen] = useState(false)
   useDocumentTitle(t('writing.newTitle'))
 
@@ -78,15 +77,9 @@ export function WritingImportPage() {
           </>
         }
       />
-      {!writing.connected ? (
-        <WritingNotConnected />
-      ) : (
-        <>
-          {/* Bản xem trước tự hiện thanh bước theo số lỗi hiện tại. */}
-          {data?.status === 'preview_ready' ? null : <ImportSteps ns="writing" last="save" step={data?.status === 'saved' ? 3 : 1} />}
-          <Body jobId={jobId} job={job} onUploaded={(j) => setJob(j.jobId)} onRestart={() => setJob(null)} options={options} />
-        </>
-      )}
+      {/* Bản xem trước tự hiện thanh bước theo số lỗi hiện tại. */}
+      {data?.status === 'preview_ready' ? null : <ImportSteps ns="writing" last="save" step={data?.status === 'saved' ? 3 : 1} />}
+      <Body jobId={jobId} job={job} onUploaded={(j) => setJob(j.jobId)} onRestart={() => setJob(null)} options={options} />
       <ConfirmDialog
         open={cancelOpen}
         onOpenChange={setCancelOpen}
