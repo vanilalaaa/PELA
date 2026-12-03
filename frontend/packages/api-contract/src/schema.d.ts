@@ -1025,6 +1025,159 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Xem cài đặt thông báo (UC-27); chưa lưu lần nào thì trả mặc định */
+        get: operations["getNotificationSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Cập nhật cài đặt thông báo (UC-27) - chỉ các trường gửi lên */
+        patch: operations["updateNotificationSettings"];
+        trace?: never;
+    };
+    "/devices/{deviceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Đăng ký hoặc cập nhật push token của thiết bị (UC-27, SI-4)
+         * @description Thiết bị đã gắn với tài khoản khác (đăng nhập tài khoản mới) thì chuyển sang người gọi.
+         */
+        put: operations["registerDevice"];
+        post?: never;
+        /** Huỷ đăng ký thiết bị khi đăng xuất (UC-27); thiết bị không thuộc người gọi thì không làm gì */
+        delete: operations["unregisterDevice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hộp thông báo, mới nhất trước (UC-27)
+         * @description `type`: daily_reminder, streak_at_risk, friend_request, writing_graded, new_content, friend_overtake, badge_earned.
+         *     Nội dung hiển thị do client dựng theo `type` và `payload` (chỉ id/ngày, không có PII; vd friend_request
+         *     {requestId, fromUserId}, daily_reminder {localDate}).
+         */
+        get: operations["listNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Đánh dấu thông báo đã đọc (UC-27) */
+        post: operations["markNotificationsRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Đánh giá ứng dụng - số sao và nhận xét (UC-28) */
+        post: operations["rateApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Báo cáo sự cố kèm ngữ cảnh (UC-31); idempotent theo reportId do client sinh
+         * @description Gửi lại cùng `reportId` trả lại báo cáo cũ (200). `context` chỉ nhận các khoá screen, appVersion, device, os
+         *     (mỗi giá trị ≤ 100 ký tự). `questionId`/`clipId` không tồn tại thì bỏ qua. Ảnh chụp chưa hỗ trợ.
+         */
+        post: operations["reportAppIssue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/help": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Câu hỏi thường gặp (system_setting settings.help) */
+        get: operations["getHelp"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/about": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Giới thiệu, điều khoản và chính sách (system_setting settings.about)
+         * @description Phiên bản app do client tự hiển thị; liên kết null = chưa có.
+         */
+        get: operations["getAbout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/me": {
         parameters: {
             query?: never;
@@ -1976,6 +2129,18 @@ export interface components {
             relation: "none" | "friend" | "outgoing";
             /** Format: uuid */
             requestId?: string | null;
+        };
+        NotificationSettings: {
+            /** @description Tắt thì không tạo thông báo và không gửi push loại nào */
+            masterEnabled: boolean;
+            dailyReminder: boolean;
+            /** @description Giờ local HH:mm */
+            remindTime: string;
+            streakAtRisk: boolean;
+            newContent: boolean;
+            friendRequest: boolean;
+            friendOvertake: boolean;
+            writingFeedback: boolean;
         };
         WritingSubmitRequest: {
             /**
@@ -4952,6 +5117,340 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    getNotificationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cài đặt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    updateNotificationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    masterEnabled?: boolean;
+                    dailyReminder?: boolean;
+                    /** @description HH:mm */
+                    remindTime?: string;
+                    streakAtRisk?: boolean;
+                    newContent?: boolean;
+                    friendRequest?: boolean;
+                    friendOvertake?: boolean;
+                    writingFeedback?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Cài đặt sau khi cập nhật */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    registerDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    platform: "android" | "ios";
+                    /** @description Token FCM/APNs; null = chưa cấp quyền */
+                    pushToken?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Đã lưu */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    unregisterDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đã huỷ */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listNotifications: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Một trang thông báo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            notificationId: string;
+                            type: string;
+                            payload: {
+                                [key: string]: unknown;
+                            };
+                            /** Format: date-time */
+                            readAt?: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        page: number;
+                        limit: number;
+                        total: number;
+                        unreadCount: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    markNotificationsRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    notificationIds?: string[];
+                    /** @description true = đánh dấu tất cả; khi đó bỏ qua notificationIds */
+                    all?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Số thông báo chưa đọc còn lại */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        unreadCount: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    rateApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    stars: number;
+                    comment?: string | null;
+                    appVersion?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Đã ghi nhận */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        ratingId: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    reportAppIssue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    reportId: string;
+                    /** @enum {string} */
+                    category: "bug" | "wrong_content" | "suggestion" | "other";
+                    message: string;
+                    /** @enum {string} */
+                    source: "settings" | "shake";
+                    context?: {
+                        screen?: string;
+                        appVersion?: string;
+                        device?: string;
+                        os?: string;
+                    };
+                    /** Format: uuid */
+                    questionId?: string | null;
+                    /** Format: uuid */
+                    clipId?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Đã ghi nhận */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        reportId: string;
+                        /** @enum {string} */
+                        status: "open" | "resolved" | "dismissed";
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description REPORT_ID_CONFLICT - reportId đã thuộc người khác */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getHelp: {
+        parameters: {
+            query?: {
+                lang?: "vi" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Nội dung trợ giúp; ngôn ngữ chưa có nội dung thì trả tiếng Việt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lang: string;
+                        faqs: {
+                            question: string;
+                            answer: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getAbout: {
+        parameters: {
+            query?: {
+                lang?: "vi" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Thông tin */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lang: string;
+                        description?: string | null;
+                        termsUrl?: string | null;
+                        privacyUrl?: string | null;
+                        supportEmail?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getAdminMe: {

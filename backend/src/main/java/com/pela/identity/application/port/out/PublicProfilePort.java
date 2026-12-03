@@ -12,5 +12,8 @@ public interface PublicProfilePort {
     /** Chỉ learner status = 'active'. */
     List<PublicProfile> findActiveLearners(Collection<UUID> userIds);
 
+    List<com.pela.identity.application.port.in.UserDirectoryUseCase.LearnerZone> activeLearnerZones(UUID afterUserId,
+            int limit);
+
     List<PublicProfile> searchActiveLearners(String normalizedQuery, Collection<UUID> excludeIds, int limit);
 }

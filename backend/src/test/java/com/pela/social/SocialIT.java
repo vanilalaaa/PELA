@@ -151,6 +151,7 @@ class SocialIT extends PostgresIntegrationTest {
         respond(bob, requestId, "accept");
         sendRequest(carol, alice);
 
+        Integer before = jdbc.queryForObject("SELECT count(*) FROM notification WHERE user_id = ?", Integer.class, bob);
         call(alice, post("/v1/users/" + bob + "/block")).andExpect(status().isNoContent());
         call(alice, post("/v1/users/" + bob + "/block")).andExpect(status().isNoContent());
         call(alice, get("/v1/friends")).andExpect(jsonPath("$.items.length()").value(0));
@@ -161,7 +162,7 @@ class SocialIT extends PostgresIntegrationTest {
         call(alice, get("/v1/users/blocked")).andExpect(jsonPath("$.items[0].userId").value(bob.toString()));
         // Người bị chặn không nhận thông báo nào
         Integer notes = jdbc.queryForObject("SELECT count(*) FROM notification WHERE user_id = ?", Integer.class, bob);
-        assertThat(notes).isZero();
+        assertThat(notes).isEqualTo(before);
 
         call(alice, delete("/v1/users/" + bob + "/block")).andExpect(status().isNoContent());
         call(bob, get("/v1/profile/" + alice)).andExpect(status().isOk()).andExpect(jsonPath("$.relation").value("none"));

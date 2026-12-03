@@ -20,4 +20,10 @@ public interface UserDirectoryUseCase {
 
     /** {@code normalizedQuery} đã qua {@code SearchText.normalize}; khớp một phần họ tên hoặc username. */
     List<PublicProfile> search(String normalizedQuery, Set<UUID> excludeIds, int limit);
+
+    /** Learner đang hoạt động theo thứ tự user_id, sau {@code afterUserId} (null = từ đầu) - cho job nhắc học. */
+    List<LearnerZone> activeLearnerZones(UUID afterUserId, int limit);
+
+    record LearnerZone(UUID userId, String timezone) {
+    }
 }

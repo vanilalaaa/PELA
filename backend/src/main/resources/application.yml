@@ -55,6 +55,9 @@ pela:
     import-queue-delay: PT1M
     # BR-12: kiểm tra mỗi phút; chỉ tính lại leaderboard_entry khi quá system_setting leaderboard.recompute_minutes
     leaderboard-check-delay: PT1M
+    # CI-2: nhắc học hằng ngày và "sắp mất streak" theo giờ local (mỗi loại tối đa 1 lần/ngày/learner)
+    daily-reminder-cron: "0 */15 * * * *"
+    streak-at-risk-cron: "0 5/15 * * * *"
   supabase:
     url: ${SUPABASE_URL:}
     # apikey cho endpoint auth công khai (signup, token, recover, verify…)

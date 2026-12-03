@@ -1,6 +1,8 @@
 package com.pela.social.application.usecase;
 
 import com.pela.identity.application.port.in.GetPublicProfilesUseCase.PublicProfile;
+import com.pela.notification.application.port.in.NotifyUseCase;
+import com.pela.notification.domain.NotificationType;
 import com.pela.shared.application.port.out.ClockPort;
 import com.pela.shared.application.port.out.IdGeneratorPort;
 import com.pela.shared.application.port.out.TransactionPort;
@@ -25,9 +27,11 @@ public class FriendshipService implements FriendshipUseCase {
     private final ClockPort clock;
     private final IdGeneratorPort ids;
     private final TransactionPort tx;
+    private final NotifyUseCase notifications;
 
     public FriendshipService(SocialGraph graph, FriendshipPort friendships, ClockPort clock, IdGeneratorPort ids,
-            TransactionPort tx) {
+            TransactionPort tx, NotifyUseCase notifications) {
+        this.notifications = notifications;
         this.graph = graph;
         this.friendships = friendships;
         this.clock = clock;
@@ -72,7 +76,7 @@ public class FriendshipService implements FriendshipUseCase {
         }
         SocialGraph.View view = graph.of(userId);
         graph.visible(view, targetId).orElseThrow(SocialErrors::userNotFound);
-        return tx.inTransaction(() -> {
+        RelationResult result = tx.inTransaction(() -> {
             var existing = friendships.activeBetween(userId, targetId);
             if (existing.isPresent()) {
                 Friendship f = existing.get();
@@ -94,6 +98,13 @@ public class FriendshipService implements FriendshipUseCase {
             }
             return new RelationResult(targetId, Relation.OUTGOING.json(), id);
         });
+        if (Relation.OUTGOING.json().equals(result.relation())) {
+            // CI-2: báo người nhận (chỉ id, client tự lấy hồ sơ); gửi sau khi đã ghi lời mời
+            notifications.notify(targetId, NotificationType.FRIEND_REQUEST,
+                    Map.of("requestId", result.requestId().toString(), "fromUserId", userId.toString()),
+                    "friend_request:" + result.requestId());
+        }
+        return result;
     }
 
     @Override

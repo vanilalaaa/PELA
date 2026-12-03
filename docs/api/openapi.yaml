@@ -1661,6 +1661,263 @@ paths:
         '422':
           description: "VALIDATION_FAILED (details[].field = note | reason); CANNOT_REPORT_SELF"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /settings/notifications:
+    get:
+      summary: Xem cài đặt thông báo (UC-27); chưa lưu lần nào thì trả mặc định
+      operationId: getNotificationSettings
+      tags: [notification]
+      responses:
+        '200':
+          description: Cài đặt
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    patch:
+      summary: Cập nhật cài đặt thông báo (UC-27) - chỉ các trường gửi lên
+      operationId: updateNotificationSettings
+      tags: [notification]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                masterEnabled: {type: boolean}
+                dailyReminder: {type: boolean}
+                remindTime: {type: string, description: HH:mm}
+                streakAtRisk: {type: boolean}
+                newContent: {type: boolean}
+                friendRequest: {type: boolean}
+                friendOvertake: {type: boolean}
+                writingFeedback: {type: boolean}
+      responses:
+        '200':
+          description: Cài đặt sau khi cập nhật
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /devices/{deviceId}:
+    put:
+      summary: Đăng ký hoặc cập nhật push token của thiết bị (UC-27, SI-4)
+      description: Thiết bị đã gắn với tài khoản khác (đăng nhập tài khoản mới) thì chuyển sang người gọi.
+      operationId: registerDevice
+      tags: [notification]
+      parameters:
+        - {name: deviceId, in: path, required: true, schema: {type: string, maxLength: 100}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [platform]
+              properties:
+                platform: {type: string, enum: [android, ios]}
+                pushToken: {type: [string, 'null'], maxLength: 512, description: Token FCM/APNs; null = chưa cấp quyền}
+      responses:
+        '204': {description: Đã lưu}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    delete:
+      summary: Huỷ đăng ký thiết bị khi đăng xuất (UC-27); thiết bị không thuộc người gọi thì không làm gì
+      operationId: unregisterDevice
+      tags: [notification]
+      parameters:
+        - {name: deviceId, in: path, required: true, schema: {type: string, maxLength: 100}}
+      responses:
+        '204': {description: Đã huỷ}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /notifications:
+    get:
+      summary: Hộp thông báo, mới nhất trước (UC-27)
+      description: |
+        `type`: daily_reminder, streak_at_risk, friend_request, writing_graded, new_content, friend_overtake, badge_earned.
+        Nội dung hiển thị do client dựng theo `type` và `payload` (chỉ id/ngày, không có PII; vd friend_request
+        {requestId, fromUserId}, daily_reminder {localDate}).
+      operationId: listNotifications
+      tags: [notification]
+      parameters:
+        - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200':
+          description: Một trang thông báo
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, limit, total, unreadCount]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [notificationId, type, payload, createdAt]
+                      properties:
+                        notificationId: {type: string, format: uuid}
+                        type: {type: string}
+                        payload: {type: object, additionalProperties: true}
+                        readAt: {type: [string, 'null'], format: date-time}
+                        createdAt: {type: string, format: date-time}
+                  page: {type: integer}
+                  limit: {type: integer}
+                  total: {type: integer}
+                  unreadCount: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /notifications/read:
+    post:
+      summary: Đánh dấu thông báo đã đọc (UC-27)
+      operationId: markNotificationsRead
+      tags: [notification]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                notificationIds: {type: array, maxItems: 100, items: {type: string, format: uuid}}
+                all: {type: boolean, description: true = đánh dấu tất cả; khi đó bỏ qua notificationIds}
+      responses:
+        '200':
+          description: Số thông báo chưa đọc còn lại
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [unreadCount]
+                properties:
+                  unreadCount: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /app-rating:
+    post:
+      summary: Đánh giá ứng dụng - số sao và nhận xét (UC-28)
+      operationId: rateApp
+      tags: [feedback]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stars]
+              properties:
+                stars: {type: integer, minimum: 1, maximum: 5}
+                comment: {type: [string, 'null'], maxLength: 500}
+                appVersion: {type: [string, 'null'], maxLength: 20}
+      responses:
+        '201':
+          description: Đã ghi nhận
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ratingId]
+                properties:
+                  ratingId: {type: string, format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /app-reports:
+    post:
+      summary: Báo cáo sự cố kèm ngữ cảnh (UC-31); idempotent theo reportId do client sinh
+      description: |
+        Gửi lại cùng `reportId` trả lại báo cáo cũ (200). `context` chỉ nhận các khoá screen, appVersion, device, os
+        (mỗi giá trị ≤ 100 ký tự). `questionId`/`clipId` không tồn tại thì bỏ qua. Ảnh chụp chưa hỗ trợ.
+      operationId: reportAppIssue
+      tags: [feedback]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reportId, category, message, source]
+              properties:
+                reportId: {type: string, format: uuid}
+                category: {type: string, enum: [bug, wrong_content, suggestion, other]}
+                message: {type: string, maxLength: 1000}
+                source: {type: string, enum: [settings, shake]}
+                context:
+                  type: object
+                  properties:
+                    screen: {type: string, maxLength: 100}
+                    appVersion: {type: string, maxLength: 100}
+                    device: {type: string, maxLength: 100}
+                    os: {type: string, maxLength: 100}
+                questionId: {type: [string, 'null'], format: uuid}
+                clipId: {type: [string, 'null'], format: uuid}
+      responses:
+        '200':
+          description: Đã ghi nhận
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reportId, status, createdAt]
+                properties:
+                  reportId: {type: string, format: uuid}
+                  status: {type: string, enum: [open, resolved, dismissed]}
+                  createdAt: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409':
+          description: "REPORT_ID_CONFLICT - reportId đã thuộc người khác"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /settings/help:
+    get:
+      summary: Câu hỏi thường gặp (system_setting settings.help)
+      operationId: getHelp
+      tags: [feedback]
+      parameters:
+        - {name: lang, in: query, schema: {type: string, enum: [vi, en], default: vi}}
+      responses:
+        '200':
+          description: Nội dung trợ giúp; ngôn ngữ chưa có nội dung thì trả tiếng Việt
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [lang, faqs]
+                properties:
+                  lang: {type: string}
+                  faqs:
+                    type: array
+                    items:
+                      type: object
+                      required: [question, answer]
+                      properties:
+                        question: {type: string}
+                        answer: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/about:
+    get:
+      summary: Giới thiệu, điều khoản và chính sách (system_setting settings.about)
+      description: Phiên bản app do client tự hiển thị; liên kết null = chưa có.
+      operationId: getAbout
+      tags: [feedback]
+      parameters:
+        - {name: lang, in: query, schema: {type: string, enum: [vi, en], default: vi}}
+      responses:
+        '200':
+          description: Thông tin
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [lang]
+                properties:
+                  lang: {type: string}
+                  description: {type: [string, 'null']}
+                  termsUrl: {type: [string, 'null']}
+                  privacyUrl: {type: [string, 'null']}
+                  supportEmail: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /admin/me:
     get:
       summary: Hồ sơ Admin — Admin web gọi để xác nhận quyền (SEC-3)
@@ -2821,6 +3078,18 @@ components:
         userId: {type: string, format: uuid}
         relation: {type: string, enum: [none, friend, outgoing]}
         requestId: {type: [string, 'null'], format: uuid}
+    NotificationSettings:
+      type: object
+      required: [masterEnabled, dailyReminder, remindTime, streakAtRisk, newContent, friendRequest, friendOvertake, writingFeedback]
+      properties:
+        masterEnabled: {type: boolean, description: Tắt thì không tạo thông báo và không gửi push loại nào}
+        dailyReminder: {type: boolean}
+        remindTime: {type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$', description: Giờ local HH:mm}
+        streakAtRisk: {type: boolean}
+        newContent: {type: boolean}
+        friendRequest: {type: boolean}
+        friendOvertake: {type: boolean}
+        writingFeedback: {type: boolean}
     WritingSubmitRequest:
       type: object
       required: [submissionId, promptSource, text]

@@ -50,6 +50,11 @@ public class PublicProfileService implements GetPublicProfilesUseCase, UserDirec
         return profiles.searchActiveLearners(normalizedQuery, excludeIds, limit).stream().map(this::signed).toList();
     }
 
+    @Override
+    public List<LearnerZone> activeLearnerZones(UUID afterUserId, int limit) {
+        return profiles.activeLearnerZones(afterUserId, limit);
+    }
+
     private Map<UUID, PublicProfile> index(List<PublicProfile> list) {
         Map<UUID, PublicProfile> out = new LinkedHashMap<>();
         list.forEach(p -> out.put(p.userId(), signed(p)));

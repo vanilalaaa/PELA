@@ -60,6 +60,19 @@ public class JdbcPublicProfileAdapter implements PublicProfilePort {
                 """, params, JdbcPublicProfileAdapter::map);
     }
 
+    @Override
+    public List<com.pela.identity.application.port.in.UserDirectoryUseCase.LearnerZone> activeLearnerZones(
+            UUID afterUserId, int limit) {
+        var params = new MapSqlParameterSource().addValue("after", afterUserId == null ? new UUID(0, 0) : afterUserId)
+                .addValue("limit", limit);
+        return named.query("""
+                SELECT user_id, timezone FROM users
+                WHERE status = 'active' AND role = 'learner' AND user_id > :after
+                ORDER BY user_id LIMIT :limit
+                """, params, (rs, i) -> new com.pela.identity.application.port.in.UserDirectoryUseCase.LearnerZone(
+                rs.getObject("user_id", UUID.class), rs.getString("timezone")));
+    }
+
     private static PublicProfile map(ResultSet rs, int i) throws SQLException {
         return new PublicProfile(rs.getObject("user_id", UUID.class), rs.getString("full_name"),
                 rs.getString("username"), rs.getString("avatar_url"), rs.getString("cefr_level"));
