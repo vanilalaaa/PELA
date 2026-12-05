@@ -2593,7 +2593,8 @@ paths:
             resetsAt}. Bài đã được lưu nháp.
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
     get:
-      summary: Lịch sử bài viết và xu hướng điểm (Writing.History.List)
+      summary: "[Legacy] Lịch sử bài viết và xu hướng điểm (Writing.History.List)"
+      description: Giữ cho client đang dùng (gồm cả nháp). Danh sách có phân trang, không gồm nháp, dùng `GET /practice/writing/history`.
       operationId: listWritingSubmissions
       tags: [writing]
       parameters:
@@ -2630,6 +2631,159 @@ paths:
         '403': {$ref: '#/components/responses/AccountBlocked'}
         '404':
           description: "Không có hoặc không phải bài của người gọi. Mã: SUBMISSION_NOT_FOUND"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /practice/writing/drafts:
+    get:
+      summary: Bài nháp Writing trên server (UC-10), sửa gần nhất trước
+      operationId: listWritingDrafts
+      tags: [writing]
+      responses:
+        '200':
+          description: Nháp
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/WritingDraft'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+    post:
+      summary: Tạo bài nháp (UC-10); idempotent theo draftId do client sinh
+      description: |
+        Nháp không trừ lượt chấm (BR-29), không kiểm số từ; đề được kiểm như khi nộp. draftId đã có thì trả bản hiện
+        có (200), không ghi đè. Tối đa `writing.max_drafts` nháp, `writing.draft_max_chars` ký tự. Nộp nháp bằng
+        `POST /practice/writing/submissions` với `submissionId = draftId`; hết lượt chấm thì bài vẫn là nháp.
+      operationId: createWritingDraft
+      tags: [writing]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [draftId]
+              properties:
+                draftId: {type: string, format: uuid}
+                promptSource: {type: string, enum: [bank, ai_generated, freeform], default: freeform}
+                promptQuestionId: {type: [string, 'null'], format: uuid}
+                ragCacheId: {type: [string, 'null'], format: uuid}
+                text: {type: string}
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WritingDraft'}
+        '200':
+          description: draftId đã có - bản hiện có
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WritingDraft'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '404':
+          description: PROMPT_NOT_FOUND
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: SUBMISSION_ID_CONFLICT, DRAFT_ALREADY_SUBMITTED, DRAFT_LIMIT_REACHED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /practice/writing/drafts/{draftId}:
+    put:
+      summary: Cập nhật nội dung bài nháp (UC-10) - ghi đè, đề giữ nguyên
+      operationId: updateWritingDraft
+      tags: [writing]
+      parameters:
+        - {name: draftId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: {type: string}
+      responses:
+        '200':
+          description: Nháp sau khi sửa
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WritingDraft'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '404':
+          description: DRAFT_NOT_FOUND
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: DRAFT_ALREADY_SUBMITTED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /practice/writing/history:
+    get:
+      summary: Lịch sử bài đã nộp, có phân trang, không gồm nháp (UC-10)
+      operationId: listWritingHistory
+      tags: [writing]
+      parameters:
+        - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200':
+          description: Một trang, nộp gần nhất trước
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, limit, total]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [submissionId, status, promptSource, wordCount]
+                      properties:
+                        submissionId: {type: string, format: uuid}
+                        status: {type: string, enum: [pending, graded, retry_queued, failed]}
+                        promptSource: {type: string}
+                        promptText: {type: [string, 'null']}
+                        wordCount: {type: integer}
+                        score: {type: [integer, 'null']}
+                        starsEarned: {type: [integer, 'null']}
+                        submittedAt: {type: [string, 'null'], format: date-time}
+                        gradedAt: {type: [string, 'null'], format: date-time}
+                  page: {type: integer}
+                  limit: {type: integer}
+                  total: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /practice/writing/vocab-suggestions/{suggestionId}/dismiss:
+    post:
+      summary: Bỏ qua từ gợi ý (UC-23); đã bỏ qua thì trả nguyên trạng
+      operationId: dismissWritingSuggestion
+      tags: [writing]
+      parameters:
+        - {name: suggestionId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Trạng thái mới
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [suggestionId, status]
+                properties:
+                  suggestionId: {type: string, format: uuid}
+                  status: {type: string, enum: [dismissed]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '404':
+          description: SUGGESTION_NOT_FOUND
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: SUGGESTION_ALREADY_ADDED
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /practice/writing/vocab-suggestions/{suggestionId}/add:
     post:
@@ -4247,6 +4401,19 @@ components:
                     exampleMeaning: {type: [string, 'null']}
                     imageUrl: {type: [string, 'null']}
                     audioUrl: {type: [string, 'null']}
+    WritingDraft:
+      type: object
+      required: [draftId, promptSource, text, wordCount, createdAt, updatedAt]
+      properties:
+        draftId: {type: string, format: uuid}
+        promptSource: {type: string, enum: [bank, ai_generated, freeform]}
+        promptQuestionId: {type: [string, 'null'], format: uuid}
+        ragCacheId: {type: [string, 'null'], format: uuid}
+        promptText: {type: [string, 'null']}
+        text: {type: string}
+        wordCount: {type: integer}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
     AdminUserRow:
       type: object
       required: [userId, role, status, createdAt]

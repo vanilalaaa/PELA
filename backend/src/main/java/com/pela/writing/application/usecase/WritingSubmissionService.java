@@ -2,7 +2,6 @@ package com.pela.writing.application.usecase;
 
 import com.pela.identity.application.port.in.GetCurrentUserUseCase;
 import com.pela.rag.application.port.in.GetServedPromptUseCase;
-import com.pela.rag.application.port.in.ServedPrompt;
 import com.pela.roadmap.application.port.in.VocabularyCatalogUseCase;
 import com.pela.shared.application.port.out.ClockPort;
 import com.pela.shared.application.port.out.SettingsPort;
@@ -16,7 +15,6 @@ import com.pela.writing.application.port.in.SubmitWritingUseCase;
 import com.pela.writing.application.port.in.WritingQueryUseCase;
 import com.pela.writing.application.port.out.GradingTriggerPort;
 import com.pela.writing.application.port.out.WritingPromptPort;
-import com.pela.writing.application.port.out.WritingPromptPort.BankPrompt;
 import com.pela.writing.application.port.out.WritingSubmissionPort;
 import com.pela.writing.application.port.out.WritingSubmissionPort.Existing;
 import com.pela.writing.application.port.out.WritingSubmissionPort.NewSubmission;
@@ -77,7 +75,8 @@ public class WritingSubmissionService implements SubmitWritingUseCase, WritingQu
         }
 
         String promptSource = command.promptSource() == null ? "freeform" : command.promptSource();
-        ResolvedPrompt prompt = resolvePrompt(userId, promptSource, command.promptQuestionId(), command.ragCacheId());
+        PromptResolver.ResolvedPrompt prompt = new PromptResolver(prompts, servedPrompts).resolve(userId, promptSource,
+                command.promptQuestionId(), command.ragCacheId());
         String text = command.text() == null ? "" : command.text().strip();
         int wordCount = TextAnalysis.countWords(text);
         int min = prompt != null && prompt.minWords() != null ? Math.max(MIN_WORDS, prompt.minWords()) : MIN_WORDS;
@@ -156,35 +155,6 @@ public class WritingSubmissionService implements SubmitWritingUseCase, WritingQu
     }
 
     /** Đề đã chọn: đề kho (questionId) hoặc đề AI đã phát cho đúng learner này (ragCacheId); null = tự do. */
-    private record ResolvedPrompt(UUID questionId, UUID ragCacheId, String text, Integer minWords, Integer maxWords) {
-    }
-
-    private ResolvedPrompt resolvePrompt(UUID userId, String promptSource, UUID promptQuestionId, UUID ragCacheId) {
-        return switch (promptSource) {
-            case "freeform" -> null;
-            case "bank" -> {
-                if (promptQuestionId == null) {
-                    throw new ValidationFailedException("VALIDATION_FAILED", "promptQuestionId is required for bank prompts",
-                            null);
-                }
-                BankPrompt bank = prompts.activePrompt(promptQuestionId)
-                        .orElseThrow(() -> new NotFoundException("PROMPT_NOT_FOUND", "Writing prompt not found", null));
-                yield new ResolvedPrompt(bank.questionId(), null, bank.text(), bank.minWords(), bank.maxWords());
-            }
-            // UC-24: đề AI nằm ở rag_question_cache, chỉ dùng được nếu đã phát cho chính learner này
-            case "ai_generated" -> {
-                if (ragCacheId == null) {
-                    throw new ValidationFailedException("VALIDATION_FAILED", "ragCacheId is required for AI prompts", null);
-                }
-                ServedPrompt served = servedPrompts.servedTo(userId, ragCacheId)
-                        .orElseThrow(() -> new NotFoundException("PROMPT_NOT_FOUND", "Writing prompt not found", null));
-                yield new ResolvedPrompt(null, served.cacheId(), served.promptText(), served.minWords(),
-                        served.maxWords());
-            }
-            default -> throw new ValidationFailedException("VALIDATION_FAILED", "Unknown promptSource", null);
-        };
-    }
-
     private ZoneId zoneOf(UUID userId) {
         String timezone = users.currentUser(userId).timezone();
         try {

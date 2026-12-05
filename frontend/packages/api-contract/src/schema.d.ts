@@ -1555,7 +1555,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lịch sử bài viết và xu hướng điểm (Writing.History.List) */
+        /**
+         * [Legacy] Lịch sử bài viết và xu hướng điểm (Writing.History.List)
+         * @description Giữ cho client đang dùng (gồm cả nháp). Danh sách có phân trang, không gồm nháp, dùng `GET /practice/writing/history`.
+         */
         get: operations["listWritingSubmissions"];
         put?: never;
         /**
@@ -1591,6 +1594,80 @@ export interface paths {
         get: operations["getWritingSubmission"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/practice/writing/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bài nháp Writing trên server (UC-10), sửa gần nhất trước */
+        get: operations["listWritingDrafts"];
+        put?: never;
+        /**
+         * Tạo bài nháp (UC-10); idempotent theo draftId do client sinh
+         * @description Nháp không trừ lượt chấm (BR-29), không kiểm số từ; đề được kiểm như khi nộp. draftId đã có thì trả bản hiện
+         *     có (200), không ghi đè. Tối đa `writing.max_drafts` nháp, `writing.draft_max_chars` ký tự. Nộp nháp bằng
+         *     `POST /practice/writing/submissions` với `submissionId = draftId`; hết lượt chấm thì bài vẫn là nháp.
+         */
+        post: operations["createWritingDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/practice/writing/drafts/{draftId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Cập nhật nội dung bài nháp (UC-10) - ghi đè, đề giữ nguyên */
+        put: operations["updateWritingDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/practice/writing/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lịch sử bài đã nộp, có phân trang, không gồm nháp (UC-10) */
+        get: operations["listWritingHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/practice/writing/vocab-suggestions/{suggestionId}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bỏ qua từ gợi ý (UC-23); đã bỏ qua thì trả nguyên trạng */
+        post: operations["dismissWritingSuggestion"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2814,6 +2891,23 @@ export interface components {
                     audioUrl?: string | null;
                 }[];
             }[];
+        };
+        WritingDraft: {
+            /** Format: uuid */
+            draftId: string;
+            /** @enum {string} */
+            promptSource: "bank" | "ai_generated" | "freeform";
+            /** Format: uuid */
+            promptQuestionId?: string | null;
+            /** Format: uuid */
+            ragCacheId?: string | null;
+            promptText?: string | null;
+            text: string;
+            wordCount: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
         };
         AdminUserRow: {
             /** Format: uuid */
@@ -7370,6 +7464,238 @@ export interface operations {
             403: components["responses"]["AccountBlocked"];
             /** @description Không có hoặc không phải bài của người gọi. Mã: SUBMISSION_NOT_FOUND */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listWritingDrafts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Nháp */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["WritingDraft"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+        };
+    };
+    createWritingDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    draftId: string;
+                    /**
+                     * @default freeform
+                     * @enum {string}
+                     */
+                    promptSource?: "bank" | "ai_generated" | "freeform";
+                    /** Format: uuid */
+                    promptQuestionId?: string | null;
+                    /** Format: uuid */
+                    ragCacheId?: string | null;
+                    text?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description draftId đã có - bản hiện có */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WritingDraft"];
+                };
+            };
+            /** @description Đã tạo */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WritingDraft"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+            /** @description PROMPT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description SUBMISSION_ID_CONFLICT, DRAFT_ALREADY_SUBMITTED, DRAFT_LIMIT_REACHED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    updateWritingDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draftId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    text: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Nháp sau khi sửa */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WritingDraft"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+            /** @description DRAFT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description DRAFT_ALREADY_SUBMITTED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    listWritingHistory: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Một trang, nộp gần nhất trước */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            submissionId: string;
+                            /** @enum {string} */
+                            status: "pending" | "graded" | "retry_queued" | "failed";
+                            promptSource: string;
+                            promptText?: string | null;
+                            wordCount: number;
+                            score?: number | null;
+                            starsEarned?: number | null;
+                            /** Format: date-time */
+                            submittedAt?: string | null;
+                            /** Format: date-time */
+                            gradedAt?: string | null;
+                        }[];
+                        page: number;
+                        limit: number;
+                        total: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    dismissWritingSuggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                suggestionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trạng thái mới */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        suggestionId: string;
+                        /** @enum {string} */
+                        status: "dismissed";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+            /** @description SUGGESTION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description SUGGESTION_ALREADY_ADDED */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
