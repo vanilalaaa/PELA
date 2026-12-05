@@ -4,9 +4,6 @@ Việc đã biết phải làm nhưng chưa tới lượt. Khi bắt đầu mộ
 
 ## Roadmap / Final Test / Placement (P11–P15)
 
-- **P13 lô G — Topic phải có ≥ 20 từ mới được publish (BR-20):** Final Test rút ngẫu nhiên 20 câu từ từ vựng của
-  Topic (`final_test.question_count`); publish Topic ít hơn thì không sinh đủ đề. Kiểm tra ở use case publish lộ
-  trình, trả 422. `topic_final_test_pool` không dùng ở R1.0.
 - **Lưu đáp án giữa chừng cho bài thi online (Placement, Level-Up, Final Test):** start đã trả lại lượt `in_progress`
   còn hạn (`resumed = true`), quá hạn thì đóng `expired` và chấm. Chưa có endpoint lưu đáp án giữa chừng nên làm tiếp
   chỉ trả lại bộ câu, không trả đáp án đã chọn; nếu cần thì thêm `PUT .../{attemptId}/answers` ghi vào `answer_log`.
@@ -47,10 +44,8 @@ Việc đã biết phải làm nhưng chưa tới lượt. Khi bắt đầu mộ
 
 ## Identity / Account
 
-- **Admin.Accounts.Delete (UC-16, lô G):** dùng lại `AccountProfilePort.markPendingDeletion` và gọi Supabase Admin API
-  đăng xuất mọi phiên của user (không có access token của user) - cần thêm `SupabaseAuthPort.adminSignOut(userId)`
-  (`POST /admin/users/{id}/logout` hoặc tương đương; kiểm tra trên Supabase dev trước khi dùng). Job xoá hẳn đã có
-  (`AccountPurgeJob`).
+- **Ban Supabase khi khoá/xoá (lô G):** `SupabaseAuthPort.setBan` (`PUT /admin/users/{id}` với `ban_duration`)
+  mới test bằng mock; cần kiểm trên Supabase dev rằng ban thu hồi refresh token như mong đợi.
 - **Bucket `avatars` (riêng tư) chưa tạo trên Supabase:** tạo trên Dashboard như `imports` / `listening-audio`
   trước khi chạy `POST /v1/account/avatar` ở dev (Flyway không quản lý schema storage).
 - **Google Sign-In thật chưa cấu hình:** bật provider Google trong Supabase Auth (Client ID web + Android/iOS) và kiểm
