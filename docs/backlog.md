@@ -2,6 +2,63 @@
 
 Việc đã biết phải làm nhưng chưa tới lượt. Khi bắt đầu một mục, ghi mã UC/BR liên quan vào PR và xoá mục khỏi đây.
 
+## Cần chốt - tổng hợp lô A–H (05/12/2026)
+
+Cột "Contract": đã có trong `openapi.yaml` + `schema.d.ts` hay chưa. Chi tiết từng lô ở các mục bên dưới.
+
+### Lệch giữa backend lô G và yêu cầu admin-web (chọn bên nào đổi)
+
+| # | Điểm | Backend hiện tại | Admin-web yêu cầu | Contract |
+|---|---|---|---|---|
+| C1 | Phân trang, sắp xếp (mọi danh sách admin) | `page`, `limit`; không `sort` | `page`, `pageSize`, `sort=field:dir` | có theo backend; chưa có `pageSize`, `sort` |
+| C2 | `counts {open, closed}` ở `/admin/reports`, `/admin/app-reports` | không có | có | chưa có |
+| C3 | `/admin/uploads` (API-34) | `{purpose, filename, contentType, bytes}` → `{bucket, path, uploadUrl}` | `{fileName, contentType, size, purpose}` → `{uploadUrl, objectPath, expiresAt}`; `.doc`? | có theo backend; chưa có `objectPath`, `expiresAt` |
+| C4 | Tạo job `writing_file` từ `objectPath` (API-34/35) | `/admin/imports` chỉ multipart, kind `listening_csv`, `roadmap_csv` | JSON `{kind: writing_file, objectPath, fileName}` | chưa có |
+| C5 | Kho đề Writing (API-36) | dòng `{itemId, skill, title, taskType, questionCount…}`; lỗi embedding 500 | dòng có `text, questionType, minWords, maxWords`; chi tiết có `scoringNote`; lỗi 503 `EMBEDDING_UNAVAILABLE` | có theo backend; chưa có `scoringNote`, 503 |
+| C6 | Tạo đề Writing thủ công `POST /admin/question-bank` (API-37) | không có | có (chỉ mock) | chưa có |
+| C7 | Danh sách learner (API-41) | dòng lồng `{user, lessonsCompleted}` | dòng phẳng + `deletionScheduledAt`; phản hồi có `deletionGraceDays` | có theo backend; chưa có 2 trường kia |
+| C8 | Chi tiết learner (API-42) | `starTotal, currentStreak, …, reports[]` (≤ 20, report về họ) | `progress{}`, `activity[]`, `reportsAbout`, `reportsBy` (≤ 10 + tổng), `nativeLanguage` | có theo backend; chưa có `activity`, `reportsBy` |
+| C9 | Id là Admin ở chi tiết / khoá / xoá | 403 `TARGET_IS_ADMIN` | 404 `USER_NOT_FOUND` (không lộ Admin) | có theo backend |
+| C10 | Khoá hàng loạt (API-43) | tất cả hoặc không; `days`/`permanent`; `reason` ≤ 500; trả `items[]` | bỏ qua id không hợp lệ; `days = null` là vĩnh viễn; `reason` ≤ 255 (`REASON_REQUIRED`/`REASON_TOO_LONG`); trả `{suspended, suspendedUntil}` | có theo backend |
+| C11 | Email khi khoá (API-43) | không gửi | gửi email | không thuộc contract |
+| C12 | Xoá tài khoản đã chờ xoá (API-44) | 409 `ACCOUNT_NOT_DELETABLE` | 409 `ACCOUNT_PENDING_DELETION` | có theo backend |
+| C13 | Report người dùng (API-45–47) | chưa lọc `reason`, `from`, `to`; `target` thiếu `suspendedUntil`; ban trả cả report | có lọc; ban trả `{suspendedUntil, closedReports}`; 409 `ACCOUNT_ALREADY_SUSPENDED` | có theo backend; chưa có lọc và mã 409 |
+| C14 | Báo lỗi app (API-48–49) | chưa lọc `category`, `source`; thiếu `reporter`, `related`, `screenshot` | có | có theo backend; chưa có các trường kia |
+
+### Quyết định backend tự chọn, cần xác nhận
+
+| # | Lô | Điểm | Contract |
+|---|---|---|---|
+| D1 | C | Final Test mở khi xong mọi Lesson; Lesson mở tuần tự; đạt Topic cuối cấp tự lên cấp; Final Test không tăng `error_count`; Lesson chưa có tên | có |
+| D2 | C | Placement trượt vẫn đánh dấu các cấp thấp hơn hoàn thành | có |
+| D3 | C | Lưu đáp án giữa chừng cho bài thi online | chưa có (`PUT …/answers`) |
+| D4 | D | 409 `WEEKLY_TODAY` / `WEEKLY_NOT_TODAY`; 409 `NO_REVIEW_VOCABULARY`; cỡ nhỏ nhất khi chưa có hồ sơ; nộp lại → 409 `ALREADY_COMPLETED` | có |
+| D5 | E | Chỉ learner `active` tồn tại; huỷ lời mời bằng `respond action=cancel`; huỷ kết bạn không phải bạn → 204; chặn/báo cáo được người đã chặn mình; `/profile/me` chỉ hiển thị; gửi lại `reportId` → 200 | có |
+| D6 | E | Thông báo `friend_accepted`; phân trang danh sách bạn | chưa có |
+| D7 | F | Công tắc tắt cả in-app lẫn push; giờ nhắc, 21:00 streak, 1 lần/ngày; huy hiệu theo công tắc tổng; thông báo chỉ chứa id | có |
+| D8 | F | Nội dung help/about thật (điều khoản, chính sách, email) | có (dữ liệu trống) |
+| D9 | F | Ảnh chụp trong báo lỗi (UC-31) | chưa có |
+| D10 | G | Khoá/xoá qua ban Supabase, lỗi chỉ ghi log | có |
+| D11 | G | Mẫu CSV lộ trình (mỗi dòng một từ, `topic_order` tuỳ chọn, URL http(s), từ trùng chỉ cảnh báo) | có |
+| D12 | G | Topic phát hành sửa cả từ loại; Topic nháp không thêm/xoá từ; xoá Topic nháp | có; chưa có xoá Topic |
+| D13 | G | Preview/lưu lộ trình ở `/imports/{id}/roadmap`, `/roadmap/save` (Bảng 6.13 chỉ có `/preview`, `/save`) | có |
+| D14 | G | Kho đề xem theo `skill`; bài nghe sửa qua `/admin/listening/clips` | có |
+| D15 | G | Ảnh từ vựng upload vào bucket riêng tư `imports`, learner chưa xem được | có (cần chốt bucket) |
+| D16 | G | Cooldown đổi tên Admin; avatar Admin qua `/account/avatar` | có |
+| D17 | G | Xu hướng đánh giá theo thời gian (dashboard); hoạt động học gần đây (chi tiết learner) | chưa có |
+| D18 | G | Ánh xạ khảo sát (API-32) | chưa có |
+| D19 | G | Danh sách job nhập `GET /admin/imports` (API-31) | chưa có |
+| D20 | G | Danh sách giọng TTS và giới hạn cấu hình (API-30) | chưa có |
+| D21 | H | Nháp có đồng bộ lên server không (mobile đang chỉ local) | có (server) |
+| D22 | H | Sửa nháp ghi đè, không kiểm phiên bản; POST trùng id trả bản cũ; xoá nháp | có; chưa có xoá nháp |
+| D23 | H | `GET /submissions` giữ, ghi legacy; `/history` không gồm nháp | có |
+
+### Endpoint learner còn thiếu contract (từ `docs/api-requests.md`)
+
+- API-17 đồng bộ outbox (`/sync`): chưa có.
+- API-25 `POST /me/password/verify`: chưa có (đã có `/account/change-password`, `/account/change-email`).
+- Tài khoản chỉ đăng nhập Google: cách xác nhận khi đổi email/mật khẩu/xoá: chưa chốt, chưa có.
+
 ## Roadmap / Final Test / Placement (P11–P15)
 
 - **Lưu đáp án giữa chừng cho bài thi online (Placement, Level-Up, Final Test):** start đã trả lại lượt `in_progress`
