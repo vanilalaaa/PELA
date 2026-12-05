@@ -12,10 +12,23 @@ public class LearnerStatsService implements LearnerStatsUseCase {
 
     private final GamificationStorePort store;
     private final StreakUseCase streaks;
+    private final com.pela.gamification.application.port.out.LearnerTotalsPort totals;
 
-    public LearnerStatsService(GamificationStorePort store, StreakUseCase streaks) {
+    public LearnerStatsService(GamificationStorePort store, StreakUseCase streaks,
+            com.pela.gamification.application.port.out.LearnerTotalsPort totals) {
+        this.totals = totals;
         this.store = store;
         this.streaks = streaks;
+    }
+
+    @Override
+    public Map<UUID, Integer> lessonsCompleted(java.util.Collection<UUID> userIds) {
+        return totals.lessonsCompleted(userIds);
+    }
+
+    @Override
+    public long totalLessonsCompleted() {
+        return totals.totalLessonsCompleted();
     }
 
     @Override

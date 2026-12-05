@@ -7,6 +7,12 @@ public interface LearnerStatsUseCase {
 
     Stats stats(UUID userId);
 
+    /** Admin (UC-16): số Lesson đã hoàn thành của nhiều learner. */
+    java.util.Map<UUID, Integer> lessonsCompleted(java.util.Collection<UUID> userIds);
+
+    /** Admin Dashboard (UC-20): tổng số Lesson đã hoàn thành của mọi learner. */
+    long totalLessonsCompleted();
+
     record Stats(int starTotal, int currentStreak, int lessonsCompleted, int wordsMastered, int finalTestsPassed) {
     }
 }

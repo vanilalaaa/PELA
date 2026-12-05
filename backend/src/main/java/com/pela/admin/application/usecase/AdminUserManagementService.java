@@ -1,0 +1,152 @@
+package com.pela.admin.application.usecase;
+
+import com.pela.admin.application.port.in.AdminActivityLogUseCase;
+import com.pela.admin.application.port.in.AdminUserManagementUseCase;
+import com.pela.gamification.application.port.in.LearnerStatsUseCase;
+import com.pela.identity.application.port.in.AccountUseCase;
+import com.pela.identity.application.port.in.UserAdministrationUseCase;
+import com.pela.identity.application.port.in.UserAdministrationUseCase.StatusChange;
+import com.pela.identity.application.port.in.UserAdministrationUseCase.UserQuery;
+import com.pela.identity.application.port.in.UserAdministrationUseCase.UserRow;
+import com.pela.shared.application.port.out.AdminAuditPort;
+import com.pela.shared.application.port.out.ClockPort;
+import com.pela.shared.application.port.out.SettingsPort;
+import com.pela.shared.application.port.out.TransactionPort;
+import com.pela.shared.application.usecase.AdminInputs;
+import com.pela.shared.domain.exception.NotFoundException;
+import com.pela.social.application.port.in.UserReportAdminUseCase;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+
+@Service
+public class AdminUserManagementService implements AdminUserManagementUseCase {
+
+    static final String MAX_DAYS = "admin.suspend_max_days";
+    static final int REPORT_HISTORY = 20;
+    static final int RECENT_ACTIONS = 20;
+
+    private final UserAdministrationUseCase users;
+    private final AccountUseCase accounts;
+    private final LearnerStatsUseCase stats;
+    private final UserReportAdminUseCase reports;
+    private final AdminActivityLogUseCase activity;
+    private final AdminAuditPort audit;
+    private final TransactionPort tx;
+    private final SettingsPort settings;
+    private final ClockPort clock;
+
+    public AdminUserManagementService(UserAdministrationUseCase users, AccountUseCase accounts,
+            LearnerStatsUseCase stats, UserReportAdminUseCase reports, AdminActivityLogUseCase activity,
+            AdminAuditPort audit, TransactionPort tx, SettingsPort settings, ClockPort clock) {
+        this.users = users;
+        this.accounts = accounts;
+        this.stats = stats;
+        this.reports = reports;
+        this.activity = activity;
+        this.audit = audit;
+        this.tx = tx;
+        this.settings = settings;
+        this.clock = clock;
+    }
+
+    @Override
+    public LearnerPage learners(UserQuery query) {
+        var page = users.searchLearners(query);
+        Map<UUID, Integer> lessons = stats.lessonsCompleted(page.items().stream().map(UserRow::userId).toList());
+        return new LearnerPage(page.items().stream()
+                .map(u -> new LearnerRow(u, lessons.getOrDefault(u.userId(), 0))).toList(), page.page(),
+                page.limit(), page.total());
+    }
+
+    @Override
+    public LearnerDetail learner(UUID userId) {
+        UserRow u = users.find(userId).filter(r -> "learner".equals(r.role()))
+                .orElseThrow(() -> new NotFoundException("USER_NOT_FOUND", "User not found", null));
+        var s = stats.stats(userId);
+        return new LearnerDetail(u, s.starTotal(), s.currentStreak(), s.lessonsCompleted(), s.wordsMastered(),
+                s.finalTestsPassed(), reports.aboutUser(userId, REPORT_HISTORY));
+    }
+
+    @Override
+    public List<StatusChange> suspend(UUID adminId, List<UUID> userIds, Integer days, String reason) {
+        int max = settings.requiredInt(MAX_DAYS);
+        if (days != null && (days < 1 || days > max)) {
+            throw AdminInputs.invalid("days", "days must be in 1.." + max + " or null for a permanent suspension");
+        }
+        Instant until = days == null ? null : clock.now().plus(Duration.ofDays(days));
+        return tx.inTransaction(() -> {
+            List<StatusChange> changes = users.suspend(userIds, until, reason);
+            changes.forEach(c -> audit.record(adminId, "user.suspend", "user", c.userId().toString(),
+                    change(c)));
+            return changes;
+        });
+    }
+
+    @Override
+    public List<StatusChange> unsuspend(UUID adminId, List<UUID> userIds) {
+        return tx.inTransaction(() -> {
+            List<StatusChange> changes = users.unsuspend(userIds);
+            changes.forEach(c -> audit.record(adminId, "user.unsuspend", "user", c.userId().toString(),
+                    change(c)));
+            return changes;
+        });
+    }
+
+    @Override
+    public StatusChange delete(UUID adminId, UUID userId) {
+        return tx.inTransaction(() -> {
+            StatusChange c = users.deleteByAdmin(userId);
+            audit.record(adminId, "user.delete", "user", userId.toString(), change(c));
+            return c;
+        });
+    }
+
+    @Override
+    public List<UserRow> admins(String query) {
+        return users.admins(query);
+    }
+
+    @Override
+    public AdminDetail admin(UUID adminId) {
+        UserRow a = users.find(adminId).filter(r -> "admin".equals(r.role()))
+                .orElseThrow(() -> new NotFoundException("ADMIN_NOT_FOUND", "Admin not found", null));
+        return new AdminDetail(a, activity.list(adminId, null, null, null, 1, RECENT_ACTIONS).items());
+    }
+
+    @Override
+    public UserRow updateMe(UUID adminId, String fullName) {
+        if (fullName == null) {
+            throw AdminInputs.invalid("fullName", "fullName is required");
+        }
+        String before = users.find(adminId).map(UserRow::fullName).orElse(null);
+        return tx.inTransaction(() -> {
+            var view = accounts.updateProfile(adminId, fullName, null);
+            if (before == null || !before.equals(view.fullName())) {
+                audit.record(adminId, "admin.update_profile", "user", adminId.toString(),
+                        Map.of("before", Map.of("fullName", String.valueOf(before)),
+                                "after", Map.of("fullName", view.fullName())));
+            }
+            return users.find(adminId).orElseThrow();
+        });
+    }
+
+    private static Map<String, Object> change(StatusChange c) {
+        Map<String, Object> after = new LinkedHashMap<>();
+        after.put("status", c.after());
+        if (c.suspendedUntil() != null) {
+            after.put("suspendedUntil", c.suspendedUntil().toString());
+        }
+        if (c.reason() != null) {
+            after.put("reason", c.reason());
+        }
+        if (c.deletionScheduledAt() != null) {
+            after.put("deletionScheduledAt", c.deletionScheduledAt().toString());
+        }
+        return Map.of("before", Map.of("status", c.before()), "after", after);
+    }
+}

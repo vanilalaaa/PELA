@@ -137,6 +137,20 @@ public class SupabaseAuthRestAdapter implements SupabaseAuthPort {
                 .toBodilessEntity());
     }
 
+    @Override
+    public void setBan(UUID userId, String banDuration) {
+        if (properties.serviceRoleKey().isEmpty()) {
+            throw new SupabaseAuthException(Reason.UNAVAILABLE, "SUPABASE_SERVICE_ROLE_KEY is not configured");
+        }
+        String key = properties.serviceRoleKey();
+        call("setBan", Reason.UNKNOWN, () -> client.put().uri("/admin/users/{id}", userId)
+                .headers(h -> adminKeyHeaders(h, key))
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .body(java.util.Map.of("ban_duration", banDuration))
+                .retrieve().onStatus(HttpStatusCode::isError, errors("setBan", Reason.UNKNOWN))
+                .toBodilessEntity());
+    }
+
     /**
      * Header cho Admin API. Theo tài liệu Supabase (Guides → API keys): secret key mới {@code sb_secret_...}
      * "short strings, not JWTs" — gửi ở header {@code apikey}, không gửi ở {@code Authorization: Bearer}.

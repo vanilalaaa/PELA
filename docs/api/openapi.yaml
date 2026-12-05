@@ -1936,6 +1936,562 @@ paths:
         '403':
           description: "Mã: ADMIN_REQUIRED, hoặc ACCOUNT_SUSPENDED / ACCOUNT_PENDING_DELETION (xem AccountBlocked)"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    patch:
+      summary: Sửa hồ sơ Admin (UC-30) - chỉ họ tên; ảnh đại diện dùng /account/avatar
+      operationId: updateAdminMe
+      tags: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fullName]
+              properties:
+                fullName: {type: string, maxLength: 100}
+      responses:
+        '200':
+          description: Hồ sơ sau khi sửa
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminUserRow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /admin/admins:
+    get:
+      summary: Danh sách Admin (UC-30), tìm theo tên/email không phân biệt dấu
+      operationId: listAdmins
+      tags: [admin]
+      parameters:
+        - {name: q, in: query, schema: {type: string, maxLength: 100}}
+      responses:
+        '200':
+          description: Admin
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/AdminUserRow'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /admin/admins/{adminId}:
+    get:
+      summary: Chi tiết Admin kèm 20 thao tác gần nhất (UC-30)
+      operationId: getAdmin
+      tags: [admin]
+      parameters:
+        - {name: adminId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Chi tiết
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [admin, recentActions]
+                properties:
+                  admin: {$ref: '#/components/schemas/AdminUserRow'}
+                  recentActions: {type: array, items: {$ref: '#/components/schemas/AdminLogEntry'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '404':
+          description: USER_NOT_FOUND
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /admin/users:
+    get:
+      summary: Danh sách learner (UC-16) - tìm, lọc, phân trang
+      description: q tìm theo họ tên, username, email (không phân biệt dấu).
+      operationId: listLearners
+      tags: [admin]
+      parameters:
+        - {name: q, in: query, schema: {type: string, maxLength: 100}}
+        - {name: status, in: query, schema: {type: string, enum: [active, suspended, pending_deletion, deleted]}}
+        - {name: cefrLevel, in: query, schema: {type: string, enum: [A1, A2, B1, B2, C1, C2]}}
+        - {name: registeredFrom, in: query, schema: {type: string, format: date}}
+        - {name: registeredTo, in: query, schema: {type: string, format: date}}
+        - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200':
+          description: Một trang learner
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, limit, total]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/AdminLearnerRow'}}
+                  page: {type: integer}
+                  limit: {type: integer}
+                  total: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /admin/users/{userId}:
+    get:
+      summary: Chi tiết learner - thống kê học và lịch sử bị báo cáo (UC-16)
+      operationId: getLearner
+      tags: [admin]
+      parameters:
+        - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Chi tiết
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user, starTotal, currentStreak, lessonsCompleted, wordsLearned, finalTestsPassed, reports]
+                properties:
+                  user: {$ref: '#/components/schemas/AdminUserRow'}
+                  starTotal: {type: integer}
+                  currentStreak: {type: integer}
+                  lessonsCompleted: {type: integer}
+                  wordsLearned: {type: integer}
+                  finalTestsPassed: {type: integer}
+                  reports: {type: array, items: {$ref: '#/components/schemas/AdminUserReport'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '404':
+          description: USER_NOT_FOUND
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    delete:
+      summary: Xoá tài khoản learner (UC-16, BR-33) - chuyển pending_deletion và đăng xuất mọi thiết bị
+      description: Chặn ngay ở backend và cấm phiên ở Supabase Auth; xoá hẳn theo lịch như khi learner tự xoá.
+      operationId: deleteLearner
+      tags: [admin]
+      parameters:
+        - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Trạng thái trước/sau
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AccountStatusChange'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED hoặc TARGET_IS_ADMIN
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '404':
+          description: USER_NOT_FOUND
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: ACCOUNT_NOT_DELETABLE
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /admin/users/suspend:
+    post:
+      summary: Khoá một hoặc nhiều learner (UC-16, UC-29, BR-33)
+      description: |
+        `days` (1..admin.suspend_max_days) hoặc `permanent=true`. Tối đa admin.bulk_max_accounts tài khoản; tất cả hoặc
+        không tài khoản nào. Khoá có hiệu lực ngay (đăng xuất mọi thiết bị) và tự mở khi hết hạn (job 15 phút).
+      operationId: suspendLearners
+      tags: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userIds, reason]
+              properties:
+                userIds: {type: array, minItems: 1, items: {type: string, format: uuid}}
+                days: {type: [integer, 'null'], minimum: 1}
+                permanent: {type: [boolean, 'null']}
+                reason: {type: string, maxLength: 500}
+      responses:
+        '200':
+          description: Thay đổi theo từng tài khoản
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/AccountStatusChange'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED hoặc TARGET_IS_ADMIN
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '404':
+          description: USER_NOT_FOUND
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: INVALID_ACCOUNT_STATUS
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /admin/users/unsuspend:
+    post:
+      summary: Mở khoá learner (UC-16)
+      operationId: unsuspendLearners
+      tags: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userIds]
+              properties:
+                userIds: {type: array, minItems: 1, items: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Thay đổi theo từng tài khoản
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/AccountStatusChange'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '404':
+          description: USER_NOT_FOUND
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: NOT_SUSPENDED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /admin/dashboard:
+    get:
+      summary: Dashboard (UC-20) - week 7 ngày, month 30 ngày, year 12 tháng theo admin.dashboard_timezone
+      operationId: getAdminDashboard
+      tags: [admin]
+      parameters:
+        - {name: range, in: query, schema: {type: string, enum: [week, month, year], default: week}}
+      responses:
+        '200':
+          description: Số liệu
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [range, from, to, totalLearners, lessonsCompleted, averageRating, ratingCount, newLearners, newLearnerSeries, learnersByLevel, recentActivity]
+                properties:
+                  range: {type: string}
+                  from: {type: string, format: date}
+                  to: {type: string, format: date}
+                  totalLearners: {type: integer}
+                  lessonsCompleted: {type: integer}
+                  averageRating: {type: number}
+                  ratingCount: {type: integer}
+                  newLearners: {type: integer}
+                  newLearnerSeries:
+                    type: array
+                    items:
+                      type: object
+                      required: [period, count]
+                      properties:
+                        period: {type: string, format: date, description: Ngày (week/month) hoặc ngày đầu tháng (year)}
+                        count: {type: integer}
+                  learnersByLevel: {type: object, additionalProperties: {type: integer}}
+                  recentActivity: {type: array, items: {$ref: '#/components/schemas/AdminLogEntry'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /admin/activity-log:
+    get:
+      summary: Nhật ký thao tác Admin (BR-35) - chỉ đọc
+      operationId: listAdminActivity
+      tags: [admin]
+      parameters:
+        - {name: adminId, in: query, schema: {type: string, format: uuid}}
+        - {name: actionType, in: query, schema: {type: string}}
+        - {name: from, in: query, schema: {type: string, format: date-time}}
+        - {name: to, in: query, schema: {type: string, format: date-time}}
+        - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200':
+          description: Một trang nhật ký, mới nhất trước
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, limit, total]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/AdminLogEntry'}}
+                  page: {type: integer}
+                  limit: {type: integer}
+                  total: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /admin/reports:
+    get:
+      summary: Báo cáo người dùng (UC-17)
+      operationId: listUserReports
+      tags: [admin]
+      parameters:
+        - {name: status, in: query, schema: {type: string, enum: [open, closed], default: open}}
+        - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200':
+          description: Một trang báo cáo
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, limit, total]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/AdminUserReport'}}
+                  page: {type: integer}
+                  limit: {type: integer}
+                  total: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /admin/reports/{reportId}:
+    get:
+      summary: Chi tiết báo cáo người dùng (UC-17)
+      operationId: getUserReport
+      tags: [admin]
+      parameters:
+        - {name: reportId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Báo cáo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminUserReport'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '404':
+          description: REPORT_NOT_FOUND
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /admin/reports/{reportId}/ban:
+    post:
+      summary: Khoá người bị báo cáo và đóng mọi báo cáo đang mở về họ (UC-17, BR-33)
+      operationId: banReportedUser
+      tags: [admin]
+      parameters:
+        - {name: reportId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                days: {type: [integer, 'null'], minimum: 1}
+                permanent: {type: [boolean, 'null']}
+                reason: {type: string, maxLength: 500}
+      responses:
+        '200':
+          description: Báo cáo sau xử lý
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminUserReport'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '404':
+          description: REPORT_NOT_FOUND
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: REPORT_ALREADY_CLOSED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /admin/reports/{reportId}/ignore:
+    post:
+      summary: Bỏ qua báo cáo (UC-17)
+      operationId: ignoreUserReport
+      tags: [admin]
+      parameters:
+        - {name: reportId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Báo cáo sau xử lý
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminUserReport'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '404':
+          description: REPORT_NOT_FOUND
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: REPORT_ALREADY_CLOSED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /admin/app-reports:
+    get:
+      summary: Báo cáo sự cố ứng dụng (UC-31)
+      operationId: listAppReports
+      tags: [admin]
+      parameters:
+        - {name: status, in: query, schema: {type: string, enum: [open, closed], default: open}}
+        - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200':
+          description: Một trang báo cáo
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, limit, total]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/AdminAppReport'}}
+                  page: {type: integer}
+                  limit: {type: integer}
+                  total: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /admin/app-reports/{reportId}:
+    get:
+      summary: Chi tiết báo cáo sự cố (UC-31)
+      operationId: getAppReport
+      tags: [admin]
+      parameters:
+        - {name: reportId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Báo cáo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminAppReport'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '404':
+          description: APP_REPORT_NOT_FOUND
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /admin/app-reports/{reportId}/resolve:
+    post:
+      summary: Đánh dấu đã xử lý (UC-31)
+      operationId: resolveAppReport
+      tags: [admin]
+      parameters:
+        - {name: reportId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: {type: [string, 'null'], maxLength: 500}
+      responses:
+        '200':
+          description: Báo cáo sau xử lý
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminAppReport'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '404':
+          description: APP_REPORT_NOT_FOUND
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: REPORT_ALREADY_CLOSED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /admin/app-reports/{reportId}/dismiss:
+    post:
+      summary: Bỏ qua báo cáo sự cố (UC-31)
+      operationId: dismissAppReport
+      tags: [admin]
+      parameters:
+        - {name: reportId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: {type: [string, 'null'], maxLength: 500}
+      responses:
+        '200':
+          description: Báo cáo sau xử lý
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminAppReport'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '404':
+          description: APP_REPORT_NOT_FOUND
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: REPORT_ALREADY_CLOSED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /admin/app-ratings:
+    get:
+      summary: Đánh giá ứng dụng (UC-28) - tổng hợp và danh sách
+      operationId: listAppRatings
+      tags: [admin]
+      parameters:
+        - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200':
+          description: Tổng hợp và một trang đánh giá
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [summary, items, page, limit, total]
+                properties:
+                  summary:
+                    type: object
+                    required: [average, count, distribution]
+                    properties:
+                      average: {type: number}
+                      count: {type: integer}
+                      distribution: {type: object, additionalProperties: {type: integer}, description: Số lượt theo số sao 1..5}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [ratingId, userId, stars, createdAt]
+                      properties:
+                        ratingId: {type: string, format: uuid}
+                        userId: {type: string, format: uuid}
+                        stars: {type: integer}
+                        comment: {type: [string, 'null']}
+                        appVersion: {type: [string, 'null']}
+                        createdAt: {type: string, format: date-time}
+                  page: {type: integer}
+                  limit: {type: integer}
+                  total: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
   /practice/writing/prompts/generate:
     post:
       summary: Để AI tạo đề Writing mới (UC-24, RAG.*, BR-7, BR-8, BR-24, BR-25)
@@ -3090,6 +3646,93 @@ components:
         friendRequest: {type: boolean}
         friendOvertake: {type: boolean}
         writingFeedback: {type: boolean}
+    AdminLearnerRow:
+      type: object
+      required: [user, lessonsCompleted]
+      properties:
+        user: {$ref: '#/components/schemas/AdminUserRow'}
+        lessonsCompleted: {type: integer}
+    AdminUserRow:
+      type: object
+      required: [userId, role, status, createdAt]
+      properties:
+        userId: {type: string, format: uuid}
+        fullName: {type: [string, 'null']}
+        email: {type: [string, 'null']}
+        username: {type: [string, 'null']}
+        avatarUrl: {type: [string, 'null'], description: URL ký tạm thời}
+        role: {type: string, enum: [learner, admin]}
+        status: {type: string, enum: [active, suspended, pending_deletion, deleted]}
+        cefrLevel: {type: [string, 'null']}
+        createdAt: {type: string, format: date-time}
+        suspendedUntil: {type: [string, 'null'], format: date-time, description: null khi khoá vĩnh viễn hoặc không bị khoá}
+        suspendReason: {type: [string, 'null']}
+        deletionRequestedAt: {type: [string, 'null'], format: date-time}
+    AccountStatusChange:
+      type: object
+      required: [userId, before, after]
+      properties:
+        userId: {type: string, format: uuid}
+        before: {type: string}
+        after: {type: string}
+        suspendedUntil: {type: [string, 'null'], format: date-time}
+        reason: {type: [string, 'null']}
+        deletionScheduledAt: {type: [string, 'null'], format: date-time}
+    AdminLogEntry:
+      type: object
+      required: [logId, adminId, actionType, targetEntity, actedAt]
+      properties:
+        logId: {type: string, format: uuid}
+        adminId: {type: string, format: uuid}
+        adminName: {type: [string, 'null']}
+        actionType: {type: string, description: "vd user.suspend, report.ban, app_report.resolve, admin.update_profile"}
+        targetEntity: {type: string}
+        targetId: {type: [string, 'null']}
+        detail: {type: object, additionalProperties: true, description: before/after và lý do}
+        actedAt: {type: string, format: date-time}
+    ReportParty:
+      type: object
+      required: [userId]
+      properties:
+        userId: {type: string, format: uuid}
+        fullName: {type: [string, 'null']}
+        username: {type: [string, 'null']}
+        avatarUrl: {type: [string, 'null']}
+        status: {type: [string, 'null']}
+    AdminUserReport:
+      type: object
+      required: [reportId, reporter, reported, reason, status, openReportsAboutReported, createdAt]
+      properties:
+        reportId: {type: string, format: uuid}
+        reporter: {$ref: '#/components/schemas/ReportParty'}
+        reported: {$ref: '#/components/schemas/ReportParty'}
+        reason: {type: string}
+        note: {type: [string, 'null']}
+        status: {type: string, enum: [open, actioned, dismissed]}
+        action: {type: [string, 'null'], description: "ban_temporary, ban_permanent, ignore, auto_close"}
+        banDays: {type: [integer, 'null']}
+        openReportsAboutReported: {type: integer}
+        resolvedBy: {type: [string, 'null'], format: uuid}
+        resolvedAt: {type: [string, 'null'], format: date-time}
+        createdAt: {type: string, format: date-time}
+    AdminAppReport:
+      type: object
+      required: [reportId, userId, category, message, source, status, createdAt]
+      properties:
+        reportId: {type: string, format: uuid}
+        userId: {type: string, format: uuid}
+        category: {type: string}
+        message: {type: string}
+        source: {type: string}
+        context: {type: object, additionalProperties: true}
+        questionId: {type: [string, 'null'], format: uuid}
+        clipId: {type: [string, 'null'], format: uuid}
+        screenshotPath: {type: [string, 'null']}
+        status: {type: string, enum: [open, resolved, dismissed]}
+        resolutionNote: {type: [string, 'null']}
+        resolvedBy: {type: [string, 'null'], format: uuid}
+        resolvedAt: {type: [string, 'null'], format: date-time}
+        createdAt: {type: string, format: date-time}
     WritingSubmitRequest:
       type: object
       required: [submissionId, promptSource, text]
