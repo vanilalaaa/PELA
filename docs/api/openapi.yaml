@@ -2199,7 +2199,7 @@ paths:
                       properties:
                         period: {type: string, format: date, description: Ngày (week/month) hoặc ngày đầu tháng (year)}
                         count: {type: integer}
-                  learnersByLevel: {type: object, additionalProperties: {type: integer}}
+                  learnersByLevel: {type: object, additionalProperties: {type: integer}, description: Khoá A1..C2 và unassigned (chưa xếp trình độ)}
                   recentActivity: {type: array, items: {$ref: '#/components/schemas/AdminLogEntry'}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403':

@@ -6767,6 +6767,7 @@ export interface operations {
                             period: string;
                             count: number;
                         }[];
+                        /** @description Khoá A1..C2 và unassigned (chưa xếp trình độ) */
                         learnersByLevel: {
                             [key: string]: number;
                         };

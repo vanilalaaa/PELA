@@ -118,9 +118,9 @@ public class JdbcUserAdminAdapter implements UserAdminPort {
     public Map<String, Long> learnersByLevel() {
         Map<String, Long> out = new LinkedHashMap<>();
         named.getJdbcTemplate().query("""
-                SELECT cefr_level, count(*) AS n FROM users
+                SELECT coalesce(cefr_level, 'unassigned') AS cefr_level, count(*) AS n FROM users
                 WHERE role = 'learner' AND status IN ('active', 'suspended')
-                GROUP BY cefr_level ORDER BY cefr_level NULLS LAST
+                GROUP BY 1 ORDER BY 1
                 """, rs -> {
                     out.put(rs.getString("cefr_level"), rs.getLong("n"));
                 });

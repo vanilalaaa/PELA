@@ -25,6 +25,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -74,6 +75,13 @@ class RoadmapAdminIT extends PostgresIntegrationTest {
         }).when(storage).upload(eq(StoragePort.IMPORTS_BUCKET), anyString(), any(), anyString());
         when(storage.download(eq(StoragePort.IMPORTS_BUCKET), anyString()))
                 .thenAnswer(inv -> files.get((String) inv.getArgument(1)));
+    }
+
+    /** Topic của test nằm chung DB với các IT khác (lộ trình C2): xoá sau mỗi test. */
+    @AfterEach
+    void cleanUp() {
+        jdbc.update("DELETE FROM topic WHERE name = ?", topic);
+        jdbc.update("DELETE FROM vocabulary WHERE topic = ? AND source = 'curated'", topic);
     }
 
     UUID user(String role, String cefr) {
