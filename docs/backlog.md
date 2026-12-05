@@ -86,8 +86,7 @@ Việc đã biết phải làm nhưng chưa tới lượt. Khi bắt đầu mộ
   (`badge_earned`) chỉ theo công tắc tổng. (4) Thông báo chỉ chứa id, không có tên; client tự lấy hồ sơ.
   (5) `/settings/help`, `/settings/about` đọc JSON trong `system_setting`; liên kết điều khoản/chính sách/email hỗ
   trợ đang null - cần nội dung thật.
-- **Chưa nối các nguồn thông báo khác:** `writing_graded` (mục Writing), `badge_earned`, `new_content` (Admin publish
-  Topic, lô G), `friend_overtake` (bảng xếp hạng). Dùng `NotifyUseCase`.
+- **Chưa nối các nguồn thông báo khác:** `writing_graded` (mục Writing), `badge_earned`, `friend_overtake` (bảng xếp hạng). Dùng `NotifyUseCase`.
 - **Ảnh chụp trong báo cáo sự cố (UC-31, `app_report.screenshot_path`):** chưa hỗ trợ tải ảnh. Cần signed upload URL
   vào bucket riêng tư và xoá khi đóng báo cáo (DI-7).
 - **Dọn thông báo cũ (giữ 90 ngày):** chưa có job xoá.
@@ -106,9 +105,6 @@ Việc đã biết phải làm nhưng chưa tới lượt. Khi bắt đầu mộ
 
 ## RAG
 
-- **Admin.QuestionBank.Retire phải hết hạn cache (BR-25):** khi Admin retire một đề Writing, gọi
-  `ExpireRagCacheUseCase.expireBySourceTemplate(questionId)` (module rag, `port/in`) để các entry `rag_question_cache` có
-  `source_template_id` đó chuyển sang `expired`. Hàm đã có và có test; module admin chưa gọi vì chưa có.
 - **Chạy đo UC-24 trên Supabase dev và chấm đề (PER-3, PER-9):** bài đo đã viết (`RagLatencyTest`,
   `RagGenerationSampleTest`), cần chạy `RagLatencyTest` và `RagGenerationSampleTest` bằng `externalTest` (tốn quota Gemini),
   cho 2 người chấm `generated.csv`, rồi chạy `RagRatingReportTest`. Xem `docs/evaluation/rag/README.md`.
@@ -132,6 +128,34 @@ Việc đã biết phải làm nhưng chưa tới lượt. Khi bắt đầu mộ
   khi mở app và khi có mạng trở lại (`useLessonOutboxSync`). Khi làm sync: gom vào worker chung cho mọi loại bản ghi, có
   backoff, giới hạn `retry_count`, và dọn dòng `synced`. Nội dung bài và phiên dở đang ở `database.localStorage`
   (`lesson.content.*`, `lesson.progress.*`, `lesson.result.*`); chuyển sang bảng WatermelonDB cùng lúc.
+
+## Admin (lô G)
+
+- **Đã có (backend):** `/admin/me` PATCH, `/admin/admins`, `/admin/users` (+ suspend/unsuspend/DELETE), `/admin/reports`
+  (+ ban/ignore), `/admin/app-reports` (+ resolve/dismiss), `/admin/app-ratings`, `/admin/dashboard`, `/admin/activity-log`,
+  `/admin/question-bank` (list/detail/PATCH/retire, retire và sửa nội dung hết hạn cache RAG - BR-25), `/admin/imports/{id}/reprocess`,
+  `/cancel`, `/admin/uploads`, nhập `roadmap_csv` (`/admin/imports/{id}/roadmap`, `/roadmap/save`), `/admin/topics` (+ PATCH, publish).
+  Migration V20, V21. Job tự mở khoá 15 phút.
+- **Lô G - điểm tự quyết, cần chốt:** (1) Khoá/xoá do Admin: chặn ở backend + cấm phiên Supabase bằng `ban_duration`
+  (vĩnh viễn = 876000h); lỗi gọi Supabase chỉ ghi log. (2) Không gửi email khi khoá (API-43 yêu cầu). (3) Mẫu CSV lộ trình
+  (`templates/roadmap-import-template.csv`): mỗi dòng một từ, `topic_order` tuỳ chọn, URL ảnh/audio phải là http(s); từ trùng
+  từ đã có cùng trình độ chỉ cảnh báo và tạo bản ghi vocabulary mới. (4) Topic đã phát hành: sửa được cả `part_of_speech`;
+  Topic nháp không thêm/xoá từ, muốn đổi cấu trúc thì nhập lại; chưa có xoá Topic nháp. (5) Kho đề xem từng kỹ năng
+  (`skill`), bài nghe là một mục, sửa bài nghe qua `/admin/listening/clips`. (6) `/admin/uploads` ghi vào bucket riêng tư
+  `imports`; ảnh từ vựng tải lên đó chưa phát được cho learner (cần bucket công khai hoặc URL ký). (7) Preview/lưu lộ trình
+  dùng đường dẫn riêng `/imports/{id}/roadmap` thay vì `/preview`, `/save` của Listening. (8) Đổi tên Admin chưa có cooldown;
+  ảnh đại diện Admin dùng `/account/avatar`. (9) Dashboard chưa có xu hướng đánh giá theo thời gian; chi tiết learner chưa
+  có hoạt động học gần đây.
+- **Lệch so với yêu cầu admin-web (API-34, 36, 41–49):** xem mục "Đối chiếu lô G" trong `docs/api-requests.md`.
+- **Ánh xạ khảo sát (UC-18 bước 4, API-32), job `writing_file` (P15), xoá ảnh báo lỗi (DI-7):** chưa làm.
+
+## Writing (lô H)
+
+- **Đã có:** `GET/POST /practice/writing/drafts`, `PUT /drafts/{id}`, `GET /history` (phân trang, không gồm nháp),
+  `POST /vocab-suggestions/{id}/dismiss`. Migration V22 (`writing_submission.updated_at`, `writing.max_drafts`,
+  `writing.draft_max_chars`). `GET /submissions` giữ, ghi legacy.
+- **Cần chốt:** (1) Mobile đang để nháp chỉ ở local (schema.ts, R1.0); nháp server có thì có đồng bộ không. (2) Sửa nháp
+  ghi đè (last-write-wins), không kiểm phiên bản. (3) Chưa có xoá nháp. (4) POST nháp trùng id trả bản cũ, không ghi đè.
 
 ## Admin web
 

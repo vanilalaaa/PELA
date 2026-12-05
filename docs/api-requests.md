@@ -75,3 +75,24 @@ Admin-web lấy `docs/architecture/Thiet_Ke_Clean_Architect-SRS4.3.md` (Bảng 6
 - `POST /admin/users/suspend` theo B.9: `{userIds, days | null, reason}` → `{suspended, suspendedUntil}` (`days = null` là vĩnh viễn); client lọc trước tài khoản không hợp lệ để báo số bị bỏ qua.
 - Tài khoản người học (đợt 3): kỳ Ngày/Tuần/Tháng/Năm chỉ là nút nhanh đặt khoảng "Ngày đăng ký" ở client (hôm nay, 7 ngày, 30 ngày, 12 tháng tính lùi từ hôm nay theo giờ Việt Nam); server chỉ nhận `registeredFrom/registeredTo`, **không có tham số `period`**. Chi tiết xem API-41…44.
 - Report (đợt 4): bỏ qua hàng loạt Report người dùng là API-33, chỉ chạy mock và **ẩn khi chạy API thật** (không gọi `ignore` tuần tự). Mock dùng `POST /admin/reports/ignore-batch` do FE tự đặt để mô phỏng, không có trong thiết kế. Các endpoint còn lại (API-45…49) đều có trong Bảng 6.13 nên màn Report đặt `'api'`.
+
+## Đối chiếu lô G (backend đã làm) với yêu cầu admin-web
+
+Backend đã có các endpoint dưới đây nhưng khác yêu cầu ở các điểm sau; cần chốt bên nào đổi.
+
+- **Chung:** backend dùng `limit` (không phải `pageSize`), chưa có `sort`, chưa trả `counts {open, closed}`.
+- **API-34 uploads:** body `{purpose: image|writing_file, filename, contentType, bytes}` → `{bucket, path, uploadUrl}`;
+  chưa có `expiresAt`; `/admin/imports` vẫn chỉ nhận multipart; `.doc` không nhận.
+- **API-36 kho đề:** dòng trả `title`, `taskType`, `questionCount` (không có `minWords/maxWords`, `scoringNote`); lỗi embedding
+  khi PATCH chưa map 503 `EMBEDDING_UNAVAILABLE`.
+- **API-41/42 users:** dòng lồng `{user, lessonsCompleted}`; chưa có `deletionGraceDays`, `deletionScheduledAt`,
+  `nativeLanguage`, `activity[]`; report trả một mảng `reports` (≤ 20, chỉ report **về** người này), chưa có `reportsBy`.
+  Id là Admin trả 403 `TARGET_IS_ADMIN` (yêu cầu: 404).
+- **API-43 suspend:** body `{userIds, days, permanent, reason}`; tất cả hoặc không (lỗi nếu có id Admin/không hợp lệ) thay vì bỏ
+  qua; trả `{items: [{userId, before, after, ...}]}`; `reason` ≤ 500; không gửi email.
+- **API-44 xoá:** đã `pending_deletion` → 409 `ACCOUNT_NOT_DELETABLE`.
+- **API-45–47 reports:** chưa lọc `reason`, `from`, `to`; `target` chưa có `suspendedUntil`; ban trả cả report (không phải
+  `{suspendedUntil, closedReports}`); chưa có 409 `ACCOUNT_ALREADY_SUSPENDED`.
+- **API-48/49 app-reports:** chưa lọc `category`, `source`; chưa có `reporter`, `related`, `screenshot`; resolve/dismiss trả cả
+  báo cáo; chưa xoá ảnh (DI-7).
+
