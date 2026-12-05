@@ -83,6 +83,23 @@ public class SupabaseStorageRestAdapter implements StoragePort {
     }
 
     @Override
+    public String signedUploadUrl(String bucket, String path) {
+        JsonNode body = call("sign upload", () -> client.post()
+                .uri(URI.create(storageBaseUrl + "/object/upload/sign/" + encodeSegment(bucket) + "/"
+                        + encodePath(path)))
+                .headers(this::auth)
+                .retrieve().onStatus(HttpStatusCode::isError, (req, res) -> {
+                    throw failure("sign upload", res.getStatusCode());
+                })
+                .body(JsonNode.class));
+        String signed = body == null ? "" : body.path("url").asText("");
+        if (signed.isEmpty()) {
+            throw new StorageException("Storage upload sign returned no URL", null);
+        }
+        return signed.startsWith("http") ? signed : storageBaseUrl + (signed.startsWith("/") ? "" : "/") + signed;
+    }
+
+    @Override
     public String signedUrl(String bucket, String path, Duration ttl) {
         JsonNode body = call("sign", () -> client.post()
                 .uri(URI.create(storageBaseUrl + "/object/sign/" + encodeSegment(bucket) + "/" + encodePath(path)))

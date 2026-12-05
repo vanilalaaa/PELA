@@ -1,0 +1,182 @@
+package com.pela.admin;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.pela.shared.application.port.out.EmbeddingPort;
+import com.pela.shared.application.port.out.StoragePort;
+import com.pela.support.PostgresIntegrationTest;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+/** Lô G3: UC-18, UC-19, BR-25, BR-35. Embedding và Storage được mock. */
+@AutoConfigureMockMvc
+class QuestionBankAdminIT extends PostgresIntegrationTest {
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @MockitoBean
+    EmbeddingPort embedding;
+
+    @MockitoBean
+    StoragePort storage;
+
+    UUID admin;
+    String topic;
+
+    @BeforeEach
+    void setUp() {
+        admin = UUID.randomUUID();
+        jdbc.update("INSERT INTO auth.users (id, email) VALUES (?, ?)", admin, "qb-" + admin + "@example.test");
+        jdbc.update("UPDATE users SET role = 'admin', status = 'active' WHERE user_id = ?", admin);
+        topic = "QB-" + UUID.randomUUID().toString().substring(0, 8);
+        float[] v = new float[768];
+        v[3] = 1f;
+        when(embedding.embed(anyString(), any())).thenReturn(v);
+    }
+
+    ResultActions call(MockHttpServletRequestBuilder r) throws Exception {
+        return mvc.perform(r.with(jwt().jwt(j -> j.subject(admin.toString()))));
+    }
+
+    ResultActions json(MockHttpServletRequestBuilder r, String body) throws Exception {
+        return call(r.contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    UUID prompt(String text) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO question_bank (question_id, question_text, question_type, question_purpose, payload, topic,
+                                           cefr_level, embedding_vector, embedding_model, created_by)
+                VALUES (?, ?, 'paragraph', 'writing_prompt', '{"min_words":50,"max_words":120}'::jsonb, ?, 'B1',
+                        array_fill(0.1::real, ARRAY[768])::vector, 'old-model', ?)
+                """, id, text, topic, admin);
+        return id;
+    }
+
+    UUID cache(UUID template) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO rag_question_cache (cache_id, query_embedding, topic, cefr_level, generated_question,
+                                                source_template_id, expires_at)
+                VALUES (?, array_fill(0.1::real, ARRAY[768])::vector, ?, 'B1', '{}'::jsonb, ?, ?)
+                """, id, topic, template, java.sql.Timestamp.from(Instant.now().plus(1, ChronoUnit.DAYS)));
+        return id;
+    }
+
+    String cacheStatus(UUID id) {
+        return jdbc.queryForObject("SELECT status FROM rag_question_cache WHERE cache_id = ?", String.class, id);
+    }
+
+    int logs(String action, UUID target) {
+        Integer n = jdbc.queryForObject("SELECT count(*) FROM admin_action_log WHERE action_type = ? AND target_id = ?",
+                Integer.class, action, target.toString());
+        return n == null ? 0 : n;
+    }
+
+    @Test
+    void listFiltersAndDetailOfWritingPrompt() throws Exception {
+        UUID p = prompt("Describe your favourite place");
+        prompt("Write about a holiday");
+        call(get("/v1/admin/question-bank").param("topic", topic).param("q", "FAVOURITE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].itemId").value(p.toString()))
+                .andExpect(jsonPath("$.items[0].skill").value("writing"));
+        call(get("/v1/admin/question-bank").param("skill", "listening").param("topic", topic))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
+        call(get("/v1/admin/question-bank").param("skill", "speaking")).andExpect(status().isUnprocessableEntity());
+        call(get("/v1/admin/question-bank/" + p)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.writing.minWords").value(50))
+                .andExpect(jsonPath("$.writing.hasEmbedding").value(true));
+        call(get("/v1/admin/question-bank/" + UUID.randomUUID())).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void editingTextReembedsAndExpiresCacheThenRetireExpiresCache() throws Exception {
+        UUID p = prompt("Old text");
+        UUID c1 = cache(p);
+        json(patch("/v1/admin/question-bank/" + p), "{\"maxWords\":150}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.writing.maxWords").value(150))
+                .andExpect(jsonPath("$.writing.minWords").value(50));
+        assertThat(cacheStatus(c1)).isEqualTo("active");
+        json(patch("/v1/admin/question-bank/" + p), "{\"text\":\"New text\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.writing.text").value("New text"));
+        assertThat(cacheStatus(c1)).isEqualTo("expired");
+        assertThat(jdbc.queryForObject("SELECT embedding_model FROM question_bank WHERE question_id = ?", String.class,
+                p)).isNotEqualTo("old-model");
+        assertThat(logs("question.update", p)).isEqualTo(2);
+        json(patch("/v1/admin/question-bank/" + p), "{\"minWords\":200}").andExpect(status().isUnprocessableEntity());
+
+        UUID c2 = cache(p);
+        call(post("/v1/admin/question-bank/" + p + "/retire")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.writing.status").value("retired"));
+        assertThat(cacheStatus(c2)).isEqualTo("expired");
+        assertThat(logs("question.retire", p)).isEqualTo(1);
+        json(patch("/v1/admin/question-bank/" + p), "{\"text\":\"x\"}").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("QUESTION_RETIRED"));
+    }
+
+    @Test
+    void reprocessAndCancelImportJob() throws Exception {
+        UUID job = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO import_job (job_id, kind, files, total_bytes, status, error, created_by)
+                VALUES (?, 'listening_csv', '[{"path":"x.csv","bytes":10}]'::jsonb, 10, 'failed', 'bad', ?)
+                """, job, admin);
+        call(post("/v1/admin/imports/" + job + "/reprocess")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("queued"))
+                .andExpect(jsonPath("$.attempts").value(1));
+        call(post("/v1/admin/imports/" + job + "/reprocess")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("IMPORT_NOT_REPROCESSABLE"));
+        call(post("/v1/admin/imports/" + job + "/cancel")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("cancelled"));
+        call(post("/v1/admin/imports/" + job + "/cancel")).andExpect(status().isConflict());
+        assertThat(logs("import.reprocess", job)).isEqualTo(1);
+        assertThat(logs("import.cancel", job)).isEqualTo(1);
+        call(post("/v1/admin/imports/" + UUID.randomUUID() + "/cancel")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void signedUploadUrlValidatesTypeAndSize() throws Exception {
+        when(storage.signedUploadUrl(eq(StoragePort.IMPORTS_BUCKET), startsWith("uploads/image/" + admin + "/")))
+                .thenReturn("https://storage.test/upload?token=t");
+        json(post("/v1/admin/uploads"),
+                "{\"purpose\":\"image\",\"filename\":\"../cat photo.png\",\"contentType\":\"image/png\",\"bytes\":1000}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bucket").value("imports"))
+                .andExpect(jsonPath("$.uploadUrl").value("https://storage.test/upload?token=t"))
+                .andExpect(jsonPath("$.path").value(org.hamcrest.Matchers.endsWith("-cat_photo.png")));
+        json(post("/v1/admin/uploads"),
+                "{\"purpose\":\"image\",\"filename\":\"a.exe\",\"contentType\":\"application/x-msdownload\",\"bytes\":10}")
+                .andExpect(status().isUnprocessableEntity());
+        json(post("/v1/admin/uploads"),
+                "{\"purpose\":\"writing_file\",\"filename\":\"a.pdf\",\"contentType\":\"application/pdf\",\"bytes\":0}")
+                .andExpect(status().isUnprocessableEntity());
+    }
+}

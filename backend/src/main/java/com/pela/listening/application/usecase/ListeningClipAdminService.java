@@ -1,5 +1,7 @@
 package com.pela.listening.application.usecase;
 
+import com.pela.shared.application.usecase.AdminInputs;
+import com.pela.shared.domain.Paging;
 import com.pela.listening.application.port.in.ListeningClipAdminUseCase;
 import com.pela.listening.application.port.in.ListeningDrafts.GeneratedAudio;
 import com.pela.listening.application.port.in.ListeningDrafts.LineDraft;
@@ -59,6 +61,17 @@ public class ListeningClipAdminService implements ListeningClipAdminUseCase {
         this.tx = tx;
         this.settings = settings;
         this.clock = clock;
+    }
+
+    @Override
+    public ClipPage list(ClipFilter f) {
+        AdminInputs.requirePaging(f.page(), f.limit());
+        if (f.status() != null && !f.status().equals("published") && !f.status().equals("retired")) {
+            throw AdminInputs.invalid("status", "status must be published or retired");
+        }
+        String q = f.q() == null || f.q().isBlank() ? null : f.q().strip();
+        return new ClipPage(clips.page(f.status(), f.topic(), f.cefrLevel(), q, Paging.offset(f.page(), f.limit()),
+                f.limit()), f.page(), f.limit(), clips.count(f.status(), f.topic(), f.cefrLevel(), q));
     }
 
     @Override

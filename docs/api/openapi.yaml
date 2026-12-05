@@ -2662,6 +2662,136 @@ paths:
         '409':
           description: "Learner đã bỏ qua từ này. Mã: SUGGESTION_DISMISSED"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /admin/question-bank:
+    get:
+      summary: Kho đề (UC-19) - đề Writing hoặc bài nghe, lọc theo trạng thái, topic, trình độ, nội dung
+      description: |
+        Mỗi lần xem một kỹ năng (`skill`). Bài nghe là một mục (itemId = clipId, questionCount = số câu hỏi);
+        status active tương ứng published.
+      operationId: listQuestionBank
+      tags: [admin]
+      parameters:
+        - {name: skill, in: query, schema: {type: string, enum: [writing, listening], default: writing}}
+        - {name: status, in: query, schema: {type: string, enum: [active, retired]}}
+        - {name: topic, in: query, schema: {type: string, maxLength: 100}}
+        - {name: cefrLevel, in: query, schema: {type: string, enum: [A1, A2, B1, B2, C1, C2]}}
+        - {name: q, in: query, schema: {type: string, maxLength: 100}, description: Chứa trong nội dung đề / tiêu đề bài nghe}
+        - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200':
+          description: Một trang
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, limit, total]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [itemId, skill, title, topic, cefrLevel, status, questionCount, createdAt]
+                      properties:
+                        itemId: {type: string, format: uuid}
+                        skill: {type: string, enum: [writing, listening]}
+                        title: {type: string}
+                        taskType: {type: [string, 'null']}
+                        topic: {type: string}
+                        cefrLevel: {type: string}
+                        status: {type: string, enum: [active, retired]}
+                        questionCount: {type: integer}
+                        createdAt: {type: string, format: date-time}
+                        retiredAt: {type: [string, 'null'], format: date-time}
+                  page: {type: integer}
+                  limit: {type: integer}
+                  total: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /admin/question-bank/{itemId}:
+    get:
+      summary: Chi tiết một mục trong kho đề (UC-19)
+      operationId: getQuestionBankItem
+      tags: [admin]
+      parameters:
+        - {name: itemId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Chi tiết
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QuestionBankItemDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '404':
+          description: QUESTION_NOT_FOUND
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    patch:
+      summary: Sửa đề Writing (UC-19, BR-14, BR-25)
+      description: |
+        Trường không gửi thì giữ nguyên. Đổi nội dung thì embed lại trong cùng transaction và hết hạn cache RAG sinh từ
+        đề này; embedding lỗi thì không lưu gì. Bài nghe sửa qua `/admin/listening/clips/{clipId}` (409 EDIT_LISTENING_VIA_CLIP). Ghi nhật ký
+        `question.update`.
+      operationId: updateQuestionBankItem
+      tags: [admin]
+      parameters:
+        - {name: itemId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                text: {type: string, maxLength: 2000}
+                minWords: {type: integer, minimum: 1, maximum: 1000}
+                maxWords: {type: integer, minimum: 1, maximum: 1000}
+                rubricHint: {type: string, maxLength: 500}
+      responses:
+        '200':
+          description: Đề sau khi sửa
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QuestionBankItemDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '404':
+          description: QUESTION_NOT_FOUND
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: QUESTION_RETIRED hoặc EDIT_LISTENING_VIA_CLIP
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /admin/question-bank/{itemId}/retire:
+    post:
+      summary: Ngừng sử dụng một mục (UC-19, BR-25, BR-34)
+      description: |
+        Đề Writing: retire và hết hạn mọi cache RAG có source_template_id là đề này (`question.retire`). Bài nghe:
+        như `/admin/listening/clips/{clipId}/retire`. Đã retired thì trả nguyên trạng.
+      operationId: retireQuestionBankItem
+      tags: [admin]
+      parameters:
+        - {name: itemId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Mục sau khi retire
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QuestionBankItemDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '404':
+          description: QUESTION_NOT_FOUND
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /admin/question-bank/embeddings/backfill:
     post:
       summary: Tạo bù embedding đề Writing (BR-14)
@@ -3035,6 +3165,108 @@ paths:
         '403':
           description: "Mã: ADMIN_REQUIRED"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /admin/imports/{jobId}/reprocess:
+    post:
+      summary: Xử lý lại job nhập (UC-18, UC-19)
+      description: |
+        Job failed hoặc preview_ready về queued, bỏ bản xem trước đã sửa, attempts + 1, xử lý lại từ file gốc.
+        Sinh lại audio một bài nghe dùng `/admin/imports/{jobId}/clips/{clipIndex}/tts`. Ghi nhật ký `import.reprocess`.
+      operationId: reprocessImport
+      tags: [admin]
+      parameters:
+        - {name: jobId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Trạng thái job
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [jobId, kind, status, attempts]
+                properties:
+                  jobId: {type: string, format: uuid}
+                  kind: {type: string}
+                  status: {type: string}
+                  attempts: {type: integer}
+                  finishedAt: {type: [string, 'null'], format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '404':
+          description: IMPORT_NOT_FOUND
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: IMPORT_NOT_REPROCESSABLE
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /admin/imports/{jobId}/cancel:
+    post:
+      summary: Huỷ job nhập (UC-18, UC-19) - mọi trạng thái trừ saved, cancelled
+      operationId: cancelImport
+      tags: [admin]
+      parameters:
+        - {name: jobId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Trạng thái job
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [jobId, kind, status, attempts]
+                properties:
+                  jobId: {type: string, format: uuid}
+                  kind: {type: string}
+                  status: {type: string}
+                  attempts: {type: integer}
+                  finishedAt: {type: [string, 'null'], format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '404':
+          description: IMPORT_NOT_FOUND
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: IMPORT_NOT_CANCELLABLE
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /admin/uploads:
+    post:
+      summary: Cấp URL ký để tải tệp lớn thẳng lên Storage (UC-18, UC-19)
+      description: |
+        `purpose` image (png/jpeg/webp) hoặc writing_file (pdf/docx/txt), tối đa `import.max_file_mb`. Client PUT
+        tệp lên `uploadUrl` (hiệu lực 2 giờ, một lần) rồi gửi `path` khi dùng tệp. Tệp nằm ở bucket riêng tư imports.
+      operationId: createAdminUpload
+      tags: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [purpose, filename, contentType, bytes]
+              properties:
+                purpose: {type: string, enum: [image, writing_file]}
+                filename: {type: string, maxLength: 200}
+                contentType: {type: string}
+                bytes: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: URL tải lên
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [bucket, path, uploadUrl]
+                properties:
+                  bucket: {type: string}
+                  path: {type: string}
+                  uploadUrl: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
   /admin/imports/{jobId}:
     get:
       summary: Trạng thái và preview của job nhập
@@ -3652,6 +3884,38 @@ components:
       properties:
         user: {$ref: '#/components/schemas/AdminUserRow'}
         lessonsCompleted: {type: integer}
+    AdminWritingPrompt:
+      type: object
+      required: [questionId, text, taskType, topic, cefrLevel, status, hasEmbedding, createdAt]
+      properties:
+        questionId: {type: string, format: uuid}
+        text: {type: string}
+        taskType: {type: string}
+        topic: {type: string}
+        cefrLevel: {type: string}
+        minWords: {type: [integer, 'null']}
+        maxWords: {type: [integer, 'null']}
+        rubricHint: {type: [string, 'null']}
+        status: {type: string, enum: [active, retired]}
+        hasEmbedding: {type: boolean}
+        embeddingModel: {type: [string, 'null']}
+        createdAt: {type: string, format: date-time}
+        retiredAt: {type: [string, 'null'], format: date-time}
+    QuestionBankItemDetail:
+      type: object
+      required: [itemId, skill]
+      description: Đúng một trong writing / listening khác null
+      properties:
+        itemId: {type: string, format: uuid}
+        skill: {type: string, enum: [writing, listening]}
+        writing:
+          oneOf:
+            - {$ref: '#/components/schemas/AdminWritingPrompt'}
+            - {type: 'null'}
+        listening:
+          oneOf:
+            - {$ref: '#/components/schemas/AdminListeningClip'}
+            - {type: 'null'}
     AdminUserRow:
       type: object
       required: [userId, role, status, createdAt]

@@ -1618,6 +1618,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/question-bank": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kho đề (UC-19) - đề Writing hoặc bài nghe, lọc theo trạng thái, topic, trình độ, nội dung
+         * @description Mỗi lần xem một kỹ năng (`skill`). Bài nghe là một mục (itemId = clipId, questionCount = số câu hỏi);
+         *     status active tương ứng published.
+         */
+        get: operations["listQuestionBank"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/question-bank/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chi tiết một mục trong kho đề (UC-19) */
+        get: operations["getQuestionBankItem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Sửa đề Writing (UC-19, BR-14, BR-25)
+         * @description Trường không gửi thì giữ nguyên. Đổi nội dung thì embed lại trong cùng transaction và hết hạn cache RAG sinh từ
+         *     đề này; embedding lỗi thì không lưu gì. Bài nghe sửa qua `/admin/listening/clips/{clipId}` (409 EDIT_LISTENING_VIA_CLIP). Ghi nhật ký
+         *     `question.update`.
+         */
+        patch: operations["updateQuestionBankItem"];
+        trace?: never;
+    };
+    "/admin/question-bank/{itemId}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ngừng sử dụng một mục (UC-19, BR-25, BR-34)
+         * @description Đề Writing: retire và hết hạn mọi cache RAG có source_template_id là đề này (`question.retire`). Bài nghe:
+         *     như `/admin/listening/clips/{clipId}/retire`. Đã retired thì trả nguyên trạng.
+         */
+        post: operations["retireQuestionBankItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/question-bank/embeddings/backfill": {
         parameters: {
             query?: never;
@@ -1944,6 +2009,65 @@ export interface paths {
         get: operations["getListeningImportTemplate"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/imports/{jobId}/reprocess": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Xử lý lại job nhập (UC-18, UC-19)
+         * @description Job failed hoặc preview_ready về queued, bỏ bản xem trước đã sửa, attempts + 1, xử lý lại từ file gốc.
+         *     Sinh lại audio một bài nghe dùng `/admin/imports/{jobId}/clips/{clipIndex}/tts`. Ghi nhật ký `import.reprocess`.
+         */
+        post: operations["reprocessImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/imports/{jobId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Huỷ job nhập (UC-18, UC-19) - mọi trạng thái trừ saved, cancelled */
+        post: operations["cancelImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cấp URL ký để tải tệp lớn thẳng lên Storage (UC-18, UC-19)
+         * @description `purpose` image (png/jpeg/webp) hoặc writing_file (pdf/docx/txt), tối đa `import.max_file_mb`. Client PUT
+         *     tệp lên `uploadUrl` (hiệu lực 2 giờ, một lần) rồi gửi `path` khi dùng tệp. Tệp nằm ở bucket riêng tư imports.
+         */
+        post: operations["createAdminUpload"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2446,6 +2570,34 @@ export interface components {
         AdminLearnerRow: {
             user: components["schemas"]["AdminUserRow"];
             lessonsCompleted: number;
+        };
+        AdminWritingPrompt: {
+            /** Format: uuid */
+            questionId: string;
+            text: string;
+            taskType: string;
+            topic: string;
+            cefrLevel: string;
+            minWords?: number | null;
+            maxWords?: number | null;
+            rubricHint?: string | null;
+            /** @enum {string} */
+            status: "active" | "retired";
+            hasEmbedding: boolean;
+            embeddingModel?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            retiredAt?: string | null;
+        };
+        /** @description Đúng một trong writing / listening khác null */
+        QuestionBankItemDetail: {
+            /** Format: uuid */
+            itemId: string;
+            /** @enum {string} */
+            skill: "writing" | "listening";
+            writing?: components["schemas"]["AdminWritingPrompt"] | null;
+            listening?: components["schemas"]["AdminListeningClip"] | null;
         };
         AdminUserRow: {
             /** Format: uuid */
@@ -7062,6 +7214,209 @@ export interface operations {
             };
         };
     };
+    listQuestionBank: {
+        parameters: {
+            query?: {
+                skill?: "writing" | "listening";
+                status?: "active" | "retired";
+                topic?: string;
+                cefrLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                /** @description Chứa trong nội dung đề / tiêu đề bài nghe */
+                q?: string;
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Một trang */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            itemId: string;
+                            /** @enum {string} */
+                            skill: "writing" | "listening";
+                            title: string;
+                            taskType?: string | null;
+                            topic: string;
+                            cefrLevel: string;
+                            /** @enum {string} */
+                            status: "active" | "retired";
+                            questionCount: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            retiredAt?: string | null;
+                        }[];
+                        page: number;
+                        limit: number;
+                        total: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description ADMIN_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getQuestionBankItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Chi tiết */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionBankItemDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description ADMIN_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description QUESTION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateQuestionBankItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    text?: string;
+                    minWords?: number;
+                    maxWords?: number;
+                    rubricHint?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Đề sau khi sửa */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionBankItemDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description ADMIN_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description QUESTION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description QUESTION_RETIRED hoặc EDIT_LISTENING_VIA_CLIP */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    retireQuestionBankItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mục sau khi retire */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionBankItemDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description ADMIN_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description QUESTION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     backfillPromptEmbeddings: {
         parameters: {
             query?: never;
@@ -7588,6 +7943,167 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    reprocessImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trạng thái job */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        jobId: string;
+                        kind: string;
+                        status: string;
+                        attempts: number;
+                        /** Format: date-time */
+                        finishedAt?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description ADMIN_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description IMPORT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description IMPORT_NOT_REPROCESSABLE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    cancelImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trạng thái job */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        jobId: string;
+                        kind: string;
+                        status: string;
+                        attempts: number;
+                        /** Format: date-time */
+                        finishedAt?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description ADMIN_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description IMPORT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description IMPORT_NOT_CANCELLABLE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createAdminUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    purpose: "image" | "writing_file";
+                    filename: string;
+                    contentType: string;
+                    bytes: number;
+                };
+            };
+        };
+        responses: {
+            /** @description URL tải lên */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        bucket: string;
+                        path: string;
+                        uploadUrl: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description ADMIN_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
         };
     };
     getImport: {

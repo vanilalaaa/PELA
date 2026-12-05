@@ -26,6 +26,12 @@ public interface StoragePort {
     /** Xoá; không có object thì bỏ qua. */
     void delete(String bucket, String path);
 
+    /**
+     * URL để client tải file thẳng lên Storage (PUT, không qua backend); Supabase cho URL này hiệu lực 2 giờ, chỉ dùng
+     * một lần cho đúng {@code path}.
+     */
+    String signedUploadUrl(String bucket, String path);
+
     /** URL tải trực tiếp, hết hạn sau {@code ttl}. */
     String signedUrl(String bucket, String path, Duration ttl);
 

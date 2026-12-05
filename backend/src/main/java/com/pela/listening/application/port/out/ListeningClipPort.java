@@ -1,5 +1,6 @@
 package com.pela.listening.application.port.out;
 
+import com.pela.listening.application.port.in.ListeningClipAdminUseCase.ClipSummary;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -49,6 +50,11 @@ public interface ListeningClipPort {
     List<PlayableClip> playableClips(String topic, String level);
 
     Optional<StoredClip> find(UUID clipId);
+
+    List<ClipSummary> page(String status,
+            String topic, String cefrLevel, String q, int offset, int limit);
+
+    long count(String status, String topic, String cefrLevel, String q);
 
     /** Thêm bài nghe + câu hỏi với order_index = max + 1 trong (cefr_level, topic); trả order_index. */
     int insert(NewClip clip);

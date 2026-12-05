@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.pela.listening.application.port.in.ListeningClipAdminUseCase.ClipSummary;
 import com.pela.listening.application.port.out.ListeningClipPort;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -33,6 +34,42 @@ public class JdbcListeningClipAdapter implements ListeningClipPort {
     public JdbcListeningClipAdapter(JdbcTemplate jdbc, TransactionTemplate tx) {
         this.jdbc = jdbc;
         this.tx = tx;
+    }
+
+    private static final String ADMIN_FILTER = """
+             WHERE (CAST(? AS text) IS NULL OR c.status = ?)
+               AND (CAST(? AS text) IS NULL OR c.topic = ?)
+               AND (CAST(? AS text) IS NULL OR c.cefr_level = ?)
+               AND (CAST(? AS text) IS NULL OR position(lower(?) IN lower(c.title)) > 0)
+            """;
+
+    private static Object[] filterArgs(String status, String topic, String level, String q, Object... more) {
+        Object[] all = java.util.Arrays.copyOf(new Object[] {status, status, topic, topic, level, level, q, q},
+                8 + more.length);
+        System.arraycopy(more, 0, all, 8, more.length);
+        return all;
+    }
+
+    @Override
+    public List<ClipSummary> page(String status, String topic, String cefrLevel, String q, int offset, int limit) {
+        return jdbc.query("""
+                SELECT c.clip_id, c.title, c.topic, c.cefr_level, c.order_index, c.status, c.duration_sec,
+                       (SELECT count(*) FROM question_bank q WHERE q.clip_id = c.clip_id)::int,
+                       c.created_at, c.retired_at
+                FROM listening_clip c
+                """ + ADMIN_FILTER + " ORDER BY c.created_at DESC, c.clip_id LIMIT ? OFFSET ?",
+                (rs, i) -> new ClipSummary(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
+                        rs.getString(4), rs.getInt(5), rs.getString(6), (Integer) rs.getObject(7), rs.getInt(8),
+                        rs.getTimestamp(9).toInstant(),
+                        rs.getTimestamp(10) == null ? null : rs.getTimestamp(10).toInstant()),
+                filterArgs(status, topic, cefrLevel, q, limit, offset));
+    }
+
+    @Override
+    public long count(String status, String topic, String cefrLevel, String q) {
+        Long n = jdbc.queryForObject("SELECT count(*) FROM listening_clip c" + ADMIN_FILTER, Long.class,
+                filterArgs(status, topic, cefrLevel, q));
+        return n == null ? 0 : n;
     }
 
     @Override
