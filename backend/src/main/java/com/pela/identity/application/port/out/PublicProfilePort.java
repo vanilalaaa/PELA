@@ -15,5 +15,7 @@ public interface PublicProfilePort {
     List<com.pela.identity.application.port.in.UserDirectoryUseCase.LearnerZone> activeLearnerZones(UUID afterUserId,
             int limit);
 
+    List<UUID> activeLearnersAtLevel(String cefrLevel, UUID afterUserId, int limit);
+
     List<PublicProfile> searchActiveLearners(String normalizedQuery, Collection<UUID> excludeIds, int limit);
 }

@@ -55,6 +55,11 @@ public class PublicProfileService implements GetPublicProfilesUseCase, UserDirec
         return profiles.activeLearnerZones(afterUserId, limit);
     }
 
+    @Override
+    public List<UUID> activeLearnersAtLevel(String cefrLevel, UUID afterUserId, int limit) {
+        return profiles.activeLearnersAtLevel(cefrLevel, afterUserId, limit);
+    }
+
     private Map<UUID, PublicProfile> index(List<PublicProfile> list) {
         Map<UUID, PublicProfile> out = new LinkedHashMap<>();
         list.forEach(p -> out.put(p.userId(), signed(p)));

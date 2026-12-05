@@ -24,6 +24,9 @@ public interface UserDirectoryUseCase {
     /** Learner đang hoạt động theo thứ tự user_id, sau {@code afterUserId} (null = từ đầu) - cho job nhắc học. */
     List<LearnerZone> activeLearnerZones(UUID afterUserId, int limit);
 
+    /** Learner đang hoạt động ở trình độ {@code cefrLevel}, theo user_id tăng dần sau {@code afterUserId}. */
+    List<UUID> activeLearnersAtLevel(String cefrLevel, UUID afterUserId, int limit);
+
     record LearnerZone(UUID userId, String timezone) {
     }
 }

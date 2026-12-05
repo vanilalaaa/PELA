@@ -73,6 +73,17 @@ public class JdbcPublicProfileAdapter implements PublicProfilePort {
                 rs.getObject("user_id", UUID.class), rs.getString("timezone")));
     }
 
+    @Override
+    public List<UUID> activeLearnersAtLevel(String cefrLevel, UUID afterUserId, int limit) {
+        return named.queryForList("""
+                SELECT user_id FROM users
+                WHERE status = 'active' AND role = 'learner' AND cefr_level = :level AND user_id > :after
+                ORDER BY user_id LIMIT :limit
+                """, new MapSqlParameterSource("level", cefrLevel)
+                .addValue("after", afterUserId == null ? new UUID(0, 0) : afterUserId).addValue("limit", limit),
+                UUID.class);
+    }
+
     private static PublicProfile map(ResultSet rs, int i) throws SQLException {
         return new PublicProfile(rs.getObject("user_id", UUID.class), rs.getString("full_name"),
                 rs.getString("username"), rs.getString("avatar_url"), rs.getString("cefr_level"));

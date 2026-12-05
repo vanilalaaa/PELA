@@ -1986,12 +1986,134 @@ export interface paths {
         put?: never;
         /**
          * Tải file nhập Listening (UC-19, Admin.QuestionBank.ImportListening)
-         * @description Chỉ `kind = listening_csv`. Kiểm đuôi `.csv` + kiểu MIME và dung lượng (`import.max_csv_mb`), lưu file vào
+         * @description `kind = roadmap_csv` (UC-18): trả `RoadmapImportJob`, theo dõi bằng `GET /admin/imports/{jobId}/roadmap`.
+         *     `kind = listening_csv`: kiểm đuôi `.csv` + kiểu MIME và dung lượng (`import.max_csv_mb`), lưu file vào
          *     bucket `imports`, tạo job `queued` rồi xử lý nền: đọc + kiểm theo mẫu và BR-37 → `preview_ready` (preview
          *     theo bài + `warnings` theo dòng/cột), hoặc `failed` khi sai cột / không phải UTF-8 / không có bài nào.
          *     Theo dõi bằng `GET /admin/imports/{jobId}`.
          */
         post: operations["uploadImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/imports/templates/roadmap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tải file mẫu CSV lộ trình (UC-18, Admin.Roadmap.Import)
+         * @description Mỗi dòng một từ. Cột: cefr_level, topic, topic_order (tuỳ chọn), lesson_order, word, part_of_speech, ipa,
+         *     meaning, example_sentence, example_meaning, image_url, audio_url. Bắt buộc: cefr_level, topic, lesson_order,
+         *     word, meaning. Mỗi Topic có `roadmap.topic_min_words`..`roadmap.topic_max_words` từ (mặc định 20..30).
+         */
+        get: operations["getRoadmapImportTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/imports/{jobId}/roadmap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Job nhập lộ trình và bản xem trước theo Topic/Lesson (UC-18, BR-34) */
+        get: operations["getRoadmapImport"];
+        /** Thay bản xem trước sau khi Admin sửa (UC-18 bước 3); kiểm lại toàn bộ */
+        put: operations["updateRoadmapImport"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/imports/{jobId}/roadmap/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lưu bản xem trước thành Topic nháp (UC-18, BR-34)
+         * @description Kiểm lại; còn lỗi thì 422 PREVIEW_HAS_ERRORS và không lưu gì. Ghi nhật ký `roadmap.import_save`.
+         */
+        post: operations["saveRoadmapImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Topic của lộ trình (UC-18) */
+        get: operations["listAdminTopics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/topics/{topicId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chi tiết Topic kèm Lesson và từ (UC-18) */
+        get: operations["getAdminTopic"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Sửa Topic (UC-18 A1)
+         * @description Trường null giữ nguyên; chuỗi rỗng xoá trường tuỳ chọn. Topic đã phát hành chỉ sửa nội dung từ (meaning,
+         *     partOfSpeech, ipa, exampleSentence, exampleMeaning, imageUrl, audioUrl); đổi `name` hoặc `word` thì 409
+         *     PUBLISHED_TOPIC_RESTRICTED. Không thêm/xoá từ hay đổi thứ tự Lesson. Ghi nhật ký `topic.update`.
+         */
+        patch: operations["updateAdminTopic"];
+        trace?: never;
+    };
+    "/admin/topics/{topicId}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Phát hành Topic nháp (UC-18 bước 5, Admin.Roadmap.Publish)
+         * @description Topic và Lesson chuyển published; learner đang hoạt động cùng trình độ nhận thông báo `new_content`
+         *     (theo cài đặt thông báo, payload {topicId, cefrLevel}). Ghi nhật ký `topic.publish`.
+         */
+        post: operations["publishAdminTopic"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2598,6 +2720,100 @@ export interface components {
             skill: "writing" | "listening";
             writing?: components["schemas"]["AdminWritingPrompt"] | null;
             listening?: components["schemas"]["AdminListeningClip"] | null;
+        };
+        RoadmapWordDraft: {
+            /** @description Dòng CSV; null = thêm trong preview */
+            row?: number | null;
+            word: string;
+            partOfSpeech?: string | null;
+            ipa?: string | null;
+            meaning: string;
+            exampleSentence?: string | null;
+            exampleMeaning?: string | null;
+            /** @description URL http(s) */
+            imageUrl?: string | null;
+            /** @description URL http(s) */
+            audioUrl?: string | null;
+        };
+        RoadmapTopicDraft: {
+            /** @enum {string} */
+            cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            name: string;
+            /** @description null = sau Topic cuối của trình độ */
+            orderIndex?: number | null;
+            lessons: {
+                /** @description Liền 1..n */
+                orderIndex: number;
+                words: components["schemas"]["RoadmapWordDraft"][];
+            }[];
+        };
+        RoadmapImportIssue: {
+            row?: number | null;
+            topicIndex?: number | null;
+            column?: string | null;
+            /**
+             * @description error: MISSING_COLUMN, CSV_MALFORMED, CSV_EMPTY, REQUIRED, INVALID_NUMBER, TOPIC_ORDER_MISMATCH, INVALID_LEVEL,
+             *     INVALID_TOPIC_NAME, DUPLICATE_TOPIC, TOPIC_EXISTS, TOPIC_ORDER_TAKEN, LESSON_ORDER_GAP, EMPTY_LESSON,
+             *     DUPLICATE_WORD, TOO_LONG, INVALID_URL, TOPIC_WORD_COUNT, NO_TOPICS.
+             *     warning: DUPLICATE_WORD_IN_FILE, WORD_EXISTS.
+             */
+            code: string;
+            message: string;
+            /** @enum {string} */
+            severity: "error" | "warning";
+        };
+        RoadmapImportJob: {
+            /** Format: uuid */
+            jobId: string;
+            /** @enum {string} */
+            status: "queued" | "processing" | "preview_ready" | "saved" | "failed" | "cancelled";
+            attempts: number;
+            error?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            finishedAt?: string | null;
+            topics: components["schemas"]["RoadmapTopicDraft"][];
+            issues: components["schemas"]["RoadmapImportIssue"][];
+            /** @description preview_ready và không còn lỗi severity error */
+            canSave: boolean;
+            savedTopicIds: string[];
+        };
+        AdminTopicRow: {
+            /** Format: uuid */
+            topicId: string;
+            cefrLevel: string;
+            name: string;
+            orderIndex: number;
+            /** @enum {string} */
+            status: "draft" | "published";
+            lessonCount: number;
+            wordCount: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        AdminTopicDetail: {
+            topic: components["schemas"]["AdminTopicRow"];
+            lessons: {
+                /** Format: uuid */
+                lessonId: string;
+                orderIndex: number;
+                status: string;
+                words: {
+                    /** Format: uuid */
+                    vocabId: string;
+                    word: string;
+                    partOfSpeech?: string | null;
+                    ipa?: string | null;
+                    meaning: string;
+                    exampleSentence?: string | null;
+                    exampleMeaning?: string | null;
+                    imageUrl?: string | null;
+                    audioUrl?: string | null;
+                }[];
+            }[];
         };
         AdminUserRow: {
             /** Format: uuid */
@@ -7878,7 +8094,7 @@ export interface operations {
             content: {
                 "multipart/form-data": {
                     /** @enum {string} */
-                    kind: "listening_csv";
+                    kind: "listening_csv" | "roadmap_csv";
                     /** Format: binary */
                     file: string;
                 };
@@ -7891,7 +8107,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ImportJob"];
+                    "application/json": components["schemas"]["ImportJob"] | components["schemas"]["RoadmapImportJob"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -7906,6 +8122,397 @@ export interface operations {
             };
             /** @description UNSUPPORTED_IMPORT_KIND, UNSUPPORTED_FILE_TYPE, FILE_EMPTY, FILE_TOO_LARGE (details {maxBytes, bytes}) */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getRoadmapImportTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description File CSV */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description ADMIN_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getRoadmapImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Job */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoadmapImportJob"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description ADMIN_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description IMPORT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateRoadmapImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    topics: components["schemas"]["RoadmapTopicDraft"][];
+                };
+            };
+        };
+        responses: {
+            /** @description Job */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoadmapImportJob"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description ADMIN_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description IMPORT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description IMPORT_NOT_EDITABLE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    saveRoadmapImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Job */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoadmapImportJob"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description ADMIN_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description IMPORT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description IMPORT_NOT_EDITABLE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description PREVIEW_HAS_ERRORS */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listAdminTopics: {
+        parameters: {
+            query?: {
+                cefrLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                status?: "draft" | "published";
+                q?: string;
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Một trang, theo trình độ rồi thứ tự */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AdminTopicRow"][];
+                        page: number;
+                        limit: number;
+                        total: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description ADMIN_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getAdminTopic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Chi tiết */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminTopicDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description ADMIN_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description TOPIC_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateAdminTopic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string | null;
+                    words?: {
+                        /** Format: uuid */
+                        vocabId: string;
+                        word?: string | null;
+                        partOfSpeech?: string | null;
+                        ipa?: string | null;
+                        meaning?: string | null;
+                        exampleSentence?: string | null;
+                        exampleMeaning?: string | null;
+                        imageUrl?: string | null;
+                        audioUrl?: string | null;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Chi tiết sau khi sửa */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminTopicDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description ADMIN_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description TOPIC_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description PUBLISHED_TOPIC_RESTRICTED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    publishAdminTopic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đã phát hành */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        topic: components["schemas"]["AdminTopicDetail"];
+                        notifiedLearners: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description ADMIN_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description TOPIC_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description TOPIC_ALREADY_PUBLISHED */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

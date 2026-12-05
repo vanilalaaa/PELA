@@ -3121,7 +3121,8 @@ paths:
     post:
       summary: Tải file nhập Listening (UC-19, Admin.QuestionBank.ImportListening)
       description: |
-        Chỉ `kind = listening_csv`. Kiểm đuôi `.csv` + kiểu MIME và dung lượng (`import.max_csv_mb`), lưu file vào
+        `kind = roadmap_csv` (UC-18): trả `RoadmapImportJob`, theo dõi bằng `GET /admin/imports/{jobId}/roadmap`.
+        `kind = listening_csv`: kiểm đuôi `.csv` + kiểu MIME và dung lượng (`import.max_csv_mb`), lưu file vào
         bucket `imports`, tạo job `queued` rồi xử lý nền: đọc + kiểm theo mẫu và BR-37 → `preview_ready` (preview
         theo bài + `warnings` theo dòng/cột), hoặc `failed` khi sai cột / không phải UTF-8 / không có bài nào.
         Theo dõi bằng `GET /admin/imports/{jobId}`.
@@ -3135,20 +3136,250 @@ paths:
               type: object
               required: [kind, file]
               properties:
-                kind: {type: string, enum: [listening_csv]}
+                kind: {type: string, enum: [listening_csv, roadmap_csv]}
                 file: {type: string, format: binary}
       responses:
         '202':
           description: Job đã tạo (status queued)
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/ImportJob'}
+              schema:
+                oneOf:
+                  - {$ref: '#/components/schemas/ImportJob'}
+                  - {$ref: '#/components/schemas/RoadmapImportJob'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403':
           description: "Mã: ADMIN_REQUIRED, hoặc ACCOUNT_SUSPENDED / ACCOUNT_PENDING_DELETION (xem AccountBlocked)"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422':
           description: "UNSUPPORTED_IMPORT_KIND, UNSUPPORTED_FILE_TYPE, FILE_EMPTY, FILE_TOO_LARGE (details {maxBytes, bytes})"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /admin/imports/templates/roadmap:
+    get:
+      summary: Tải file mẫu CSV lộ trình (UC-18, Admin.Roadmap.Import)
+      description: |
+        Mỗi dòng một từ. Cột: cefr_level, topic, topic_order (tuỳ chọn), lesson_order, word, part_of_speech, ipa,
+        meaning, example_sentence, example_meaning, image_url, audio_url. Bắt buộc: cefr_level, topic, lesson_order,
+        word, meaning. Mỗi Topic có `roadmap.topic_min_words`..`roadmap.topic_max_words` từ (mặc định 20..30).
+      operationId: getRoadmapImportTemplate
+      tags: [admin]
+      responses:
+        '200':
+          description: File CSV
+          content:
+            text/csv:
+              schema: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /admin/imports/{jobId}/roadmap:
+    get:
+      summary: Job nhập lộ trình và bản xem trước theo Topic/Lesson (UC-18, BR-34)
+      operationId: getRoadmapImport
+      tags: [admin]
+      parameters:
+        - {name: jobId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Job
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RoadmapImportJob'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '404':
+          description: IMPORT_NOT_FOUND
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    put:
+      summary: Thay bản xem trước sau khi Admin sửa (UC-18 bước 3); kiểm lại toàn bộ
+      operationId: updateRoadmapImport
+      tags: [admin]
+      parameters:
+        - {name: jobId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [topics]
+              properties:
+                topics: {type: array, items: {$ref: '#/components/schemas/RoadmapTopicDraft'}}
+      responses:
+        '200':
+          description: Job
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RoadmapImportJob'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '404':
+          description: IMPORT_NOT_FOUND
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: IMPORT_NOT_EDITABLE
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /admin/imports/{jobId}/roadmap/save:
+    post:
+      summary: Lưu bản xem trước thành Topic nháp (UC-18, BR-34)
+      description: Kiểm lại; còn lỗi thì 422 PREVIEW_HAS_ERRORS và không lưu gì. Ghi nhật ký `roadmap.import_save`.
+      operationId: saveRoadmapImport
+      tags: [admin]
+      parameters:
+        - {name: jobId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Job
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RoadmapImportJob'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '404':
+          description: IMPORT_NOT_FOUND
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: IMPORT_NOT_EDITABLE
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: PREVIEW_HAS_ERRORS
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /admin/topics:
+    get:
+      summary: Topic của lộ trình (UC-18)
+      operationId: listAdminTopics
+      tags: [admin]
+      parameters:
+        - {name: cefrLevel, in: query, schema: {type: string, enum: [A1, A2, B1, B2, C1, C2]}}
+        - {name: status, in: query, schema: {type: string, enum: [draft, published]}}
+        - {name: q, in: query, schema: {type: string, maxLength: 100}}
+        - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200':
+          description: Một trang, theo trình độ rồi thứ tự
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, limit, total]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/AdminTopicRow'}}
+                  page: {type: integer}
+                  limit: {type: integer}
+                  total: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /admin/topics/{topicId}:
+    get:
+      summary: Chi tiết Topic kèm Lesson và từ (UC-18)
+      operationId: getAdminTopic
+      tags: [admin]
+      parameters:
+        - {name: topicId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Chi tiết
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminTopicDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '404':
+          description: TOPIC_NOT_FOUND
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    patch:
+      summary: Sửa Topic (UC-18 A1)
+      description: |
+        Trường null giữ nguyên; chuỗi rỗng xoá trường tuỳ chọn. Topic đã phát hành chỉ sửa nội dung từ (meaning,
+        partOfSpeech, ipa, exampleSentence, exampleMeaning, imageUrl, audioUrl); đổi `name` hoặc `word` thì 409
+        PUBLISHED_TOPIC_RESTRICTED. Không thêm/xoá từ hay đổi thứ tự Lesson. Ghi nhật ký `topic.update`.
+      operationId: updateAdminTopic
+      tags: [admin]
+      parameters:
+        - {name: topicId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: [string, 'null'], maxLength: 100}
+                words:
+                  type: array
+                  items:
+                    type: object
+                    required: [vocabId]
+                    properties:
+                      vocabId: {type: string, format: uuid}
+                      word: {type: [string, 'null'], maxLength: 100}
+                      partOfSpeech: {type: [string, 'null'], maxLength: 20}
+                      ipa: {type: [string, 'null'], maxLength: 100}
+                      meaning: {type: [string, 'null'], maxLength: 1000}
+                      exampleSentence: {type: [string, 'null'], maxLength: 1000}
+                      exampleMeaning: {type: [string, 'null'], maxLength: 1000}
+                      imageUrl: {type: [string, 'null'], maxLength: 255}
+                      audioUrl: {type: [string, 'null'], maxLength: 255}
+      responses:
+        '200':
+          description: Chi tiết sau khi sửa
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminTopicDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '404':
+          description: TOPIC_NOT_FOUND
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: PUBLISHED_TOPIC_RESTRICTED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /admin/topics/{topicId}/publish:
+    post:
+      summary: Phát hành Topic nháp (UC-18 bước 5, Admin.Roadmap.Publish)
+      description: |
+        Topic và Lesson chuyển published; learner đang hoạt động cùng trình độ nhận thông báo `new_content`
+        (theo cài đặt thông báo, payload {topicId, cefrLevel}). Ghi nhật ký `topic.publish`.
+      operationId: publishAdminTopic
+      tags: [admin]
+      parameters:
+        - {name: topicId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Đã phát hành
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [topic, notifiedLearners]
+                properties:
+                  topic: {$ref: '#/components/schemas/AdminTopicDetail'}
+                  notifiedLearners: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '404':
+          description: TOPIC_NOT_FOUND
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: TOPIC_ALREADY_PUBLISHED
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /admin/imports/templates/listening:
     get:
@@ -3916,6 +4147,106 @@ components:
           oneOf:
             - {$ref: '#/components/schemas/AdminListeningClip'}
             - {type: 'null'}
+    RoadmapWordDraft:
+      type: object
+      required: [word, meaning]
+      properties:
+        row: {type: [integer, 'null'], description: Dòng CSV; null = thêm trong preview}
+        word: {type: string, maxLength: 100}
+        partOfSpeech: {type: [string, 'null'], maxLength: 20}
+        ipa: {type: [string, 'null'], maxLength: 100}
+        meaning: {type: string, maxLength: 1000}
+        exampleSentence: {type: [string, 'null'], maxLength: 1000}
+        exampleMeaning: {type: [string, 'null'], maxLength: 1000}
+        imageUrl: {type: [string, 'null'], maxLength: 255, description: URL http(s)}
+        audioUrl: {type: [string, 'null'], maxLength: 255, description: URL http(s)}
+    RoadmapTopicDraft:
+      type: object
+      required: [cefrLevel, name, lessons]
+      properties:
+        cefrLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+        name: {type: string, maxLength: 100}
+        orderIndex: {type: [integer, 'null'], minimum: 1, description: null = sau Topic cuối của trình độ}
+        lessons:
+          type: array
+          items:
+            type: object
+            required: [orderIndex, words]
+            properties:
+              orderIndex: {type: integer, minimum: 1, description: Liền 1..n}
+              words: {type: array, items: {$ref: '#/components/schemas/RoadmapWordDraft'}}
+    RoadmapImportIssue:
+      type: object
+      required: [code, message, severity]
+      properties:
+        row: {type: [integer, 'null']}
+        topicIndex: {type: [integer, 'null']}
+        column: {type: [string, 'null']}
+        code:
+          type: string
+          description: |
+            error: MISSING_COLUMN, CSV_MALFORMED, CSV_EMPTY, REQUIRED, INVALID_NUMBER, TOPIC_ORDER_MISMATCH, INVALID_LEVEL,
+            INVALID_TOPIC_NAME, DUPLICATE_TOPIC, TOPIC_EXISTS, TOPIC_ORDER_TAKEN, LESSON_ORDER_GAP, EMPTY_LESSON,
+            DUPLICATE_WORD, TOO_LONG, INVALID_URL, TOPIC_WORD_COUNT, NO_TOPICS.
+            warning: DUPLICATE_WORD_IN_FILE, WORD_EXISTS.
+        message: {type: string}
+        severity: {type: string, enum: [error, warning]}
+    RoadmapImportJob:
+      type: object
+      required: [jobId, status, attempts, createdAt, topics, issues, canSave, savedTopicIds]
+      properties:
+        jobId: {type: string, format: uuid}
+        status: {type: string, enum: [queued, processing, preview_ready, saved, failed, cancelled]}
+        attempts: {type: integer}
+        error: {type: [string, 'null']}
+        createdAt: {type: string, format: date-time}
+        finishedAt: {type: [string, 'null'], format: date-time}
+        topics: {type: array, items: {$ref: '#/components/schemas/RoadmapTopicDraft'}}
+        issues: {type: array, items: {$ref: '#/components/schemas/RoadmapImportIssue'}}
+        canSave: {type: boolean, description: preview_ready và không còn lỗi severity error}
+        savedTopicIds: {type: array, items: {type: string, format: uuid}}
+    AdminTopicRow:
+      type: object
+      required: [topicId, cefrLevel, name, orderIndex, status, lessonCount, wordCount, createdAt, updatedAt]
+      properties:
+        topicId: {type: string, format: uuid}
+        cefrLevel: {type: string}
+        name: {type: string}
+        orderIndex: {type: integer}
+        status: {type: string, enum: [draft, published]}
+        lessonCount: {type: integer}
+        wordCount: {type: integer}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    AdminTopicDetail:
+      type: object
+      required: [topic, lessons]
+      properties:
+        topic: {$ref: '#/components/schemas/AdminTopicRow'}
+        lessons:
+          type: array
+          items:
+            type: object
+            required: [lessonId, orderIndex, status, words]
+            properties:
+              lessonId: {type: string, format: uuid}
+              orderIndex: {type: integer}
+              status: {type: string}
+              words:
+                type: array
+                items:
+                  type: object
+                  required: [vocabId, word, meaning]
+                  properties:
+                    vocabId: {type: string, format: uuid}
+                    word: {type: string}
+                    partOfSpeech: {type: [string, 'null']}
+                    ipa: {type: [string, 'null']}
+                    meaning: {type: string}
+                    exampleSentence: {type: [string, 'null']}
+                    exampleMeaning: {type: [string, 'null']}
+                    imageUrl: {type: [string, 'null']}
+                    audioUrl: {type: [string, 'null']}
     AdminUserRow:
       type: object
       required: [userId, role, status, createdAt]
