@@ -78,21 +78,64 @@ Admin-web lấy `docs/architecture/Thiet_Ke_Clean_Architect-SRS4.3.md` (Bảng 6
 
 ## Đối chiếu lô G (backend đã làm) với yêu cầu admin-web
 
-Backend đã có các endpoint dưới đây nhưng khác yêu cầu ở các điểm sau; cần chốt bên nào đổi.
+Nguyên tắc (chốt 07/12/2026): một quy ước cho toàn bộ API. Backend làm những chỗ thiếu tính năng; admin-web đổi những chỗ chỉ
+khác tên. Thứ tự: sửa `openapi.yaml` → `pnpm gen:api` → sửa code hai phía. Tên trường JSON theo quy ước `openapi.yaml` đang
+dùng (camelCase); yêu cầu khác quy ước thì admin-web đổi.
 
-- **Chung:** backend dùng `limit` (không phải `pageSize`), chưa có `sort`, chưa trả `counts {open, closed}`.
-- **API-34 uploads:** body `{purpose: image|writing_file, filename, contentType, bytes}` → `{bucket, path, uploadUrl}`;
-  chưa có `expiresAt`; `/admin/imports` vẫn chỉ nhận multipart; `.doc` không nhận.
-- **API-36 kho đề:** dòng trả `title`, `taskType`, `questionCount` (không có `minWords/maxWords`, `scoringNote`); lỗi embedding
-  khi PATCH chưa map 503 `EMBEDDING_UNAVAILABLE`.
-- **API-41/42 users:** dòng lồng `{user, lessonsCompleted}`; chưa có `deletionGraceDays`, `deletionScheduledAt`,
-  `nativeLanguage`, `activity[]`; report trả một mảng `reports` (≤ 20, chỉ report **về** người này), chưa có `reportsBy`.
-  Id là Admin trả 403 `TARGET_IS_ADMIN` (yêu cầu: 404).
-- **API-43 suspend:** body `{userIds, days, permanent, reason}`; tất cả hoặc không (lỗi nếu có id Admin/không hợp lệ) thay vì bỏ
-  qua; trả `{items: [{userId, before, after, ...}]}`; `reason` ≤ 500; không gửi email.
-- **API-44 xoá:** đã `pending_deletion` → 409 `ACCOUNT_NOT_DELETABLE`.
-- **API-45–47 reports:** chưa lọc `reason`, `from`, `to`; `target` chưa có `suspendedUntil`; ban trả cả report (không phải
-  `{suspendedUntil, closedReports}`); chưa có 409 `ACCOUNT_ALREADY_SUSPENDED`.
-- **API-48/49 app-reports:** chưa lọc `category`, `source`; chưa có `reporter`, `related`, `screenshot`; resolve/dismiss trả cả
-  báo cáo; chưa xoá ảnh (DI-7).
+| # | Điểm | Backend hiện tại | Admin-web yêu cầu | Kết luận | Bên làm | Trạng thái |
+|---|---|---|---|---|---|---|
+| C1 | Phân trang | `page`, `limit` | `page`, `pageSize` | Giữ `page` + `limit` (SM2.DueList.Paging, các endpoint khác đang dùng). Admin-web đổi `pageSize` → `limit` ở lớp API | admin-web | cần làm |
+| C1b | Sắp xếp | không có | `sort=field:asc\|desc` | Backend thêm `sort=field:asc\|desc`, chỉ nhận cột trong whitelist từng endpoint, sai → 422 | backend | cần làm |
+| C2 | Số lượng theo tab | không có | `counts {open, closed}` | Backend thêm khi client gửi `include=counts`: theo `status` (learner) hoặc `open`/`closed` (báo cáo) | backend | cần làm |
+| C3 | `/admin/uploads` (API-34) | `{purpose, filename, contentType, bytes}` → `{bucket, path, uploadUrl}` | `{fileName, contentType, size, purpose}` → `{uploadUrl, objectPath, expiresAt}` | Theo quy ước chung; backend thêm `expiresAt`. Ảnh từ vựng ghi vào bucket `vocabulary-media` (ADR 0010) | backend + admin-web | cần làm |
+| C4 | Job `writing_file` từ `objectPath` (API-34/35) | chưa có | JSON `{kind, objectPath, fileName}` | Để P15 | backend | hoãn P15 |
+| C5 | Kho đề Writing (API-36) | `title`, `taskType`; lỗi embedding 500 | `text`, `minWords`, `maxWords`, `scoringNote`; 503 `EMBEDDING_UNAVAILABLE` | Thiếu tính năng (min/max words, scoringNote, 503) → backend thêm; tên trường theo openapi | backend | cần làm |
+| C6 | Tạo đề thủ công (API-37) | chưa có | `POST /admin/question-bank` | Chưa chốt trong buổi này; giữ ẩn khi chạy API thật | - | cần đặc tả |
+| C7 | Danh sách learner (API-41) | dòng lồng `{user, lessonsCompleted}` | dòng phẳng + `deletionScheduledAt` | Backend thêm `deletionScheduledAt` (ngày xoá vĩnh viễn, BR-33; không trả số ngày); hình dạng dòng theo openapi | backend + admin-web | cần làm |
+| C8 | Chi tiết learner (API-42) | `reports[]` (về họ, ≤ 20) | `reportsAbout`, `reportsBy`, `activity[]` | Backend thêm báo cáo VỀ learner và DO learner gửi, `activity` (~20 mục từ `star_event` + `user_daily_activity`) - Admin.Accounts.Detail | backend | cần làm |
+| C9 | Id là Admin | 403 `TARGET_IS_ADMIN` | 404 | `GET /admin/users/{id}` → 404 (danh sách learner). Khoá/xoá Admin → 403 `TARGET_IS_ADMIN` (UC-16 E1, SEC-3) | backend | cần làm |
+| C10 | Khoá/mở hàng loạt (API-43) | tất cả hoặc không | bỏ qua id không hợp lệ | Xử lý từng id: 200 `{succeeded: [...], skipped: [{id, reason}]}`, `reason` ∈ not_found, target_is_admin, already_suspended, pending_deletion; nhật ký cho từng id thành công; body sai vẫn 422 | backend + admin-web | cần làm |
+| C11 | Email khi khoá (API-43) | không gửi | gửi | Gửi: `EmailPort` + adapter SMTP (Spring Mail); nội dung lý do + ngày hết hạn hoặc "vĩnh viễn". Chưa có SMTP thì adapter ghi log | backend | cần làm (chờ SMTP) |
+| C12 | Xoá tài khoản đang chờ xoá (API-44) | 409 `ACCOUNT_NOT_DELETABLE` | 409 `ACCOUNT_PENDING_DELETION` | Chưa chốt riêng; theo nguyên tắc chỉ khác tên → admin-web đổi | admin-web | cần xác nhận |
+| C13 | Report người dùng (API-45–47) | chưa lọc | lọc `reason`, `from`, `to`; 409 `ACCOUNT_ALREADY_SUSPENDED` | Backend thêm bộ lọc `reason` (tuỳ chọn). `from`/`to`, hình dạng phản hồi ban: chưa chốt | backend | cần làm |
+| C14 | Báo lỗi app (API-48–49) | chưa lọc | lọc `category`, `source`; `reporter`, `related`, `screenshot` | Backend thêm bộ lọc `category` (tuỳ chọn); đóng báo cáo xoá ảnh (DI-7). Các trường khác chưa chốt | backend | cần làm |
 
+## Quyết định đã chốt các lô A–H (07/12/2026)
+
+Nguồn: trả lời của nhóm sau khi đối chiếu SRS 4.3. ADR ghi các điểm làm rõ SRS.
+
+| Mã | Lô | Điểm | Kết luận | SRS / ADR | Trạng thái |
+|---|---|---|---|---|---|
+| K1 | - | Ảnh từ vựng | Bucket `vocabulary-media` (public read, chỉ backend ghi), đường dẫn `{topicId}/{uuid}.{ext}`; không dùng `imports`. SEC-7 chỉ cho tệp nhập và ảnh báo lỗi. Nhóm tự tạo bucket; bước ghi ở `backend/README.md` | Offline.Prefetch, SEC-7 · ADR 0010 | cần làm |
+| K2 | - | Chạy thử Supabase dev (V20–V22, ban, signed upload, Gemini) | Gom một buổi, có người dùng tham gia; trước đó `pg_dump` backup, liệt kê từng bước và số lượt Gemini dự kiến. Chưa chạy khi chưa đồng ý | - | chờ lịch |
+| K3 | B | Các điểm lô B | Đồng ý | - | xong |
+| K4 | C | Final Test mở khi xong mọi Lesson; Lesson tuần tự (làm lại được); không tăng `error_count` | Đồng ý | UC-07 PRE-1, UC-06, BR-21 | xong |
+| K5 | C | Tên Lesson | Server không trả chuỗi hiển thị; "Bài {n}" là i18n ở app | - | xong |
+| K6 | C | Tự lên cấp | Chỉ khi MỌI Topic đã publish của cấp đều completed: `level_progress` cấp = completed, cấp kế = unlocked, cập nhật `cefr_level`; hết C2 chỉ đánh dấu completed; ghi notification `level_completed` | Roadmap.Structure.Sequence, A.9 · ADR 0008 | cần làm |
+| K7 | C | Placement trượt | Chỉ đánh dấu completed các cấp THẤP HƠN `placed_level`; không thêm từ vào kho ôn. Vd định hướng C2, xếp B1 → A1, A2 completed | BR-19 · ADR 0008 | cần làm |
+| K8 | D | Daily/Weekly theo ngày; cỡ nhỏ nhất khi chưa có hồ sơ | Đồng ý; `/practice/hub` trả loại thử thách hôm nay | UC-08, UC-09 | cần làm (hub) |
+| K9 | D | Weekly không đủ thẻ ôn | Không 409. Bù bằng thẻ khác trong kho ôn, rồi từ đã học trong Lesson; tổng < 10 từ thì Chủ Nhật đó phát Daily (`type = daily`, UC-21 E1 bù từ mới) và `GET /challenge/daily` hôm đó không trả `WEEKLY_TODAY` | UC-09, UC-21 E1 · ADR 0008 | cần làm |
+| K10 | D | Nộp lại phiên đã hoàn thành | 200 với kết quả đã lưu + `alreadyCompleted = true`, không tính lại; 409 chỉ khi cùng ngày có PHIÊN KHÁC đã hoàn thành | UC-08 E1, BR-13 · ADR 0008 | cần làm |
+| K11 | E | Tài khoản khả dụng; huỷ kết bạn không phải bạn → 204; `/profile/me` | Đồng ý; người bị khoá/chờ xoá ẩn khỏi danh sách bạn và tìm kiếm | SAF-2 | kiểm lại danh sách bạn |
+| K12 | E | `respond action=cancel` | Đồng ý, kèm phân quyền: chỉ người gửi được cancel, chỉ người nhận được accept/reject; sai vai trò → 403 | UC-05 | kiểm/làm |
+| K13 | E | Chặn | Luôn 204, không tiết lộ người kia có chặn mình | UC-26 | kiểm |
+| K14 | E | Gửi lại `reportId` | Đồng ý; thêm UC-26 E1: `reportId` khác khi đã có báo cáo open về cùng người → 409 `REPORT_ALREADY_OPEN` | UC-26 E1 | cần làm |
+| K15 | F | Công tắc thông báo | Sửa theo UC-27 A1: công tắc chỉ quyết định PUSH; thông báo sự kiện (huy hiệu, lời mời, chấm Writing, nội dung mới, bị vượt) luôn vào hộp thư; nhắc học và "sắp mất streak" chỉ là push, tắt thì không gửi, không vào hộp thư | UC-27 A1 · ADR 0009 | cần làm |
+| K16 | F | Nhắc học, sắp mất streak | Đồng ý; giờ 21:00 đã là `notification.streak_at_risk_local_time`; chỉ gửi khi streak > 0 và hôm nay chưa học; không nhắc học nếu hôm nay đã học | UC-27 | kiểm |
+| K17 | F | Huy hiệu | Luôn vào hộp thư; push theo công tắc tổng | UC-27 · ADR 0009 | cần làm |
+| K18 | F | Nội dung thông báo | Chỉ lưu id; `GET /notifications` lấy tên + avatar HIỆN TẠI; ẩn thông báo từ người bị chặn, bị khoá, đã xoá; nội dung push ghi tên lúc gửi | SAF-2 · ADR 0009 | cần làm |
+| K19 | F | Help/about | Email hỗ trợ: nhóm cung cấp. Điều khoản, chính sách: null; app ẩn liên kết khi null | - | chờ email |
+| K20 | F | Push thật | Chỉ FCM Android, sau khi xong API chính, khi nhóm cấu hình Firebase; APNs ngoài phạm vi; trước đó giữ adapter ghi log | SI-4 | hoãn |
+| K21 | G | Lỗi Supabase khi ban/unban | Không làm hỏng thao tác chính, nhưng ghi tác vụ chờ đồng bộ; job thử lại có backoff tới khi thành công; admin-web cảnh báo tác vụ còn treo | BR-33 | cần làm |
+| K22 | G | Email khi khoá | Xem C11 | UC-16 bước 3, CI-1 | cần làm |
+| K23 | G | Mẫu CSV lộ trình | `topic_order` thiếu → theo thứ tự xuất hiện trong file; URL chỉ `https://` (từ chối `javascript:`, `data:`, `http:`); từ trùng dùng lại `vocab_id` theo khoá (lower(word), part_of_speech, cefr_level), preview ghi "dùng lại từ có sẵn", nghĩa khác thì cảnh báo; trùng trong cùng Topic → lỗi theo dòng | BR-30, Admin.Roadmap.Import · ADR 0008 | cần làm |
+| K24 | G | Sửa Topic | Đã publish: chỉ meaning, example, IPA, image, audio (không part_of_speech). Thêm `DELETE` Topic nháp (xoá hẳn); không thêm/xoá từ trong nháp | Admin.Roadmap.Edit | cần làm |
+| K25 | G | Kho đề theo `skill`; đường dẫn `/imports/{id}/roadmap`; cooldown tên | Đồng ý; ghi rõ đường dẫn trong openapi; BR-32 chỉ cho learner | BR-32 | xong (kiểm openapi) |
+| K26 | G | Xu hướng đánh giá, hoạt động gần đây | Làm: trung bình đánh giá theo tuần/tháng theo `range` (Admin.Ratings.View); hoạt động học gần đây ~20 mục (Admin.Accounts.Detail) | Admin.Ratings.View, Admin.Accounts.Detail | cần làm |
+| K27 | G | Ánh xạ khảo sát (API-32) | Làm ở lô này | Admin.Roadmap.SurveyMapping | cần làm |
+| K28 | G | Job `writing_file` | P15 | - | hoãn |
+| K29 | G | Xoá ảnh báo lỗi | Làm ngay: resolve/dismiss xoá ảnh trong cùng tác vụ, thử lại nếu Storage lỗi | DI-7 | cần làm |
+| K30 | H | Đồng bộ nháp | Có. Mobile đẩy nháp qua outbox, id do app sinh | Writing.Draft.Save, Offline.Local.Store, Offline.Sync.Conflict · ADR 0011 | cần làm (mobile) |
+| K31 | H | Xung đột nháp | LWW theo giờ server; client gửi `baseUpdatedAt`; server mới hơn base thì vẫn ghi đè nhưng lưu bản cũ vào `sync_conflict` 30 ngày (DI-4) và trả `conflict = true` | Offline.Sync.Conflict, DI-4 · ADR 0011 | cần làm |
+| K32 | H | Xoá nháp | Thêm `DELETE /practice/writing/drafts/{id}`; nộp từ nháp thì nháp thành bài nộp | Writing.Draft | cần làm |
+| K33 | H | `GET /submissions` | Đánh dấu deprecated trong openapi; xoá trước khi phát hành, sau khi mobile chuyển sang `/history` | - | cần làm |
