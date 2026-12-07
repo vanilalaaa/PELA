@@ -80,7 +80,8 @@ Admin-web lấy `docs/architecture/Thiet_Ke_Clean_Architect-SRS4.3.md` (Bảng 6
 
 Nguyên tắc (chốt 07/12/2026): một quy ước cho toàn bộ API. Backend làm những chỗ thiếu tính năng; admin-web đổi những chỗ chỉ
 khác tên. Thứ tự: sửa `openapi.yaml` → `pnpm gen:api` → sửa code hai phía. Tên trường JSON theo quy ước `openapi.yaml` đang
-dùng (camelCase); yêu cầu khác quy ước thì admin-web đổi.
+dùng (camelCase); yêu cầu khác quy ước thì admin-web đổi. Các kết luận ngày 07/12 viết snake_case (`deletion_scheduled_at`,
+`closed_report_ids`, `auth_sync`…) được ghi lại ở đây theo camelCase; mã lỗi 422 dùng `VALIDATION_FAILED` đang có.
 
 | # | Điểm | Backend hiện tại | Admin-web yêu cầu | Kết luận | Bên làm | Trạng thái |
 |---|---|---|---|---|---|---|
@@ -90,15 +91,17 @@ dùng (camelCase); yêu cầu khác quy ước thì admin-web đổi.
 | C3 | `/admin/uploads` (API-34) | `{purpose, filename, contentType, bytes}` → `{bucket, path, uploadUrl}` | `{fileName, contentType, size, purpose}` → `{uploadUrl, objectPath, expiresAt}` | Theo quy ước chung; backend thêm `expiresAt`. Ảnh từ vựng ghi vào bucket `vocabulary-media` (ADR 0010) | backend + admin-web | cần làm |
 | C4 | Job `writing_file` từ `objectPath` (API-34/35) | chưa có | JSON `{kind, objectPath, fileName}` | Để P15 | backend | hoãn P15 |
 | C5 | Kho đề Writing (API-36) | `title`, `taskType`; lỗi embedding 500 | `text`, `minWords`, `maxWords`, `scoringNote`; 503 `EMBEDDING_UNAVAILABLE` | Thiếu tính năng (min/max words, scoringNote, 503) → backend thêm; tên trường theo openapi | backend | cần làm |
-| C6 | Tạo đề thủ công (API-37) | chưa có | `POST /admin/question-bank` | Chưa chốt trong buổi này; giữ ẩn khi chạy API thật | - | cần đặc tả |
+| C6 | Tạo đề thủ công (API-37) | chưa có | `POST /admin/question-bank` | Làm (UC-19 E2). `purpose = writing_prompt`; dùng chung bộ kiểm tra với preview import (`packages/domain` writingImport + test vector): nội dung, khoảng số từ, topic, cấp độ, ghi chú chấm. Lưu: embedding trong cùng transaction (BR-14), cảnh báo đề trùng như import, ghi `admin_action_log` (BR-35). Embedding lỗi → 503 `EMBEDDING_UNAVAILABLE`, không lưu gì | backend | cần làm |
 | C7 | Danh sách learner (API-41) | dòng lồng `{user, lessonsCompleted}` | dòng phẳng + `deletionScheduledAt` | Backend thêm `deletionScheduledAt` (ngày xoá vĩnh viễn, BR-33; không trả số ngày); hình dạng dòng theo openapi | backend + admin-web | cần làm |
 | C8 | Chi tiết learner (API-42) | `reports[]` (về họ, ≤ 20) | `reportsAbout`, `reportsBy`, `activity[]` | Backend thêm báo cáo VỀ learner và DO learner gửi, `activity` (~20 mục từ `star_event` + `user_daily_activity`) - Admin.Accounts.Detail | backend | cần làm |
 | C9 | Id là Admin | 403 `TARGET_IS_ADMIN` | 404 | `GET /admin/users/{id}` → 404 (danh sách learner). Khoá/xoá Admin → 403 `TARGET_IS_ADMIN` (UC-16 E1, SEC-3) | backend | cần làm |
 | C10 | Khoá/mở hàng loạt (API-43) | tất cả hoặc không | bỏ qua id không hợp lệ | Xử lý từng id: 200 `{succeeded: [...], skipped: [{id, reason}]}`, `reason` ∈ not_found, target_is_admin, already_suspended, pending_deletion; nhật ký cho từng id thành công; body sai vẫn 422 | backend + admin-web | cần làm |
 | C11 | Email khi khoá (API-43) | không gửi | gửi | Gửi: `EmailPort` + adapter SMTP (Spring Mail); nội dung lý do + ngày hết hạn hoặc "vĩnh viễn". Chưa có SMTP thì adapter ghi log | backend | cần làm (chờ SMTP) |
-| C12 | Xoá tài khoản đang chờ xoá (API-44) | 409 `ACCOUNT_NOT_DELETABLE` | 409 `ACCOUNT_PENDING_DELETION` | Chưa chốt riêng; theo nguyên tắc chỉ khác tên → admin-web đổi | admin-web | cần xác nhận |
-| C13 | Report người dùng (API-45–47) | chưa lọc | lọc `reason`, `from`, `to`; 409 `ACCOUNT_ALREADY_SUSPENDED` | Backend thêm bộ lọc `reason` (tuỳ chọn). `from`/`to`, hình dạng phản hồi ban: chưa chốt | backend | cần làm |
-| C14 | Báo lỗi app (API-48–49) | chưa lọc | lọc `category`, `source`; `reporter`, `related`, `screenshot` | Backend thêm bộ lọc `category` (tuỳ chọn); đóng báo cáo xoá ảnh (DI-7). Các trường khác chưa chốt | backend | cần làm |
+| C12 | Xoá tài khoản đang chờ xoá (API-44) | 409 `ACCOUNT_NOT_DELETABLE` | 409 `ACCOUNT_PENDING_DELETION` | 409 dùng lại mã `ACCOUNT_PENDING_DELETION` đã có trong openapi (bỏ `ACCOUNT_NOT_DELETABLE`), `details { deletionScheduledAt }`. Admin-web đổi theo | backend + admin-web | cần làm |
+| C13 | Report người dùng (API-45–47) | chưa lọc; ban trả cả report | lọc; `{suspendedUntil, closedReports}`; 409 `ACCOUNT_ALREADY_SUSPENDED` | Thêm lọc `reason`, `from`, `to` (xem C15). Ban trả 200 `{report {id, status: actioned, resolvedAt}, user {id, status: suspended, suspendedUntil \| null}, closedReportIds [...] (UC-29 POST-2), authSync: done \| pending}`; phần `user` dùng chung với kết quả khoá đơn lẻ. Ban khi người đó đang bị khoá: không 409, giữ thời hạn dài hơn (vĩnh viễn thắng), đóng báo cáo, 200 (ADR 0012) | backend + admin-web | cần làm |
+| C14 | Báo lỗi app (API-48–49) | chưa lọc; thiếu trường | lọc `category`, `source`; `reporter`, `related`, `screenshot` | Thêm lọc `category`, `from`, `to`. Chi tiết: `reporter {id, displayName, avatarUrl} \| null` (null nếu tài khoản đã xoá); `related {type: question \| clip, id, title, status} \| null` (mở đúng mục kho đề, UC-29 A1); `screenshot {url, expiresAt} \| null` (URL ký 5 phút, SEC-7; null sau khi đóng, DI-7). Lọc `source`: chưa chốt | backend + admin-web | cần làm |
+| C15 | Lọc theo ngày (learners theo ngày đăng ký, reports, app-reports, activity-log) | learners: `registeredFrom/To`; activity-log: date-time | `from`, `to` | `from`, `to` dạng `YYYY-MM-DD`, tính cả hai đầu (`to` hết ngày), theo `Asia/Ho_Chi_Minh`; thiếu một đầu = không giới hạn; `from > to` → 422. Ngày/Tuần/Tháng/Năm (Admin.Accounts.View) do admin-web đổi thành `from`/`to`; backend không nhận `period` | backend + admin-web | cần làm |
+| C16 | Khoá người đang bị khoá | 409 `INVALID_ACCOUNT_STATUS` | 409 `ACCOUNT_ALREADY_SUSPENDED` | Khoá đơn lẻ → 409 `ACCOUNT_ALREADY_SUSPENDED`, `details { suspendedUntil }`; muốn đổi hạn thì mở khoá rồi khoá lại. Hàng loạt → `skipped` với `already_suspended` (C10). Ban từ báo cáo → xem C13 | backend | cần làm |
 
 ## Quyết định đã chốt các lô A–H (07/12/2026)
 

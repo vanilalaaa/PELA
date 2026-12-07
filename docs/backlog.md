@@ -5,15 +5,14 @@ Việc đã biết phải làm nhưng chưa tới lượt. Khi bắt đầu mộ
 ## Đã chốt lô A–H (07/12/2026) - việc cần làm
 
 Kết luận từng điểm ở `docs/api-requests.md` (bảng "Quyết định đã chốt" K1–K33 và "Đối chiếu lô G" C1–C14), cách hiểu SRS ở
-ADR 0008–0011. Các mục "Lô C/D/E/F/G - điểm tự quyết" bên dưới đã được thay bằng các kết luận đó.
+ADR 0008–0012. Các mục "Lô C/D/E/F/G - điểm tự quyết" bên dưới đã được thay bằng các kết luận đó.
 
 - **Buổi chạy thử Supabase dev (K2):** gom V20–V22, ban/unban, signed upload, Gemini thật vào MỘT buổi có người dùng tham
   gia. Chuẩn bị trước: lệnh `pg_dump` backup, danh sách từng bước, số lượt Gemini dự kiến. Không chạy khi chưa được đồng ý.
 - **Còn chờ người dùng:** thông tin SMTP (K22/C11), email hỗ trợ (K19), cấu hình Firebase (K20), tạo bucket
   `vocabulary-media` (K1).
-- **Chưa chốt:** C6 (tạo đề thủ công), C12 (mã 409 khi xoá tài khoản đang chờ xoá), phần còn lại của C13/C14
-  (`from`/`to`, hình dạng phản hồi ban, `reporter`/`related`/`screenshot`), API-17 `/sync`, API-25
-  `POST /me/password/verify`, xác nhận cho tài khoản chỉ đăng nhập Google.
+- **Chưa chốt:** lọc `source` ở app-reports (C14), API-17 `/sync`, API-25 `POST /me/password/verify`, xác nhận cho tài
+  khoản chỉ đăng nhập Google.
 
 ## Roadmap / Final Test / Placement (P11–P15)
 
