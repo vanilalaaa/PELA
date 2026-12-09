@@ -173,7 +173,7 @@ const mockWiring = createMockWiring({
   tokenStore,
   onSessionExpired: () => sessionExpiredListeners.forEach((listener) => listener()),
   getDatabase,
-  useCases: () => useCases,
+  getUseCases: () => useCases,
 });
 
 /** Mock kiểu cũ (tạm, xem legacyMocks.ts). */

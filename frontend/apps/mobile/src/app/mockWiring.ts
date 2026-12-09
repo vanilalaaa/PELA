@@ -32,7 +32,7 @@ import type { CreateMockWiring, DevMockMode } from './mockWiringTypes';
 
 const MOCK_MODES: readonly DevMockMode[] = ['normal', 'error', 'empty'];
 
-export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSessionExpired, getDatabase, useCases }) => {
+export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSessionExpired, getDatabase, getUseCases }) => {
   const server = createFakeServer({ store: mockStore, latencyMs: () => pickMockLatency(Math.random()) });
   registerAuthHandlers(server, { legacyAccountStore: mockStore });
   registerWritingHandlers(server, { learnerLevel: () => AUTH_FIXTURE.me.cefrLevel ?? null });
@@ -72,20 +72,20 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
         await createWatermelonLevelProgressStore(getDatabase).clear();
       },
       async resetProfile() {
-        await Promise.all([resetMockProfile(mockStore), resetMockBadges(mockStore), useCases().profile.snapshots.clear()]);
+        await Promise.all([resetMockProfile(mockStore), resetMockBadges(mockStore), getUseCases().profile.snapshots.clear()]);
       },
       async resetSocial() {
-        await Promise.all([resetMockSocial(mockStore), useCases().social.snapshots.clear(), useCases().profile.snapshots.clear()]);
+        await Promise.all([resetMockSocial(mockStore), getUseCases().social.snapshots.clear(), getUseCases().profile.snapshots.clear()]);
       },
       async resetAccount() {
         await resetMockAccount(mockStore);
         await setMockGoogleAccount(mockStore, false);
-        await useCases().profile.snapshots.clear();
+        await getUseCases().profile.snapshots.clear();
       },
       async toggleGoogleAccount() {
         const next = !(await readMockGoogleAccount(mockStore));
         await setMockGoogleAccount(mockStore, next);
-        await useCases().profile.snapshots.clear();
+        await getUseCases().profile.snapshots.clear();
         resetSnapshotResources();
         return next;
       },

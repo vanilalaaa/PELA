@@ -48,8 +48,11 @@ export interface MockWiringDeps {
   tokenStore: TokenStore;
   onSessionExpired: () => void;
   getDatabase: () => Promise<Database>;
-  /** Lấy use case lúc gọi (container tạo use case sau mock wiring). */
-  useCases: () => UseCases;
+  /**
+   * Lấy use case lúc gọi (container tạo use case sau mock wiring). Không đặt tên `useCases`: tiền tố `use`
+   * khiến luật rules-of-hooks coi đây là Hook.
+   */
+  getUseCases: () => UseCases;
 }
 
 export interface MockWiring {
