@@ -4,7 +4,7 @@
  * `app/mockWiring` sang `mockWiring.stub.ts` (trả null), nên server giả và công cụ dev không vào bundle.
  */
 import { createApiClient } from '../core/infrastructure/http/createApiClient';
-import { createFakeServer } from '../core/infrastructure/fakeServer';
+import { createFakeServer, followDevMockMode } from '../core/infrastructure/fakeServer';
 import {
   FINAL_TEST_OUTCOME_MODES,
   INITIAL_ONBOARDING,
@@ -36,6 +36,7 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
   const server = createFakeServer({ store: mockStore, latencyMs: () => pickMockLatency(Math.random()) });
   registerAuthHandlers(server, { legacyAccountStore: mockStore });
   registerWritingHandlers(server, { learnerLevel: () => AUTH_FIXTURE.me.cefrLevel ?? null });
+  followDevMockMode(server, () => useDevMockSettings.getState().mode, (listener) => useDevMockSettings.subscribe(listener));
   const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired, fetchFn: server.fetch });
 
   return {

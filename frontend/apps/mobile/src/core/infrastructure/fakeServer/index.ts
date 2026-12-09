@@ -15,6 +15,8 @@ export type {
   FakeSessions,
   FakeSlice,
 } from './createFakeServer';
+export { followDevMockMode } from './devMode';
+export type { DevMockMode } from './devMode';
 export { fail, noContent, reply, stableStringify } from './http';
 export type { FakeQuery } from './http';
 export type { FakeRoute, HttpMethod } from './routes';

@@ -116,14 +116,11 @@ export function resolvedDataSources(): Record<FeatureName, DataSource> {
 export const infrastructure = { apiClient, tokenStore } as const;
 
 /**
- * Chọn repository theo nguồn dữ liệu. Tính năng chưa có Api repository (chưa có endpoint, xem
- * docs/api-requests.md) luôn dùng mock dù bảng ghi 'api'.
+ * Tính năng chưa chuyển sang `Api<Feature>Repository` (nguồn 'mock' trong config/dataSources.ts): mock kiểu cũ.
+ * Bảng ghi 'api' mà vẫn gọi đây là sai cấu hình: báo ở bản dev.
  */
-function pick<R>(feature: FeatureName, mock: () => R, api?: (client: ApiClient['client']) => R): R {
-  if (dataSourceOf(feature) === 'api' && api && apiClient) return api(apiClient.client);
-  if (__DEV__ && dataSourceOf(feature) === 'api' && !api) {
-    console.warn(`[container] ${feature}: chưa có Api repository, dùng mock`);
-  }
+function legacy<R>(feature: FeatureName, mock: () => R): R {
+  if (__DEV__ && dataSourceOf(feature) === 'api') console.warn(`[container] ${feature}: chưa có Api repository, dùng mock`);
   return mock();
 }
 
@@ -198,22 +195,22 @@ export async function clearLearningSnapshotsForDev(): Promise<void> {
 /** Use case của mọi tính năng, đã tiêm repository (mock hoặc API). */
 export const useCases: UseCases = {
   auth: createAuthUseCases(createApiAuthRepository(clientFor('auth')), tokenStore),
-  onboarding: createOnboardingUseCases(pick('onboarding', legacyMocks.onboarding), surveyDrafts),
+  onboarding: createOnboardingUseCases(legacy('onboarding', legacyMocks.onboarding), surveyDrafts),
   placement: createPlacementUseCases(
-    pick('placement', legacyMocks.placement),
+    legacy('placement', legacyMocks.placement),
     createWatermelonPlacementProgressStore(getDatabase),
     () => Date.now(),
   ),
   home: createHomeUseCases(
-    pick('home', legacyMocks.home),
+    legacy('home', legacyMocks.home),
     createWatermelonSnapshotStore(getDatabase, 'home.snapshot', parseHomeSummary),
   ),
   roadmap: createRoadmapUseCases(
-    pick('roadmap', legacyMocks.roadmap),
+    legacy('roadmap', legacyMocks.roadmap),
     createWatermelonSnapshotStore(getDatabase, 'roadmap.snapshot', parseRoadmap),
   ),
   lesson: createLessonUseCases(
-    pick('lesson', legacyMocks.lesson),
+    legacy('lesson', legacyMocks.lesson),
     {
       content: createWatermelonLessonContentCache(getDatabase),
       progress: createWatermelonLessonProgressStore(getDatabase),
@@ -225,20 +222,20 @@ export const useCases: UseCases = {
   ),
   audio: createExpoAudioPlayer(),
   finalTest: createFinalTestUseCases(
-    pick('finalTest', legacyMocks.finalTest),
+    legacy('finalTest', legacyMocks.finalTest),
     createWatermelonFinalTestProgressStore(getDatabase),
   ),
-  challenge: createChallengeUseCases(pick('challenge', legacyMocks.challenge)),
+  challenge: createChallengeUseCases(legacy('challenge', legacyMocks.challenge)),
   writing: createWritingUseCases(createApiWritingRepository(clientFor('writing'))),
-  listening: createListeningUseCases(pick('listening', legacyMocks.listening)),
+  listening: createListeningUseCases(legacy('listening', legacyMocks.listening)),
   profile: createProfileUseCases(
-    pick('profile', legacyMocks.profile),
+    legacy('profile', legacyMocks.profile),
     createWatermelonSnapshotStore(getDatabase, 'profile.snapshot', parseProfile),
     createExpoImageProcessor(),
   ),
   imagePicker: createExpoImagePicker(),
   account: createAccountUseCases(
-    legacyMocks.account(),
+    legacy('account', legacyMocks.account),
     {
       // Đổi mật khẩu: server thu hồi token cũ, lưu token mới để thiết bị này không bị đăng xuất.
       onTokens: (tokens) => tokenStore.set(tokens),
@@ -255,15 +252,15 @@ export const useCases: UseCases = {
     },
   ),
   social: createSocialUseCases(
-    pick('social', legacyMocks.social),
+    legacy('social', legacyMocks.social),
     createWatermelonSnapshotStore(getDatabase, 'friends.snapshot', parseFriendsSnapshot),
     idGenerator,
   ),
-  gamification: createGamificationUseCases(pick('gamification', legacyMocks.gamification)),
-  settings: createSettingsUseCases(pick('settings', legacyMocks.settings)),
-  sync: createSyncUseCases(pick('sync', legacyMocks.sync)),
+  gamification: createGamificationUseCases(legacy('gamification', legacyMocks.gamification)),
+  settings: createSettingsUseCases(legacy('settings', legacyMocks.settings)),
+  sync: createSyncUseCases(legacy('sync', legacyMocks.sync)),
   level: createLevelUseCases(
-    pick('level', legacyMocks.level),
+    legacy('level', legacyMocks.level),
     createWatermelonLevelProgressStore(getDatabase),
     () => Date.now(),
     async () => {
