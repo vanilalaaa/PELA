@@ -1,0 +1,197 @@
+package com.pela.social;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.pela.support.PostgresIntegrationTest;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+/** Mục 6.2.8: UC-04 (hồ sơ), UC-05 (bạn bè), UC-26 (chặn, báo cáo), BR-31, SAF-2. */
+@AutoConfigureMockMvc
+class SocialIT extends PostgresIntegrationTest {
+
+    static final ObjectMapper JSON = new ObjectMapper();
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    UUID alice;
+    UUID bob;
+    UUID carol;
+    String tag;
+
+    @BeforeEach
+    void setUp() {
+        tag = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        alice = user("Nguyễn Thị Ánh " + tag, "alice" + tag);
+        bob = user("Trần Đức Bình " + tag, "bob" + tag);
+        carol = user("Lê Văn Cường " + tag, "carol" + tag);
+    }
+
+    UUID user(String fullName, String username) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("INSERT INTO auth.users (id, email) VALUES (?, ?)", id, "so-" + id + "@example.test");
+        jdbc.update("UPDATE users SET status = 'active', cefr_level = 'A1', full_name = ?, username = ? WHERE user_id = ?",
+                fullName, username, id);
+        return id;
+    }
+
+    ResultActions call(UUID as, MockHttpServletRequestBuilder r) throws Exception {
+        return mvc.perform(r.with(jwt().jwt(j -> j.subject(as.toString()))));
+    }
+
+    ResultActions postJson(UUID as, String url, String body) throws Exception {
+        return call(as, post(url).contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    JsonNode json(ResultActions r) throws Exception {
+        return JSON.readTree(r.andReturn().getResponse().getContentAsString());
+    }
+
+    UUID sendRequest(UUID from, UUID to) throws Exception {
+        return UUID.fromString(json(postJson(from, "/v1/friends/requests", "{\"userId\":\"" + to + "\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.relation").value("outgoing"))).get("requestId").asText());
+    }
+
+    void respond(UUID as, UUID requestId, String action) throws Exception {
+        postJson(as, "/v1/friends/requests/" + requestId + "/respond", "{\"action\":\"" + action + "\"}")
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void searchIgnoresDiacriticsAndExcludesSelfAndUnavailable() throws Exception {
+        call(alice, get("/v1/friends/search").param("q", "duc binh " + tag))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].userId").value(bob.toString()))
+                .andExpect(jsonPath("$.items[0].relation").value("none"))
+                .andExpect(jsonPath("$.items[0].email").doesNotExist());
+        call(alice, get("/v1/friends/search").param("q", tag))
+                .andExpect(jsonPath("$.items.length()").value(2));
+        jdbc.update("UPDATE users SET status = 'pending_deletion', deletion_requested_at = now() WHERE user_id = ?", carol);
+        call(alice, get("/v1/friends/search").param("q", tag))
+                .andExpect(jsonPath("$.items.length()").value(1));
+        call(alice, get("/v1/profile/" + carol)).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("USER_NOT_FOUND"));
+        call(alice, get("/v1/friends/search").param("q", " a ")).andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void requestAcceptListAndUnfriend() throws Exception {
+        UUID requestId = sendRequest(alice, bob);
+        postJson(alice, "/v1/friends/requests", "{\"userId\":\"" + bob + "\"}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("REQUEST_PENDING"));
+        call(bob, get("/v1/friends/requests"))
+                .andExpect(jsonPath("$.incoming[0].requestId").value(requestId.toString()))
+                .andExpect(jsonPath("$.incoming[0].user.userId").value(alice.toString()))
+                .andExpect(jsonPath("$.outgoing.length()").value(0));
+        call(bob, get("/v1/profile/me")).andExpect(jsonPath("$.pendingRequestCount").value(1));
+        // Người gửi không chấp nhận được lời mời của chính mình
+        postJson(alice, "/v1/friends/requests/" + requestId + "/respond", "{\"action\":\"accept\"}")
+                .andExpect(status().isUnprocessableEntity());
+        respond(bob, requestId, "accept");
+        postJson(alice, "/v1/friends/requests", "{\"userId\":\"" + bob + "\"}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("ALREADY_FRIENDS"));
+        call(alice, get("/v1/friends")).andExpect(jsonPath("$.items[0].userId").value(bob.toString()))
+                .andExpect(jsonPath("$.items[0].relation").value("friend"));
+        call(alice, get("/v1/profile/me"))
+                .andExpect(jsonPath("$.friendCount").value(1))
+                .andExpect(jsonPath("$.username").value("alice" + tag))
+                .andExpect(jsonPath("$.featuredBadges").isArray());
+        call(bob, get("/v1/profile/" + alice)).andExpect(jsonPath("$.relation").value("friend"))
+                .andExpect(jsonPath("$.starTotal").doesNotExist());
+        call(alice, delete("/v1/friends/" + bob)).andExpect(status().isNoContent());
+        call(bob, get("/v1/friends")).andExpect(jsonPath("$.items.length()").value(0));
+    }
+
+    @Test
+    void mutualRequestBecomesFriendshipAndCancelWorks() throws Exception {
+        sendRequest(alice, bob);
+        postJson(bob, "/v1/friends/requests", "{\"userId\":\"" + alice + "\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.relation").value("friend"));
+        Integer rows = jdbc.queryForObject("SELECT count(*) FROM friendship WHERE user_id IN (?, ?)", Integer.class,
+                alice, bob);
+        assertThat(rows).isEqualTo(1);
+
+        UUID toCarol = sendRequest(alice, carol);
+        respond(alice, toCarol, "cancel");
+        call(carol, get("/v1/friends/requests")).andExpect(jsonPath("$.incoming.length()").value(0));
+        postJson(alice, "/v1/friends/requests/" + toCarol + "/respond", "{\"action\":\"cancel\"}")
+                .andExpect(status().isNotFound());
+        UUID again = sendRequest(alice, carol);
+        respond(carol, again, "reject");
+        postJson(carol, "/v1/friends/requests/" + again + "/respond", "{\"action\":\"accept\"}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("REQUEST_NOT_PENDING"));
+        call(bob, get("/v1/friends/requests/x")).andExpect(status().is4xxClientError());
+    }
+
+    @Test
+    void blockRemovesFriendshipAndHidesBothWays() throws Exception {
+        UUID requestId = sendRequest(alice, bob);
+        respond(bob, requestId, "accept");
+        sendRequest(carol, alice);
+
+        Integer before = jdbc.queryForObject("SELECT count(*) FROM notification WHERE user_id = ?", Integer.class, bob);
+        call(alice, post("/v1/users/" + bob + "/block")).andExpect(status().isNoContent());
+        call(alice, post("/v1/users/" + bob + "/block")).andExpect(status().isNoContent());
+        call(alice, get("/v1/friends")).andExpect(jsonPath("$.items.length()").value(0));
+        call(bob, get("/v1/profile/" + alice)).andExpect(status().isNotFound());
+        call(alice, get("/v1/profile/" + bob)).andExpect(status().isNotFound());
+        call(bob, get("/v1/friends/search").param("q", "anh " + tag)).andExpect(jsonPath("$.items.length()").value(0));
+        postJson(bob, "/v1/friends/requests", "{\"userId\":\"" + alice + "\"}").andExpect(status().isNotFound());
+        call(alice, get("/v1/users/blocked")).andExpect(jsonPath("$.items[0].userId").value(bob.toString()));
+        // Người bị chặn không nhận thông báo nào
+        Integer notes = jdbc.queryForObject("SELECT count(*) FROM notification WHERE user_id = ?", Integer.class, bob);
+        assertThat(notes).isEqualTo(before);
+
+        call(alice, delete("/v1/users/" + bob + "/block")).andExpect(status().isNoContent());
+        call(bob, get("/v1/profile/" + alice)).andExpect(status().isOk()).andExpect(jsonPath("$.relation").value("none"));
+        call(alice, get("/v1/friends")).andExpect(jsonPath("$.items.length()").value(0));
+        call(alice, get("/v1/friends/requests")).andExpect(jsonPath("$.incoming.length()").value(1));
+        call(alice, post("/v1/users/" + alice + "/block")).andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void reportIsIdempotentAndOneOpenPerPair() throws Exception {
+        call(alice, get("/v1/reports/reasons"))
+                .andExpect(jsonPath("$.items.length()").value(5))
+                .andExpect(jsonPath("$.items[4].code").value("other"))
+                .andExpect(jsonPath("$.items[4].requiresNote").value(true));
+        UUID reportId = UUID.randomUUID();
+        String body = "{\"reportId\":\"" + reportId + "\",\"userId\":\"" + bob + "\",\"reason\":\"spam\"}";
+        postJson(alice, "/v1/reports", body).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("open"));
+        postJson(alice, "/v1/reports", body).andExpect(status().isOk())
+                .andExpect(jsonPath("$.reportId").value(reportId.toString()));
+        postJson(alice, "/v1/reports", "{\"reportId\":\"" + UUID.randomUUID() + "\",\"userId\":\"" + bob
+                + "\",\"reason\":\"impersonation\"}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("REPORT_PENDING"));
+        postJson(alice, "/v1/reports", "{\"reportId\":\"" + UUID.randomUUID() + "\",\"userId\":\"" + carol
+                + "\",\"reason\":\"other\"}")
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.details[0].field").value("note"));
+        postJson(bob, "/v1/reports", body).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("REPORT_ID_CONFLICT"));
+        Integer count = jdbc.queryForObject("SELECT count(*) FROM user_report WHERE reporter_id = ?", Integer.class, alice);
+        assertThat(count).isEqualTo(1);
+    }
+}

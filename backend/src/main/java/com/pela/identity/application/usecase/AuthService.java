@@ -5,6 +5,8 @@ import com.pela.identity.application.port.in.LoginUseCase;
 import com.pela.identity.application.port.in.LogoutUseCase;
 import com.pela.identity.application.port.in.RefreshSessionUseCase;
 import com.pela.identity.application.port.in.RegisterUseCase;
+import com.pela.identity.application.port.in.ResendVerificationUseCase;
+import com.pela.identity.application.port.in.SocialLoginUseCase;
 import com.pela.identity.application.port.out.SupabaseAuthException;
 import com.pela.identity.application.port.out.SupabaseAuthPort;
 import com.pela.identity.application.port.out.SupabaseAuthPort.LogoutScope;
@@ -24,9 +26,10 @@ import java.util.Locale;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
 
-/** UC-01: đăng ký, đăng nhập (kèm lockout SEC-5), làm mới phiên, đăng xuất. */
+/** UC-01: đăng ký, gửi lại xác minh, đăng nhập (kèm lockout SEC-5), đăng nhập Google, làm mới phiên, đăng xuất. */
 @Service
-public class AuthService implements RegisterUseCase, LoginUseCase, RefreshSessionUseCase, LogoutUseCase {
+public class AuthService implements RegisterUseCase, LoginUseCase, RefreshSessionUseCase, LogoutUseCase,
+        ResendVerificationUseCase, SocialLoginUseCase {
 
     static final String MAX_ATTEMPTS_SETTING = "auth.lockout_max_attempts";
     static final String LOCKOUT_WINDOW_SETTING = "auth.lockout_window_minutes";
@@ -110,6 +113,53 @@ public class AuthService implements RegisterUseCase, LoginUseCase, RefreshSessio
     }
 
     @Override
+    public void resendVerification(String rawEmail) {
+        String email = normalize(rawEmail);
+        // Chỉ tài khoản chưa xác minh mới cần gửi lại; các trường hợp khác im lặng để không lộ email
+        boolean unverified = accounts.findByEmail(email)
+                .map(a -> a.status() == AccountStatus.UNVERIFIED)
+                .orElse(false);
+        if (!unverified) {
+            return;
+        }
+        try {
+            auth.resendSignupVerification(email);
+        } catch (SupabaseAuthException ex) {
+            if (ex.reason() == SupabaseAuthException.Reason.RATE_LIMITED
+                    || ex.reason() == SupabaseAuthException.Reason.UNAVAILABLE) {
+                throw AuthErrors.fromSupabase(ex);
+            }
+        }
+    }
+
+    @Override
+    public AuthTokens socialLogin(SocialProvider provider, String idToken, String nonce) {
+        SupabaseSession session;
+        try {
+            session = auth.signInWithIdToken(provider.supabaseName(), idToken, nonce);
+        } catch (SupabaseAuthException ex) {
+            if (ex.reason() == SupabaseAuthException.Reason.INVALID_CREDENTIALS
+                    || ex.reason() == SupabaseAuthException.Reason.INVALID_INPUT) {
+                throw AuthErrors.invalidSocialToken();
+            }
+            throw AuthErrors.fromSupabase(ex);
+        }
+        // Hồ sơ users do trigger V1 tạo khi Supabase thêm auth.users lần đầu
+        UserAccount account = accounts.findById(session.userId()).orElse(null);
+        if (account == null) {
+            revokeQuietly(session);
+            throw AuthErrors.fromSupabase(new SupabaseAuthException(SupabaseAuthException.Reason.UNKNOWN,
+                    "Profile row missing after social login"));
+        }
+        requireUsable(account, clock.now(), session);
+        if (account.status() == AccountStatus.UNVERIFIED && session.emailConfirmed()) {
+            // Google đã xác minh email: không bắt xác minh lại
+            accounts.markEmailVerified(account.userId());
+        }
+        return tokens(session);
+    }
+
+    @Override
     public AuthTokens refresh(String refreshToken) {
         SupabaseSession session;
         try {
@@ -139,6 +189,11 @@ public class AuthService implements RegisterUseCase, LoginUseCase, RefreshSessio
     }
 
     private LockoutPolicy lockoutPolicy() {
+        return lockoutPolicy(settings);
+    }
+
+    /** SEC-5: dùng chung cho đăng nhập và nhập lại mật khẩu (đổi email, đổi mật khẩu, xoá tài khoản). */
+    static LockoutPolicy lockoutPolicy(SettingsPort settings) {
         return new LockoutPolicy(settings.requiredInt(MAX_ATTEMPTS_SETTING),
                 Duration.ofMinutes(settings.requiredInt(LOCKOUT_WINDOW_SETTING)),
                 Duration.ofMinutes(settings.requiredInt(LOCKOUT_MINUTES_SETTING)));

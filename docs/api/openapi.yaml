@@ -95,6 +95,61 @@ paths:
         '422': {$ref: '#/components/responses/ValidationFailed'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
         '503': {$ref: '#/components/responses/AuthProviderUnavailable'}
+  /auth/resend-verification:
+    post:
+      summary: Gửi lại email xác minh (UC-01, Auth.Register.Verify)
+      description: Luôn trả 202 dù email có tồn tại hay đã xác minh hay chưa; chỉ gửi khi tài khoản đang `unverified`.
+      operationId: resendVerification
+      tags: [identity]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: {type: string, format: email}
+      responses:
+        '202': {description: Đã tiếp nhận}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '503': {$ref: '#/components/responses/AuthProviderUnavailable'}
+  /auth/social-login:
+    post:
+      summary: Đăng nhập bằng Google (UC-01)
+      description: |
+        App lấy ID token từ Google Sign-In rồi gửi lên; backend đổi qua Supabase Auth (`grant_type=id_token`).
+        Lần đầu Supabase tạo tài khoản; email Google đã xác minh nên tài khoản chuyển `active` ngay.
+        Tài khoản bị khoá / chờ xoá bị chặn như `/auth/login`.
+      operationId: socialLogin
+      tags: [identity]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, idToken]
+              properties:
+                provider: {type: string, enum: [google]}
+                idToken: {type: string, maxLength: 4096}
+                nonce: {type: string, maxLength: 255, description: Nonce gốc nếu đã dùng khi xin ID token}
+      responses:
+        '200':
+          description: Đăng nhập thành công
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TokenResponse'}
+        '401':
+          description: "ID token không hợp lệ hoặc hết hạn. Mã: INVALID_SOCIAL_TOKEN"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '503': {$ref: '#/components/responses/AuthProviderUnavailable'}
   /auth/refresh:
     post:
       summary: Làm mới phiên (Auth.Login.Session)
@@ -236,6 +291,1633 @@ paths:
         '404':
           description: "Mã: USER_NOT_FOUND"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /account:
+    get:
+      summary: Xem thông tin tài khoản (UC-04)
+      operationId: getAccount
+      tags: [identity]
+      responses:
+        '200':
+          description: Tài khoản
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Account'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+    patch:
+      summary: Đổi tên hiển thị / username (UC-04, Profile.Edit, BR-32)
+      description: |
+        Trường bỏ trống hoặc trùng giá trị hiện tại thì không đổi và không tính thời gian chờ.
+        Tên hiển thị đổi tối đa một lần mỗi `profile.name_cooldown_days` ngày, username mỗi
+        `profile.username_cooldown_days` ngày; lần đặt đầu tiên không phải chờ. Username lưu chữ thường,
+        3–30 ký tự `a-z 0-9 . _`, duy nhất. Hai trường được kiểm tra trước khi ghi: vi phạm một trường thì không đổi gì.
+      operationId: updateAccount
+      tags: [identity]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fullName: {type: string, minLength: 1, maxLength: 100}
+                username: {type: string, maxLength: 30}
+      responses:
+        '200':
+          description: Tài khoản sau khi đổi
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Account'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '409':
+          description: |
+            COOLDOWN_ACTIVE — details {field, nextChangeAt}; USERNAME_TAKEN — details {field}.
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    delete:
+      summary: Yêu cầu xoá tài khoản (UC-04, Account.Delete, BR-33, DI-3)
+      description: |
+        Cần nhập lại mật khẩu. Tài khoản chuyển `pending_deletion`, bị đăng xuất khỏi mọi thiết bị (thu hồi refresh
+        token), ẩn khỏi learner khác và bị xoá hẳn sau `account.deletion_grace_days` ngày. Không huỷ được.
+        Mọi request sau đó của tài khoản trả 403 ACCOUNT_PENDING_DELETION.
+      operationId: deleteAccount
+      tags: [identity]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: {type: string, maxLength: 72}
+      responses:
+        '202':
+          description: Đã tiếp nhận yêu cầu xoá
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deletionScheduledAt]
+                properties:
+                  deletionScheduledAt: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '409':
+          description: "Mã: ACCOUNT_NOT_DELETABLE"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "INVALID_CURRENT_PASSWORD (details field = password); VALIDATION_FAILED"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '423':
+          description: "Sai mật khẩu quá nhiều lần. Mã: ACCOUNT_LOCKED, details {lockedUntil}"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '503': {$ref: '#/components/responses/AuthProviderUnavailable'}
+  /account/avatar:
+    post:
+      summary: Tải ảnh đại diện (UC-04, Profile.Edit.Avatar)
+      description: |
+        JPG hoặc PNG (nhận diện theo nội dung file), tối đa `profile.avatar_max_bytes` (5 MB). Ảnh được thu nhỏ để cạnh
+        dài nhất không quá `profile.avatar_max_px`, bỏ siêu dữ liệu, lưu ở bucket riêng tư `avatars`; ảnh cũ bị xoá.
+      operationId: uploadAvatar
+      tags: [identity]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+      responses:
+        '200':
+          description: Tài khoản với avatarUrl mới
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Account'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '422':
+          description: "AVATAR_UNSUPPORTED_TYPE; AVATAR_TOO_LARGE — details {maxBytes}; VALIDATION_FAILED"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '503':
+          description: "Mã: STORAGE_UNAVAILABLE"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /account/change-email:
+    post:
+      summary: Đổi email (UC-04, Profile.Edit.Email)
+      description: |
+        Cần nhập lại mật khẩu hiện tại. Supabase gửi liên kết xác minh tới email mới; email chỉ đổi sau khi
+        người dùng bấm liên kết (đồng bộ sang users.email bằng trigger). Mật khẩu sai được đếm chung bộ đếm khoá
+        đăng nhập (SEC-5).
+      operationId: changeEmail
+      tags: [identity]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [newEmail, currentPassword]
+              properties:
+                newEmail: {type: string, format: email, maxLength: 150}
+                currentPassword: {type: string, maxLength: 72}
+      responses:
+        '202': {description: Đã gửi liên kết xác minh tới email mới}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '409':
+          description: "Email đã có người dùng (BR-1). Mã: EMAIL_ALREADY_REGISTERED"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "INVALID_CURRENT_PASSWORD; SAME_EMAIL; VALIDATION_FAILED"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '423':
+          description: "Sai mật khẩu quá nhiều lần. Mã: ACCOUNT_LOCKED, details {lockedUntil}"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '503': {$ref: '#/components/responses/AuthProviderUnavailable'}
+  /account/change-password:
+    post:
+      summary: Đổi mật khẩu (UC-04, Profile.Edit.Password)
+      description: Cần nhập lại mật khẩu hiện tại; mật khẩu mới theo Auth.Register.Validate.
+      operationId: changePassword
+      tags: [identity]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword, confirmPassword]
+              properties:
+                currentPassword: {type: string, maxLength: 72}
+                newPassword: {type: string, maxLength: 72}
+                confirmPassword: {type: string}
+      responses:
+        '204': {description: Đã đổi mật khẩu}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '422':
+          description: "INVALID_CURRENT_PASSWORD; SAME_PASSWORD; WEAK_PASSWORD; VALIDATION_FAILED"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '423':
+          description: "Sai mật khẩu quá nhiều lần. Mã: ACCOUNT_LOCKED, details {lockedUntil}"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '503': {$ref: '#/components/responses/AuthProviderUnavailable'}
+  /onboarding/survey:
+    get:
+      summary: Lấy khảo sát định hướng (UC-02, Onboarding.Survey.Present)
+      description: Năm câu do Admin cấu hình (mỗi câu gắn một trường hồ sơ), câu trả lời đã lưu (null nếu chưa khảo sát) và trạng thái onboarding.
+      operationId: getSurvey
+      tags: [onboarding]
+      responses:
+        '200':
+          description: Khảo sát
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [questions, status]
+                properties:
+                  questions:
+                    type: array
+                    items:
+                      type: object
+                      required: [questionId, position, field, text, options, maxChoices, required]
+                      properties:
+                        questionId: {type: string, format: uuid}
+                        position: {type: integer}
+                        field: {type: string, enum: [occupation, learning_goals, interests, daily_goal_minutes, self_assessed_level]}
+                        text: {type: string}
+                        options:
+                          type: array
+                          items:
+                            type: object
+                            required: [key, text]
+                            properties:
+                              key: {type: string}
+                              text: {type: string}
+                        maxChoices: {type: integer}
+                        required: {type: boolean}
+                  answers:
+                    oneOf:
+                      - {$ref: '#/components/schemas/SurveyAnswers'}
+                      - {type: 'null'}
+                  status: {$ref: '#/components/schemas/OnboardingStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+    post:
+      summary: Lưu khảo sát; trả cấp định hướng và bước tiếp theo (UC-02, Onboarding.Survey.Map/SkipRule, Onboarding.Profile.Store)
+      description: |
+        Lưu hồ sơ người học (gửi lại để sửa). Lần đầu: ánh xạ ra cấp định hướng theo bảng luật (AS-3). Định hướng A1 → xếp A1
+        ngay, `nextStep = done`; cao hơn → `nextStep = placement`. Gửi lại sau đó không đổi cấp định hướng (BR-19).
+      operationId: submitSurvey
+      tags: [onboarding]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SurveyAnswers'}
+      responses:
+        '200':
+          description: Đã lưu
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [orientedLevel, nextStep, status]
+                properties:
+                  orientedLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+                  nextStep: {type: string, enum: [placement, done]}
+                  status: {$ref: '#/components/schemas/OnboardingStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /placement-test/start:
+    post:
+      summary: Bắt đầu bài xếp lớp (UC-03, Placement.Test.Trigger/OneShot/Online, BR-19)
+      description: |
+        Chỉ khi đã khảo sát và cấp định hướng > A1. Thi ở cấp ngay dưới cấp định hướng, số câu trong khoảng
+        `placement.question_count_min`–`max` (sinh theo luật từ từ vựng các Topic đã phát hành của cấp đó). Lượt được tính
+        ngay khi bắt đầu. Đang có lượt còn hạn thì trả lại đúng lượt đó (`resumed = true`, cùng bộ câu). `deadlineAt`
+        = bắt đầu + `assessment.abandon_timeout_minutes`, chỉ để đóng bài bỏ dở, không phải giờ thi.
+      operationId: startPlacementTest
+      tags: [assessment]
+      responses:
+        '200':
+          description: Đề bài
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [attemptId, orientedLevel, testedLevel, questions, deadlineAt, serverTime, resumed]
+                properties:
+                  attemptId: {type: string, format: uuid}
+                  orientedLevel: {type: string, enum: [A2, B1, B2, C1, C2]}
+                  testedLevel: {type: string, enum: [A1, A2, B1, B2, C1]}
+                  questions: {type: array, items: {$ref: '#/components/schemas/AssessmentQuestion'}}
+                  deadlineAt: {type: string, format: date-time}
+                  serverTime: {type: string, format: date-time}
+                  resumed: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '409':
+          description: "SURVEY_REQUIRED; PLACEMENT_NOT_REQUIRED (đã có cấp); PLACEMENT_ALREADY_TAKEN (BR-19, lượt bỏ dở quá hạn cũng tính)"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '503':
+          description: "Không đủ nội dung đã phát hành ở cấp kiểm tra. Mã: PLACEMENT_UNAVAILABLE"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /placement-test/{attemptId}/submit:
+    post:
+      summary: Nộp bài xếp lớp; server chấm và xếp cấp (UC-03, BR-19, BR-23)
+      description: |
+        Đạt (≥ `placement.pass_percent`) → cấp định hướng, các cấp thấp hơn thành completed. Trượt → cấp dự phòng theo
+        `placement.fallback_tiers` (so theo cận dưới, không làm tròn). Nộp sau hạn → status expired, vẫn chấm và xếp cấp.
+        Gửi lại sau khi đã chấm trả đúng kết quả cũ.
+      operationId: submitPlacementTest
+      tags: [assessment]
+      parameters:
+        - {name: attemptId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssessmentSubmitRequest'}
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlacementResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '404':
+          description: "Mã: ATTEMPT_NOT_FOUND"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /placement-test/{attemptId}/result:
+    get:
+      summary: Xem kết quả xếp lớp (UC-03)
+      description: Lượt bỏ dở đã quá hạn được chấm (câu chưa làm tính sai) và xếp cấp ngay khi xem.
+      operationId: getPlacementResult
+      tags: [assessment]
+      parameters:
+        - {name: attemptId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlacementResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: "Mã: ATTEMPT_NOT_FOUND"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: "Chưa nộp và còn hạn. Mã: ATTEMPT_IN_PROGRESS"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /placement-test/start-from-beginning:
+    post:
+      summary: Bỏ qua bài xếp lớp, bắt đầu từ A1 (Placement.Test.StartFromBeginning, BR-19)
+      operationId: startFromBeginning
+      tags: [assessment]
+      responses:
+        '200':
+          description: Đã xếp A1
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cefrLevel, onboardingStatus]
+                properties:
+                  cefrLevel: {type: string, enum: [A1]}
+                  onboardingStatus: {type: string, enum: [done]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409':
+          description: "SURVEY_REQUIRED; PLACEMENT_NOT_REQUIRED; PLACEMENT_ALREADY_TAKEN (đã bắt đầu bài)"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /level-change/options:
+    get:
+      summary: Cấp hiện tại, các cấp chọn được và thời điểm được thi lại (UC-25, BR-28, AS-12)
+      description: Lượt Level-Up đang làm đã quá giờ được đóng (chấm như chưa trả lời) trước khi trả kết quả.
+      operationId: getLevelChangeOptions
+      tags: [assessment]
+      responses:
+        '200':
+          description: Tuỳ chọn đổi cấp
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [currentLevel, levels, testConfig, serverTime]
+                properties:
+                  currentLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+                  levels:
+                    type: array
+                    items:
+                      type: object
+                      required: [level, direction, status]
+                      properties:
+                        level: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+                        direction: {type: string, enum: [up, down]}
+                        status: {type: string, enum: [locked, unlocked, completed]}
+                  testConfig:
+                    type: object
+                    required: [questionCount, durationMinutes, passPercent, cooldownDays]
+                    properties:
+                      questionCount: {type: integer}
+                      durationMinutes: {type: integer}
+                      passPercent: {type: number}
+                      cooldownDays: {type: integer}
+                  nextAttemptAt: {type: [string, 'null'], format: date-time, description: null = thi được ngay}
+                  inProgress:
+                    type: [object, 'null']
+                    required: [attemptId, targetLevel, deadlineAt]
+                    properties:
+                      attemptId: {type: string, format: uuid}
+                      targetLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+                      deadlineAt: {type: string, format: date-time}
+                  serverTime: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409':
+          description: "Chưa có cấp CEFR. Mã: ONBOARDING_INCOMPLETE"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /level-change/down:
+    post:
+      summary: Chuyển xuống cấp thấp hơn, không cần làm bài (UC-25, BR-28)
+      operationId: moveLevelDown
+      tags: [assessment]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetLevel]
+              properties:
+                targetLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+      responses:
+        '200':
+          description: Cấp mới
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cefrLevel]
+                properties:
+                  cefrLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409':
+          description: "Mã: ONBOARDING_INCOMPLETE"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "Cấp đích không thấp hơn cấp hiện tại. Mã: INVALID_TARGET_LEVEL"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /level-up-tests:
+    post:
+      summary: Bắt đầu Level-Up Test (UC-25, BR-28, AS-12)
+      description: |
+        `level_up.question_count` câu sinh theo luật từ từ vựng các Topic đã phát hành của cấp đích, làm trong
+        `level_up.duration_minutes` phút (hiển thị đếm ngược theo deadlineAt - serverTime). Đang có lượt còn giờ cho cùng
+        cấp đích thì trả lại lượt đó (`resumed = true`).
+      operationId: startLevelUpTest
+      tags: [assessment]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetLevel]
+              properties:
+                targetLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+      responses:
+        '200':
+          description: Đề bài
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [attemptId, fromLevel, targetLevel, questions, startedAt, deadlineAt, serverTime, resumed]
+                properties:
+                  attemptId: {type: string, format: uuid}
+                  fromLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+                  targetLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+                  questions: {type: array, items: {$ref: '#/components/schemas/AssessmentQuestion'}}
+                  startedAt: {type: string, format: date-time}
+                  deadlineAt: {type: string, format: date-time}
+                  serverTime: {type: string, format: date-time}
+                  resumed: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409':
+          description: |
+            ONBOARDING_INCOMPLETE; COOLDOWN_ACTIVE — details {nextAttemptAt} (trượt thì chờ `level_up.cooldown_days_after_fail` ngày);
+            LEVEL_UP_CONFLICT — đang làm lượt cho cấp khác, details {attemptId, targetLevel}
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "Cấp đích không cao hơn cấp hiện tại. Mã: INVALID_TARGET_LEVEL"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '503':
+          description: "Không đủ nội dung đã phát hành ở cấp đích. Mã: LEVEL_UP_UNAVAILABLE"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /level-up-tests/{attemptId}/submit:
+    post:
+      summary: Nộp Level-Up Test (UC-25, BR-28, BR-23)
+      description: |
+        Server chấm lại; câu chưa làm tính sai (E2). Đạt → lên cấp đích, các cấp trung gian thành completed, không thêm
+        từ vựng vào review pool. Trượt → `nextAttemptAt`. Nộp sau giờ → status expired, vẫn chấm phần đã gửi.
+        Gửi lại lượt đã chấm trả đúng kết quả cũ.
+      operationId: submitLevelUpTest
+      tags: [assessment]
+      parameters:
+        - {name: attemptId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssessmentSubmitRequest'}
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [attemptId, status, fromLevel, targetLevel, score, correctCount, totalQuestions, passed, cefrLevel, submittedAt]
+                properties:
+                  attemptId: {type: string, format: uuid}
+                  status: {type: string, enum: [submitted, expired]}
+                  fromLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+                  targetLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+                  score: {type: integer, minimum: 0, maximum: 100}
+                  correctCount: {type: integer}
+                  totalQuestions: {type: integer}
+                  passed: {type: boolean}
+                  cefrLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+                  nextAttemptAt: {type: [string, 'null'], format: date-time}
+                  submittedAt: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: "Mã: ATTEMPT_NOT_FOUND"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /home/summary:
+    get:
+      summary: Dữ liệu Trang chủ (UC-06)
+      description: |
+        Tổng Star, streak, số thẻ cần ôn hôm nay, số thông báo chưa đọc, tiến độ Lesson ở cấp hiện tại và Lesson nên học
+        tiếp (Lesson đầu tiên chưa hoàn thành và đang mở), trạng thái Challenge hôm nay (không sinh phiên).
+      operationId: getHomeSummary
+      tags: [roadmap]
+      responses:
+        '200':
+          description: Trang chủ
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cefrLevel, starTotal, currentStreak, dueReviewCount, unreadNotificationCount, vocabulary]
+                properties:
+                  cefrLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+                  starTotal: {type: integer}
+                  currentStreak: {type: integer}
+                  dueReviewCount: {type: integer}
+                  unreadNotificationCount: {type: integer}
+                  vocabulary:
+                    type: object
+                    required: [done, total]
+                    properties:
+                      done: {type: integer}
+                      total: {type: integer}
+                  continueLesson:
+                    type: [object, 'null']
+                    required: [topicId, topicName, topicOrder, lessonId, lessonOrder, lessonCount]
+                    properties:
+                      topicId: {type: string, format: uuid}
+                      topicName: {type: string}
+                      topicOrder: {type: integer}
+                      lessonId: {type: string, format: uuid}
+                      lessonOrder: {type: integer}
+                      lessonCount: {type: integer}
+                  challenge: {$ref: '#/components/schemas/TodayChallenge'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409':
+          description: "Mã: ONBOARDING_INCOMPLETE"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /roadmap:
+    get:
+      summary: Danh sách Topic theo lộ trình và trạng thái (UC-06, Roadmap.Structure.Sequence, BR-20)
+      description: |
+        Mặc định cấp hiện tại. Topic mở tuần tự khi đạt Final Test Topic trước; cấp thấp hơn cấp hiện tại coi như đã
+        hoàn thành (xếp lớp / lên cấp), cấp cao hơn khoá.
+      operationId: getRoadmap
+      tags: [roadmap]
+      parameters:
+        - {name: level, in: query, required: false, schema: {type: string, enum: [A1, A2, B1, B2, C1, C2]}}
+      responses:
+        '200':
+          description: Lộ trình
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [level, currentLevel, topics]
+                properties:
+                  level: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+                  currentLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+                  topics: {type: array, items: {$ref: '#/components/schemas/RoadmapTopic'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409':
+          description: "Mã: ONBOARDING_INCOMPLETE"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /roadmap/{topicId}:
+    get:
+      summary: Chi tiết Topic - Lesson và trạng thái Final Test (UC-06, UC-07)
+      operationId: getRoadmapTopic
+      tags: [roadmap]
+      parameters:
+        - {name: topicId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Topic
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RoadmapTopic'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: "Mã: TOPIC_NOT_FOUND"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: "Mã: ONBOARDING_INCOMPLETE"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /lessons/{lessonId}:
+    get:
+      summary: Toàn bộ nội dung và câu hỏi của Lesson để học offline (UC-06, Lesson.Practice.Content)
+      description: |
+        Thẻ từ mới xen câu luyện (mỗi từ một câu), cứ hai từ mới xen một câu ôn từ Lesson liền trước
+        (`lesson.review_items_from_previous`). Câu sinh theo luật với seed = lessonId nên luôn giống nhau. Câu hỏi kèm
+        `correctAnswer` để app báo đúng/sai khi offline; server vẫn chấm lại khi nộp (BR-23). So đáp án:
+        fill_blank/spelling bỏ khoảng trắng hai đầu, không phân biệt hoa thường; mcq/listen_choose so nguyên văn.
+      operationId: getLesson
+      tags: [roadmap]
+      parameters:
+        - {name: lessonId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Lesson
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [lessonId, topicId, topicName, topicOrder, lessonOrder, lessonCount, status, maxIncorrectAttempts, starBands, items]
+                properties:
+                  lessonId: {type: string, format: uuid}
+                  topicId: {type: string, format: uuid}
+                  topicName: {type: string}
+                  topicOrder: {type: integer}
+                  lessonOrder: {type: integer}
+                  lessonCount: {type: integer}
+                  status: {type: string, enum: [not_started, in_progress, completed, locked]}
+                  bestStars: {type: [integer, 'null']}
+                  maxIncorrectAttempts: {type: integer, description: BR-21 (lesson.max_incorrect_attempts)}
+                  starBands:
+                    type: array
+                    items:
+                      type: object
+                      required: [minPercent, stars]
+                      properties:
+                        minPercent: {type: number}
+                        stars: {type: integer}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [kind, itemId]
+                      properties:
+                        kind: {type: string, enum: [card, question]}
+                        itemId: {type: string}
+                        vocab:
+                          type: [object, 'null']
+                          properties:
+                            vocabId: {type: string, format: uuid}
+                            word: {type: string}
+                            meaning: {type: string}
+                            partOfSpeech: {type: [string, 'null']}
+                            ipa: {type: [string, 'null']}
+                            exampleSentence: {type: [string, 'null']}
+                            exampleMeaning: {type: [string, 'null']}
+                            audioUrl: {type: [string, 'null']}
+                            imageUrl: {type: [string, 'null']}
+                        question:
+                          type: [object, 'null']
+                          properties:
+                            questionId: {type: string, format: uuid}
+                            vocabId: {type: string, format: uuid}
+                            type: {type: string, enum: [mcq, fill_blank, spelling, listen_choose]}
+                            prompt: {type: string}
+                            options: {type: array, items: {type: string}}
+                            hint: {type: [string, 'null']}
+                            answerLength: {type: [integer, 'null']}
+                            correctAnswer: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: "Mã: LESSON_NOT_FOUND"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: "Mã: ONBOARDING_INCOMPLETE"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /lessons/{lessonId}/progress:
+    put:
+      summary: Lưu vị trí đang học để học tiếp (UC-06 A1, Lesson.Practice.Resume)
+      description: |
+        `resumeState` là JSON tuỳ app (tối đa `lesson.resume_state_max_bytes`); nếu có số `passed` và `total` thì
+        Roadmap hiển thị tiến độ phiên dở. Lesson đã hoàn thành vẫn giữ trạng thái completed.
+      operationId: saveLessonProgress
+      tags: [roadmap]
+      parameters:
+        - {name: lessonId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [resumeState]
+              properties:
+                resumeState: {type: object, additionalProperties: true}
+      responses:
+        '204': {description: Đã lưu}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: "Mã: LESSON_NOT_FOUND"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: "Mã: LESSON_LOCKED"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /lessons/{lessonId}/complete:
+    post:
+      summary: Nộp đáp án Lesson theo lô; server chấm lại và tính Star (UC-06, BR-16, BR-21, BR-23, BR-36)
+      description: |
+        Gửi MỌI lần thử (kể cả sai) với `attemptNo`. Độ chính xác tính sao = câu đúng ngay lần đầu ÷ tổng câu hỏi
+        (không tính thẻ, câu không trả lời tính sai, không làm tròn). Sai `lesson.max_incorrect_attempts` lần liên tiếp
+        từ đầu thì tăng error_count của từ (BR-21). Làm lại chỉ cộng phần vượt kết quả tốt nhất (BR-36). `sessionId`
+        do client sinh: gửi lại cùng id trả kết quả cũ với `duplicate = true`.
+      operationId: completeLesson
+      tags: [roadmap]
+      parameters:
+        - {name: lessonId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sessionId, answers]
+              properties:
+                sessionId: {type: string, format: uuid}
+                startedAt: {type: [string, 'null'], format: date-time}
+                completedAt: {type: [string, 'null'], format: date-time, description: Giờ thiết bị; tương lai thì dùng giờ server}
+                answers:
+                  type: array
+                  maxItems: 1000
+                  items:
+                    type: object
+                    required: [questionId, attemptNo]
+                    properties:
+                      questionId: {type: string, format: uuid}
+                      answer: {type: [string, 'null'], maxLength: 200}
+                      answeredAt: {type: [string, 'null'], format: date-time}
+                      attemptNo: {type: integer, minimum: 1, maximum: 50}
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sessionId, lessonId, correctCount, totalCount, starsEarned, previousBest, starsAdded, errorWordCount, currentStreak, newBadgeIds, unlockedTopicIds, duplicate]
+                properties:
+                  sessionId: {type: string, format: uuid}
+                  lessonId: {type: string, format: uuid}
+                  correctCount: {type: integer}
+                  totalCount: {type: integer}
+                  starsEarned: {type: integer, minimum: 0, maximum: 5}
+                  previousBest: {type: integer}
+                  starsAdded: {type: integer}
+                  errorWordCount: {type: integer}
+                  currentStreak: {type: integer}
+                  newBadgeIds: {type: array, items: {type: string, format: uuid}}
+                  unlockedTopicIds: {type: array, items: {type: string, format: uuid}, description: Topic vừa được mở thêm lượt Final Test (BR-20)}
+                  duplicate: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: "Mã: LESSON_NOT_FOUND"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: "LESSON_LOCKED; SESSION_ID_CONFLICT (sessionId đã dùng cho Lesson khác)"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /lessons/{lessonId}/review:
+    get:
+      summary: Xem lại các câu trả lời sai của lần học gần nhất (UC-06)
+      operationId: getLessonReview
+      tags: [roadmap]
+      parameters:
+        - {name: lessonId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Câu sai ở lần thử đầu
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sessionId, completedAt, items]
+                properties:
+                  sessionId: {type: string, format: uuid}
+                  completedAt: {type: string, format: date-time}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [questionId, vocabId, type, prompt, options, correctAnswer, userAnswers]
+                      properties:
+                        questionId: {type: string, format: uuid}
+                        vocabId: {type: string, format: uuid}
+                        type: {type: string}
+                        prompt: {type: string}
+                        options: {type: array, items: {type: string}}
+                        correctAnswer: {type: string}
+                        userAnswers: {type: array, items: {type: [string, 'null']}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: "LESSON_NOT_FOUND; LESSON_NOT_COMPLETED"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /topics/{topicId}/final-test/start:
+    post:
+      summary: Bắt đầu Final Test - chỉ khi online (UC-07, FinalTest.Take, BR-20, Offline.OnlineOnly)
+      description: |
+        Mở khi mọi Lesson của Topic đã hoàn thành. `final_test.question_count` câu sinh theo luật từ toàn bộ từ của Topic
+        (dạng câu của Daily Challenge), mỗi lượt một bộ mới; lượt được tính ngay khi bắt đầu. Đang có lượt chưa nộp thì
+        trả lại đúng lượt đó (`resumed = true`). Không có giờ thi; `deadlineAt` chỉ để đóng bài bỏ dở.
+      operationId: startFinalTest
+      tags: [roadmap]
+      parameters:
+        - {name: topicId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Đề bài (không kèm đáp án)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [attemptId, topicId, unlockCycle, attemptNumber, attemptsAllowed, questions, deadlineAt, serverTime, resumed]
+                properties:
+                  attemptId: {type: string, format: uuid}
+                  topicId: {type: string, format: uuid}
+                  unlockCycle: {type: integer}
+                  attemptNumber: {type: integer}
+                  attemptsAllowed: {type: integer}
+                  questions:
+                    type: array
+                    items:
+                      type: object
+                      required: [questionId, position, vocabId, type, prompt, options]
+                      properties:
+                        questionId: {type: string, format: uuid}
+                        position: {type: integer}
+                        vocabId: {type: string, format: uuid}
+                        type: {type: string, enum: [mcq, fill_blank, spelling, listen_choose]}
+                        prompt: {type: string}
+                        options: {type: array, items: {type: string}}
+                        hint: {type: [string, 'null']}
+                        answerLength: {type: [integer, 'null']}
+                  deadlineAt: {type: string, format: date-time}
+                  serverTime: {type: string, format: date-time}
+                  resumed: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: "Mã: TOPIC_NOT_FOUND"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: "FINAL_TEST_PASSED; LESSONS_INCOMPLETE; TOPIC_LOCKED (Topic chưa mở); ONBOARDING_INCOMPLETE"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '423':
+          description: "Hết lượt / đang khoá (BR-20). Mã: FINAL_TEST_LOCKED, details {starsEarnedSinceLock, starsRequiredToUnlock}"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '503':
+          description: "Topic không đủ từ. Mã: FINAL_TEST_UNAVAILABLE"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /topics/{topicId}/final-test/{attemptId}/submit:
+    post:
+      summary: Nộp Final Test; trả kết quả và Lesson nên ôn lại (UC-07, BR-6, BR-10, BR-20, BR-23)
+      description: |
+        Server chấm lại; câu không gửi tính sai. Đạt (≥ `final_test.pass_percent`) → Topic completed, mọi từ của Topic vào
+        review pool (từ có error_count ≥ `srs.weak_error_count` nhận EF thấp hơn), mở Topic kế hoặc lên cấp kế nếu là
+        Topic cuối. Trượt lượt cuối của chu kỳ → khoá tới khi đủ `final_test.unlock_stars` sao (mỗi lần mở 1 lượt).
+        Không cho Star (BR-10). Gửi lại lượt đã chấm trả đúng kết quả cũ.
+      operationId: submitFinalTest
+      tags: [roadmap]
+      parameters:
+        - {name: topicId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: attemptId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssessmentSubmitRequest'}
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinalTestResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: "ATTEMPT_NOT_FOUND; TOPIC_NOT_FOUND"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /topics/{topicId}/final-test/{attemptId}/result:
+    get:
+      summary: Xem kết quả chi tiết một lần làm (UC-07)
+      description: Lượt bỏ dở đã quá hạn được chấm (expired) khi xem.
+      operationId: getFinalTestResult
+      tags: [roadmap]
+      parameters:
+        - {name: topicId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: attemptId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinalTestResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: "ATTEMPT_NOT_FOUND; TOPIC_NOT_FOUND"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: "Chưa nộp và còn hạn. Mã: ATTEMPT_IN_PROGRESS"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /topics/{topicId}/final-test/attempts:
+    get:
+      summary: Lịch sử các lần làm và số lượt còn lại (UC-07, BR-20, AS-5)
+      operationId: listFinalTestAttempts
+      tags: [roadmap]
+      parameters:
+        - {name: topicId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Lịch sử
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [topicId, finalTestStatus, unlockCycle, attemptsUsed, attemptsAllowed, attemptsRemaining, starsEarnedSinceLock, starsRequiredToUnlock, attempts]
+                properties:
+                  topicId: {type: string, format: uuid}
+                  finalTestStatus: {type: string, enum: [locked, available, passed]}
+                  lockReason: {type: [string, 'null']}
+                  unlockCycle: {type: integer}
+                  attemptsUsed: {type: integer}
+                  attemptsAllowed: {type: integer}
+                  attemptsRemaining: {type: integer}
+                  starsEarnedSinceLock: {type: integer}
+                  starsRequiredToUnlock: {type: integer}
+                  attempts:
+                    type: array
+                    items:
+                      type: object
+                      required: [attemptId, unlockCycle, attemptNumber, status, attemptedAt]
+                      properties:
+                        attemptId: {type: string, format: uuid}
+                        unlockCycle: {type: integer}
+                        attemptNumber: {type: integer}
+                        status: {type: string, enum: [in_progress, submitted, expired]}
+                        score: {type: [integer, 'null']}
+                        passed: {type: [boolean, 'null']}
+                        attemptedAt: {type: string, format: date-time}
+                        submittedAt: {type: [string, 'null'], format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: "Mã: TOPIC_NOT_FOUND"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /challenge/daily:
+    get:
+      summary: Lấy hoặc sinh Daily Challenge của hôm nay (UC-08, UC-21, BR-5, BR-6, BR-9, BR-26)
+      description: |
+        Sinh tối đa một lần mỗi ngày theo giờ local; gọi lại trả đúng phiên. Cỡ bài theo daily_goal_minutes
+        (`challenge.daily.size_by_minutes`). Lấy thẻ đến hạn theo SM2.DueList (gồm từ dùng sai ở Writing, BR-9), thiếu thì bù
+        từ mới của cấp hiện tại (UC-21 E1). Chọn từ bằng `composeChallenge` và sinh câu bằng `generateItems` (packages/domain)
+        với seed = fnv1a32("{userId}:{date}:daily"); không gọi AI. Không trả đáp án.
+      operationId: getDailyChallenge
+      tags: [challenge]
+      responses:
+        '200':
+          description: Phiên hôm nay
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChallengeSession'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409':
+          description: "WEEKLY_TODAY (Chủ nhật - dùng /challenge/weekly) - details {date}; ONBOARDING_INCOMPLETE; NO_CHALLENGE_CONTENT"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /challenge/weekly:
+    get:
+      summary: Lấy hoặc sinh Weekly Challenge - Chủ nhật thay Daily (UC-09, UC-22, BR-17)
+      description: |
+        Cỡ bài `challenge.weekly.size_by_minutes` (25–40). Thẻ đến hạn → thẻ khác trong review pool → lặp lại từ đã chọn
+        ở dạng câu khác (mỗi từ tối đa 2 lần); không bù từ mới. Seed = fnv1a32("{userId}:{date}:weekly").
+      operationId: getWeeklyChallenge
+      tags: [challenge]
+      responses:
+        '200':
+          description: Phiên Chủ nhật
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChallengeSession'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409':
+          description: "WEEKLY_NOT_TODAY - details {nextWeeklyDate}; NO_REVIEW_VOCABULARY; ONBOARDING_INCOMPLETE"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /challenge/{sessionId}/complete:
+    post:
+      summary: Nộp đáp án Challenge; cập nhật SM-2, Star và streak (UC-08, UC-09, BR-16, BR-17, BR-23, BR-26)
+      description: |
+        Server chấm lại từ đáp án thô và câu đã phát; câu không gửi tính sai. Thẻ trong review pool được cập nhật SM-2
+        (ApplyReviewAnswers); phiên được ghi nhận cho Star, streak, huy hiệu và bộ đếm mở khoá Final Test
+        (RecordSessionCompleted). Daily 0–5 sao, Weekly thêm 1 sao khi đúng 100% (`weekly.bonus_star_on_perfect`).
+      operationId: completeChallenge
+      tags: [challenge]
+      parameters:
+        - {name: sessionId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [answers]
+              properties:
+                answers:
+                  type: array
+                  maxItems: 100
+                  items:
+                    type: object
+                    required: [itemId]
+                    properties:
+                      itemId: {type: string, format: uuid}
+                      answer: {type: [string, 'null'], maxLength: 200}
+                      answeredAt: {type: [string, 'null'], format: date-time}
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sessionId, type, correctCount, totalCount, starsEarned, maxStars, currentStreak, reviewCardsUpdated, newBadgeIds, unlockedTopicIds]
+                properties:
+                  sessionId: {type: string, format: uuid}
+                  type: {type: string, enum: [daily, weekly]}
+                  correctCount: {type: integer}
+                  totalCount: {type: integer}
+                  starsEarned: {type: integer}
+                  maxStars: {type: integer}
+                  currentStreak: {type: integer}
+                  reviewCardsUpdated: {type: integer}
+                  newBadgeIds: {type: array, items: {type: string, format: uuid}}
+                  unlockedTopicIds: {type: array, items: {type: string, format: uuid}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: "Mã: CHALLENGE_NOT_FOUND"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: "Đã nộp. Mã: ALREADY_COMPLETED, details {starsEarned, correctCount, totalCount}"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /practice/hub:
+    get:
+      summary: Trung tâm luyện tập - trạng thái Daily/Weekly Challenge, số thẻ cần ôn (UC-08, UC-09)
+      description: Không sinh phiên; mở bài bằng GET /challenge/daily hoặc /challenge/weekly theo `challenge.type`.
+      operationId: getPracticeHub
+      tags: [challenge]
+      responses:
+        '200':
+          description: Trung tâm luyện tập
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [challenge, dueReviewCount]
+                properties:
+                  challenge: {$ref: '#/components/schemas/TodayChallenge'}
+                  dueReviewCount: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /profile/me:
+    get:
+      summary: Hồ sơ của người học - số liệu hiển thị (UC-04, BR-22, AS-14)
+      description: Sửa họ tên, username, ảnh đại diện qua /account. `wordsLearned` = số thẻ đã thuộc (user_stats).
+      operationId: getMyProfile
+      tags: [social]
+      responses:
+        '200':
+          description: Hồ sơ
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [userId, fullName, starTotal, currentStreak, wordsLearned, friendCount, pendingRequestCount, featuredBadges]
+                properties:
+                  userId: {type: string, format: uuid}
+                  fullName: {type: string}
+                  username: {type: [string, 'null']}
+                  avatarUrl: {type: [string, 'null']}
+                  cefrLevel: {type: [string, 'null']}
+                  starTotal: {type: integer}
+                  currentStreak: {type: integer}
+                  wordsLearned: {type: integer}
+                  friendCount: {type: integer}
+                  pendingRequestCount: {type: integer, description: Lời mời đến đang chờ}
+                  featuredBadges: {type: array, items: {$ref: '#/components/schemas/FeaturedBadge'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /profile/{userId}:
+    get:
+      summary: Hồ sơ công khai của người khác (UC-05, BR-31, SAF-2)
+      operationId: getPublicProfile
+      tags: [social]
+      parameters:
+        - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Hồ sơ công khai (không có email, sao, bài viết)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [userId, fullName, currentStreak, featuredBadges, relation]
+                properties:
+                  userId: {type: string, format: uuid}
+                  fullName: {type: string}
+                  username: {type: [string, 'null']}
+                  avatarUrl: {type: [string, 'null']}
+                  cefrLevel: {type: [string, 'null']}
+                  currentStreak: {type: integer}
+                  featuredBadges: {type: array, items: {$ref: '#/components/schemas/FeaturedBadge'}}
+                  relation: {type: string, enum: [self, none, friend, outgoing, incoming]}
+                  requestId: {type: [string, 'null'], format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: "USER_NOT_FOUND - không tồn tại, không khả dụng (đình chỉ, chờ xoá) hoặc có quan hệ chặn"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /friends:
+    get:
+      summary: Danh sách bạn bè (UC-05)
+      description: Bỏ người có quan hệ chặn và tài khoản không khả dụng. Sắp theo họ tên.
+      operationId: listFriends
+      tags: [social]
+      responses:
+        '200':
+          description: Bạn bè
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/UserCard'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /friends/search:
+    get:
+      summary: Tìm người dùng theo họ tên hoặc username (UC-05, Friend.Search.Query)
+      description: |
+        Không phân biệt dấu tiếng Việt và hoa thường (đ → d), khớp một phần. Loại chính mình, tài khoản đình chỉ / chờ xoá
+        / chưa xác minh (SAF-2) và người đã chặn nhau (hai chiều). Từ khoá tối thiểu `social.search_min_chars` ký tự,
+        tối đa `social.search_max_results` kết quả.
+      operationId: searchUsers
+      tags: [social]
+      parameters:
+        - {name: q, in: query, required: true, schema: {type: string, maxLength: 100}}
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/UserCard'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /friends/requests:
+    get:
+      summary: Lời mời kết bạn đang chờ (UC-05)
+      operationId: listFriendRequests
+      tags: [social]
+      responses:
+        '200':
+          description: Lời mời đến và đã gửi, mới nhất trước
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [incoming, outgoing]
+                properties:
+                  incoming: {type: array, items: {$ref: '#/components/schemas/FriendRequestItem'}}
+                  outgoing: {type: array, items: {$ref: '#/components/schemas/FriendRequestItem'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      summary: Gửi lời mời kết bạn (UC-05, Friend.Request.Duplicate)
+      description: Người kia đã mời mình thì coi là chấp nhận, không tạo lời mời thứ hai (trả relation = friend).
+      operationId: sendFriendRequest
+      tags: [social]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId]
+              properties:
+                userId: {type: string, format: uuid}
+      responses:
+        '200':
+          description: relation = outgoing (đã gửi) hoặc friend (chấp nhận lời mời của người kia)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RelationResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: "USER_NOT_FOUND - không tồn tại, không khả dụng (đình chỉ, chờ xoá) hoặc có quan hệ chặn"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: "REQUEST_PENDING (đã gửi), ALREADY_FRIENDS"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "CANNOT_FRIEND_SELF; VALIDATION_FAILED"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /friends/requests/{requestId}/respond:
+    post:
+      summary: Chấp nhận, từ chối (người nhận) hoặc huỷ (người gửi) lời mời (UC-05)
+      description: Từ chối và huỷ không báo cho người kia.
+      operationId: respondFriendRequest
+      tags: [social]
+      parameters:
+        - {name: requestId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: {type: string, enum: [accept, reject, cancel]}
+      responses:
+        '200':
+          description: relation = friend (accept) hoặc none
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RelationResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: "REQUEST_NOT_FOUND - không có, không phải của mình, đã huỷ, hoặc có quan hệ chặn"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: "REQUEST_NOT_PENDING - đã được chấp nhận/từ chối"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /friends/{userId}:
+    delete:
+      summary: Huỷ kết bạn (UC-05) - không báo cho người kia; không phải bạn thì không làm gì
+      operationId: unfriend
+      tags: [social]
+      parameters:
+        - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Đã huỷ}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /users/{userId}/block:
+    post:
+      summary: Chặn người dùng (UC-26, BR-31)
+      description: |
+        Xoá quan hệ bạn bè và lời mời hai phía, ẩn hai chiều khỏi tìm kiếm, hồ sơ, bảng xếp hạng Bạn bè. Người bị chặn
+        không nhận thông báo. Gọi lại không lỗi.
+      operationId: blockUser
+      tags: [social]
+      parameters:
+        - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Đã chặn}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: "USER_NOT_FOUND"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "CANNOT_BLOCK_SELF"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    delete:
+      summary: Bỏ chặn (UC-26) - không khôi phục quan hệ bạn bè trước đó
+      operationId: unblockUser
+      tags: [social]
+      parameters:
+        - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Đã bỏ chặn}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /users/blocked:
+    get:
+      summary: Danh sách người đã chặn (UC-26)
+      operationId: listBlockedUsers
+      tags: [social]
+      responses:
+        '200':
+          description: Mới chặn nhất trước
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [userId, fullName, blockedAt]
+                      properties:
+                        userId: {type: string, format: uuid}
+                        fullName: {type: string}
+                        username: {type: [string, 'null']}
+                        avatarUrl: {type: [string, 'null']}
+                        blockedAt: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /reports/reasons:
+    get:
+      summary: Lý do báo cáo người dùng (UC-26); nhãn hiển thị do client dịch
+      operationId: listReportReasons
+      tags: [social]
+      responses:
+        '200':
+          description: Lý do
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [code, requiresNote, noteMaxLength]
+                      properties:
+                        code: {type: string, enum: [spam, offensive_name, impersonation, inappropriate_avatar, other]}
+                        requiresNote: {type: boolean}
+                        noteMaxLength: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /reports:
+    post:
+      summary: Báo cáo một người dùng (UC-26)
+      description: |
+        `reportId` do client sinh: gửi lại cùng id trả lại báo cáo cũ (200). Báo cáo được cả người đã chặn nhau.
+        `note` bắt buộc khi reason = other, tối đa 200 ký tự.
+      operationId: reportUser
+      tags: [social]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reportId, userId, reason]
+              properties:
+                reportId: {type: string, format: uuid}
+                userId: {type: string, format: uuid, description: Người bị báo cáo}
+                reason: {type: string, enum: [spam, offensive_name, impersonation, inappropriate_avatar, other]}
+                note: {type: [string, 'null'], maxLength: 200}
+      responses:
+        '200':
+          description: Đã ghi nhận
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reportId, status, createdAt]
+                properties:
+                  reportId: {type: string, format: uuid}
+                  status: {type: string, enum: [open, actioned, dismissed]}
+                  createdAt: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404':
+          description: "USER_NOT_FOUND - không tồn tại, không khả dụng (đình chỉ, chờ xoá) hoặc có quan hệ chặn"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: "REPORT_PENDING (đã có báo cáo đang mở về người này, UC-26 E1); REPORT_ID_CONFLICT"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "VALIDATION_FAILED (details[].field = note | reason); CANNOT_REPORT_SELF"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /settings/notifications:
+    get:
+      summary: Xem cài đặt thông báo (UC-27); chưa lưu lần nào thì trả mặc định
+      operationId: getNotificationSettings
+      tags: [notification]
+      responses:
+        '200':
+          description: Cài đặt
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    patch:
+      summary: Cập nhật cài đặt thông báo (UC-27) - chỉ các trường gửi lên
+      operationId: updateNotificationSettings
+      tags: [notification]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                masterEnabled: {type: boolean}
+                dailyReminder: {type: boolean}
+                remindTime: {type: string, description: HH:mm}
+                streakAtRisk: {type: boolean}
+                newContent: {type: boolean}
+                friendRequest: {type: boolean}
+                friendOvertake: {type: boolean}
+                writingFeedback: {type: boolean}
+      responses:
+        '200':
+          description: Cài đặt sau khi cập nhật
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /devices/{deviceId}:
+    put:
+      summary: Đăng ký hoặc cập nhật push token của thiết bị (UC-27, SI-4)
+      description: Thiết bị đã gắn với tài khoản khác (đăng nhập tài khoản mới) thì chuyển sang người gọi.
+      operationId: registerDevice
+      tags: [notification]
+      parameters:
+        - {name: deviceId, in: path, required: true, schema: {type: string, maxLength: 100}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [platform]
+              properties:
+                platform: {type: string, enum: [android, ios]}
+                pushToken: {type: [string, 'null'], maxLength: 512, description: Token FCM/APNs; null = chưa cấp quyền}
+      responses:
+        '204': {description: Đã lưu}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    delete:
+      summary: Huỷ đăng ký thiết bị khi đăng xuất (UC-27); thiết bị không thuộc người gọi thì không làm gì
+      operationId: unregisterDevice
+      tags: [notification]
+      parameters:
+        - {name: deviceId, in: path, required: true, schema: {type: string, maxLength: 100}}
+      responses:
+        '204': {description: Đã huỷ}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /notifications:
+    get:
+      summary: Hộp thông báo, mới nhất trước (UC-27)
+      description: |
+        `type`: daily_reminder, streak_at_risk, friend_request, writing_graded, new_content, friend_overtake, badge_earned.
+        Nội dung hiển thị do client dựng theo `type` và `payload` (chỉ id/ngày, không có PII; vd friend_request
+        {requestId, fromUserId}, daily_reminder {localDate}).
+      operationId: listNotifications
+      tags: [notification]
+      parameters:
+        - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200':
+          description: Một trang thông báo
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, limit, total, unreadCount]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [notificationId, type, payload, createdAt]
+                      properties:
+                        notificationId: {type: string, format: uuid}
+                        type: {type: string}
+                        payload: {type: object, additionalProperties: true}
+                        readAt: {type: [string, 'null'], format: date-time}
+                        createdAt: {type: string, format: date-time}
+                  page: {type: integer}
+                  limit: {type: integer}
+                  total: {type: integer}
+                  unreadCount: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /notifications/read:
+    post:
+      summary: Đánh dấu thông báo đã đọc (UC-27)
+      operationId: markNotificationsRead
+      tags: [notification]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                notificationIds: {type: array, maxItems: 100, items: {type: string, format: uuid}}
+                all: {type: boolean, description: true = đánh dấu tất cả; khi đó bỏ qua notificationIds}
+      responses:
+        '200':
+          description: Số thông báo chưa đọc còn lại
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [unreadCount]
+                properties:
+                  unreadCount: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /app-rating:
+    post:
+      summary: Đánh giá ứng dụng - số sao và nhận xét (UC-28)
+      operationId: rateApp
+      tags: [feedback]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stars]
+              properties:
+                stars: {type: integer, minimum: 1, maximum: 5}
+                comment: {type: [string, 'null'], maxLength: 500}
+                appVersion: {type: [string, 'null'], maxLength: 20}
+      responses:
+        '201':
+          description: Đã ghi nhận
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ratingId]
+                properties:
+                  ratingId: {type: string, format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /app-reports:
+    post:
+      summary: Báo cáo sự cố kèm ngữ cảnh (UC-31); idempotent theo reportId do client sinh
+      description: |
+        Gửi lại cùng `reportId` trả lại báo cáo cũ (200). `context` chỉ nhận các khoá screen, appVersion, device, os
+        (mỗi giá trị ≤ 100 ký tự). `questionId`/`clipId` không tồn tại thì bỏ qua. Ảnh chụp chưa hỗ trợ.
+      operationId: reportAppIssue
+      tags: [feedback]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reportId, category, message, source]
+              properties:
+                reportId: {type: string, format: uuid}
+                category: {type: string, enum: [bug, wrong_content, suggestion, other]}
+                message: {type: string, maxLength: 1000}
+                source: {type: string, enum: [settings, shake]}
+                context:
+                  type: object
+                  properties:
+                    screen: {type: string, maxLength: 100}
+                    appVersion: {type: string, maxLength: 100}
+                    device: {type: string, maxLength: 100}
+                    os: {type: string, maxLength: 100}
+                questionId: {type: [string, 'null'], format: uuid}
+                clipId: {type: [string, 'null'], format: uuid}
+      responses:
+        '200':
+          description: Đã ghi nhận
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reportId, status, createdAt]
+                properties:
+                  reportId: {type: string, format: uuid}
+                  status: {type: string, enum: [open, resolved, dismissed]}
+                  createdAt: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409':
+          description: "REPORT_ID_CONFLICT - reportId đã thuộc người khác"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /settings/help:
+    get:
+      summary: Câu hỏi thường gặp (system_setting settings.help)
+      operationId: getHelp
+      tags: [feedback]
+      parameters:
+        - {name: lang, in: query, schema: {type: string, enum: [vi, en], default: vi}}
+      responses:
+        '200':
+          description: Nội dung trợ giúp; ngôn ngữ chưa có nội dung thì trả tiếng Việt
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [lang, faqs]
+                properties:
+                  lang: {type: string}
+                  faqs:
+                    type: array
+                    items:
+                      type: object
+                      required: [question, answer]
+                      properties:
+                        question: {type: string}
+                        answer: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/about:
+    get:
+      summary: Giới thiệu, điều khoản và chính sách (system_setting settings.about)
+      description: Phiên bản app do client tự hiển thị; liên kết null = chưa có.
+      operationId: getAbout
+      tags: [feedback]
+      parameters:
+        - {name: lang, in: query, schema: {type: string, enum: [vi, en], default: vi}}
+      responses:
+        '200':
+          description: Thông tin
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [lang]
+                properties:
+                  lang: {type: string}
+                  description: {type: [string, 'null']}
+                  termsUrl: {type: [string, 'null']}
+                  privacyUrl: {type: [string, 'null']}
+                  supportEmail: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /admin/me:
     get:
       summary: Hồ sơ Admin — Admin web gọi để xác nhận quyền (SEC-3)
@@ -1177,6 +2859,237 @@ components:
         status: {type: string, enum: [unverified, active, suspended, pending_deletion]}
         cefrLevel: {type: [string, 'null'], enum: [A1, A2, B1, B2, C1, C2, null]}
         timezone: {type: string}
+        onboardingStatus:
+          type: [string, 'null']
+          enum: [surveyPending, placementPending, done, null]
+          description: |
+            Chỉ có ở `/me` (API-1): có cấp CEFR → done; đã khảo sát, chưa xếp cấp → placementPending; còn lại surveyPending.
+        orientedLevel: {type: [string, 'null'], enum: [A1, A2, B1, B2, C1, C2, null], description: Cấp định hướng từ khảo sát}
+    OnboardingStatus:
+      type: object
+      required: [onboardingStatus]
+      properties:
+        onboardingStatus: {type: string, enum: [surveyPending, placementPending, done]}
+        orientedLevel: {type: [string, 'null'], enum: [A1, A2, B1, B2, C1, C2, null]}
+        cefrLevel: {type: [string, 'null'], enum: [A1, A2, B1, B2, C1, C2, null]}
+    SurveyAnswers:
+      type: object
+      description: |
+        Giá trị là `key` lựa chọn của câu tương ứng (GET /onboarding/survey). occupationOther chỉ lưu khi occupation = other.
+      properties:
+        occupation: {type: [string, 'null'], maxLength: 20}
+        occupationOther: {type: [string, 'null'], maxLength: 100}
+        learningGoals: {type: array, items: {type: string}, description: Tối đa maxChoices của câu (3)}
+        interests: {type: array, items: {type: string}}
+        dailyGoalMinutes: {type: [integer, 'null'], enum: [5, 10, 20, 30, null]}
+        selfAssessedLevel: {type: [string, 'null'], enum: [A1, A2, B1, B2, C1, C2, null]}
+    Account:
+      type: object
+      required: [userId, email, fullName, status, timezone]
+      properties:
+        userId: {type: string, format: uuid}
+        email: {type: string, format: email}
+        fullName: {type: string}
+        username: {type: [string, 'null']}
+        avatarUrl: {type: [string, 'null'], description: URL ký tạm (hết hạn sau profile.avatar_url_ttl_sec giây)}
+        status: {type: string, enum: [unverified, active, suspended, pending_deletion]}
+        cefrLevel: {type: [string, 'null'], enum: [A1, A2, B1, B2, C1, C2, null]}
+        timezone: {type: string}
+        fullNameChangeableAt: {type: [string, 'null'], format: date-time, description: null = đổi được ngay (BR-32)}
+        usernameChangeableAt: {type: [string, 'null'], format: date-time, description: null = đổi được ngay (BR-32)}
+    AssessmentQuestion:
+      type: object
+      description: Câu sinh theo luật từ từ vựng (không AI, không kèm đáp án). fill_blank - prompt có `___`, options là các từ để chọn.
+      required: [questionId, position, type, prompt, options]
+      properties:
+        questionId: {type: string, format: uuid}
+        position: {type: integer}
+        type: {type: string, enum: [mcq, fill_blank]}
+        prompt: {type: string}
+        options: {type: array, items: {type: string}}
+        hint: {type: [string, 'null']}
+        answerLength: {type: [integer, 'null']}
+    AssessmentSubmitRequest:
+      type: object
+      required: [answers]
+      properties:
+        answers:
+          type: array
+          maxItems: 100
+          description: Câu không gửi tính sai. Server chấm lại từ đáp án thô (BR-23).
+          items:
+            type: object
+            required: [questionId]
+            properties:
+              answerId: {type: [string, 'null'], format: uuid, description: Do client sinh (answer_log); gửi lại cùng id được bỏ qua}
+              questionId: {type: string, format: uuid}
+              answer: {type: [string, 'null'], maxLength: 200}
+    PlacementResult:
+      type: object
+      required: [attemptId, status, testedLevel, score, correctCount, totalQuestions, passed, placedLevel, attemptedAt, submittedAt]
+      properties:
+        attemptId: {type: string, format: uuid}
+        status: {type: string, enum: [submitted, expired]}
+        orientedLevel: {type: [string, 'null'], enum: [A1, A2, B1, B2, C1, C2, null]}
+        testedLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+        score: {type: integer, minimum: 0, maximum: 100, description: Phần trăm đúng làm tròn xuống}
+        correctCount: {type: integer}
+        totalQuestions: {type: integer}
+        passed: {type: boolean}
+        placedLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+        attemptedAt: {type: string, format: date-time}
+        submittedAt: {type: string, format: date-time}
+    RoadmapLesson:
+      type: object
+      required: [lessonId, orderIndex, newWordCount, status]
+      properties:
+        lessonId: {type: string, format: uuid}
+        orderIndex: {type: integer}
+        newWordCount: {type: integer}
+        status: {type: string, enum: [not_started, in_progress, completed, locked], description: Server quyết định Lesson nào mở (mở tuần tự)}
+        starsEarned: {type: [integer, 'null'], description: Sao tốt nhất}
+        progressPassed: {type: [integer, 'null'], description: Lấy từ resume_state.passed của phiên dở}
+        progressTotal: {type: [integer, 'null']}
+    RoadmapTopic:
+      type: object
+      required: [topicId, level, name, orderIndex, status, lessons, finalTest]
+      properties:
+        topicId: {type: string, format: uuid}
+        level: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+        name: {type: string}
+        orderIndex: {type: integer}
+        status: {type: string, enum: [available, in_progress, completed, locked]}
+        lockReason:
+          type: [string, 'null']
+          enum: [previous_topic, final_test_failed, level_locked, null]
+          description: final_test_failed - Final Test khoá (BR-20) nhưng Lesson vẫn học lại được
+        lessons: {type: array, items: {$ref: '#/components/schemas/RoadmapLesson'}}
+        finalTest:
+          type: object
+          required: [status, unlockCycle, attemptsUsed, attemptsAllowed, questionCount, starsEarnedSinceLock, starsRequiredToUnlock]
+          properties:
+            status: {type: string, enum: [locked, available, passed]}
+            lockReason: {type: [string, 'null'], enum: [lessons_incomplete, final_test_failed, previous_topic, level_locked, null]}
+            unlockCycle: {type: integer}
+            attemptsUsed: {type: integer, description: Trong chu kỳ hiện tại}
+            attemptsAllowed: {type: integer, description: Chu kỳ 1 = final_test.max_attempts_per_cycle; chu kỳ sau = 1}
+            questionCount: {type: integer}
+            starsEarnedSinceLock: {type: integer}
+            starsRequiredToUnlock: {type: integer, description: final_test.unlock_stars (AS-5)}
+    FinalTestResult:
+      type: object
+      required: [attemptId, topicId, status, unlockCycle, attemptNumber, score, correctCount, totalCount, passed, topicStatus, attemptsRemaining, recommendedLessons, wordsAddedToReview, submittedAt]
+      properties:
+        attemptId: {type: string, format: uuid}
+        topicId: {type: string, format: uuid}
+        status: {type: string, enum: [submitted, expired]}
+        unlockCycle: {type: integer}
+        attemptNumber: {type: integer}
+        score: {type: integer, minimum: 0, maximum: 100}
+        correctCount: {type: integer}
+        totalCount: {type: integer}
+        passed: {type: boolean}
+        topicStatus: {type: string, enum: [available, in_progress, completed, locked]}
+        attemptsRemaining: {type: integer, description: Trong chu kỳ hiện tại (0 khi đã đạt hoặc đang khoá)}
+        recommendedLessons:
+          type: array
+          description: Lesson có nhiều từ sai nhất trước (FinalTest.Take.Progress); rỗng khi đạt
+          items:
+            type: object
+            required: [lessonId, orderIndex, missedCount]
+            properties:
+              lessonId: {type: string, format: uuid}
+              orderIndex: {type: integer}
+              missedCount: {type: integer}
+        unlockedTopic:
+          type: [object, 'null']
+          required: [topicId, name, orderIndex]
+          properties:
+            topicId: {type: string, format: uuid}
+            name: {type: string}
+            orderIndex: {type: integer}
+        wordsAddedToReview: {type: integer, description: Số từ vào REVIEW_CARD khi đạt (BR-20)}
+        newLevel: {type: [string, 'null'], enum: [A1, A2, B1, B2, C1, C2, null], description: Cấp mới khi đạt Topic cuối của cấp hiện tại}
+        submittedAt: {type: string, format: date-time}
+    ChallengeSession:
+      type: object
+      required: [sessionId, type, challengeDate, status, maxStars, totalCount, items]
+      properties:
+        sessionId: {type: string, format: uuid}
+        type: {type: string, enum: [daily, weekly]}
+        challengeDate: {type: string, format: date, description: Ngày theo múi giờ learner (BR-5)}
+        status: {type: string, enum: [in_progress, completed]}
+        starsEarned: {type: [integer, 'null']}
+        maxStars: {type: integer, description: Daily 5, Weekly 6 (BR-17)}
+        correctCount: {type: [integer, 'null'], description: Chỉ có khi completed (UC-08 E1 - xem tóm tắt, không chấm lại)}
+        totalCount: {type: integer}
+        items:
+          type: array
+          items:
+            type: object
+            required: [itemId, position, vocabId, type, source, prompt, options]
+            properties:
+              itemId: {type: string, format: uuid}
+              position: {type: integer}
+              vocabId: {type: string, format: uuid}
+              type: {type: string, enum: [mcq, fill_blank, spelling, listen_choose]}
+              source: {type: string, enum: [due_review, weak, new_vocab]}
+              prompt: {type: string}
+              options: {type: array, items: {type: string}}
+              hint: {type: [string, 'null']}
+              answerLength: {type: [integer, 'null']}
+              audioUrl: {type: [string, 'null']}
+    TodayChallenge:
+      type: object
+      required: [date, type, status, questionCount, answeredCount, maxStars, nextWeeklyDate]
+      properties:
+        date: {type: string, format: date}
+        type: {type: string, enum: [daily, weekly], description: weekly vào Chủ nhật (giờ local)}
+        sessionId: {type: [string, 'null'], format: uuid}
+        status: {type: string, enum: [not_started, in_progress, completed]}
+        questionCount: {type: integer, description: Số câu của phiên, hoặc cỡ dự kiến khi chưa sinh}
+        answeredCount: {type: integer}
+        starsEarned: {type: [integer, 'null']}
+        maxStars: {type: integer}
+        nextWeeklyDate: {type: string, format: date}
+    UserCard:
+      type: object
+      description: Không có email, sao hay bài viết (UC-05)
+      required: [userId, fullName, relation]
+      properties:
+        userId: {type: string, format: uuid}
+        fullName: {type: string}
+        username: {type: [string, 'null']}
+        avatarUrl: {type: [string, 'null'], description: URL ký tạm}
+        cefrLevel: {type: [string, 'null']}
+        relation: {type: string, enum: [self, none, friend, outgoing, incoming]}
+        requestId: {type: [string, 'null'], format: uuid, description: Id dòng kết bạn/lời mời khi relation khác none}
+    FriendRequestItem:
+      type: object
+      required: [requestId, user, createdAt]
+      properties:
+        requestId: {type: string, format: uuid}
+        user: {$ref: '#/components/schemas/UserCard'}
+        createdAt: {type: string, format: date-time}
+    RelationResult:
+      type: object
+      required: [userId, relation]
+      properties:
+        userId: {type: string, format: uuid}
+        relation: {type: string, enum: [none, friend, outgoing]}
+        requestId: {type: [string, 'null'], format: uuid}
+    NotificationSettings:
+      type: object
+      required: [masterEnabled, dailyReminder, remindTime, streakAtRisk, newContent, friendRequest, friendOvertake, writingFeedback]
+      properties:
+        masterEnabled: {type: boolean, description: Tắt thì không tạo thông báo và không gửi push loại nào}
+        dailyReminder: {type: boolean}
+        remindTime: {type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$', description: Giờ local HH:mm}
+        streakAtRisk: {type: boolean}
+        newContent: {type: boolean}
+        friendRequest: {type: boolean}
+        friendOvertake: {type: boolean}
+        writingFeedback: {type: boolean}
     WritingSubmitRequest:
       type: object
       required: [submissionId, promptSource, text]

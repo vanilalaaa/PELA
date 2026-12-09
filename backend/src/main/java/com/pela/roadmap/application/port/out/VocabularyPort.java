@@ -14,4 +14,14 @@ public interface VocabularyPort {
     UUID insertPrivateWordIfAbsent(UUID ownerId, String word, String meaningVi, String exampleSentence, String cefrLevel);
 
     List<UUID> topicVocabularyIds(UUID topicId);
+
+    List<com.pela.shared.domain.generator.VocabEntry> entries(Collection<UUID> vocabIds);
+
+    List<com.pela.shared.domain.generator.VocabEntry> publishedLevelVocabulary(String cefrLevel);
+
+    /** Từ của Lesson, sắp theo vocab_id. */
+    List<com.pela.roadmap.domain.LessonWord> lessonWords(UUID lessonId);
+
+    /** Từ của mọi Lesson đã phát hành của Topic, sắp theo vocab_id (nhiễu cùng chủ đề và đề Final Test). */
+    List<com.pela.shared.domain.generator.VocabEntry> topicVocabulary(UUID topicId);
 }

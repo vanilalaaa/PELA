@@ -10,4 +10,7 @@ public interface AccountStatusGuardUseCase {
 
     /** Ném ForbiddenException ACCOUNT_SUSPENDED / ACCOUNT_PENDING_DELETION nếu tài khoản không được dùng. */
     void requireUsableAccount(UUID userId);
+
+    /** Bỏ bản cache của tài khoản sau khi đổi trạng thái, để lần chặn có hiệu lực ngay. */
+    void invalidate(UUID userId);
 }

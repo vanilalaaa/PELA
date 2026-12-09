@@ -322,8 +322,9 @@ class GamificationIT extends PostgresIntegrationTest {
         UUID firstSteps = jdbc.queryForObject("SELECT badge_id FROM badge WHERE category = 'first_steps' AND tier = 1",
                 UUID.class);
         assertThat(r.newBadgeIds()).containsExactly(firstSteps);
+        when(clock.now()).thenReturn(WED_VN_10.plusSeconds(1));
         achievements.friendsCountChanged(learner, 1);
-        assertThat(achievements.finalTestPassed(learner, UUID.randomUUID(), WED_VN_10)).hasSize(1);
+        assertThat(achievements.finalTestPassed(learner, UUID.randomUUID(), WED_VN_10.plusSeconds(2))).hasSize(1);
 
         JsonNode pending = read(mvc.perform(as(get("/v1/milestones/pending"), learner)).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString());

@@ -14,6 +14,18 @@ public interface SupabaseAuthPort {
 
     SupabaseSession signInWithPassword(String email, String password);
 
+    /** Gửi lại email xác minh đăng ký (type = signup, UC-01). */
+    void resendSignupVerification(String email);
+
+    /**
+     * Đăng nhập bằng ID token của nhà cung cấp OAuth (grant_type = id_token, UC-01 "Đăng nhập Google").
+     * Supabase tạo auth.users nếu chưa có; {@code nonce} null nếu client không dùng nonce.
+     */
+    SupabaseSession signInWithIdToken(String provider, String idToken, String nonce);
+
+    /** Yêu cầu đổi email; Supabase gửi liên kết xác minh tới email mới (Profile.Edit.Email). */
+    void updateEmail(String accessToken, String newEmail);
+
     SupabaseSession refresh(String refreshToken);
 
     void logout(String accessToken, LogoutScope scope);

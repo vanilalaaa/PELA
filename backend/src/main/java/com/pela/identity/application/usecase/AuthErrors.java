@@ -25,6 +25,10 @@ final class AuthErrors {
         return new UnauthorizedException("INVALID_CREDENTIALS", "Email or password is incorrect", null);
     }
 
+    static UnauthorizedException invalidSocialToken() {
+        return new UnauthorizedException("INVALID_SOCIAL_TOKEN", "Social sign-in token is invalid or expired", null);
+    }
+
     static LockedException accountLocked(Instant lockedUntil) {
         return new LockedException("ACCOUNT_LOCKED", "Too many failed login attempts",
                 Map.of("lockedUntil", lockedUntil.toString()));

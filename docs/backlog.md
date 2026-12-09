@@ -7,16 +7,28 @@ Việc đã biết phải làm nhưng chưa tới lượt. Khi bắt đầu mộ
 - **P13 lô G — Topic phải có ≥ 20 từ mới được publish (BR-20):** Final Test rút ngẫu nhiên 20 câu từ từ vựng của
   Topic (`final_test.question_count`); publish Topic ít hơn thì không sinh đủ đề. Kiểm tra ở use case publish lộ
   trình, trả 422. `topic_final_test_pool` không dùng ở R1.0.
-- **Làm tiếp bài thi dở (BR-19, BR-20, AS-12):** V13 đã thêm `status`, `questions`, `deadline_at`, `submitted_at`
-  cho `final_test_attempt`, `placement_test_attempt`, `level_up_attempt`. Use case start phải: tính lượt ngay khi
-  start; nếu còn bài `in_progress` chưa quá `deadline_at` thì trả lại đúng bài đó (cùng `questions`, kèm đáp án đã lưu
-  trong `answer_log` với `context_id = attempt_id`) thay vì tạo mới — cần sửa OpenAPI (endpoint hoặc trường trả về bài
-  đang làm). Quá hạn: `expired`, chấm phần đã trả lời, câu trống tính sai; Placement vẫn xếp cấp theo bảng tỉ lệ BR-19.
-  Placement/Final Test không có giờ làm bài: `deadline_at = attempted_at + assessment.abandon_timeout_minutes` chỉ để
-  đóng bài bỏ dở, không hiển thị. Level-Up dùng `level_up.duration_minutes`, có hiển thị.
-- **Chấm lại từ đáp án thô (BR-23):** bản ghi `answer_log` mới phải có `question_type`, `question_payload`,
-  `user_answer`; `is_correct` do server tính từ `user_answer` + vocabulary / `questions` của attempt, kiểm tra vocab
-  thuộc Lesson/Topic và phương án đúng có trong các phương án đã phát.
+- **Lưu đáp án giữa chừng cho bài thi online (Placement, Level-Up, Final Test):** start đã trả lại lượt `in_progress`
+  còn hạn (`resumed = true`), quá hạn thì đóng `expired` và chấm. Chưa có endpoint lưu đáp án giữa chừng nên làm tiếp
+  chỉ trả lại bộ câu, không trả đáp án đã chọn; nếu cần thì thêm `PUT .../{attemptId}/answers` ghi vào `answer_log`.
+- **Placement: xếp cấp khi trượt cũng đánh dấu các cấp thấp hơn là completed** (`LevelProgressUseCase.placeAt`). SRS chỉ
+  nói rõ cho trường hợp đạt (BR-19); chốt lại nếu muốn trượt thì chỉ mở cấp được xếp.
+- **Luật ánh xạ khảo sát mặc định (V16) theo trình độ tự đánh giá:** chưa có trang Admin sửa `survey_level_rule`
+  (Admin.Roadmap.SurveyMapping); hiện chỉ sửa bằng SQL.
+- **Đồng bộ Challenge làm offline (UC-21 A1, BR-23):** app sinh phiên offline bằng `composeChallenge` + `generateItems`
+  với seed = fnv1a32("{userId}:{date}:{type}") và session_id = `deterministicQuestionId(seed, 0)`. Server hiện chỉ chấm
+  phiên do chính server sinh (`POST /challenge/{id}/complete`); nhận phiên sinh trên máy (kiểm tra payload bằng
+  `isPayloadConsistentWithVocab`) thuộc module sync (UC-14). Nhiễu của app offline phải lấy từ cùng kho từ cấp hiện tại
+  thì mới ra đúng bộ câu như server.
+- **Lô D - các điểm tự quyết, cần chốt:** (1) Chủ nhật `GET /challenge/daily` trả 409 `WEEKLY_TODAY`, ngày khác
+  `GET /challenge/weekly` trả 409 `WEEKLY_NOT_TODAY`; (2) Weekly không có thẻ trong review pool (tài khoản mới) → 409
+  `NO_REVIEW_VOCABULARY`, không bù từ mới (theo mô tả setting V13); (3) chưa có hồ sơ thời gian học thì dùng cỡ nhỏ nhất;
+  (4) nộp lại phiên đã nộp → 409 `ALREADY_COMPLETED` kèm kết quả (theo phụ lục B.5), không idempotent 200.
+- **Lô C - các điểm tự quyết, cần chốt:** (1) Final Test chỉ mở khi mọi Lesson của Topic đã hoàn thành
+  (`LESSONS_INCOMPLETE`); (2) Lesson trong Topic mở tuần tự; (3) đạt Final Test của Topic cuối cấp thì tự lên cấp kế
+  (`users.cefr_level`, `level_progress`) theo Roadmap.Structure.Sequence; (4) Final Test không tăng error_count, chỉ
+  Lesson tăng (BR-21); (5) bảng `lesson` chưa có tên bài - API trả `lessonOrder`, app tự hiển thị "Bài n".
+- **Home summary chưa có tiến độ kỹ năng Listening/Writing (SRS 4.2.3, API-23):** đã có trạng thái Challenge (lô D);
+  công thức `skills` theo SRS 4.2.3 cần dữ liệu Listening/Writing theo cấp, chưa làm.
 - **Giới hạn 20–300 từ (Writing) và tối đa 3 huy hiệu hiển thị (BR-22):** giữ CHECK/trigger trong DB, không có
   setting; use case kiểm tra trước để trả 422 rõ ràng thay vì lỗi ràng buộc DB.
 
@@ -35,9 +47,51 @@ Việc đã biết phải làm nhưng chưa tới lượt. Khi bắt đầu mộ
 
 ## Identity / Account
 
-- **Account.Delete (UC-04) và Admin.Accounts.Delete (UC-16):** khi tạo yêu cầu xoá phải gọi logout scope global (BR-33).
-  Đặt `status = 'pending_deletion'` và `deletion_requested_at`, rồi gọi `SupabaseAuthPort.logout(..., LogoutScope.GLOBAL)`.
-  Bộ lọc trạng thái tài khoản đã chặn mọi request `/v1/**` của tài khoản `pending_deletion`, nhưng refresh token phía Supabase vẫn cần thu hồi.
+- **Admin.Accounts.Delete (UC-16, lô G):** dùng lại `AccountProfilePort.markPendingDeletion` và gọi Supabase Admin API
+  đăng xuất mọi phiên của user (không có access token của user) - cần thêm `SupabaseAuthPort.adminSignOut(userId)`
+  (`POST /admin/users/{id}/logout` hoặc tương đương; kiểm tra trên Supabase dev trước khi dùng). Job xoá hẳn đã có
+  (`AccountPurgeJob`).
+- **Bucket `avatars` (riêng tư) chưa tạo trên Supabase:** tạo trên Dashboard như `imports` / `listening-audio`
+  trước khi chạy `POST /v1/account/avatar` ở dev (Flyway không quản lý schema storage).
+- **Google Sign-In thật chưa cấu hình:** bật provider Google trong Supabase Auth (Client ID web + Android/iOS) và kiểm
+  tra `POST /v1/auth/social-login` với ID token thật; hiện chỉ test bằng mock `SupabaseAuthPort`.
+- **Tài khoản chỉ đăng nhập Google không có mật khẩu:** đổi email / đổi mật khẩu / xoá tài khoản đều cần nhập lại
+  mật khẩu (UC-04, BR-33) nên các tài khoản này hiện không làm được. Cần chốt cách xác nhận khác (vd đăng nhập lại
+  Google để lấy ID token mới) trước khi làm.
+
+## Social (lô E)
+
+- **Lô E - các điểm tự quyết, cần chốt:** (1) Tài khoản "khả dụng" = learner `status = 'active'`; chưa xác minh, đình
+  chỉ, chờ xoá đều trả 404 `USER_NOT_FOUND` như có quan hệ chặn. (2) Huỷ lời mời đã gửi dùng `respond` với
+  `action = cancel` (không thêm endpoint). (3) Huỷ kết bạn khi không phải bạn trả 204. (4) Chặn và báo cáo được cả người
+  đã chặn mình. (5) `/profile/me` chỉ trả số liệu hiển thị; sửa thông tin vẫn qua `/account`; `wordsLearned` lấy
+  `user_stats.words_mastered` (D-7: "thuộc" = thẻ review/mastered, khớp AS-14). (6) Gửi lại báo cáo cùng `reportId`
+  trả 200 với báo cáo cũ; `reportId` của người khác trả 409 `REPORT_ID_CONFLICT`.
+- **Thông báo `friend_accepted`:** chưa tạo (lô F chỉ nối `friend_request`; cài đặt không có công tắc riêng).
+- **Tìm kiếm người dùng chưa có index:** so khớp bằng `translate()` + `position()` quét bảng `users`. Đủ cho quy mô đồ
+  án; nhiều người dùng thì thêm cột chuẩn hoá + index trigram (`pg_trgm`).
+- **Danh sách bạn và lời mời chưa phân trang:** trả toàn bộ. Cần khi có giới hạn số bạn hoặc danh sách dài.
+- **Bảng xếp hạng Global chưa ẩn người đã chặn nhau:** BR-31 chỉ ghi Friends; nếu muốn ẩn cả Global thì lọc ở
+  `LeaderboardService`. Leaderboard nay trả `avatarUrl` dạng URL ký tạm (qua `GetPublicProfilesUseCase`).
+
+## Notification / phản hồi (lô F)
+
+- **Adapter FCM/APNs thật (SI-4):** hiện `LoggingPushAdapter` chỉ ghi loại + số thiết bị. Cần bạn đồng ý cấu hình
+  Firebase (service account chỉ ở backend) trước khi làm. Khi làm cần thêm tiêu đề/nội dung push theo ngôn ngữ của
+  learner (hiện payload chỉ có `type`, `notificationId`) và xoá token FCM trả lỗi "unregistered".
+- **Lô F - các điểm tự quyết, cần chốt:** (1) Tắt công tắc tổng hoặc công tắc loại thì không tạo cả thông báo trong
+  app lẫn push. (2) Nhắc học gửi khi đã tới `remind_time` và hôm nay chưa học; nhắc "sắp mất streak" từ
+  `notification.streak_at_risk_local_time` (21:00) khi có streak, chưa học hôm nay và hôm qua có học. Mỗi loại tối đa 1
+  lần/ngày local (khoá `dedupe_key`, V19). Job quét 15 phút một lần nên trễ tối đa ~15 phút. (3) Huy hiệu
+  (`badge_earned`) chỉ theo công tắc tổng. (4) Thông báo chỉ chứa id, không có tên; client tự lấy hồ sơ.
+  (5) `/settings/help`, `/settings/about` đọc JSON trong `system_setting`; liên kết điều khoản/chính sách/email hỗ
+  trợ đang null - cần nội dung thật.
+- **Chưa nối các nguồn thông báo khác:** `writing_graded` (mục Writing), `badge_earned`, `new_content` (Admin publish
+  Topic, lô G), `friend_overtake` (bảng xếp hạng). Dùng `NotifyUseCase`.
+- **Ảnh chụp trong báo cáo sự cố (UC-31, `app_report.screenshot_path`):** chưa hỗ trợ tải ảnh. Cần signed upload URL
+  vào bucket riêng tư và xoá khi đóng báo cáo (DI-7).
+- **Dọn thông báo cũ (giữ 90 ngày):** chưa có job xoá.
+- **Job nhắc học quét toàn bộ learner mỗi 15 phút:** theo lô 500; quy mô lớn thì lọc theo giờ local trong SQL.
 
 ## Writing
 

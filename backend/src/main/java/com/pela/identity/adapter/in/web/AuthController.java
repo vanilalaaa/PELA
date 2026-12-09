@@ -7,6 +7,11 @@ import com.pela.identity.application.port.in.PasswordRecoveryUseCase;
 import com.pela.identity.application.port.in.RefreshSessionUseCase;
 import com.pela.identity.application.port.in.RegisterUseCase;
 import com.pela.identity.application.port.in.RegisterUseCase.RegisterCommand;
+import com.pela.identity.application.port.in.ResendVerificationUseCase;
+import com.pela.identity.application.port.in.SocialLoginUseCase;
+import com.pela.identity.application.port.in.SocialLoginUseCase.SocialProvider;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -32,9 +37,14 @@ public class AuthController {
     private final RefreshSessionUseCase refresh;
     private final LogoutUseCase logout;
     private final PasswordRecoveryUseCase recovery;
+    private final ResendVerificationUseCase resend;
+    private final SocialLoginUseCase socialLogin;
 
     public AuthController(RegisterUseCase register, LoginUseCase login, RefreshSessionUseCase refresh,
-            LogoutUseCase logout, PasswordRecoveryUseCase recovery) {
+            LogoutUseCase logout, PasswordRecoveryUseCase recovery, ResendVerificationUseCase resend,
+            SocialLoginUseCase socialLogin) {
+        this.resend = resend;
+        this.socialLogin = socialLogin;
         this.register = register;
         this.login = login;
         this.refresh = refresh;
@@ -48,6 +58,19 @@ public class AuthController {
         var account = register.register(new RegisterCommand(
                 request.fullName(), request.email(), request.password(), request.confirmPassword()));
         return new RegisterResponse(account.userId(), account.email(), account.status());
+    }
+
+    /** Luôn 202 dù email có tồn tại / đã xác minh hay không. */
+    @PostMapping("/resend-verification")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public void resendVerification(@Valid @RequestBody ResendVerificationRequest request) {
+        resend.resendVerification(request.email());
+    }
+
+    @PostMapping("/social-login")
+    public TokenResponse socialLogin(@Valid @RequestBody SocialLoginRequest request) {
+        return TokenResponse.of(socialLogin.socialLogin(request.provider().toProvider(), request.idToken(),
+                request.nonce()));
     }
 
     @PostMapping("/login")
@@ -114,6 +137,28 @@ public class AuthController {
         @Override
         public String toString() {
             return "RefreshRequest[***]";
+        }
+    }
+
+    public record ResendVerificationRequest(@NotBlank @Email String email) {
+    }
+
+    public record SocialLoginRequest(@NotNull ProviderName provider, @NotBlank @Size(max = 4096) String idToken,
+            @Size(max = 255) String nonce) {
+
+        @Override
+        public String toString() {
+            return "SocialLoginRequest[provider=" + provider + "]";
+        }
+    }
+
+    /** Giá trị JSON của trường provider. */
+    public enum ProviderName {
+        @JsonProperty("google")
+        GOOGLE;
+
+        SocialProvider toProvider() {
+            return SocialProvider.GOOGLE;
         }
     }
 

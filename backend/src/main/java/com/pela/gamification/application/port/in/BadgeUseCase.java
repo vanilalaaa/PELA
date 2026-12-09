@@ -1,6 +1,9 @@
 package com.pela.gamification.application.port.in;
 
+import com.pela.gamification.application.port.in.LeaderboardUseCase.FeaturedBadge;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.Map;
 import java.util.List;
 import java.util.UUID;
 
@@ -17,4 +20,7 @@ public interface BadgeUseCase {
 
     /** Thay toàn bộ danh sách hiển thị. 422 BADGE_NOT_EARNED / VALIDATION_FAILED. @return id đang hiển thị */
     List<UUID> setFeatured(UUID userId, List<UUID> badgeIds);
+
+    /** Huy hiệu đang hiển thị (BR-22) của nhiều learner, cho hồ sơ công khai. */
+    Map<UUID, List<FeaturedBadge>> featuredBadges(Collection<UUID> userIds);
 }

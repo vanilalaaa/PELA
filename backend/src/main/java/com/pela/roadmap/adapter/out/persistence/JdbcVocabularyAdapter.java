@@ -55,6 +55,60 @@ public class JdbcVocabularyAdapter implements VocabularyPort {
     }
 
     @Override
+    public List<com.pela.shared.domain.generator.VocabEntry> publishedLevelVocabulary(String cefrLevel) {
+        return jdbc.query("""
+                SELECT DISTINCT v.vocab_id, v.word, v.meaning, v.example_sentence, v.audio_url, v.topic, v.cefr_level
+                FROM vocabulary v
+                JOIN lesson_vocab lv ON lv.vocab_id = v.vocab_id
+                JOIN lesson l ON l.lesson_id = lv.lesson_id AND l.status = 'published'
+                JOIN topic t ON t.topic_id = l.topic_id AND t.status = 'published'
+                WHERE t.cefr_level = ?
+                ORDER BY v.vocab_id
+                """, (rs, i) -> new com.pela.shared.domain.generator.VocabEntry(rs.getObject(1, UUID.class),
+                rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6),
+                rs.getString(7)), cefrLevel);
+    }
+
+    @Override
+    public List<com.pela.roadmap.domain.LessonWord> lessonWords(UUID lessonId) {
+        return jdbc.query("""
+                SELECT v.vocab_id, v.word, v.meaning, v.part_of_speech, v.ipa, v.example_sentence, v.example_meaning,
+                       v.audio_url, v.image_url, v.topic, v.cefr_level, lv.is_new_word
+                FROM lesson_vocab lv JOIN vocabulary v ON v.vocab_id = lv.vocab_id
+                WHERE lv.lesson_id = ? ORDER BY v.vocab_id
+                """, (rs, i) -> new com.pela.roadmap.domain.LessonWord(rs.getObject(1, UUID.class), rs.getString(2),
+                rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6), rs.getString(7), rs.getString(8),
+                rs.getString(9), rs.getString(10), rs.getString(11), rs.getBoolean(12)), lessonId);
+    }
+
+    @Override
+    public List<com.pela.shared.domain.generator.VocabEntry> topicVocabulary(UUID topicId) {
+        return jdbc.query("""
+                SELECT DISTINCT v.vocab_id, v.word, v.meaning, v.example_sentence, v.audio_url, v.topic, v.cefr_level
+                FROM vocabulary v
+                JOIN lesson_vocab lv ON lv.vocab_id = v.vocab_id
+                JOIN lesson l ON l.lesson_id = lv.lesson_id AND l.status = 'published'
+                WHERE l.topic_id = ?
+                ORDER BY v.vocab_id
+                """, (rs, i) -> new com.pela.shared.domain.generator.VocabEntry(rs.getObject(1, UUID.class),
+                rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6),
+                rs.getString(7)), topicId);
+    }
+
+    @Override
+    public List<com.pela.shared.domain.generator.VocabEntry> entries(Collection<UUID> vocabIds) {
+        if (vocabIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.query("""
+                SELECT vocab_id, word, meaning, example_sentence, audio_url, topic, cefr_level FROM vocabulary
+                WHERE vocab_id = ANY (?) ORDER BY vocab_id
+                """, ps -> ps.setArray(1, ps.getConnection().createArrayOf("uuid", vocabIds.toArray())),
+                (rs, i) -> new com.pela.shared.domain.generator.VocabEntry(rs.getObject(1, UUID.class), rs.getString(2),
+                        rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6), rs.getString(7)));
+    }
+
+    @Override
     public List<UUID> topicVocabularyIds(UUID topicId) {
         return jdbc.queryForList("""
                 SELECT DISTINCT lv.vocab_id FROM lesson_vocab lv

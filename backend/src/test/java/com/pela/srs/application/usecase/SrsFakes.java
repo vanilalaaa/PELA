@@ -62,6 +62,18 @@ final class SrsFakes {
         Object[] lastGraduate;
         Object[] lastFindDue;
 
+        final List<UUID> errorIncrements = new ArrayList<>();
+
+        @Override
+        public List<UUID> poolVocabIds(UUID userId) {
+            return List.copyOf(poolByVocab.keySet());
+        }
+
+        @Override
+        public void incrementErrorCounts(UUID userId, java.util.Collection<UUID> vocabIds) {
+            errorIncrements.addAll(vocabIds);
+        }
+
         UUID addPoolCard(UUID vocabId, Sm2State state, CardStatus status) {
             UUID cardId = UUID.randomUUID();
             poolByVocab.put(vocabId, new Card(cardId, vocabId, state, status));

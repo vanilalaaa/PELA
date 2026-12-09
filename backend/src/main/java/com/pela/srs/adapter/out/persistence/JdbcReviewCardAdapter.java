@@ -29,6 +29,22 @@ public class JdbcReviewCardAdapter implements ReviewCardPort {
     private final NamedParameterJdbcTemplate named;
     private final TransactionTemplate tx;
 
+    @Override
+    public List<UUID> poolVocabIds(UUID userId) {
+        return jdbc.queryForList("SELECT vocab_id FROM review_card WHERE user_id = ? AND in_pool ORDER BY vocab_id",
+                UUID.class, userId);
+    }
+
+    @Override
+    public void incrementErrorCounts(UUID userId, Collection<UUID> vocabIds) {
+        for (UUID vocabId : vocabIds) {
+            jdbc.update("""
+                    INSERT INTO review_card (user_id, vocab_id, error_count, in_pool) VALUES (?, ?, 1, false)
+                    ON CONFLICT (user_id, vocab_id) DO UPDATE SET error_count = review_card.error_count + 1
+                    """, userId, vocabId);
+        }
+    }
+
     public JdbcReviewCardAdapter(JdbcTemplate jdbc, NamedParameterJdbcTemplate named, TransactionTemplate tx) {
         this.jdbc = jdbc;
         this.named = named;

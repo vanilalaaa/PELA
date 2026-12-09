@@ -64,6 +64,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/resend-verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Gửi lại email xác minh (UC-01, Auth.Register.Verify)
+         * @description Luôn trả 202 dù email có tồn tại hay đã xác minh hay chưa; chỉ gửi khi tài khoản đang `unverified`.
+         */
+        post: operations["resendVerification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/social-login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Đăng nhập bằng Google (UC-01)
+         * @description App lấy ID token từ Google Sign-In rồi gửi lên; backend đổi qua Supabase Auth (`grant_type=id_token`).
+         *     Lần đầu Supabase tạo tài khoản; email Google đã xác minh nên tài khoản chuyển `active` ngay.
+         *     Tài khoản bị khoá / chờ xoá bị chặn như `/auth/login`.
+         */
+        post: operations["socialLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/refresh": {
         parameters: {
             query?: never;
@@ -169,6 +211,965 @@ export interface paths {
         };
         /** Hồ sơ của người đang đăng nhập (SEC-4) */
         get: operations["getMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Xem thông tin tài khoản (UC-04) */
+        get: operations["getAccount"];
+        put?: never;
+        post?: never;
+        /**
+         * Yêu cầu xoá tài khoản (UC-04, Account.Delete, BR-33, DI-3)
+         * @description Cần nhập lại mật khẩu. Tài khoản chuyển `pending_deletion`, bị đăng xuất khỏi mọi thiết bị (thu hồi refresh
+         *     token), ẩn khỏi learner khác và bị xoá hẳn sau `account.deletion_grace_days` ngày. Không huỷ được.
+         *     Mọi request sau đó của tài khoản trả 403 ACCOUNT_PENDING_DELETION.
+         */
+        delete: operations["deleteAccount"];
+        options?: never;
+        head?: never;
+        /**
+         * Đổi tên hiển thị / username (UC-04, Profile.Edit, BR-32)
+         * @description Trường bỏ trống hoặc trùng giá trị hiện tại thì không đổi và không tính thời gian chờ.
+         *     Tên hiển thị đổi tối đa một lần mỗi `profile.name_cooldown_days` ngày, username mỗi
+         *     `profile.username_cooldown_days` ngày; lần đặt đầu tiên không phải chờ. Username lưu chữ thường,
+         *     3–30 ký tự `a-z 0-9 . _`, duy nhất. Hai trường được kiểm tra trước khi ghi: vi phạm một trường thì không đổi gì.
+         */
+        patch: operations["updateAccount"];
+        trace?: never;
+    };
+    "/account/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tải ảnh đại diện (UC-04, Profile.Edit.Avatar)
+         * @description JPG hoặc PNG (nhận diện theo nội dung file), tối đa `profile.avatar_max_bytes` (5 MB). Ảnh được thu nhỏ để cạnh
+         *     dài nhất không quá `profile.avatar_max_px`, bỏ siêu dữ liệu, lưu ở bucket riêng tư `avatars`; ảnh cũ bị xoá.
+         */
+        post: operations["uploadAvatar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/account/change-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Đổi email (UC-04, Profile.Edit.Email)
+         * @description Cần nhập lại mật khẩu hiện tại. Supabase gửi liên kết xác minh tới email mới; email chỉ đổi sau khi
+         *     người dùng bấm liên kết (đồng bộ sang users.email bằng trigger). Mật khẩu sai được đếm chung bộ đếm khoá
+         *     đăng nhập (SEC-5).
+         */
+        post: operations["changeEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/account/change-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Đổi mật khẩu (UC-04, Profile.Edit.Password)
+         * @description Cần nhập lại mật khẩu hiện tại; mật khẩu mới theo Auth.Register.Validate.
+         */
+        post: operations["changePassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/onboarding/survey": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lấy khảo sát định hướng (UC-02, Onboarding.Survey.Present)
+         * @description Năm câu do Admin cấu hình (mỗi câu gắn một trường hồ sơ), câu trả lời đã lưu (null nếu chưa khảo sát) và trạng thái onboarding.
+         */
+        get: operations["getSurvey"];
+        put?: never;
+        /**
+         * Lưu khảo sát; trả cấp định hướng và bước tiếp theo (UC-02, Onboarding.Survey.Map/SkipRule, Onboarding.Profile.Store)
+         * @description Lưu hồ sơ người học (gửi lại để sửa). Lần đầu: ánh xạ ra cấp định hướng theo bảng luật (AS-3). Định hướng A1 → xếp A1
+         *     ngay, `nextStep = done`; cao hơn → `nextStep = placement`. Gửi lại sau đó không đổi cấp định hướng (BR-19).
+         */
+        post: operations["submitSurvey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/placement-test/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bắt đầu bài xếp lớp (UC-03, Placement.Test.Trigger/OneShot/Online, BR-19)
+         * @description Chỉ khi đã khảo sát và cấp định hướng > A1. Thi ở cấp ngay dưới cấp định hướng, số câu trong khoảng
+         *     `placement.question_count_min`–`max` (sinh theo luật từ từ vựng các Topic đã phát hành của cấp đó). Lượt được tính
+         *     ngay khi bắt đầu. Đang có lượt còn hạn thì trả lại đúng lượt đó (`resumed = true`, cùng bộ câu). `deadlineAt`
+         *     = bắt đầu + `assessment.abandon_timeout_minutes`, chỉ để đóng bài bỏ dở, không phải giờ thi.
+         */
+        post: operations["startPlacementTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/placement-test/{attemptId}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Nộp bài xếp lớp; server chấm và xếp cấp (UC-03, BR-19, BR-23)
+         * @description Đạt (≥ `placement.pass_percent`) → cấp định hướng, các cấp thấp hơn thành completed. Trượt → cấp dự phòng theo
+         *     `placement.fallback_tiers` (so theo cận dưới, không làm tròn). Nộp sau hạn → status expired, vẫn chấm và xếp cấp.
+         *     Gửi lại sau khi đã chấm trả đúng kết quả cũ.
+         */
+        post: operations["submitPlacementTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/placement-test/{attemptId}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Xem kết quả xếp lớp (UC-03)
+         * @description Lượt bỏ dở đã quá hạn được chấm (câu chưa làm tính sai) và xếp cấp ngay khi xem.
+         */
+        get: operations["getPlacementResult"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/placement-test/start-from-beginning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bỏ qua bài xếp lớp, bắt đầu từ A1 (Placement.Test.StartFromBeginning, BR-19) */
+        post: operations["startFromBeginning"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/level-change/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cấp hiện tại, các cấp chọn được và thời điểm được thi lại (UC-25, BR-28, AS-12)
+         * @description Lượt Level-Up đang làm đã quá giờ được đóng (chấm như chưa trả lời) trước khi trả kết quả.
+         */
+        get: operations["getLevelChangeOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/level-change/down": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Chuyển xuống cấp thấp hơn, không cần làm bài (UC-25, BR-28) */
+        post: operations["moveLevelDown"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/level-up-tests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bắt đầu Level-Up Test (UC-25, BR-28, AS-12)
+         * @description `level_up.question_count` câu sinh theo luật từ từ vựng các Topic đã phát hành của cấp đích, làm trong
+         *     `level_up.duration_minutes` phút (hiển thị đếm ngược theo deadlineAt - serverTime). Đang có lượt còn giờ cho cùng
+         *     cấp đích thì trả lại lượt đó (`resumed = true`).
+         */
+        post: operations["startLevelUpTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/level-up-tests/{attemptId}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Nộp Level-Up Test (UC-25, BR-28, BR-23)
+         * @description Server chấm lại; câu chưa làm tính sai (E2). Đạt → lên cấp đích, các cấp trung gian thành completed, không thêm
+         *     từ vựng vào review pool. Trượt → `nextAttemptAt`. Nộp sau giờ → status expired, vẫn chấm phần đã gửi.
+         *     Gửi lại lượt đã chấm trả đúng kết quả cũ.
+         */
+        post: operations["submitLevelUpTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/home/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dữ liệu Trang chủ (UC-06)
+         * @description Tổng Star, streak, số thẻ cần ôn hôm nay, số thông báo chưa đọc, tiến độ Lesson ở cấp hiện tại và Lesson nên học
+         *     tiếp (Lesson đầu tiên chưa hoàn thành và đang mở), trạng thái Challenge hôm nay (không sinh phiên).
+         */
+        get: operations["getHomeSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/roadmap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Danh sách Topic theo lộ trình và trạng thái (UC-06, Roadmap.Structure.Sequence, BR-20)
+         * @description Mặc định cấp hiện tại. Topic mở tuần tự khi đạt Final Test Topic trước; cấp thấp hơn cấp hiện tại coi như đã
+         *     hoàn thành (xếp lớp / lên cấp), cấp cao hơn khoá.
+         */
+        get: operations["getRoadmap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/roadmap/{topicId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chi tiết Topic - Lesson và trạng thái Final Test (UC-06, UC-07) */
+        get: operations["getRoadmapTopic"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lessons/{lessonId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Toàn bộ nội dung và câu hỏi của Lesson để học offline (UC-06, Lesson.Practice.Content)
+         * @description Thẻ từ mới xen câu luyện (mỗi từ một câu), cứ hai từ mới xen một câu ôn từ Lesson liền trước
+         *     (`lesson.review_items_from_previous`). Câu sinh theo luật với seed = lessonId nên luôn giống nhau. Câu hỏi kèm
+         *     `correctAnswer` để app báo đúng/sai khi offline; server vẫn chấm lại khi nộp (BR-23). So đáp án:
+         *     fill_blank/spelling bỏ khoảng trắng hai đầu, không phân biệt hoa thường; mcq/listen_choose so nguyên văn.
+         */
+        get: operations["getLesson"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lessons/{lessonId}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Lưu vị trí đang học để học tiếp (UC-06 A1, Lesson.Practice.Resume)
+         * @description `resumeState` là JSON tuỳ app (tối đa `lesson.resume_state_max_bytes`); nếu có số `passed` và `total` thì
+         *     Roadmap hiển thị tiến độ phiên dở. Lesson đã hoàn thành vẫn giữ trạng thái completed.
+         */
+        put: operations["saveLessonProgress"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lessons/{lessonId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Nộp đáp án Lesson theo lô; server chấm lại và tính Star (UC-06, BR-16, BR-21, BR-23, BR-36)
+         * @description Gửi MỌI lần thử (kể cả sai) với `attemptNo`. Độ chính xác tính sao = câu đúng ngay lần đầu ÷ tổng câu hỏi
+         *     (không tính thẻ, câu không trả lời tính sai, không làm tròn). Sai `lesson.max_incorrect_attempts` lần liên tiếp
+         *     từ đầu thì tăng error_count của từ (BR-21). Làm lại chỉ cộng phần vượt kết quả tốt nhất (BR-36). `sessionId`
+         *     do client sinh: gửi lại cùng id trả kết quả cũ với `duplicate = true`.
+         */
+        post: operations["completeLesson"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lessons/{lessonId}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Xem lại các câu trả lời sai của lần học gần nhất (UC-06) */
+        get: operations["getLessonReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/topics/{topicId}/final-test/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bắt đầu Final Test - chỉ khi online (UC-07, FinalTest.Take, BR-20, Offline.OnlineOnly)
+         * @description Mở khi mọi Lesson của Topic đã hoàn thành. `final_test.question_count` câu sinh theo luật từ toàn bộ từ của Topic
+         *     (dạng câu của Daily Challenge), mỗi lượt một bộ mới; lượt được tính ngay khi bắt đầu. Đang có lượt chưa nộp thì
+         *     trả lại đúng lượt đó (`resumed = true`). Không có giờ thi; `deadlineAt` chỉ để đóng bài bỏ dở.
+         */
+        post: operations["startFinalTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/topics/{topicId}/final-test/{attemptId}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Nộp Final Test; trả kết quả và Lesson nên ôn lại (UC-07, BR-6, BR-10, BR-20, BR-23)
+         * @description Server chấm lại; câu không gửi tính sai. Đạt (≥ `final_test.pass_percent`) → Topic completed, mọi từ của Topic vào
+         *     review pool (từ có error_count ≥ `srs.weak_error_count` nhận EF thấp hơn), mở Topic kế hoặc lên cấp kế nếu là
+         *     Topic cuối. Trượt lượt cuối của chu kỳ → khoá tới khi đủ `final_test.unlock_stars` sao (mỗi lần mở 1 lượt).
+         *     Không cho Star (BR-10). Gửi lại lượt đã chấm trả đúng kết quả cũ.
+         */
+        post: operations["submitFinalTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/topics/{topicId}/final-test/{attemptId}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Xem kết quả chi tiết một lần làm (UC-07)
+         * @description Lượt bỏ dở đã quá hạn được chấm (expired) khi xem.
+         */
+        get: operations["getFinalTestResult"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/topics/{topicId}/final-test/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lịch sử các lần làm và số lượt còn lại (UC-07, BR-20, AS-5) */
+        get: operations["listFinalTestAttempts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/challenge/daily": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lấy hoặc sinh Daily Challenge của hôm nay (UC-08, UC-21, BR-5, BR-6, BR-9, BR-26)
+         * @description Sinh tối đa một lần mỗi ngày theo giờ local; gọi lại trả đúng phiên. Cỡ bài theo daily_goal_minutes
+         *     (`challenge.daily.size_by_minutes`). Lấy thẻ đến hạn theo SM2.DueList (gồm từ dùng sai ở Writing, BR-9), thiếu thì bù
+         *     từ mới của cấp hiện tại (UC-21 E1). Chọn từ bằng `composeChallenge` và sinh câu bằng `generateItems` (packages/domain)
+         *     với seed = fnv1a32("{userId}:{date}:daily"); không gọi AI. Không trả đáp án.
+         */
+        get: operations["getDailyChallenge"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/challenge/weekly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lấy hoặc sinh Weekly Challenge - Chủ nhật thay Daily (UC-09, UC-22, BR-17)
+         * @description Cỡ bài `challenge.weekly.size_by_minutes` (25–40). Thẻ đến hạn → thẻ khác trong review pool → lặp lại từ đã chọn
+         *     ở dạng câu khác (mỗi từ tối đa 2 lần); không bù từ mới. Seed = fnv1a32("{userId}:{date}:weekly").
+         */
+        get: operations["getWeeklyChallenge"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/challenge/{sessionId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Nộp đáp án Challenge; cập nhật SM-2, Star và streak (UC-08, UC-09, BR-16, BR-17, BR-23, BR-26)
+         * @description Server chấm lại từ đáp án thô và câu đã phát; câu không gửi tính sai. Thẻ trong review pool được cập nhật SM-2
+         *     (ApplyReviewAnswers); phiên được ghi nhận cho Star, streak, huy hiệu và bộ đếm mở khoá Final Test
+         *     (RecordSessionCompleted). Daily 0–5 sao, Weekly thêm 1 sao khi đúng 100% (`weekly.bonus_star_on_perfect`).
+         */
+        post: operations["completeChallenge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/practice/hub": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Trung tâm luyện tập - trạng thái Daily/Weekly Challenge, số thẻ cần ôn (UC-08, UC-09)
+         * @description Không sinh phiên; mở bài bằng GET /challenge/daily hoặc /challenge/weekly theo `challenge.type`.
+         */
+        get: operations["getPracticeHub"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profile/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hồ sơ của người học - số liệu hiển thị (UC-04, BR-22, AS-14)
+         * @description Sửa họ tên, username, ảnh đại diện qua /account. `wordsLearned` = số thẻ đã thuộc (user_stats).
+         */
+        get: operations["getMyProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profile/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hồ sơ công khai của người khác (UC-05, BR-31, SAF-2) */
+        get: operations["getPublicProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/friends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Danh sách bạn bè (UC-05)
+         * @description Bỏ người có quan hệ chặn và tài khoản không khả dụng. Sắp theo họ tên.
+         */
+        get: operations["listFriends"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/friends/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tìm người dùng theo họ tên hoặc username (UC-05, Friend.Search.Query)
+         * @description Không phân biệt dấu tiếng Việt và hoa thường (đ → d), khớp một phần. Loại chính mình, tài khoản đình chỉ / chờ xoá
+         *     / chưa xác minh (SAF-2) và người đã chặn nhau (hai chiều). Từ khoá tối thiểu `social.search_min_chars` ký tự,
+         *     tối đa `social.search_max_results` kết quả.
+         */
+        get: operations["searchUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/friends/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lời mời kết bạn đang chờ (UC-05) */
+        get: operations["listFriendRequests"];
+        put?: never;
+        /**
+         * Gửi lời mời kết bạn (UC-05, Friend.Request.Duplicate)
+         * @description Người kia đã mời mình thì coi là chấp nhận, không tạo lời mời thứ hai (trả relation = friend).
+         */
+        post: operations["sendFriendRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/friends/requests/{requestId}/respond": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chấp nhận, từ chối (người nhận) hoặc huỷ (người gửi) lời mời (UC-05)
+         * @description Từ chối và huỷ không báo cho người kia.
+         */
+        post: operations["respondFriendRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/friends/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Huỷ kết bạn (UC-05) - không báo cho người kia; không phải bạn thì không làm gì */
+        delete: operations["unfriend"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{userId}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chặn người dùng (UC-26, BR-31)
+         * @description Xoá quan hệ bạn bè và lời mời hai phía, ẩn hai chiều khỏi tìm kiếm, hồ sơ, bảng xếp hạng Bạn bè. Người bị chặn
+         *     không nhận thông báo. Gọi lại không lỗi.
+         */
+        post: operations["blockUser"];
+        /** Bỏ chặn (UC-26) - không khôi phục quan hệ bạn bè trước đó */
+        delete: operations["unblockUser"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/blocked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh sách người đã chặn (UC-26) */
+        get: operations["listBlockedUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/reasons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lý do báo cáo người dùng (UC-26); nhãn hiển thị do client dịch */
+        get: operations["listReportReasons"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Báo cáo một người dùng (UC-26)
+         * @description `reportId` do client sinh: gửi lại cùng id trả lại báo cáo cũ (200). Báo cáo được cả người đã chặn nhau.
+         *     `note` bắt buộc khi reason = other, tối đa 200 ký tự.
+         */
+        post: operations["reportUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Xem cài đặt thông báo (UC-27); chưa lưu lần nào thì trả mặc định */
+        get: operations["getNotificationSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Cập nhật cài đặt thông báo (UC-27) - chỉ các trường gửi lên */
+        patch: operations["updateNotificationSettings"];
+        trace?: never;
+    };
+    "/devices/{deviceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Đăng ký hoặc cập nhật push token của thiết bị (UC-27, SI-4)
+         * @description Thiết bị đã gắn với tài khoản khác (đăng nhập tài khoản mới) thì chuyển sang người gọi.
+         */
+        put: operations["registerDevice"];
+        post?: never;
+        /** Huỷ đăng ký thiết bị khi đăng xuất (UC-27); thiết bị không thuộc người gọi thì không làm gì */
+        delete: operations["unregisterDevice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hộp thông báo, mới nhất trước (UC-27)
+         * @description `type`: daily_reminder, streak_at_risk, friend_request, writing_graded, new_content, friend_overtake, badge_earned.
+         *     Nội dung hiển thị do client dựng theo `type` và `payload` (chỉ id/ngày, không có PII; vd friend_request
+         *     {requestId, fromUserId}, daily_reminder {localDate}).
+         */
+        get: operations["listNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Đánh dấu thông báo đã đọc (UC-27) */
+        post: operations["markNotificationsRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Đánh giá ứng dụng - số sao và nhận xét (UC-28) */
+        post: operations["rateApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Báo cáo sự cố kèm ngữ cảnh (UC-31); idempotent theo reportId do client sinh
+         * @description Gửi lại cùng `reportId` trả lại báo cáo cũ (200). `context` chỉ nhận các khoá screen, appVersion, device, os
+         *     (mỗi giá trị ≤ 100 ký tự). `questionId`/`clipId` không tồn tại thì bỏ qua. Ảnh chụp chưa hỗ trợ.
+         */
+        post: operations["reportAppIssue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/help": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Câu hỏi thường gặp (system_setting settings.help) */
+        get: operations["getHelp"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/about": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Giới thiệu, điều khoản và chính sách (system_setting settings.about)
+         * @description Phiên bản app do client tự hiển thị; liên kết null = chưa có.
+         */
+        get: operations["getAbout"];
         put?: never;
         post?: never;
         delete?: never;
@@ -853,6 +1854,293 @@ export interface components {
             /** @enum {string|null} */
             cefrLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | null;
             timezone: string;
+            /**
+             * @description Chỉ có ở `/me` (API-1): có cấp CEFR → done; đã khảo sát, chưa xếp cấp → placementPending; còn lại surveyPending.
+             * @enum {string|null}
+             */
+            onboardingStatus?: "surveyPending" | "placementPending" | "done" | null;
+            /**
+             * @description Cấp định hướng từ khảo sát
+             * @enum {string|null}
+             */
+            orientedLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | null;
+        };
+        OnboardingStatus: {
+            /** @enum {string} */
+            onboardingStatus: "surveyPending" | "placementPending" | "done";
+            /** @enum {string|null} */
+            orientedLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | null;
+            /** @enum {string|null} */
+            cefrLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | null;
+        };
+        /** @description Giá trị là `key` lựa chọn của câu tương ứng (GET /onboarding/survey). occupationOther chỉ lưu khi occupation = other. */
+        SurveyAnswers: {
+            occupation?: string | null;
+            occupationOther?: string | null;
+            /** @description Tối đa maxChoices của câu (3) */
+            learningGoals?: string[];
+            interests?: string[];
+            /** @enum {integer|null} */
+            dailyGoalMinutes?: 5 | 10 | 20 | 30 | null;
+            /** @enum {string|null} */
+            selfAssessedLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | null;
+        };
+        Account: {
+            /** Format: uuid */
+            userId: string;
+            /** Format: email */
+            email: string;
+            fullName: string;
+            username?: string | null;
+            /** @description URL ký tạm (hết hạn sau profile.avatar_url_ttl_sec giây) */
+            avatarUrl?: string | null;
+            /** @enum {string} */
+            status: "unverified" | "active" | "suspended" | "pending_deletion";
+            /** @enum {string|null} */
+            cefrLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | null;
+            timezone: string;
+            /**
+             * Format: date-time
+             * @description null = đổi được ngay (BR-32)
+             */
+            fullNameChangeableAt?: string | null;
+            /**
+             * Format: date-time
+             * @description null = đổi được ngay (BR-32)
+             */
+            usernameChangeableAt?: string | null;
+        };
+        /** @description Câu sinh theo luật từ từ vựng (không AI, không kèm đáp án). fill_blank - prompt có `___`, options là các từ để chọn. */
+        AssessmentQuestion: {
+            /** Format: uuid */
+            questionId: string;
+            position: number;
+            /** @enum {string} */
+            type: "mcq" | "fill_blank";
+            prompt: string;
+            options: string[];
+            hint?: string | null;
+            answerLength?: number | null;
+        };
+        AssessmentSubmitRequest: {
+            /** @description Câu không gửi tính sai. Server chấm lại từ đáp án thô (BR-23). */
+            answers: {
+                /**
+                 * Format: uuid
+                 * @description Do client sinh (answer_log); gửi lại cùng id được bỏ qua
+                 */
+                answerId?: string | null;
+                /** Format: uuid */
+                questionId: string;
+                answer?: string | null;
+            }[];
+        };
+        PlacementResult: {
+            /** Format: uuid */
+            attemptId: string;
+            /** @enum {string} */
+            status: "submitted" | "expired";
+            /** @enum {string|null} */
+            orientedLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | null;
+            /** @enum {string} */
+            testedLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            /** @description Phần trăm đúng làm tròn xuống */
+            score: number;
+            correctCount: number;
+            totalQuestions: number;
+            passed: boolean;
+            /** @enum {string} */
+            placedLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            /** Format: date-time */
+            attemptedAt: string;
+            /** Format: date-time */
+            submittedAt: string;
+        };
+        RoadmapLesson: {
+            /** Format: uuid */
+            lessonId: string;
+            orderIndex: number;
+            newWordCount: number;
+            /**
+             * @description Server quyết định Lesson nào mở (mở tuần tự)
+             * @enum {string}
+             */
+            status: "not_started" | "in_progress" | "completed" | "locked";
+            /** @description Sao tốt nhất */
+            starsEarned?: number | null;
+            /** @description Lấy từ resume_state.passed của phiên dở */
+            progressPassed?: number | null;
+            progressTotal?: number | null;
+        };
+        RoadmapTopic: {
+            /** Format: uuid */
+            topicId: string;
+            /** @enum {string} */
+            level: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            name: string;
+            orderIndex: number;
+            /** @enum {string} */
+            status: "available" | "in_progress" | "completed" | "locked";
+            /**
+             * @description final_test_failed - Final Test khoá (BR-20) nhưng Lesson vẫn học lại được
+             * @enum {string|null}
+             */
+            lockReason?: "previous_topic" | "final_test_failed" | "level_locked" | null;
+            lessons: components["schemas"]["RoadmapLesson"][];
+            finalTest: {
+                /** @enum {string} */
+                status: "locked" | "available" | "passed";
+                /** @enum {string|null} */
+                lockReason?: "lessons_incomplete" | "final_test_failed" | "previous_topic" | "level_locked" | null;
+                unlockCycle: number;
+                /** @description Trong chu kỳ hiện tại */
+                attemptsUsed: number;
+                /** @description Chu kỳ 1 = final_test.max_attempts_per_cycle; chu kỳ sau = 1 */
+                attemptsAllowed: number;
+                questionCount: number;
+                starsEarnedSinceLock: number;
+                /** @description final_test.unlock_stars (AS-5) */
+                starsRequiredToUnlock: number;
+            };
+        };
+        FinalTestResult: {
+            /** Format: uuid */
+            attemptId: string;
+            /** Format: uuid */
+            topicId: string;
+            /** @enum {string} */
+            status: "submitted" | "expired";
+            unlockCycle: number;
+            attemptNumber: number;
+            score: number;
+            correctCount: number;
+            totalCount: number;
+            passed: boolean;
+            /** @enum {string} */
+            topicStatus: "available" | "in_progress" | "completed" | "locked";
+            /** @description Trong chu kỳ hiện tại (0 khi đã đạt hoặc đang khoá) */
+            attemptsRemaining: number;
+            /** @description Lesson có nhiều từ sai nhất trước (FinalTest.Take.Progress); rỗng khi đạt */
+            recommendedLessons: {
+                /** Format: uuid */
+                lessonId: string;
+                orderIndex: number;
+                missedCount: number;
+            }[];
+            unlockedTopic?: {
+                /** Format: uuid */
+                topicId: string;
+                name: string;
+                orderIndex: number;
+            } | null;
+            /** @description Số từ vào REVIEW_CARD khi đạt (BR-20) */
+            wordsAddedToReview: number;
+            /**
+             * @description Cấp mới khi đạt Topic cuối của cấp hiện tại
+             * @enum {string|null}
+             */
+            newLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | null;
+            /** Format: date-time */
+            submittedAt: string;
+        };
+        ChallengeSession: {
+            /** Format: uuid */
+            sessionId: string;
+            /** @enum {string} */
+            type: "daily" | "weekly";
+            /**
+             * Format: date
+             * @description Ngày theo múi giờ learner (BR-5)
+             */
+            challengeDate: string;
+            /** @enum {string} */
+            status: "in_progress" | "completed";
+            starsEarned?: number | null;
+            /** @description Daily 5 */
+            maxStars: number;
+            /** @description Chỉ có khi completed (UC-08 E1 - xem tóm tắt */
+            correctCount?: number | null;
+            totalCount: number;
+            items: {
+                /** Format: uuid */
+                itemId: string;
+                position: number;
+                /** Format: uuid */
+                vocabId: string;
+                /** @enum {string} */
+                type: "mcq" | "fill_blank" | "spelling" | "listen_choose";
+                /** @enum {string} */
+                source: "due_review" | "weak" | "new_vocab";
+                prompt: string;
+                options: string[];
+                hint?: string | null;
+                answerLength?: number | null;
+                audioUrl?: string | null;
+            }[];
+        };
+        TodayChallenge: {
+            /** Format: date */
+            date: string;
+            /**
+             * @description weekly vào Chủ nhật (giờ local)
+             * @enum {string}
+             */
+            type: "daily" | "weekly";
+            /** Format: uuid */
+            sessionId?: string | null;
+            /** @enum {string} */
+            status: "not_started" | "in_progress" | "completed";
+            /** @description Số câu của phiên */
+            questionCount: number;
+            answeredCount: number;
+            starsEarned?: number | null;
+            maxStars: number;
+            /** Format: date */
+            nextWeeklyDate: string;
+        };
+        /** @description Không có email, sao hay bài viết (UC-05) */
+        UserCard: {
+            /** Format: uuid */
+            userId: string;
+            fullName: string;
+            username?: string | null;
+            /** @description URL ký tạm */
+            avatarUrl?: string | null;
+            cefrLevel?: string | null;
+            /** @enum {string} */
+            relation: "self" | "none" | "friend" | "outgoing" | "incoming";
+            /**
+             * Format: uuid
+             * @description Id dòng kết bạn/lời mời khi relation khác none
+             */
+            requestId?: string | null;
+        };
+        FriendRequestItem: {
+            /** Format: uuid */
+            requestId: string;
+            user: components["schemas"]["UserCard"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        RelationResult: {
+            /** Format: uuid */
+            userId: string;
+            /** @enum {string} */
+            relation: "none" | "friend" | "outgoing";
+            /** Format: uuid */
+            requestId?: string | null;
+        };
+        NotificationSettings: {
+            /** @description Tắt thì không tạo thông báo và không gửi push loại nào */
+            masterEnabled: boolean;
+            dailyReminder: boolean;
+            /** @description Giờ local HH:mm */
+            remindTime: string;
+            streakAtRisk: boolean;
+            newContent: boolean;
+            friendRequest: boolean;
+            friendOvertake: boolean;
+            writingFeedback: boolean;
         };
         WritingSubmitRequest: {
             /**
@@ -1560,6 +2848,77 @@ export interface operations {
             503: components["responses"]["AuthProviderUnavailable"];
         };
     };
+    resendVerification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    email: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Đã tiếp nhận */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AuthProviderUnavailable"];
+        };
+    };
+    socialLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    provider: "google";
+                    idToken: string;
+                    /** @description Nonce gốc nếu đã dùng khi xin ID token */
+                    nonce?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Đăng nhập thành công */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description ID token không hợp lệ hoặc hết hạn. Mã: INVALID_SOCIAL_TOKEN */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: components["responses"]["AccountBlocked"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AuthProviderUnavailable"];
+        };
+    };
     refreshSession: {
         parameters: {
             query?: never;
@@ -1771,6 +3130,2327 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    getAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tài khoản */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+        };
+    };
+    deleteAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Đã tiếp nhận yêu cầu xoá */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        deletionScheduledAt: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+            /** @description Mã: ACCOUNT_NOT_DELETABLE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description INVALID_CURRENT_PASSWORD (details field = password); VALIDATION_FAILED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Sai mật khẩu quá nhiều lần. Mã: ACCOUNT_LOCKED, details {lockedUntil} */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: components["responses"]["AuthProviderUnavailable"];
+        };
+    };
+    updateAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    fullName?: string;
+                    username?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Tài khoản sau khi đổi */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+            /** @description COOLDOWN_ACTIVE — details {field, nextChangeAt}; USERNAME_TAKEN — details {field}. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    uploadAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Tài khoản với avatarUrl mới */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+            /** @description AVATAR_UNSUPPORTED_TYPE; AVATAR_TOO_LARGE — details {maxBytes}; VALIDATION_FAILED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Mã: STORAGE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    changeEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    newEmail: string;
+                    currentPassword: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Đã gửi liên kết xác minh tới email mới */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+            /** @description Email đã có người dùng (BR-1). Mã: EMAIL_ALREADY_REGISTERED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description INVALID_CURRENT_PASSWORD; SAME_EMAIL; VALIDATION_FAILED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Sai mật khẩu quá nhiều lần. Mã: ACCOUNT_LOCKED, details {lockedUntil} */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["AuthProviderUnavailable"];
+        };
+    };
+    changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    currentPassword: string;
+                    newPassword: string;
+                    confirmPassword: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Đã đổi mật khẩu */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+            /** @description INVALID_CURRENT_PASSWORD; SAME_PASSWORD; WEAK_PASSWORD; VALIDATION_FAILED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Sai mật khẩu quá nhiều lần. Mã: ACCOUNT_LOCKED, details {lockedUntil} */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: components["responses"]["AuthProviderUnavailable"];
+        };
+    };
+    getSurvey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Khảo sát */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        questions: {
+                            /** Format: uuid */
+                            questionId: string;
+                            position: number;
+                            /** @enum {string} */
+                            field: "occupation" | "learning_goals" | "interests" | "daily_goal_minutes" | "self_assessed_level";
+                            text: string;
+                            options: {
+                                key: string;
+                                text: string;
+                            }[];
+                            maxChoices: number;
+                            required: boolean;
+                        }[];
+                        answers?: components["schemas"]["SurveyAnswers"] | null;
+                        status: components["schemas"]["OnboardingStatus"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+        };
+    };
+    submitSurvey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SurveyAnswers"];
+            };
+        };
+        responses: {
+            /** @description Đã lưu */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        orientedLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                        /** @enum {string} */
+                        nextStep: "placement" | "done";
+                        status: components["schemas"]["OnboardingStatus"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    startPlacementTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đề bài */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        attemptId: string;
+                        /** @enum {string} */
+                        orientedLevel: "A2" | "B1" | "B2" | "C1" | "C2";
+                        /** @enum {string} */
+                        testedLevel: "A1" | "A2" | "B1" | "B2" | "C1";
+                        questions: components["schemas"]["AssessmentQuestion"][];
+                        /** Format: date-time */
+                        deadlineAt: string;
+                        /** Format: date-time */
+                        serverTime: string;
+                        resumed: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+            /** @description SURVEY_REQUIRED; PLACEMENT_NOT_REQUIRED (đã có cấp); PLACEMENT_ALREADY_TAKEN (BR-19, lượt bỏ dở quá hạn cũng tính) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Không đủ nội dung đã phát hành ở cấp kiểm tra. Mã: PLACEMENT_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    submitPlacementTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssessmentSubmitRequest"];
+            };
+        };
+        responses: {
+            /** @description Kết quả */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacementResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+            /** @description Mã: ATTEMPT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getPlacementResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kết quả */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacementResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Mã: ATTEMPT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Chưa nộp và còn hạn. Mã: ATTEMPT_IN_PROGRESS */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    startFromBeginning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đã xếp A1 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        cefrLevel: "A1";
+                        /** @enum {string} */
+                        onboardingStatus: "done";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description SURVEY_REQUIRED; PLACEMENT_NOT_REQUIRED; PLACEMENT_ALREADY_TAKEN (đã bắt đầu bài) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getLevelChangeOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tuỳ chọn đổi cấp */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        currentLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                        levels: {
+                            /** @enum {string} */
+                            level: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                            /** @enum {string} */
+                            direction: "up" | "down";
+                            /** @enum {string} */
+                            status: "locked" | "unlocked" | "completed";
+                        }[];
+                        testConfig: {
+                            questionCount: number;
+                            durationMinutes: number;
+                            passPercent: number;
+                            cooldownDays: number;
+                        };
+                        /**
+                         * Format: date-time
+                         * @description null = thi được ngay
+                         */
+                        nextAttemptAt?: string | null;
+                        inProgress?: {
+                            /** Format: uuid */
+                            attemptId: string;
+                            /** @enum {string} */
+                            targetLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                            /** Format: date-time */
+                            deadlineAt: string;
+                        } | null;
+                        /** Format: date-time */
+                        serverTime: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Chưa có cấp CEFR. Mã: ONBOARDING_INCOMPLETE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    moveLevelDown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    targetLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                };
+            };
+        };
+        responses: {
+            /** @description Cấp mới */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Mã: ONBOARDING_INCOMPLETE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Cấp đích không thấp hơn cấp hiện tại. Mã: INVALID_TARGET_LEVEL */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    startLevelUpTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    targetLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                };
+            };
+        };
+        responses: {
+            /** @description Đề bài */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        attemptId: string;
+                        /** @enum {string} */
+                        fromLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                        /** @enum {string} */
+                        targetLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                        questions: components["schemas"]["AssessmentQuestion"][];
+                        /** Format: date-time */
+                        startedAt: string;
+                        /** Format: date-time */
+                        deadlineAt: string;
+                        /** Format: date-time */
+                        serverTime: string;
+                        resumed: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /**
+             * @description ONBOARDING_INCOMPLETE; COOLDOWN_ACTIVE — details {nextAttemptAt} (trượt thì chờ `level_up.cooldown_days_after_fail` ngày);
+             *     LEVEL_UP_CONFLICT — đang làm lượt cho cấp khác, details {attemptId, targetLevel}
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Cấp đích không cao hơn cấp hiện tại. Mã: INVALID_TARGET_LEVEL */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Không đủ nội dung đã phát hành ở cấp đích. Mã: LEVEL_UP_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    submitLevelUpTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssessmentSubmitRequest"];
+            };
+        };
+        responses: {
+            /** @description Kết quả */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        attemptId: string;
+                        /** @enum {string} */
+                        status: "submitted" | "expired";
+                        /** @enum {string} */
+                        fromLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                        /** @enum {string} */
+                        targetLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                        score: number;
+                        correctCount: number;
+                        totalQuestions: number;
+                        passed: boolean;
+                        /** @enum {string} */
+                        cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                        /** Format: date-time */
+                        nextAttemptAt?: string | null;
+                        /** Format: date-time */
+                        submittedAt: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Mã: ATTEMPT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getHomeSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trang chủ */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                        starTotal: number;
+                        currentStreak: number;
+                        dueReviewCount: number;
+                        unreadNotificationCount: number;
+                        vocabulary: {
+                            done: number;
+                            total: number;
+                        };
+                        continueLesson?: {
+                            /** Format: uuid */
+                            topicId: string;
+                            topicName: string;
+                            topicOrder: number;
+                            /** Format: uuid */
+                            lessonId: string;
+                            lessonOrder: number;
+                            lessonCount: number;
+                        } | null;
+                        challenge?: components["schemas"]["TodayChallenge"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Mã: ONBOARDING_INCOMPLETE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getRoadmap: {
+        parameters: {
+            query?: {
+                level?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lộ trình */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        level: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                        /** @enum {string} */
+                        currentLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                        topics: components["schemas"]["RoadmapTopic"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Mã: ONBOARDING_INCOMPLETE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getRoadmapTopic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Topic */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoadmapTopic"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Mã: TOPIC_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Mã: ONBOARDING_INCOMPLETE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getLesson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lessonId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lesson */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        lessonId: string;
+                        /** Format: uuid */
+                        topicId: string;
+                        topicName: string;
+                        topicOrder: number;
+                        lessonOrder: number;
+                        lessonCount: number;
+                        /** @enum {string} */
+                        status: "not_started" | "in_progress" | "completed" | "locked";
+                        bestStars?: number | null;
+                        /** @description BR-21 (lesson.max_incorrect_attempts) */
+                        maxIncorrectAttempts: number;
+                        starBands: {
+                            minPercent: number;
+                            stars: number;
+                        }[];
+                        items: {
+                            /** @enum {string} */
+                            kind: "card" | "question";
+                            itemId: string;
+                            vocab?: {
+                                /** Format: uuid */
+                                vocabId?: string;
+                                word?: string;
+                                meaning?: string;
+                                partOfSpeech?: string | null;
+                                ipa?: string | null;
+                                exampleSentence?: string | null;
+                                exampleMeaning?: string | null;
+                                audioUrl?: string | null;
+                                imageUrl?: string | null;
+                            } | null;
+                            question?: {
+                                /** Format: uuid */
+                                questionId?: string;
+                                /** Format: uuid */
+                                vocabId?: string;
+                                /** @enum {string} */
+                                type?: "mcq" | "fill_blank" | "spelling" | "listen_choose";
+                                prompt?: string;
+                                options?: string[];
+                                hint?: string | null;
+                                answerLength?: number | null;
+                                correctAnswer?: string;
+                            } | null;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Mã: LESSON_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Mã: ONBOARDING_INCOMPLETE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    saveLessonProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lessonId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    resumeState: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Đã lưu */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Mã: LESSON_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Mã: LESSON_LOCKED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    completeLesson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lessonId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    sessionId: string;
+                    /** Format: date-time */
+                    startedAt?: string | null;
+                    /**
+                     * Format: date-time
+                     * @description Giờ thiết bị; tương lai thì dùng giờ server
+                     */
+                    completedAt?: string | null;
+                    answers: {
+                        /** Format: uuid */
+                        questionId: string;
+                        answer?: string | null;
+                        /** Format: date-time */
+                        answeredAt?: string | null;
+                        attemptNo: number;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Kết quả */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        sessionId: string;
+                        /** Format: uuid */
+                        lessonId: string;
+                        correctCount: number;
+                        totalCount: number;
+                        starsEarned: number;
+                        previousBest: number;
+                        starsAdded: number;
+                        errorWordCount: number;
+                        currentStreak: number;
+                        newBadgeIds: string[];
+                        /** @description Topic vừa được mở thêm lượt Final Test (BR-20) */
+                        unlockedTopicIds: string[];
+                        duplicate: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Mã: LESSON_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description LESSON_LOCKED; SESSION_ID_CONFLICT (sessionId đã dùng cho Lesson khác) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getLessonReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lessonId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Câu sai ở lần thử đầu */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        sessionId: string;
+                        /** Format: date-time */
+                        completedAt: string;
+                        items: {
+                            /** Format: uuid */
+                            questionId: string;
+                            /** Format: uuid */
+                            vocabId: string;
+                            type: string;
+                            prompt: string;
+                            options: string[];
+                            correctAnswer: string;
+                            userAnswers: (string | null)[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description LESSON_NOT_FOUND; LESSON_NOT_COMPLETED */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    startFinalTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đề bài (không kèm đáp án) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        attemptId: string;
+                        /** Format: uuid */
+                        topicId: string;
+                        unlockCycle: number;
+                        attemptNumber: number;
+                        attemptsAllowed: number;
+                        questions: {
+                            /** Format: uuid */
+                            questionId: string;
+                            position: number;
+                            /** Format: uuid */
+                            vocabId: string;
+                            /** @enum {string} */
+                            type: "mcq" | "fill_blank" | "spelling" | "listen_choose";
+                            prompt: string;
+                            options: string[];
+                            hint?: string | null;
+                            answerLength?: number | null;
+                        }[];
+                        /** Format: date-time */
+                        deadlineAt: string;
+                        /** Format: date-time */
+                        serverTime: string;
+                        resumed: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Mã: TOPIC_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description FINAL_TEST_PASSED; LESSONS_INCOMPLETE; TOPIC_LOCKED (Topic chưa mở); ONBOARDING_INCOMPLETE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Hết lượt / đang khoá (BR-20). Mã: FINAL_TEST_LOCKED, details {starsEarnedSinceLock, starsRequiredToUnlock} */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Topic không đủ từ. Mã: FINAL_TEST_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    submitFinalTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topicId: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssessmentSubmitRequest"];
+            };
+        };
+        responses: {
+            /** @description Kết quả */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinalTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description ATTEMPT_NOT_FOUND; TOPIC_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getFinalTestResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topicId: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kết quả */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinalTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description ATTEMPT_NOT_FOUND; TOPIC_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Chưa nộp và còn hạn. Mã: ATTEMPT_IN_PROGRESS */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listFinalTestAttempts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lịch sử */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        topicId: string;
+                        /** @enum {string} */
+                        finalTestStatus: "locked" | "available" | "passed";
+                        lockReason?: string | null;
+                        unlockCycle: number;
+                        attemptsUsed: number;
+                        attemptsAllowed: number;
+                        attemptsRemaining: number;
+                        starsEarnedSinceLock: number;
+                        starsRequiredToUnlock: number;
+                        attempts: {
+                            /** Format: uuid */
+                            attemptId: string;
+                            unlockCycle: number;
+                            attemptNumber: number;
+                            /** @enum {string} */
+                            status: "in_progress" | "submitted" | "expired";
+                            score?: number | null;
+                            passed?: boolean | null;
+                            /** Format: date-time */
+                            attemptedAt: string;
+                            /** Format: date-time */
+                            submittedAt?: string | null;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Mã: TOPIC_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getDailyChallenge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Phiên hôm nay */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallengeSession"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description WEEKLY_TODAY (Chủ nhật - dùng /challenge/weekly) - details {date}; ONBOARDING_INCOMPLETE; NO_CHALLENGE_CONTENT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getWeeklyChallenge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Phiên Chủ nhật */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallengeSession"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description WEEKLY_NOT_TODAY - details {nextWeeklyDate}; NO_REVIEW_VOCABULARY; ONBOARDING_INCOMPLETE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    completeChallenge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    answers: {
+                        /** Format: uuid */
+                        itemId: string;
+                        answer?: string | null;
+                        /** Format: date-time */
+                        answeredAt?: string | null;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Kết quả */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        sessionId: string;
+                        /** @enum {string} */
+                        type: "daily" | "weekly";
+                        correctCount: number;
+                        totalCount: number;
+                        starsEarned: number;
+                        maxStars: number;
+                        currentStreak: number;
+                        reviewCardsUpdated: number;
+                        newBadgeIds: string[];
+                        unlockedTopicIds: string[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Mã: CHALLENGE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Đã nộp. Mã: ALREADY_COMPLETED, details {starsEarned, correctCount, totalCount} */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getPracticeHub: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trung tâm luyện tập */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        challenge: components["schemas"]["TodayChallenge"];
+                        dueReviewCount: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getMyProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hồ sơ */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        userId: string;
+                        fullName: string;
+                        username?: string | null;
+                        avatarUrl?: string | null;
+                        cefrLevel?: string | null;
+                        starTotal: number;
+                        currentStreak: number;
+                        wordsLearned: number;
+                        friendCount: number;
+                        /** @description Lời mời đến đang chờ */
+                        pendingRequestCount: number;
+                        featuredBadges: components["schemas"]["FeaturedBadge"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getPublicProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hồ sơ công khai (không có email, sao, bài viết) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        userId: string;
+                        fullName: string;
+                        username?: string | null;
+                        avatarUrl?: string | null;
+                        cefrLevel?: string | null;
+                        currentStreak: number;
+                        featuredBadges: components["schemas"]["FeaturedBadge"][];
+                        /** @enum {string} */
+                        relation: "self" | "none" | "friend" | "outgoing" | "incoming";
+                        /** Format: uuid */
+                        requestId?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description USER_NOT_FOUND - không tồn tại, không khả dụng (đình chỉ, chờ xoá) hoặc có quan hệ chặn */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listFriends: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bạn bè */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["UserCard"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    searchUsers: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kết quả */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["UserCard"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    listFriendRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lời mời đến và đã gửi, mới nhất trước */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        incoming: components["schemas"]["FriendRequestItem"][];
+                        outgoing: components["schemas"]["FriendRequestItem"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    sendFriendRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    userId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description relation = outgoing (đã gửi) hoặc friend (chấp nhận lời mời của người kia) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelationResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description USER_NOT_FOUND - không tồn tại, không khả dụng (đình chỉ, chờ xoá) hoặc có quan hệ chặn */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description REQUEST_PENDING (đã gửi), ALREADY_FRIENDS */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description CANNOT_FRIEND_SELF; VALIDATION_FAILED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    respondFriendRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "accept" | "reject" | "cancel";
+                };
+            };
+        };
+        responses: {
+            /** @description relation = friend (accept) hoặc none */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RelationResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description REQUEST_NOT_FOUND - không có, không phải của mình, đã huỷ, hoặc có quan hệ chặn */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description REQUEST_NOT_PENDING - đã được chấp nhận/từ chối */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    unfriend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đã huỷ */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    blockUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đã chặn */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description USER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description CANNOT_BLOCK_SELF */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    unblockUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đã bỏ chặn */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listBlockedUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mới chặn nhất trước */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            userId: string;
+                            fullName: string;
+                            username?: string | null;
+                            avatarUrl?: string | null;
+                            /** Format: date-time */
+                            blockedAt: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listReportReasons: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lý do */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** @enum {string} */
+                            code: "spam" | "offensive_name" | "impersonation" | "inappropriate_avatar" | "other";
+                            requiresNote: boolean;
+                            noteMaxLength: number;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    reportUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    reportId: string;
+                    /**
+                     * Format: uuid
+                     * @description Người bị báo cáo
+                     */
+                    userId: string;
+                    /** @enum {string} */
+                    reason: "spam" | "offensive_name" | "impersonation" | "inappropriate_avatar" | "other";
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Đã ghi nhận */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        reportId: string;
+                        /** @enum {string} */
+                        status: "open" | "actioned" | "dismissed";
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description USER_NOT_FOUND - không tồn tại, không khả dụng (đình chỉ, chờ xoá) hoặc có quan hệ chặn */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description REPORT_PENDING (đã có báo cáo đang mở về người này, UC-26 E1); REPORT_ID_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description VALIDATION_FAILED (details[].field = note | reason); CANNOT_REPORT_SELF */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getNotificationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cài đặt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    updateNotificationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    masterEnabled?: boolean;
+                    dailyReminder?: boolean;
+                    /** @description HH:mm */
+                    remindTime?: string;
+                    streakAtRisk?: boolean;
+                    newContent?: boolean;
+                    friendRequest?: boolean;
+                    friendOvertake?: boolean;
+                    writingFeedback?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Cài đặt sau khi cập nhật */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    registerDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    platform: "android" | "ios";
+                    /** @description Token FCM/APNs; null = chưa cấp quyền */
+                    pushToken?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Đã lưu */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    unregisterDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đã huỷ */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listNotifications: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Một trang thông báo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            notificationId: string;
+                            type: string;
+                            payload: {
+                                [key: string]: unknown;
+                            };
+                            /** Format: date-time */
+                            readAt?: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        page: number;
+                        limit: number;
+                        total: number;
+                        unreadCount: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    markNotificationsRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    notificationIds?: string[];
+                    /** @description true = đánh dấu tất cả; khi đó bỏ qua notificationIds */
+                    all?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Số thông báo chưa đọc còn lại */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        unreadCount: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    rateApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    stars: number;
+                    comment?: string | null;
+                    appVersion?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Đã ghi nhận */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        ratingId: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    reportAppIssue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    reportId: string;
+                    /** @enum {string} */
+                    category: "bug" | "wrong_content" | "suggestion" | "other";
+                    message: string;
+                    /** @enum {string} */
+                    source: "settings" | "shake";
+                    context?: {
+                        screen?: string;
+                        appVersion?: string;
+                        device?: string;
+                        os?: string;
+                    };
+                    /** Format: uuid */
+                    questionId?: string | null;
+                    /** Format: uuid */
+                    clipId?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Đã ghi nhận */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        reportId: string;
+                        /** @enum {string} */
+                        status: "open" | "resolved" | "dismissed";
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description REPORT_ID_CONFLICT - reportId đã thuộc người khác */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getHelp: {
+        parameters: {
+            query?: {
+                lang?: "vi" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Nội dung trợ giúp; ngôn ngữ chưa có nội dung thì trả tiếng Việt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lang: string;
+                        faqs: {
+                            question: string;
+                            answer: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getAbout: {
+        parameters: {
+            query?: {
+                lang?: "vi" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Thông tin */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lang: string;
+                        description?: string | null;
+                        termsUrl?: string | null;
+                        privacyUrl?: string | null;
+                        supportEmail?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getAdminMe: {

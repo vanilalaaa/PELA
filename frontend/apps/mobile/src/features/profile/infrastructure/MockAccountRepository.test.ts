@@ -41,6 +41,11 @@ describe('MockAccountRepository (API-25)', () => {
     await expect(run(r.changePassword({ currentPassword: 'Abcdef12', newPassword: 'Newpass123' }))).resolves.toEqual({ accessToken: 'mock-access-token-2', refreshToken: 'mock-refresh-token-2' });
   });
 
+  it('đổi mật khẩu: trả token do newTokens cấp (bản dev: phiên của server giả)', async () => {
+    const r = createMockAccountRepository(createMemoryKeyValueStore(), () => null, () => ({ accessToken: 'fake-access.9', refreshToken: 'fake-refresh.9' }));
+    await expect(run(r.changePassword({ currentPassword: 'Abcdef12', newPassword: 'Newpass123' }))).resolves.toEqual({ accessToken: 'fake-access.9', refreshToken: 'fake-refresh.9' });
+  });
+
   it('đổi email: đã dùng → 409; hợp lệ → chờ xác minh, có thể hủy', async () => {
     const r = createMockAccountRepository(createMemoryKeyValueStore());
     await expect(run(r.requestEmailChange('taken@example.com'))).rejects.toMatchObject({ status: 409, code: 'EMAIL_TAKEN' });

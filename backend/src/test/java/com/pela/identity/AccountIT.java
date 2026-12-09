@@ -1,0 +1,299 @@
+package com.pela.identity;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.pela.identity.application.port.out.SupabaseAuthException;
+import com.pela.identity.application.port.out.SupabaseAuthPort;
+import com.pela.identity.application.port.out.SupabaseAuthPort.LogoutScope;
+import com.pela.identity.application.port.out.SupabaseSession;
+import static org.mockito.Mockito.never;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.mockito.Mockito.doThrow;
+import com.pela.identity.application.port.in.PurgeDeletedAccountsUseCase;
+import com.pela.shared.application.port.out.StoragePort;
+import com.pela.support.PostgresIntegrationTest;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.util.UUID;
+import javax.imageio.ImageIO;
+import org.mockito.ArgumentCaptor;
+import org.springframework.mock.web.MockMultipartFile;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+/** UC-04 với bảng users thật; Supabase Auth và Storage được mock. */
+@AutoConfigureMockMvc
+class AccountIT extends PostgresIntegrationTest {
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @MockitoBean
+    SupabaseAuthPort supabase;
+
+    @MockitoBean
+    StoragePort storage;
+
+    @Autowired
+    PurgeDeletedAccountsUseCase purge;
+
+    UUID userId;
+
+    @BeforeEach
+    void setUp() {
+        userId = UUID.randomUUID();
+        jdbc.update("INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES (?, ?, '{\"full_name\":\"Account IT\"}')",
+                userId, email());
+        jdbc.update("UPDATE users SET status = 'active' WHERE user_id = ?", userId);
+        when(storage.signedUrl(eq(StoragePort.AVATARS_BUCKET), anyString(), any()))
+                .thenAnswer(inv -> "https://signed.example.test/" + inv.getArgument(1));
+    }
+
+    String email() {
+        return "acc-" + userId + "@example.test";
+    }
+
+    MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder request) {
+        return request.with(jwt().jwt(j -> j.subject(userId.toString())));
+    }
+
+    @Test
+    void viewAndRenameWithCooldowns() throws Exception {
+        mvc.perform(as(get("/v1/account")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value(email()))
+                .andExpect(jsonPath("$.fullName").value("Account IT"))
+                .andExpect(jsonPath("$.fullNameChangeableAt").doesNotExist());
+
+        String uname = "u" + userId.toString().substring(0, 8);
+        mvc.perform(as(patch("/v1/account")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\" New Name \",\"username\":\"" + uname.toUpperCase() + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fullName").value("New Name"))
+                .andExpect(jsonPath("$.username").value(uname))
+                .andExpect(jsonPath("$.fullNameChangeableAt").isString())
+                .andExpect(jsonPath("$.usernameChangeableAt").isString());
+
+        // BR-32: đổi lại ngay bị chặn, giữ nguyên giá trị cũ
+        mvc.perform(as(patch("/v1/account")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Again\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("COOLDOWN_ACTIVE"))
+                .andExpect(jsonPath("$.error.details.field").value("fullName"));
+        // Gửi lại đúng giá trị hiện tại không tính là đổi
+        mvc.perform(as(patch("/v1/account")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"New Name\"}"))
+                .andExpect(status().isOk());
+
+        // Hết thời gian chờ tên (10 ngày) nhưng username (30 ngày) vẫn chờ
+        jdbc.update("UPDATE users SET full_name_changed_at = now() - interval '10 days 1 second', "
+                + "username_changed_at = now() - interval '29 days' WHERE user_id = ?", userId);
+        mvc.perform(as(patch("/v1/account")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Third\",\"username\":\"other_name\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.details.field").value("username"));
+        assertThat(jdbc.queryForObject("SELECT full_name FROM users WHERE user_id = ?", String.class, userId))
+                .isEqualTo("New Name");
+    }
+
+    @Test
+    void usernameMustBeValidAndUnique() throws Exception {
+        UUID other = UUID.randomUUID();
+        jdbc.update("INSERT INTO auth.users (id, email) VALUES (?, ?)", other, "other-" + other + "@example.test");
+        String taken = "t" + other.toString().substring(0, 8);
+        jdbc.update("UPDATE users SET username = ? WHERE user_id = ?", taken, other);
+
+        mvc.perform(as(patch("/v1/account")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"" + taken.toUpperCase() + "\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("USERNAME_TAKEN"));
+        mvc.perform(as(patch("/v1/account")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"bad name!\"}"))
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void avatarUploadResizesStoresAndReplacesOldFile() throws Exception {
+        jdbc.update("UPDATE users SET avatar_url = ? WHERE user_id = ?", userId + "/old.png", userId);
+        BufferedImage img = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_RGB);
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        ImageIO.write(img, "png", png);
+
+        mvc.perform(as(multipart("/v1/account/avatar")
+                        .file(new MockMultipartFile("file", "me.png", "image/png", png.toByteArray()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.avatarUrl").value(org.hamcrest.Matchers.startsWith(
+                        "https://signed.example.test/" + userId + "/")));
+
+        ArgumentCaptor<String> path = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<byte[]> bytes = ArgumentCaptor.forClass(byte[].class);
+        verify(storage).upload(eq(StoragePort.AVATARS_BUCKET), path.capture(), bytes.capture(), eq("image/png"));
+        assertThat(path.getValue()).startsWith(userId + "/").endsWith(".png");
+        assertThat(ImageIO.read(new java.io.ByteArrayInputStream(bytes.getValue())).getWidth()).isEqualTo(512);
+        assertThat(jdbc.queryForObject("SELECT avatar_url FROM users WHERE user_id = ?", String.class, userId))
+                .isEqualTo(path.getValue());
+        verify(storage).delete(StoragePort.AVATARS_BUCKET, userId + "/old.png");
+    }
+
+    @Test
+    void avatarRejectsWrongTypeAndOversize() throws Exception {
+        mvc.perform(as(multipart("/v1/account/avatar")
+                        .file(new MockMultipartFile("file", "x.gif", "image/png", "GIF89a....".getBytes()))))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.code").value("AVATAR_UNSUPPORTED_TYPE"));
+
+        byte[] big = new byte[5 * 1024 * 1024 + 1];
+        big[0] = (byte) 0xFF;
+        big[1] = (byte) 0xD8;
+        big[2] = (byte) 0xFF;
+        mvc.perform(as(multipart("/v1/account/avatar")
+                        .file(new MockMultipartFile("file", "x.jpg", "image/jpeg", big))))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.code").value("AVATAR_TOO_LARGE"));
+    }
+
+    SupabaseSession reauthSession() {
+        return new SupabaseSession("reauth-" + userId, "r", 3600, "bearer", userId, true);
+    }
+
+    @Test
+    void changeEmailNeedsPasswordAndSyncsAfterConfirmation() throws Exception {
+        when(supabase.signInWithPassword(email(), "Secret123")).thenReturn(reauthSession());
+        String newEmail = "new-" + userId + "@example.test";
+
+        mvc.perform(as(post("/v1/account/change-email")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"newEmail\":\"" + newEmail.toUpperCase() + "\",\"currentPassword\":\"Secret123\"}"))
+                .andExpect(status().isAccepted());
+        verify(supabase).updateEmail("reauth-" + userId, newEmail);
+        verify(supabase).logout("reauth-" + userId, LogoutScope.LOCAL);
+        // Chưa xác minh: email cũ vẫn giữ
+        assertThat(jdbc.queryForObject("SELECT email FROM users WHERE user_id = ?", String.class, userId))
+                .isEqualTo(email());
+
+        // Supabase đổi auth.users.email khi người dùng bấm liên kết; trigger V15 đồng bộ users.email
+        jdbc.update("UPDATE auth.users SET email = ? WHERE id = ?", newEmail, userId);
+        assertThat(jdbc.queryForObject("SELECT email FROM users WHERE user_id = ?", String.class, userId))
+                .isEqualTo(newEmail);
+    }
+
+    @Test
+    void wrongCurrentPasswordIs422AndCountsTowardLockout() throws Exception {
+        when(supabase.signInWithPassword(email(), "wrong"))
+                .thenThrow(new SupabaseAuthException(SupabaseAuthException.Reason.INVALID_CREDENTIALS, "x"));
+        String body = "{\"currentPassword\":\"wrong\",\"newPassword\":\"NewSecret1\",\"confirmPassword\":\"NewSecret1\"}";
+
+        mvc.perform(as(post("/v1/account/change-password")).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.code").value("INVALID_CURRENT_PASSWORD"));
+        assertThat(jdbc.queryForObject("SELECT failed_login_count FROM users WHERE user_id = ?", Integer.class, userId))
+                .isEqualTo(1);
+        verify(supabase, never()).updatePassword(anyString(), anyString());
+    }
+
+    @Test
+    void changePasswordWithCorrectPassword() throws Exception {
+        when(supabase.signInWithPassword(email(), "Secret123")).thenReturn(reauthSession());
+        mvc.perform(as(post("/v1/account/change-password")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"Secret123\",\"newPassword\":\"NewSecret1\",\"confirmPassword\":\"NewSecret1\"}"))
+                .andExpect(status().isNoContent());
+        verify(supabase).updatePassword("reauth-" + userId, "NewSecret1");
+
+        mvc.perform(as(post("/v1/account/change-password")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"Secret123\",\"newPassword\":\"weak\",\"confirmPassword\":\"weak\"}"))
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void deleteAccountLogsOutEverywhereAndBlocksFurtherRequests() throws Exception {
+        when(supabase.signInWithPassword(email(), "Secret123")).thenReturn(reauthSession());
+
+        mvc.perform(as(delete("/v1/account")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"password\":\"Secret123\"}"))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.deletionScheduledAt").isString());
+
+        verify(supabase).logout("reauth-" + userId, LogoutScope.GLOBAL);
+        assertThat(jdbc.queryForMap("SELECT status, deletion_requested_at FROM users WHERE user_id = ?", userId))
+                .containsEntry("status", "pending_deletion")
+                .extractingByKey("deletion_requested_at").isNotNull();
+
+        // Token cũ còn hạn cũng bị chặn (AccountStatusFilter)
+        mvc.perform(as(get("/v1/account")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("ACCOUNT_PENDING_DELETION"));
+    }
+
+    @Test
+    void deleteAccountNeedsCorrectPassword() throws Exception {
+        when(supabase.signInWithPassword(email(), "wrong"))
+                .thenThrow(new SupabaseAuthException(SupabaseAuthException.Reason.INVALID_CREDENTIALS, "x"));
+        mvc.perform(as(delete("/v1/account")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"password\":\"wrong\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.code").value("INVALID_CURRENT_PASSWORD"));
+        assertThat(jdbc.queryForObject("SELECT status FROM users WHERE user_id = ?", String.class, userId))
+                .isEqualTo("active");
+    }
+
+    @Test
+    void purgeDeletesOnlyAccountsPastGracePeriod() throws Exception {
+        UUID recent = UUID.randomUUID();
+        jdbc.update("INSERT INTO auth.users (id, email) VALUES (?, ?)", recent, "recent-" + recent + "@example.test");
+        jdbc.update("UPDATE users SET status = 'pending_deletion', deletion_requested_at = now() - interval '29 days' "
+                + "WHERE user_id = ?", recent);
+        jdbc.update("UPDATE users SET status = 'pending_deletion', deletion_requested_at = now() - interval '31 days', "
+                + "avatar_url = ? WHERE user_id = ?", userId + "/a.jpg", userId);
+        // Mock Supabase: xoá auth.users như Admin API thật (cascade sang users)
+        org.mockito.Mockito.doAnswer(inv -> jdbc.update("DELETE FROM auth.users WHERE id = ?", (Object) inv.getArgument(0)))
+                .when(supabase).deleteUser(any());
+
+        assertThat(purge.purgeDue()).isGreaterThanOrEqualTo(1);
+
+        verify(supabase).deleteUser(userId);
+        verify(supabase, never()).deleteUser(recent);
+        verify(storage).delete(StoragePort.AVATARS_BUCKET, userId + "/a.jpg");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE user_id = ?", Integer.class, userId)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE user_id = ?", Integer.class, recent)).isOne();
+    }
+
+    @Test
+    void purgeKeepsAccountWhenSupabaseIsUnavailable() {
+        jdbc.update("UPDATE users SET status = 'pending_deletion', deletion_requested_at = now() - interval '31 days' "
+                + "WHERE user_id = ?", userId);
+        doThrow(new SupabaseAuthException(SupabaseAuthException.Reason.UNAVAILABLE, "down"))
+                .when(supabase).deleteUser(any());
+
+        purge.purgeDue();
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE user_id = ?", Integer.class, userId)).isOne();
+    }
+
+    @Test
+    void storedAvatarPathIsReturnedAsSignedUrl() throws Exception {
+        jdbc.update("UPDATE users SET avatar_url = ? WHERE user_id = ?", userId + "/a.jpg", userId);
+        mvc.perform(as(get("/v1/account")))
+                .andExpect(jsonPath("$.avatarUrl").value("https://signed.example.test/" + userId + "/a.jpg"));
+    }
+}

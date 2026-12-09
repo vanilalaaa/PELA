@@ -1,0 +1,193 @@
+package com.pela.challenge;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.pela.shared.application.port.out.ClockPort;
+import com.pela.support.LearningContentFixture;
+import com.pela.support.MutableClock;
+import com.pela.support.PostgresIntegrationTest;
+import java.time.Instant;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+/** UC-08, UC-09, UC-21, UC-22 với đồng hồ cố định (Thứ Năm 03/12/2026, Chủ nhật 06/12/2026 giờ VN). */
+@AutoConfigureMockMvc
+@Import(ChallengeIT.FixedClock.class)
+class ChallengeIT extends PostgresIntegrationTest {
+
+    static final ObjectMapper JSON = new ObjectMapper();
+    static final Instant THURSDAY = Instant.parse("2026-12-03T03:00:00Z");
+    static final Instant SUNDAY = Instant.parse("2026-12-06T03:00:00Z");
+    static UUID topic;
+
+    @TestConfiguration
+    static class FixedClock {
+        @Bean
+        @Primary
+        MutableClock challengeTestClock() {
+            return new MutableClock(THURSDAY);
+        }
+    }
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    MutableClock clock;
+
+    UUID userId;
+
+    @BeforeEach
+    void setUp() {
+        synchronized (ChallengeIT.class) {
+            if (topic == null) {
+                topic = LearningContentFixture.publishedTopic(jdbc, "A1", 20);
+            }
+        }
+        clock.set(THURSDAY);
+        userId = UUID.randomUUID();
+        jdbc.update("INSERT INTO auth.users (id, email) VALUES (?, ?)", userId, "ch-" + userId + "@example.test");
+        jdbc.update("UPDATE users SET status = 'active', cefr_level = 'A1' WHERE user_id = ?", userId);
+    }
+
+    MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder r) {
+        return r.with(jwt().jwt(j -> j.subject(userId.toString())));
+    }
+
+    JsonNode getJson(String url) throws Exception {
+        return JSON.readTree(mvc.perform(as(get(url))).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+    }
+
+    void putInPool(int count) {
+        jdbc.update("""
+                INSERT INTO review_card (user_id, vocab_id, in_pool, next_review_date, status)
+                SELECT ?, lv.vocab_id, true, DATE '2026-12-01', 'review'
+                FROM lesson_vocab lv JOIN lesson l ON l.lesson_id = lv.lesson_id
+                WHERE l.topic_id = ? ORDER BY lv.vocab_id LIMIT ?
+                """, userId, topic, count);
+    }
+
+    String answers(UUID sessionId, boolean allCorrect) throws Exception {
+        StringBuilder sb = new StringBuilder("{\"answers\":[");
+        var rows = jdbc.queryForList("SELECT item_id, question_payload::text AS q FROM challenge_item "
+                + "WHERE challenge_id = ? ORDER BY position", sessionId);
+        for (int i = 0; i < rows.size(); i++) {
+            JsonNode q = JSON.readTree((String) rows.get(i).get("q"));
+            String answer = allCorrect || i > 0 ? q.get("correctAnswer").asText() : "nope";
+            sb.append(i == 0 ? "" : ",").append("{\"itemId\":\"").append(rows.get(i).get("item_id"))
+                    .append("\",\"answer\":").append(JSON.writeValueAsString(answer)).append("}");
+        }
+        return sb.append("]}").toString();
+    }
+
+    @Test
+    void dailyIsGeneratedOncePerLocalDayFromDueCardsAndNewWords() throws Exception {
+        putInPool(4);
+        JsonNode first = getJson("/v1/challenge/daily");
+        assertThat(first.get("type").asText()).isEqualTo("daily");
+        assertThat(first.get("challengeDate").asText()).isEqualTo("2026-12-03");
+        assertThat(first.get("totalCount").asInt()).isEqualTo(10);
+        assertThat(first.get("items").get(0).get("source").asText()).isEqualTo("due_review");
+        assertThat(first.get("items").get(9).get("source").asText()).isEqualTo("new_vocab");
+        assertThat(first.get("items").get(0).has("correctAnswer")).isFalse();
+        // BR-5: gọi lại cùng ngày trả đúng phiên
+        assertThat(getJson("/v1/challenge/daily").get("sessionId")).isEqualTo(first.get("sessionId"));
+        mvc.perform(as(get("/v1/challenge/weekly"))).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("WEEKLY_NOT_TODAY"))
+                .andExpect(jsonPath("$.error.details.nextWeeklyDate").value("2026-12-06"));
+    }
+
+    @Test
+    void completeRegradesUpdatesSm2AndRecordsStars() throws Exception {
+        putInPool(4);
+        UUID sessionId = UUID.fromString(getJson("/v1/challenge/daily").get("sessionId").asText());
+        mvc.perform(as(post("/v1/challenge/" + sessionId + "/complete")).contentType(MediaType.APPLICATION_JSON)
+                        .content(answers(sessionId, false)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.correctCount").value(9))
+                .andExpect(jsonPath("$.totalCount").value(10))
+                .andExpect(jsonPath("$.starsEarned").value(4))
+                .andExpect(jsonPath("$.reviewCardsUpdated").value(4))
+                .andExpect(jsonPath("$.currentStreak").value(1));
+        assertThat(jdbc.queryForObject("SELECT star_total FROM user_stats WHERE user_id = ?", Integer.class, userId))
+                .isEqualTo(4);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM review_card WHERE user_id = ? AND in_pool "
+                + "AND last_reviewed_at IS NOT NULL", Integer.class, userId)).isEqualTo(4);
+        mvc.perform(as(post("/v1/challenge/" + sessionId + "/complete")).contentType(MediaType.APPLICATION_JSON)
+                        .content(answers(sessionId, true)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("ALREADY_COMPLETED"))
+                .andExpect(jsonPath("$.error.details.starsEarned").value(4));
+        mvc.perform(as(get("/v1/challenge/daily")))
+                .andExpect(jsonPath("$.status").value("completed"))
+                .andExpect(jsonPath("$.correctCount").value(9));
+    }
+
+    @Test
+    void sundayWeeklyReplacesDailyAndGivesBonusStar() throws Exception {
+        clock.set(SUNDAY);
+        mvc.perform(as(get("/v1/challenge/weekly"))).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("NO_REVIEW_VOCABULARY"));
+        putInPool(6);
+        mvc.perform(as(get("/v1/challenge/daily"))).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("WEEKLY_TODAY"));
+        JsonNode weekly = getJson("/v1/challenge/weekly");
+        // 6 thẻ, mỗi từ tối đa 2 lần -> 12 câu, không bù từ mới
+        assertThat(weekly.get("totalCount").asInt()).isEqualTo(12);
+        assertThat(weekly.get("maxStars").asInt()).isEqualTo(6);
+        UUID sessionId = UUID.fromString(weekly.get("sessionId").asText());
+        mvc.perform(as(post("/v1/challenge/" + sessionId + "/complete")).contentType(MediaType.APPLICATION_JSON)
+                        .content(answers(sessionId, true)))
+                .andExpect(jsonPath("$.starsEarned").value(6))
+                .andExpect(jsonPath("$.type").value("weekly"));
+    }
+
+    @Test
+    void otherLearnersSessionIsNotFound() throws Exception {
+        mvc.perform(as(post("/v1/challenge/" + UUID.randomUUID() + "/complete")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"answers\":[]}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void hubAndHomeShowTodaysChallengeStatus() throws Exception {
+        putInPool(4);
+        mvc.perform(as(get("/v1/practice/hub")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.challenge.type").value("daily"))
+                .andExpect(jsonPath("$.challenge.status").value("not_started"))
+                .andExpect(jsonPath("$.challenge.questionCount").value(10))
+                .andExpect(jsonPath("$.challenge.nextWeeklyDate").value("2026-12-06"))
+                .andExpect(jsonPath("$.dueReviewCount").value(4));
+        UUID sessionId = UUID.fromString(getJson("/v1/challenge/daily").get("sessionId").asText());
+        mvc.perform(as(post("/v1/challenge/" + sessionId + "/complete")).contentType(MediaType.APPLICATION_JSON)
+                        .content(answers(sessionId, true)))
+                .andExpect(status().isOk());
+        mvc.perform(as(get("/v1/home/summary")))
+                .andExpect(jsonPath("$.challenge.status").value("completed"))
+                .andExpect(jsonPath("$.challenge.starsEarned").value(5))
+                .andExpect(jsonPath("$.challenge.answeredCount").value(10));
+    }
+}
