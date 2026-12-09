@@ -298,11 +298,11 @@
       "resendShort": "Gửi lại"
     },
     "error": {
-      "invalidCredentials": "Email hoặc mật khẩu không đúng.",
+      "invalidCredentials": "Email hoặc mật khẩu không đúng. Vui lòng kiểm tra lại.",
       "emailTaken": "Email này đã được đăng ký.",
       "locked": "Tạm khóa đăng nhập do nhập sai nhiều lần.",
       "lockedUntil": "Thử lại {{time}}.",
-      "lockedLater": "Hãy thử lại sau ít phút.",
+      "lockedLater": "Vui lòng thử lại sau ít phút.",
       "unverified": "Email chưa xác thực. Vui lòng mở liên kết trong email xác thực.",
       "resendUnavailable": "Chức năng gửi lại email xác thực sẽ có trong bản cập nhật sau.",
       "suspended": "Tài khoản đang bị đình chỉ.",
@@ -314,9 +314,9 @@
       "invalidInput": "Thông tin chưa hợp lệ. Hãy kiểm tra lại các ô được đánh dấu.",
       "network": "Không kết nối được máy chủ. Hãy kiểm tra kết nối mạng và thử lại.",
       "tooManyRequests": "Bạn đã thử quá nhiều lần. Hãy đợi một lát và thử lại.",
-      "providerUnavailable": "Dịch vụ đăng nhập đang tạm gián đoạn. Hãy thử lại sau ít phút.",
-      "unknown": "Đã có lỗi xảy ra. Hãy thử lại sau.",
-      "tooManyRequestsWait": "Bạn đã thử quá nhiều lần. Hãy thử lại sau {{seconds}} giây.",
+      "providerUnavailable": "Dịch vụ đăng nhập đang tạm gián đoạn. Vui lòng thử lại sau ít phút.",
+      "unknown": "Đã có lỗi xảy ra. Vui lòng thử lại sau.",
+      "tooManyRequestsWait": "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau {{seconds}} giây.",
       "invalidOtp": "Mã chưa đúng hoặc đã hết hạn. Hãy kiểm tra email hoặc gửi lại mã.",
       "resetExpired": "Phiên đặt lại mật khẩu đã hết hạn. Hãy gửi lại mã để tiếp tục."
     },
