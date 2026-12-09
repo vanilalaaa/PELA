@@ -41,7 +41,12 @@ export const resetMockAccount = (store: KeyValueStore) => store.remove(KEY);
  * nhập); sai 3 lần liên tiếp → 429 khóa 30 giây. Mật khẩu mới = mật khẩu cũ hoặc `samePassword` → SAME_PASSWORD.
  * Email mới `taken@example.com` → 409. Xóa tài khoản đánh dấu email để đăng nhập lại bị chặn.
  */
-export function createMockAccountRepository(store: KeyValueStore = createMemoryKeyValueStore(), getEmail: () => string | null = () => null): AccountRepository {
+/** `newTokens`: cặp token trả sau khi đổi mật khẩu; bản dev lấy phiên thật của server giả (auth đã chạy trên đó). */
+export function createMockAccountRepository(
+  store: KeyValueStore = createMemoryKeyValueStore(),
+  getEmail: () => string | null = () => null,
+  newTokens: () => { accessToken: string; refreshToken: string } = () => NEW_TOKENS,
+): AccountRepository {
   const act = async <T,>(run: (s: MockAccountState) => T | Promise<T>): Promise<T> => {
     const s = await readMockAccount(store);
     await mockCall(() => null, null);
@@ -77,7 +82,7 @@ export function createMockAccountRepository(store: KeyValueStore = createMemoryK
         if (newPassword === currentPassword || newPassword === data.samePassword) {
           throw new ApiRequestError(422, 'SAME_PASSWORD', 'New password must differ');
         }
-        return NEW_TOKENS;
+        return newTokens();
       }),
     getEmailChange: async () => {
       const s = await readMockAccount(store);

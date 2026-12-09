@@ -4,7 +4,6 @@
  * Container chỉ lấy mock kiểu cũ qua file này (luật dependency-cruiser).
  */
 import type { KeyValueStore } from '../core/infrastructure/storage/keyValueStore';
-import { createMockAuthRepository } from '../features/auth/infrastructure/MockAuthRepository';
 import { createMockWritingRepository } from '../features/writing/infrastructure/MockWritingRepository';
 import { createMockOnboardingRepository } from '../features/onboarding/infrastructure/MockOnboardingRepository';
 import { createMockPlacementRepository } from '../features/placement/infrastructure/MockPlacementRepository';
@@ -25,11 +24,12 @@ import { createMockLevelRepository } from '../features/level/infrastructure/Mock
 export interface LegacyMockSession {
   fullName(): string | null;
   email(): string | null;
+  /** Token sau khi đổi mật khẩu ở mock tài khoản; bỏ trống = token mẫu của mock. */
+  newTokens?: () => { accessToken: string; refreshToken: string };
 }
 
 export function createLegacyMocks(mockStore: KeyValueStore, session: LegacyMockSession) {
   return {
-    auth: () => createMockAuthRepository(mockStore),
     writing: createMockWritingRepository,
     onboarding: () => createMockOnboardingRepository(mockStore),
     placement: () => createMockPlacementRepository(mockStore),
@@ -40,7 +40,7 @@ export function createLegacyMocks(mockStore: KeyValueStore, session: LegacyMockS
     challenge: createMockChallengeRepository,
     listening: createMockListeningRepository,
     profile: () => createMockProfileRepository(mockStore, session.fullName),
-    account: () => createMockAccountRepository(mockStore, session.email),
+    account: () => createMockAccountRepository(mockStore, session.email, session.newTokens),
     social: () => createMockSocialRepository(mockStore),
     gamification: () => createMockGamificationRepository(mockStore),
     settings: createMockSettingsRepository,

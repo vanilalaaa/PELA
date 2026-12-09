@@ -55,6 +55,8 @@ export interface MockWiringDeps {
 export interface MockWiring {
   /** Client openapi-fetch chạy trên server giả: `Api<Feature>Repository` dùng nó ở chế độ mock. */
   client: PelaClient;
+  /** Cấp phiên mới của server giả cho người học mặc định (mock tài khoản kiểu cũ dùng sau khi đổi mật khẩu). */
+  issueSession(): { accessToken: string; refreshToken: string };
   dev: DevMockTools;
 }
 

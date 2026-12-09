@@ -8,6 +8,7 @@
 import type { Database } from '@nozbe/watermelondb';
 import { initI18n } from '../core/infrastructure/i18n';
 import { createSqliteDatabase } from '../core/infrastructure/database';
+import type { PelaClient } from '@pela/api-contract';
 import { createApiClient, readApiBaseUrl, type ApiClient } from '../core/infrastructure/http';
 import { createSecureTokenStore } from '../core/infrastructure/http/secureTokenStore';
 import { createRememberableTokenStore } from '../core/infrastructure/http/rememberableTokenStore';
@@ -126,6 +127,26 @@ function pick<R>(feature: FeatureName, mock: () => R, api?: (client: ApiClient['
   return mock();
 }
 
+/** Base URL chắc chắn không tới được (TLD .invalid): bản production chưa cấu hình backend thì báo lỗi mạng. */
+const UNCONFIGURED_API_BASE_URL = 'http://api.not-configured.invalid/v1';
+let unconfiguredClient: PelaClient | null = null;
+
+/**
+ * Client cho tính năng đã chuyển sang `Api<Feature>Repository`: backend thật khi nguồn là 'api', server giả của
+ * mockWiring khi nguồn là 'mock' (chỉ bản dev). Cùng một repository và bộ chuyển DTO cho cả hai chế độ.
+ */
+function clientFor(feature: FeatureName): PelaClient {
+  if (dataSourceOf(feature) === 'api' && apiClient) return apiClient.client;
+  if (mockWiring) return mockWiring.client;
+  if (apiClient) return apiClient.client;
+  unconfiguredClient ??= createApiClient({
+    baseUrl: UNCONFIGURED_API_BASE_URL,
+    tokenStore,
+    onSessionExpired: () => sessionExpiredListeners.forEach((listener) => listener()),
+  }).client;
+  return unconfiguredClient;
+}
+
 /** Bộ sinh id phía client (outbox, answer_id, report_id) — expo-crypto randomUUID. */
 export const idGenerator: IdGeneratorPort = createCryptoIdGenerator();
 
@@ -149,12 +170,6 @@ export const sessionSnapshots: SessionSnapshotStore = {
 /** Bản nháp khảo sát (ROB-1) trên WatermelonDB localStorage. */
 const surveyDrafts = createWatermelonSurveyDraftStore(getDatabase);
 
-/** Mock kiểu cũ (tạm, xem legacyMocks.ts). */
-const legacyMocks = createLegacyMocks(mockStore, {
-  fullName: () => useSession.getState().me?.fullName ?? null,
-  email: () => useSession.getState().me?.email ?? null,
-});
-
 /** Server giả và công cụ dev; null ở bản production (metro.config.js thay bằng mockWiring.stub.ts). */
 const mockWiring = createMockWiring({
   mockStore,
@@ -162,6 +177,13 @@ const mockWiring = createMockWiring({
   onSessionExpired: () => sessionExpiredListeners.forEach((listener) => listener()),
   getDatabase,
   useCases: () => useCases,
+});
+
+/** Mock kiểu cũ (tạm, xem legacyMocks.ts). */
+const legacyMocks = createLegacyMocks(mockStore, {
+  fullName: () => useSession.getState().me?.fullName ?? null,
+  email: () => useSession.getState().me?.email ?? null,
+  newTokens: mockWiring ? () => mockWiring.issueSession() : undefined,
 });
 
 /** Công cụ cho DevUiKit; null ở bản production. */
@@ -175,7 +197,7 @@ export async function clearLearningSnapshotsForDev(): Promise<void> {
 
 /** Use case của mọi tính năng, đã tiêm repository (mock hoặc API). */
 export const useCases: UseCases = {
-  auth: createAuthUseCases(pick('auth', legacyMocks.auth, createApiAuthRepository), tokenStore),
+  auth: createAuthUseCases(createApiAuthRepository(clientFor('auth')), tokenStore),
   onboarding: createOnboardingUseCases(pick('onboarding', legacyMocks.onboarding), surveyDrafts),
   placement: createPlacementUseCases(
     pick('placement', legacyMocks.placement),
