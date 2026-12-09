@@ -1,5 +1,6 @@
 import type { Schemas } from '@pela/api-contract';
 import authFixture from '@pela/fixtures/mock/auth.json';
+import credentials from '@pela/fixtures/mock/credentials.json';
 import { fail, noContent, reply, type FakeServer } from '../../../../core/infrastructure/fakeServer';
 import type { KeyValueStore } from '../../../../core/infrastructure/storage/keyValueStore';
 
@@ -20,8 +21,6 @@ interface ErrorAccount {
 
 export interface AuthFixture {
   me: Schemas['Me'];
-  wrongPassword: string;
-  samePassword: string;
   otpCode: string;
   resetTokenTtlSec: number;
   lockMinutes: number;
@@ -31,6 +30,8 @@ export interface AuthFixture {
 }
 
 export const AUTH_FIXTURE = authFixture as unknown as AuthFixture;
+/** Mật khẩu mẫu dùng chung với mock tài khoản kiểu cũ (credentials.json). */
+export const CREDENTIALS: { wrongPassword: string; samePassword: string } = credentials;
 
 /** Khoá trong kho của MockAccountRepository (mock kiểu cũ) ghi email đã xóa tài khoản. */
 const LEGACY_ACCOUNT_KEY = 'mock.account';
@@ -86,7 +87,7 @@ export function registerAuthHandlers(server: FakeServer, deps: AuthHandlerDeps =
       const email = emailOf(req.body);
       const blocked = (await deletedAccount(email)) ?? errorFor(email, 'login');
       if (blocked) return blocked;
-      if ((req.body as { password?: string }).password === data.wrongPassword) return fail(401, 'INVALID_CREDENTIALS');
+      if ((req.body as { password?: string }).password === CREDENTIALS.wrongPassword) return fail(401, 'INVALID_CREDENTIALS');
       return reply(200, server.sessions.issue(data.me.userId));
     },
     { public: true },
@@ -129,7 +130,7 @@ export function registerAuthHandlers(server: FakeServer, deps: AuthHandlerDeps =
     (req) => {
       const body = req.body as { resetToken?: string; newPassword?: string };
       if (body.resetToken === data.expiredResetToken) return fail(401, 'INVALID_RESET_TOKEN');
-      if (body.newPassword === data.samePassword) return fail(422, 'SAME_PASSWORD');
+      if (body.newPassword === CREDENTIALS.samePassword) return fail(422, 'SAME_PASSWORD');
       return noContent();
     },
     { public: true },
