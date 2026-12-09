@@ -4,13 +4,15 @@ import type { TokenStore } from './tokenStore';
 
 /**
  * Endpoint /auth/* công khai: không gắn Bearer, không refresh khi 401 (vd. login sai mật khẩu
- * trả 401 INVALID_CREDENTIALS — không phải phiên hết hạn). /auth/logout cần token nên không ở đây.
+ * trả 401 INVALID_CREDENTIALS, social-login sai idToken trả 401 INVALID_SOCIAL_TOKEN — không phải phiên hết hạn). /auth/logout cần token nên không ở đây.
  */
 export function isPublicAuthPath(schemaPath: string): boolean {
   return (
     schemaPath === '/auth/login' ||
     schemaPath === '/auth/register' ||
     schemaPath === '/auth/refresh' ||
+    schemaPath === '/auth/social-login' ||
+    schemaPath === '/auth/resend-verification' ||
     schemaPath.startsWith('/auth/password/')
   );
 }
