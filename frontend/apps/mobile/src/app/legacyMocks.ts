@@ -4,7 +4,6 @@
  * Container chỉ lấy mock kiểu cũ qua file này (luật dependency-cruiser).
  */
 import type { KeyValueStore } from '../core/infrastructure/storage/keyValueStore';
-import { createMockWritingRepository } from '../features/writing/infrastructure/MockWritingRepository';
 import { createMockOnboardingRepository } from '../features/onboarding/infrastructure/MockOnboardingRepository';
 import { createMockPlacementRepository } from '../features/placement/infrastructure/MockPlacementRepository';
 import { createMockHomeRepository } from '../features/home/infrastructure/MockHomeRepository';
@@ -30,7 +29,6 @@ export interface LegacyMockSession {
 
 export function createLegacyMocks(mockStore: KeyValueStore, session: LegacyMockSession) {
   return {
-    writing: createMockWritingRepository,
     onboarding: () => createMockOnboardingRepository(mockStore),
     placement: () => createMockPlacementRepository(mockStore),
     home: () => createMockHomeRepository(mockStore),

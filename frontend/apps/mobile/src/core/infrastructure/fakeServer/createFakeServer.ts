@@ -91,6 +91,8 @@ export interface FakeServer {
   slice<T>(name: string, init: () => T): FakeSlice<T>;
   readonly sessions: FakeSessions;
   now(): number;
+  /** UUID xác định do "server" cấp: `{prefix}-0000-4000-8000-{số thứ tự 12 chữ số}`; `prefix` là 8 ký tự hex. */
+  nextId(prefix: string): string;
   inject(fault: FakeFault): () => void;
   clearFaults(): void;
   defineScenario(scenario: FakeScenario): void;
@@ -181,6 +183,7 @@ export function createFakeServer(options: FakeServerOptions = {}): FakeServer {
 
   const sessionSlice = slice<SessionData>('__sessions', () => ({ seq: 0, access: {}, refresh: {} }));
   const idempotencySlice = slice<Record<string, IdempotencyEntry>>('__idempotency', () => ({}));
+  const idSlice = slice<Record<string, number>>('__ids', () => ({}));
 
   const sessions: FakeSessions = {
     issue(userId) {
@@ -280,6 +283,13 @@ export function createFakeServer(options: FakeServerOptions = {}): FakeServer {
     slice,
     sessions,
     now,
+    nextId(prefix) {
+      if (!/^[0-9a-f]{8}$/.test(prefix)) throw new Error(`Fake id prefix must be 8 hex chars: ${prefix}`);
+      const seq = idSlice.get();
+      seq[prefix] = (seq[prefix] ?? 0) + 1;
+      dirty = true;
+      return `${prefix}-0000-4000-8000-${String(seq[prefix]).padStart(12, '0')}`;
+    },
     inject(fault) {
       faults.push(fault);
       return () => {

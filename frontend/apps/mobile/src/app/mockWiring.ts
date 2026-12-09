@@ -16,6 +16,7 @@ import {
   writeMockOnboarding,
 } from '../core/infrastructure/mock';
 import { AUTH_FIXTURE, registerAuthHandlers } from '../features/auth/infrastructure/mock/authHandlers';
+import { registerWritingHandlers } from '../features/writing/infrastructure/mock/writingHandlers';
 import { createWatermelonSurveyDraftStore } from '../features/onboarding/infrastructure/WatermelonSurveyDraftStore';
 import { createWatermelonPlacementProgressStore } from '../features/placement/infrastructure/WatermelonPlacementProgressStore';
 import { resetMockPlacement } from '../features/placement/infrastructure/MockPlacementRepository';
@@ -34,6 +35,7 @@ const MOCK_MODES: readonly DevMockMode[] = ['normal', 'error', 'empty'];
 export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSessionExpired, getDatabase, useCases }) => {
   const server = createFakeServer({ store: mockStore, latencyMs: () => pickMockLatency(Math.random()) });
   registerAuthHandlers(server, { legacyAccountStore: mockStore });
+  registerWritingHandlers(server, { learnerLevel: () => AUTH_FIXTURE.me.cefrLevel ?? null });
   const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired, fetchFn: server.fetch });
 
   return {

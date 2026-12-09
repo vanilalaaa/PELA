@@ -229,7 +229,7 @@ export const useCases: UseCases = {
     createWatermelonFinalTestProgressStore(getDatabase),
   ),
   challenge: createChallengeUseCases(pick('challenge', legacyMocks.challenge)),
-  writing: createWritingUseCases(pick('writing', legacyMocks.writing, createApiWritingRepository)),
+  writing: createWritingUseCases(createApiWritingRepository(clientFor('writing'))),
   listening: createListeningUseCases(pick('listening', legacyMocks.listening)),
   profile: createProfileUseCases(
     pick('profile', legacyMocks.profile),

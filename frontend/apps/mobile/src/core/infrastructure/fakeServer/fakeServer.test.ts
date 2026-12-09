@@ -167,6 +167,14 @@ describe('fake server', () => {
     expect(() => server.setScenario('nope', true)).toThrow();
   });
 
+  it('nextId cấp UUID tăng dần theo prefix; prefix sai báo lỗi', () => {
+    const server = createFakeServer();
+    expect(server.nextId('8d000000')).toBe('8d000000-0000-4000-8000-000000000001');
+    expect(server.nextId('8d000000')).toBe('8d000000-0000-4000-8000-000000000002');
+    expect(server.nextId('a1000000')).toBe('a1000000-0000-4000-8000-000000000001');
+    expect(() => server.nextId('xyz')).toThrow();
+  });
+
   it('độ trễ lấy từ latencyMs cho mỗi yêu cầu', async () => {
     const latencyMs = vi.fn(() => 0);
     const { api } = setup({ latencyMs });

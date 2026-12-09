@@ -19,7 +19,6 @@ import { createMockRoadmapRepository } from './roadmap/infrastructure/MockRoadma
 import { createMockSettingsRepository } from './settings/infrastructure/MockSettingsRepository';
 import { createMockSocialRepository } from './social/infrastructure/MockSocialRepository';
 import { createMockSyncRepository } from './sync/infrastructure/MockSyncRepository';
-import { createMockWritingRepository } from './writing/infrastructure/MockWritingRepository';
 
 /** Chạy hết timer giả để lời gọi mock xong. */
 async function run<T>(promise: Promise<T>): Promise<T> {
@@ -129,11 +128,6 @@ describe('Mock repositories', () => {
     useDevMockSettings.getState().setMode('error');
     const code = await run(repo.getCurrent('daily')).catch((e: { code: string }) => e.code);
     expect(code).toBe('MOCK_FORCED_ERROR');
-  });
-
-  it('writing: nộp bài giữ submissionId do client sinh', async () => {
-    const r = await run(createMockWritingRepository().submit({ submissionId: 'sub-1', promptSource: 'freeform', text: 'x' }));
-    expect(r).toEqual({ submissionId: 'sub-1', status: 'pending' });
   });
 
   it('listening: danh sách clip không lộ audio/câu hỏi', async () => {

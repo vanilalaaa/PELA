@@ -21,7 +21,7 @@ export function createWritingUseCases(repo: WritingRepository): WritingUseCases 
     generatePrompt: (input) => repo.generatePrompt(input),
     submit: (input) => repo.submit(input),
     getSubmission: (id) => repo.getSubmission(id),
-    getHistory: (limit) => repo.getHistory(limit),
+    getHistory: (query) => repo.getHistory(query),
     addVocabSuggestion: (id) => repo.addVocabSuggestion(id),
     submitForPrompt: (submissionId, prompt, text) => repo.submit(buildSubmitInput(submissionId, prompt, text)),
   };
