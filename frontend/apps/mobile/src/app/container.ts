@@ -16,8 +16,9 @@ import { createSecureKeyValueStore } from '../core/infrastructure/storage/secure
 import type { UseCases } from './UseCasesContext';
 import { createAuthUseCases } from '../features/auth/application';
 import { createApiAuthRepository } from '../features/auth/infrastructure/ApiAuthRepository';
-import { createWritingUseCases } from '../features/writing/application';
+import { createWritingDraftUseCases, createWritingUseCases } from '../features/writing/application';
 import { createApiWritingRepository } from '../features/writing/infrastructure/ApiWritingRepository';
+import { createWatermelonWritingDraftStore } from '../features/writing/infrastructure/WatermelonWritingDraftStore';
 import { createOnboardingUseCases } from '../features/onboarding/application/onboardingUseCases';
 import { createWatermelonSurveyDraftStore } from '../features/onboarding/infrastructure/WatermelonSurveyDraftStore';
 import { parseSessionSnapshot, type SessionSnapshotStore } from './session/sessionSnapshot';
@@ -227,6 +228,8 @@ export const useCases: UseCases = {
   ),
   challenge: createChallengeUseCases(legacy('challenge', legacyMocks.challenge)),
   writing: createWritingUseCases(createApiWritingRepository(clientFor('writing'))),
+  // Nháp Writing chỉ ở máy (Release 1.0); Bảng 6.8 có nháp trên server (API-4) chưa có trong openapi.
+  writingDrafts: createWritingDraftUseCases(createWatermelonWritingDraftStore(getDatabase), idGenerator, () => new Date()),
   listening: createListeningUseCases(legacy('listening', legacyMocks.listening)),
   profile: createProfileUseCases(
     legacy('profile', legacyMocks.profile),
