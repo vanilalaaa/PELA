@@ -11,8 +11,9 @@ ADR 0008–0012. Các mục "Lô C/D/E/F/G - điểm tự quyết" bên dưới 
   gia. Chuẩn bị trước: lệnh `pg_dump` backup, danh sách từng bước, số lượt Gemini dự kiến. Không chạy khi chưa được đồng ý.
 - **Còn chờ người dùng:** thông tin SMTP (K22/C11), email hỗ trợ (K19), cấu hình Firebase (K20), tạo bucket
   `vocabulary-media` (K1).
-- **Chưa chốt:** lọc `source` ở app-reports (C14), API-17 `/sync`, API-25 `POST /me/password/verify`, xác nhận cho tài
-  khoản chỉ đăng nhập Google.
+- **Đã chốt 10/12:** lọc `source` ở app-reports (C14, làm); API-17 tách `sync/push` + `sync/pull`, chốt openapi trước,
+  code sau lô A–H; API-25 thay bằng `/me/reauth` + `/me/reauth/otp` và quy tắc tài khoản chỉ Google (ADR 0013).
+- **Chưa chốt:** không còn.
 
 ## Roadmap / Final Test / Placement (P11–P15)
 
