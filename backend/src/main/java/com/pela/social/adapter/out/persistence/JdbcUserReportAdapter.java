@@ -34,17 +34,61 @@ public class JdbcUserReportAdapter implements UserReportPort {
             report_id, reporter_id, target_id, reason, note, status, action, ban_days, resolved_by, resolved_at,
             created_at""";
 
-    @Override
-    public List<AdminRow> page(boolean closed, int offset, int limit) {
-        return jdbc.query("SELECT " + ADMIN_COLUMNS + " FROM user_report WHERE (status <> 'open') = ?"
-                + " ORDER BY created_at DESC, report_id OFFSET ? LIMIT ?", JdbcUserReportAdapter::mapRow, closed,
-                offset, limit);
+    private static final String FILTER = " " + """
+             WHERE (status <> 'open') = ? AND (CAST(? AS text) IS NULL OR reason = ?)
+               AND (CAST(? AS timestamptz) IS NULL OR created_at >= ?)
+               AND (CAST(? AS timestamptz) IS NULL OR created_at < ?)""";
+
+    private static Object[] filterArgs(ReportFilter f, Object... extra) {
+        Timestamp from = f.from() == null ? null : Timestamp.from(f.from());
+        Timestamp to = f.to() == null ? null : Timestamp.from(f.to());
+        Object[] base = {f.closed(), f.reason(), f.reason(), from, from, to, to};
+        Object[] out = java.util.Arrays.copyOf(base, base.length + extra.length);
+        System.arraycopy(extra, 0, out, base.length, extra.length);
+        return out;
     }
 
     @Override
-    public long count(boolean closed) {
-        Long n = jdbc.queryForObject("SELECT count(*) FROM user_report WHERE (status <> 'open') = ?", Long.class,
-                closed);
+    public List<AdminRow> page(ReportFilter filter, int offset, int limit) {
+        return jdbc.query("SELECT " + ADMIN_COLUMNS + " FROM user_report" + FILTER
+                + " ORDER BY created_at " + (filter.ascending() ? "ASC" : "DESC") + ", report_id OFFSET ? LIMIT ?",
+                JdbcUserReportAdapter::mapRow, filterArgs(filter, offset, limit));
+    }
+
+    @Override
+    public long count(ReportFilter filter) {
+        Long n = jdbc.queryForObject("SELECT count(*) FROM user_report" + FILTER, Long.class, filterArgs(filter));
+        return n == null ? 0 : n;
+    }
+
+    @Override
+    public java.util.Map<String, Long> countByStatus() {
+        java.util.Map<String, Long> out = new java.util.LinkedHashMap<>();
+        out.put("open", 0L);
+        out.put("closed", 0L);
+        jdbc.query("SELECT CASE WHEN status = 'open' THEN 'open' ELSE 'closed' END AS s, count(*) AS n"
+                + " FROM user_report GROUP BY 1", rs -> {
+                    out.put(rs.getString("s"), rs.getLong("n"));
+                });
+        return out;
+    }
+
+    @Override
+    public long countAbout(UUID targetId) {
+        Long n = jdbc.queryForObject("SELECT count(*) FROM user_report WHERE target_id = ?", Long.class, targetId);
+        return n == null ? 0 : n;
+    }
+
+    @Override
+    public List<AdminRow> byReporter(UUID reporterId, int limit) {
+        return jdbc.query("SELECT " + ADMIN_COLUMNS + " FROM user_report WHERE reporter_id = ?"
+                + " ORDER BY created_at DESC LIMIT ?", JdbcUserReportAdapter::mapRow, reporterId, limit);
+    }
+
+    @Override
+    public long countByReporter(UUID reporterId) {
+        Long n = jdbc.queryForObject("SELECT count(*) FROM user_report WHERE reporter_id = ?", Long.class,
+                reporterId);
         return n == null ? 0 : n;
     }
 

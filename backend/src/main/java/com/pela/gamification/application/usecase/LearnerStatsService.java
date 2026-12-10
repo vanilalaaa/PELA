@@ -27,6 +27,11 @@ public class LearnerStatsService implements LearnerStatsUseCase {
     }
 
     @Override
+    public java.util.List<ActivityItem> recentActivity(UUID userId, int limit) {
+        return totals.recentActivity(userId, limit);
+    }
+
+    @Override
     public long totalLessonsCompleted() {
         return totals.totalLessonsCompleted();
     }

@@ -16,6 +16,8 @@ public class WritingPromptAdminService implements WritingPromptAdminUseCase {
 
     static final Set<String> STATUSES = Set.of("active", "retired");
     static final Set<String> LEVELS = Set.of("A1", "A2", "B1", "B2", "C1", "C2");
+    static final int TEXT_MAX = 2000;
+    static final int HINT_MAX = 500;
 
     private final WritingPromptAdminPort port;
 
@@ -47,6 +49,32 @@ public class WritingPromptAdminService implements WritingPromptAdminUseCase {
         port.update(questionId, edit);
         return port.find(questionId)
                 .orElseThrow(() -> new NotFoundException("QUESTION_NOT_FOUND", "Question not found", null));
+    }
+
+    @Override
+    public void validateNew(NewPrompt p) {
+        var issues = com.pela.writing.domain.WritingPromptRules.validate(new com.pela.writing.domain.WritingPromptRules.Draft(
+                p.text(), p.rubricHint(), p.minWords(), p.maxWords(), p.topic(), p.cefrLevel(), p.taskType()),
+                java.util.List.of());
+        if (p.text() != null && p.text().strip().length() > TEXT_MAX) {
+            issues = new java.util.ArrayList<>(issues);
+            issues.add(new com.pela.writing.domain.WritingPromptRules.Issue("text", "TEXT_TOO_LONG"));
+        }
+        if (p.rubricHint() != null && p.rubricHint().length() > HINT_MAX) {
+            issues = new java.util.ArrayList<>(issues);
+            issues.add(new com.pela.writing.domain.WritingPromptRules.Issue("scoringNote", "SCORING_NOTE_TOO_LONG"));
+        }
+        if (!issues.isEmpty()) {
+            throw new com.pela.shared.domain.exception.ValidationFailedException("VALIDATION_FAILED",
+                    "Writing prompt is invalid", issues.stream()
+                            .map(i -> java.util.Map.of("field", i.field(), "code", i.code())).toList());
+        }
+    }
+
+    @Override
+    public PromptRow create(NewPrompt prompt, float[] embedding, String embeddingModel) {
+        port.insert(prompt, embedding, embeddingModel);
+        return port.find(prompt.questionId()).orElseThrow();
     }
 
     @Override

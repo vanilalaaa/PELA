@@ -1,7 +1,12 @@
 package com.pela.admin;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -11,7 +16,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.pela.identity.application.port.in.UserAdministrationUseCase;
 import com.pela.identity.application.port.out.SupabaseAuthPort;
+import com.pela.shared.application.port.out.EmailPort;
+import com.pela.shared.application.port.out.StoragePort;
+import java.util.Map;
 import com.pela.support.PostgresIntegrationTest;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,6 +46,15 @@ class AdminManagementIT extends PostgresIntegrationTest {
 
     @MockitoBean
     SupabaseAuthPort supabase;
+
+    @MockitoBean
+    EmailPort email;
+
+    @MockitoBean
+    StoragePort storage;
+
+    @Autowired
+    UserAdministrationUseCase administration;
 
     UUID admin;
     UUID learner;
@@ -82,29 +100,61 @@ class AdminManagementIT extends PostgresIntegrationTest {
         call(admin, get("/v1/admin/users").param("q", tag).param("status", "suspended"))
                 .andExpect(jsonPath("$.total").value(0));
         call(admin, get("/v1/admin/users").param("limit", "0")).andExpect(status().isUnprocessableEntity());
+        // C1b, C2, C15
+        call(admin, get("/v1/admin/users").param("q", tag).param("sort", "fullName:asc").param("include", "counts"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.counts.active").isNumber())
+                .andExpect(jsonPath("$.counts.pending_deletion").isNumber());
+        call(admin, get("/v1/admin/users").param("sort", "password:asc")).andExpect(status().isUnprocessableEntity());
+        call(admin, get("/v1/admin/users").param("from", "2026-12-10").param("to", "2026-12-01"))
+                .andExpect(status().isUnprocessableEntity());
+        call(admin, get("/v1/admin/users").param("q", tag).param("from", "2000-01-01").param("to", "2000-01-02"))
+                .andExpect(jsonPath("$.total").value(0));
         call(admin, get("/v1/admin/users/" + learner)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.starTotal").value(0))
-                .andExpect(jsonPath("$.reports").isArray());
+                .andExpect(jsonPath("$.reportsAbout.total").value(0))
+                .andExpect(jsonPath("$.reportsBy.items").isArray())
+                .andExpect(jsonPath("$.activity").isArray());
+        // C9: id của Admin → 404 như không tồn tại
+        call(admin, get("/v1/admin/users/" + admin)).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("USER_NOT_FOUND"));
     }
 
     @Test
     void suspendUnsuspendAndDeleteAreLoggedAndRejectAdminTargets() throws Exception {
         UUID second = user("learner", "Second " + tag);
-        json(admin, post("/v1/admin/users/suspend"), "{\"userIds\":[\"" + learner + "\",\"" + admin
-                + "\"],\"days\":3,\"reason\":\"spam\"}")
+        // Một id: lỗi rõ ràng (C9, C16)
+        json(admin, post("/v1/admin/users/suspend"), "{\"userIds\":[\"" + admin + "\"],\"days\":3,\"reason\":\"spam\"}")
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.error.code").value("TARGET_IS_ADMIN"));
-        assertThat(jdbc.queryForObject("SELECT status FROM users WHERE user_id = ?", String.class, learner))
-                .isEqualTo("active");
 
-        json(admin, post("/v1/admin/users/suspend"), "{\"userIds\":[\"" + learner + "\",\"" + second
-                + "\"],\"days\":3,\"reason\":\"spam\"}")
-                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(2));
+        // Nhiều id: xử lý từng id, id không hợp lệ vào skipped (C10)
+        UUID missing = UUID.randomUUID();
+        json(admin, post("/v1/admin/users/suspend"), "{\"userIds\":[\"" + learner + "\",\"" + second + "\",\""
+                + admin + "\",\"" + missing + "\"],\"days\":3,\"reason\":\"spam\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.succeeded.length()").value(2))
+                .andExpect(jsonPath("$.succeeded[0].authSync").value("done"))
+                .andExpect(jsonPath("$.skipped.length()").value(2))
+                .andExpect(jsonPath("$.skipped[0].reason").value("target_is_admin"))
+                .andExpect(jsonPath("$.skipped[1].reason").value("not_found"));
         assertThat(logs("user.suspend", learner)).isEqualTo(1);
         verify(supabase).setBan(eq(learner), eq("72h"));
+        // C11: email báo khoá
+        verify(email).send(eq("ad-" + learner + "@example.test"), eq("account-suspended-temporary"), anyMap());
         call(learner, get("/v1/me")).andExpect(status().isForbidden());
 
+        json(admin, post("/v1/admin/users/suspend"), "{\"userIds\":[\"" + learner + "\"],\"days\":5,\"reason\":\"x\"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("ACCOUNT_ALREADY_SUSPENDED"))
+                .andExpect(jsonPath("$.error.details.suspendedUntil").isNotEmpty());
+        json(admin, post("/v1/admin/users/suspend"), "{\"userIds\":[\"" + learner + "\",\"" + second
+                + "\"],\"days\":5,\"reason\":\"x\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.succeeded.length()").value(0))
+                .andExpect(jsonPath("$.skipped[0].reason").value("already_suspended"));
+
         json(admin, post("/v1/admin/users/unsuspend"), "{\"userIds\":[\"" + learner + "\"]}")
-                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].after").value("active"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.succeeded[0].after").value("active"));
         verify(supabase).setBan(eq(learner), eq("none"));
         call(learner, get("/v1/me")).andExpect(status().isOk());
         json(admin, post("/v1/admin/users/unsuspend"), "{\"userIds\":[\"" + learner + "\"]}")
@@ -119,8 +169,12 @@ class AdminManagementIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.after").value("pending_deletion"))
                 .andExpect(jsonPath("$.deletionScheduledAt").isNotEmpty());
         assertThat(logs("user.delete", second)).isEqualTo(1);
-        call(admin, delete("/v1/admin/users/" + second)).andExpect(status().isConflict());
+        call(admin, delete("/v1/admin/users/" + second)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("ACCOUNT_PENDING_DELETION"))
+                .andExpect(jsonPath("$.error.details.deletionScheduledAt").isNotEmpty());
         call(admin, delete("/v1/admin/users/" + admin)).andExpect(status().isForbidden());
+        call(admin, get("/v1/admin/users").param("q", "second " + tag))
+                .andExpect(jsonPath("$.items[0].user.deletionScheduledAt").isNotEmpty());
     }
 
     @Test
@@ -156,8 +210,11 @@ class AdminManagementIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.reported.userId").value(learner.toString()));
         json(admin, post("/v1/admin/reports/" + r1 + "/ban"), "{\"days\":7,\"reason\":\"spam\"}")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("actioned"))
-                .andExpect(jsonPath("$.action").value("ban_temporary"));
+                .andExpect(jsonPath("$.report.status").value("actioned"))
+                .andExpect(jsonPath("$.user.status").value("suspended"))
+                .andExpect(jsonPath("$.user.suspendedUntil").isNotEmpty())
+                .andExpect(jsonPath("$.closedReportIds.length()").value(2))
+                .andExpect(jsonPath("$.authSync").value("done"));
         assertThat(jdbc.queryForObject("SELECT status FROM user_report WHERE report_id = ?", String.class, r2))
                 .isEqualTo("actioned");
         assertThat(jdbc.queryForObject("SELECT status FROM users WHERE user_id = ?", String.class, learner))
@@ -171,9 +228,26 @@ class AdminManagementIT extends PostgresIntegrationTest {
                 r3, reporter, other);
         call(admin, post("/v1/admin/reports/" + r3 + "/ignore")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("dismissed"));
-        call(admin, get("/v1/admin/reports").param("status", "closed").param("limit", "100"))
-                .andExpect(status().isOk());
-        call(admin, get("/v1/admin/users/" + learner)).andExpect(jsonPath("$.reports.length()").value(2));
+        call(admin, get("/v1/admin/reports").param("status", "closed").param("limit", "100")
+                        .param("reason", "spam").param("sort", "createdAt:asc").param("include", "counts"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.counts.closed").isNumber());
+        call(admin, get("/v1/admin/reports").param("reason", "rude")).andExpect(status().isUnprocessableEntity());
+        call(admin, get("/v1/admin/users/" + learner))
+                .andExpect(jsonPath("$.reportsAbout.total").value(2))
+                .andExpect(jsonPath("$.reportsAbout.openCount").value(0))
+                .andExpect(jsonPath("$.reportsAbout.items.length()").value(2));
+        call(admin, get("/v1/admin/users/" + reporter))
+                .andExpect(jsonPath("$.reportsBy.total").value(2));
+
+        // ADR 0012: ban khi đang bị khoá vĩnh viễn → giữ vĩnh viễn, vẫn đóng báo cáo
+        jdbc.update("UPDATE users SET suspended_until = NULL WHERE user_id = ?", learner);
+        UUID r4 = UUID.randomUUID();
+        jdbc.update("INSERT INTO user_report (report_id, reporter_id, target_id, reason) VALUES (?, ?, ?, 'spam')",
+                r4, reporter, learner);
+        json(admin, post("/v1/admin/reports/" + r4 + "/ban"), "{\"days\":1,\"reason\":\"again\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.suspendedUntil").doesNotExist());
     }
 
     @Test
@@ -184,22 +258,74 @@ class AdminManagementIT extends PostgresIntegrationTest {
                 VALUES (?, ?, 'bug', 'crash', 'settings', '{"screen":"home"}')
                 """, reportId, learner);
         jdbc.update("INSERT INTO app_rating (user_id, stars, comment) VALUES (?, 4, 'ok')", learner);
+        jdbc.update("UPDATE app_report SET screenshot_path = 'reports/shot.png' WHERE report_id = ?", reportId);
+        org.mockito.Mockito.when(storage.signedUrl(eq(StoragePort.IMPORTS_BUCKET), eq("reports/shot.png"), org.mockito.ArgumentMatchers.any()))
+                .thenReturn("https://signed.example.test/shot");
         call(admin, get("/v1/admin/app-reports/" + reportId)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.context.screen").value("home"));
+                .andExpect(jsonPath("$.context.screen").value("home"))
+                .andExpect(jsonPath("$.reporter.userId").value(learner.toString()))
+                .andExpect(jsonPath("$.related").doesNotExist())
+                .andExpect(jsonPath("$.screenshot.url").value("https://signed.example.test/shot"));
+        call(admin, get("/v1/admin/app-reports").param("category", "bug").param("source", "settings")
+                        .param("include", "counts").param("limit", "100"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.counts.open").isNumber());
+        call(admin, get("/v1/admin/app-reports").param("source", "email")).andExpect(status().isUnprocessableEntity());
+        // K29: Storage lỗi lần đầu → giữ đường dẫn, job dọn thử lại
+        doThrow(new StoragePort.StorageException("down", null)).when(storage).delete(StoragePort.IMPORTS_BUCKET, "reports/shot.png");
         json(admin, post("/v1/admin/app-reports/" + reportId + "/resolve"), "{\"note\":\"fixed in 1.0.1\"}")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("resolved"))
                 .andExpect(jsonPath("$.resolutionNote").value("fixed in 1.0.1"));
         call(admin, post("/v1/admin/app-reports/" + reportId + "/dismiss")).andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("SELECT screenshot_path FROM app_report WHERE report_id = ?", String.class,
+                reportId)).isEqualTo("reports/shot.png");
+        call(admin, get("/v1/admin/app-reports/" + reportId)).andExpect(jsonPath("$.screenshot").doesNotExist());
+        reset(storage);
+        purgeScreenshots();
+        assertThat(jdbc.queryForObject("SELECT screenshot_path FROM app_report WHERE report_id = ?", String.class,
+                reportId)).isNull();
         assertThat(logs("app_report.resolve", reportId)).isEqualTo(1);
-        call(admin, get("/v1/admin/app-ratings")).andExpect(status().isOk())
+        call(admin, get("/v1/admin/app-ratings").param("range", "year")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.trend.length()").value(12))
+                .andExpect(jsonPath("$.trend[11].count").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)))
                 .andExpect(jsonPath("$.summary.count").isNumber())
                 .andExpect(jsonPath("$.summary.distribution.4").isNumber());
         call(admin, get("/v1/admin/dashboard").param("range", "month")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.newLearnerSeries.length()").value(30))
                 .andExpect(jsonPath("$.totalLearners").isNumber())
-                .andExpect(jsonPath("$.learnersByLevel.A2").isNumber());
+                .andExpect(jsonPath("$.learnersByLevel.A2").isNumber())
+                .andExpect(jsonPath("$.pendingAuthSync").isNumber());
         call(admin, get("/v1/admin/dashboard").param("range", "year"))
                 .andExpect(jsonPath("$.newLearnerSeries.length()").value(12));
         call(admin, get("/v1/admin/dashboard").param("range", "day")).andExpect(status().isUnprocessableEntity());
+    }
+
+    @Autowired
+    com.pela.platform.application.port.in.AppFeedbackAdminUseCase feedback;
+
+    void purgeScreenshots() {
+        feedback.purgeClosedScreenshots();
+    }
+
+    @Test
+    void failedSupabaseBanIsQueuedAndRetried() throws Exception {
+        doThrow(new RuntimeException("supabase down")).when(supabase).setBan(eq(learner), anyString());
+        json(admin, post("/v1/admin/users/suspend"), "{\"userIds\":[\"" + learner + "\"],\"permanent\":true,\"reason\":\"x\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.succeeded[0].authSync").value("pending"));
+        verify(email).send(anyString(), eq("account-suspended-permanent"), anyMap());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM auth_ban_sync WHERE user_id = ?", Integer.class, learner))
+                .isEqualTo(1);
+        // Chưa đến hạn thử lại
+        jdbc.update("UPDATE auth_ban_sync SET next_attempt_at = now() - interval '1 minute' WHERE user_id = ?", learner);
+        administration.retryAuthSync();
+        assertThat(jdbc.queryForObject("SELECT attempts FROM auth_ban_sync WHERE user_id = ?", Integer.class, learner))
+                .isEqualTo(1);
+        reset(supabase);
+        jdbc.update("UPDATE auth_ban_sync SET next_attempt_at = now() - interval '1 minute' WHERE user_id = ?", learner);
+        administration.retryAuthSync();
+        verify(supabase).setBan(learner, "876000h");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM auth_ban_sync WHERE user_id = ?", Integer.class, learner))
+                .isZero();
     }
 }

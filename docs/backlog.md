@@ -148,7 +148,7 @@ ADR 0008–0012. Các mục "Lô C/D/E/F/G - điểm tự quyết" bên dưới 
   `/cancel`, `/admin/uploads`, nhập `roadmap_csv` (`/admin/imports/{id}/roadmap`, `/roadmap/save`), `/admin/topics` (+ PATCH, publish).
   Migration V20, V21. Job tự mở khoá 15 phút.
 - **Lô G - điểm tự quyết, cần chốt:** (1) Khoá/xoá do Admin: chặn ở backend + cấm phiên Supabase bằng `ban_duration`
-  (vĩnh viễn = 876000h); lỗi gọi Supabase chỉ ghi log. (2) Không gửi email khi khoá (API-43 yêu cầu). (3) Mẫu CSV lộ trình
+  (vĩnh viễn = 876000h); lỗi gọi Supabase chỉ ghi log. (2) ~~Không gửi email khi khoá~~ - đã gửi (lô 2). (3) Mẫu CSV lộ trình
   (`templates/roadmap-import-template.csv`): mỗi dòng một từ, `topic_order` tuỳ chọn, URL ảnh/audio phải là http(s); từ trùng
   từ đã có cùng trình độ chỉ cảnh báo và tạo bản ghi vocabulary mới. (4) Topic đã phát hành: sửa được cả `part_of_speech`;
   Topic nháp không thêm/xoá từ, muốn đổi cấu trúc thì nhập lại; chưa có xoá Topic nháp. (5) Kho đề xem từng kỹ năng
@@ -157,8 +157,21 @@ ADR 0008–0012. Các mục "Lô C/D/E/F/G - điểm tự quyết" bên dưới 
   dùng đường dẫn riêng `/imports/{id}/roadmap` thay vì `/preview`, `/save` của Listening. (8) Đổi tên Admin chưa có cooldown;
   ảnh đại diện Admin dùng `/account/avatar`. (9) Dashboard chưa có xu hướng đánh giá theo thời gian; chi tiết learner chưa
   có hoạt động học gần đây.
+- **Lô 2 (10/12/2026) - backend xong C1b–C16, K21, K26, K29:** lọc `from`/`to` theo `admin.dashboard_timezone`, `sort`
+  whitelist, `include=counts`; khoá hàng loạt trả `{succeeded, skipped}` (một id thì trả lỗi rõ ràng); email khi khoá;
+  ban từ báo cáo trả `{report, user, closedReportIds, authSync}`; lỗi Supabase ban/unban vào `auth_ban_sync`, `AuthBanSyncJob`
+  thử lại (backoff tối đa 60 phút), dashboard `pendingAuthSync`; chi tiết learner có `reportsAbout`, `reportsBy`, `activity`
+  (20 mục từ `star_event`); app-report có `reporter`, `related`, `screenshot` (URL ký 5 phút), đóng báo cáo thì xoá ảnh,
+  `ScreenshotCleanupJob` dọn lại; `/admin/app-ratings` có `trend` 12 điểm; `/admin/uploads` ảnh vào `vocabulary-media`
+  (`topicId` bắt buộc, trả `publicUrl`, `expiresAt`); `POST /admin/question-bank` tạo đề Writing thủ công (luật chung
+  `WritingPromptRules` = writingImport.ts, test vector chung); embedding lỗi → 503 `EMBEDDING_UNAVAILABLE`. Migration V24.
+  - Tự quyết, cần xác nhận: (1) "khoá đơn lẻ" = gửi đúng một id; (2) `sort` learner không có `lessonsCompleted` (cần SQL
+    xuyên module); (3) ảnh báo lỗi nằm ở bucket `imports`, learner chưa tải ảnh lên được; (4) ban khi tài khoản đã xoá hẳn
+    → tự đóng báo cáo rồi 409 `REPORTED_USER_DELETED`.
+  - **Admin-web cần đổi theo:** tên tham số/response ở các dòng "admin-web cần đổi" trong `docs/api-requests.md`.
+  - **Cần nhóm làm:** tạo bucket `vocabulary-media` (ADR 0010).
 - **Lệch so với yêu cầu admin-web (API-34, 36, 41–49):** xem mục "Đối chiếu lô G" trong `docs/api-requests.md`.
-- **Ánh xạ khảo sát (UC-18 bước 4, API-32), job `writing_file` (P15), xoá ảnh báo lỗi (DI-7):** chưa làm.
+- **Ánh xạ khảo sát (UC-18 bước 4, API-32), job `writing_file` (P15):** chưa làm. Xoá ảnh báo lỗi (DI-7) đã làm ở lô 2.
 
 ## Writing (lô H)
 

@@ -21,9 +21,20 @@ public class AdminActivityLogService implements AdminActivityLogUseCase {
     private final AdminActionLogPort log;
     private final GetPublicProfilesUseCase profiles;
 
-    public AdminActivityLogService(AdminActionLogPort log, GetPublicProfilesUseCase profiles) {
+    private final com.pela.shared.application.port.out.SettingsPort settings;
+
+    public AdminActivityLogService(AdminActionLogPort log, GetPublicProfilesUseCase profiles,
+            com.pela.shared.application.port.out.SettingsPort settings) {
         this.log = log;
         this.profiles = profiles;
+        this.settings = settings;
+    }
+
+    @Override
+    public LogPage search(UUID adminId, String actionType, java.time.LocalDate from, java.time.LocalDate to,
+            int page, int limit) {
+        var range = AdminInputs.dateRange(from, to, AdminInputs.zone(settings));
+        return list(adminId, actionType, range.fromInclusive(), range.toExclusive(), page, limit);
     }
 
     @Override

@@ -2092,15 +2092,20 @@ paths:
   /admin/users:
     get:
       summary: Danh sách learner (UC-16) - tìm, lọc, phân trang
-      description: q tìm theo họ tên, username, email (không phân biệt dấu).
+      description: |
+        q tìm theo họ tên, username, email (không phân biệt dấu). `from`, `to` lọc theo ngày đăng ký.
+        `sort=trường:asc|desc`, trường ∈ fullName, email, createdAt, cefrLevel, status (mặc định createdAt:desc);
+        trường khác → 422. `include=counts` thêm `counts` theo trạng thái (không theo bộ lọc).
       operationId: listLearners
       tags: [admin]
       parameters:
         - {name: q, in: query, schema: {type: string, maxLength: 100}}
-        - {name: status, in: query, schema: {type: string, enum: [active, suspended, pending_deletion, deleted]}}
+        - {name: status, in: query, schema: {type: string, enum: [active, suspended, pending_deletion]}}
         - {name: cefrLevel, in: query, schema: {type: string, enum: [A1, A2, B1, B2, C1, C2]}}
-        - {name: registeredFrom, in: query, schema: {type: string, format: date}}
-        - {name: registeredTo, in: query, schema: {type: string, format: date}}
+        - {name: from, in: query, description: "Ngày YYYY-MM-DD theo admin.dashboard_timezone (Asia/Ho_Chi_Minh), tính cả hai đầu; thiếu một đầu = không giới hạn; from > to → 422 (C15)", schema: {type: string, format: date}}
+        - {name: to, in: query, schema: {type: string, format: date}}
+        - {name: sort, in: query, schema: {type: string, pattern: '^[A-Za-z]+:(asc|desc)$'}}
+        - {name: include, in: query, schema: {type: string, enum: [counts]}}
         - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
       responses:
@@ -2116,6 +2121,14 @@ paths:
                   page: {type: integer}
                   limit: {type: integer}
                   total: {type: integer}
+                  counts:
+                    type: object
+                    description: Chỉ khi include=counts
+                    required: [active, suspended, pending_deletion]
+                    properties:
+                      active: {type: integer}
+                      suspended: {type: integer}
+                      pending_deletion: {type: integer}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403':
           description: ADMIN_REQUIRED
@@ -2135,7 +2148,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [user, starTotal, currentStreak, lessonsCompleted, wordsLearned, finalTestsPassed, reports]
+                required: [user, starTotal, currentStreak, lessonsCompleted, wordsLearned, finalTestsPassed, reportsAbout, reportsBy, activity]
                 properties:
                   user: {$ref: '#/components/schemas/AdminUserRow'}
                   starTotal: {type: integer}
@@ -2143,13 +2156,38 @@ paths:
                   lessonsCompleted: {type: integer}
                   wordsLearned: {type: integer}
                   finalTestsPassed: {type: integer}
-                  reports: {type: array, items: {$ref: '#/components/schemas/AdminUserReport'}}
+                  reportsAbout:
+                    type: object
+                    description: Báo cáo VỀ learner này, tối đa 10 gần nhất (Admin.Accounts.Detail)
+                    required: [total, openCount, items]
+                    properties:
+                      total: {type: integer}
+                      openCount: {type: integer}
+                      items: {type: array, items: {$ref: '#/components/schemas/AdminUserReport'}}
+                  reportsBy:
+                    type: object
+                    description: Báo cáo DO learner này gửi, tối đa 10 gần nhất
+                    required: [total, items]
+                    properties:
+                      total: {type: integer}
+                      items: {type: array, items: {$ref: '#/components/schemas/AdminUserReport'}}
+                  activity:
+                    type: array
+                    description: Hoạt động học gần đây (≤ 20, mới nhất trước) từ star_event
+                    items:
+                      type: object
+                      required: [source, stars, occurredAt]
+                      properties:
+                        source: {type: string, enum: [lesson, daily, weekly, writing, listening]}
+                        refId: {type: [string, 'null'], format: uuid}
+                        stars: {type: integer}
+                        occurredAt: {type: string, format: date-time}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403':
           description: ADMIN_REQUIRED
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '404':
-          description: USER_NOT_FOUND
+          description: "USER_NOT_FOUND (cả khi userId là Admin, C9)"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
     delete:
       summary: Xoá tài khoản learner (UC-16, BR-33) - chuyển pending_deletion và đăng xuất mọi thiết bị
@@ -2172,14 +2210,18 @@ paths:
           description: USER_NOT_FOUND
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '409':
-          description: ACCOUNT_NOT_DELETABLE
+          description: "ACCOUNT_PENDING_DELETION, details {deletionScheduledAt} (C12)"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /admin/users/suspend:
     post:
       summary: Khoá một hoặc nhiều learner (UC-16, UC-29, BR-33)
       description: |
-        `days` (1..admin.suspend_max_days) hoặc `permanent=true`. Tối đa admin.bulk_max_accounts tài khoản; tất cả hoặc
-        không tài khoản nào. Khoá có hiệu lực ngay (đăng xuất mọi thiết bị) và tự mở khi hết hạn (job 15 phút).
+        `days` (1..admin.suspend_max_days) hoặc `permanent=true`. Tối đa admin.bulk_max_accounts tài khoản. Khoá có hiệu
+        lực ngay (đăng xuất mọi thiết bị), gửi email báo lý do và hạn khoá, tự mở khi hết hạn (job 15 phút).
+        Xử lý từng id (C10): id không hợp lệ vào `skipped` với `reason` ∈ not_found, target_is_admin, already_suspended,
+        pending_deletion. Gửi đúng MỘT id thì lỗi thay vì skipped: 404 USER_NOT_FOUND, 403 TARGET_IS_ADMIN,
+        409 ACCOUNT_ALREADY_SUSPENDED (details {suspendedUntil}, C16), 409 ACCOUNT_PENDING_DELETION.
+        Cấm phiên ở Supabase lỗi thì `authSync = pending` và job thử lại (K21).
       operationId: suspendLearners
       tags: [admin]
       requestBody:
@@ -2196,28 +2238,39 @@ paths:
                 reason: {type: string, maxLength: 500}
       responses:
         '200':
-          description: Thay đổi theo từng tài khoản
+          description: Kết quả từng tài khoản
           content:
             application/json:
               schema:
                 type: object
-                required: [items]
+                required: [succeeded, skipped]
                 properties:
-                  items: {type: array, items: {$ref: '#/components/schemas/AccountStatusChange'}}
+                  succeeded: {type: array, items: {$ref: '#/components/schemas/AccountStatusChange'}}
+                  skipped:
+                    type: array
+                    items:
+                      type: object
+                      required: [userId, reason]
+                      properties:
+                        userId: {type: string, format: uuid}
+                        reason: {type: string, enum: [not_found, target_is_admin, already_suspended, pending_deletion]}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403':
-          description: ADMIN_REQUIRED hoặc TARGET_IS_ADMIN
+          description: ADMIN_REQUIRED; TARGET_IS_ADMIN (chỉ khi gửi một id)
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '404':
-          description: USER_NOT_FOUND
+          description: USER_NOT_FOUND (chỉ khi gửi một id)
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '409':
-          description: INVALID_ACCOUNT_STATUS
+          description: ACCOUNT_ALREADY_SUSPENDED, ACCOUNT_PENDING_DELETION (chỉ khi gửi một id)
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422': {$ref: '#/components/responses/ValidationFailed'}
   /admin/users/unsuspend:
     post:
       summary: Mở khoá learner (UC-16)
+      description: |
+        Xử lý từng id như /admin/users/suspend; `skipped.reason` ∈ not_found, target_is_admin, not_suspended.
+        Gửi đúng một id thì lỗi: 404 USER_NOT_FOUND, 403 TARGET_IS_ADMIN, 409 NOT_SUSPENDED.
       operationId: unsuspendLearners
       tags: [admin]
       requestBody:
@@ -2231,23 +2284,31 @@ paths:
                 userIds: {type: array, minItems: 1, items: {type: string, format: uuid}}
       responses:
         '200':
-          description: Thay đổi theo từng tài khoản
+          description: Kết quả từng tài khoản
           content:
             application/json:
               schema:
                 type: object
-                required: [items]
+                required: [succeeded, skipped]
                 properties:
-                  items: {type: array, items: {$ref: '#/components/schemas/AccountStatusChange'}}
+                  succeeded: {type: array, items: {$ref: '#/components/schemas/AccountStatusChange'}}
+                  skipped:
+                    type: array
+                    items:
+                      type: object
+                      required: [userId, reason]
+                      properties:
+                        userId: {type: string, format: uuid}
+                        reason: {type: string, enum: [not_found, target_is_admin, not_suspended]}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403':
-          description: ADMIN_REQUIRED
+          description: ADMIN_REQUIRED; TARGET_IS_ADMIN (chỉ khi gửi một id)
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '404':
-          description: USER_NOT_FOUND
+          description: USER_NOT_FOUND (chỉ khi gửi một id)
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '409':
-          description: NOT_SUSPENDED
+          description: NOT_SUSPENDED (chỉ khi gửi một id)
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422': {$ref: '#/components/responses/ValidationFailed'}
   /admin/dashboard:
@@ -2264,7 +2325,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [range, from, to, totalLearners, lessonsCompleted, averageRating, ratingCount, newLearners, newLearnerSeries, learnersByLevel, recentActivity]
+                required: [range, from, to, totalLearners, lessonsCompleted, averageRating, ratingCount, newLearners, newLearnerSeries, learnersByLevel, recentActivity, pendingAuthSync]
                 properties:
                   range: {type: string}
                   from: {type: string, format: date}
@@ -2284,6 +2345,7 @@ paths:
                         count: {type: integer}
                   learnersByLevel: {type: object, additionalProperties: {type: integer}, description: Khoá A1..C2 và unassigned (chưa xếp trình độ)}
                   recentActivity: {type: array, items: {$ref: '#/components/schemas/AdminLogEntry'}}
+                  pendingAuthSync: {type: integer, description: "Số tài khoản còn chờ đồng bộ khoá/mở khoá sang Supabase Auth (K21); > 0 thì admin-web cảnh báo"}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403':
           description: ADMIN_REQUIRED
@@ -2297,8 +2359,8 @@ paths:
       parameters:
         - {name: adminId, in: query, schema: {type: string, format: uuid}}
         - {name: actionType, in: query, schema: {type: string}}
-        - {name: from, in: query, schema: {type: string, format: date-time}}
-        - {name: to, in: query, schema: {type: string, format: date-time}}
+        - {name: from, in: query, description: "Ngày YYYY-MM-DD theo admin.dashboard_timezone (Asia/Ho_Chi_Minh), tính cả hai đầu; thiếu một đầu = không giới hạn; from > to → 422 (C15)", schema: {type: string, format: date}}
+        - {name: to, in: query, schema: {type: string, format: date}}
         - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
       responses:
@@ -2322,10 +2384,16 @@ paths:
   /admin/reports:
     get:
       summary: Báo cáo người dùng (UC-17)
+      description: "`sort` ∈ createdAt:desc (mặc định), createdAt:asc. `include=counts` thêm `counts {open, closed}` (không theo bộ lọc)."
       operationId: listUserReports
       tags: [admin]
       parameters:
         - {name: status, in: query, schema: {type: string, enum: [open, closed], default: open}}
+        - {name: reason, in: query, schema: {type: string, enum: [spam, offensive_name, impersonation, inappropriate_avatar, other]}}
+        - {name: from, in: query, description: "Ngày YYYY-MM-DD theo admin.dashboard_timezone, tính cả hai đầu, theo createdAt; from > to → 422 (C15)", schema: {type: string, format: date}}
+        - {name: to, in: query, schema: {type: string, format: date}}
+        - {name: sort, in: query, schema: {type: string, enum: ['createdAt:asc', 'createdAt:desc']}}
+        - {name: include, in: query, schema: {type: string, enum: [counts]}}
         - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
       responses:
@@ -2341,6 +2409,13 @@ paths:
                   page: {type: integer}
                   limit: {type: integer}
                   total: {type: integer}
+                  counts:
+                    type: object
+                    description: Chỉ khi include=counts
+                    required: [open, closed]
+                    properties:
+                      open: {type: integer}
+                      closed: {type: integer}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403':
           description: ADMIN_REQUIRED
@@ -2368,7 +2443,10 @@ paths:
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /admin/reports/{reportId}/ban:
     post:
-      summary: Khoá người bị báo cáo và đóng mọi báo cáo đang mở về họ (UC-17, BR-33)
+      summary: Khoá người bị báo cáo và đóng mọi báo cáo đang mở về họ (UC-17, UC-29 POST-2, BR-33)
+      description: |
+        Người bị báo cáo đang bị khoá: không 409, giữ thời hạn dài hơn (vĩnh viễn thắng), vẫn đóng báo cáo (ADR 0012).
+        Đang chờ xoá → 409 ACCOUNT_PENDING_DELETION. Gửi email báo khoá như /admin/users/suspend.
       operationId: banReportedUser
       tags: [admin]
       parameters:
@@ -2386,10 +2464,10 @@ paths:
                 reason: {type: string, maxLength: 500}
       responses:
         '200':
-          description: Báo cáo sau xử lý
+          description: Kết quả khoá (C13)
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/AdminUserReport'}
+              schema: {$ref: '#/components/schemas/ReportBanResult'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403':
           description: ADMIN_REQUIRED
@@ -2398,7 +2476,7 @@ paths:
           description: REPORT_NOT_FOUND
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '409':
-          description: REPORT_ALREADY_CLOSED
+          description: "REPORT_ALREADY_CLOSED; ACCOUNT_PENDING_DELETION; REPORTED_USER_DELETED (tài khoản đã xoá hẳn, báo cáo tự đóng, UC-29 E1)"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422': {$ref: '#/components/responses/ValidationFailed'}
   /admin/reports/{reportId}/ignore:
@@ -2427,10 +2505,16 @@ paths:
   /admin/app-reports:
     get:
       summary: Báo cáo sự cố ứng dụng (UC-31)
+      description: "Mới nhất trước. `include=counts` thêm `counts {open, closed}` (không theo bộ lọc)."
       operationId: listAppReports
       tags: [admin]
       parameters:
         - {name: status, in: query, schema: {type: string, enum: [open, closed], default: open}}
+        - {name: category, in: query, schema: {type: string, enum: [bug, wrong_content, suggestion, other]}}
+        - {name: source, in: query, schema: {type: string, enum: [settings, shake]}}
+        - {name: from, in: query, description: "Ngày YYYY-MM-DD theo admin.dashboard_timezone, tính cả hai đầu, theo createdAt; from > to → 422 (C15)", schema: {type: string, format: date}}
+        - {name: to, in: query, schema: {type: string, format: date}}
+        - {name: include, in: query, schema: {type: string, enum: [counts]}}
         - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
       responses:
@@ -2446,6 +2530,13 @@ paths:
                   page: {type: integer}
                   limit: {type: integer}
                   total: {type: integer}
+                  counts:
+                    type: object
+                    description: Chỉ khi include=counts
+                    required: [open, closed]
+                    properties:
+                      open: {type: integer}
+                      closed: {type: integer}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403':
           description: ADMIN_REQUIRED
@@ -2474,6 +2565,7 @@ paths:
   /admin/app-reports/{reportId}/resolve:
     post:
       summary: Đánh dấu đã xử lý (UC-31)
+      description: Đóng báo cáo và xoá ảnh chụp trong cùng thao tác (DI-7, K29); Storage lỗi thì job dọn thử lại.
       operationId: resolveAppReport
       tags: [admin]
       parameters:
@@ -2504,6 +2596,7 @@ paths:
   /admin/app-reports/{reportId}/dismiss:
     post:
       summary: Bỏ qua báo cáo sự cố (UC-31)
+      description: Đóng báo cáo và xoá ảnh chụp như resolve (DI-7, K29).
       operationId: dismissAppReport
       tags: [admin]
       parameters:
@@ -2533,10 +2626,15 @@ paths:
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /admin/app-ratings:
     get:
-      summary: Đánh giá ứng dụng (UC-28) - tổng hợp và danh sách
+      summary: Đánh giá ứng dụng (UC-28) - tổng hợp, xu hướng và danh sách
+      description: |
+        `trend` (Admin.Ratings.View, K26): trung bình theo tuần (range=month: 12 tuần gần nhất, tuần bắt đầu thứ Hai)
+        hoặc theo tháng (range=year: 12 tháng gần nhất), theo admin.dashboard_timezone. Kỳ không có đánh giá: count = 0,
+        average = null.
       operationId: listAppRatings
       tags: [admin]
       parameters:
+        - {name: range, in: query, schema: {type: string, enum: [month, year], default: month}}
         - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
       responses:
@@ -2546,8 +2644,17 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [summary, items, page, limit, total]
+                required: [summary, trend, items, page, limit, total]
                 properties:
+                  trend:
+                    type: array
+                    items:
+                      type: object
+                      required: [period, average, count]
+                      properties:
+                        period: {type: string, format: date, description: Ngày đầu tuần hoặc đầu tháng}
+                        average: {type: [number, 'null']}
+                        count: {type: integer}
                   summary:
                     type: object
                     required: [average, count, distribution]
@@ -2934,6 +3041,8 @@ paths:
                         skill: {type: string, enum: [writing, listening]}
                         title: {type: string}
                         taskType: {type: [string, 'null']}
+                        minWords: {type: [integer, 'null'], description: Chỉ Writing}
+                        maxWords: {type: [integer, 'null'], description: Chỉ Writing}
                         topic: {type: string}
                         cefrLevel: {type: string}
                         status: {type: string, enum: [active, retired]}
@@ -2948,6 +3057,59 @@ paths:
           description: ADMIN_REQUIRED
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422': {$ref: '#/components/responses/ValidationFailed'}
+    post:
+      summary: Tạo đề Writing thủ công (UC-19 E2, ADR 0012, C6)
+      description: |
+        Dùng chung luật kiểm với bản xem trước khi nhập tệp (`packages/domain` writingImport, test vector
+        `packages/fixtures/writing-import-cases.json`): nội dung, ghi chú chấm (`rubricHint`), 20 ≤ minWords ≤ maxWords
+        ≤ 300, topic, cefrLevel, taskType ∈ paragraph, email, essay. Lỗi 422 `VALIDATION_FAILED`,
+        details `[{field, code}]` với mã như writingImport (TEXT_REQUIRED, SCORING_NOTE_REQUIRED, MIN_WORDS_TOO_LOW,
+        MAX_WORDS_TOO_HIGH, WORD_RANGE_INVERTED, TOPIC_REQUIRED, CEFR_INVALID, QUESTION_TYPE_INVALID).
+        Embedding trong cùng transaction (BR-14); lỗi → 503 EMBEDDING_UNAVAILABLE, không lưu gì. Đề trùng
+        (≥ import.duplicate_similarity) chỉ cảnh báo trong `duplicates`. Ghi nhật ký `question.create` (BR-35).
+      operationId: createWritingPrompt
+      tags: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text, rubricHint, minWords, maxWords, topic, cefrLevel, taskType]
+              properties:
+                text: {type: string, maxLength: 2000}
+                rubricHint: {type: string, maxLength: 500}
+                minWords: {type: integer}
+                maxWords: {type: integer}
+                topic: {type: string, maxLength: 100}
+                cefrLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+                taskType: {type: string, enum: [paragraph, email, essay]}
+      responses:
+        '201':
+          description: Đề đã tạo, kèm cảnh báo đề trùng
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [item, duplicates]
+                properties:
+                  item: {$ref: '#/components/schemas/QuestionBankItemDetail'}
+                  duplicates:
+                    type: array
+                    items:
+                      type: object
+                      required: [itemId, similarity]
+                      properties:
+                        itemId: {type: string, format: uuid}
+                        similarity: {type: number}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+        '503':
+          description: EMBEDDING_UNAVAILABLE
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /admin/question-bank/{itemId}:
     get:
       summary: Chi tiết một mục trong kho đề (UC-19)
@@ -3006,6 +3168,9 @@ paths:
           description: QUESTION_RETIRED hoặc EDIT_LISTENING_VIA_CLIP
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422': {$ref: '#/components/responses/ValidationFailed'}
+        '503':
+          description: "EMBEDDING_UNAVAILABLE (đổi nội dung mà embed lỗi; không lưu gì, C5)"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /admin/question-bank/{itemId}/retire:
     post:
       summary: Ngừng sử dụng một mục (UC-19, BR-25, BR-34)
@@ -3703,7 +3868,9 @@ paths:
       summary: Cấp URL ký để tải tệp lớn thẳng lên Storage (UC-18, UC-19)
       description: |
         `purpose` image (png/jpeg/webp) hoặc writing_file (pdf/docx/txt), tối đa `import.max_file_mb`. Client PUT
-        tệp lên `uploadUrl` (hiệu lực 2 giờ, một lần) rồi gửi `path` khi dùng tệp. Tệp nằm ở bucket riêng tư imports.
+        tệp lên `uploadUrl` (hiệu lực đến `expiresAt` = 2 giờ, một lần) rồi gửi `path` khi dùng tệp.
+        image: bắt buộc `topicId`, ghi vào bucket công khai `vocabulary-media` tại `{topicId}/{uuid}.{ext}` và trả
+        `publicUrl` để đặt vào imageUrl của từ (ADR 0010, K1). writing_file: bucket riêng tư `imports` (SEC-7).
       operationId: createAdminUpload
       tags: [admin]
       requestBody:
@@ -3715,6 +3882,7 @@ paths:
               required: [purpose, filename, contentType, bytes]
               properties:
                 purpose: {type: string, enum: [image, writing_file]}
+                topicId: {type: [string, 'null'], format: uuid, description: Bắt buộc khi purpose = image}
                 filename: {type: string, maxLength: 200}
                 contentType: {type: string}
                 bytes: {type: integer, minimum: 1}
@@ -3725,11 +3893,13 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [bucket, path, uploadUrl]
+                required: [bucket, path, uploadUrl, expiresAt]
                 properties:
                   bucket: {type: string}
                   path: {type: string}
                   uploadUrl: {type: string}
+                  expiresAt: {type: string, format: date-time}
+                  publicUrl: {type: [string, 'null'], description: URL công khai (chỉ purpose = image)}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403':
           description: ADMIN_REQUIRED
@@ -4517,6 +4687,7 @@ components:
         suspendedUntil: {type: [string, 'null'], format: date-time, description: null khi khoá vĩnh viễn hoặc không bị khoá}
         suspendReason: {type: [string, 'null']}
         deletionRequestedAt: {type: [string, 'null'], format: date-time}
+        deletionScheduledAt: {type: [string, 'null'], format: date-time, description: "Ngày xoá vĩnh viễn khi pending_deletion (BR-33, C7)"}
     AccountStatusChange:
       type: object
       required: [userId, before, after]
@@ -4527,6 +4698,7 @@ components:
         suspendedUntil: {type: [string, 'null'], format: date-time}
         reason: {type: [string, 'null']}
         deletionScheduledAt: {type: [string, 'null'], format: date-time}
+        authSync: {type: string, enum: [done, pending], description: "Đồng bộ cấm/gỡ cấm phiên ở Supabase Auth (K21)"}
     AdminLogEntry:
       type: object
       required: [logId, adminId, actionType, targetEntity, actedAt]
@@ -4564,6 +4736,26 @@ components:
         resolvedBy: {type: [string, 'null'], format: uuid}
         resolvedAt: {type: [string, 'null'], format: date-time}
         createdAt: {type: string, format: date-time}
+    ReportBanResult:
+      type: object
+      required: [report, user, closedReportIds, authSync]
+      properties:
+        report:
+          type: object
+          required: [reportId, status, resolvedAt]
+          properties:
+            reportId: {type: string, format: uuid}
+            status: {type: string, enum: [actioned]}
+            resolvedAt: {type: string, format: date-time}
+        user:
+          type: object
+          required: [userId, status]
+          properties:
+            userId: {type: string, format: uuid}
+            status: {type: string, enum: [suspended]}
+            suspendedUntil: {type: [string, 'null'], format: date-time, description: null = vĩnh viễn}
+        closedReportIds: {type: array, items: {type: string, format: uuid}, description: "Mọi báo cáo open về người này đã đóng, gồm báo cáo đang xử lý (UC-29 POST-2)"}
+        authSync: {type: string, enum: [done, pending]}
     AdminAppReport:
       type: object
       required: [reportId, userId, category, message, source, status, createdAt]
@@ -4576,7 +4768,31 @@ components:
         context: {type: object, additionalProperties: true}
         questionId: {type: [string, 'null'], format: uuid}
         clipId: {type: [string, 'null'], format: uuid}
-        screenshotPath: {type: [string, 'null']}
+        reporter:
+          description: Người gửi; null nếu tài khoản đã xoá (C14)
+          oneOf:
+            - {$ref: '#/components/schemas/ReportParty'}
+            - {type: 'null'}
+        related:
+          description: Mục kho đề liên quan (UC-29 A1); null nếu không có
+          oneOf:
+            - type: object
+              required: [type, id, status]
+              properties:
+                type: {type: string, enum: [question, clip]}
+                id: {type: string, format: uuid}
+                title: {type: [string, 'null']}
+                status: {type: string, description: "active, retired…"}
+            - {type: 'null'}
+        screenshot:
+          description: Ảnh chụp (URL ký 5 phút, SEC-7); null nếu không có hoặc đã xoá sau khi đóng (DI-7)
+          oneOf:
+            - type: object
+              required: [url, expiresAt]
+              properties:
+                url: {type: string}
+                expiresAt: {type: string, format: date-time}
+            - {type: 'null'}
         status: {type: string, enum: [open, resolved, dismissed]}
         resolutionNote: {type: [string, 'null']}
         resolvedBy: {type: [string, 'null'], format: uuid}

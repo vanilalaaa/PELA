@@ -13,6 +13,13 @@ public interface LearnerStatsUseCase {
     /** Admin Dashboard (UC-20): tổng số Lesson đã hoàn thành của mọi learner. */
     long totalLessonsCompleted();
 
+    /** Admin.Accounts.Detail (C8, K26): hoạt động học gần đây từ star_event, mới nhất trước. */
+    java.util.List<ActivityItem> recentActivity(UUID userId, int limit);
+
+    /** {@code source}: lesson, daily, weekly, writing, listening. */
+    record ActivityItem(String source, UUID refId, int stars, java.time.Instant occurredAt) {
+    }
+
     record Stats(int starTotal, int currentStreak, int lessonsCompleted, int wordsMastered, int finalTestsPassed) {
     }
 }

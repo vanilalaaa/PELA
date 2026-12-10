@@ -47,16 +47,68 @@ public class JdbcAppFeedbackAdapter implements AppFeedbackPort {
             report_id, user_id, category, message, source, context::text AS context, question_id, clip_id,
             screenshot_path, status, resolution_note, resolved_by, resolved_at, created_at""";
 
-    @Override
-    public List<ReportRow> pageReports(boolean closed, int offset, int limit) {
-        return jdbc.query("SELECT " + REPORT_COLUMNS + " FROM app_report WHERE (status <> 'open') = ?"
-                + " ORDER BY created_at DESC, report_id OFFSET ? LIMIT ?", this::mapReport, closed, offset, limit);
+    private static final String FILTER = " " + """
+             WHERE (status <> 'open') = ? AND (CAST(? AS text) IS NULL OR category = ?)
+               AND (CAST(? AS text) IS NULL OR source = ?)
+               AND (CAST(? AS timestamptz) IS NULL OR created_at >= ?)
+               AND (CAST(? AS timestamptz) IS NULL OR created_at < ?)""";
+
+    private static Object[] args(ReportFilter f, Object... extra) {
+        Timestamp from = f.from() == null ? null : Timestamp.from(f.from());
+        Timestamp to = f.to() == null ? null : Timestamp.from(f.to());
+        Object[] base = {f.closed(), f.category(), f.category(), f.source(), f.source(), from, from, to, to};
+        Object[] out = java.util.Arrays.copyOf(base, base.length + extra.length);
+        System.arraycopy(extra, 0, out, base.length, extra.length);
+        return out;
     }
 
     @Override
-    public long countReports(boolean closed) {
-        Long n = jdbc.queryForObject("SELECT count(*) FROM app_report WHERE (status <> 'open') = ?", Long.class,
-                closed);
+    public List<ReportRow> pageReports(ReportFilter filter, int offset, int limit) {
+        return jdbc.query("SELECT " + REPORT_COLUMNS + " FROM app_report" + FILTER
+                + " ORDER BY created_at DESC, report_id OFFSET ? LIMIT ?", this::mapReport, args(filter, offset, limit));
+    }
+
+    @Override
+    public Map<String, Long> countReportsByStatus() {
+        Map<String, Long> out = new LinkedHashMap<>();
+        out.put("open", 0L);
+        out.put("closed", 0L);
+        jdbc.query("SELECT CASE WHEN status = 'open' THEN 'open' ELSE 'closed' END AS s, count(*) AS n"
+                + " FROM app_report GROUP BY 1", rs -> {
+                    out.put(rs.getString("s"), rs.getLong("n"));
+                });
+        return out;
+    }
+
+    @Override
+    public List<ReportRow> closedWithScreenshot(int limit) {
+        return jdbc.query("SELECT " + REPORT_COLUMNS + " FROM app_report WHERE status <> 'open'"
+                + " AND screenshot_path IS NOT NULL ORDER BY resolved_at LIMIT ?", this::mapReport, limit);
+    }
+
+    @Override
+    public void clearScreenshot(UUID reportId) {
+        jdbc.update("UPDATE app_report SET screenshot_path = NULL WHERE report_id = ?", reportId);
+    }
+
+    @Override
+    public Map<java.time.LocalDate, TrendPoint> ratingTrend(Instant from, Instant to, java.time.ZoneId zone,
+            String unit) {
+        String trunc = "month".equals(unit) ? "month" : "week";
+        Map<java.time.LocalDate, TrendPoint> out = new LinkedHashMap<>();
+        jdbc.query("""
+                SELECT date_trunc(?, created_at AT TIME ZONE ?)::date AS p, avg(stars) AS a, count(*) AS n
+                FROM app_rating WHERE created_at >= ? AND created_at < ? GROUP BY 1 ORDER BY 1
+                """, rs -> {
+                    java.time.LocalDate p = rs.getDate("p").toLocalDate();
+                    out.put(p, new TrendPoint(p, Math.round(rs.getDouble("a") * 100.0) / 100.0, rs.getLong("n")));
+                }, trunc, zone.getId(), Timestamp.from(from), Timestamp.from(to));
+        return out;
+    }
+
+    @Override
+    public long countReports(ReportFilter filter) {
+        Long n = jdbc.queryForObject("SELECT count(*) FROM app_report" + FILTER, Long.class, args(filter));
         return n == null ? 0 : n;
     }
 

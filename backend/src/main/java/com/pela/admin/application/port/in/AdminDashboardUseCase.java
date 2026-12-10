@@ -16,6 +16,6 @@ public interface AdminDashboardUseCase {
 
     record Dashboard(String range, LocalDate from, LocalDate to, long totalLearners, long lessonsCompleted,
             double averageRating, long ratingCount, long newLearners, List<Point> newLearnerSeries,
-            Map<String, Long> learnersByLevel, List<LogEntry> recentActivity) {
+            Map<String, Long> learnersByLevel, List<LogEntry> recentActivity, long pendingAuthSync) {
     }
 }

@@ -22,8 +22,13 @@ public class AdminUploadService implements AdminUploadUseCase {
     private final StoragePort storage;
     private final SettingsPort settings;
     private final IdGeneratorPort ids;
+    private final com.pela.shared.application.port.out.ClockPort clock;
 
-    public AdminUploadService(StoragePort storage, SettingsPort settings, IdGeneratorPort ids) {
+    static final Map<String, String> EXTENSIONS = Map.of("image/png", "png", "image/jpeg", "jpg", "image/webp", "webp");
+
+    public AdminUploadService(StoragePort storage, SettingsPort settings, IdGeneratorPort ids,
+            com.pela.shared.application.port.out.ClockPort clock) {
+        this.clock = clock;
         this.storage = storage;
         this.settings = settings;
         this.ids = ids;
@@ -42,10 +47,20 @@ public class AdminUploadService implements AdminUploadUseCase {
         if (r.bytes() < 1 || r.bytes() > max) {
             throw AdminInputs.invalid("bytes", "file size must be 1.." + max + " bytes");
         }
+        java.time.Instant expiresAt = clock.now().plus(StoragePort.SIGNED_UPLOAD_TTL);
+        if (r.purpose().equals("image")) {
+            if (r.topicId() == null) {
+                throw AdminInputs.invalid("topicId", "topicId is required for images");
+            }
+            String path = r.topicId() + "/" + ids.newId() + "." + EXTENSIONS.get(r.contentType());
+            String bucket = StoragePort.VOCABULARY_MEDIA_BUCKET;
+            return new SignedUpload(bucket, path, storage.signedUploadUrl(bucket, path), expiresAt,
+                    storage.publicUrl(bucket, path));
+        }
         String name = safeName(r.filename());
         String path = "uploads/" + r.purpose() + "/" + adminId + "/" + ids.newId() + "-" + name;
         return new SignedUpload(StoragePort.IMPORTS_BUCKET, path,
-                storage.signedUploadUrl(StoragePort.IMPORTS_BUCKET, path));
+                storage.signedUploadUrl(StoragePort.IMPORTS_BUCKET, path), expiresAt, null);
     }
 
     static String safeName(String filename) {

@@ -9,12 +9,12 @@ import com.pela.admin.application.port.in.AdminUserManagementUseCase.AdminDetail
 import com.pela.admin.application.port.in.AdminUserManagementUseCase.LearnerDetail;
 import com.pela.admin.application.port.in.AdminUserManagementUseCase.LearnerPage;
 import com.pela.identity.application.port.in.UserAdministrationUseCase.StatusChange;
-import com.pela.identity.application.port.in.UserAdministrationUseCase.UserQuery;
+import com.pela.identity.application.port.in.UserAdministrationUseCase.BulkResult;
+import com.pela.admin.application.port.in.AdminUserManagementUseCase.LearnerQuery;
+import com.pela.shared.application.usecase.AdminInputs;
 import com.pela.identity.application.port.in.UserAdministrationUseCase.UserRow;
 import com.pela.shared.adapter.in.web.CurrentUserId;
-import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -58,17 +58,15 @@ public class AdminUserController {
         return users.admin(adminId);
     }
 
-    /** registeredFrom/registeredTo: ngày (UTC), registeredTo tính hết ngày. */
     @GetMapping("/v1/admin/users")
     public LearnerPage learners(@RequestParam(required = false) String q,
             @RequestParam(required = false) String status, @RequestParam(required = false) String cefrLevel,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate registeredFrom,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate registeredTo,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String sort, @RequestParam(required = false) String include,
             @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int limit) {
-        return users.learners(new UserQuery(q, status, cefrLevel,
-                registeredFrom == null ? null : registeredFrom.atStartOfDay().toInstant(ZoneOffset.UTC),
-                registeredTo == null ? null : registeredTo.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC),
-                page, limit));
+        return users.learners(new LearnerQuery(q, status, cefrLevel, from, to, sort,
+                AdminInputs.includeCounts(include), page, limit));
     }
 
     @GetMapping("/v1/admin/users/{userId}")
@@ -77,14 +75,14 @@ public class AdminUserController {
     }
 
     @PostMapping("/v1/admin/users/suspend")
-    public Map<String, List<StatusChange>> suspend(@CurrentUserId UUID adminId, @RequestBody SuspendRequest body) {
-        return Map.of("items", users.suspend(adminId, body.userIds(),
-                Boolean.TRUE.equals(body.permanent()) ? null : body.days(), body.reason()));
+    public BulkResult suspend(@CurrentUserId UUID adminId, @RequestBody SuspendRequest body) {
+        return users.suspend(adminId, body.userIds(), Boolean.TRUE.equals(body.permanent()) ? null : body.days(),
+                body.reason());
     }
 
     @PostMapping("/v1/admin/users/unsuspend")
-    public Map<String, List<StatusChange>> unsuspend(@CurrentUserId UUID adminId, @RequestBody IdsRequest body) {
-        return Map.of("items", users.unsuspend(adminId, body.userIds()));
+    public BulkResult unsuspend(@CurrentUserId UUID adminId, @RequestBody IdsRequest body) {
+        return users.unsuspend(adminId, body.userIds());
     }
 
     @DeleteMapping("/v1/admin/users/{userId}")
@@ -100,10 +98,10 @@ public class AdminUserController {
     @GetMapping("/v1/admin/activity-log")
     public LogPage activityLog(@RequestParam(required = false) UUID adminId,
             @RequestParam(required = false) String actionType,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int limit) {
-        return activity.list(adminId, actionType, from, to, page, limit);
+        return activity.search(adminId, actionType, from, to, page, limit);
     }
 
     public record MeRequest(String fullName) {

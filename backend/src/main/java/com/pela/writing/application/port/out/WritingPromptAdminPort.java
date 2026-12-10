@@ -18,5 +18,8 @@ public interface WritingPromptAdminPort {
 
     void update(UUID questionId, PromptEdit edit);
 
+    void insert(com.pela.writing.application.port.in.WritingPromptAdminUseCase.NewPrompt prompt, float[] embedding,
+            String embeddingModel);
+
     boolean retire(UUID questionId, Instant at);
 }

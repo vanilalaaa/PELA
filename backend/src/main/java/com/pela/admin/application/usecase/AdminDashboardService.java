@@ -56,7 +56,7 @@ public class AdminDashboardService implements AdminDashboardUseCase {
         var rating = feedback.ratingSummary();
         return new Dashboard(r, from, today, counts.totalLearners(), stats.totalLessonsCompleted(), rating.average(),
                 rating.count(), counts.newLearners(), series(r, from, today, counts.newPerDay()),
-                counts.byLevel(), activity.list(null, null, null, null, 1, RECENT).items());
+                counts.byLevel(), activity.list(null, null, null, null, 1, RECENT).items(), users.pendingAuthSync());
     }
 
     /** Đủ mọi kỳ (kỳ không có ai = 0): theo ngày với week/month, theo tháng với year. */

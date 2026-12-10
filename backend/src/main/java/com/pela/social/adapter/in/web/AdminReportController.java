@@ -5,6 +5,11 @@ import com.pela.social.application.port.in.UserReportAdminUseCase;
 import com.pela.social.application.port.in.UserReportAdminUseCase.ReportPage;
 import com.pela.social.application.port.in.UserReportAdminUseCase.ReportView;
 import java.util.UUID;
+import java.time.LocalDate;
+import org.springframework.format.annotation.DateTimeFormat;
+import com.pela.shared.application.usecase.AdminInputs;
+import com.pela.social.application.port.in.UserReportAdminUseCase.BanResult;
+import com.pela.social.application.port.in.UserReportAdminUseCase.ListQuery;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -26,8 +31,13 @@ public class AdminReportController {
 
     @GetMapping
     public ReportPage list(@RequestParam(defaultValue = "open") String status,
+            @RequestParam(required = false) String reason,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String sort, @RequestParam(required = false) String include,
             @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int limit) {
-        return reports.list(status, page, limit);
+        return reports.list(new ListQuery(status, reason, from, to, sort, AdminInputs.includeCounts(include), page,
+                limit));
     }
 
     @GetMapping("/{reportId}")
@@ -36,7 +46,7 @@ public class AdminReportController {
     }
 
     @PostMapping("/{reportId}/ban")
-    public ReportView ban(@CurrentUserId UUID adminId, @PathVariable UUID reportId, @RequestBody BanRequest body) {
+    public BanResult ban(@CurrentUserId UUID adminId, @PathVariable UUID reportId, @RequestBody BanRequest body) {
         return reports.ban(adminId, reportId, Boolean.TRUE.equals(body.permanent()) ? null : body.days(),
                 body.reason());
     }

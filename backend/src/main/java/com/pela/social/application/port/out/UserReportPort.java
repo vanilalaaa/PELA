@@ -13,10 +13,18 @@ public interface UserReportPort {
     /** @return false nếu trùng report_id hoặc đã có báo cáo đang mở cho cặp này */
     boolean insert(UUID reportId, UUID reporterId, UUID targetId, String reason, String note, Instant createdAt);
 
-    /** {@code closed}: false = open, true = actioned/dismissed. Mới nhất trước. */
-    java.util.List<AdminRow> page(boolean closed, int offset, int limit);
+    java.util.List<AdminRow> page(ReportFilter filter, int offset, int limit);
 
-    long count(boolean closed);
+    long count(ReportFilter filter);
+
+    /** Số báo cáo open / closed (không theo bộ lọc, C2). */
+    java.util.Map<String, Long> countByStatus();
+
+    long countAbout(UUID targetId);
+
+    java.util.List<AdminRow> byReporter(UUID reporterId, int limit);
+
+    long countByReporter(UUID reporterId);
 
     Optional<AdminRow> findRow(UUID reportId);
 
@@ -32,6 +40,10 @@ public interface UserReportPort {
 
     record AdminRow(UUID reportId, UUID reporterId, UUID targetId, String reason, String note, String status,
             String action, Integer banDays, UUID resolvedBy, Instant resolvedAt, Instant createdAt) {
+    }
+
+    /** {@code closed}: false = open, true = actioned/dismissed. from/to null = không giới hạn (to là mốc loại trừ). */
+    record ReportFilter(boolean closed, String reason, Instant from, Instant to, boolean ascending) {
     }
 
     record StoredReport(UUID reportId, UUID reporterId, UUID targetId, String status, Instant createdAt) {

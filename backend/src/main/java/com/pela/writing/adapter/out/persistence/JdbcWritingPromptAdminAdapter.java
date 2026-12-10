@@ -62,6 +62,35 @@ public class JdbcWritingPromptAdminAdapter implements WritingPromptAdminPort {
     }
 
     @Override
+    public void insert(com.pela.writing.application.port.in.WritingPromptAdminUseCase.NewPrompt p, float[] embedding,
+            String embeddingModel) {
+        jdbc.update("""
+                INSERT INTO question_bank (question_id, question_text, question_type, question_purpose, payload,
+                    embedding_vector, embedding_model, topic, cefr_level, status, created_by)
+                VALUES (:id, :text, :type, 'writing_prompt',
+                    jsonb_build_object('min_words', CAST(:min AS int), 'max_words', CAST(:max AS int),
+                        'rubric_hint', CAST(:hint AS text)),
+                    CAST(:vector AS vector), :model, :topic, :level, 'active', :by)
+                """, new MapSqlParameterSource("id", p.questionId()).addValue("text", p.text())
+                .addValue("type", p.taskType()).addValue("min", p.minWords()).addValue("max", p.maxWords())
+                .addValue("hint", p.rubricHint()).addValue("vector", literal(embedding))
+                .addValue("model", embeddingModel).addValue("topic", p.topic()).addValue("level", p.cefrLevel())
+                .addValue("by", p.createdBy()));
+    }
+
+    /** Dạng văn bản của pgvector: [x1,x2,...]. */
+    static String literal(float[] vector) {
+        StringBuilder sb = new StringBuilder(vector.length * 12).append('[');
+        for (int i = 0; i < vector.length; i++) {
+            if (i > 0) {
+                sb.append(',');
+            }
+            sb.append(Float.toString(vector[i]));
+        }
+        return sb.append(']').toString();
+    }
+
+    @Override
     public void update(UUID questionId, PromptEdit e) {
         jdbc.update("""
                 UPDATE question_bank SET

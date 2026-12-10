@@ -18,7 +18,13 @@ import com.pela.writing.application.port.in.WritingPromptAdminUseCase.PromptRow;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.List;
 import java.util.UUID;
+import com.pela.rag.application.port.in.FindDuplicateWritingPromptsUseCase;
+import com.pela.shared.application.port.out.AiCallException;
+import com.pela.shared.application.port.out.IdGeneratorPort;
+import com.pela.shared.domain.exception.ServiceUnavailableException;
+import com.pela.writing.application.port.in.WritingPromptAdminUseCase.NewPrompt;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -36,10 +42,15 @@ public class QuestionBankAdminService implements QuestionBankAdminUseCase {
     private final AdminAuditPort audit;
     private final TransactionPort tx;
     private final ClockPort clock;
+    private final FindDuplicateWritingPromptsUseCase duplicates;
+    private final IdGeneratorPort ids;
 
     public QuestionBankAdminService(WritingPromptAdminUseCase writing, ListeningClipAdminUseCase listening,
             EmbedWritingPromptUseCase embedding, ExpireRagCacheUseCase ragCache, AdminAuditPort audit,
-            TransactionPort tx, ClockPort clock) {
+            TransactionPort tx, ClockPort clock, FindDuplicateWritingPromptsUseCase duplicates,
+            IdGeneratorPort ids) {
+        this.duplicates = duplicates;
+        this.ids = ids;
         this.writing = writing;
         this.listening = listening;
         this.embedding = embedding;
@@ -59,13 +70,13 @@ public class QuestionBankAdminService implements QuestionBankAdminUseCase {
             var page = writing.list(new PromptFilter(q.status(), q.topic(), q.cefrLevel(), q.q(), q.page(),
                     q.limit()));
             return new BankPage(page.items().stream().map(p -> new BankItem(p.questionId(), "writing", p.text(),
-                    p.taskType(), p.topic(), p.cefrLevel(), p.status(), 1, p.createdAt(), p.retiredAt())).toList(),
+                    p.taskType(), p.minWords(), p.maxWords(), p.topic(), p.cefrLevel(), p.status(), 1, p.createdAt(), p.retiredAt())).toList(),
                     page.page(), page.limit(), page.total());
         }
         if (skill.equals("listening")) {
             String status = q.status() == null ? null : q.status().equals("active") ? "published" : "retired";
             var page = listening.list(new ClipFilter(status, q.topic(), q.cefrLevel(), q.q(), q.page(), q.limit()));
-            return new BankPage(page.items().stream().map(c -> new BankItem(c.clipId(), "listening", c.title(), null,
+            return new BankPage(page.items().stream().map(c -> new BankItem(c.clipId(), "listening", c.title(), null, null, null,
                     c.topic(), c.cefrLevel(), c.status().equals("published") ? "active" : "retired",
                     c.questionCount(), c.createdAt(), c.retiredAt())).toList(), page.page(), page.limit(),
                     page.total());
@@ -98,7 +109,7 @@ public class QuestionBankAdminService implements QuestionBankAdminUseCase {
             PromptRow after = writing.update(itemId, e);
             int expired = 0;
             if (textChanged) {
-                embedding.reembed(itemId);
+                reembed(itemId);
                 expired = ragCache.expireBySourceTemplate(itemId);
             }
             Map<String, Object> detail = new LinkedHashMap<>();
@@ -131,6 +142,53 @@ public class QuestionBankAdminService implements QuestionBankAdminUseCase {
                     "ragCacheExpired", expired));
             return new BankItemDetail(itemId, "writing", writing.find(itemId).orElseThrow(), null);
         });
+    }
+
+    @Override
+    public Created create(UUID adminId, NewWritingPrompt p) {
+        UUID id = ids.newId();
+        String text = p.text() == null ? null : p.text().strip();
+        String hint = p.rubricHint() == null ? null : p.rubricHint().strip();
+        String topic = p.topic() == null ? null : p.topic().strip();
+        NewPrompt prompt = new NewPrompt(id, text, p.taskType(), topic, p.cefrLevel(), p.minWords(), p.maxWords(),
+                hint, adminId);
+        writing.validateNew(prompt);
+        // Đề trùng chỉ cảnh báo (Admin.QuestionBank.Duplicates); lỗi AI khi so trùng thì bỏ qua cảnh báo (BR-7)
+        List<Duplicate> duplicates;
+        try {
+            duplicates = this.duplicates.duplicates(text, null).stream()
+                    .map(d -> new Duplicate(d.questionId(), d.similarity())).toList();
+        } catch (AiCallException ex) {
+            duplicates = List.of();
+        }
+        List<Duplicate> found = duplicates;
+        return tx.inTransaction(() -> {
+            EmbedWritingPromptUseCase.PromptEmbedding vector;
+            try {
+                vector = embedding.embedForStorage(text);
+            } catch (AiCallException ex) {
+                throw embeddingUnavailable();
+            }
+            PromptRow created = writing.create(prompt, vector.vector(), vector.model());
+            Map<String, Object> detail = new LinkedHashMap<>();
+            detail.put("after", snapshot(created));
+            detail.put("duplicates", found.size());
+            audit.record(adminId, "question.create", TARGET, id.toString(), detail);
+            return new Created(new BankItemDetail(id, "writing", created, null), found);
+        });
+    }
+
+    /** C5: lỗi embedding → 503 EMBEDDING_UNAVAILABLE, transaction rollback (BR-14). */
+    private void reembed(UUID itemId) {
+        try {
+            embedding.reembed(itemId);
+        } catch (AiCallException ex) {
+            throw embeddingUnavailable();
+        }
+    }
+
+    private static ServiceUnavailableException embeddingUnavailable() {
+        return new ServiceUnavailableException("EMBEDDING_UNAVAILABLE", "Embedding service is unavailable", null);
     }
 
     private PromptRow writingOnly(UUID itemId) {

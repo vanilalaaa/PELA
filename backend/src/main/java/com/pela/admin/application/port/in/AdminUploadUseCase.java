@@ -8,10 +8,12 @@ import java.util.UUID;
  */
 public interface AdminUploadUseCase {
 
-    record UploadRequest(String purpose, String filename, String contentType, long bytes) {
+    /** {@code topicId} bắt buộc khi purpose = image (ADR 0010). */
+    record UploadRequest(String purpose, UUID topicId, String filename, String contentType, long bytes) {
     }
 
-    record SignedUpload(String bucket, String path, String uploadUrl) {
+    /** {@code publicUrl} chỉ có với image (bucket công khai vocabulary-media). */
+    record SignedUpload(String bucket, String path, String uploadUrl, java.time.Instant expiresAt, String publicUrl) {
     }
 
     SignedUpload sign(UUID adminId, UploadRequest request);

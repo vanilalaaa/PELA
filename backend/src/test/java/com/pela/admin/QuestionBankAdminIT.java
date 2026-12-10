@@ -164,19 +164,92 @@ class QuestionBankAdminIT extends PostgresIntegrationTest {
 
     @Test
     void signedUploadUrlValidatesTypeAndSize() throws Exception {
-        when(storage.signedUploadUrl(eq(StoragePort.IMPORTS_BUCKET), startsWith("uploads/image/" + admin + "/")))
+        UUID topicId = UUID.randomUUID();
+        when(storage.signedUploadUrl(eq(StoragePort.VOCABULARY_MEDIA_BUCKET), startsWith(topicId + "/")))
                 .thenReturn("https://storage.test/upload?token=t");
+        when(storage.publicUrl(eq(StoragePort.VOCABULARY_MEDIA_BUCKET), startsWith(topicId + "/")))
+                .thenReturn("https://storage.test/public/x.png");
+        // C3 / ADR 0010: ảnh từ vựng vào bucket công khai vocabulary-media/{topicId}/{uuid}.{ext}
+        json(post("/v1/admin/uploads"), "{\"purpose\":\"image\",\"topicId\":\"" + topicId
+                + "\",\"filename\":\"../cat photo.png\",\"contentType\":\"image/png\",\"bytes\":1000}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bucket").value("vocabulary-media"))
+                .andExpect(jsonPath("$.uploadUrl").value("https://storage.test/upload?token=t"))
+                .andExpect(jsonPath("$.publicUrl").value("https://storage.test/public/x.png"))
+                .andExpect(jsonPath("$.expiresAt").isNotEmpty())
+                .andExpect(jsonPath("$.path").value(org.hamcrest.Matchers.matchesPattern(topicId + "/[0-9a-f-]{36}\\.png")));
         json(post("/v1/admin/uploads"),
-                "{\"purpose\":\"image\",\"filename\":\"../cat photo.png\",\"contentType\":\"image/png\",\"bytes\":1000}")
+                "{\"purpose\":\"image\",\"filename\":\"a.png\",\"contentType\":\"image/png\",\"bytes\":10}")
+                .andExpect(status().isUnprocessableEntity());
+        when(storage.signedUploadUrl(eq(StoragePort.IMPORTS_BUCKET), startsWith("uploads/writing_file/" + admin + "/")))
+                .thenReturn("https://storage.test/upload?token=w");
+        json(post("/v1/admin/uploads"),
+                "{\"purpose\":\"writing_file\",\"filename\":\"../de thi.pdf\",\"contentType\":\"application/pdf\",\"bytes\":10}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.bucket").value("imports"))
-                .andExpect(jsonPath("$.uploadUrl").value("https://storage.test/upload?token=t"))
-                .andExpect(jsonPath("$.path").value(org.hamcrest.Matchers.endsWith("-cat_photo.png")));
+                .andExpect(jsonPath("$.publicUrl").doesNotExist())
+                .andExpect(jsonPath("$.path").value(org.hamcrest.Matchers.endsWith("-de_thi.pdf")));
         json(post("/v1/admin/uploads"),
                 "{\"purpose\":\"image\",\"filename\":\"a.exe\",\"contentType\":\"application/x-msdownload\",\"bytes\":10}")
                 .andExpect(status().isUnprocessableEntity());
         json(post("/v1/admin/uploads"),
                 "{\"purpose\":\"writing_file\",\"filename\":\"a.pdf\",\"contentType\":\"application/pdf\",\"bytes\":0}")
                 .andExpect(status().isUnprocessableEntity());
+    }
+
+    String newPrompt(String text, int min, int max) {
+        return "{\"text\":\"" + text + "\",\"rubricHint\":\"Nêu hai ý\",\"minWords\":" + min + ",\"maxWords\":" + max
+                + ",\"topic\":\"" + topic + "\",\"cefrLevel\":\"B1\",\"taskType\":\"email\"}";
+    }
+
+    @Test
+    void manualCreateEmbedsWarnsDuplicatesAndLogs() throws Exception {
+        float[] same = new float[768];
+        same[3] = 1f;
+        UUID existing = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO question_bank (question_id, question_text, question_type, question_purpose, payload, topic,
+                                           cefr_level, embedding_vector, embedding_model, created_by)
+                VALUES (?, 'Email a friend', 'email', 'writing_prompt', '{}'::jsonb, ?, 'B1', ?::vector, 'm', ?)
+                """, existing, topic, java.util.Arrays.toString(same).replace(" ", ""), admin);
+        String body = json(post("/v1/admin/question-bank"), newPrompt("Write an email to a friend", 40, 120))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.item.skill").value("writing"))
+                .andExpect(jsonPath("$.item.writing.status").value("active"))
+                .andExpect(jsonPath("$.item.writing.hasEmbedding").value(true))
+                .andExpect(jsonPath("$.item.writing.taskType").value("email"))
+                .andExpect(jsonPath("$.item.writing.rubricHint").value("Nêu hai ý"))
+                .andExpect(jsonPath("$.duplicates[?(@.itemId == '" + existing + "')]").exists())
+                .andReturn().getResponse().getContentAsString();
+        UUID id = UUID.fromString(body.replaceFirst("^.*?\"itemId\":\"([0-9a-f-]{36})\".*$", "$1"));
+        assertThat(logs("question.create", id)).isEqualTo(1);
+        call(get("/v1/admin/question-bank").param("topic", topic).param("q", "friend"))
+                .andExpect(jsonPath("$.items[0].minWords").isNumber());
+
+        // Luật kiểm chung với writing-import-cases.json
+        json(post("/v1/admin/question-bank"), newPrompt(" ", 10, 400))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.details[0].code").value("TEXT_REQUIRED"))
+                .andExpect(jsonPath("$.error.details[1].code").value("MIN_WORDS_TOO_LOW"))
+                .andExpect(jsonPath("$.error.details[2].code").value("MAX_WORDS_TOO_HIGH"));
+    }
+
+    @Test
+    void embeddingFailureReturns503AndSavesNothing() throws Exception {
+        when(embedding.embed(anyString(), any())).thenThrow(new com.pela.shared.application.port.out.AiCallException(
+                com.pela.shared.application.port.out.AiCallException.Kind.TIMEOUT, "slow", null));
+        Integer before = jdbc.queryForObject("SELECT count(*) FROM question_bank WHERE topic = ?", Integer.class, topic);
+        json(post("/v1/admin/question-bank"), newPrompt("Write about rain", 40, 120))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.error.code").value("EMBEDDING_UNAVAILABLE"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM question_bank WHERE topic = ?", Integer.class, topic))
+                .isEqualTo(before);
+        // C5: đổi nội dung mà embed lỗi → 503, giữ nguyên đề cũ
+        UUID p = prompt("Original");
+        json(patch("/v1/admin/question-bank/" + p), "{\"text\":\"Changed\"}")
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.error.code").value("EMBEDDING_UNAVAILABLE"));
+        assertThat(jdbc.queryForObject("SELECT question_text FROM question_bank WHERE question_id = ?", String.class, p))
+                .isEqualTo("Original");
     }
 }

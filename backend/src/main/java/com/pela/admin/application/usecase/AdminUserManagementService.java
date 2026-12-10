@@ -5,6 +5,7 @@ import com.pela.admin.application.port.in.AdminUserManagementUseCase;
 import com.pela.gamification.application.port.in.LearnerStatsUseCase;
 import com.pela.identity.application.port.in.AccountUseCase;
 import com.pela.identity.application.port.in.UserAdministrationUseCase;
+import com.pela.identity.application.port.in.UserAdministrationUseCase.BulkResult;
 import com.pela.identity.application.port.in.UserAdministrationUseCase.StatusChange;
 import com.pela.identity.application.port.in.UserAdministrationUseCase.UserQuery;
 import com.pela.identity.application.port.in.UserAdministrationUseCase.UserRow;
@@ -27,7 +28,8 @@ import org.springframework.stereotype.Service;
 public class AdminUserManagementService implements AdminUserManagementUseCase {
 
     static final String MAX_DAYS = "admin.suspend_max_days";
-    static final int REPORT_HISTORY = 20;
+    static final int REPORT_HISTORY = 10;
+    static final int RECENT_ACTIVITY = 20;
     static final int RECENT_ACTIONS = 20;
 
     private final UserAdministrationUseCase users;
@@ -55,12 +57,16 @@ public class AdminUserManagementService implements AdminUserManagementUseCase {
     }
 
     @Override
-    public LearnerPage learners(UserQuery query) {
-        var page = users.searchLearners(query);
+    public LearnerPage learners(LearnerQuery q) {
+        var range = AdminInputs.dateRange(q.from(), q.to(), AdminInputs.zone(settings));
+        var sort = AdminInputs.sort(q.sort(), java.util.Set.copyOf(UserAdministrationUseCase.SORT_FIELDS),
+                new AdminInputs.Sort(null, false));
+        var page = users.searchLearners(new UserQuery(q.q(), q.status(), q.cefrLevel(), range.fromInclusive(),
+                range.toExclusive(), sort.field(), sort.ascending(), q.page(), q.limit()));
         Map<UUID, Integer> lessons = stats.lessonsCompleted(page.items().stream().map(UserRow::userId).toList());
         return new LearnerPage(page.items().stream()
                 .map(u -> new LearnerRow(u, lessons.getOrDefault(u.userId(), 0))).toList(), page.page(),
-                page.limit(), page.total());
+                page.limit(), page.total(), q.includeCounts() ? users.learnerStatusCounts() : null);
     }
 
     @Override
@@ -69,31 +75,32 @@ public class AdminUserManagementService implements AdminUserManagementUseCase {
                 .orElseThrow(() -> new NotFoundException("USER_NOT_FOUND", "User not found", null));
         var s = stats.stats(userId);
         return new LearnerDetail(u, s.starTotal(), s.currentStreak(), s.lessonsCompleted(), s.wordsMastered(),
-                s.finalTestsPassed(), reports.aboutUser(userId, REPORT_HISTORY));
+                s.finalTestsPassed(), reports.aboutUser(userId, REPORT_HISTORY), reports.byUser(userId, REPORT_HISTORY),
+                stats.recentActivity(userId, RECENT_ACTIVITY));
     }
 
     @Override
-    public List<StatusChange> suspend(UUID adminId, List<UUID> userIds, Integer days, String reason) {
+    public BulkResult suspend(UUID adminId, List<UUID> userIds, Integer days, String reason) {
         int max = settings.requiredInt(MAX_DAYS);
         if (days != null && (days < 1 || days > max)) {
             throw AdminInputs.invalid("days", "days must be in 1.." + max + " or null for a permanent suspension");
         }
         Instant until = days == null ? null : clock.now().plus(Duration.ofDays(days));
         return tx.inTransaction(() -> {
-            List<StatusChange> changes = users.suspend(userIds, until, reason);
-            changes.forEach(c -> audit.record(adminId, "user.suspend", "user", c.userId().toString(),
+            BulkResult result = users.suspend(userIds, until, reason);
+            result.succeeded().forEach(c -> audit.record(adminId, "user.suspend", "user", c.userId().toString(),
                     change(c)));
-            return changes;
+            return result;
         });
     }
 
     @Override
-    public List<StatusChange> unsuspend(UUID adminId, List<UUID> userIds) {
+    public BulkResult unsuspend(UUID adminId, List<UUID> userIds) {
         return tx.inTransaction(() -> {
-            List<StatusChange> changes = users.unsuspend(userIds);
-            changes.forEach(c -> audit.record(adminId, "user.unsuspend", "user", c.userId().toString(),
+            BulkResult result = users.unsuspend(userIds);
+            result.succeeded().forEach(c -> audit.record(adminId, "user.unsuspend", "user", c.userId().toString(),
                     change(c)));
-            return changes;
+            return result;
         });
     }
 

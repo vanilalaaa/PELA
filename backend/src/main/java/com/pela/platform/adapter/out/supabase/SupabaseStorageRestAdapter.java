@@ -100,6 +100,11 @@ public class SupabaseStorageRestAdapter implements StoragePort {
     }
 
     @Override
+    public String publicUrl(String bucket, String path) {
+        return storageBaseUrl + "/object/public/" + encodeSegment(bucket) + "/" + encodePath(path);
+    }
+
+    @Override
     public String signedUrl(String bucket, String path, Duration ttl) {
         JsonNode body = call("sign", () -> client.post()
                 .uri(URI.create(storageBaseUrl + "/object/sign/" + encodeSegment(bucket) + "/" + encodePath(path)))

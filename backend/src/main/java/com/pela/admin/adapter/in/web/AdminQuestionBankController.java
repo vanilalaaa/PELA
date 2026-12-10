@@ -43,6 +43,13 @@ public class AdminQuestionBankController {
         return bank.list(new BankQuery(skill, status, topic, cefrLevel, q, page, limit));
     }
 
+    @PostMapping("/v1/admin/question-bank")
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.CREATED)
+    public QuestionBankAdminUseCase.Created create(@CurrentUserId UUID adminId,
+            @RequestBody QuestionBankAdminUseCase.NewWritingPrompt body) {
+        return bank.create(adminId, body);
+    }
+
     @GetMapping("/v1/admin/question-bank/{itemId}")
     public BankItemDetail detail(@PathVariable UUID itemId) {
         return bank.detail(itemId);

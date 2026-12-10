@@ -26,7 +26,21 @@ public interface WritingPromptAdminUseCase {
     record PromptEdit(String text, Integer minWords, Integer maxWords, String rubricHint) {
     }
 
+    /** Đề mới đã kiểm (WritingPromptRules); {@code taskType}: paragraph | email | essay. */
+    record NewPrompt(UUID questionId, String text, String taskType, String topic, String cefrLevel, Integer minWords,
+            Integer maxWords, String rubricHint, UUID createdBy) {
+    }
+
     PromptPage list(PromptFilter filter);
+
+    /**
+     * Kiểm đề mới theo luật chung với bản xem trước nhập tệp (WritingPromptRules, test vector
+     * writing-import-cases.json). Sai → 422 VALIDATION_FAILED, details [{field, code}].
+     */
+    void validateNew(NewPrompt prompt);
+
+    /** UC-19 E2: lưu đề active kèm embedding (BR-14, cùng transaction của người gọi). */
+    PromptRow create(NewPrompt prompt, float[] embedding, String embeddingModel);
 
     Optional<PromptRow> find(UUID questionId);
 

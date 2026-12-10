@@ -37,4 +37,16 @@ public class JdbcLearnerTotalsAdapter implements LearnerTotalsPort {
                 Long.class);
         return n == null ? 0 : n;
     }
+
+    @Override
+    public java.util.List<com.pela.gamification.application.port.in.LearnerStatsUseCase.ActivityItem> recentActivity(
+            UUID userId, int limit) {
+        return named.query("""
+                SELECT source, source_id, stars, earned_at FROM star_event
+                WHERE user_id = :id ORDER BY earned_at DESC, event_id LIMIT :limit
+                """, new MapSqlParameterSource("id", userId).addValue("limit", limit),
+                (rs, i) -> new com.pela.gamification.application.port.in.LearnerStatsUseCase.ActivityItem(
+                        rs.getString("source"), rs.getObject("source_id", UUID.class), rs.getInt("stars"),
+                        rs.getTimestamp("earned_at").toInstant()));
+    }
 }

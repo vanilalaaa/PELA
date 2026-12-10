@@ -39,7 +39,7 @@ public class JdbcUserAdminAdapter implements UserAdminPort {
     public List<UserRow> searchLearners(UserQuery query, String normalizedQ, int offset) {
         MapSqlParameterSource p = filters(query, normalizedQ).addValue("offset", offset).addValue("limit", query.limit());
         return named.query("SELECT " + COLUMNS + " FROM users WHERE " + where(query, normalizedQ)
-                + " ORDER BY created_at DESC, user_id OFFSET :offset LIMIT :limit", p, JdbcUserAdminAdapter::map);
+                + " ORDER BY " + orderBy(query) + ", user_id OFFSET :offset LIMIT :limit", p, JdbcUserAdminAdapter::map);
     }
 
     @Override
@@ -47,6 +47,34 @@ public class JdbcUserAdminAdapter implements UserAdminPort {
         Long n = named.queryForObject("SELECT count(*) FROM users WHERE " + where(query, normalizedQ),
                 filters(query, normalizedQ), Long.class);
         return n == null ? 0 : n;
+    }
+
+    @Override
+    public Map<String, Long> learnerStatusCounts() {
+        Map<String, Long> out = new LinkedHashMap<>();
+        out.put("active", 0L);
+        out.put("suspended", 0L);
+        out.put("pending_deletion", 0L);
+        named.getJdbcTemplate().query("""
+                SELECT status, count(*) AS n FROM users
+                WHERE role = 'learner' AND status IN ('active', 'suspended', 'pending_deletion') GROUP BY status
+                """, rs -> {
+                    out.put(rs.getString("status"), rs.getLong("n"));
+                });
+        return out;
+    }
+
+    /** C1b: chỉ ánh xạ cột trong whitelist (UserAdministrationUseCase.SORT_FIELDS), không ghép chuỗi của client. */
+    private static String orderBy(UserQuery q) {
+        String column = switch (q.sortField() == null ? "createdAt" : q.sortField()) {
+            case "fullName" -> "lower(full_name)";
+            case "email" -> "lower(email)";
+            case "cefrLevel" -> "cefr_level";
+            case "status" -> "status";
+            default -> "created_at";
+        };
+        boolean asc = q.sortField() != null && q.sortAscending();
+        return column + (asc ? " ASC NULLS LAST" : " DESC NULLS LAST");
     }
 
     @Override
@@ -160,7 +188,7 @@ public class JdbcUserAdminAdapter implements UserAdminPort {
         return new UserRow(rs.getObject("user_id", UUID.class), rs.getString("full_name"), rs.getString("email"),
                 rs.getString("username"), rs.getString("avatar_url"), rs.getString("role"), rs.getString("status"),
                 rs.getString("cefr_level"), ts(rs, "created_at"), ts(rs, "suspended_until"),
-                rs.getString("suspend_reason"), ts(rs, "deletion_requested_at"));
+                rs.getString("suspend_reason"), ts(rs, "deletion_requested_at"), null);
     }
 
     private static Instant ts(ResultSet rs, String col) throws SQLException {

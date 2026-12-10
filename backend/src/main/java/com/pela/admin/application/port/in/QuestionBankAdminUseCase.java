@@ -19,7 +19,8 @@ public interface QuestionBankAdminUseCase {
     }
 
     /** {@code title}: nội dung đề Writing hoặc tiêu đề bài nghe. */
-    record BankItem(UUID itemId, String skill, String title, String taskType, String topic, String cefrLevel,
+    record BankItem(UUID itemId, String skill, String title, String taskType, Integer minWords, Integer maxWords,
+            String topic, String cefrLevel,
             String status, int questionCount, Instant createdAt, Instant retiredAt) {
     }
 
@@ -37,4 +38,17 @@ public interface QuestionBankAdminUseCase {
     BankItemDetail update(UUID adminId, UUID itemId, PromptEdit edit);
 
     BankItemDetail retire(UUID adminId, UUID itemId);
+
+    /** UC-19 E2 (C6, ADR 0012): tạo đề Writing thủ công; embedding cùng transaction, lỗi → 503 EMBEDDING_UNAVAILABLE. */
+    Created create(UUID adminId, NewWritingPrompt prompt);
+
+    record NewWritingPrompt(String text, String rubricHint, Integer minWords, Integer maxWords, String topic,
+            String cefrLevel, String taskType) {
+    }
+
+    record Duplicate(UUID itemId, double similarity) {
+    }
+
+    record Created(BankItemDetail item, List<Duplicate> duplicates) {
+    }
 }

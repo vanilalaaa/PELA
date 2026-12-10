@@ -17,6 +17,9 @@ public interface UserAdminPort {
 
     long countLearners(UserQuery query, String normalizedQ);
 
+    /** Learner theo trạng thái (active, suspended, pending_deletion). */
+    Map<String, Long> learnerStatusCounts();
+
     List<UserRow> findByIds(Collection<UUID> userIds);
 
     List<UserRow> admins(String normalizedQ);
