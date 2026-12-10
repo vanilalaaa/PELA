@@ -51,6 +51,7 @@ describe('submitErrors: mã lỗi openapi → trạng thái màn', () => {
   it.each([
     [{ status: 0, code: 'NETWORK_ERROR' }, { kind: 'network' }],
     [{ status: 422, code: 'LEVEL_REQUIRED' }, { kind: 'levelRequired' }],
+    [{ status: 409, code: 'ONBOARDING_INCOMPLETE' }, { kind: 'levelRequired' }],
     [
       { status: 422, code: 'WORD_COUNT_OUT_OF_RANGE', details: { wordCount: 12, minWords: 50, maxWords: 100 } },
       { kind: 'wordCount', wordCount: 12, minWords: 50, maxWords: 100 },

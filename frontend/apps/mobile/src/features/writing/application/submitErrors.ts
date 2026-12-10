@@ -32,6 +32,8 @@ export function toWritingError(e: unknown): WritingError {
   if (err.status === 0) return { kind: 'network' };
   switch (err.code) {
     case 'LEVEL_REQUIRED':
+    // GET /roadmap (lấy topic) trả 409 khi chưa có trình độ: cùng trạng thái màn.
+    case 'ONBOARDING_INCOMPLETE':
       return { kind: 'levelRequired' };
     case 'WORD_COUNT_OUT_OF_RANGE':
       return { kind: 'wordCount', wordCount: num(details.wordCount), minWords: num(details.minWords), maxWords: num(details.maxWords) };

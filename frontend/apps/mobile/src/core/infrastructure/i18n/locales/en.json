@@ -1225,5 +1225,38 @@
     "deleted": {
       "notice": "The account has been deleted. Data will be permanently removed on {{date}}."
     }
+  },
+  "writing": {
+    "wordRange": "{{min}}–{{max}} words",
+    "taskType": {
+      "email": "Email",
+      "paragraph": "Paragraph",
+      "essay": "Essay"
+    },
+    "status": {
+      "pending": "Grading",
+      "failed": "Not graded"
+    },
+    "hub": {
+      "quota": "{{left}}/{{limit}} gradings left today",
+      "quotaLeft": "{{left}} gradings left today",
+      "offline": "No network connection. You can still open your drafts; please connect to get prompts and submit.",
+      "offlineBody": "Please connect to the internet to see suggested prompts. Saved drafts are still available.",
+      "levelRequired": "Please complete the placement test to practise writing.",
+      "drafts": "Drafts",
+      "draftMeta_one": "{{count}} word · Saved {{date}}",
+      "draftMeta_other": "{{count}} words · Saved {{date}}",
+      "quotaHeld": "Waiting for grading",
+      "freeformTitle": "Free writing",
+      "suggested": "Suggested prompts",
+      "noPrompts": "This topic has no suggested prompts yet. You can let AI create a new prompt or write freely.",
+      "done": "Done",
+      "generate": "Let AI create a new prompt",
+      "generateFailed": "Could not create a prompt. Please try again.",
+      "recent": "Recently submitted",
+      "seeAll": "See all",
+      "submittedOn": "Submitted {{date}}",
+      "freeform": "Free writing"
+    }
   }
 }

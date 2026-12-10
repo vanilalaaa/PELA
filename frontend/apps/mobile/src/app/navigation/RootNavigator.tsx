@@ -38,6 +38,7 @@ import { LevelUpTestScreen } from '../../features/level/presentation/LevelUpTest
 import { LevelUpResultScreen } from '../../features/level/presentation/LevelUpResultScreen';
 import { LessonScreen } from '../../features/lesson/presentation/LessonScreen';
 import { LessonResultScreen } from '../../features/lesson/presentation/LessonResultScreen';
+import { WritingHubScreen } from '../../features/writing/presentation/WritingHubScreen';
 import { createDevNavigationLog } from './devNavigationLog';
 import type { RootStackParamList } from './types';
 
@@ -139,7 +140,7 @@ export function RootNavigator() {
             <Stack.Screen name="ChallengeSession" component={P.ChallengeSessionScreen} options={title('ChallengeSession')} />
             <Stack.Screen name="ListeningTopics" component={P.ListeningTopicsScreen} options={title('ListeningTopics')} />
             <Stack.Screen name="ListeningSession" component={P.ListeningSessionScreen} options={title('ListeningSession')} />
-            <Stack.Screen name="WritingHub" component={P.WritingHubScreen} options={title('WritingHub')} />
+            <Stack.Screen name="WritingHub" component={WritingHubScreen} options={title('WritingHub')} />
             <Stack.Screen name="WritingCompose" component={P.WritingComposeScreen} options={title('WritingCompose')} />
             <Stack.Screen name="WritingGrading" component={P.WritingGradingScreen} options={title('WritingGrading')} />
             <Stack.Screen name="WritingResult" component={P.WritingResultScreen} options={title('WritingResult')} />

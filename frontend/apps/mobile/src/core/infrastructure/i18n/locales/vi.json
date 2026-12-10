@@ -1218,5 +1218,37 @@
     "deleted": {
       "notice": "Tài khoản đã được xóa. Dữ liệu sẽ bị xóa vĩnh viễn vào {{date}}."
     }
+  },
+  "writing": {
+    "wordRange": "{{min}}–{{max}} từ",
+    "taskType": {
+      "email": "Email",
+      "paragraph": "Đoạn văn",
+      "essay": "Bài luận"
+    },
+    "status": {
+      "pending": "Đang chấm",
+      "failed": "Chưa chấm được"
+    },
+    "hub": {
+      "quota": "Còn {{left}}/{{limit}} lượt chấm hôm nay",
+      "quotaLeft": "Còn {{left}} lượt chấm hôm nay",
+      "offline": "Không có kết nối mạng. Bạn vẫn mở được bài nháp; vui lòng kết nối mạng để lấy đề và nộp bài.",
+      "offlineBody": "Vui lòng kết nối mạng để xem đề gợi ý. Bài nháp đã lưu vẫn mở được.",
+      "levelRequired": "Vui lòng hoàn thành bài kiểm tra xếp lớp để luyện viết.",
+      "drafts": "Bài nháp",
+      "draftMeta_other": "{{count}} từ · Lưu {{date}}",
+      "quotaHeld": "Chờ lượt chấm",
+      "freeformTitle": "Bài viết tự do",
+      "suggested": "Đề gợi ý",
+      "noPrompts": "Chủ đề này chưa có đề gợi ý. Bạn có thể để AI tạo đề mới hoặc viết tự do.",
+      "done": "Đã làm",
+      "generate": "Để AI tạo đề mới",
+      "generateFailed": "Chưa tạo được đề. Vui lòng thử lại.",
+      "recent": "Bài đã nộp gần đây",
+      "seeAll": "Xem tất cả",
+      "submittedOn": "Nộp {{date}}",
+      "freeform": "Viết tự do"
+    }
   }
 }

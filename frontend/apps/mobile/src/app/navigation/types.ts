@@ -49,14 +49,18 @@ export type MainTabParamList = {
   Profile: undefined;
 };
 
+/**
+ * Mở nháp đã lưu (`draftId`) hoặc bài mới. Bài mới mang theo nguyên đề đã chọn (không có endpoint lấy đề theo id);
+ * thiếu `prompt` là viết tự do.
+ */
 export type WritingComposeParams = {
-  promptSource: 'bank' | 'ai_generated' | 'freeform';
-  promptQuestionId?: string;
-  ragCacheId?: string;
   draftId?: string;
+  prompt?: WritingPromptChoice;
+  topic?: string;
 };
 
 import type { FinalTestResult, FinalTestStatus } from '../../features/finalTest/application/types';
+import type { WritingPromptChoice } from '../../features/writing/application/types';
 import type { LevelUpResult } from '../../features/level/application/types';
 
 export type LessonResultParams = {
