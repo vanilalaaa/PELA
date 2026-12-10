@@ -17,6 +17,7 @@ import {
 } from '../core/infrastructure/mock';
 import { AUTH_FIXTURE, registerAuthHandlers } from '../features/auth/infrastructure/mock/authHandlers';
 import { registerWritingHandlers } from '../features/writing/infrastructure/mock/writingHandlers';
+import { registerRoadmapHandlers } from '../features/roadmap/infrastructure/mock/roadmapHandlers';
 import { createWatermelonSurveyDraftStore } from '../features/onboarding/infrastructure/WatermelonSurveyDraftStore';
 import { createWatermelonPlacementProgressStore } from '../features/placement/infrastructure/WatermelonPlacementProgressStore';
 import { resetMockPlacement } from '../features/placement/infrastructure/MockPlacementRepository';
@@ -36,6 +37,8 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
   const server = createFakeServer({ store: mockStore, latencyMs: () => pickMockLatency(Math.random()) });
   registerAuthHandlers(server, { legacyAccountStore: mockStore });
   registerWritingHandlers(server, { learnerLevel: () => AUTH_FIXTURE.me.cefrLevel ?? null });
+  // /roadmap tối thiểu: chỉ cho Writing chọn chủ đề (API-55); màn Lộ trình vẫn chạy mock cũ.
+  registerRoadmapHandlers(server, { learnerLevel: () => AUTH_FIXTURE.me.cefrLevel ?? null });
   followDevMockMode(server, () => useDevMockSettings.getState().mode, (listener) => useDevMockSettings.subscribe(listener));
   const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired, fetchFn: server.fetch });
 

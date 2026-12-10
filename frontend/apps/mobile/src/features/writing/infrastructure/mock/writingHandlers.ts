@@ -2,13 +2,14 @@ import type { Schemas } from '@pela/api-contract';
 import { countWords } from '@pela/domain';
 import writingFixture from '@pela/fixtures/mock/writing.json';
 import type { CefrLevel } from '../../../../domain/types';
-import type { WritingHistoryPageDto } from '../../../../core/infrastructure/http/pendingContracts';
+import type { DismissVocabSuggestionDto, WritingBankPromptDto, WritingHistoryPageDto } from '../../../../core/infrastructure/http/pendingContracts';
 import { EMPTY_SCENARIO, fail, reply, type FakeRequest, type FakeServer } from '../../../../core/infrastructure/fakeServer';
 
 /**
  * Handler của server giả cho /practice/writing/* (Bảng 6.8; DTO theo openapi, lịch sử theo DTO tạm API-53).
  * Bài nộp đi qua `pending` rồi tự thành `graded` sau `settings.gradeDelayMs` (chấm khi đọc lại); điểm, sao, lượt/ngày do
- * server giả quyết như server thật (BR-23, BR-29). Không có màn nào gọi nháp (API-4) hay bỏ qua từ (API-5) nên chưa làm.
+ * server giả quyết như server thật (BR-23, BR-29). DTO tạm: bỏ qua từ gợi ý (API-5), lượt chấm còn lại trên từng đề (API-54).
+ * Nháp chỉ lưu trên máy (API-4) nên không có handler.
  */
 
 type TaskType = NonNullable<Schemas['WritingBankPrompt']['taskType']>;
@@ -243,12 +244,14 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
     const limit = Number(req.query.get('limit') ?? 10);
     if (!Number.isInteger(limit) || limit < 1 || limit > 20) return invalid('limit', 'must be 1-20');
     if (!deps.learnerLevel()) return fail(422, 'LEVEL_REQUIRED');
-    if (server.isScenario(EMPTY_SCENARIO)) return reply<Schemas['WritingBankPrompt'][]>(200, []);
+    if (server.isScenario(EMPTY_SCENARIO)) return reply<WritingBankPromptDto[]>(200, []);
+    // API-54 (tạm): lượt chấm còn lại hôm nay gắn trên từng đề.
+    const quota = { gradingsLeftToday: Math.max(0, data.settings.dailyLimit - usedToday(req.userId!)), dailyGradingLimit: data.settings.dailyLimit };
     const items = promptsForLearner(topic)
-      .map((p) => ({ questionId: p.questionId, text: p.text, taskType: p.taskType, minWords: p.minWords, maxWords: p.maxWords, done: hasDone(req.userId!, p.questionId) }))
+      .map((p) => ({ questionId: p.questionId, text: p.text, taskType: p.taskType, minWords: p.minWords, maxWords: p.maxWords, done: hasDone(req.userId!, p.questionId), ...quota }))
       .sort((a, b) => Number(a.done) - Number(b.done))
       .slice(0, limit);
-    return reply<Schemas['WritingBankPrompt'][]>(200, items);
+    return reply<WritingBankPromptDto[]>(200, items);
   });
 
   server.on('POST /practice/writing/prompts/generate', (req) => {
@@ -417,6 +420,18 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
       vocabId: suggestion.vocabId!,
       reviewCardId: suggestion.reviewCardId,
     });
+  });
+
+  // PENDING API-5: bỏ qua từ gợi ý. Đã thêm (kể cả tự thêm) thì không bỏ qua được → 409.
+  server.on('POST /practice/writing/vocab-suggestions/{suggestionId}/dismiss', (req) => {
+    const suggestion = state.get().suggestions[req.params.suggestionId!];
+    if (!suggestion || suggestion.userId !== req.userId) return fail(404, 'SUGGESTION_NOT_FOUND');
+    if (suggestion.status === 'added' || suggestion.status === 'auto_added') return fail(409, 'SUGGESTION_ALREADY_ADDED');
+    if (suggestion.status !== 'dismissed') {
+      suggestion.status = 'dismissed';
+      state.set(state.get());
+    }
+    return reply<DismissVocabSuggestionDto>(200, { suggestionId: suggestion.suggestionId, status: 'dismissed' });
   });
 
   for (const [id, description] of [

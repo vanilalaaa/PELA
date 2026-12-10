@@ -21,6 +21,21 @@ export type WritingHistoryPageDto = Schemas['WritingHistory'] & {
   total: number;
 };
 
+// PENDING API-54 (lượt chấm còn lại trong ngày): Bảng 6.8 ghi `GET /practice/writing/prompts` trả "kèm số lượt chấm còn
+// lại trong ngày", openapi chỉ trả mảng `WritingBankPrompt`. Phản hồi là mảng nên trường tạm đặt trên từng đề (cùng giá
+// trị), không bắt buộc: thiếu thì app chỉ biết hết lượt khi nhận 429.
+export type WritingBankPromptDto = Schemas['WritingBankPrompt'] & {
+  gradingsLeftToday?: number | null;
+  dailyGradingLimit?: number | null;
+};
+
+// PENDING API-5 (bỏ qua từ gợi ý): Bảng 6.8 có `POST /practice/writing/vocab-suggestions/{suggestionId}/dismiss`,
+// openapi chưa có. Khuôn theo `.../add`: trả trạng thái mới; 404 SUGGESTION_NOT_FOUND, 409 SUGGESTION_ALREADY_ADDED.
+export interface DismissVocabSuggestionDto {
+  suggestionId: string;
+  status: 'dismissed';
+}
+
 /** Các endpoint chờ đặc tả; thêm theo từng feature. */
 export interface PendingPaths {
   // PENDING API-53
@@ -30,6 +45,19 @@ export interface PendingPaths {
       parameters: { query?: { page?: number; limit?: number }; header?: never; path?: never; cookie?: never };
       requestBody?: never;
       responses: { 200: JsonResponse<WritingHistoryPageDto> };
+    };
+  };
+  // PENDING API-5
+  '/practice/writing/vocab-suggestions/{suggestionId}/dismiss': {
+    parameters: NoParams;
+    post: {
+      parameters: { query?: never; header?: never; path: { suggestionId: string }; cookie?: never };
+      requestBody?: never;
+      responses: {
+        200: JsonResponse<DismissVocabSuggestionDto>;
+        404: JsonResponse<Schemas['Error']>;
+        409: JsonResponse<Schemas['Error']>;
+      };
     };
   };
 }

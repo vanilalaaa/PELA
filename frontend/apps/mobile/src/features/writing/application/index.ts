@@ -1,6 +1,14 @@
 export type { WritingRepository } from './WritingRepository';
 export { buildSubmitInput, createWritingUseCases } from './writingUseCases';
-export type { WritingUseCases } from './writingUseCases';
+export type { WaitForGradingOptions, WritingUseCases } from './writingUseCases';
 export type * from './types';
 export { createWritingDraftUseCases } from './drafts';
 export type { WritingDraft, WritingDraftStore, WritingDraftUseCases } from './drafts';
+export { DEFAULT_WORD_RANGE, checkWordCount, choiceFromBankPrompt, wordRangeOf } from './compose';
+export type { WordCountCheck, WordCountStatus, WordRange } from './compose';
+export { toWritingError } from './submitErrors';
+export type { WritingError } from './submitErrors';
+export { CRITERIA_KEYS, criteriaRows, highlightSegments, isSettled, scoreBand, scoreOutOfTen } from './feedback';
+export type { CriterionKey, ScoreBand, TextSegment } from './feedback';
+export { topIssues, trendBars } from './history';
+export type { TrendBar } from './history';

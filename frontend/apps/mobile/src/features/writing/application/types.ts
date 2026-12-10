@@ -29,3 +29,21 @@ export interface AddVocabSuggestionResult {
   vocabId: string;
   reviewCardId?: string | null;
 }
+
+/** Chủ đề để chọn đề (lấy từ lộ trình ở cấp hiện tại; endpoint riêng cho Writing chờ API-55). */
+export interface WritingTopic {
+  topicId: string;
+  name: string;
+}
+
+/** Danh sách đề gợi ý kèm lượt chấm còn lại hôm nay (Bảng 6.8; trường tạm API-54, có thể thiếu). */
+export interface WritingPromptList {
+  items: WritingBankPrompt[];
+  gradingsLeft: number | null;
+  dailyLimit: number | null;
+}
+
+export interface DismissVocabSuggestionResult {
+  suggestionId: string;
+  status: 'dismissed';
+}

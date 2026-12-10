@@ -39,20 +39,22 @@ async function setup(level: CefrLevel | null = 'A2', userId = ME) {
 const bankSubmit = (submissionId: string, text = ESSAY) => ({ submissionId, promptSource: 'bank' as const, promptQuestionId: TRAVEL_1, text });
 
 describe('server giả: Writing (ApiWritingRepository)', () => {
-  it('đề có sẵn: đề seed 9a… theo topic + trình độ, đề chưa làm trước', async () => {
+  it('đề có sẵn: đề seed 9a… theo topic + trình độ, đề chưa làm trước; kèm lượt chấm còn lại (API-54)', async () => {
     const { repo } = await setup();
-    const prompts = await repo.listPrompts('travel');
-    expect(prompts.map((p) => p.questionId)).toEqual(WRITING_FIXTURE.prompts.filter((p) => p.topic === 'Travel').map((p) => p.questionId));
-    expect(prompts[0]).toEqual({ questionId: TRAVEL_1, text: expect.stringContaining('holiday'), taskType: 'email', minWords: 50, maxWords: 100, done: false });
-    expect(await repo.listPrompts('Work')).toEqual([]);
-    expect(await repo.listPrompts('Travel', 2)).toHaveLength(2);
+    const list = await repo.listPrompts('travel');
+    expect(list.items.map((p) => p.questionId)).toEqual(WRITING_FIXTURE.prompts.filter((p) => p.topic === 'Travel').map((p) => p.questionId));
+    expect(list.items[0]).toEqual({ questionId: TRAVEL_1, text: expect.stringContaining('holiday'), taskType: 'email', minWords: 50, maxWords: 100, done: false });
+    expect(list).toMatchObject({ gradingsLeft: 5, dailyLimit: 5 });
+    expect(await repo.listPrompts('Work')).toEqual({ items: [], gradingsLeft: null, dailyLimit: null });
+    expect((await repo.listPrompts('Travel', 2)).items).toHaveLength(2);
   });
 
-  it('đề đã làm xuống cuối danh sách; chưa có trình độ → 422 LEVEL_REQUIRED', async () => {
+  it('đề đã làm xuống cuối danh sách, lượt còn lại giảm; chưa có trình độ → 422 LEVEL_REQUIRED', async () => {
     const { repo } = await setup();
     await repo.submit(bankSubmit('5d000000-0000-4000-8000-000000000001'));
-    const prompts = await repo.listPrompts('Travel');
-    expect(prompts.at(-1)).toMatchObject({ questionId: TRAVEL_1, done: true });
+    const list = await repo.listPrompts('Travel');
+    expect(list.items.at(-1)).toMatchObject({ questionId: TRAVEL_1, done: true });
+    expect(list.gradingsLeft).toBe(4);
     await expect((await setup(null)).repo.listPrompts('Travel')).rejects.toMatchObject({ status: 422, code: 'LEVEL_REQUIRED' });
   });
 
@@ -177,5 +179,21 @@ describe('server giả: Writing (ApiWritingRepository)', () => {
     expect(await repo.addVocabSuggestion(suggestionId)).toEqual(added);
     expect((await repo.getSubmission('5d000000-0000-4000-8000-000000000501')).vocabSuggestions[0]).toMatchObject({ status: 'added' });
     await expect(repo.addVocabSuggestion('b2000000-0000-4000-8000-000000000999')).rejects.toMatchObject({ status: 404, code: 'SUGGESTION_NOT_FOUND' });
+  });
+
+  it('bỏ qua từ gợi ý (API-5): suggested → dismissed, gọi lại vẫn dismissed; đã thêm thì 409; thêm sau khi bỏ qua → 409', async () => {
+    const { repo, advance } = await setup();
+    const id = '5d000000-0000-4000-8000-000000000301';
+    await repo.submit(bankSubmit(id, `${ESSAY} The view was beautifull.`));
+    advance(WRITING_FIXTURE.settings.gradeDelayMs);
+    const [first, second] = (await repo.getSubmission(id)).vocabSuggestions;
+    expect(second).toBeDefined();
+    expect(await repo.dismissVocabSuggestion(first!.suggestionId)).toEqual({ suggestionId: first!.suggestionId, status: 'dismissed' });
+    expect(await repo.dismissVocabSuggestion(first!.suggestionId)).toEqual({ suggestionId: first!.suggestionId, status: 'dismissed' });
+    await expect(repo.addVocabSuggestion(first!.suggestionId)).rejects.toMatchObject({ status: 409, code: 'SUGGESTION_DISMISSED' });
+    await repo.addVocabSuggestion(second!.suggestionId);
+    await expect(repo.dismissVocabSuggestion(second!.suggestionId)).rejects.toMatchObject({ status: 409, code: 'SUGGESTION_ALREADY_ADDED' });
+    expect((await repo.getSubmission(id)).vocabSuggestions.map((v) => v.status)).toEqual(['dismissed', 'added']);
+    await expect(repo.dismissVocabSuggestion('b2000000-0000-4000-8000-000000000999')).rejects.toMatchObject({ status: 404 });
   });
 });
