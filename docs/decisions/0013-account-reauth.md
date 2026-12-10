@@ -34,3 +34,14 @@ Tên trường viết camelCase theo quy ước openapi (người dùng ghi `rea
 - Cần bảng lưu hash reauth token và OTP (migration Flyway mới), thời hạn và số lần thử đặt ở `system_setting`.
 - Cập nhật openapi, chạy `pnpm gen:api` trước khi sửa backend và mobile.
 - Gửi OTP cần SMTP (đang chờ người dùng, K22/C11).
+
+## Ghi chú triển khai (10/12/2026)
+
+- `hasPassword` đọc `auth.identities` (provider `email`) ngay trong Postgres của Supabase, không gọi Admin API, để
+  `GET /account` và các màn dùng chung không phụ thuộc mạng. Test dùng bảng giả lập trong stub `auth`.
+- Đổi email, đổi mật khẩu và đăng xuất mọi thiết bị khi xoá tài khoản dùng access token của chính người gọi;
+  phiên tạm khi kiểm mật khẩu ở `/me/reauth` được thu hồi ngay.
+- Gửi OTP quá sớm (`reauth.otp_resend_seconds`) → 429 `OTP_RESEND_TOO_SOON`, `details {retryAfterSeconds}`;
+  gửi email lỗi → 503 `EMAIL_UNAVAILABLE` và OTP không được lưu.
+- Email gửi qua SMTP (`SMTP_*`, `MAIL_FROM`); nội dung ở `backend/src/main/resources/templates/email/`.
+  Chưa cấu hình SMTP thì chỉ ghi log tên mẫu.

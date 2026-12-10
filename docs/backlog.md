@@ -14,6 +14,9 @@ ADR 0008–0012. Các mục "Lô C/D/E/F/G - điểm tự quyết" bên dưới 
 - **Đã chốt 10/12:** lọc `source` ở app-reports (C14, làm); API-17 tách `sync/push` + `sync/pull`, chốt openapi trước,
   code sau lô A–H; API-25 thay bằng `/me/reauth` + `/me/reauth/otp` và quy tắc tài khoản chỉ Google (ADR 0013).
 - **Chưa chốt:** không còn.
+- **Mobile, ADR 0013 (backend xong 10/12):** `AccountRepository` đổi sang `/me/reauth` (+ `/me/reauth/otp`), gửi
+  `reauthToken` cho đổi email, đổi mật khẩu, xoá tài khoản; tài khoản Google (`hasPassword = false`) xoá bằng OTP email
+  thay cho gõ "XÓA"; ẩn đổi email/mật khẩu khi `hasPassword = false`. Cần màn nhập OTP (Figma).
 
 ## Roadmap / Final Test / Placement (P11–P15)
 

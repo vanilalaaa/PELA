@@ -16,10 +16,10 @@ public interface AccountUseCase {
 
     /**
      * {@code avatarUrl}: URL ký tạm (bucket riêng tư) hoặc null. {@code fullNameChangeableAt},
-     * {@code usernameChangeableAt}: null = đổi được ngay.
+     * {@code usernameChangeableAt}: null = đổi được ngay. {@code hasPassword}: false = chỉ đăng nhập Google (ADR 0013).
      */
     record AccountView(UUID userId, String email, String fullName, String username, String avatarUrl,
             String status, String cefrLevel, String timezone, Instant fullNameChangeableAt,
-            Instant usernameChangeableAt) {
+            Instant usernameChangeableAt, boolean hasPassword) {
     }
 }

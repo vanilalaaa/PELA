@@ -219,6 +219,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/reauth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Xác thực lại trước thao tác nhạy cảm (UC-04, Account.Delete, SEC-5, ADR 0013)
+         * @description Gửi đúng một trong hai: `password` (tài khoản có mật khẩu) hoặc `otp` (mã từ POST /me/reauth/otp).
+         *     Thành công trả `reauthToken` dùng một lần, gắn với `purpose`, hết hạn sau `reauth.token_ttl_minutes` phút
+         *     (server chỉ lưu hash). Sai mật khẩu tính chung bộ đếm khoá đăng nhập (SEC-5). Sai OTP
+         *     `reauth.otp_max_attempts` lần thì OTP bị huỷ.
+         */
+        post: operations["reauthenticate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/reauth/otp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Gửi OTP xác thực lại qua email (ADR 0013)
+         * @description Gửi mã 6 số tới email của tài khoản, hạn `reauth.otp_ttl_minutes` phút; mã mới thay mã cũ cùng purpose.
+         *     Gửi lại sớm hơn `reauth.otp_resend_seconds` giây → 429 OTP_RESEND_TOO_SOON, details {retryAfterSeconds}.
+         */
+        post: operations["requestReauthOtp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/account": {
         parameters: {
             query?: never;
@@ -232,7 +276,8 @@ export interface paths {
         post?: never;
         /**
          * Yêu cầu xoá tài khoản (UC-04, Account.Delete, BR-33, DI-3)
-         * @description Cần nhập lại mật khẩu. Tài khoản chuyển `pending_deletion`, bị đăng xuất khỏi mọi thiết bị (thu hồi refresh
+         * @description Cần `reauthToken` purpose `delete_account` (POST /me/reauth bằng mật khẩu, hoặc bằng OTP với tài khoản chỉ
+         *     đăng nhập Google, ADR 0013). Tài khoản chuyển `pending_deletion`, bị đăng xuất khỏi mọi thiết bị (thu hồi refresh
          *     token), ẩn khỏi learner khác và bị xoá hẳn sau `account.deletion_grace_days` ngày. Không huỷ được.
          *     Mọi request sau đó của tài khoản trả 403 ACCOUNT_PENDING_DELETION.
          */
@@ -281,9 +326,9 @@ export interface paths {
         put?: never;
         /**
          * Đổi email (UC-04, Profile.Edit.Email)
-         * @description Cần nhập lại mật khẩu hiện tại. Supabase gửi liên kết xác minh tới email mới; email chỉ đổi sau khi
-         *     người dùng bấm liên kết (đồng bộ sang users.email bằng trigger). Mật khẩu sai được đếm chung bộ đếm khoá
-         *     đăng nhập (SEC-5).
+         * @description Cần `reauthToken` purpose `change_email` (ADR 0013). Supabase gửi liên kết xác minh tới email mới; email
+         *     chỉ đổi sau khi người dùng bấm liên kết (đồng bộ sang users.email bằng trigger). Tài khoản chưa có mật
+         *     khẩu (chỉ Google) không đổi email được ở R1.0.
          */
         post: operations["changeEmail"];
         delete?: never;
@@ -303,7 +348,8 @@ export interface paths {
         put?: never;
         /**
          * Đổi mật khẩu (UC-04, Profile.Edit.Password)
-         * @description Cần nhập lại mật khẩu hiện tại; mật khẩu mới theo Auth.Register.Validate.
+         * @description Cần `reauthToken` purpose `change_password` (ADR 0013); mật khẩu mới theo Auth.Register.Validate.
+         *     Tài khoản chưa có mật khẩu (chỉ Google) không đặt/đổi mật khẩu được ở R1.0.
          */
         post: operations["changePassword"];
         delete?: never;
@@ -2509,11 +2555,15 @@ export interface components {
             /** @enum {string|null} */
             selfAssessedLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | null;
         };
+        /** @enum {string} */
+        ReauthPurpose: "delete_account" | "change_email" | "change_password";
         Account: {
             /** Format: uuid */
             userId: string;
             /** Format: email */
             email: string;
+            /** @description Có identity provider email ở Supabase; false = chỉ đăng nhập Google (ADR 0013) */
+            hasPassword: boolean;
             fullName: string;
             username?: string | null;
             /** @description URL ký tạm (hết hạn sau profile.avatar_url_ttl_sec giây) */
@@ -4005,6 +4055,127 @@ export interface operations {
             };
         };
     };
+    reauthenticate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    purpose: components["schemas"]["ReauthPurpose"];
+                    password?: string;
+                    otp?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Token xác thực lại */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        reauthToken: string;
+                        /** Format: date-time */
+                        expiresAt: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+            /** @description PASSWORD_NOT_SET — tài khoản chỉ đăng nhập Google gửi password, hoặc purpose change_email/change_password */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description INVALID_CURRENT_PASSWORD (field password); INVALID_OTP (field otp, details {attemptsLeft}); OTP_EXPIRED (không có OTP còn hạn); VALIDATION_FAILED (gửi cả hai hoặc không gửi gì) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Sai mật khẩu quá nhiều lần. Mã: ACCOUNT_LOCKED, details {lockedUntil} */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: components["responses"]["AuthProviderUnavailable"];
+        };
+    };
+    requestReauthOtp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    purpose: components["schemas"]["ReauthPurpose"];
+                };
+            };
+        };
+        responses: {
+            /** @description Đã gửi mã */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        expiresAt: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+            /** @description PASSWORD_NOT_SET — tài khoản chỉ đăng nhập Google với purpose change_email/change_password */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+            /** @description OTP_RESEND_TOO_SOON, details {retryAfterSeconds} */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description EMAIL_UNAVAILABLE (gửi email lỗi; OTP không được lưu); AUTH_PROVIDER_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getAccount: {
         parameters: {
             query?: never;
@@ -4037,7 +4208,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    password: string;
+                    /** @description Từ POST /me/reauth, đúng purpose; dùng một lần */
+                    reauthToken: string;
                 };
             };
         };
@@ -4054,7 +4226,15 @@ export interface operations {
                     };
                 };
             };
-            401: components["responses"]["Unauthorized"];
+            /** @description Thiếu/sai access token; hoặc REAUTH_REQUIRED (reauthToken thiếu, hết hạn, đã dùng, sai purpose) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             403: components["responses"]["AccountBlocked"];
             /** @description Mã: ACCOUNT_NOT_DELETABLE */
             409: {
@@ -4065,25 +4245,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description INVALID_CURRENT_PASSWORD (details field = password); VALIDATION_FAILED */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Sai mật khẩu quá nhiều lần. Mã: ACCOUNT_LOCKED, details {lockedUntil} */
-            423: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            503: components["responses"]["AuthProviderUnavailable"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     updateAccount: {
@@ -4184,7 +4346,7 @@ export interface operations {
                 "application/json": {
                     /** Format: email */
                     newEmail: string;
-                    currentPassword: string;
+                    reauthToken: string;
                 };
             };
         };
@@ -4196,9 +4358,17 @@ export interface operations {
                 };
                 content?: never;
             };
-            401: components["responses"]["Unauthorized"];
+            /** @description Thiếu/sai access token; hoặc REAUTH_REQUIRED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             403: components["responses"]["AccountBlocked"];
-            /** @description Email đã có người dùng (BR-1). Mã: EMAIL_ALREADY_REGISTERED */
+            /** @description EMAIL_ALREADY_REGISTERED (BR-1); PASSWORD_NOT_SET (tài khoản chỉ Google) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4207,17 +4377,8 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description INVALID_CURRENT_PASSWORD; SAME_EMAIL; VALIDATION_FAILED */
+            /** @description SAME_EMAIL; VALIDATION_FAILED */
             422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Sai mật khẩu quá nhiều lần. Mã: ACCOUNT_LOCKED, details {lockedUntil} */
-            423: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4239,7 +4400,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    currentPassword: string;
+                    reauthToken: string;
                     newPassword: string;
                     confirmPassword: string;
                 };
@@ -4253,10 +4414,8 @@ export interface operations {
                 };
                 content?: never;
             };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["AccountBlocked"];
-            /** @description INVALID_CURRENT_PASSWORD; SAME_PASSWORD; WEAK_PASSWORD; VALIDATION_FAILED */
-            422: {
+            /** @description Thiếu/sai access token; hoặc REAUTH_REQUIRED */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4264,8 +4423,18 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sai mật khẩu quá nhiều lần. Mã: ACCOUNT_LOCKED, details {lockedUntil} */
-            423: {
+            403: components["responses"]["AccountBlocked"];
+            /** @description PASSWORD_NOT_SET (tài khoản chỉ Google) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description SAME_PASSWORD; WEAK_PASSWORD; VALIDATION_FAILED */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

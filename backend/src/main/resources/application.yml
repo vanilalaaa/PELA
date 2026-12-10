@@ -41,6 +41,13 @@ springdoc:
     enabled: false
 
 pela:
+  # SMTP gửi OTP và email thông báo (ADR 0013, C11). SMTP_HOST trống = chỉ ghi log, không gửi
+  mail:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    from: ${MAIL_FROM:}
   jobs:
     enabled: true
     # UC-16 A2: mở khoá tài khoản có suspended_until đã qua (mỗi 15 phút)

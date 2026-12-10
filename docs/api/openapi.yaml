@@ -291,6 +291,89 @@ paths:
         '404':
           description: "Mã: USER_NOT_FOUND"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /me/reauth:
+    post:
+      summary: Xác thực lại trước thao tác nhạy cảm (UC-04, Account.Delete, SEC-5, ADR 0013)
+      description: |
+        Gửi đúng một trong hai: `password` (tài khoản có mật khẩu) hoặc `otp` (mã từ POST /me/reauth/otp).
+        Thành công trả `reauthToken` dùng một lần, gắn với `purpose`, hết hạn sau `reauth.token_ttl_minutes` phút
+        (server chỉ lưu hash). Sai mật khẩu tính chung bộ đếm khoá đăng nhập (SEC-5). Sai OTP
+        `reauth.otp_max_attempts` lần thì OTP bị huỷ.
+      operationId: reauthenticate
+      tags: [identity]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [purpose]
+              properties:
+                purpose: {$ref: '#/components/schemas/ReauthPurpose'}
+                password: {type: string, maxLength: 72}
+                otp: {type: string, pattern: '^[0-9]{6}$'}
+      responses:
+        '200':
+          description: Token xác thực lại
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reauthToken, expiresAt]
+                properties:
+                  reauthToken: {type: string}
+                  expiresAt: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '409':
+          description: "PASSWORD_NOT_SET — tài khoản chỉ đăng nhập Google gửi password, hoặc purpose change_email/change_password"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "INVALID_CURRENT_PASSWORD (field password); INVALID_OTP (field otp, details {attemptsLeft}); OTP_EXPIRED (không có OTP còn hạn); VALIDATION_FAILED (gửi cả hai hoặc không gửi gì)"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '423':
+          description: "Sai mật khẩu quá nhiều lần. Mã: ACCOUNT_LOCKED, details {lockedUntil}"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '503': {$ref: '#/components/responses/AuthProviderUnavailable'}
+  /me/reauth/otp:
+    post:
+      summary: Gửi OTP xác thực lại qua email (ADR 0013)
+      description: |
+        Gửi mã 6 số tới email của tài khoản, hạn `reauth.otp_ttl_minutes` phút; mã mới thay mã cũ cùng purpose.
+        Gửi lại sớm hơn `reauth.otp_resend_seconds` giây → 429 OTP_RESEND_TOO_SOON, details {retryAfterSeconds}.
+      operationId: requestReauthOtp
+      tags: [identity]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [purpose]
+              properties:
+                purpose: {$ref: '#/components/schemas/ReauthPurpose'}
+      responses:
+        '202':
+          description: Đã gửi mã
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [expiresAt]
+                properties:
+                  expiresAt: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '409':
+          description: "PASSWORD_NOT_SET — tài khoản chỉ đăng nhập Google với purpose change_email/change_password"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+        '429':
+          description: "OTP_RESEND_TOO_SOON, details {retryAfterSeconds}"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '503':
+          description: "EMAIL_UNAVAILABLE (gửi email lỗi; OTP không được lưu); AUTH_PROVIDER_UNAVAILABLE"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /account:
     get:
       summary: Xem thông tin tài khoản (UC-04)
@@ -338,7 +421,8 @@ paths:
     delete:
       summary: Yêu cầu xoá tài khoản (UC-04, Account.Delete, BR-33, DI-3)
       description: |
-        Cần nhập lại mật khẩu. Tài khoản chuyển `pending_deletion`, bị đăng xuất khỏi mọi thiết bị (thu hồi refresh
+        Cần `reauthToken` purpose `delete_account` (POST /me/reauth bằng mật khẩu, hoặc bằng OTP với tài khoản chỉ
+        đăng nhập Google, ADR 0013). Tài khoản chuyển `pending_deletion`, bị đăng xuất khỏi mọi thiết bị (thu hồi refresh
         token), ẩn khỏi learner khác và bị xoá hẳn sau `account.deletion_grace_days` ngày. Không huỷ được.
         Mọi request sau đó của tài khoản trả 403 ACCOUNT_PENDING_DELETION.
       operationId: deleteAccount
@@ -349,9 +433,9 @@ paths:
           application/json:
             schema:
               type: object
-              required: [password]
+              required: [reauthToken]
               properties:
-                password: {type: string, maxLength: 72}
+                reauthToken: {type: string, maxLength: 128, description: "Từ POST /me/reauth, đúng purpose; dùng một lần"}
       responses:
         '202':
           description: Đã tiếp nhận yêu cầu xoá
@@ -362,18 +446,14 @@ paths:
                 required: [deletionScheduledAt]
                 properties:
                   deletionScheduledAt: {type: string, format: date-time}
-        '401': {$ref: '#/components/responses/Unauthorized'}
+        '401':
+          description: "Thiếu/sai access token; hoặc REAUTH_REQUIRED (reauthToken thiếu, hết hạn, đã dùng, sai purpose)"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '403': {$ref: '#/components/responses/AccountBlocked'}
         '409':
           description: "Mã: ACCOUNT_NOT_DELETABLE"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
-        '422':
-          description: "INVALID_CURRENT_PASSWORD (details field = password); VALIDATION_FAILED"
-          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
-        '423':
-          description: "Sai mật khẩu quá nhiều lần. Mã: ACCOUNT_LOCKED, details {lockedUntil}"
-          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
-        '503': {$ref: '#/components/responses/AuthProviderUnavailable'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
   /account/avatar:
     post:
       summary: Tải ảnh đại diện (UC-04, Profile.Edit.Avatar)
@@ -409,9 +489,9 @@ paths:
     post:
       summary: Đổi email (UC-04, Profile.Edit.Email)
       description: |
-        Cần nhập lại mật khẩu hiện tại. Supabase gửi liên kết xác minh tới email mới; email chỉ đổi sau khi
-        người dùng bấm liên kết (đồng bộ sang users.email bằng trigger). Mật khẩu sai được đếm chung bộ đếm khoá
-        đăng nhập (SEC-5).
+        Cần `reauthToken` purpose `change_email` (ADR 0013). Supabase gửi liên kết xác minh tới email mới; email
+        chỉ đổi sau khi người dùng bấm liên kết (đồng bộ sang users.email bằng trigger). Tài khoản chưa có mật
+        khẩu (chỉ Google) không đổi email được ở R1.0.
       operationId: changeEmail
       tags: [identity]
       requestBody:
@@ -420,29 +500,30 @@ paths:
           application/json:
             schema:
               type: object
-              required: [newEmail, currentPassword]
+              required: [newEmail, reauthToken]
               properties:
                 newEmail: {type: string, format: email, maxLength: 150}
-                currentPassword: {type: string, maxLength: 72}
+                reauthToken: {type: string, maxLength: 128}
       responses:
         '202': {description: Đã gửi liên kết xác minh tới email mới}
-        '401': {$ref: '#/components/responses/Unauthorized'}
+        '401':
+          description: "Thiếu/sai access token; hoặc REAUTH_REQUIRED"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '403': {$ref: '#/components/responses/AccountBlocked'}
         '409':
-          description: "Email đã có người dùng (BR-1). Mã: EMAIL_ALREADY_REGISTERED"
+          description: "EMAIL_ALREADY_REGISTERED (BR-1); PASSWORD_NOT_SET (tài khoản chỉ Google)"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422':
-          description: "INVALID_CURRENT_PASSWORD; SAME_EMAIL; VALIDATION_FAILED"
-          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
-        '423':
-          description: "Sai mật khẩu quá nhiều lần. Mã: ACCOUNT_LOCKED, details {lockedUntil}"
+          description: "SAME_EMAIL; VALIDATION_FAILED"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '429': {$ref: '#/components/responses/TooManyRequests'}
         '503': {$ref: '#/components/responses/AuthProviderUnavailable'}
   /account/change-password:
     post:
       summary: Đổi mật khẩu (UC-04, Profile.Edit.Password)
-      description: Cần nhập lại mật khẩu hiện tại; mật khẩu mới theo Auth.Register.Validate.
+      description: |
+        Cần `reauthToken` purpose `change_password` (ADR 0013); mật khẩu mới theo Auth.Register.Validate.
+        Tài khoản chưa có mật khẩu (chỉ Google) không đặt/đổi mật khẩu được ở R1.0.
       operationId: changePassword
       tags: [identity]
       requestBody:
@@ -451,20 +532,22 @@ paths:
           application/json:
             schema:
               type: object
-              required: [currentPassword, newPassword, confirmPassword]
+              required: [reauthToken, newPassword, confirmPassword]
               properties:
-                currentPassword: {type: string, maxLength: 72}
+                reauthToken: {type: string, maxLength: 128}
                 newPassword: {type: string, maxLength: 72}
                 confirmPassword: {type: string}
       responses:
         '204': {description: Đã đổi mật khẩu}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/AccountBlocked'}
-        '422':
-          description: "INVALID_CURRENT_PASSWORD; SAME_PASSWORD; WEAK_PASSWORD; VALIDATION_FAILED"
+        '401':
+          description: "Thiếu/sai access token; hoặc REAUTH_REQUIRED"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
-        '423':
-          description: "Sai mật khẩu quá nhiều lần. Mã: ACCOUNT_LOCKED, details {lockedUntil}"
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '409':
+          description: "PASSWORD_NOT_SET (tài khoản chỉ Google)"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "SAME_PASSWORD; WEAK_PASSWORD; VALIDATION_FAILED"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '503': {$ref: '#/components/responses/AuthProviderUnavailable'}
   /onboarding/survey:
@@ -4056,12 +4139,16 @@ components:
         interests: {type: array, items: {type: string}}
         dailyGoalMinutes: {type: [integer, 'null'], enum: [5, 10, 20, 30, null]}
         selfAssessedLevel: {type: [string, 'null'], enum: [A1, A2, B1, B2, C1, C2, null]}
+    ReauthPurpose:
+      type: string
+      enum: [delete_account, change_email, change_password]
     Account:
       type: object
-      required: [userId, email, fullName, status, timezone]
+      required: [userId, email, fullName, status, timezone, hasPassword]
       properties:
         userId: {type: string, format: uuid}
         email: {type: string, format: email}
+        hasPassword: {type: boolean, description: "Có identity provider email ở Supabase; false = chỉ đăng nhập Google (ADR 0013)"}
         fullName: {type: string}
         username: {type: [string, 'null']}
         avatarUrl: {type: [string, 'null'], description: URL ký tạm (hết hạn sau profile.avatar_url_ttl_sec giây)}

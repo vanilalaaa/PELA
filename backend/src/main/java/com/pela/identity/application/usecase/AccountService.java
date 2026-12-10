@@ -41,9 +41,11 @@ public class AccountService implements AccountUseCase {
     private final ImageResizePort images;
     private final StoragePort storage;
     private final IdGeneratorPort ids;
+    private final ReauthGate gate;
 
     AccountService(UserAccountPort accounts, AccountProfilePort profiles, AvatarLinks avatars, SettingsPort settings,
-            ClockPort clock, ImageResizePort images, StoragePort storage, IdGeneratorPort ids) {
+            ClockPort clock, ImageResizePort images, StoragePort storage, IdGeneratorPort ids, ReauthGate gate) {
+        this.gate = gate;
         this.images = images;
         this.storage = storage;
         this.ids = ids;
@@ -140,7 +142,7 @@ public class AccountService implements AccountUseCase {
         return new AccountView(account.userId(), account.email(), account.fullName(), account.username(),
                 avatars.displayUrl(account.avatarUrl()), account.status().dbValue(), account.cefrLevel(),
                 account.timezone(), policy.nameChangeableAt(times.fullNameChangedAt(), now),
-                policy.usernameChangeableAt(times.usernameChangedAt(), now));
+                policy.usernameChangeableAt(times.usernameChangedAt(), now), gate.hasPassword(account.userId()));
     }
 
     private ProfileChangePolicy policy() {
