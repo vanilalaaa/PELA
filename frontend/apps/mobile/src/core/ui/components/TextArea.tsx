@@ -93,5 +93,6 @@ const styles = StyleSheet.create({
   box: { borderWidth: 2 },
   // Bỏ padding mặc định của TextInput trên Android; chữ bắt đầu từ góc trên.
   input: { paddingVertical: 0, paddingHorizontal: 0, textAlignVertical: 'top' },
-  counter: { alignSelf: 'flex-end' },
+  // Chiếm cả hàng và canh phải: co theo nội dung thì Android đo thiếu chữ đậm và cắt chữ cuối.
+  counter: { alignSelf: 'stretch', textAlign: 'right' },
 });
