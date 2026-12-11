@@ -29,7 +29,8 @@ export function WritingGradingScreen() {
     if (s.kind === 'graded') nav.replace('WritingResult', { submissionId });
   }, [s.kind, nav, submissionId]);
 
-  const toHub = () => nav.navigate('WritingHub');
+  // popTo: quay về Hub có sẵn trong stack (React Navigation 7 navigate sẽ đẩy thêm Hub mới).
+  const toHub = () => nav.popTo('WritingHub');
 
   if (s.kind === 'error') {
     const kind = s.error.kind === 'offline' || s.error.kind === 'network' ? s.error.kind : 'unknown';

@@ -64,7 +64,7 @@ export function WritingResultScreen() {
       <Screen
         edges={['bottom']}
         contentStyle={styles.content}
-        footer={<Button label={t('writing.result.another')} size="lg" fullWidth onPress={() => nav.navigate('WritingHub')} testID="writing-result-another" />}
+        footer={<Button label={t('writing.result.another')} size="lg" fullWidth onPress={() => nav.popTo('WritingHub')} testID="writing-result-another" />}
         testID="writing-result"
       >
         {/* Điểm (Figma ScoreScale): thang 10, mức theo sao. */}
