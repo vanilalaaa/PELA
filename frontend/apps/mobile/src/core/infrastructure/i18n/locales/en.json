@@ -105,10 +105,10 @@
     "textAreaPlaceholder": "Write your answer here",
     "textAreaCounter": "{{n}}/{{max}} words",
     "textAreaOver": "Sample text over the word limit.",
-    "scenariosHint": "Fake server scenarios: tap to turn on/off. Reset when the app reloads.",
+    "scenariosHint": "Fake server scenarios: tap to turn on/off (reset when the app reloads). Resetting the fake server clears submissions, quota and the session.",
     "scenarioOn": "On",
     "scenarioOff": "Off",
-    "resetFakeServer": "Reset fake server (submissions, quota; sign in again)"
+    "resetFakeServer": "Reset fake server"
   },
   "dbCheck": {
     "title": "DB check (dev)",

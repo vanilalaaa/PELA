@@ -105,10 +105,10 @@
     "textAreaPlaceholder": "Viết bài của bạn tại đây",
     "textAreaCounter": "{{n}}/{{max}} từ",
     "textAreaOver": "Đoạn mẫu vượt giới hạn số từ.",
-    "scenariosHint": "Kịch bản server giả: bấm để bật/tắt. Mất khi tải lại app.",
+    "scenariosHint": "Kịch bản server giả: bấm để bật/tắt (mất khi tải lại app). Đặt lại server giả xóa bài nộp, lượt chấm và phiên đăng nhập.",
     "scenarioOn": "Bật",
     "scenarioOff": "Tắt",
-    "resetFakeServer": "Đặt lại server giả (bài nộp, lượt chấm; cần đăng nhập lại)"
+    "resetFakeServer": "Đặt lại server giả"
   },
   "dbCheck": {
     "title": "Kiểm tra DB (dev)",
