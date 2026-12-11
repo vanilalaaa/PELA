@@ -1242,6 +1242,7 @@
     },
     "status": {
       "pending": "Grading",
+      "retryQueued": "Waiting to retry",
       "failed": "Not graded"
     },
     "hub": {

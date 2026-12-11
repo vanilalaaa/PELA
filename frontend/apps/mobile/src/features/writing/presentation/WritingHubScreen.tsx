@@ -159,7 +159,9 @@ export function WritingHubScreen() {
             ? { label: scoreOutOfTen(x.score ?? 0), tone: BAND_TONE[scoreBand(x.starsEarned ?? 0)] }
             : x.status === 'failed'
               ? { label: t('writing.status.failed'), tone: 'coral' as const }
-              : { label: t('writing.status.pending'), tone: 'sky' as const };
+              : x.status === 'retry_queued'
+                ? { label: t('writing.status.retryQueued'), tone: 'amber' as const }
+                : { label: t('writing.status.pending'), tone: 'sky' as const };
           const date = day(x.submittedAt);
           return (
             <Pressable

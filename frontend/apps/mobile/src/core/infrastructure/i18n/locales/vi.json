@@ -1235,6 +1235,7 @@
     },
     "status": {
       "pending": "Đang chấm",
+      "retryQueued": "Chờ chấm lại",
       "failed": "Chưa chấm được"
     },
     "hub": {
