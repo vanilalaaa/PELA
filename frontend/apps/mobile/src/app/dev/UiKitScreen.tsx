@@ -188,6 +188,13 @@ function MockSection({ dev }: { dev: DevMockTools }) {
             testID={`uikit-scenario-${s.id}`}
           />
         ))}
+        <Button
+          size="sm"
+          variant="soft"
+          label={t('uiKit.resetFakeServer')}
+          onPress={() => void dev.resetFakeServer()}
+          testID="uikit-reset-fake-server"
+        />
       </View>
       <Button
         size="sm"

@@ -107,7 +107,8 @@
     "textAreaOver": "Đoạn mẫu vượt giới hạn số từ.",
     "scenariosHint": "Kịch bản server giả: bấm để bật/tắt. Mất khi tải lại app.",
     "scenarioOn": "Bật",
-    "scenarioOff": "Tắt"
+    "scenarioOff": "Tắt",
+    "resetFakeServer": "Đặt lại server giả (bài nộp, lượt chấm; cần đăng nhập lại)"
   },
   "dbCheck": {
     "title": "Kiểm tra DB (dev)",
