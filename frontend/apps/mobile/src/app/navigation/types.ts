@@ -91,7 +91,8 @@ export type RootStackParamList = {
   ChallengeSession: { type: 'daily' | 'weekly' };
   ListeningTopics: undefined;
   ListeningSession: { clipId: string };
-  WritingHub: undefined;
+  /** `notice`: toast một lần khi quay về (vd. rời Soạn bài mà nháp chưa lưu được). */
+  WritingHub: { notice?: 'draftNotSaved' } | undefined;
   WritingCompose: WritingComposeParams;
   WritingGrading: { submissionId: string };
   WritingResult: { submissionId: string };

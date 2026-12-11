@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { AppState, StyleSheet, Text, View } from 'react-native';
-import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { CommonActions, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 import type { RootStackParamList } from '../../../app/navigation/types';
@@ -36,7 +36,15 @@ export function WritingComposeScreen() {
       if (leaving || !latest.current.dirty) return;
       e.preventDefault();
       leaving = true;
-      void latest.current.autoSave().finally(() => nav.dispatch(e.data.action));
+      void latest.current.saveBeforeLeave().then((r) => {
+        // Chưa lưu được (lỗi hoặc quá hạn): màn này đóng nên báo ở Hub phía trước.
+        const state = nav.getState();
+        const prev = state.routes[state.index - 1];
+        if (r !== 'saved' && prev?.name === 'WritingHub') {
+          nav.dispatch({ ...CommonActions.setParams({ notice: 'draftNotSaved' }), source: prev.key });
+        }
+        nav.dispatch(e.data.action);
+      });
     });
     const sub = AppState.addEventListener('change', (s) => {
       if (s !== 'active' && latest.current.dirty) void latest.current.autoSave();

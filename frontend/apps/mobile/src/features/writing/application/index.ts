@@ -16,3 +16,5 @@ export { nextQuota } from './quota';
 export type { GradingQuota } from './quota';
 export { submitDraft } from './submitDraft';
 export type { SubmitDraftOutcome } from './submitDraft';
+export { LEAVE_SAVE_TIMEOUT_MS, saveWithin } from './leaveSave';
+export type { LeaveSaveResult } from './leaveSave';

@@ -1,10 +1,10 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 import type { RootStackParamList } from '../../../app/navigation/types';
-import { Button, Chip, InlineAlert, Screen, Tag } from '../../../core/ui/components';
+import { Button, Chip, InlineAlert, Screen, Tag, Toast } from '../../../core/ui/components';
 import type { ChipTone } from '../../../core/ui/components';
 import { UIIcon } from '../../../core/ui/icons';
 import { formatDayMonth } from '../../../core/ui/logic/dateFormat';
@@ -27,6 +27,7 @@ export function WritingHubScreen() {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const nav = useNavigation<Nav>();
+  const notice = useRoute<RouteProp<RootStackParamList, 'WritingHub'>>().params?.notice ?? null;
   const vm = useWritingHubViewModel();
 
   const day = (iso: string | null | undefined) => (iso ? formatDayMonth(new Date(iso), i18n.language) : null);
@@ -185,54 +186,62 @@ export function WritingHubScreen() {
   };
 
   return (
-    <Screen
-      edges={['bottom']}
-      contentStyle={styles.content}
-      footer={
-        <Button
-          label={t('writing.hub.freeform')}
-          size="lg"
-          fullWidth
-          renderLeftIcon={(color, size) => <UIIcon name="Pen" size={size} color={color} />}
-          onPress={() => nav.navigate('WritingCompose', {})}
-          testID="writing-freeform"
-        />
-      }
-      testID="writing-hub"
-    >
-      {vm.quota ? (
-        <Chip
-          label={
-            vm.quota.limit != null
-              ? t('writing.hub.quota', { left: vm.quota.left, limit: vm.quota.limit })
-              : t('writing.hub.quotaLeft', { left: vm.quota.left })
-          }
-          tone={vm.quota.left > 0 ? 'sky' : 'coral'}
-          size="md"
-          testID="writing-quota"
-        />
-      ) : null}
-      {!vm.online ? <InlineAlert tone="info" message={t('writing.hub.offline')} testID="writing-offline" /> : null}
-      {vm.online && vm.stale ? (
-        <InlineAlert
-          tone="info"
-          message={t('writing.hub.stale')}
-          action={<Button size="sm" variant="ghost" label={t('common.retry')} onPress={vm.retry} testID="writing-stale-retry" />}
-          testID="writing-stale"
-        />
-      ) : null}
+    <View style={styles.flex}>
+      <Screen
+        edges={['bottom']}
+        contentStyle={styles.content}
+        footer={
+          <Button
+            label={t('writing.hub.freeform')}
+            size="lg"
+            fullWidth
+            renderLeftIcon={(color, size) => <UIIcon name="Pen" size={size} color={color} />}
+            onPress={() => nav.navigate('WritingCompose', {})}
+            testID="writing-freeform"
+          />
+        }
+        testID="writing-hub"
+      >
+        {vm.quota ? (
+          <Chip
+            label={
+              vm.quota.limit != null
+                ? t('writing.hub.quota', { left: vm.quota.left, limit: vm.quota.limit })
+                : t('writing.hub.quotaLeft', { left: vm.quota.left })
+            }
+            tone={vm.quota.left > 0 ? 'sky' : 'coral'}
+            size="md"
+            testID="writing-quota"
+          />
+        ) : null}
+        {!vm.online ? <InlineAlert tone="info" message={t('writing.hub.offline')} testID="writing-offline" /> : null}
+        {vm.online && vm.stale ? (
+          <InlineAlert
+            tone="info"
+            message={t('writing.hub.stale')}
+            action={<Button size="sm" variant="ghost" label={t('common.retry')} onPress={vm.retry} testID="writing-stale-retry" />}
+            testID="writing-stale"
+          />
+        ) : null}
 
-      {vm.drafts.length > 0 ? (
-        <View style={styles.group}>
-          {section(t('writing.hub.drafts'))}
-          {vm.drafts.map(renderDraft)}
-        </View>
-      ) : null}
+        {vm.drafts.length > 0 ? (
+          <View style={styles.group}>
+            {section(t('writing.hub.drafts'))}
+            {vm.drafts.map(renderDraft)}
+          </View>
+        ) : null}
 
-      <View style={styles.group}>{renderPrompts()}</View>
+        <View style={styles.group}>{renderPrompts()}</View>
 
-      {renderRecent()}
-    </Screen>
+        {renderRecent()}
+      </Screen>
+      <Toast
+        message={notice ? t(`writing.hub.toast.${notice}`) : null}
+        tone="warn"
+        onHide={() => nav.setParams({ notice: undefined })}
+        testID="writing-hub-toast"
+      />
+    </View>
   );
 }
 

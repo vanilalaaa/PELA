@@ -1260,7 +1260,10 @@
       "seeAll": "See all",
       "submittedOn": "Submitted {{date}}",
       "freeform": "Free writing",
-      "stale": "Could not refresh. Showing previously loaded data."
+      "stale": "Could not refresh. Showing previously loaded data.",
+      "toast": {
+        "draftNotSaved": "The draft could not be saved."
+      }
     },
     "compose": {
       "saveDraft": "Save draft",

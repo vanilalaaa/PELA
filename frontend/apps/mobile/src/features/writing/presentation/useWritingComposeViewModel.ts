@@ -3,7 +3,7 @@ import { useUseCases } from '../../../app/UseCasesContext';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useSession } from '../../../app/session/sessionStore';
 import type { WritingComposeParams } from '../../../app/navigation/types';
-import { checkWordCount, submitDraft, wordRangeOf } from '../application';
+import { checkWordCount, saveWithin, submitDraft, wordRangeOf } from '../application';
 import type { WritingDraft, WritingError, WritingSubmitResult } from '../application';
 
 export type ComposeState =
@@ -62,15 +62,17 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
   const check = checkWordCount(text, range);
 
   const save = useCallback(
-    async (silent: boolean) => {
-      if (!draft || !text.trim() || submittedRef.current) return;
+    async (silent: boolean): Promise<boolean> => {
+      if (!draft || !text.trim() || submittedRef.current) return true;
       try {
         const next = await writingDrafts.saveDraft(draft, text);
         setDraft(next);
         setSavedText(text);
         if (!silent) setToast((t) => ({ kind: 'saved', nonce: (t?.nonce ?? 0) + 1 }));
+        return true;
       } catch {
         if (!silent) setToast((t) => ({ kind: 'saveFailed', nonce: (t?.nonce ?? 0) + 1 }));
+        return false;
       }
     },
     [draft, text, writingDrafts],
@@ -94,6 +96,9 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
     /** Có chữ chưa lưu: màn tự lưu khi rời hoặc khi app vào nền. */
     dirty: text.trim().length > 0 && text !== savedText && !submitted,
     saveDraft: () => save(false),
+    /** Lưu khi rời màn, chờ tối đa LEAVE_SAVE_TIMEOUT_MS; lỗi hoặc quá hạn thì màn vẫn rời đi. */
+    saveBeforeLeave: () => saveWithin(() => save(true)),
+    /** Lưu khi app vào nền (không cần chờ). */
     autoSave: () => save(true),
     toast,
     clearToast: () => setToast(null),

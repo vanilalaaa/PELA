@@ -1252,7 +1252,10 @@
       "seeAll": "Xem tất cả",
       "submittedOn": "Nộp {{date}}",
       "freeform": "Viết tự do",
-      "stale": "Chưa tải lại được dữ liệu mới. Đang hiện dữ liệu đã tải trước đó."
+      "stale": "Chưa tải lại được dữ liệu mới. Đang hiện dữ liệu đã tải trước đó.",
+      "toast": {
+        "draftNotSaved": "Chưa lưu được bài nháp."
+      }
     },
     "compose": {
       "saveDraft": "Lưu nháp",
