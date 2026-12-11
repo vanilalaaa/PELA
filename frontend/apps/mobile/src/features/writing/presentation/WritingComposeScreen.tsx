@@ -30,8 +30,13 @@ export function WritingComposeScreen() {
     latest.current = vm;
   });
   useEffect(() => {
-    const off = nav.addListener('beforeRemove', () => {
-      if (latest.current.dirty) void latest.current.autoSave();
+    let leaving = false;
+    // Lưu xong mới rời màn: Hub đọc danh sách nháp ngay khi được focus nên phải thấy nháp mới.
+    const off = nav.addListener('beforeRemove', (e) => {
+      if (leaving || !latest.current.dirty) return;
+      e.preventDefault();
+      leaving = true;
+      void latest.current.autoSave().finally(() => nav.dispatch(e.data.action));
     });
     const sub = AppState.addEventListener('change', (s) => {
       if (s !== 'active' && latest.current.dirty) void latest.current.autoSave();
