@@ -12,3 +12,5 @@ export { CRITERIA_KEYS, criteriaRows, highlightSegments, isSettled, scoreBand, s
 export type { CriterionKey, ScoreBand, TextSegment } from './feedback';
 export { topIssues, trendBars } from './history';
 export type { TrendBar } from './history';
+export { nextQuota } from './quota';
+export type { GradingQuota } from './quota';

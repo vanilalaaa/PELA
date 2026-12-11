@@ -213,6 +213,14 @@ export function WritingHubScreen() {
         />
       ) : null}
       {!vm.online ? <InlineAlert tone="info" message={t('writing.hub.offline')} testID="writing-offline" /> : null}
+      {vm.online && vm.stale ? (
+        <InlineAlert
+          tone="info"
+          message={t('writing.hub.stale')}
+          action={<Button size="sm" variant="ghost" label={t('common.retry')} onPress={vm.retry} testID="writing-stale-retry" />}
+          testID="writing-stale"
+        />
+      ) : null}
 
       {vm.drafts.length > 0 ? (
         <View style={styles.group}>

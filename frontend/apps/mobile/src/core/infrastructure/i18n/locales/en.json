@@ -1256,7 +1256,8 @@
       "recent": "Recently submitted",
       "seeAll": "See all",
       "submittedOn": "Submitted {{date}}",
-      "freeform": "Free writing"
+      "freeform": "Free writing",
+      "stale": "Could not refresh. Showing previously loaded data."
     }
   }
 }

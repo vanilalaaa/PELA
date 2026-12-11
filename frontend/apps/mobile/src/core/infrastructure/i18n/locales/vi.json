@@ -1248,7 +1248,8 @@
       "recent": "Bài đã nộp gần đây",
       "seeAll": "Xem tất cả",
       "submittedOn": "Nộp {{date}}",
-      "freeform": "Viết tự do"
+      "freeform": "Viết tự do",
+      "stale": "Chưa tải lại được dữ liệu mới. Đang hiện dữ liệu đã tải trước đó."
     }
   }
 }
