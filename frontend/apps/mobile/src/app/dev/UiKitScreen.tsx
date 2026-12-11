@@ -99,6 +99,12 @@ function MockSection({ dev }: { dev: DevMockTools }) {
   const [mockMode, setMockMode] = dev.mockMode.useValue();
   const [learningVariant, setLearningVariant] = dev.learningVariant.useValue();
   const [ftMode, setFtMode] = dev.finalTestOutcome.useValue();
+  // Kịch bản của server giả (vd. writing.aiFallback); `empty` đi theo nút chế độ Rỗng ở trên nên không liệt kê.
+  const [scenarios, setScenarios] = useState(() => dev.scenarios().filter((s) => s.id !== 'empty'));
+  const toggleScenario = (id: string, active: boolean) => {
+    dev.setScenario(id, active);
+    setScenarios(dev.scenarios().filter((s) => s.id !== 'empty'));
+  };
   const sources = resolvedDataSources();
   const { roadmap } = useUseCases();
   // Thử gọi một Mock repository để thấy 3 chế độ: số chủ đề / mảng rỗng / mã lỗi.
@@ -167,6 +173,21 @@ function MockSection({ dev }: { dev: DevMockTools }) {
         <Button size="sm" variant="soft" label={t('uiKit.resetAccount')} onPress={() => void dev.resetAccount()} testID="uikit-account-reset" />
         <Button size="sm" variant="soft" label={t('uiKit.toggleGoogle')} onPress={() => void dev.toggleGoogleAccount()} testID="uikit-google-toggle" />
         <Button size="sm" variant="soft" label={t('uiKit.resetSocial')} onPress={() => void dev.resetSocial()} testID="uikit-social-reset" />
+      </View>
+      <Text style={{ color: theme.colors.textSecondary, ...theme.typeScale.caption }}>{t('uiKit.scenariosHint')}</Text>
+      <View style={{ gap: theme.spacing.xs }}>
+        {scenarios.map((s) => (
+          <Button
+            key={s.id}
+            size="sm"
+            fullWidth
+            label={`${s.active ? t('uiKit.scenarioOn') : t('uiKit.scenarioOff')} · ${s.id}`}
+            accessibilityLabel={`${s.id}: ${s.description}`}
+            variant={s.active ? 'primary' : 'secondary'}
+            onPress={() => toggleScenario(s.id, !s.active)}
+            testID={`uikit-scenario-${s.id}`}
+          />
+        ))}
       </View>
       <Button
         size="sm"

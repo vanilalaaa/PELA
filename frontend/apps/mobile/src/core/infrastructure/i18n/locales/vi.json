@@ -104,7 +104,10 @@
     "toggleGoogle": "Bật/tắt tài khoản Google (mock)",
     "textAreaPlaceholder": "Viết bài của bạn tại đây",
     "textAreaCounter": "{{n}}/{{max}} từ",
-    "textAreaOver": "Đoạn mẫu vượt giới hạn số từ."
+    "textAreaOver": "Đoạn mẫu vượt giới hạn số từ.",
+    "scenariosHint": "Kịch bản server giả: bấm để bật/tắt. Mất khi tải lại app.",
+    "scenarioOn": "Bật",
+    "scenarioOff": "Tắt"
   },
   "dbCheck": {
     "title": "Kiểm tra DB (dev)",
