@@ -14,6 +14,7 @@ import com.pela.support.LearningContentFixture;
 import com.pela.support.MutableClock;
 import com.pela.support.PostgresIntegrationTest;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -137,31 +138,61 @@ class ChallengeIT extends PostgresIntegrationTest {
                 + "AND last_reviewed_at IS NOT NULL", Integer.class, userId)).isEqualTo(4);
         mvc.perform(as(post("/v1/challenge/" + sessionId + "/complete")).contentType(MediaType.APPLICATION_JSON)
                         .content(answers(sessionId, true)))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error.code").value("ALREADY_COMPLETED"))
-                .andExpect(jsonPath("$.error.details.starsEarned").value(4));
+                // K10: nộp lại → 200 với kết quả đã lưu, không tính lại
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.alreadyCompleted").value(true))
+                .andExpect(jsonPath("$.starsEarned").value(4))
+                .andExpect(jsonPath("$.correctCount").value(9))
+                .andExpect(jsonPath("$.reviewCardsUpdated").value(0))
+                .andExpect(jsonPath("$.currentStreak").value(1));
+        assertThat(jdbc.queryForObject("SELECT star_total FROM user_stats WHERE user_id = ?", Integer.class, userId))
+                .isEqualTo(4);
         mvc.perform(as(get("/v1/challenge/daily")))
                 .andExpect(jsonPath("$.status").value("completed"))
                 .andExpect(jsonPath("$.correctCount").value(9));
     }
 
+    void completeLessons() {
+        jdbc.update("""
+                INSERT INTO lesson_progress (user_id, lesson_id, status, stars_earned, completed_at)
+                SELECT ?, lesson_id, 'completed', 3, now() FROM lesson WHERE topic_id = ?
+                """, userId, topic);
+    }
+
     @Test
-    void sundayWeeklyReplacesDailyAndGivesBonusStar() throws Exception {
+    void sundayWithTooFewWordsServesDaily() throws Exception {
+        // K9: 6 thẻ ôn, chưa học Lesson nào → dưới 10 từ → Chủ nhật này phát Daily
         clock.set(SUNDAY);
-        mvc.perform(as(get("/v1/challenge/weekly"))).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error.code").value("NO_REVIEW_VOCABULARY"));
         putInPool(6);
+        mvc.perform(as(get("/v1/practice/hub"))).andExpect(jsonPath("$.challenge.type").value("daily"));
+        JsonNode viaWeekly = getJson("/v1/challenge/weekly");
+        assertThat(viaWeekly.get("type").asText()).isEqualTo("daily");
+        assertThat(viaWeekly.get("maxStars").asInt()).isEqualTo(5);
+        // GET /challenge/daily hôm đó không trả WEEKLY_TODAY, cùng phiên
+        assertThat(getJson("/v1/challenge/daily").get("sessionId")).isEqualTo(viaWeekly.get("sessionId"));
+    }
+
+    @Test
+    void sundayWeeklyFillsWithLessonWordsAndGivesBonusStar() throws Exception {
+        clock.set(SUNDAY);
+        putInPool(6);
+        completeLessons();
+        mvc.perform(as(get("/v1/practice/hub"))).andExpect(jsonPath("$.challenge.type").value("weekly"));
         mvc.perform(as(get("/v1/challenge/daily"))).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error.code").value("WEEKLY_TODAY"));
         JsonNode weekly = getJson("/v1/challenge/weekly");
-        // 6 thẻ, mỗi từ tối đa 2 lần -> 12 câu, không bù từ mới
-        assertThat(weekly.get("totalCount").asInt()).isEqualTo(12);
+        assertThat(weekly.get("type").asText()).isEqualTo("weekly");
         assertThat(weekly.get("maxStars").asInt()).isEqualTo(6);
+        // K9: sau thẻ ôn là từ đã học trong Lesson (nguồn new_vocab), không phải từ chưa học
+        List<String> sources = new java.util.ArrayList<>();
+        weekly.get("items").forEach(i -> sources.add(i.get("source").asText()));
+        assertThat(sources).contains("new_vocab");
         UUID sessionId = UUID.fromString(weekly.get("sessionId").asText());
         mvc.perform(as(post("/v1/challenge/" + sessionId + "/complete")).contentType(MediaType.APPLICATION_JSON)
                         .content(answers(sessionId, true)))
                 .andExpect(jsonPath("$.starsEarned").value(6))
-                .andExpect(jsonPath("$.type").value("weekly"));
+                .andExpect(jsonPath("$.type").value("weekly"))
+                .andExpect(jsonPath("$.alreadyCompleted").value(false));
     }
 
     @Test

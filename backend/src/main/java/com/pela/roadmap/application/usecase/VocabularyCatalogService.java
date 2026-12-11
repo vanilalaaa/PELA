@@ -43,6 +43,11 @@ public class VocabularyCatalogService implements VocabularyCatalogUseCase {
     }
 
     @Override
+    public List<UUID> learnedLessonVocabIds(UUID userId) {
+        return vocabulary.learnedLessonVocabIds(userId);
+    }
+
+    @Override
     public List<com.pela.shared.domain.generator.VocabEntry> levelVocabulary(String cefrLevel) {
         return vocabulary.publishedLevelVocabulary(cefrLevel);
     }

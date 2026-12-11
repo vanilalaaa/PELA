@@ -117,9 +117,9 @@ Nguồn: trả lời của nhóm sau khi đối chiếu SRS 4.3. ADR ghi các đ
 | K5 | C | Tên Lesson | Server không trả chuỗi hiển thị; "Bài {n}" là i18n ở app | - | xong |
 | K6 | C | Tự lên cấp | Chỉ khi MỌI Topic đã publish của cấp đều completed: `level_progress` cấp = completed, cấp kế = unlocked, cập nhật `cefr_level`; hết C2 chỉ đánh dấu completed; ghi notification `level_completed` | Roadmap.Structure.Sequence, A.9 · ADR 0008 | backend xong (lô 3) |
 | K7 | C | Placement trượt | Chỉ đánh dấu completed các cấp THẤP HƠN `placed_level`; không thêm từ vào kho ôn. Vd định hướng C2, xếp B1 → A1, A2 completed | BR-19 · ADR 0008 | backend xong (lô 3) |
-| K8 | D | Daily/Weekly theo ngày; cỡ nhỏ nhất khi chưa có hồ sơ | Đồng ý; `/practice/hub` trả loại thử thách hôm nay | UC-08, UC-09 | cần làm (hub) |
-| K9 | D | Weekly không đủ thẻ ôn | Không 409. Bù bằng thẻ khác trong kho ôn, rồi từ đã học trong Lesson; tổng < 10 từ thì Chủ Nhật đó phát Daily (`type = daily`, UC-21 E1 bù từ mới) và `GET /challenge/daily` hôm đó không trả `WEEKLY_TODAY` | UC-09, UC-21 E1 · ADR 0008 | cần làm |
-| K10 | D | Nộp lại phiên đã hoàn thành | 200 với kết quả đã lưu + `alreadyCompleted = true`, không tính lại; 409 chỉ khi cùng ngày có PHIÊN KHÁC đã hoàn thành | UC-08 E1, BR-13 · ADR 0008 | cần làm |
+| K8 | D | Daily/Weekly theo ngày; cỡ nhỏ nhất khi chưa có hồ sơ | Đồng ý; `/practice/hub` trả loại thử thách hôm nay | UC-08, UC-09 | backend xong (lô 4) |
+| K9 | D | Weekly không đủ thẻ ôn | Không 409. Bù bằng thẻ khác trong kho ôn, rồi từ đã học trong Lesson; tổng < 10 từ thì Chủ Nhật đó phát Daily (`type = daily`, UC-21 E1 bù từ mới) và `GET /challenge/daily` hôm đó không trả `WEEKLY_TODAY` | UC-09, UC-21 E1 · ADR 0008 | backend xong (lô 4), mobile cần làm khi có offline |
+| K10 | D | Nộp lại phiên đã hoàn thành | 200 với kết quả đã lưu + `alreadyCompleted = true`, không tính lại; 409 chỉ khi cùng ngày có PHIÊN KHÁC đã hoàn thành | UC-08 E1, BR-13 · ADR 0008 | backend xong (lô 4) |
 | K11 | E | Tài khoản khả dụng; huỷ kết bạn không phải bạn → 204; `/profile/me` | Đồng ý; người bị khoá/chờ xoá ẩn khỏi danh sách bạn và tìm kiếm | SAF-2 | kiểm lại danh sách bạn |
 | K12 | E | `respond action=cancel` | Đồng ý, kèm phân quyền: chỉ người gửi được cancel, chỉ người nhận được accept/reject; sai vai trò → 403 | UC-05 | kiểm/làm |
 | K13 | E | Chặn | Luôn 204, không tiết lộ người kia có chặn mình | UC-26 | kiểm |

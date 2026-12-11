@@ -41,10 +41,16 @@ ADR 0008–0012. Các mục "Lô C/D/E/F/G - điểm tự quyết" bên dưới 
   phiên do chính server sinh (`POST /challenge/{id}/complete`); nhận phiên sinh trên máy (kiểm tra payload bằng
   `isPayloadConsistentWithVocab`) thuộc module sync (UC-14). Nhiễu của app offline phải lấy từ cùng kho từ cấp hiện tại
   thì mới ra đúng bộ câu như server.
-- **Lô D - các điểm tự quyết, cần chốt:** (1) Chủ nhật `GET /challenge/daily` trả 409 `WEEKLY_TODAY`, ngày khác
-  `GET /challenge/weekly` trả 409 `WEEKLY_NOT_TODAY`; (2) Weekly không có thẻ trong review pool (tài khoản mới) → 409
-  `NO_REVIEW_VOCABULARY`, không bù từ mới (theo mô tả setting V13); (3) chưa có hồ sơ thời gian học thì dùng cỡ nhỏ nhất;
-  (4) nộp lại phiên đã nộp → 409 `ALREADY_COMPLETED` kèm kết quả (theo phụ lục B.5), không idempotent 200.
+- **Lô 4 (11/12/2026) - backend xong K8, K9, K10 (ADR 0008):**
+  - K8: `/practice/hub` trả `challenge.type` của hôm nay (Chủ nhật thiếu từ thì `daily`).
+  - K9: Weekly = thẻ đến hạn → thẻ khác trong pool → từ đã học trong Lesson chưa vào pool (nguồn `new_vocab`) → lặp
+    lại; dưới `challenge.weekly.min_words` (10, migration V25) từ khác nhau thì Chủ nhật đó phát Daily (cả
+    `/challenge/weekly` lẫn `/challenge/daily` trả phiên `type = daily`). Bỏ 409 `NO_REVIEW_VOCABULARY`.
+    `composeChallenge` (TS) và `ChallengeComposer` (Java) thêm `learnedVocab`, test vector chung có ca mới.
+  - K10: nộp lại phiên đã hoàn thành → 200 `alreadyCompleted = true` với kết quả đã lưu; 409 `ALREADY_COMPLETED` chỉ
+    khi cùng ngày có phiên khác đã hoàn thành.
+  - Mobile (khi làm Challenge offline): dựng phiên Chủ nhật theo cùng luật K9 (cần danh sách từ đã học và
+    `challenge.weekly.min_words`), xử lý `alreadyCompleted` thay cho 409 khi gửi lại từ outbox.
 - **Lô C - các điểm tự quyết, cần chốt:** (1) Final Test chỉ mở khi mọi Lesson của Topic đã hoàn thành
   (`LESSONS_INCOMPLETE`); (2) Lesson trong Topic mở tuần tự; (3) đạt Final Test của Topic cuối cấp thì tự lên cấp kế
   (`users.cefr_level`, `level_progress`) theo Roadmap.Structure.Sequence; (4) Final Test không tăng error_count, chỉ

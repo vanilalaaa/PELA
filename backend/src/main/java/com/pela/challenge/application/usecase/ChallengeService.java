@@ -28,6 +28,7 @@ import com.pela.srs.application.port.in.ApplyReviewAnswersUseCase;
 import com.pela.srs.application.port.in.ApplyReviewAnswersUseCase.ReviewAnswer;
 import com.pela.srs.application.port.in.GetDueReviewCardsUseCase;
 import com.pela.srs.application.port.in.ReviewPoolQueryUseCase;
+import com.pela.gamification.application.port.in.StreakUseCase;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -43,36 +44,31 @@ import org.springframework.stereotype.Service;
 @Service
 public class ChallengeService implements ChallengeUseCase {
 
-    static final String DAILY_SIZE = "challenge.daily.size_by_minutes";
-    static final String WEEKLY_SIZE = "challenge.weekly.size_by_minutes";
     static final String STAR_BANDS = "star.bands";
     static final String WEEKLY_BONUS = "weekly.bonus_star_on_perfect";
 
     private final ChallengeStorePort store;
     private final ChallengeClock clock;
-    private final GetDueReviewCardsUseCase dueCards;
-    private final ReviewPoolQueryUseCase pool;
     private final ApplyReviewAnswersUseCase reviews;
     private final RecordSessionCompletedUseCase sessions;
     private final VocabularyCatalogUseCase vocabulary;
     private final LearnerLevelUseCase levels;
-    private final LearnerPreferencesUseCase preferences;
     private final SettingsPort settings;
     private final TransactionPort tx;
+    private final ChallengeSelection selection;
+    private final StreakUseCase streaks;
 
-    public ChallengeService(ChallengeStorePort store, ChallengeClock clock, GetDueReviewCardsUseCase dueCards,
-            ReviewPoolQueryUseCase pool, ApplyReviewAnswersUseCase reviews, RecordSessionCompletedUseCase sessions,
-            VocabularyCatalogUseCase vocabulary, LearnerLevelUseCase levels, LearnerPreferencesUseCase preferences,
-            SettingsPort settings, TransactionPort tx) {
+    ChallengeService(ChallengeStorePort store, ChallengeClock clock, ApplyReviewAnswersUseCase reviews,
+            RecordSessionCompletedUseCase sessions, VocabularyCatalogUseCase vocabulary, LearnerLevelUseCase levels,
+            SettingsPort settings, TransactionPort tx, ChallengeSelection selection, StreakUseCase streaks) {
+        this.selection = selection;
+        this.streaks = streaks;
         this.store = store;
         this.clock = clock;
-        this.dueCards = dueCards;
-        this.pool = pool;
         this.reviews = reviews;
         this.sessions = sessions;
         this.vocabulary = vocabulary;
         this.levels = levels;
-        this.preferences = preferences;
         this.settings = settings;
         this.tx = tx;
     }
@@ -80,11 +76,19 @@ public class ChallengeService implements ChallengeUseCase {
     @Override
     public ChallengeSession daily(UUID userId) {
         LocalDate today = clock.today(userId);
-        if (ChallengePolicy.typeOn(today) == ChallengeType.WEEKLY) {
-            throw new ConflictException("WEEKLY_TODAY", "Today's challenge is the Weekly Challenge",
-                    Map.of("date", today.toString()));
+        var existing = store.findByDate(userId, today);
+        if (existing.isPresent()) {
+            if (existing.get().type() == ChallengeType.WEEKLY) {
+                throw weeklyToday(today);
+            }
+            return existing.get();
         }
-        return getOrCreate(userId, today, ChallengeType.DAILY);
+        var in = selection.inputs(userId);
+        var plan = selection.plan(userId, today, in);
+        if (plan.type() == ChallengeType.WEEKLY) {
+            throw weeklyToday(today);
+        }
+        return create(userId, today, plan, in);
     }
 
     @Override
@@ -94,7 +98,18 @@ public class ChallengeService implements ChallengeUseCase {
             throw new ConflictException("WEEKLY_NOT_TODAY", "The Weekly Challenge is available on Sundays",
                     Map.of("nextWeeklyDate", ChallengePolicy.nextWeeklyDate(today).toString()));
         }
-        return getOrCreate(userId, today, ChallengeType.WEEKLY);
+        var existing = store.findByDate(userId, today);
+        if (existing.isPresent()) {
+            return existing.get();
+        }
+        var in = selection.inputs(userId);
+        // K9: không đủ từ cho Weekly thì phiên Chủ nhật này là Daily
+        return create(userId, today, selection.plan(userId, today, in), in);
+    }
+
+    private static ConflictException weeklyToday(LocalDate today) {
+        return new ConflictException("WEEKLY_TODAY", "Today's challenge is the Weekly Challenge",
+                Map.of("date", today.toString()));
     }
 
     @Override
@@ -102,7 +117,12 @@ public class ChallengeService implements ChallengeUseCase {
         ChallengeSession session = store.findById(userId, sessionId)
                 .orElseThrow(() -> new NotFoundException("CHALLENGE_NOT_FOUND", "Challenge not found", null));
         if (session.isCompleted()) {
-            throw alreadyCompleted(session);
+            // K10: nộp lại phiên đã hoàn thành → kết quả đã lưu, không tính lại
+            return replay(userId, session);
+        }
+        var sameDay = store.findByDate(userId, session.challengeDate());
+        if (sameDay.isPresent() && !sameDay.get().sessionId().equals(sessionId) && sameDay.get().isCompleted()) {
+            throw alreadyCompleted(sameDay.get());
         }
         Instant now = clock.now();
         Map<UUID, Answer> byItem = new HashMap<>();
@@ -129,7 +149,8 @@ public class ChallengeService implements ChallengeUseCase {
         int correctCount = correct;
         return tx.inTransaction(() -> {
             if (!store.complete(sessionId, stars, now)) {
-                throw alreadyCompleted(store.findById(userId, sessionId).orElseThrow());
+                // Gửi trùng đồng thời: trả kết quả của lần đã ghi
+                return replay(userId, store.findById(userId, sessionId).orElseThrow());
             }
             store.saveAnswers(sessionId, graded);
             var applied = reviews.apply(userId, sessionId, reviewAnswers);
@@ -138,34 +159,36 @@ public class ChallengeService implements ChallengeUseCase {
                     stars, stars, now, null));
             return new CompletedChallenge(sessionId, session.type().db(), correctCount, total, stars,
                     session.type().maxStars(), recorded.currentStreak(), applied.applied(), recorded.newBadgeIds(),
-                    recorded.unlockedTopicIds());
+                    recorded.unlockedTopicIds(), false);
         });
     }
 
-    private ChallengeSession getOrCreate(UUID userId, LocalDate date, ChallengeType type) {
-        var existing = store.findByDate(userId, date);
-        if (existing.isPresent()) {
-            return existing.get();
-        }
+    private CompletedChallenge replay(UUID userId, ChallengeSession s) {
+        return new CompletedChallenge(s.sessionId(), s.type().db(), s.correctCount(), s.items().size(),
+                s.starsEarned() == null ? 0 : s.starsEarned(), s.type().maxStars(),
+                streaks.streak(userId).currentStreak(), 0, List.of(), List.of(), true);
+    }
+
+    private ChallengeSession create(UUID userId, LocalDate date, ChallengeSelection.Plan plan,
+            ChallengeSelection.Inputs in) {
+        ChallengeType type = plan.type();
         CefrLevel level = levels.currentLevel(userId).orElseThrow(() -> new ConflictException("ONBOARDING_INCOMPLETE",
                 "Learner has no CEFR level yet", null));
         int seed = ChallengePolicy.seed(userId, date, type);
-        int size = ChallengePolicy.size(sizes(type == ChallengeType.WEEKLY ? WEEKLY_SIZE : DAILY_SIZE),
-                preferences.dailyGoalMinutes(userId).stream().boxed().findFirst().orElse(null));
-
-        // SM2.DueList.Reuse: cùng hàm với GET /review-cards/due (đã gồm từ dùng sai ở Writing, BR-9)
-        List<DueVocab> due = dueCards.dueCards(userId, 1, GetDueReviewCardsUseCase.MAX_LIMIT).items().stream()
-                .map(c -> new DueVocab(c.vocabId(), c.weak() || c.needsReinforcement())).toList();
-        List<UUID> poolIds = pool.poolVocabIds(userId);
         List<VocabEntry> levelWords = vocabulary.levelVocabulary(level.name());
-        Set<UUID> inPool = new HashSet<>(poolIds);
-        List<UUID> newVocab = levelWords.stream().map(VocabEntry::vocabId).filter(v -> !inPool.contains(v)).toList();
-        List<Target> targets = ChallengeComposer.compose(seed, size,
-                type == ChallengeType.WEEKLY ? ChallengeComposer.Mode.WEEKLY : ChallengeComposer.Mode.DAILY, due,
-                poolIds, newVocab);
+        List<Target> targets;
+        if (type == ChallengeType.WEEKLY) {
+            targets = plan.weeklyTargets();
+        } else {
+            Set<UUID> inPool = new HashSet<>(in.poolIds());
+            List<UUID> newVocab = levelWords.stream().map(VocabEntry::vocabId).filter(v -> !inPool.contains(v))
+                    .toList();
+            targets = ChallengeComposer.compose(seed, selection.size(userId, type), ChallengeComposer.Mode.DAILY,
+                    in.due(), in.poolIds(), newVocab);
+        }
         if (targets.isEmpty()) {
-            throw new ConflictException(type == ChallengeType.WEEKLY ? "NO_REVIEW_VOCABULARY" : "NO_CHALLENGE_CONTENT",
-                    "There is no vocabulary to build the challenge from", null);
+            throw new ConflictException("NO_CHALLENGE_CONTENT", "There is no vocabulary to build the challenge from",
+                    null);
         }
 
         Map<UUID, VocabEntry> entries = new LinkedHashMap<>();
@@ -189,13 +212,6 @@ public class ChallengeService implements ChallengeUseCase {
             return store.findByDate(userId, date).orElseThrow();
         }
         return session;
-    }
-
-    private Map<String, Integer> sizes(String key) {
-        Map<?, ?> raw = settings.requiredJson(key, Map.class);
-        Map<String, Integer> result = new HashMap<>();
-        raw.forEach((k, v) -> result.put(k.toString(), ((Number) v).intValue()));
-        return result;
     }
 
     private List<double[]> starBands() {

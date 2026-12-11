@@ -783,7 +783,8 @@ export interface paths {
          * @description Sinh tối đa một lần mỗi ngày theo giờ local; gọi lại trả đúng phiên. Cỡ bài theo daily_goal_minutes
          *     (`challenge.daily.size_by_minutes`). Lấy thẻ đến hạn theo SM2.DueList (gồm từ dùng sai ở Writing, BR-9), thiếu thì bù
          *     từ mới của cấp hiện tại (UC-21 E1). Chọn từ bằng `composeChallenge` và sinh câu bằng `generateItems` (packages/domain)
-         *     với seed = fnv1a32("{userId}:{date}:daily"); không gọi AI. Không trả đáp án.
+         *     với seed = fnv1a32("{userId}:{date}:daily"); không gọi AI. Không trả đáp án. Chủ nhật: nếu không đủ từ cho
+         *     Weekly (K9) thì trả Daily của hôm đó, không 409.
          */
         get: operations["getDailyChallenge"];
         put?: never;
@@ -803,8 +804,10 @@ export interface paths {
         };
         /**
          * Lấy hoặc sinh Weekly Challenge - Chủ nhật thay Daily (UC-09, UC-22, BR-17)
-         * @description Cỡ bài `challenge.weekly.size_by_minutes` (25–40). Thẻ đến hạn → thẻ khác trong review pool → lặp lại từ đã chọn
-         *     ở dạng câu khác (mỗi từ tối đa 2 lần); không bù từ mới. Seed = fnv1a32("{userId}:{date}:weekly").
+         * @description Cỡ bài `challenge.weekly.size_by_minutes` (25–40). Thẻ đến hạn → thẻ khác trong review pool → từ đã học trong
+         *     Lesson chưa vào pool (K9, `source = new_vocab`) → lặp lại từ đã chọn ở dạng câu khác (mỗi từ tối đa 2 lần); không
+         *     bù từ chưa học. Seed = fnv1a32("{userId}:{date}:weekly"). K9 (ADR 0008): ít hơn `challenge.weekly.min_words` (10)
+         *     từ khác nhau thì Chủ nhật đó phát Daily - endpoint này trả phiên `type = daily` (seed của daily), không 409.
          */
         get: operations["getWeeklyChallenge"];
         put?: never;
@@ -829,6 +832,8 @@ export interface paths {
          * @description Server chấm lại từ đáp án thô và câu đã phát; câu không gửi tính sai. Thẻ trong review pool được cập nhật SM-2
          *     (ApplyReviewAnswers); phiên được ghi nhận cho Star, streak, huy hiệu và bộ đếm mở khoá Final Test
          *     (RecordSessionCompleted). Daily 0–5 sao, Weekly thêm 1 sao khi đúng 100% (`weekly.bonus_star_on_perfect`).
+         *     K10: nộp lại phiên đã hoàn thành (vd gửi lại từ outbox) → 200 với kết quả đã lưu, `alreadyCompleted = true`,
+         *     không tính lại (reviewCardsUpdated 0, newBadgeIds/unlockedTopicIds rỗng, currentStreak hiện tại).
          */
         post: operations["completeChallenge"];
         delete?: never;
@@ -846,7 +851,8 @@ export interface paths {
         };
         /**
          * Trung tâm luyện tập - trạng thái Daily/Weekly Challenge, số thẻ cần ôn (UC-08, UC-09)
-         * @description Không sinh phiên; mở bài bằng GET /challenge/daily hoặc /challenge/weekly theo `challenge.type`.
+         * @description Không sinh phiên; mở bài bằng GET /challenge/daily hoặc /challenge/weekly theo `challenge.type` (K8). Chủ nhật
+         *     không đủ từ cho Weekly thì `challenge.type = daily` (K9).
          */
         get: operations["getPracticeHub"];
         put?: never;
@@ -5726,7 +5732,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            /** @description WEEKLY_TODAY (Chủ nhật - dùng /challenge/weekly) - details {date}; ONBOARDING_INCOMPLETE; NO_CHALLENGE_CONTENT */
+            /** @description WEEKLY_TODAY (Chủ nhật có Weekly - dùng /challenge/weekly) - details {date}; ONBOARDING_INCOMPLETE; NO_CHALLENGE_CONTENT */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5756,7 +5762,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            /** @description WEEKLY_NOT_TODAY - details {nextWeeklyDate}; NO_REVIEW_VOCABULARY; ONBOARDING_INCOMPLETE */
+            /** @description WEEKLY_NOT_TODAY - details {nextWeeklyDate}; ONBOARDING_INCOMPLETE; NO_CHALLENGE_CONTENT */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5809,6 +5815,8 @@ export interface operations {
                         reviewCardsUpdated: number;
                         newBadgeIds: string[];
                         unlockedTopicIds: string[];
+                        /** @description K10: true khi phiên đã nộp trước đó */
+                        alreadyCompleted: boolean;
                     };
                 };
             };
@@ -5822,7 +5830,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Đã nộp. Mã: ALREADY_COMPLETED, details {starsEarned, correctCount, totalCount} */
+            /** @description ALREADY_COMPLETED: cùng ngày đã có PHIÊN KHÁC hoàn thành (K10), details {starsEarned, correctCount, totalCount} */
             409: {
                 headers: {
                     [name: string]: unknown;

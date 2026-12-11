@@ -114,6 +114,15 @@ public class JdbcVocabularyAdapter implements VocabularyPort {
     }
 
     @Override
+    public List<UUID> learnedLessonVocabIds(UUID userId) {
+        return jdbc.queryForList("""
+                SELECT DISTINCT lv.vocab_id FROM lesson_vocab lv
+                JOIN lesson_progress lp ON lp.lesson_id = lv.lesson_id AND lp.user_id = ? AND lp.status = 'completed'
+                ORDER BY lv.vocab_id
+                """, UUID.class, userId);
+    }
+
+    @Override
     public List<UUID> topicVocabularyIds(UUID topicId) {
         return jdbc.queryForList("""
                 SELECT DISTINCT lv.vocab_id FROM lesson_vocab lv
