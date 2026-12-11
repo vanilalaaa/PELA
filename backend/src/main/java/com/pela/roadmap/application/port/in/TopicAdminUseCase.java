@@ -46,4 +46,10 @@ public interface TopicAdminUseCase {
 
     /** draft → published cho Topic và các Lesson; trả chi tiết sau khi phát hành. */
     TopicDetail publish(UUID topicId, Instant at);
+
+    /**
+     * K24: xoá hẳn Topic nháp (Lesson, lesson_vocab, và từ chỉ Topic này dùng). Đã phát hành → 409
+     * TOPIC_PUBLISHED; không có → 404. Trả Topic trước khi xoá (để ghi nhật ký).
+     */
+    TopicDetail deleteDraft(UUID topicId);
 }

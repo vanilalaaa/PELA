@@ -23,10 +23,19 @@ ADR 0008–0012. Các mục "Lô C/D/E/F/G - điểm tự quyết" bên dưới 
 - **Lưu đáp án giữa chừng cho bài thi online (Placement, Level-Up, Final Test):** start đã trả lại lượt `in_progress`
   còn hạn (`resumed = true`), quá hạn thì đóng `expired` và chấm. Chưa có endpoint lưu đáp án giữa chừng nên làm tiếp
   chỉ trả lại bộ câu, không trả đáp án đã chọn; nếu cần thì thêm `PUT .../{attemptId}/answers` ghi vào `answer_log`.
-- **Placement: xếp cấp khi trượt cũng đánh dấu các cấp thấp hơn là completed** (`LevelProgressUseCase.placeAt`). SRS chỉ
-  nói rõ cho trường hợp đạt (BR-19); chốt lại nếu muốn trượt thì chỉ mở cấp được xếp.
-- **Luật ánh xạ khảo sát mặc định (V16) theo trình độ tự đánh giá:** chưa có trang Admin sửa `survey_level_rule`
-  (Admin.Roadmap.SurveyMapping); hiện chỉ sửa bằng SQL.
+- **Lô 3 (11/12/2026) - backend xong K6, K7, K23, K24, K27:**
+  - K6: chỉ lên cấp khi mọi Topic đã phát hành của cấp đều completed; hết C2 chỉ đánh dấu completed; thông báo
+    `level_completed` (payload {level, nextLevel}). Mobile chưa hiển thị thông báo theo `type` - cần thêm chữ cho loại này.
+  - K7: đã đúng sẵn (`placeAt` chỉ đánh dấu completed các cấp thấp hơn, không thêm từ vào kho ôn).
+  - K23: dùng lại từ theo (lower(trim(word)), part_of_speech), xem dòng K23 ở `docs/api-requests.md`. Index
+    `uq_vocab_curated` dùng `coalesce(part_of_speech, '')` nên NULL không làm thủng khoá; `part_of_speech` so khớp không
+    phân biệt hoa thường ở tầng ứng dụng (index thì có). Sửa nội dung từ dùng chung áp dụng cho mọi Topic; đổi chữ/từ
+    loại của từ dùng chung → 409 `WORD_SHARED`.
+  - K24: Topic đã phát hành không sửa `partOfSpeech`; `DELETE /admin/topics/{id}` xoá hẳn Topic nháp (từ không còn ai
+    dùng cũng bị xoá).
+  - K27: `GET`/`PUT /admin/survey-mapping` thay cả bảng luật (luật cũ tắt, giữ dòng).
+  - Admin-web cần nối: severity `info` + `details` của issue nhập lộ trình, nút xoá Topic nháp, trang ánh xạ khảo sát.
+- **Tách từ theo nghĩa (sense) cho từ nhiều nghĩa cùng từ loại — sau R1.0.**
 - **Đồng bộ Challenge làm offline (UC-21 A1, BR-23):** app sinh phiên offline bằng `composeChallenge` + `generateItems`
   với seed = fnv1a32("{userId}:{date}:{type}") và session_id = `deterministicQuestionId(seed, 0)`. Server hiện chỉ chấm
   phiên do chính server sinh (`POST /challenge/{id}/complete`); nhận phiên sinh trên máy (kiểm tra payload bằng

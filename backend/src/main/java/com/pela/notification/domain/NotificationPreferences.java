@@ -23,7 +23,7 @@ public record NotificationPreferences(boolean masterEnabled, boolean dailyRemind
             case WRITING_GRADED -> writingFeedback;
             case NEW_CONTENT -> newContent;
             case FRIEND_OVERTAKE -> friendOvertake;
-            case BADGE_EARNED -> true;
+            case BADGE_EARNED, LEVEL_COMPLETED -> true;
         };
     }
 

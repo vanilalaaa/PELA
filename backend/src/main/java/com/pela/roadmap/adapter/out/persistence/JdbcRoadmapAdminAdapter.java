@@ -63,11 +63,67 @@ public class JdbcRoadmapAdminAdapter implements RoadmapAdminPort {
     }
 
     @Override
-    public Set<String> existingWords(Collection<String> levels) {
-        return new HashSet<>(jdbc.queryForList("""
-                SELECT DISTINCT cefr_level || '|' || lower(word) FROM vocabulary
-                WHERE source = 'curated' AND cefr_level IN (:levels)
-                """, new MapSqlParameterSource("levels", levels), String.class));
+    public java.util.Map<String, ExistingWord> existingWords(Collection<String> keys) {
+        java.util.Map<String, ExistingWord> out = new java.util.HashMap<>();
+        if (keys.isEmpty()) {
+            return out;
+        }
+        jdbc.query("""
+                SELECT lower(trim(word)) || '|' || lower(trim(coalesce(part_of_speech, ''))) AS k, cefr_level, meaning
+                FROM vocabulary
+                WHERE owner_user_id IS NULL
+                  AND lower(trim(word)) || '|' || lower(trim(coalesce(part_of_speech, ''))) IN (:keys)
+                """, new MapSqlParameterSource("keys", keys),
+                rs -> {
+                    out.putIfAbsent(rs.getString(1), new ExistingWord(rs.getString(2), rs.getString(3)));
+                });
+        return out;
+    }
+
+    /** K23: dùng lại từ curated theo (lower(trim(word)), part_of_speech) — đúng uq_vocab_curated; null nếu chưa có. */
+    private UUID curatedVocabId(String word, String pos) {
+        return jdbc.query("""
+                SELECT vocab_id FROM vocabulary
+                WHERE owner_user_id IS NULL AND lower(trim(word)) = lower(trim(:word))
+                  AND lower(trim(coalesce(part_of_speech, ''))) = lower(trim(coalesce(CAST(:pos AS text), '')))
+                ORDER BY vocab_id LIMIT 1
+                """, new MapSqlParameterSource("word", word).addValue("pos", pos),
+                (rs, i) -> rs.getObject(1, UUID.class)).stream().findFirst().orElse(null);
+    }
+
+    @Override
+    public boolean usedByOtherTopics(UUID vocabId, UUID topicId) {
+        Boolean b = jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM lesson_vocab lv JOIN lesson l ON l.lesson_id = lv.lesson_id
+                               WHERE lv.vocab_id = :v AND l.topic_id <> :t)
+                """, new MapSqlParameterSource("v", vocabId).addValue("t", topicId), Boolean.class);
+        return Boolean.TRUE.equals(b);
+    }
+
+    @Override
+    public boolean deleteDraft(UUID topicId) {
+        var p = new MapSqlParameterSource("t", topicId);
+        if (jdbc.query("SELECT 1 FROM topic WHERE topic_id = :t AND status = 'draft' FOR UPDATE", p,
+                (rs, i) -> 1).isEmpty()) {
+            return false;
+        }
+        List<UUID> vocab = jdbc.queryForList("""
+                SELECT DISTINCT lv.vocab_id FROM lesson_vocab lv JOIN lesson l ON l.lesson_id = lv.lesson_id
+                WHERE l.topic_id = :t
+                """, p, UUID.class);
+        jdbc.update("DELETE FROM topic WHERE topic_id = :t", p);
+        if (!vocab.isEmpty()) {
+            // Từ do Topic nháp tạo ra mà không còn nơi nào dùng (Topic khác, thẻ ôn, Challenge, Writing, nhật ký)
+            jdbc.update("""
+                    DELETE FROM vocabulary v WHERE v.vocab_id IN (:ids) AND v.owner_user_id IS NULL
+                      AND NOT EXISTS (SELECT 1 FROM lesson_vocab x WHERE x.vocab_id = v.vocab_id)
+                      AND NOT EXISTS (SELECT 1 FROM review_card x WHERE x.vocab_id = v.vocab_id)
+                      AND NOT EXISTS (SELECT 1 FROM challenge_item x WHERE x.vocab_id = v.vocab_id)
+                      AND NOT EXISTS (SELECT 1 FROM writing_vocab_suggestion x WHERE x.vocab_id = v.vocab_id)
+                      AND NOT EXISTS (SELECT 1 FROM answer_log x WHERE x.vocab_id = v.vocab_id)
+                    """, new MapSqlParameterSource("ids", vocab));
+        }
+        return true;
     }
 
     @Override
@@ -89,7 +145,8 @@ public class JdbcRoadmapAdminAdapter implements RoadmapAdminPort {
                     """, new MapSqlParameterSource("topic", topicId).addValue("order", lesson.orderIndex())
                     .addValue("count", lesson.words().size()), UUID.class);
             for (WordDraft w : lesson.words()) {
-                UUID vocabId = jdbc.queryForObject("""
+                UUID reused = curatedVocabId(w.word().strip(), blank(w.partOfSpeech()));
+                UUID vocabId = reused != null ? reused : jdbc.queryForObject("""
                         INSERT INTO vocabulary (word, meaning, part_of_speech, ipa, example_sentence, example_meaning,
                                                 audio_url, image_url, topic, cefr_level, source)
                         VALUES (:word, :meaning, :pos, :ipa, :ex, :exm, :audio, :image, :topic, :level, 'curated')

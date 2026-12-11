@@ -61,6 +61,12 @@ public class AdminRoadmapController {
         return topics.detail(topicId);
     }
 
+    @org.springframework.web.bind.annotation.DeleteMapping("/v1/admin/topics/{topicId}")
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    public void delete(@CurrentUserId UUID adminId, @PathVariable UUID topicId) {
+        topics.deleteDraft(adminId, topicId);
+    }
+
     @PatchMapping("/v1/admin/topics/{topicId}")
     public TopicDetail update(@CurrentUserId UUID adminId, @PathVariable UUID topicId, @RequestBody TopicEdit body) {
         return topics.update(adminId, topicId, body);

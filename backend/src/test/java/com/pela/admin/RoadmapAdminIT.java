@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -136,7 +137,7 @@ class RoadmapAdminIT extends PostgresIntegrationTest {
 
         // Admin thêm một từ trong preview
         ObjectNode topicNode = (ObjectNode) job.get("topics").get(0);
-        ObjectNode extra = JSON.createObjectNode().put("word", "w19").put("meaning", "nghĩa 19");
+        ObjectNode extra = JSON.createObjectNode().put("word", "w19").put("partOfSpeech", "noun").put("meaning", "nghĩa 19");
         ((com.fasterxml.jackson.databind.node.ArrayNode) topicNode.get("lessons").get(1).get("words")).add(extra);
         call(put("/v1/admin/imports/" + jobId + "/roadmap").contentType(MediaType.APPLICATION_JSON)
                 .content(JSON.writeValueAsString(Map.of("topics", job.get("topics")))))
@@ -196,5 +197,65 @@ class RoadmapAdminIT extends PostgresIntegrationTest {
         assertThat(job.get("issues").get(0).get("code").asText()).isEqualTo("MISSING_COLUMN");
         call(get("/v1/admin/imports/templates/roadmap")).andExpect(status().isOk());
         call(post("/v1/admin/imports/" + job.get("jobId").asText() + "/reprocess")).andExpect(status().isOk());
+    }
+
+    String saveDraft() throws Exception {
+        JsonNode job = upload(csv(20));
+        String saved = call(post("/v1/admin/imports/" + job.get("jobId").asText() + "/roadmap/save"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        return JSON.readTree(saved).get("savedTopicIds").get(0).asText();
+    }
+
+    @Test
+    void draftTopicCanBeDeletedButSharedWordsAndPublishedTopicsAreProtected() throws Exception {
+        String topicId = saveDraft();
+        UUID w0 = jdbc.queryForObject("""
+                SELECT lv.vocab_id FROM lesson_vocab lv JOIN lesson l ON l.lesson_id = lv.lesson_id
+                JOIN vocabulary v ON v.vocab_id = lv.vocab_id WHERE l.topic_id = ?::uuid AND v.word = 'w0'
+                """, UUID.class, topicId);
+        // Topic khác dùng chung từ w0 (K23)
+        UUID other = UUID.randomUUID();
+        UUID otherLesson = UUID.randomUUID();
+        jdbc.update("INSERT INTO topic (topic_id, cefr_level, name, order_index, status) VALUES (?, 'C2', ?, "
+                + "(SELECT COALESCE(max(order_index), 0) + 1 FROM topic WHERE cefr_level = 'C2'), 'draft')",
+                other, topic + " other");
+        jdbc.update("INSERT INTO lesson (lesson_id, topic_id, order_index, new_word_count, status) "
+                + "VALUES (?, ?, 1, 1, 'draft')", otherLesson, other);
+        jdbc.update("INSERT INTO lesson_vocab (lesson_id, vocab_id, is_new_word) VALUES (?, ?, true)", otherLesson, w0);
+        try {
+            call(patch("/v1/admin/topics/" + topicId).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"words\":[{\"vocabId\":\"" + w0 + "\",\"word\":\"changed\"}]}"))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("WORD_SHARED"));
+            call(patch("/v1/admin/topics/" + topicId).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"words\":[{\"vocabId\":\"" + w0 + "\",\"imageUrl\":\"http://x.test/a.png\"}]}"))
+                    .andExpect(status().isUnprocessableEntity());
+
+            // K24: xoá hẳn Topic nháp; từ dùng chung được giữ, từ riêng của Topic bị xoá
+            call(delete("/v1/admin/topics/" + topicId)).andExpect(status().isNoContent());
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM topic WHERE topic_id = ?::uuid", Integer.class,
+                    topicId)).isZero();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM vocabulary WHERE vocab_id = ?", Integer.class, w0))
+                    .isEqualTo(1);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM vocabulary WHERE word = 'w1' AND topic = ?",
+                    Integer.class, topic)).isZero();
+            assertThat(logs("topic.delete", topicId)).isEqualTo(1);
+            call(delete("/v1/admin/topics/" + topicId)).andExpect(status().isNotFound());
+        } finally {
+            jdbc.update("DELETE FROM topic WHERE topic_id = ?", other);
+        }
+
+        // Đã phát hành: không xoá, không sửa từ loại
+        String published = saveDraft();
+        call(post("/v1/admin/topics/" + published + "/publish")).andExpect(status().isOk());
+        String vocabId = jdbc.queryForObject("""
+                SELECT lv.vocab_id::text FROM lesson_vocab lv JOIN lesson l ON l.lesson_id = lv.lesson_id
+                WHERE l.topic_id = ?::uuid LIMIT 1
+                """, String.class, published);
+        call(patch("/v1/admin/topics/" + published).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"words\":[{\"vocabId\":\"" + vocabId + "\",\"partOfSpeech\":\"verb\"}]}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("PUBLISHED_TOPIC_RESTRICTED"));
+        call(delete("/v1/admin/topics/" + published)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("TOPIC_PUBLISHED"));
     }
 }

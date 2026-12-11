@@ -20,8 +20,14 @@ public interface RoadmapAdminPort {
     /** order_index đã dùng, dạng "A1|3". */
     Set<String> usedTopicOrders(Collection<String> levels);
 
-    /** Từ curated (chữ thường) đã có ở mỗi trình độ, dạng "A1|mother". */
-    Set<String> existingWords(Collection<String> levels);
+    /**
+     * K23: từ curated đã có (mọi cấp) khớp các khoá {@code lower(trim(word)) + "|" + lower(trim(part_of_speech))};
+     * khoá → (cấp, nghĩa). Theo index uq_vocab_curated.
+     */
+    java.util.Map<String, ExistingWord> existingWords(Collection<String> keys);
+
+    record ExistingWord(String cefrLevel, String meaning) {
+    }
 
     /** Tạo Topic draft (order_index null = max + 1 của trình độ), Lesson draft, từ vựng và lesson_vocab. */
     UUID insertTopic(TopicDraft topic);
@@ -39,6 +45,12 @@ public interface RoadmapAdminPort {
     void updateWord(WordEdit edit);
 
     void touch(UUID topicId, Instant at);
+
+    /** K23: từ có nằm trong Topic khác ngoài {@code topicId} không (từ dùng chung). */
+    boolean usedByOtherTopics(UUID vocabId, UUID topicId);
+
+    /** K24: xoá Topic nháp và từ không còn ai dùng; false nếu Topic không còn là draft. */
+    boolean deleteDraft(UUID topicId);
 
     /** draft → published; false nếu Topic không còn draft. */
     boolean publish(UUID topicId, Instant at);

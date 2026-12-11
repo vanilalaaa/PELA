@@ -2,6 +2,8 @@ package com.pela.roadmap.application.usecase;
 
 import com.pela.gamification.application.port.in.RecordAchievementUseCase;
 import com.pela.identity.application.port.in.LearnerLevelUseCase;
+import com.pela.notification.application.port.in.NotifyUseCase;
+import com.pela.notification.domain.NotificationType;
 import com.pela.roadmap.application.port.in.FinalTestUseCase;
 import com.pela.roadmap.application.port.in.LevelProgressUseCase;
 import com.pela.roadmap.application.port.out.FinalTestPort;
@@ -59,11 +61,13 @@ public class FinalTestService implements FinalTestUseCase {
     private final ClockPort clock;
     private final IdGeneratorPort ids;
     private final TransactionPort tx;
+    private final NotifyUseCase notify;
 
     public FinalTestService(RoadmapService roadmap, RoadmapReadPort read, VocabularyPort vocabulary,
             FinalTestPort finalTests, GraduateTopicVocabularyUseCase graduation, RecordAchievementUseCase achievements,
             LearnerLevelUseCase levels, LevelProgressUseCase levelProgress, SettingsPort settings, ClockPort clock,
-            IdGeneratorPort ids, TransactionPort tx) {
+            IdGeneratorPort ids, TransactionPort tx, NotifyUseCase notify) {
+        this.notify = notify;
         this.roadmap = roadmap;
         this.read = read;
         this.vocabulary = vocabulary;
@@ -207,15 +211,24 @@ public class FinalTestService implements FinalTestUseCase {
             return new Outcome(new UnlockedTopic(next.get().topicId(), next.get().name(), next.get().orderIndex()),
                     added, null);
         }
-        // Roadmap.Structure.Sequence: xong Topic cuối của cấp hiện tại thì mở cấp kế
+        // K6 (Roadmap.Structure.Sequence, ADR 0008): chỉ lên cấp khi MỌI Topic đã phát hành của cấp đều completed
         CefrLevel current = levels.currentLevel(userId).orElse(null);
-        if (current == topic.level() && current.ordinal() < CefrLevel.values().length - 1) {
-            CefrLevel nextLevel = CefrLevel.values()[current.ordinal() + 1];
+        if (current != topic.level() || finalTests.countUnfinishedPublishedTopics(userId, current) > 0) {
+            return new Outcome(null, added, null);
+        }
+        CefrLevel nextLevel = current.ordinal() < CefrLevel.values().length - 1
+                ? CefrLevel.values()[current.ordinal() + 1] : null;
+        if (nextLevel != null) {
             levels.setLevel(userId, nextLevel);
             levelProgress.placeAt(userId, nextLevel);
-            return new Outcome(null, added, nextLevel);
+        } else {
+            levelProgress.complete(userId, current);
         }
-        return new Outcome(null, added, null);
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("level", current.name());
+        payload.put("nextLevel", nextLevel == null ? null : nextLevel.name());
+        notify.notify(userId, NotificationType.LEVEL_COMPLETED, payload, "level_completed:" + current.name());
+        return new Outcome(null, added, nextLevel);
     }
 
     private FinalTestResult result(FinalTestAttempt a, TopicView topic, UnlockedTopic unlocked, int wordsAdded,

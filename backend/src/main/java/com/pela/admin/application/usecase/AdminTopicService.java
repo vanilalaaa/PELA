@@ -56,6 +56,19 @@ public class AdminTopicService implements AdminTopicUseCase {
     }
 
     @Override
+    public void deleteDraft(UUID adminId, UUID topicId) {
+        tx.inTransaction(() -> {
+            TopicDetail before = topics.deleteDraft(topicId);
+            Map<String, Object> detail = new LinkedHashMap<>();
+            detail.put("name", before.topic().name());
+            detail.put("cefrLevel", before.topic().cefrLevel());
+            detail.put("words", before.lessons().stream().mapToInt(l -> l.words().size()).sum());
+            audit.record(adminId, "topic.delete", TARGET, topicId.toString(), detail);
+            return null;
+        });
+    }
+
+    @Override
     public TopicDetail update(UUID adminId, UUID topicId, TopicEdit edit) {
         return tx.inTransaction(() -> {
             TopicDetail before = topics.detail(topicId);

@@ -155,14 +155,48 @@ class FinalTestIT extends PostgresIntegrationTest {
                 String.class, userId, topic1)).isEqualTo("locked");
     }
 
+    /** Đánh dấu completed mọi Topic B1 đã phát hành (kể cả của test khác) trừ {@code except}. */
+    void completeOtherB1Topics(UUID except) {
+        jdbc.update("""
+                INSERT INTO topic_progress (user_id, topic_id, status)
+                SELECT ?, topic_id, 'completed' FROM topic
+                WHERE cefr_level = 'B1' AND status = 'published' AND topic_id <> ?
+                ON CONFLICT (user_id, topic_id) DO UPDATE SET status = 'completed'
+                """, userId, except);
+    }
+
     @Test
     void passingLastTopicOfLevelMovesLearnerUp() throws Exception {
-        jdbc.update("INSERT INTO topic_progress (user_id, topic_id, status) VALUES (?, ?, 'completed')", userId, topic1);
+        completeOtherB1Topics(topic2);
         completeAllLessons(topic2);
         UUID attemptId = UUID.fromString(start(topic2).get("attemptId").asText());
         JsonNode r = submit(topic2, attemptId, 20);
         assertThat(r.get("newLevel").asText()).isEqualTo("B2");
         assertThat(jdbc.queryForObject("SELECT cefr_level FROM users WHERE user_id = ?", String.class, userId))
                 .isEqualTo("B2");
+        assertThat(jdbc.queryForObject("SELECT status FROM level_progress WHERE user_id = ? AND cefr_level = 'B1'",
+                String.class, userId)).isEqualTo("completed");
+        assertThat(jdbc.queryForObject("SELECT status FROM level_progress WHERE user_id = ? AND cefr_level = 'B2'",
+                String.class, userId)).isEqualTo("unlocked");
+        // K6: thông báo level_completed
+        assertThat(jdbc.queryForObject("SELECT payload ->> 'nextLevel' FROM notification WHERE user_id = ? "
+                + "AND type = 'level_completed'", String.class, userId)).isEqualTo("B2");
+    }
+
+    @Test
+    void levelStaysWhileAnyPublishedTopicIsUnfinished() throws Exception {
+        // K6: Topic kế đã completed nhưng còn Topic đã phát hành khác (topic1) chưa xong → không lên cấp
+        completeOtherB1Topics(topic2);
+        jdbc.update("UPDATE topic_progress SET status = 'in_progress' WHERE user_id = ? AND topic_id = ?", userId,
+                topic1);
+        completeAllLessons(topic2);
+        UUID attemptId = UUID.fromString(start(topic2).get("attemptId").asText());
+        JsonNode r = submit(topic2, attemptId, 20);
+        assertThat(r.get("passed").asBoolean()).isTrue();
+        assertThat(r.get("newLevel").isNull()).isTrue();
+        assertThat(jdbc.queryForObject("SELECT cefr_level FROM users WHERE user_id = ?", String.class, userId))
+                .isEqualTo("B1");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notification WHERE user_id = ? AND type = 'level_completed'",
+                Integer.class, userId)).isZero();
     }
 }

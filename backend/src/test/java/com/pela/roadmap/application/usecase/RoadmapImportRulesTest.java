@@ -10,6 +10,8 @@ import com.pela.roadmap.application.port.in.RoadmapDrafts.WordDraft;
 import com.pela.roadmap.application.usecase.RoadmapDraftValidator.Existing;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import com.pela.roadmap.application.port.out.RoadmapAdminPort.ExistingWord;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -17,7 +19,7 @@ import org.junit.jupiter.api.Test;
 class RoadmapImportRulesTest {
 
     static final String HEADER = String.join(",", RoadmapCsvParser.COLUMNS) + "\n";
-    static final Existing NONE = new Existing(Set.of(), Set.of(), Set.of());
+    static final Existing NONE = new Existing(Set.of(), Set.of(), Map.of());
 
     static String csv(int words) {
         StringBuilder sb = new StringBuilder(HEADER);
@@ -76,16 +78,16 @@ class RoadmapImportRulesTest {
     void detectsDuplicatesGapsUrlsAndExistingData() {
         List<WordDraft> words = new ArrayList<>();
         for (int i = 0; i < 20; i++) {
-            words.add(new WordDraft(i + 2, "w" + i, null, null, "m", null, null, null, null));
+            words.add(new WordDraft(i + 2, "w" + i, "noun", null, "m", null, null, null, null));
         }
-        words.set(1, new WordDraft(3, "W0", null, null, "m", null, null, "ftp://x", null));
+        words.set(1, new WordDraft(3, "W0", "Noun", null, "m", null, null, "ftp://x", null));
         TopicDraft topic = new TopicDraft("A1", "Family", 3, List.of(new LessonDraft(2, words)));
-        Existing existing = new Existing(Set.of("A1|family"), Set.of("A1|3"), Set.of("A1|w5"));
+        Existing existing = new Existing(Set.of("A1|family"), Set.of("A1|3"), Map.of("w5|noun", new ExistingWord("A1", "m")));
         List<Issue> issues = RoadmapDraftValidator.validate(List.of(topic), 20, 30, existing);
         assertThat(codes(issues)).contains("TOPIC_EXISTS", "TOPIC_ORDER_TAKEN", "LESSON_ORDER_GAP", "DUPLICATE_WORD",
-                "INVALID_URL", "WORD_EXISTS");
-        assertThat(issues.stream().filter(i -> i.code().equals("WORD_EXISTS")).findFirst().orElseThrow().blocking())
-                .isFalse();
+                "INVALID_URL", "WORD_REUSED");
+        assertThat(issues.stream().filter(i -> i.code().equals("WORD_REUSED")).findFirst().orElseThrow().severity())
+                .isEqualTo("info");
         assertThat(issues.stream().filter(i -> i.code().equals("DUPLICATE_WORD")).findFirst().orElseThrow().row())
                 .isEqualTo(3);
     }
@@ -97,5 +99,52 @@ class RoadmapImportRulesTest {
         topics.add(new TopicDraft("A1", "Home", null, first.lessons()));
         List<Issue> issues = RoadmapDraftValidator.validate(topics, 20, 30, NONE);
         assertThat(issues).isNotEmpty().allMatch(i -> i.code().equals("DUPLICATE_WORD_IN_FILE") && !i.blocking());
+    }
+
+    static List<TopicDraft> topicWith(WordDraft special, String level) {
+        List<WordDraft> words = new ArrayList<>();
+        words.add(special);
+        for (int i = 1; i < 20; i++) {
+            words.add(new WordDraft(i + 2, "w" + i, "noun", null, "m", null, null, null, null));
+        }
+        return List.of(new TopicDraft(level, "Family", null, List.of(new LessonDraft(1, words))));
+    }
+
+    @Test
+    void reusedWordFromOtherLevelOrWithOtherMeaningWarnsWithBothValues() {
+        Existing existing = new Existing(Set.of(), Set.of(), Map.of("mother|noun", new ExistingWord("A1", "mẹ")));
+        List<Issue> issues = RoadmapDraftValidator.validate(
+                topicWith(new WordDraft(2, " Mother ", "NOUN", null, "người mẹ", null, null, null, null), "A2"), 20, 30,
+                existing);
+        assertThat(codes(issues)).containsExactly("WORD_IN_OTHER_LEVEL", "WORD_MEANING_DIFFERS");
+        assertThat(issues.get(0).details()).containsEntry("existingLevel", "A1");
+        assertThat(issues.get(1).details()).containsEntry("fileMeaning", "người mẹ").containsEntry("storedMeaning", "mẹ");
+        assertThat(issues).noneMatch(Issue::blocking);
+        // Từ khác từ loại không phải từ có sẵn
+        assertThat(RoadmapDraftValidator.validate(
+                topicWith(new WordDraft(2, "mother", "verb", null, "mẹ", null, null, null, null), "A1"), 20, 30,
+                existing)).isEmpty();
+    }
+
+    @Test
+    void partOfSpeechIsRequiredAndOnlyHttpsUrlsAreAccepted() {
+        assertThat(codes(RoadmapDraftValidator.validate(
+                topicWith(new WordDraft(2, "x", " ", null, "m", null, null, null, null), "A1"), 20, 30, NONE)))
+                .containsExactly("REQUIRED");
+        for (String url : List.of("http://a.test/x.png", "javascript:alert(1)", "data:image/png;base64,AA", "https://")) {
+            assertThat(codes(RoadmapDraftValidator.validate(
+                    topicWith(new WordDraft(2, "x", "noun", null, "m", null, null, url, null), "A1"), 20, 30, NONE)))
+                    .as(url).containsExactly("INVALID_URL");
+        }
+        assertThat(RoadmapDraftValidator.validate(topicWith(
+                new WordDraft(2, "x", "noun", null, "m", null, null, "https://cdn.test/x.png", null), "A1"), 20, 30,
+                NONE)).isEmpty();
+    }
+
+    @Test
+    void sameWordAndPartOfSpeechTwiceInOneTopicIsAnError() {
+        List<TopicDraft> t = topicWith(new WordDraft(2, "W1", "noun", null, "m", null, null, null, null), "A1");
+        assertThat(RoadmapDraftValidator.validate(t, 20, 30, NONE)).extracting(Issue::code, Issue::severity)
+                .contains(org.assertj.core.groups.Tuple.tuple("DUPLICATE_WORD", "error"));
     }
 }

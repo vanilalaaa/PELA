@@ -18,6 +18,9 @@ public interface AdminTopicUseCase {
 
     TopicDetail update(UUID adminId, UUID topicId, TopicEdit edit);
 
+    /** K24: xoá hẳn Topic nháp, ghi nhật ký topic.delete. */
+    void deleteDraft(UUID adminId, UUID topicId);
+
     /** @return chi tiết sau phát hành và số learner được thông báo */
     PublishResult publish(UUID adminId, UUID topicId);
 

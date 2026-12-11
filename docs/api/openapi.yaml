@@ -1818,7 +1818,8 @@ paths:
     get:
       summary: Hộp thông báo, mới nhất trước (UC-27)
       description: |
-        `type`: daily_reminder, streak_at_risk, friend_request, writing_graded, new_content, friend_overtake, badge_earned.
+        `type`: daily_reminder, streak_at_risk, friend_request, writing_graded, new_content, friend_overtake, badge_earned,
+        level_completed (K6: hoàn thành mọi Topic đã phát hành của một cấp; payload {level, nextLevel | null}).
         Nội dung hiển thị do client dựng theo `type` và `payload` (chỉ id/ngày, không có PII; vd friend_request
         {requestId, fromUserId}, daily_reminder {localDate}).
       operationId: listNotifications
@@ -3706,8 +3707,10 @@ paths:
       summary: Sửa Topic (UC-18 A1)
       description: |
         Trường null giữ nguyên; chuỗi rỗng xoá trường tuỳ chọn. Topic đã phát hành chỉ sửa nội dung từ (meaning,
-        partOfSpeech, ipa, exampleSentence, exampleMeaning, imageUrl, audioUrl); đổi `name` hoặc `word` thì 409
-        PUBLISHED_TOPIC_RESTRICTED. Không thêm/xoá từ hay đổi thứ tự Lesson. Ghi nhật ký `topic.update`.
+        ipa, exampleSentence, exampleMeaning, imageUrl, audioUrl); đổi `name`, `word` hoặc `partOfSpeech` thì 409
+        PUBLISHED_TOPIC_RESTRICTED (K24). Từ dùng chung với Topic khác (K23) không đổi được `word`/`partOfSpeech`
+        (409 WORD_SHARED, details {vocabId}); sửa nội dung của từ dùng chung áp dụng cho mọi Topic chứa từ đó.
+        imageUrl/audioUrl chỉ nhận `https://`. Không thêm/xoá từ hay đổi thứ tự Lesson. Ghi nhật ký `topic.update`.
       operationId: updateAdminTopic
       tags: [admin]
       parameters:
@@ -3749,7 +3752,84 @@ paths:
           description: TOPIC_NOT_FOUND
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '409':
-          description: PUBLISHED_TOPIC_RESTRICTED
+          description: PUBLISHED_TOPIC_RESTRICTED; WORD_SHARED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    delete:
+      summary: Xoá hẳn Topic nháp (K24, Admin.Roadmap.Edit)
+      description: |
+        Xoá Topic nháp, Lesson và liên kết từ; từ do Topic này tạo mà không còn nơi nào dùng cũng bị xoá, từ dùng chung
+        được giữ. Topic đã phát hành → 409 TOPIC_PUBLISHED. Ghi nhật ký `topic.delete`.
+      operationId: deleteAdminTopic
+      tags: [admin]
+      parameters:
+        - {name: topicId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Đã xoá}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '404':
+          description: TOPIC_NOT_FOUND
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '409':
+          description: TOPIC_PUBLISHED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /admin/survey-mapping:
+    get:
+      summary: Bảng ánh xạ khảo sát → cấp CEFR (Admin.Roadmap.SurveyMapping, AS-3, K27)
+      description: |
+        Câu khảo sát đang dùng (để chọn trường và lựa chọn) và luật theo thứ tự khớp. Luật khớp khi mọi cặp
+        fieldKey → key lựa chọn trong `pattern` khớp câu trả lời (trường nhiều lựa chọn: danh sách đã chọn có key đó);
+        luật cuối `pattern = {}` là mặc định.
+      operationId: getSurveyMapping
+      tags: [admin]
+      responses:
+        '200':
+          description: Bảng hiện tại
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SurveyMapping'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    put:
+      summary: Thay cả bảng luật ánh xạ khảo sát (K27)
+      description: |
+        Thứ tự trong `rules` là thứ tự khớp (priority 1..n). Bắt buộc đúng một luật mặc định `{}` ở cuối. Tối đa 50
+        luật. Lỗi 422 `VALIDATION_FAILED`, details `[{index | null, field, code}]` với code: CEFR_INVALID,
+        UNKNOWN_FIELD, UNKNOWN_OPTION, DUPLICATE_PATTERN, DEFAULT_RULE_NOT_LAST, DEFAULT_RULE_REQUIRED, TOO_MANY_RULES.
+        Luật cũ được tắt (giữ dòng). Chỉ áp dụng cho khảo sát nộp sau khi lưu. Ghi nhật ký `survey_mapping.update`.
+      operationId: replaceSurveyMapping
+      tags: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rules]
+              properties:
+                rules:
+                  type: array
+                  maxItems: 50
+                  items:
+                    type: object
+                    required: [pattern, cefrLevel]
+                    properties:
+                      pattern: {type: object, additionalProperties: {type: string}}
+                      cefrLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+      responses:
+        '200':
+          description: Bảng sau khi lưu
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SurveyMapping'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422': {$ref: '#/components/responses/ValidationFailed'}
   /admin/topics/{topicId}/publish:
@@ -4439,7 +4519,7 @@ components:
             name: {type: string}
             orderIndex: {type: integer}
         wordsAddedToReview: {type: integer, description: Số từ vào REVIEW_CARD khi đạt (BR-20)}
-        newLevel: {type: [string, 'null'], enum: [A1, A2, B1, B2, C1, C2, null], description: Cấp mới khi đạt Topic cuối của cấp hiện tại}
+        newLevel: {type: [string, 'null'], enum: [A1, A2, B1, B2, C1, C2, null], description: "Cấp mới khi mọi Topic đã phát hành của cấp hiện tại đều completed (K6); null khi chưa đủ hoặc đã hoàn thành C2"}
         submittedAt: {type: string, format: date-time}
     ChallengeSession:
       type: object
@@ -4586,6 +4666,38 @@ components:
             properties:
               orderIndex: {type: integer, minimum: 1, description: Liền 1..n}
               words: {type: array, items: {$ref: '#/components/schemas/RoadmapWordDraft'}}
+    SurveyMapping:
+      type: object
+      required: [questions, rules]
+      properties:
+        questions:
+          type: array
+          items:
+            type: object
+            required: [questionId, fieldKey, text, options, maxChoices]
+            properties:
+              questionId: {type: string, format: uuid}
+              fieldKey: {type: string, enum: [occupation, learning_goals, interests, daily_goal_minutes, self_assessed_level]}
+              text: {type: string}
+              maxChoices: {type: integer}
+              options:
+                type: array
+                items:
+                  type: object
+                  required: [key, text]
+                  properties:
+                    key: {type: string}
+                    text: {type: string}
+        rules:
+          type: array
+          items:
+            type: object
+            required: [ruleId, pattern, cefrLevel, priority]
+            properties:
+              ruleId: {type: string, format: uuid}
+              pattern: {type: object, additionalProperties: {type: string}}
+              cefrLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+              priority: {type: integer}
     RoadmapImportIssue:
       type: object
       required: [code, message, severity]
@@ -4598,10 +4710,16 @@ components:
           description: |
             error: MISSING_COLUMN, CSV_MALFORMED, CSV_EMPTY, REQUIRED, INVALID_NUMBER, TOPIC_ORDER_MISMATCH, INVALID_LEVEL,
             INVALID_TOPIC_NAME, DUPLICATE_TOPIC, TOPIC_EXISTS, TOPIC_ORDER_TAKEN, LESSON_ORDER_GAP, EMPTY_LESSON,
-            DUPLICATE_WORD, TOO_LONG, INVALID_URL, TOPIC_WORD_COUNT, NO_TOPICS.
-            warning: DUPLICATE_WORD_IN_FILE, WORD_EXISTS.
+            DUPLICATE_WORD (cùng từ + từ loại hai lần trong một Topic), TOO_LONG, INVALID_URL (chỉ nhận https://),
+            TOPIC_WORD_COUNT (tính cả từ dùng lại), NO_TOPICS. part_of_speech bắt buộc (REQUIRED).
+            warning: DUPLICATE_WORD_IN_FILE, WORD_IN_OTHER_LEVEL (details {existingLevel}; từ được dùng lại, cấp
+            giữ nguyên), WORD_MEANING_DIFFERS (details {fileMeaning, storedMeaning}; giữ nghĩa đang lưu).
+            info: WORD_REUSED (từ có sẵn cùng cấp, cùng nghĩa được dùng lại).
+            K23: từ có sẵn khớp theo (lower(trim(word)), part_of_speech) trong kho chung thì dùng lại vocab_id,
+            không tạo bản mới, không ghi đè.
         message: {type: string}
-        severity: {type: string, enum: [error, warning]}
+        severity: {type: string, enum: [error, warning, info]}
+        details: {type: [object, 'null'], additionalProperties: true}
     RoadmapImportJob:
       type: object
       required: [jobId, status, attempts, createdAt, topics, issues, canSave, savedTopicIds]

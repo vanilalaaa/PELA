@@ -47,9 +47,14 @@ public class RoadmapImportService implements RoadmapImportUseCase {
     public List<Issue> validate(List<TopicDraft> topics) {
         Set<String> levels = topics == null ? Set.of() : topics.stream().map(TopicDraft::cefrLevel)
                 .filter(Objects::nonNull).map(l -> l.toUpperCase(Locale.ROOT)).collect(Collectors.toSet());
-        Existing existing = levels.isEmpty() ? new Existing(Set.of(), Set.of(), Set.of())
+        Set<String> wordKeys = topics == null ? Set.of() : topics.stream()
+                .flatMap(t -> t.lessons() == null ? java.util.stream.Stream.empty() : t.lessons().stream())
+                .flatMap(l -> l.words() == null ? java.util.stream.Stream.empty() : l.words().stream())
+                .filter(w -> w.word() != null).map(w -> RoadmapDraftValidator.wordKey(w.word(), w.partOfSpeech()))
+                .collect(Collectors.toSet());
+        Existing existing = levels.isEmpty() ? new Existing(Set.of(), Set.of(), java.util.Map.of())
                 : new Existing(roadmap.existingTopicKeys(levels), roadmap.usedTopicOrders(levels),
-                        roadmap.existingWords(levels));
+                        roadmap.existingWords(wordKeys));
         return RoadmapDraftValidator.validate(topics, settings.requiredInt(MIN_WORDS),
                 settings.requiredInt(MAX_WORDS), existing);
     }

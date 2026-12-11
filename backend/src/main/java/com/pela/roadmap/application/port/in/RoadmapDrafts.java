@@ -20,9 +20,16 @@ public final class RoadmapDrafts {
     public record TopicDraft(String cefrLevel, String name, Integer orderIndex, List<LessonDraft> lessons) {
     }
 
-    /** {@code severity}: error (chặn lưu) | warning. {@code topicIndex}: vị trí Topic trong preview. */
+    /**
+     * {@code severity}: error (chặn lưu) | warning | info. {@code topicIndex}: vị trí Topic trong preview.
+     * {@code details}: dữ liệu kèm theo (vd nghĩa đang lưu, cấp của từ có sẵn); null nếu không có.
+     */
     public record Issue(Integer row, Integer topicIndex, String column, String code, String message,
-            String severity) {
+            String severity, java.util.Map<String, Object> details) {
+
+        public Issue(Integer row, Integer topicIndex, String column, String code, String message, String severity) {
+            this(row, topicIndex, column, code, message, severity, null);
+        }
 
         public boolean blocking() {
             return "error".equals(severity);

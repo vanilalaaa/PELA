@@ -26,8 +26,17 @@ public final class RoadmapDraftValidator {
     static final int TEXT_MAX = 1000;
     static final int URL_MAX = 255;
 
-    /** Khoá dạng "A1|family", "A1|3", "A1|mother" (chữ thường). */
-    public record Existing(Set<String> topicNames, Set<String> topicOrders, Set<String> words) {
+    /**
+     * Khoá Topic dạng "A1|family", "A1|3" (chữ thường). {@code words}: từ curated đã có, khoá {@link #wordKey}.
+     */
+    public record Existing(Set<String> topicNames, Set<String> topicOrders,
+            Map<String, com.pela.roadmap.application.port.out.RoadmapAdminPort.ExistingWord> words) {
+    }
+
+    /** K23: khoá dùng lại từ — lower(trim(word)) | lower(trim(part_of_speech)), theo uq_vocab_curated. */
+    public static String wordKey(String word, String partOfSpeech) {
+        return (word == null ? "" : word.strip().toLowerCase(Locale.ROOT)) + "|"
+                + (partOfSpeech == null ? "" : partOfSpeech.strip().toLowerCase(Locale.ROOT));
     }
 
     private RoadmapDraftValidator() {
@@ -91,16 +100,17 @@ public final class RoadmapDraftValidator {
                     if (w.word() == null) {
                         continue;
                     }
-                    String lower = w.word().strip().toLowerCase(Locale.ROOT);
-                    if (!wordsInTopic.add(lower)) {
-                        issues.add(error(w.row(), t, "word", "DUPLICATE_WORD", "Word appears twice in this topic"));
-                    } else if (wordsInFile.merge(level + "|" + lower, 1, Integer::sum) > 1) {
+                    String wordKey = wordKey(w.word(), w.partOfSpeech());
+                    if (!wordsInTopic.add(wordKey)) {
+                        issues.add(error(w.row(), t, "word", "DUPLICATE_WORD",
+                                "Word with this part of speech appears twice in this topic"));
+                    } else if (wordsInFile.merge(wordKey, 1, Integer::sum) > 1) {
                         issues.add(warning(w.row(), t, "word", "DUPLICATE_WORD_IN_FILE",
-                                "Word also appears in another topic of this level"));
+                                "Word also appears in another topic of this file"));
                     }
-                    if (existing.words().contains(level + "|" + lower)) {
-                        issues.add(warning(w.row(), t, "word", "WORD_EXISTS",
-                                "Word already exists in the vocabulary of this level"));
+                    var found = existing.words().get(wordKey);
+                    if (found != null) {
+                        reuseIssues(w, t, level, found, issues);
                     }
                 }
             }
@@ -112,10 +122,37 @@ public final class RoadmapDraftValidator {
         return issues;
     }
 
+    /**
+     * K23: từ đã có được dùng lại (không tạo bản mới, không ghi đè). Cùng cấp, cùng nghĩa → info WORD_REUSED; khác cấp
+     * → warning WORD_IN_OTHER_LEVEL (cấp của từ giữ nguyên); khác nghĩa → warning WORD_MEANING_DIFFERS kèm hai nghĩa.
+     */
+    private static void reuseIssues(WordDraft w, int t, String level,
+            com.pela.roadmap.application.port.out.RoadmapAdminPort.ExistingWord found, List<Issue> issues) {
+        boolean sameMeaning = w.meaning() != null && found.meaning() != null
+                && w.meaning().strip().equalsIgnoreCase(found.meaning().strip());
+        boolean sameLevel = found.cefrLevel() != null && found.cefrLevel().equals(level);
+        if (!sameLevel) {
+            Map<String, Object> d = new HashMap<>();
+            d.put("existingLevel", found.cefrLevel());
+            issues.add(new Issue(w.row(), t, "word", "WORD_IN_OTHER_LEVEL", "Word already exists at level "
+                    + found.cefrLevel() + "; it will be reused and keep level " + found.cefrLevel(), "warning", d));
+        }
+        if (!sameMeaning) {
+            Map<String, Object> d = new HashMap<>();
+            d.put("fileMeaning", w.meaning() == null ? null : w.meaning().strip());
+            d.put("storedMeaning", found.meaning());
+            issues.add(new Issue(w.row(), t, "meaning", "WORD_MEANING_DIFFERS",
+                    "Meaning differs from the stored word; the stored meaning is kept", "warning", d));
+        }
+        if (sameLevel && sameMeaning) {
+            issues.add(new Issue(w.row(), t, "word", "WORD_REUSED", "Existing word will be reused", "info", null));
+        }
+    }
+
     private static void checkWord(WordDraft w, int t, List<Issue> issues) {
         length(w.word(), true, WORD_MAX, "word", w.row(), t, issues);
         length(w.meaning(), true, TEXT_MAX, "meaning", w.row(), t, issues);
-        length(w.partOfSpeech(), false, POS_MAX, "part_of_speech", w.row(), t, issues);
+        length(w.partOfSpeech(), true, POS_MAX, "part_of_speech", w.row(), t, issues);
         length(w.ipa(), false, IPA_MAX, "ipa", w.row(), t, issues);
         length(w.exampleSentence(), false, TEXT_MAX, "example_sentence", w.row(), t, issues);
         length(w.exampleMeaning(), false, TEXT_MAX, "example_meaning", w.row(), t, issues);
@@ -139,8 +176,9 @@ public final class RoadmapDraftValidator {
             return;
         }
         String s = v.strip();
-        if (s.length() > URL_MAX || !(s.startsWith("https://") || s.startsWith("http://"))) {
-            issues.add(error(row, t, column, "INVALID_URL", "Must be an http(s) URL of at most " + URL_MAX
+        // K23: chỉ https:// (từ chối http:, javascript:, data:)
+        if (s.length() > URL_MAX || !s.toLowerCase(Locale.ROOT).startsWith("https://") || s.length() == 8) {
+            issues.add(error(row, t, column, "INVALID_URL", "Must be an https URL of at most " + URL_MAX
                     + " characters"));
         }
     }

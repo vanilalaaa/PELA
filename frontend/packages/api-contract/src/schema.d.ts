@@ -1119,7 +1119,8 @@ export interface paths {
         };
         /**
          * Hộp thông báo, mới nhất trước (UC-27)
-         * @description `type`: daily_reminder, streak_at_risk, friend_request, writing_graded, new_content, friend_overtake, badge_earned.
+         * @description `type`: daily_reminder, streak_at_risk, friend_request, writing_graded, new_content, friend_overtake, badge_earned,
+         *     level_completed (K6: hoàn thành mọi Topic đã phát hành của một cấp; payload {level, nextLevel | null}).
          *     Nội dung hiển thị do client dựng theo `type` và `payload` (chỉ id/ngày, không có PII; vd friend_request
          *     {requestId, fromUserId}, daily_reminder {localDate}).
          */
@@ -2251,16 +2252,52 @@ export interface paths {
         get: operations["getAdminTopic"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Xoá hẳn Topic nháp (K24, Admin.Roadmap.Edit)
+         * @description Xoá Topic nháp, Lesson và liên kết từ; từ do Topic này tạo mà không còn nơi nào dùng cũng bị xoá, từ dùng chung
+         *     được giữ. Topic đã phát hành → 409 TOPIC_PUBLISHED. Ghi nhật ký `topic.delete`.
+         */
+        delete: operations["deleteAdminTopic"];
         options?: never;
         head?: never;
         /**
          * Sửa Topic (UC-18 A1)
          * @description Trường null giữ nguyên; chuỗi rỗng xoá trường tuỳ chọn. Topic đã phát hành chỉ sửa nội dung từ (meaning,
-         *     partOfSpeech, ipa, exampleSentence, exampleMeaning, imageUrl, audioUrl); đổi `name` hoặc `word` thì 409
-         *     PUBLISHED_TOPIC_RESTRICTED. Không thêm/xoá từ hay đổi thứ tự Lesson. Ghi nhật ký `topic.update`.
+         *     ipa, exampleSentence, exampleMeaning, imageUrl, audioUrl); đổi `name`, `word` hoặc `partOfSpeech` thì 409
+         *     PUBLISHED_TOPIC_RESTRICTED (K24). Từ dùng chung với Topic khác (K23) không đổi được `word`/`partOfSpeech`
+         *     (409 WORD_SHARED, details {vocabId}); sửa nội dung của từ dùng chung áp dụng cho mọi Topic chứa từ đó.
+         *     imageUrl/audioUrl chỉ nhận `https://`. Không thêm/xoá từ hay đổi thứ tự Lesson. Ghi nhật ký `topic.update`.
          */
         patch: operations["updateAdminTopic"];
+        trace?: never;
+    };
+    "/admin/survey-mapping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bảng ánh xạ khảo sát → cấp CEFR (Admin.Roadmap.SurveyMapping, AS-3, K27)
+         * @description Câu khảo sát đang dùng (để chọn trường và lựa chọn) và luật theo thứ tự khớp. Luật khớp khi mọi cặp
+         *     fieldKey → key lựa chọn trong `pattern` khớp câu trả lời (trường nhiều lựa chọn: danh sách đã chọn có key đó);
+         *     luật cuối `pattern = {}` là mặc định.
+         */
+        get: operations["getSurveyMapping"];
+        /**
+         * Thay cả bảng luật ánh xạ khảo sát (K27)
+         * @description Thứ tự trong `rules` là thứ tự khớp (priority 1..n). Bắt buộc đúng một luật mặc định `{}` ở cuối. Tối đa 50
+         *     luật. Lỗi 422 `VALIDATION_FAILED`, details `[{index | null, field, code}]` với code: CEFR_INVALID,
+         *     UNKNOWN_FIELD, UNKNOWN_OPTION, DUPLICATE_PATTERN, DEFAULT_RULE_NOT_LAST, DEFAULT_RULE_REQUIRED, TOO_MANY_RULES.
+         *     Luật cũ được tắt (giữ dòng). Chỉ áp dụng cho khảo sát nộp sau khi lưu. Ghi nhật ký `survey_mapping.update`.
+         */
+        put: operations["replaceSurveyMapping"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/admin/topics/{topicId}/publish": {
@@ -2753,7 +2790,7 @@ export interface components {
             /** @description Số từ vào REVIEW_CARD khi đạt (BR-20) */
             wordsAddedToReview: number;
             /**
-             * @description Cấp mới khi đạt Topic cuối của cấp hiện tại
+             * @description Cấp mới khi mọi Topic đã phát hành của cấp hiện tại đều completed (K6); null khi chưa đủ hoặc đã hoàn thành C2
              * @enum {string|null}
              */
             newLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | null;
@@ -2917,6 +2954,30 @@ export interface components {
                 words: components["schemas"]["RoadmapWordDraft"][];
             }[];
         };
+        SurveyMapping: {
+            questions: {
+                /** Format: uuid */
+                questionId: string;
+                /** @enum {string} */
+                fieldKey: "occupation" | "learning_goals" | "interests" | "daily_goal_minutes" | "self_assessed_level";
+                text: string;
+                maxChoices: number;
+                options: {
+                    key: string;
+                    text: string;
+                }[];
+            }[];
+            rules: {
+                /** Format: uuid */
+                ruleId: string;
+                pattern: {
+                    [key: string]: string;
+                };
+                /** @enum {string} */
+                cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                priority: number;
+            }[];
+        };
         RoadmapImportIssue: {
             row?: number | null;
             topicIndex?: number | null;
@@ -2924,13 +2985,21 @@ export interface components {
             /**
              * @description error: MISSING_COLUMN, CSV_MALFORMED, CSV_EMPTY, REQUIRED, INVALID_NUMBER, TOPIC_ORDER_MISMATCH, INVALID_LEVEL,
              *     INVALID_TOPIC_NAME, DUPLICATE_TOPIC, TOPIC_EXISTS, TOPIC_ORDER_TAKEN, LESSON_ORDER_GAP, EMPTY_LESSON,
-             *     DUPLICATE_WORD, TOO_LONG, INVALID_URL, TOPIC_WORD_COUNT, NO_TOPICS.
-             *     warning: DUPLICATE_WORD_IN_FILE, WORD_EXISTS.
+             *     DUPLICATE_WORD (cùng từ + từ loại hai lần trong một Topic), TOO_LONG, INVALID_URL (chỉ nhận https://),
+             *     TOPIC_WORD_COUNT (tính cả từ dùng lại), NO_TOPICS. part_of_speech bắt buộc (REQUIRED).
+             *     warning: DUPLICATE_WORD_IN_FILE, WORD_IN_OTHER_LEVEL (details {existingLevel}; từ được dùng lại, cấp
+             *     giữ nguyên), WORD_MEANING_DIFFERS (details {fileMeaning, storedMeaning}; giữ nghĩa đang lưu).
+             *     info: WORD_REUSED (từ có sẵn cùng cấp, cùng nghĩa được dùng lại).
+             *     K23: từ có sẵn khớp theo (lower(trim(word)), part_of_speech) trong kho chung thì dùng lại vocab_id,
+             *     không tạo bản mới, không ghi đè.
              */
             code: string;
             message: string;
             /** @enum {string} */
-            severity: "error" | "warning";
+            severity: "error" | "warning" | "info";
+            details?: {
+                [key: string]: unknown;
+            } | null;
         };
         RoadmapImportJob: {
             /** Format: uuid */
@@ -9141,6 +9210,54 @@ export interface operations {
             };
         };
     };
+    deleteAdminTopic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Đã xoá */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description ADMIN_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description TOPIC_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description TOPIC_PUBLISHED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     updateAdminTopic: {
         parameters: {
             query?: never;
@@ -9198,8 +9315,81 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description PUBLISHED_TOPIC_RESTRICTED */
+            /** @description PUBLISHED_TOPIC_RESTRICTED; WORD_SHARED */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getSurveyMapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bảng hiện tại */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyMapping"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description ADMIN_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    replaceSurveyMapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    rules: {
+                        pattern: {
+                            [key: string]: string;
+                        };
+                        /** @enum {string} */
+                        cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Bảng sau khi lưu */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyMapping"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description ADMIN_REQUIRED */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -31,6 +31,9 @@ public interface FinalTestPort {
 
     void completeTopic(UUID userId, UUID topicId, Instant at);
 
+    /** K6: số Topic đã phát hành của {@code level} mà learner chưa completed. */
+    int countUnfinishedPublishedTopics(UUID userId, com.pela.shared.domain.CefrLevel level);
+
     /** BR-20: trượt lượt cuối của chu kỳ - khoá Final Test, bộ đếm sao về 0. */
     void lockTopic(UUID userId, UUID topicId, Instant at);
 
