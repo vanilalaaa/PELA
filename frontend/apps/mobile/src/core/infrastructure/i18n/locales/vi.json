@@ -524,7 +524,7 @@
       "offlineBody": "Kết nối mạng để tải lộ trình lần đầu.",
       "errorTitle": "Không thể tải dữ liệu",
       "errorNetwork": "Kiểm tra kết nối mạng rồi thử lại.",
-      "errorUnknown": "Hệ thống đang bận. Thử lại sau ít phút.",
+      "errorUnknown": "Hệ thống đang bận. Vui lòng thử lại sau ít phút.",
       "emptyTitle": "Lộ trình đang được chuẩn bị",
       "emptyBody": "Nội dung cho bậc của bạn sẽ có sớm.",
       "loading": "Đang tải lộ trình",
