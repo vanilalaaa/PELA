@@ -784,7 +784,7 @@
     },
     "error": {
       "network": "Không kết nối được. Kiểm tra mạng rồi thử lại.",
-      "unknown": "Hệ thống đang bận. Thử lại sau ít phút."
+      "unknown": "Hệ thống đang bận. Vui lòng thử lại sau ít phút."
     },
     "session": {
       "eyebrow": "Câu {{n}}/{{total}} · {{type}}",
@@ -849,7 +849,7 @@
     "offlineBody": "Kết nối mạng để đổi cấp.",
     "error": {
       "network": "Không kết nối được. Kiểm tra mạng rồi thử lại.",
-      "unknown": "Hệ thống đang bận. Thử lại sau ít phút."
+      "unknown": "Hệ thống đang bận. Vui lòng thử lại sau ít phút."
     },
     "change": {
       "current": "Cấp hiện tại",
