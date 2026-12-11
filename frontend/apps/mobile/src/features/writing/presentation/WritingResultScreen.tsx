@@ -187,7 +187,7 @@ export function WritingResultScreen() {
       {vm.toast ? (
         <Toast
           message={t(`writing.result.toast.${vm.toast.kind}`)}
-          tone={['offline', 'failed', 'notFound'].includes(vm.toast.kind) ? 'warn' : 'success'}
+          tone={['added', 'autoAdded', 'dismissed'].includes(vm.toast.kind) ? 'success' : 'warn'}
           nonce={vm.toast.nonce}
           onHide={vm.clearToast}
           testID="writing-result-toast"
