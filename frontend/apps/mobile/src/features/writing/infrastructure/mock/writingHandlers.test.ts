@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { EMPTY_SCENARIO, createFakeServer } from '../../../../core/infrastructure/fakeServer';
 import { createApiClient } from '../../../../core/infrastructure/http/createApiClient';
 import { createMemoryTokenStore } from '../../../../core/infrastructure/http/tokenStore';
+import { createMemoryKeyValueStore } from '../../../../core/infrastructure/storage/keyValueStore';
 import type { CefrLevel } from '../../../../domain/types';
 import { createApiWritingRepository } from '../ApiWritingRepository';
 import { WRITING_FIXTURE, WRITING_SCENARIOS, registerWritingHandlers } from './writingHandlers';
@@ -18,9 +19,9 @@ const ESSAY =
   'The beach was clean and the food was delicious. My favourite thing was swimming in the sea every morning. ' +
   'In the evening we walked along the river and watched the dragon bridge. I want to visit Da Nang again next year with my friends.';
 
-async function setup(level: CefrLevel | null = 'A2', userId = ME) {
+async function setup(level: CefrLevel | null = 'A2', userId = ME, store = createMemoryKeyValueStore()) {
   let now = START;
-  const server = createFakeServer({ now: () => now });
+  const server = createFakeServer({ store, now: () => now });
   registerWritingHandlers(server, { learnerLevel: () => level });
   const tokenStore = createMemoryTokenStore();
   const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: server.fetch });
@@ -39,6 +40,19 @@ async function setup(level: CefrLevel | null = 'A2', userId = ME) {
 const bankSubmit = (submissionId: string, text = ESSAY) => ({ submissionId, promptSource: 'bank' as const, promptQuestionId: TRAVEL_1, text });
 
 describe('server giả: Writing (ApiWritingRepository)', () => {
+  it('mở lại app (server mới, cùng store): bài nộp, kết quả chấm và lượt đã dùng vẫn còn', async () => {
+    const store = createMemoryKeyValueStore();
+    const first = await setup('A2', ME, store);
+    const id = '5d000000-0000-4000-8000-0000000000a1';
+    await first.repo.submit(bankSubmit(id));
+
+    const again = await setup('A2', ME, store);
+    again.advance(WRITING_FIXTURE.settings.gradeDelayMs);
+    expect(await again.repo.getSubmission(id)).toMatchObject({ submissionId: id, status: 'graded' });
+    expect((await again.repo.listPrompts('Travel')).gradingsLeft).toBe(4);
+    expect((await again.repo.getHistory()).items.map((x) => x.submissionId)).toContain(id);
+  });
+
   it('đề có sẵn: đề seed 9a… theo topic + trình độ, đề chưa làm trước; kèm lượt chấm còn lại (API-54)', async () => {
     const { repo } = await setup();
     const list = await repo.listPrompts('travel');
