@@ -55,6 +55,8 @@ export const WRITING_SCENARIOS = {
   aiFallback: 'writing.aiFallback',
   retryQueued: 'writing.retryQueued',
   gradeFailed: 'writing.gradeFailed',
+  vocabConflict: 'writing.vocabConflict',
+  vocabFailed: 'writing.vocabFailed',
 } as const;
 
 interface Graded {
@@ -422,6 +424,9 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
   server.on('POST /practice/writing/vocab-suggestions/{suggestionId}/add', (req) => {
     const suggestion = state.get().suggestions[req.params.suggestionId!];
     if (!suggestion || suggestion.userId !== req.userId) return fail(404, 'SUGGESTION_NOT_FOUND');
+    if (server.isScenario(WRITING_SCENARIOS.vocabFailed)) return fail(503, 'SERVICE_UNAVAILABLE');
+    // Kịch bản dev: máy khác đã bỏ qua từ này trước.
+    if (server.isScenario(WRITING_SCENARIOS.vocabConflict) && suggestion.status === 'suggested') suggestion.status = 'dismissed';
     if (suggestion.status === 'dismissed') return fail(409, 'SUGGESTION_DISMISSED');
     if (suggestion.status === 'suggested') {
       suggestion.status = 'added';
@@ -440,6 +445,14 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
   server.on('POST /practice/writing/vocab-suggestions/{suggestionId}/dismiss', (req) => {
     const suggestion = state.get().suggestions[req.params.suggestionId!];
     if (!suggestion || suggestion.userId !== req.userId) return fail(404, 'SUGGESTION_NOT_FOUND');
+    if (server.isScenario(WRITING_SCENARIOS.vocabFailed)) return fail(503, 'SERVICE_UNAVAILABLE');
+    // Kịch bản dev: máy khác đã thêm từ này trước.
+    if (server.isScenario(WRITING_SCENARIOS.vocabConflict) && suggestion.status === 'suggested') {
+      suggestion.status = 'added';
+      suggestion.vocabId = server.nextId('7e500000');
+      suggestion.reviewCardId = server.nextId('7e600000');
+      state.set(state.get());
+    }
     if (suggestion.status === 'added' || suggestion.status === 'auto_added') return fail(409, 'SUGGESTION_ALREADY_ADDED');
     if (suggestion.status !== 'dismissed') {
       suggestion.status = 'dismissed';
@@ -453,6 +466,8 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
     [WRITING_SCENARIOS.aiFallback, 'Writing: AI tạo đề lỗi, trả đề có sẵn'],
     [WRITING_SCENARIOS.retryQueued, 'Writing: AI chấm lỗi, hẹn chấm lại'],
     [WRITING_SCENARIOS.gradeFailed, 'Writing: chấm hỏng hết số lần thử (failed, hoàn lượt)'],
+    [WRITING_SCENARIOS.vocabConflict, 'Writing: từ gợi ý đã được đổi ở máy khác (409)'],
+    [WRITING_SCENARIOS.vocabFailed, 'Writing: thêm/bỏ qua từ gợi ý lỗi (503)'],
   ] as const) {
     server.defineScenario({ id, description });
   }

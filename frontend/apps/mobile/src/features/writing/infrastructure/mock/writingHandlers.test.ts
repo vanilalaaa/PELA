@@ -231,4 +231,23 @@ describe('server giả: Writing (ApiWritingRepository)', () => {
     expect((await repo.getSubmission(id)).vocabSuggestions.map((v) => v.status)).toEqual(['dismissed', 'added']);
     await expect(repo.dismissVocabSuggestion('b2000000-0000-4000-8000-000000000999')).rejects.toMatchObject({ status: 404 });
   });
+
+  it('kịch bản dev: vocabFailed → 503 không đổi trạng thái; vocabConflict → máy khác đã đổi trước, trả 409', async () => {
+    const { repo, advance, server } = await setup();
+    const id = '5d000000-0000-4000-8000-000000000311';
+    await repo.submit(bankSubmit(id, `${ESSAY} The view was beautifull.`));
+    advance(WRITING_FIXTURE.settings.gradeDelayMs);
+    const [first, second] = (await repo.getSubmission(id)).vocabSuggestions;
+
+    server.setScenario(WRITING_SCENARIOS.vocabFailed, true);
+    await expect(repo.addVocabSuggestion(first!.suggestionId)).rejects.toMatchObject({ status: 503 });
+    await expect(repo.dismissVocabSuggestion(first!.suggestionId)).rejects.toMatchObject({ status: 503 });
+    expect((await repo.getSubmission(id)).vocabSuggestions.map((v) => v.status)).toEqual(['suggested', 'suggested']);
+    server.setScenario(WRITING_SCENARIOS.vocabFailed, false);
+
+    server.setScenario(WRITING_SCENARIOS.vocabConflict, true);
+    await expect(repo.addVocabSuggestion(first!.suggestionId)).rejects.toMatchObject({ status: 409, code: 'SUGGESTION_DISMISSED' });
+    await expect(repo.dismissVocabSuggestion(second!.suggestionId)).rejects.toMatchObject({ status: 409, code: 'SUGGESTION_ALREADY_ADDED' });
+    expect((await repo.getSubmission(id)).vocabSuggestions.map((v) => v.status)).toEqual(['dismissed', 'added']);
+  });
 });
