@@ -8,8 +8,8 @@ export { DEFAULT_WORD_RANGE, checkWordCount, choiceFromBankPrompt, wordRangeOf }
 export type { WordCountCheck, WordCountStatus, WordRange } from './compose';
 export { toWritingError } from './submitErrors';
 export type { WritingError } from './submitErrors';
-export { CRITERIA_KEYS, criteriaRows, highlightSegments, isSettled, scoreBand, scoreOutOfTen } from './feedback';
-export type { CriterionKey, ScoreBand, TextSegment } from './feedback';
+export { CRITERIA_KEYS, criteriaRows, gradingStage, highlightSegments, isSettled, scoreBand, scoreOutOfTen } from './feedback';
+export type { CriterionKey, GradingStage, ScoreBand, TextSegment } from './feedback';
 export { topIssues, trendBars } from './history';
 export type { TrendBar } from './history';
 export { nextQuota } from './quota';
@@ -18,3 +18,5 @@ export { submitDraft } from './submitDraft';
 export type { SubmitDraftOutcome } from './submitDraft';
 export { LEAVE_SAVE_TIMEOUT_MS, saveWithin } from './leaveSave';
 export type { LeaveSaveResult } from './leaveSave';
+export { runVocabAction } from './vocabActions';
+export type { VocabAction, VocabActionOutcome } from './vocabActions';

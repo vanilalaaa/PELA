@@ -54,3 +54,27 @@ export function criteriaRows(criteria: WritingSubmission['criteria']): { key: Cr
 
 /** Trạng thái chấm kết thúc (không cần hỏi lại server nữa, trừ `retry_queued` sẽ được chấm lại sau). */
 export const isSettled = (status: WritingSubmission['status']) => status === 'graded' || status === 'failed' || status === 'retry_queued';
+
+export type GradingStage =
+  | { kind: 'graded' }
+  /** Chờ chấm lại (UC-23 E1); `nextRetryAt` có thể thiếu. */
+  | { kind: 'retryQueued'; nextRetryAt: string | null }
+  /** Hết số lần thử; không trừ lượt (A.14). */
+  | { kind: 'failed' }
+  /** Vẫn đang chấm sau thời gian chờ của màn. */
+  | { kind: 'slow' }
+  | { kind: 'pending' };
+
+/** Trạng thái màn 40b từ bài nộp; `timedOut` = đã hỏi đủ thời gian chờ mà vẫn pending. */
+export function gradingStage(sub: Pick<WritingSubmission, 'status' | 'nextRetryAt'>, timedOut: boolean): GradingStage {
+  switch (sub.status) {
+    case 'graded':
+      return { kind: 'graded' };
+    case 'retry_queued':
+      return { kind: 'retryQueued', nextRetryAt: sub.nextRetryAt ?? null };
+    case 'failed':
+      return { kind: 'failed' };
+    default:
+      return timedOut ? { kind: 'slow' } : { kind: 'pending' };
+  }
+}

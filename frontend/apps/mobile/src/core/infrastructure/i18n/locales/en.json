@@ -1308,6 +1308,78 @@
       "saved": "Your work has been saved as a draft",
       "resetsAt": "You can submit again from {{at}}.",
       "resetsLater": "You can submit again when new gradings are available."
+    },
+    "grading": {
+      "title": "PELA is grading your writing",
+      "body": "This usually takes about a minute. You can leave this screen; the result will be in your History.",
+      "later": "Later, write something else",
+      "check": "Check again",
+      "retryTitle": "Waiting to be graded again",
+      "retryBody": "The grading service is busy. Your writing is saved and will be graded again later.",
+      "retryBodyAt": "The grading service is busy. Your writing is saved and will be graded again at {{at}}.",
+      "failedTitle": "This writing could not be graded",
+      "failedBody": "Grading failed after several attempts. Today’s grading quota was not used; you can submit another text.",
+      "slowTitle": "Grading is taking longer than usual",
+      "slowBody": "Your writing is still being graded. Please check again in a few minutes.",
+      "offlineBody": "Please connect to the internet to check the grading status."
+    },
+    "band": {
+      "needsWork": "Needs work",
+      "fair": "Fair",
+      "good": "Good"
+    },
+    "criteria": {
+      "task_achievement": "Task achievement",
+      "coherence": "Coherence",
+      "vocabulary": "Vocabulary",
+      "grammar": "Grammar"
+    },
+    "category": {
+      "grammar": "Grammar",
+      "spelling": "Spelling",
+      "word_choice": "Word choice",
+      "repetition": "Repetition",
+      "punctuation": "Punctuation",
+      "style": "Style"
+    },
+    "reason": {
+      "misspelled": "You misspelled: \"{{form}}\"",
+      "misused": "You misused: \"{{form}}\"",
+      "wrong_form": "Wrong word form: \"{{form}}\"",
+      "better_alternative": "Instead of \"{{form}}\""
+    },
+    "vocabStatus": {
+      "added": "Added to review",
+      "auto_added": "Added to review automatically",
+      "dismissed": "Skipped"
+    },
+    "result": {
+      "another": "Write another",
+      "offlineBody": "Please connect to the internet to see the grading result.",
+      "stars_one": "{{count}} star",
+      "stars_other": "{{count}} stars",
+      "starsA11y_one": "{{count}} out of 5 stars",
+      "starsA11y_other": "{{count}} out of 5 stars",
+      "criteria": "Criterion scores",
+      "yourText": "Your writing",
+      "issues": "Issues to fix",
+      "rewrites": "Rewritten sentences",
+      "comment": "Comment",
+      "vocab": "Words worth learning",
+      "suggestionOnly": "Suggestion, no score deduction",
+      "remove": "(remove this part)",
+      "add": "Add to review",
+      "dismiss": "Skip",
+      "toast": {
+        "added": "Word added to your review list.",
+        "autoAdded": "This word was added to review automatically.",
+        "dismissed": "Word skipped.",
+        "conflictAdded": "This word was already added to review.",
+        "conflictDismissed": "This word was already skipped.",
+        "notFound": "This suggestion is no longer available.",
+        "offline": "Please connect to the internet to do this.",
+        "failed": "Could not complete this. Please try again."
+      }
     }
   }
 }

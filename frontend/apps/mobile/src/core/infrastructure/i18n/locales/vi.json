@@ -1297,6 +1297,76 @@
       "saved": "Bài của bạn đã được lưu nháp",
       "resetsAt": "Bạn có thể nộp lại từ {{at}}.",
       "resetsLater": "Bạn có thể nộp lại khi có lượt mới."
+    },
+    "grading": {
+      "title": "PELA đang chấm bài của bạn",
+      "body": "Thường mất khoảng một phút. Bạn có thể rời màn này; khi chấm xong, kết quả có trong Lịch sử.",
+      "later": "Để sau, làm bài khác",
+      "check": "Kiểm tra lại",
+      "retryTitle": "Bài đang chờ chấm lại",
+      "retryBody": "Hệ thống chấm đang bận. Bài của bạn đã được lưu và sẽ được chấm lại sau.",
+      "retryBodyAt": "Hệ thống chấm đang bận. Bài của bạn đã được lưu và sẽ được chấm lại vào {{at}}.",
+      "failedTitle": "Chưa chấm được bài này",
+      "failedBody": "Hệ thống chưa chấm được bài sau nhiều lần thử. Lượt chấm hôm nay không bị trừ; bạn có thể nộp bài khác.",
+      "slowTitle": "Việc chấm đang lâu hơn bình thường",
+      "slowBody": "Bài của bạn vẫn đang được chấm. Vui lòng kiểm tra lại sau ít phút.",
+      "offlineBody": "Vui lòng kết nối mạng để xem tình trạng chấm bài."
+    },
+    "band": {
+      "needsWork": "Cần cải thiện",
+      "fair": "Khá",
+      "good": "Tốt"
+    },
+    "criteria": {
+      "task_achievement": "Hoàn thành yêu cầu",
+      "coherence": "Mạch lạc",
+      "vocabulary": "Từ vựng",
+      "grammar": "Ngữ pháp"
+    },
+    "category": {
+      "grammar": "Ngữ pháp",
+      "spelling": "Chính tả",
+      "word_choice": "Dùng từ",
+      "repetition": "Lặp từ",
+      "punctuation": "Dấu câu",
+      "style": "Văn phong"
+    },
+    "reason": {
+      "misspelled": "Bạn viết sai chính tả: \"{{form}}\"",
+      "misused": "Bạn dùng chưa đúng: \"{{form}}\"",
+      "wrong_form": "Bạn dùng sai dạng từ: \"{{form}}\"",
+      "better_alternative": "Thay cho \"{{form}}\""
+    },
+    "vocabStatus": {
+      "added": "Đã thêm vào ôn tập",
+      "auto_added": "Đã tự thêm vào ôn tập",
+      "dismissed": "Đã bỏ qua"
+    },
+    "result": {
+      "another": "Làm bài khác",
+      "offlineBody": "Vui lòng kết nối mạng để xem kết quả chấm.",
+      "stars_other": "{{count}} sao",
+      "starsA11y_other": "Đạt {{count}} trên 5 sao",
+      "criteria": "Điểm theo tiêu chí",
+      "yourText": "Bài viết của bạn",
+      "issues": "Lỗi cần sửa",
+      "rewrites": "Câu viết lại",
+      "comment": "Nhận xét",
+      "vocab": "Từ đáng học",
+      "suggestionOnly": "Gợi ý, không trừ điểm",
+      "remove": "(nên bỏ đoạn này)",
+      "add": "Thêm vào ôn tập",
+      "dismiss": "Bỏ qua",
+      "toast": {
+        "added": "Đã thêm từ vào danh sách ôn tập.",
+        "autoAdded": "Từ này đã được tự thêm vào ôn tập.",
+        "dismissed": "Đã bỏ qua từ này.",
+        "conflictAdded": "Từ này đã được thêm vào ôn tập trước đó.",
+        "conflictDismissed": "Từ này đã được bỏ qua trước đó.",
+        "notFound": "Từ gợi ý này không còn.",
+        "offline": "Vui lòng kết nối mạng để thực hiện.",
+        "failed": "Chưa thực hiện được. Vui lòng thử lại."
+      }
     }
   }
 }

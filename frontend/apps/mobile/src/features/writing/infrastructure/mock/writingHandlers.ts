@@ -54,6 +54,7 @@ export const WRITING_SCENARIOS = {
   quotaExceeded: 'writing.quotaExceeded',
   aiFallback: 'writing.aiFallback',
   retryQueued: 'writing.retryQueued',
+  gradeFailed: 'writing.gradeFailed',
 } as const;
 
 interface Graded {
@@ -198,13 +199,26 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
     return { score, starsEarned, criteria, comment, rewrites, issues, suggestionIds, gradedAt: nowIso() };
   }
 
-  /** Chấm khi đã đủ thời gian chờ (kịch bản retryQueued: AI lỗi, hẹn chấm lại). */
+  /**
+   * Chấm khi đã đủ thời gian chờ (bài pending) hoặc tới giờ chấm lại (bài retry_queued, A.14).
+   * Kịch bản retryQueued: AI lỗi, hẹn chấm lại. Kịch bản gradeFailed: hết số lần thử → failed (dev: không chờ hẹn).
+   */
   function settle(sub: StoredSubmission): StoredSubmission {
-    if (sub.status !== 'pending' || server.now() < sub.receivedMs + data.settings.gradeDelayMs) return sub;
+    const now = server.now();
+    const due =
+      sub.status === 'pending'
+        ? now >= sub.receivedMs + data.settings.gradeDelayMs
+        : sub.status === 'retry_queued' && sub.nextRetryAt !== null && now >= Date.parse(sub.nextRetryAt);
+    if (!due) return sub;
     state.set(state.get()); // đánh dấu cần lưu: GET cũng đổi trạng thái bài
+    if (server.isScenario(WRITING_SCENARIOS.gradeFailed)) {
+      sub.status = 'failed';
+      sub.nextRetryAt = null;
+      return sub;
+    }
     if (server.isScenario(WRITING_SCENARIOS.retryQueued)) {
       sub.status = 'retry_queued';
-      sub.nextRetryAt = new Date(server.now() + data.settings.retryDelayMinutes * 60_000).toISOString();
+      sub.nextRetryAt = new Date(now + data.settings.retryDelayMinutes * 60_000).toISOString();
       return sub;
     }
     sub.graded = grade(sub);
@@ -438,6 +452,7 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
     [WRITING_SCENARIOS.quotaExceeded, 'Writing: hết lượt chấm hôm nay (429)'],
     [WRITING_SCENARIOS.aiFallback, 'Writing: AI tạo đề lỗi, trả đề có sẵn'],
     [WRITING_SCENARIOS.retryQueued, 'Writing: AI chấm lỗi, hẹn chấm lại'],
+    [WRITING_SCENARIOS.gradeFailed, 'Writing: chấm hỏng hết số lần thử (failed, hoàn lượt)'],
   ] as const) {
     server.defineScenario({ id, description });
   }

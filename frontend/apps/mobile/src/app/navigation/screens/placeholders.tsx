@@ -34,13 +34,7 @@ export const ListeningTopicsScreen = placeholderScreen({
   actions: [{ label: 'openClip', run: (n) => n.navigate('ListeningSession', { clipId: DEMO }) }],
 });
 export const ListeningSessionScreen = placeholderScreen({ title: 'ListeningSession', figma: '38–38d, 38b' });
-// 39 Writing Hub, 40 Soạn bài đã có màn thật ở features/writing.
-export const WritingGradingScreen = placeholderScreen({
-  title: 'WritingGrading',
-  figma: '40b, 41b · GAP-10, FLOW-9',
-  actions: [{ label: 'viewResult', run: (n) => n.replace('WritingResult', { submissionId: DEMO }) }],
-});
-export const WritingResultScreen = placeholderScreen({ title: 'WritingResult', figma: '41 · FLOW-7' });
+// 39 Writing Hub, 40 Soạn bài, 40b Đang chấm, 41 Kết quả đã có màn thật ở features/writing.
 export const WritingHistoryScreen = placeholderScreen({ title: 'WritingHistory', figma: 'FLOW-20' });
 
 // ---- Root: hồ sơ, xã hội

@@ -195,3 +195,15 @@ describe('waitForGrading', () => {
     expect(repo.getSubmission).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('gradingStage: trạng thái màn Đang chấm', () => {
+  it('theo status bài nộp; pending quá thời gian chờ → slow', async () => {
+    const { gradingStage } = await import('./feedback');
+    expect(gradingStage({ status: 'graded', nextRetryAt: null }, false)).toEqual({ kind: 'graded' });
+    expect(gradingStage({ status: 'retry_queued', nextRetryAt: '2026-12-11T08:05:00Z' }, false)).toEqual({ kind: 'retryQueued', nextRetryAt: '2026-12-11T08:05:00Z' });
+    expect(gradingStage({ status: 'retry_queued' }, true)).toEqual({ kind: 'retryQueued', nextRetryAt: null });
+    expect(gradingStage({ status: 'failed', nextRetryAt: null }, true)).toEqual({ kind: 'failed' });
+    expect(gradingStage({ status: 'pending', nextRetryAt: null }, false)).toEqual({ kind: 'pending' });
+    expect(gradingStage({ status: 'pending', nextRetryAt: null }, true)).toEqual({ kind: 'slow' });
+  });
+});

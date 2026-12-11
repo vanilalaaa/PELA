@@ -149,6 +149,27 @@ describe('server giả: Writing (ApiWritingRepository)', () => {
     expect(await repo.getSubmission('5d000000-0000-4000-8000-000000000202')).toMatchObject({ status: 'retry_queued', nextRetryAt: expect.any(String) });
   });
 
+  it('retry_queued tới nextRetryAt thì chấm lại (A.14); kịch bản gradeFailed → failed và hoàn lượt', async () => {
+    const { repo, server, advance } = await setup();
+    const queued = '5d000000-0000-4000-8000-000000000211';
+    server.setScenario(WRITING_SCENARIOS.retryQueued, true);
+    await repo.submit(bankSubmit(queued));
+    advance(WRITING_FIXTURE.settings.gradeDelayMs);
+    expect(await repo.getSubmission(queued)).toMatchObject({ status: 'retry_queued' });
+    // Chờ chấm lại vẫn tạm tính lượt để không nộp vượt (openapi submitWriting).
+    expect((await repo.listPrompts('Travel')).gradingsLeft).toBe(4);
+    server.setScenario(WRITING_SCENARIOS.retryQueued, false);
+    advance(WRITING_FIXTURE.settings.retryDelayMinutes * 60_000);
+    expect(await repo.getSubmission(queued)).toMatchObject({ status: 'graded', nextRetryAt: null });
+
+    const failed = '5d000000-0000-4000-8000-000000000212';
+    server.setScenario(WRITING_SCENARIOS.gradeFailed, true);
+    await repo.submit(bankSubmit(failed));
+    advance(WRITING_FIXTURE.settings.gradeDelayMs);
+    expect(await repo.getSubmission(failed)).toMatchObject({ status: 'failed', score: null, nextRetryAt: null });
+    expect((await repo.listPrompts('Travel')).gradingsLeft).toBe(4);
+  });
+
   it('AI tạo đề → ai_generated kèm ragCacheId nộp được; lỗi AI → đề có sẵn chưa làm kèm fallbackReason', async () => {
     const { repo, server } = await setup();
     const ai = await repo.generatePrompt({ topic: 'Travel' });
