@@ -101,7 +101,10 @@
     "resetLevel": "Đặt lại đổi cấp",
     "resetSocial": "Đặt lại bạn bè",
     "resetAccount": "Đặt lại tài khoản",
-    "toggleGoogle": "Bật/tắt tài khoản Google (mock)"
+    "toggleGoogle": "Bật/tắt tài khoản Google (mock)",
+    "textAreaPlaceholder": "Viết bài của bạn tại đây",
+    "textAreaCounter": "{{n}}/{{max}} từ",
+    "textAreaOver": "Đoạn mẫu vượt giới hạn số từ."
   },
   "dbCheck": {
     "title": "Kiểm tra DB (dev)",
@@ -1250,6 +1253,44 @@
       "submittedOn": "Nộp {{date}}",
       "freeform": "Viết tự do",
       "stale": "Chưa tải lại được dữ liệu mới. Đang hiện dữ liệu đã tải trước đó."
+    },
+    "compose": {
+      "saveDraft": "Lưu nháp",
+      "submit": "Nộp bài",
+      "backToHub": "Về Luyện viết",
+      "missing": "Không tìm thấy bài nháp này trên máy.",
+      "promptLabel": "Đề bài",
+      "freeformLabel": "Viết tự do",
+      "freeformBody": "Viết về chủ đề bạn muốn bằng tiếng Anh.",
+      "fallback": "Chưa tạo được đề mới bằng AI nên PELA chọn một đề có sẵn cùng chủ đề.",
+      "offline": "Vui lòng kết nối mạng để nộp bài. Bài của bạn vẫn được lưu nháp trên máy.",
+      "placeholder": "Viết bài của bạn tại đây",
+      "inputLabel": "Nội dung bài viết",
+      "counter_other": "{{count}}/{{max}} từ",
+      "tooShort_other": "Cần thêm {{count}} từ (tối thiểu {{min}} từ).",
+      "tooLong": "Bài dài hơn {{max}} từ. Vui lòng rút gọn.",
+      "toast": {
+        "saved": "Đã lưu nháp.",
+        "saveFailed": "Chưa lưu được nháp. Vui lòng thử lại."
+      },
+      "error": {
+        "offline": "Vui lòng kết nối mạng để nộp bài.",
+        "network": "Không kết nối được. Bài đã được lưu nháp; vui lòng thử lại.",
+        "unknown": "Chưa nộp được bài. Bài đã được lưu nháp; vui lòng thử lại sau ít phút.",
+        "levelRequired": "Vui lòng hoàn thành bài kiểm tra xếp lớp trước khi nộp bài.",
+        "wordCount_other": "Bài có {{count}} từ; đề yêu cầu {{min}}–{{max}} từ.",
+        "wordCountPlain": "Số từ chưa đúng yêu cầu của đề.",
+        "promptNotFound": "Đề này không còn dùng được. Bài đã được lưu nháp; vui lòng chọn đề khác.",
+        "conflict": "Chưa nộp được bài này. Vui lòng thử lại."
+      }
+    },
+    "limit": {
+      "title": "Hết lượt chấm hôm nay",
+      "body": "Bạn đã dùng hết {{limit}} lượt chấm AI hôm nay.",
+      "bodyNoLimit": "Bạn đã dùng hết lượt chấm AI hôm nay.",
+      "saved": "Bài của bạn đã được lưu nháp",
+      "resetsAt": "Bạn có thể nộp lại từ {{at}}.",
+      "resetsLater": "Bạn có thể nộp lại khi có lượt mới."
     }
   }
 }

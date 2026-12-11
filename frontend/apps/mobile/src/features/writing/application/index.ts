@@ -14,3 +14,5 @@ export { topIssues, trendBars } from './history';
 export type { TrendBar } from './history';
 export { nextQuota } from './quota';
 export type { GradingQuota } from './quota';
+export { submitDraft } from './submitDraft';
+export type { SubmitDraftOutcome } from './submitDraft';

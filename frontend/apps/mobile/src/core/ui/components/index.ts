@@ -6,6 +6,8 @@ export { FieldShell } from './FieldShell';
 export type { FieldShellProps, FieldState } from './FieldShell';
 export { Input } from './Input';
 export type { InputProps } from './Input';
+export { TextArea } from './TextArea';
+export type { TextAreaProps } from './TextArea';
 export { PasswordField } from './PasswordField';
 export type { PasswordFieldProps } from './PasswordField';
 export { PasswordStrength } from './PasswordStrength';

@@ -101,7 +101,10 @@
     "resetLevel": "Reset level change",
     "resetSocial": "Reset friends",
     "resetAccount": "Reset account",
-    "toggleGoogle": "Toggle Google account (mock)"
+    "toggleGoogle": "Toggle Google account (mock)",
+    "textAreaPlaceholder": "Write your answer here",
+    "textAreaCounter": "{{n}}/{{max}} words",
+    "textAreaOver": "Sample text over the word limit."
   },
   "dbCheck": {
     "title": "DB check (dev)",
@@ -1258,6 +1261,47 @@
       "submittedOn": "Submitted {{date}}",
       "freeform": "Free writing",
       "stale": "Could not refresh. Showing previously loaded data."
+    },
+    "compose": {
+      "saveDraft": "Save draft",
+      "submit": "Submit",
+      "backToHub": "Back to Writing",
+      "missing": "This draft is no longer on this device.",
+      "promptLabel": "Prompt",
+      "freeformLabel": "Free writing",
+      "freeformBody": "Write about any topic you like in English.",
+      "fallback": "AI could not create a new prompt, so PELA picked an existing prompt on the same topic.",
+      "offline": "Please connect to the internet to submit. Your work is still saved as a draft on this device.",
+      "placeholder": "Write your answer here",
+      "inputLabel": "Your writing",
+      "counter_one": "{{count}}/{{max}} words",
+      "counter_other": "{{count}}/{{max}} words",
+      "tooShort_one": "{{count}} more word needed (minimum {{min}}).",
+      "tooShort_other": "{{count}} more words needed (minimum {{min}}).",
+      "tooLong": "Your text is longer than {{max}} words. Please shorten it.",
+      "toast": {
+        "saved": "Draft saved.",
+        "saveFailed": "Could not save the draft. Please try again."
+      },
+      "error": {
+        "offline": "Please connect to the internet to submit.",
+        "network": "Could not connect. Your work is saved as a draft; please try again.",
+        "unknown": "Could not submit. Your work is saved as a draft; please try again in a few minutes.",
+        "levelRequired": "Please complete the placement test before submitting.",
+        "wordCount_one": "Your text has {{count}} word; the prompt requires {{min}}–{{max}} words.",
+        "wordCount_other": "Your text has {{count}} words; the prompt requires {{min}}–{{max}} words.",
+        "wordCountPlain": "The word count does not match the prompt.",
+        "promptNotFound": "This prompt is no longer available. Your work is saved as a draft; please choose another prompt.",
+        "conflict": "Could not submit this text. Please try again."
+      }
+    },
+    "limit": {
+      "title": "No gradings left today",
+      "body": "You have used all {{limit}} AI gradings for today.",
+      "bodyNoLimit": "You have used all AI gradings for today.",
+      "saved": "Your work has been saved as a draft",
+      "resetsAt": "You can submit again from {{at}}.",
+      "resetsLater": "You can submit again when new gradings are available."
     }
   }
 }

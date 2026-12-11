@@ -1,0 +1,122 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useUseCases } from '../../../app/UseCasesContext';
+import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
+import { useSession } from '../../../app/session/sessionStore';
+import type { WritingComposeParams } from '../../../app/navigation/types';
+import { checkWordCount, submitDraft, wordRangeOf } from '../application';
+import type { WritingDraft, WritingError, WritingSubmitResult } from '../application';
+
+export type ComposeState =
+  | { kind: 'loading' }
+  /** Mở nháp theo id mà không còn trên máy. */
+  | { kind: 'missing' }
+  | { kind: 'editing' }
+  /** 41b: hết lượt chấm hôm nay, bài đã giữ dạng nháp. */
+  | { kind: 'quota'; dailyLimit: number | null; resetsAt: string | null };
+
+/**
+ * ViewModel 40 Soạn bài (UC-10): đếm từ theo quy tắc chung với server, lưu nháp trên máy, nộp bài. Mất mạng thì chặn nộp
+ * và giữ nháp; 429 chuyển sang trạng thái 41b; lỗi khác giữ nguyên chữ đã gõ.
+ */
+export function useWritingComposeViewModel(params: WritingComposeParams) {
+  const { writing, writingDrafts } = useUseCases();
+  const online = useOnlineStatus();
+  const userId = useSession((s) => s.me?.userId ?? null);
+
+  const [state, setState] = useState<ComposeState>({ kind: 'loading' });
+  const [draft, setDraft] = useState<WritingDraft | null>(null);
+  const [text, setText] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<WritingError | null>(null);
+  const [toast, setToast] = useState<{ kind: 'saved' | 'saveFailed'; nonce: number } | null>(null);
+  // Chữ đã lưu gần nhất, để biết khi rời màn có cần lưu không.
+  const [savedText, setSavedText] = useState('');
+  // Đã nộp (202): không lưu nháp nữa khi rời màn. Ref để hàm lưu chạy sau khi rời màn vẫn đọc đúng.
+  const [submitted, setSubmitted] = useState(false);
+  const submittedRef = useRef(false);
+
+  useEffect(() => {
+    if (!userId) return;
+    let alive = true;
+    void (async () => {
+      if (params.draftId) {
+        const found = await writingDrafts.getDraft(userId, params.draftId).catch(() => null);
+        if (!alive) return;
+        if (!found) return setState({ kind: 'missing' });
+        setDraft(found);
+        setText(found.text);
+        setSavedText(found.text);
+      } else {
+        setDraft(writingDrafts.newDraft(userId, params.prompt ?? null, params.topic ?? null));
+      }
+      setState({ kind: 'editing' });
+    })();
+    return () => {
+      alive = false;
+    };
+    // Tham số route chỉ đọc một lần khi mở màn.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
+
+  const range = wordRangeOf(draft?.prompt ?? null);
+  const check = checkWordCount(text, range);
+
+  const save = useCallback(
+    async (silent: boolean) => {
+      if (!draft || !text.trim() || submittedRef.current) return;
+      try {
+        const next = await writingDrafts.saveDraft(draft, text);
+        setDraft(next);
+        setSavedText(text);
+        if (!silent) setToast((t) => ({ kind: 'saved', nonce: (t?.nonce ?? 0) + 1 }));
+      } catch {
+        if (!silent) setToast((t) => ({ kind: 'saveFailed', nonce: (t?.nonce ?? 0) + 1 }));
+      }
+    },
+    [draft, text, writingDrafts],
+  );
+
+  return {
+    state,
+    online,
+    draft,
+    prompt: draft?.prompt ?? null,
+    text,
+    setText: (next: string) => {
+      setText(next);
+      if (error?.kind === 'wordCount') setError(null);
+    },
+    range,
+    check,
+    error,
+    submitting,
+    canSubmit: online && !submitting && check.status === 'ok' && !!draft,
+    /** Có chữ chưa lưu: màn tự lưu khi rời hoặc khi app vào nền. */
+    dirty: text.trim().length > 0 && text !== savedText && !submitted,
+    saveDraft: () => save(false),
+    autoSave: () => save(true),
+    toast,
+    clearToast: () => setToast(null),
+    /** Trả kết quả 202 để màn chuyển sang Đang chấm; các trường hợp khác cập nhật trạng thái màn. */
+    submit: async (): Promise<WritingSubmitResult | null> => {
+      if (!draft || submitting) return null;
+      setSubmitting(true);
+      setError(null);
+      try {
+        const r = await submitDraft(writing, writingDrafts, draft, text, online);
+        if (r.kind === 'submitted') {
+          submittedRef.current = true;
+          setSubmitted(true);
+          return r.result;
+        }
+        setDraft(r.draft);
+        setSavedText(r.draft.text);
+        if (r.kind === 'quota') setState({ kind: 'quota', dailyLimit: r.dailyLimit, resetsAt: r.resetsAt });
+        else setError(r.error);
+        return null;
+      } finally {
+        setSubmitting(false);
+      }
+    },
+  };
+}

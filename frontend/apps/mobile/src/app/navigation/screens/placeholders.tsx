@@ -34,12 +34,7 @@ export const ListeningTopicsScreen = placeholderScreen({
   actions: [{ label: 'openClip', run: (n) => n.navigate('ListeningSession', { clipId: DEMO }) }],
 });
 export const ListeningSessionScreen = placeholderScreen({ title: 'ListeningSession', figma: '38–38d, 38b' });
-// 39 Writing Hub đã có màn thật ở features/writing.
-export const WritingComposeScreen = placeholderScreen({
-  title: 'WritingCompose',
-  figma: '40 · FLOW-6',
-  actions: [{ label: 'submit', variant: 'primary', run: (n) => n.navigate('WritingGrading', { submissionId: DEMO }) }],
-});
+// 39 Writing Hub, 40 Soạn bài đã có màn thật ở features/writing.
 export const WritingGradingScreen = placeholderScreen({
   title: 'WritingGrading',
   figma: '40b, 41b · GAP-10, FLOW-9',
