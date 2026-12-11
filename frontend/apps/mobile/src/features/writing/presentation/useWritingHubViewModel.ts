@@ -16,6 +16,8 @@ import type {
 } from '../application';
 
 const RECENT_LIMIT = 3;
+/** Lịch sử có cả bài nháp do hết lượt (status draft): xin thêm để còn đủ 3 bài đã nộp sau khi lọc. */
+const RECENT_FETCH = 10;
 
 export type HubLoad<T> = { kind: 'loading' } | { kind: 'ready'; data: T } | { kind: 'error'; error: WritingError };
 
@@ -85,7 +87,7 @@ export function useWritingHubViewModel() {
 
   const loadRecent = useCallback(async () => {
     try {
-      const page = await writing.getHistory({ limit: RECENT_LIMIT });
+      const page = await writing.getHistory({ limit: RECENT_FETCH });
       // Nháp trên server (API-4) chưa dùng: nháp chỉ ở máy.
       const data = page.items.filter((x) => x.status !== 'draft').slice(0, RECENT_LIMIT);
       lastRecent.current = data;
