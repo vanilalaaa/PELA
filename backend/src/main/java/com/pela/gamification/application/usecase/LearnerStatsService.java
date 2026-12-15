@@ -32,6 +32,11 @@ public class LearnerStatsService implements LearnerStatsUseCase {
     }
 
     @Override
+    public java.util.OptionalInt allTimeRank(UUID userId) {
+        return totals.allTimeRank(userId);
+    }
+
+    @Override
     public long totalLessonsCompleted() {
         return totals.totalLessonsCompleted();
     }

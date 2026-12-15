@@ -59,6 +59,8 @@ class GamificationIT extends PostgresIntegrationTest {
 
     @Autowired
     RecomputeLeaderboardUseCase leaderboard;
+    @Autowired
+    com.pela.gamification.application.port.in.LearnerStatsUseCase learnerStats;
 
     @Autowired
     WritingGradedEventPort writingEvents;
@@ -278,6 +280,60 @@ class GamificationIT extends PostgresIntegrationTest {
                 .getContentAsString());
         List<String> ids = body.path("entries").findValuesAsText("userId");
         assertThat(ids).containsExactlyInAnyOrder(learner.toString(), friend.toString());
+    }
+
+    @Test
+    void unavailableLearnersLeaveTheBoardWithoutGapsAndReturnWithTheirStars() throws Exception {
+        // K35: số sao rất lớn để ba người này luôn đứng đầu, bất kể dữ liệu của test khác
+        UUID first = createUser("Asia/Ho_Chi_Minh");
+        UUID second = createUser("Asia/Ho_Chi_Minh");
+        UUID third = createUser("Asia/Ho_Chi_Minh");
+        giveStars(first, 3000);
+        giveStars(second, 2000);
+        giveStars(third, 1500);
+        leaderboard.recompute();
+        assertThat(globalRank(first)).isEqualTo(1);
+        assertThat(globalRank(third)).isEqualTo(3);
+
+        for (String hidden : List.of("suspended", "pending_deletion")) {
+            jdbc.update("UPDATE users SET status = ? WHERE user_id = ?", hidden, first);
+            leaderboard.recompute();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM leaderboard_entry WHERE user_id = ?", Integer.class,
+                    first)).isZero();
+            assertThat(globalRank(second)).isEqualTo(1);
+            assertThat(globalRank(third)).isEqualTo(2);
+            // Admin vẫn thấy hạng thật của người bị ẩn
+            assertThat(learnerStats.allTimeRank(first)).hasValue(1);
+        }
+        assertThat(learnerStats.allTimeRank(third)).hasValue(2);
+        assertThat(learnerStats.allTimeRank(createUser("Asia/Ho_Chi_Minh"))).isEmpty();
+
+        jdbc.update("UPDATE users SET status = 'active' WHERE user_id = ?", first);
+        leaderboard.recompute();
+        assertThat(globalRank(first)).isEqualTo(1);
+        assertThat(jdbc.queryForList("SELECT star_total FROM leaderboard_entry WHERE user_id = ?", Integer.class, first))
+                .containsOnly(15000);
+        jdbc.update("DELETE FROM star_event WHERE user_id IN (?, ?, ?)", first, second, third);
+    }
+
+    private void giveStars(UUID user, int sessions) {
+        jdbc.update("""
+                INSERT INTO star_event (user_id, source, source_id, stars, earned_at, local_date, local_week_start)
+                SELECT ?, 'daily', gen_random_uuid(), 5, ?, DATE '2026-12-09', DATE '2026-12-07'
+                FROM generate_series(1, ?)
+                """, user, java.sql.Timestamp.from(WED_VN_10), sessions);
+    }
+
+    private int globalRank(UUID user) throws Exception {
+        int[] ranks = new int[2];
+        String[] periods = {"weekly", "all_time"};
+        for (int i = 0; i < periods.length; i++) {
+            ranks[i] = read(mvc.perform(as(get("/v1/leaderboard").param("scope", "global").param("period", periods[i]),
+                    user)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                    .at("/me/rank").asInt();
+        }
+        assertThat(ranks[0]).isEqualTo(ranks[1]);
+        return ranks[1];
     }
 
     @Test

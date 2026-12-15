@@ -8,6 +8,7 @@ import com.pela.gamification.domain.LeaderboardWeek;
 import com.pela.gamification.domain.RankedEntry;
 import com.pela.identity.application.port.in.GetPublicProfilesUseCase;
 import com.pela.identity.application.port.in.GetPublicProfilesUseCase.PublicProfile;
+import com.pela.identity.application.port.in.UserDirectoryUseCase;
 import com.pela.shared.application.port.out.SettingsPort;
 import com.pela.social.application.port.in.FriendVisibilityUseCase;
 import java.time.Duration;
@@ -28,20 +29,24 @@ public class LeaderboardService implements LeaderboardUseCase, RecomputeLeaderbo
 
     static final String TOP_N_SETTING = "leaderboard.global_top_n";
     static final String RECOMPUTE_MINUTES_SETTING = "leaderboard.recompute_minutes";
+    private static final int DIRECTORY_BATCH = 1000;
 
     private final LeaderboardPort board;
     private final GamificationStorePort store;
     private final FriendVisibilityUseCase friends;
     private final GetPublicProfilesUseCase profiles;
+    private final UserDirectoryUseCase directory;
     private final GamificationClock clock;
     private final SettingsPort settings;
 
     public LeaderboardService(LeaderboardPort board, GamificationStorePort store, FriendVisibilityUseCase friends,
-            GetPublicProfilesUseCase profiles, GamificationClock clock, SettingsPort settings) {
+            GetPublicProfilesUseCase profiles, UserDirectoryUseCase directory, GamificationClock clock,
+            SettingsPort settings) {
         this.board = board;
         this.store = store;
         this.friends = friends;
         this.profiles = profiles;
+        this.directory = directory;
         this.clock = clock;
         this.settings = settings;
     }
@@ -65,7 +70,17 @@ public class LeaderboardService implements LeaderboardUseCase, RecomputeLeaderbo
     public void recompute() {
         Instant now = clock.now();
         LeaderboardWeek week = LeaderboardWeek.containing(now, clock.leaderboardZone());
-        board.recompute(week.start(), week.from(), week.to(), now);
+        board.recompute(week.start(), week.from(), week.to(), now, eligible());
+    }
+
+    /** K35, SAF-2, BR-33: chỉ xếp hạng learner đang hoạt động; star_event giữ nguyên nên mở khoá thì hiện lại đủ sao. */
+    private Set<UUID> eligible() {
+        List<UUID> all = board.usersWithStars();
+        Set<UUID> out = new HashSet<>();
+        for (int i = 0; i < all.size(); i += DIRECTORY_BATCH) {
+            out.addAll(directory.availableIds(all.subList(i, Math.min(i + DIRECTORY_BATCH, all.size()))));
+        }
+        return out;
     }
 
     @Override

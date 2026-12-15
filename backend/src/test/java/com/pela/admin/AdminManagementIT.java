@@ -112,6 +112,7 @@ class AdminManagementIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.total").value(0));
         call(admin, get("/v1/admin/users/" + learner)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.starTotal").value(0))
+                .andExpect(jsonPath("$.allTimeRank").value(org.hamcrest.Matchers.nullValue()))
                 .andExpect(jsonPath("$.reportsAbout.total").value(0))
                 .andExpect(jsonPath("$.reportsBy.items").isArray())
                 .andExpect(jsonPath("$.activity").isArray());

@@ -10,6 +10,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -34,8 +35,16 @@ public class JdbcLeaderboardAdapter implements LeaderboardPort {
     }
 
     @Override
-    public void recompute(LocalDate weekStart, Instant from, Instant to, Instant computedAt) {
+    public List<UUID> usersWithStars() {
+        return jdbc.queryForList("SELECT DISTINCT user_id FROM star_event", UUID.class);
+    }
+
+    @Override
+    public void recompute(LocalDate weekStart, Instant from, Instant to, Instant computedAt,
+            Collection<UUID> eligible) {
         Timestamp at = Timestamp.from(computedAt);
+        // Một tham số mảng thay cho IN (...) để không vượt giới hạn số tham số của PostgreSQL
+        String ids = eligible.stream().map(UUID::toString).collect(Collectors.joining(",", "{", "}"));
         tx.executeWithoutResult(status -> {
             // star_event là nguồn sự thật (BR-10); user_stats.star_total chỉ là cache
             jdbc.update("DELETE FROM leaderboard_entry WHERE period = 'weekly'");
@@ -43,14 +52,16 @@ public class JdbcLeaderboardAdapter implements LeaderboardPort {
                     INSERT INTO leaderboard_entry (user_id, period, period_start, star_total, rank, computed_at)
                     SELECT user_id, 'weekly', ?, total, RANK() OVER (ORDER BY total DESC), ?
                     FROM (SELECT user_id, sum(stars)::int AS total FROM star_event
-                          WHERE earned_at >= ? AND earned_at < ? GROUP BY user_id) t
-                    """, Date.valueOf(weekStart), at, Timestamp.from(from), Timestamp.from(to));
+                          WHERE earned_at >= ? AND earned_at < ? AND user_id = ANY (CAST(? AS uuid[]))
+                          GROUP BY user_id) t
+                    """, Date.valueOf(weekStart), at, Timestamp.from(from), Timestamp.from(to), ids);
             jdbc.update("DELETE FROM leaderboard_entry WHERE period = 'all_time'");
             jdbc.update("""
                     INSERT INTO leaderboard_entry (user_id, period, period_start, star_total, rank, computed_at)
                     SELECT user_id, 'all_time', ?, total, RANK() OVER (ORDER BY total DESC), ?
-                    FROM (SELECT user_id, sum(stars)::int AS total FROM star_event GROUP BY user_id) t
-                    """, Date.valueOf(ALL_TIME_START), at);
+                    FROM (SELECT user_id, sum(stars)::int AS total FROM star_event
+                          WHERE user_id = ANY (CAST(? AS uuid[])) GROUP BY user_id) t
+                    """, Date.valueOf(ALL_TIME_START), at, ids);
         });
     }
 

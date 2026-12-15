@@ -44,8 +44,9 @@ public interface AdminUserManagementUseCase {
     record LearnerPage(List<LearnerRow> items, int page, int limit, long total, Map<String, Long> counts) {
     }
 
-    record LearnerDetail(UserRow user, int starTotal, int currentStreak, int lessonsCompleted, int wordsLearned,
-            int finalTestsPassed, ReportSummary reportsAbout, ReportSummary reportsBy, List<ActivityItem> activity) {
+    /** {@code allTimeRank}: null nếu chưa có sao. */
+    record LearnerDetail(UserRow user, int starTotal, Integer allTimeRank, int currentStreak, int lessonsCompleted,
+            int wordsLearned, int finalTestsPassed, ReportSummary reportsAbout, ReportSummary reportsBy, List<ActivityItem> activity) {
     }
 
     record AdminDetail(UserRow admin, List<LogEntry> recentActions) {

@@ -10,6 +10,9 @@ public interface LearnerTotalsPort {
 
     long totalLessonsCompleted();
 
+    /** 1 + số người trên bảng All-time có nhiều sao hơn; rỗng nếu chưa có sao. */
+    java.util.OptionalInt allTimeRank(UUID userId);
+
     /** star_event mới nhất trước. */
     java.util.List<com.pela.gamification.application.port.in.LearnerStatsUseCase.ActivityItem> recentActivity(
             UUID userId, int limit);

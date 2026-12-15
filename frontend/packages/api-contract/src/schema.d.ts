@@ -1068,7 +1068,8 @@ export interface paths {
         put?: never;
         /**
          * Báo cáo một người dùng (UC-26)
-         * @description `reportId` do client sinh: gửi lại cùng id trả lại báo cáo cũ (200). Báo cáo được cả người đã chặn nhau.
+         * @description `reportId` do client sinh: gửi lại cùng id trả lại báo cáo cũ (200). Nhận với mọi learner đang tồn tại và trả cùng
+         *     kết quả, bất kể họ đang hoạt động, bị đình chỉ, chờ xoá hay đã chặn mình, để không lộ ai chặn mình (K34).
          *     `note` bắt buộc khi reason = other, tối đa 200 ký tự.
          */
         post: operations["reportUser"];
@@ -2011,7 +2012,8 @@ export interface paths {
          *     `weekly`: Thứ Hai 00:00 – Chủ nhật 23:59 theo `leaderboard.timezone` (Asia/Ho_Chi_Minh) cho mọi learner.
          *     `all_time`: tổng từ khi tạo tài khoản. `friends`: bạn đã chấp nhận + chính mình, bỏ người chặn hoặc bị chặn
          *     (BR-31) và tài khoản bị đình chỉ/chờ xoá (SAF-2, K11); bạn chưa có Star trong kỳ hiện 0. `global`: Top `leaderboard.global_top_n` (100); `me` luôn là dòng
-         *     của người gọi (null nếu chưa có Star trong kỳ). Mỗi dòng kèm tối đa 3 huy hiệu đang hiển thị (BR-22).
+         *     của người gọi (null nếu chưa có Star trong kỳ). Tài khoản bị đình chỉ/chờ xoá không được xếp hạng từ lần tính kế
+         *     tiếp, hạng liền mạch; mở khoá thì hiện lại với đủ sao cũ (K35). Mỗi dòng kèm tối đa 3 huy hiệu đang hiển thị (BR-22).
          */
         get: operations["getLeaderboard"];
         put?: never;
@@ -2592,8 +2594,18 @@ export interface paths {
          *       hỏng không ảnh hưởng bản ghi khác. `results` cùng thứ tự và cùng số phần tử với `records`.
          *     - Tối đa `sync.batch_max` (50) bản ghi; ít hơn 20 vẫn nhận khi hàng đợi chỉ còn bấy nhiêu.
          *     - Chỉ nhận dữ liệu thô. Star, streak, SM-2 do server tính lại; trường lạ trong payload bị bỏ qua (BR-23, ROB-3).
-         *     - Client xoá bản ghi khỏi outbox khi nhận `accepted`, `duplicate` hoặc `conflict`. `rejected` thì giữ lại: gửi lại sau
-         *       nếu `error.retryable`, ngược lại hiển thị cho người học. Mất phản hồi thì gửi lại cả lô.
+         *     - Client xoá bản ghi khỏi outbox khi nhận `accepted`, `duplicate` hoặc `conflict`. `rejected` thì giữ lại và gửi lại
+         *       sau nếu `error.retryable`; ngược lại báo cho người học rồi xoá khỏi outbox. Mất phản hồi thì gửi lại cả lô.
+         *     - Mỗi lần đồng bộ bắt đầu bằng push, kể cả khi outbox rỗng (`records = []`, `hasMore = false`), để server ghi mốc
+         *       "thiết bị đã gửi hết". `hasMore = true` khi outbox còn bản ghi chưa nằm trong lô này.
+         *     - **Giờ làm Challenge (K36):** nhận khi `receivedAt - sync.offline_max_age_days` (3 ngày) ≤ `completedAt` ≤
+         *       `receivedAt + sync.clock_skew_minutes` (5 phút). Cũ hơn → `rejected` `OFFLINE_SESSION_EXPIRED`; ở tương lai →
+         *       `rejected` `OFFLINE_SESSION_INVALID`; cả hai không `retryable`. Ngày của phiên và streak tính theo `completedAt`,
+         *       giờ địa phương của learner.
+         *     - **Chống chỉnh lùi giờ (K36):** mốc là `sync_started_at` của lần push gần nhất từ cùng `deviceId` có
+         *       `status = success` và `hasMore = false`. Challenge có `completedAt` trước mốc quá `sync.clock_skew_minutes` mà giờ mới
+         *       gửi là bất thường: vẫn chấm, cập nhật SM-2 và cộng sao, nhưng không nối streak (`outcome.streakCounted = false`),
+         *       lý do ghi ở `sync_log`. Thiết bị chưa có mốc thì không áp dụng.
          *     - Đẩy xong, client gọi `GET /sync/pull` để nhận SM-2 và tiến độ mới.
          *     - Final Test, Placement, Level-up, nộp Writing để chấm và tạo đề AI cần mạng (Offline.OnlineOnly), không đi qua đây.
          *     - Mỗi lần gọi ghi một dòng `sync_log` (giữ `sync.log_retention_days` ngày, DI-2).
@@ -2622,6 +2634,8 @@ export interface paths {
          *       dụng (trang đầu của một lần kéo toàn bộ); không đụng tới `outbox`.
          *     - Server có thể trả bản ghi mới trong `updated`; client tạo mới nếu chưa có (`sendCreatedAsUpdated` của WatermelonDB).
          *       Một bản ghi có thể được trả lại ở lần kéo sau; áp dụng lại không đổi kết quả.
+         *     - `config` chỉ có ở lần kéo đầu, khi `reset`, hoặc khi `config.version` đã đổi so với lần kéo trước; còn lại là null.
+         *       App có sẵn giá trị mặc định để chạy khi chưa từng đồng bộ (K37).
          *     - Bản ghi còn chờ trong outbox (vd nháp đang sửa) không bị bản kéo về ghi đè.
          *     - Phạm vi: Topic, Lesson đã publish và bài nghe published của cấp hiện tại; từ vựng kho chung của cấp hiện tại (làm cả
          *       nhiễu khi sinh Daily offline) cộng mọi từ có thẻ ôn của learner, kể cả từ riêng. Dữ liệu của learner chỉ là của người
@@ -3248,12 +3262,19 @@ export interface components {
                 /** Format: uuid */
                 sessionId: string;
                 /**
+                 * Format: date-time
+                 * @description Giờ thiết bị lúc hoàn thành; điều kiện ở `POST /sync/push` (K36)
+                 */
+                completedAt: string;
+                /**
                  * @description Bắt buộc khi phiên do app sinh lúc offline (UC-21 A1), null khi phiên lấy từ server. App sinh bằng
                  *     `composeChallenge` và `generateItems` với seed = fnv1a32("{userId}:{date}:{type}"), `sessionId` =
                  *     `deterministicQuestionId(seed, 0)`. Server kiểm `sessionId`, câu có khớp từ vựng
                  *     (`isPayloadConsistentWithVocab`) và learner có quyền với từ đó; sai → `rejected`
-                 *     `OFFLINE_SESSION_INVALID`. Đáp án đúng luôn do server suy từ kho từ. Ngày đó đã có phiên khác hoàn thành →
-                 *     `rejected` `ALREADY_COMPLETED` (BR-5); phiên khác còn dở thì bị phiên này thay.
+                 *     `OFFLINE_SESSION_INVALID`. Đáp án đúng luôn do server suy từ kho từ. `challengeDate` phải là
+                 *     ngày của `completedAt` theo giờ learner, sai → `OFFLINE_SESSION_INVALID`. Ngày đó đã có phiên khác hoàn
+                 *     thành → `duplicate` (BR-5, K36): không chấm phiên này, `outcome` là kết quả của phiên đã có. Phiên khác
+                 *     còn dở thì bị phiên này thay.
                  */
                 offlineSession?: {
                     /** @enum {string} */
@@ -3363,7 +3384,7 @@ export interface components {
              */
             syncId: string;
             /**
-             * @description success = không có bản ghi rejected; failed = mọi bản ghi rejected
+             * @description success = không có bản ghi rejected (kể cả lô rỗng); failed = mọi bản ghi rejected
              * @enum {string}
              */
             status: "success" | "partial" | "failed";
@@ -3379,7 +3400,8 @@ export interface components {
                 /** @enum {string} */
                 kind: "lesson_answers" | "challenge_answers" | "listening_answers" | "writing_draft" | "writing_draft_delete" | "app_report";
                 /**
-                 * @description accepted = đã ghi; duplicate = đã ghi ở lần gửi trước, không tính lại; conflict = đã ghi và giữ lại bản cũ
+                 * @description accepted = đã ghi; duplicate = đã ghi ở lần gửi trước, hoặc ngày đó đã có Challenge khác hoàn thành (BR-5),
+                 *     không tính lại; conflict = đã ghi và giữ lại bản cũ
                  *     bị ghi đè (chỉ writing_draft); rejected = không ghi.
                  * @enum {string}
                  */
@@ -3388,7 +3410,7 @@ export interface components {
                 outcome?: components["schemas"]["SyncRecordOutcome"] | null;
                 /** @description Chỉ có khi rejected */
                 error?: {
-                    /** @description Mã của endpoint tương ứng (vd LESSON_LOCKED, DRAFT_ALREADY_SUBMITTED), VALIDATION_FAILED, UNKNOWN_RECORD_KIND hoặc INTERNAL_ERROR */
+                    /** @description Mã của endpoint tương ứng (vd LESSON_LOCKED, DRAFT_ALREADY_SUBMITTED), OFFLINE_SESSION_EXPIRED, OFFLINE_SESSION_INVALID, VALIDATION_FAILED, UNKNOWN_RECORD_KIND hoặc INTERNAL_ERROR */
                     code: string;
                     message: string;
                     /** @description Như `error.details` của endpoint tương ứng */
@@ -3413,6 +3435,8 @@ export interface components {
             starsEarned?: number;
             /** @description Phần cộng vào tổng (BR-36) */
             starsAdded?: number;
+            /** @description Chỉ với Challenge; false khi giờ làm bài bất thường nên không nối streak (K36) */
+            streakCounted?: boolean;
             newBadgeIds?: string[];
             unlockedTopicIds?: string[];
             /**
@@ -3425,6 +3449,7 @@ export interface components {
             cursor: string;
             hasMore: boolean;
             reset: boolean;
+            config: components["schemas"]["SyncConfig"] | null;
             /** @description Luôn đủ mọi bảng, bảng không đổi có ba mảng rỗng. Tên bảng là dạng camelCase của bảng trên máy. */
             changes: {
                 vocabulary: {
@@ -3493,6 +3518,41 @@ export interface components {
                     /** @description id */
                     deleted: string[];
                 };
+            };
+        };
+        /**
+         * @description Cấu hình để sinh Challenge và hiển thị kết quả tạm khi offline (K37). Whitelist: chỉ các khoá dưới đây được gửi, không
+         *     gửi cả `system_setting`. Server luôn chấm lại từ đáp án thô (BR-23).
+         */
+        SyncConfig: {
+            /** @description Đổi khi bất kỳ giá trị nào đổi */
+            version: string;
+            values: {
+                /** @description challenge.daily.size_by_minutes: số phút học mỗi ngày → số câu */
+                dailySizeByMinutes: {
+                    [key: string]: number;
+                };
+                /** @description challenge.weekly.size_by_minutes */
+                weeklySizeByMinutes: {
+                    [key: string]: number;
+                };
+                /** @description challenge.weekly.min_words: ít từ hơn thì Chủ nhật phát Daily (K9) */
+                weeklyMinWords: number;
+                /** @description srs.default_ef */
+                defaultEf: number;
+                /** @description srs.ef_floor */
+                efFloor: number;
+                /** @description srs.weak_graduation_ef */
+                weakGraduationEf: number;
+                /** @description srs.reinforce_after_incorrect */
+                reinforceAfterIncorrect: number;
+                /** @description star.bands */
+                starBands: {
+                    minPct: number;
+                    stars: number;
+                }[];
+                /** @description GENERATOR_VERSION của server; khác bản trong app thì app không sinh Challenge offline */
+                generatorVersion: number;
             };
         };
         /** @description id = vocabId */
@@ -6871,7 +6931,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            /** @description USER_NOT_FOUND - không tồn tại, không khả dụng (đình chỉ, chờ xoá) */
+            /** @description USER_NOT_FOUND - id không tồn tại hoặc không phải learner */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -7443,6 +7503,8 @@ export interface operations {
                     "application/json": {
                         user: components["schemas"]["AdminUserRow"];
                         starTotal: number;
+                        /** @description Hạng All-time theo số sao thật, có cả khi tài khoản bị ẩn khỏi bảng xếp hạng (K35); null nếu chưa có sao */
+                        allTimeRank: number | null;
                         currentStreak: number;
                         lessonsCompleted: number;
                         wordsLearned: number;
@@ -10724,6 +10786,8 @@ export interface operations {
                 "application/json": {
                     /** @description Cùng id với `PUT /devices/{deviceId}` */
                     deviceId: string;
+                    /** @description Outbox còn bản ghi chờ ngoài lô này */
+                    hasMore: boolean;
                     records: components["schemas"]["SyncRecord"][];
                 };
             };
@@ -10741,7 +10805,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["AccountBlocked"];
             /**
-             * @description VALIDATION_FAILED cho cả lô, không xử lý bản ghi nào: thiếu `deviceId`, lô rỗng hoặc quá `sync.batch_max`, `id` thiếu
+             * @description VALIDATION_FAILED cho cả lô, không xử lý bản ghi nào: thiếu `deviceId` hoặc `hasMore`, lô quá `sync.batch_max`, `id` thiếu
              *     hoặc trùng trong lô. Payload của riêng một bản ghi sai thì bản ghi đó `rejected`, các bản ghi khác vẫn xử lý.
              */
             422: {

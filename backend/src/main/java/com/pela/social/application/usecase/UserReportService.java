@@ -55,8 +55,10 @@ public class UserReportService implements UserReportUseCase {
             throw SocialErrors.invalid("note", "note is required for reason 'other' and at most "
                     + ReportPolicy.NOTE_MAX_LENGTH + " characters");
         }
-        // Báo cáo được cả người đã chặn nhau; chỉ cần tài khoản còn khả dụng
-        directory.available(targetId).orElseThrow(SocialErrors::userNotFound);
+        // K34: nhận với mọi learner đang tồn tại, bất kể trạng thái hay quan hệ chặn, để kết quả không lộ ai chặn mình
+        if (!directory.learnerExists(targetId)) {
+            throw SocialErrors.userNotFound();
+        }
         if (reports.hasOpen(userId, targetId)) {
             throw SocialErrors.reportAlreadyOpen();
         }

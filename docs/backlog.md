@@ -4,8 +4,8 @@ Việc đã biết phải làm nhưng chưa tới lượt. Khi bắt đầu mộ
 
 ## Đã chốt lô A–H (07/12/2026) - việc cần làm
 
-Kết luận từng điểm ở `docs/api-requests.md` (bảng "Quyết định đã chốt" K1–K33 và "Đối chiếu lô G" C1–C14), cách hiểu SRS ở
-ADR 0008–0012. Các mục "Lô C/D/E/F/G - điểm tự quyết" bên dưới đã được thay bằng các kết luận đó.
+Kết luận từng điểm ở `docs/api-requests.md` (bảng "Quyết định đã chốt" K1–K37 và "Đối chiếu lô G" C1–C14), cách hiểu SRS ở
+ADR 0008–0012. K34–K37 chốt 16/12/2026.
 
 - **Buổi chạy thử Supabase dev (K2):** gom V20–V22, ban/unban, signed upload, Gemini thật vào MỘT buổi có người dùng tham
   gia. Chuẩn bị trước: lệnh `pg_dump` backup, danh sách từng bước, số lượt Gemini dự kiến. Không chạy khi chưa được đồng ý.
@@ -13,7 +13,7 @@ ADR 0008–0012. Các mục "Lô C/D/E/F/G - điểm tự quyết" bên dưới 
   `vocabulary-media` (K1).
 - **Đã chốt 10/12:** lọc `source` ở app-reports (C14, làm); API-17 tách `sync/push` + `sync/pull`, chốt openapi trước,
   code sau lô A–H; API-25 thay bằng `/me/reauth` + `/me/reauth/otp` và quy tắc tài khoản chỉ Google (ADR 0013).
-- **Chưa chốt:** không còn.
+- **Chưa chốt:** áp dụng luật giờ của K36 cho Lesson (ADR 0014); các điểm "Tự quyết, cần xác nhận" của lô 2.
 - **Mobile, ADR 0013 (backend xong 10/12):** `AccountRepository` đổi sang `/me/reauth` (+ `/me/reauth/otp`), gửi
   `reauthToken` cho đổi email, đổi mật khẩu, xoá tài khoản; tài khoản Google (`hasPassword = false`) xoá bằng OTP email
   thay cho gõ "XÓA"; ẩn đổi email/mật khẩu khi `hasPassword = false`. Cần màn nhập OTP (Figma).
@@ -51,10 +51,6 @@ ADR 0008–0012. Các mục "Lô C/D/E/F/G - điểm tự quyết" bên dưới 
     khi cùng ngày có phiên khác đã hoàn thành.
   - Mobile (khi làm Challenge offline): dựng phiên Chủ nhật theo cùng luật K9 (cần danh sách từ đã học và
     `challenge.weekly.min_words`), xử lý `alreadyCompleted` thay cho 409 khi gửi lại từ outbox.
-- **Lô C - các điểm tự quyết, cần chốt:** (1) Final Test chỉ mở khi mọi Lesson của Topic đã hoàn thành
-  (`LESSONS_INCOMPLETE`); (2) Lesson trong Topic mở tuần tự; (3) đạt Final Test của Topic cuối cấp thì tự lên cấp kế
-  (`users.cefr_level`, `level_progress`) theo Roadmap.Structure.Sequence; (4) Final Test không tăng error_count, chỉ
-  Lesson tăng (BR-21); (5) bảng `lesson` chưa có tên bài - API trả `lessonOrder`, app tự hiển thị "Bài n".
 - **Home summary chưa có tiến độ kỹ năng Listening/Writing (SRS 4.2.3, API-23):** đã có trạng thái Challenge (lô D);
   công thức `skills` theo SRS 4.2.3 cần dữ liệu Listening/Writing theo cấp, chưa làm.
 - **Giới hạn 20–300 từ (Writing) và tối đa 3 huy hiệu hiển thị (BR-22):** giữ CHECK/trigger trong DB, không có
@@ -81,9 +77,6 @@ ADR 0008–0012. Các mục "Lô C/D/E/F/G - điểm tự quyết" bên dưới 
   trước khi chạy `POST /v1/account/avatar` ở dev (Flyway không quản lý schema storage).
 - **Google Sign-In thật chưa cấu hình:** bật provider Google trong Supabase Auth (Client ID web + Android/iOS) và kiểm
   tra `POST /v1/auth/social-login` với ID token thật; hiện chỉ test bằng mock `SupabaseAuthPort`.
-- **Tài khoản chỉ đăng nhập Google không có mật khẩu:** đổi email / đổi mật khẩu / xoá tài khoản đều cần nhập lại
-  mật khẩu (UC-04, BR-33) nên các tài khoản này hiện không làm được. Cần chốt cách xác nhận khác (vd đăng nhập lại
-  Google để lấy ID token mới) trước khi làm.
 
 ## Social (lô E)
 
@@ -97,10 +90,9 @@ ADR 0008–0012. Các mục "Lô C/D/E/F/G - điểm tự quyết" bên dưới 
     báo cáo cũ; `reportId` của người khác → 409 `REPORT_ID_CONFLICT`.
   - `/profile/me` chỉ trả số liệu hiển thị; sửa thông tin qua `/account`; `wordsLearned` lấy `user_stats.words_mastered`
     (D-7, AS-14).
-- **Cần chốt - báo cáo có thể lộ việc bị chặn:** hồ sơ trả 404 cho cả người đã chặn mình lẫn người bị đình chỉ, nhưng
-  `POST /reports` trả 200 với người đã chặn mình và 404 với người bị đình chỉ, nên so hai kết quả thì suy ra được. K13 chỉ
-  chốt cho chặn.
-- **Cần chốt - bảng xếp hạng Global** vẫn hiện tài khoản bị đình chỉ/chờ xoá: K11 chỉ nêu danh sách bạn và tìm kiếm.
+- **K34, K35 (16/12/2026) - backend xong:** báo cáo nhận với mọi learner đang tồn tại, cùng một kết quả; leaderboard chỉ xếp
+  hạng learner `active`, hạng liền mạch. Admin-web cần hiện `allTimeRank` ở chi tiết learner. Xoá hẳn tài khoản thì báo cáo về
+  người đó bị xoá theo (`ON DELETE CASCADE`), không còn dòng để xem lại.
 - **Thông báo `friend_accepted`:** chưa tạo (lô F chỉ nối `friend_request`; cài đặt không có công tắc riêng).
 - **Tìm kiếm người dùng chưa có index:** so khớp bằng `translate()` + `position()` quét bảng `users`. Đủ cho quy mô đồ
   án; nhiều người dùng thì thêm cột chuẩn hoá + index trigram (`pg_trgm`).
@@ -172,16 +164,6 @@ ADR 0008–0012. Các mục "Lô C/D/E/F/G - điểm tự quyết" bên dưới 
   `/admin/question-bank` (list/detail/PATCH/retire, retire và sửa nội dung hết hạn cache RAG - BR-25), `/admin/imports/{id}/reprocess`,
   `/cancel`, `/admin/uploads`, nhập `roadmap_csv` (`/admin/imports/{id}/roadmap`, `/roadmap/save`), `/admin/topics` (+ PATCH, publish).
   Migration V20, V21. Job tự mở khoá 15 phút.
-- **Lô G - điểm tự quyết, cần chốt:** (1) Khoá/xoá do Admin: chặn ở backend + cấm phiên Supabase bằng `ban_duration`
-  (vĩnh viễn = 876000h); lỗi gọi Supabase chỉ ghi log. (2) ~~Không gửi email khi khoá~~ - đã gửi (lô 2). (3) Mẫu CSV lộ trình
-  (`templates/roadmap-import-template.csv`): mỗi dòng một từ, `topic_order` tuỳ chọn, URL ảnh/audio phải là http(s); từ trùng
-  từ đã có cùng trình độ chỉ cảnh báo và tạo bản ghi vocabulary mới. (4) Topic đã phát hành: sửa được cả `part_of_speech`;
-  Topic nháp không thêm/xoá từ, muốn đổi cấu trúc thì nhập lại; chưa có xoá Topic nháp. (5) Kho đề xem từng kỹ năng
-  (`skill`), bài nghe là một mục, sửa bài nghe qua `/admin/listening/clips`. (6) `/admin/uploads` ghi vào bucket riêng tư
-  `imports`; ảnh từ vựng tải lên đó chưa phát được cho learner (cần bucket công khai hoặc URL ký). (7) Preview/lưu lộ trình
-  dùng đường dẫn riêng `/imports/{id}/roadmap` thay vì `/preview`, `/save` của Listening. (8) Đổi tên Admin chưa có cooldown;
-  ảnh đại diện Admin dùng `/account/avatar`. (9) Dashboard chưa có xu hướng đánh giá theo thời gian; chi tiết learner chưa
-  có hoạt động học gần đây.
 - **Lô 2 (10/12/2026) - backend xong C1b–C16, K21, K26, K29:** lọc `from`/`to` theo `admin.dashboard_timezone`, `sort`
   whitelist, `include=counts`; khoá hàng loạt trả `{succeeded, skipped}` (một id thì trả lỗi rõ ràng); email khi khoá;
   ban từ báo cáo trả `{report, user, closedReportIds, authSync}`; lỗi Supabase ban/unban vào `auth_ban_sync`, `AuthBanSyncJob`
@@ -210,8 +192,8 @@ ADR 0008–0012. Các mục "Lô C/D/E/F/G - điểm tự quyết" bên dưới 
   - K33: `GET /submissions` đánh dấu deprecated; xoá khi mobile chuyển sang `/history` (`ApiWritingRepository.getHistory`).
     `/history` đã có `scoreTrend` và `topIssueCategories` (Writing.History.List).
 - **Xoá nháp không kiểm phiên bản:** máy A xoá thì bản máy B vừa sửa cũng mất, không lưu vào `sync_conflict`.
-- **Sync (UC-14, P14A):** hợp đồng đã có trong openapi; backend, migration và mobile chưa làm. Hai điểm cần chốt và phần
-  việc kéo theo ở ADR 0014. Chưa có job dọn `sync_log` (DI-2).
+- **Sync (UC-14, P14A):** hợp đồng đã đủ trong openapi (gồm K36, K37); backend, migration và mobile chưa làm, phần việc kéo theo
+  ở ADR 0014. Chưa có job dọn `sync_log` (DI-2).
 
 ## Admin web
 

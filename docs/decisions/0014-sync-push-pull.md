@@ -24,14 +24,41 @@ làm song song. Hợp đồng nằm ở `docs/api/openapi.yaml` (tag `sync`).
 - Thêm trạng thái `conflict` (API-17, K31): đã ghi, và giữ bản cũ. Client xoá khỏi outbox như `accepted`.
 - `error.retryable` phân biệt lỗi tạm thời với lỗi phải báo cho người học.
 
-## Cần chốt trước khi viết code
+## Challenge làm offline (chốt 16/12/2026)
 
-- Phiên Challenge làm offline được nộp muộn tối đa bao nhiêu ngày, và có tính streak cho ngày đã làm không. Giờ thiết bị sửa
-  được, nên nhận không giới hạn sẽ cho phép dựng lại streak cũ.
-- App sinh Challenge offline cần `challenge.*.size_by_minutes` và các ngưỡng `srs.*`; hợp đồng chưa có chỗ trả cấu hình này.
+K36 - thời hạn và streak:
+
+- Nhận khi `received_at - 3 ngày ≤ completed_at ≤ received_at + 5 phút` (`sync.offline_max_age_days`,
+  `sync.clock_skew_minutes`). Ngày của phiên tính theo `completed_at`, giờ địa phương của learner; được tính streak.
+- Mốc đồng bộ cuối của thiết bị: outbox luôn gửi hết bản ghi chờ, nên phiên có `completed_at` trước mốc mà giờ mới gửi là bất
+  thường. Vẫn chấm, cập nhật SM-2, cộng sao, nhưng không nối streak; lý do ghi vào `sync_log`. Đây là chặn chính cho việc
+  chỉnh lùi giờ để vá streak.
+- Quá 3 ngày → `OFFLINE_SESSION_EXPIRED`, app báo người học và xoá khỏi outbox.
+- Phiên thứ hai cùng ngày → `duplicate` (BR-5).
+- Sao đến muộn sang tuần mới: ADR 0007 mục 5.
+
+Chi tiết thêm để luật mốc đồng bộ không phạt nhầm:
+
+- Outbox quá 50 bản ghi được gửi nhiều lô; lô đầu thành công không có nghĩa là đã gửi hết. Vì vậy push có `hasMore`, và chỉ lần
+  push `success` với `hasMore = false` mới tạo mốc.
+- Push rỗng được phép và là bước đầu của mọi lần đồng bộ. Nếu không, thiết bị không có gì để gửi sẽ không bao giờ có mốc.
+- So với mốc cũng cho lệch 5 phút như khi so với `received_at`.
+- Giới hạn còn lại: thiết bị chưa từng đồng bộ (mới cài lại) không có mốc, chỉ còn chặn 3 ngày.
+
+K37 - cấu hình: `pull` trả `config { version, values }` theo whitelist (số câu Daily, Weekly và số từ tối thiểu của Weekly, tham
+số SM-2, bảng sao, `generatorVersion`), chỉ khi version đổi. App có sẵn giá trị mặc định. Cấu hình phía app chỉ để sinh đề và
+hiển thị tạm, server vẫn chấm lại từ đáp án thô (BR-23).
+
+## Cần chốt
+
+- `POST /lessons/{lessonId}/complete` (đã chạy) nhận `completedAt` ở quá khứ không giới hạn, và Lesson cũng tính streak, nên vẫn
+  chỉnh lùi giờ để vá streak được bằng Lesson. Đề xuất áp dụng K36 cho cả `lesson_answers`. Bài nghe dùng giờ server nên
+  không bị, nhưng bài nghe làm offline sẽ tính vào ngày đồng bộ.
 
 ## Hệ quả
 
+- Migration của sync thêm setting `sync.offline_max_age_days` = 3, `sync.clock_skew_minutes` = 5 và cột ở `sync_log`: đã gửi hết
+  outbox hay chưa, lý do không nối streak (id phiên, mốc so sánh).
 - Backend cần mốc thay đổi cho các bảng chưa có `updated_at` (`lesson`, `lesson_vocab`, `vocabulary`, `lesson_progress`,
   `topic_progress`, `listening_clip`, `streak`) và tombstone cho dòng bị xoá hẳn (nháp, Topic nháp): một migration riêng.
 - Mobile: outbox có `entity_table` + `operation`, cần ánh xạ sang `kind`; `writing_draft` cần thêm `base_updated_at`,

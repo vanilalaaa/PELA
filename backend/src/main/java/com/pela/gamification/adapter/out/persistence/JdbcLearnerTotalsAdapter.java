@@ -39,6 +39,17 @@ public class JdbcLearnerTotalsAdapter implements LearnerTotalsPort {
     }
 
     @Override
+    public java.util.OptionalInt allTimeRank(UUID userId) {
+        Integer rank = named.queryForObject("""
+                SELECT CASE WHEN s.total > 0 THEN 1 + (
+                    SELECT count(*) FROM leaderboard_entry e
+                    WHERE e.period = 'all_time' AND e.star_total > s.total AND e.user_id <> :id)::int END
+                FROM (SELECT coalesce(sum(stars), 0) AS total FROM star_event WHERE user_id = :id) s
+                """, new MapSqlParameterSource("id", userId), Integer.class);
+        return rank == null ? java.util.OptionalInt.empty() : java.util.OptionalInt.of(rank);
+    }
+
+    @Override
     public java.util.List<com.pela.gamification.application.port.in.LearnerStatsUseCase.ActivityItem> recentActivity(
             UUID userId, int limit) {
         return named.query("""

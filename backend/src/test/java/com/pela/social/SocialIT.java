@@ -238,6 +238,46 @@ class SocialIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void reportAnswersTheSameWhateverTheTargetState() throws Exception {
+        // K34: bình thường, đã chặn mình, bị đình chỉ, chờ xoá → cùng mã và cùng thân phản hồi (trừ id, thời điểm)
+        UUID blocker = user("Blocker " + tag, "blocker" + tag);
+        UUID leaving = user("Leaving " + tag, "leaving" + tag);
+        call(blocker, post("/v1/users/" + alice + "/block")).andExpect(status().isNoContent());
+        jdbc.update("UPDATE users SET status = 'suspended' WHERE user_id = ?", carol);
+        jdbc.update("UPDATE users SET status = 'pending_deletion', deletion_requested_at = now() WHERE user_id = ?",
+                leaving);
+        java.util.Set<String> first = new java.util.HashSet<>();
+        java.util.Set<String> again = new java.util.HashSet<>();
+        for (UUID target : java.util.List.of(bob, blocker, carol, leaving)) {
+            first.add(reportShape(target));
+            again.add(reportShape(target));
+            call(alice, post("/v1/users/" + target + "/block")).andExpect(status().isNoContent());
+            call(alice, delete("/v1/users/" + target + "/block")).andExpect(status().isNoContent());
+        }
+        assertThat(first).hasSize(1);
+        assertThat(first.iterator().next()).startsWith("200 ");
+        assertThat(again).hasSize(1);
+        assertThat(again.iterator().next()).startsWith("409 ").contains("REPORT_ALREADY_OPEN");
+
+        UUID admin = user("Admin " + tag, "admin" + tag);
+        jdbc.update("UPDATE users SET role = 'admin' WHERE user_id = ?", admin);
+        assertThat(reportShape(admin)).isEqualTo(reportShape(UUID.randomUUID())).startsWith("404 ");
+        assertThat(reportShape(alice)).startsWith("422 ").contains("CANNOT_REPORT_SELF");
+        // UC-29 E1: tài khoản bị xoá hẳn thì không còn báo cáo chờ xử lý
+        jdbc.update("DELETE FROM auth.users WHERE id = ?", leaving);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM user_report WHERE target_id = ?", Integer.class, leaving))
+                .isZero();
+    }
+
+    String reportShape(UUID target) throws Exception {
+        UUID reportId = UUID.randomUUID();
+        var res = postJson(alice, "/v1/reports", "{\"reportId\":\"" + reportId + "\",\"userId\":\"" + target
+                + "\",\"reason\":\"spam\"}").andReturn().getResponse();
+        return res.getStatus() + " " + res.getContentAsString().replace(reportId.toString(), "<id>")
+                .replaceAll("\"createdAt\":\"[^\"]+\"", "\"createdAt\":\"<at>\"");
+    }
+
+    @Test
     void reportIsIdempotentAndOneOpenPerPair() throws Exception {
         call(alice, get("/v1/reports/reasons"))
                 .andExpect(jsonPath("$.items.length()").value(5))

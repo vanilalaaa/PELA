@@ -74,8 +74,9 @@ public class AdminUserManagementService implements AdminUserManagementUseCase {
         UserRow u = users.find(userId).filter(r -> "learner".equals(r.role()))
                 .orElseThrow(() -> new NotFoundException("USER_NOT_FOUND", "User not found", null));
         var s = stats.stats(userId);
-        return new LearnerDetail(u, s.starTotal(), s.currentStreak(), s.lessonsCompleted(), s.wordsMastered(),
-                s.finalTestsPassed(), reports.aboutUser(userId, REPORT_HISTORY), reports.byUser(userId, REPORT_HISTORY),
+        var rank = stats.allTimeRank(userId);
+        return new LearnerDetail(u, s.starTotal(), rank.isPresent() ? rank.getAsInt() : null, s.currentStreak(),
+                s.lessonsCompleted(), s.wordsMastered(), s.finalTestsPassed(), reports.aboutUser(userId, REPORT_HISTORY), reports.byUser(userId, REPORT_HISTORY),
                 stats.recentActivity(userId, RECENT_ACTIVITY));
     }
 

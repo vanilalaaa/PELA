@@ -16,6 +16,12 @@ public interface LearnerStatsUseCase {
     /** Admin.Accounts.Detail (C8, K26): hoạt động học gần đây từ star_event, mới nhất trước. */
     java.util.List<ActivityItem> recentActivity(UUID userId, int limit);
 
+    /**
+     * Admin.Accounts.Detail (K35): hạng All-time theo số sao thật, so với người đang được xếp hạng; tài khoản bị ẩn khỏi
+     * bảng xếp hạng vẫn có hạng. Rỗng nếu chưa có sao.
+     */
+    java.util.OptionalInt allTimeRank(UUID userId);
+
     /** {@code source}: lesson, daily, weekly, writing, listening. */
     record ActivityItem(String source, UUID refId, int stars, java.time.Instant occurredAt) {
     }
