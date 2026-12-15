@@ -47,10 +47,12 @@ export function WritingSubmittedTab({ vm, onOpen, onShowPrompts }: WritingSubmit
       <View style={cardStyle} testID="writing-submitted-trend">
         {section(t('writing.history.trendTitle'))}
         {average != null ? (
-          <View style={styles.averageRow} testID="writing-submitted-average">
-            <Text style={[theme.typeScale.numberLg, { color: theme.colors.textBrand }]}>{scoreOutOfTen(average)}</Text>
-            <Text style={[theme.typeScale.bodyStrong, { color: theme.colors.textTertiary }]}>/10</Text>
-            <View style={styles.flex} />
+          <View testID="writing-submitted-average">
+            <View style={styles.averageRow}>
+              <Text style={[theme.typeScale.numberLg, { color: theme.colors.textBrand }]}>{scoreOutOfTen(average)}</Text>
+              <Text style={[theme.typeScale.bodyStrong, { color: theme.colors.textTertiary }]}>/10</Text>
+            </View>
+            {/* Dòng riêng: cỡ chữ lớn thì chú thích không tràn khỏi thẻ. */}
             {caption(t('writing.history.average', { count: data.scoreTrend.length }))}
           </View>
         ) : null}
@@ -67,7 +69,13 @@ export function WritingSubmittedTab({ vm, onOpen, onShowPrompts }: WritingSubmit
             >
               {bars.map((b) => (
                 <View key={b.submissionId} style={styles.barCol}>
-                  <Text style={[theme.typeScale.caption, { color: theme.colors.textSecondary }]} numberOfLines={1}>
+                  {/* Cột hẹp (10 cột, cỡ chữ lớn): thu nhỏ chữ cho vừa thay vì cắt "4…". */}
+                  <Text
+                    style={[theme.typeScale.caption, { color: theme.colors.textSecondary }]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.6}
+                  >
                     {scoreOutOfTen(b.score)}
                   </Text>
                   <View
