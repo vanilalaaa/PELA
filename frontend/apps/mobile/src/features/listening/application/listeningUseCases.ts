@@ -56,7 +56,8 @@ export function parseListeningClip(raw: unknown, clipId: string): ListeningClip 
   if (!raw || typeof raw !== 'object') return null;
   const c = raw as Partial<ListeningClip>;
   if (c.clipId !== clipId || typeof c.audioUrl !== 'string' || !isArray(c.questions)) return null;
-  return c as ListeningClip;
+  // Bản lưu trước khi có lời thoại (API-57) không có `transcript`: coi như rỗng.
+  return { ...(c as ListeningClip), transcript: isArray(c.transcript) ? c.transcript : [] };
 }
 
 export class ListeningOpenError extends Error {

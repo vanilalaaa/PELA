@@ -40,6 +40,7 @@ const clip = (questions: ListeningQuestion[]): ListeningClip => ({
   audioUrlExpiresAt: '2026-01-01T00:00:00Z',
   bestStars: null,
   questions,
+  transcript: [],
 });
 
 const start = (c: ListeningClip) => startSession('s1', c, '2026-12-10T01:00:00Z');

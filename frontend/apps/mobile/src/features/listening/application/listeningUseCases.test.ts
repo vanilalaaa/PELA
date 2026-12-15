@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ListeningRepository } from './ListeningRepository';
 import type { ListeningContentCache, ListeningOutbox } from './ListeningStores';
-import { ListeningOpenError, createListeningUseCases } from './listeningUseCases';
+import { ListeningOpenError, createListeningUseCases, parseListeningClip } from './listeningUseCases';
 import type { ListeningClip, ListeningResult, ListeningSubmitInput } from './types';
 
 const clip: ListeningClip = {
@@ -10,6 +10,7 @@ const clip: ListeningClip = {
     { questionId: 'q1', type: 'choose_heard', text: 'x', options: ['a', 'b', 'c', 'd'], correctAnswer: 'B', explanation: 'vi' },
     { questionId: 'q2', type: 'fill_blank', text: 'x ____', options: ['a', 'b', 'c', 'd'], correctAnswer: 'C', explanation: 'vi' },
   ],
+  transcript: [{ speaker: 'Linh', en: 'Hi', vi: 'Chào' }],
 };
 const input: ListeningSubmitInput = { sessionId: 's1', clipId: 'c1', answers: [{ questionId: 'q1', selectedAnswer: 'B' }, { questionId: 'q2', selectedAnswer: 'A' }] };
 const graded: ListeningResult = { sessionId: 's1', clipId: 'c1', correctCount: 1, totalQuestions: 2, stars: 3, previousBest: 0, starsAdded: 3, completedAt: 'x', results: [], transcript: [] };
@@ -163,5 +164,17 @@ describe('start', () => {
     expect(s.clipId).toBe('c1');
     expect(s.startedAt).toBe('2026-12-10T01:00:00.000Z');
     expect(s.index).toBe(0);
+  });
+});
+
+describe('parseListeningClip', () => {
+  it('bản lưu cũ chưa có transcript: coi như rỗng, các trường khác giữ nguyên', () => {
+    const { transcript: _omit, ...old } = clip;
+    expect(parseListeningClip(old, 'c1')).toEqual({ ...clip, transcript: [] });
+  });
+  it('giữ transcript khi có; sai clipId hoặc thiếu audio thì null', () => {
+    expect(parseListeningClip(clip, 'c1')?.transcript).toEqual(clip.transcript);
+    expect(parseListeningClip(clip, 'other')).toBeNull();
+    expect(parseListeningClip({ ...clip, audioUrl: undefined }, 'c1')).toBeNull();
   });
 });

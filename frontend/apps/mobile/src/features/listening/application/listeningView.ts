@@ -15,3 +15,14 @@ export function splitBlank(text: string): { before: string; after: string; hasBl
   if (!m) return { before: text, after: '', hasBlank: false };
   return { before: text.slice(0, m.index).trimEnd(), after: text.slice(m.index + m[0].length).trimStart(), hasBlank: true };
 }
+
+/**
+ * Tóm tắt hội thoại cho nhãn "Linh & Nam · 3 lượt lời" (Figma 38d): tên người nói theo thứ tự xuất hiện (không lặp) và
+ * số lượt lời (mỗi dòng thoại một lượt). Lời thoại rỗng → null (ẩn nhãn).
+ */
+export function dialogueSummary(lines: readonly { speaker: string }[]): { speakers: string[]; turns: number } | null {
+  if (lines.length === 0) return null;
+  const speakers: string[] = [];
+  for (const l of lines) if (!speakers.includes(l.speaker)) speakers.push(l.speaker);
+  return { speakers, turns: lines.length };
+}

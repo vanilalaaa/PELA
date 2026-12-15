@@ -38,6 +38,7 @@ export const toListeningClip = (dto: ListeningClipViewDto): ListeningClip => ({
     correctAnswer: asLetter(q.correctAnswer),
     explanation: nonEmpty(q.explanation),
   })),
+  transcript: (dto.transcript ?? []).map((l) => ({ speaker: l.speaker, en: l.en, vi: l.vi })),
 });
 
 /** `POST /practice/listening/sessions` → kết quả (cùng hình dạng; chỉ đổi sang kiểu của feature). */

@@ -50,9 +50,12 @@ export interface DismissVocabSuggestionDto {
 //     chủ đề (Bảng 6.7 "theo cấp độ và tiến độ").
 // (2) `GET /practice/listening/clips/{clipId}`: mỗi câu hỏi thêm `correctAnswer` (A-D) và `explanation` (tiếng Việt) để hiện giải thích
 //     ngay sau từng câu, kể cả offline (SRS Listening.Answer.Explain). Trái dòng "chưa trả đáp án trước khi nộp" của tài liệu kiến
-//     trúc (Bảng 6.7); Star vẫn do server chấm lại từ đáp án thô (BR-23). Transcript vẫn chỉ có sau khi nộp.
+//     trúc (Bảng 6.7); Star vẫn do server chấm lại từ đáp án thô (BR-23).
+// (3) cùng endpoint thêm `transcript` [{speaker, en, vi}]: nút "Xem chi tiết đoạn hội thoại" sau mỗi câu đã trả lời (Figma 38b) và nhãn
+//     "{người nói} · n lượt lời" ở 38d. Kết quả nộp bài vẫn trả `transcript` như openapi (BR-37).
 export type ListeningTopicDto = { topic: string; clipCount: number; completedCount?: number | null; bestStars?: number | null };
 export type ListeningClipViewDto = Omit<Schemas['ListeningClipView'], 'questions'> & {
+  transcript?: { speaker: string; en: string; vi: string }[] | null;
   questions: (Schemas['ListeningClipView']['questions'][number] & { correctAnswer?: string | null; explanation?: string | null })[];
 };
 

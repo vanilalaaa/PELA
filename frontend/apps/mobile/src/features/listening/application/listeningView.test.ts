@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatClock, hasTopicProgress, splitBlank } from './listeningView';
+import { dialogueSummary, formatClock, hasTopicProgress, splitBlank } from './listeningView';
 
 describe('formatClock', () => {
   it('đổi giây sang m:ss', () => {
@@ -30,5 +30,18 @@ describe('splitBlank', () => {
   it('không có chỗ trống', () => {
     expect(splitBlank('What time is it?')).toEqual({ before: 'What time is it?', after: '', hasBlank: false });
     expect(splitBlank('a __ b').hasBlank).toBe(false);
+  });
+});
+
+describe('dialogueSummary', () => {
+  it('lời thoại rỗng thì ẩn nhãn', () => {
+    expect(dialogueSummary([])).toBeNull();
+  });
+  it('tên người nói theo thứ tự xuất hiện, không lặp; số lượt lời bằng số dòng', () => {
+    const lines = [{ speaker: 'Linh' }, { speaker: 'Nam' }, { speaker: 'Linh' }];
+    expect(dialogueSummary(lines)).toEqual({ speakers: ['Linh', 'Nam'], turns: 3 });
+  });
+  it('một người nói', () => {
+    expect(dialogueSummary([{ speaker: 'Agent' }, { speaker: 'Agent' }])).toEqual({ speakers: ['Agent'], turns: 2 });
   });
 });

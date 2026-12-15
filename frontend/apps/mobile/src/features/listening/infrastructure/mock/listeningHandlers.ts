@@ -136,6 +136,7 @@ export function registerListeningHandlers(server: FakeServer): void {
         correctAnswer: q.answer,
         explanation: q.explanation,
       })),
+      transcript: clip.lines,
     });
   });
 

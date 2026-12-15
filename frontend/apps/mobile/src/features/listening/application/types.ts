@@ -56,6 +56,8 @@ export interface ListeningClip {
   audioUrlExpiresAt: string;
   bestStars: number | null;
   questions: ListeningQuestion[];
+  /** PENDING API-57: lời thoại (EN + dịch VI) trong chi tiết bài, để xem lại sau mỗi câu đã trả lời; [] = server chưa trả. */
+  transcript: ListeningTranscriptLine[];
 }
 
 export interface ListeningAnswer {

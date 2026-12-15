@@ -55,12 +55,13 @@ describe('server giả Listening', () => {
     await expect(repo.listClips('Travel', 'Z9' as never)).rejects.toMatchObject({ status: 422 });
   });
 
-  it('chi tiết bài có đủ ba dạng câu, đáp án và giải thích, không có transcript', async () => {
+  it('chi tiết bài có đủ ba dạng câu, đáp án, giải thích và lời thoại (API-57 tạm)', async () => {
     const { repo } = await setup();
     const clip = await repo.getClip(TRAVEL);
     expect(clip.questions.map((q) => q.type)).toEqual(['dialogue_question', 'dialogue_question', 'dialogue_question', 'choose_heard', 'fill_blank']);
     expect(clip.questions.every((q) => q.options.length === 4 && q.correctAnswer && q.explanation)).toBe(true);
-    expect(clip).not.toHaveProperty('transcript');
+    expect(clip.transcript.length).toBeGreaterThan(0);
+    expect(clip.transcript.every((l) => l.speaker && l.en && l.vi)).toBe(true);
     expect(clip.audioUrl).toBe('mock://audio/uncle');
   });
 
