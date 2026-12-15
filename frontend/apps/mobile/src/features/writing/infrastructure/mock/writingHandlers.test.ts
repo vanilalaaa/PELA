@@ -5,7 +5,7 @@ import { createMemoryTokenStore } from '../../../../core/infrastructure/http/tok
 import { createMemoryKeyValueStore } from '../../../../core/infrastructure/storage/keyValueStore';
 import type { CefrLevel } from '../../../../domain/types';
 import { createApiWritingRepository } from '../ApiWritingRepository';
-import { WRITING_FIXTURE, WRITING_SCENARIOS, registerWritingHandlers } from './writingHandlers';
+import { LONG_HISTORY_COUNT, WRITING_FIXTURE, WRITING_SCENARIOS, registerWritingHandlers } from './writingHandlers';
 
 const ME = 'de5e0000-0000-4000-8000-000000000001';
 const OTHER = 'de5e0000-0000-4000-8000-000000000002';
@@ -202,6 +202,21 @@ describe('server giả: Writing (ApiWritingRepository)', () => {
     ]);
     server.setScenario(EMPTY_SCENARIO, true);
     expect(await repo.getHistory()).toMatchObject({ items: [], total: 0 });
+  });
+
+  it('kịch bản longHistory: thêm bài đã chấm ở các ngày trước để thấy tải trang; mở được kết quả; không tốn lượt hôm nay', async () => {
+    const { repo, server } = await setup();
+    server.setScenario(WRITING_SCENARIOS.longHistory, true);
+    const first = await repo.getHistory({ page: 1, limit: 20 });
+    expect(first).toMatchObject({ page: 1, total: LONG_HISTORY_COUNT });
+    expect(first.items).toHaveLength(20);
+    const second = await repo.getHistory({ page: 2, limit: 20 });
+    expect(second.items).toHaveLength(LONG_HISTORY_COUNT - 20);
+    expect(new Set([...first.items, ...second.items].map((x) => x.submissionId)).size).toBe(LONG_HISTORY_COUNT);
+    expect(await repo.getSubmission(first.items[0]!.submissionId)).toMatchObject({ status: 'graded' });
+    expect((await repo.listPrompts('Travel')).gradingsLeft).toBe(WRITING_FIXTURE.settings.dailyLimit);
+    server.setScenario(WRITING_SCENARIOS.longHistory, false);
+    expect((await repo.getHistory()).total).toBe(0);
   });
 
   it('thêm từ gợi ý vào ôn tập: added kèm vocabId; gọi lại trả trạng thái hiện tại; id lạ → 404', async () => {

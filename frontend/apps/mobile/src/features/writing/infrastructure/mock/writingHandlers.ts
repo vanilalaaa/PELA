@@ -63,7 +63,11 @@ export const WRITING_SCENARIOS = {
   gradeFailed: 'writing.gradeFailed',
   vocabConflict: 'writing.vocabConflict',
   vocabFailed: 'writing.vocabFailed',
+  longHistory: 'writing.longHistory',
 } as const;
+
+/** Số bài đã chấm thêm vào lịch sử khi bật kịch bản longHistory (đủ để thấy tải trang). */
+export const LONG_HISTORY_COUNT = 30;
 
 interface Graded {
   score: number;
@@ -154,7 +158,55 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
     return data.prompts.filter((p) => p.cefrLevel === level && p.topic.toLowerCase() === topic.trim().toLowerCase());
   };
 
-  const userSubmissions = (userId: string) => Object.values(state.get().submissions).filter((s) => s.userId === userId);
+  /**
+   * Kịch bản longHistory: bài đã chấm dựng sẵn trong bộ nhớ (không ghi vào store), nộp ở các ngày trước nên không
+   * tính vào lượt chấm hôm nay và không đánh dấu đề "Đã làm".
+   */
+  const seeded = new Map<string, StoredSubmission[]>();
+  const seededFor = (userId: string): StoredSubmission[] => {
+    if (!server.isScenario(WRITING_SCENARIOS.longHistory)) return [];
+    const cached = seeded.get(userId);
+    if (cached) return cached;
+    const sources = ['bank', 'ai_generated', 'freeform'] as const;
+    const list = Array.from({ length: LONG_HISTORY_COUNT }, (_, i): StoredSubmission => {
+      const ms = server.now() - (i + 1) * 86_400_000;
+      const promptSource = sources[i % sources.length]!;
+      const prompt = data.prompts[i % data.prompts.length]!;
+      const score = 40 + ((i * 7) % 55);
+      const at = new Date(ms).toISOString();
+      return {
+        userId,
+        submissionId: `5e000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
+        promptSource,
+        promptQuestionId: null,
+        promptText: promptSource === 'freeform' ? null : prompt.text,
+        title: promptSource === 'freeform' && i % 2 === 0 ? `Seeded essay ${i + 1}` : null,
+        text: 'Every morning I walk to school with my friends and we talk about our plans for the weekend.',
+        wordCount: 18,
+        status: 'graded',
+        receivedMs: ms,
+        submittedAt: at,
+        nextRetryAt: null,
+        graded: {
+          score,
+          starsEarned: data.settings.starBands.find((b) => score >= b.minScore)?.stars ?? 0,
+          criteria: data.grading.criteria,
+          comment: data.grading.comment,
+          rewrites: [],
+          issues: [],
+          suggestionIds: [],
+          gradedAt: at,
+        },
+      };
+    });
+    seeded.set(userId, list);
+    return list;
+  };
+
+  const userSubmissions = (userId: string) => [
+    ...Object.values(state.get().submissions).filter((s) => s.userId === userId),
+    ...seededFor(userId),
+  ];
 
   /** Bài đã làm đề này (không tính nháp và bài chấm hỏng). */
   const hasDone = (userId: string, questionId: string) =>
@@ -402,7 +454,8 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
   }
 
   server.on('GET /practice/writing/submissions/{submissionId}', (req) => {
-    const sub = state.get().submissions[req.params.submissionId!];
+    const id = req.params.submissionId!;
+    const sub = state.get().submissions[id] ?? seededFor(req.userId!).find((x) => x.submissionId === id);
     if (!sub || sub.userId !== req.userId) return fail(404, 'SUBMISSION_NOT_FOUND');
     return reply(200, toSubmissionDto(settle(sub)));
   });
@@ -491,6 +544,7 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
     [WRITING_SCENARIOS.gradeFailed, 'Writing: chấm hỏng hết số lần thử (failed, hoàn lượt)'],
     [WRITING_SCENARIOS.vocabConflict, 'Writing: từ gợi ý đã được đổi ở máy khác (409)'],
     [WRITING_SCENARIOS.vocabFailed, 'Writing: thêm/bỏ qua từ gợi ý lỗi (503)'],
+    [WRITING_SCENARIOS.longHistory, `Writing: thêm ${LONG_HISTORY_COUNT} bài đã chấm vào lịch sử (thấy tải trang)`],
   ] as const) {
     server.defineScenario({ id, description });
   }
