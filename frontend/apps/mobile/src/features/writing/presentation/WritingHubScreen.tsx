@@ -72,8 +72,12 @@ export function WritingHubScreen() {
         <Text style={[theme.typeScale.caption, { color: theme.colors.textSecondary }]}>
           {t('writing.hub.draftMeta', { count: d.wordCount, date: day(d.updatedAt) })}
         </Text>
+        {d.status === 'quotaHeld' ? (
+          <View style={styles.chipStart}>
+            <Chip label={t('writing.hub.quotaHeld')} tone="amber" />
+          </View>
+        ) : null}
       </View>
-      {d.status === 'quotaHeld' ? <Chip label={t('writing.hub.quotaHeld')} tone="amber" /> : null}
     </Pressable>
   );
 
@@ -254,6 +258,7 @@ const styles = StyleSheet.create({
   tags: { gap: 8, paddingVertical: 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, minHeight: 44 },
   pressed: { opacity: 0.85 },
+  chipStart: { alignSelf: 'flex-start', marginTop: 4 },
   card: { padding: 16, gap: 4 },
   head: { flexDirection: 'row', alignItems: 'center' },
   recentRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, minHeight: 44 },
