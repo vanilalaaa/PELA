@@ -1,7 +1,8 @@
 export * from './types';
 export type { ListeningRepository } from './ListeningRepository';
-export { createListeningUseCases } from './listeningUseCases';
-export type { ListeningUseCases } from './listeningUseCases';
+export { ListeningOpenError, createListeningUseCases, parseListeningClip } from './listeningUseCases';
+export type { Loaded, ListeningUseCases, SubmitOutcome, SyncedListener } from './listeningUseCases';
+export type { ListeningContentCache, ListeningOutbox } from './ListeningStores';
 export { isAudioReady, toListeningError } from './listeningErrors';
 export type { ListeningError } from './listeningErrors';
 export {

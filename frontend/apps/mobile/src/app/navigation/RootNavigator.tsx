@@ -13,6 +13,7 @@ import { useSession } from '../session/sessionStore';
 import { selectRootBranch } from '../session/rootBranch';
 import { useSessionBootstrap } from '../session/useSessionActions';
 import { useLessonOutboxSync } from '../hooks/useLessonOutboxSync';
+import { useListeningOutboxSync } from '../hooks/useListeningOutboxSync';
 import { StaleSessionBanner } from '../session/StaleSessionBanner';
 import { AuthNavigator } from './AuthNavigator';
 import { MainTabs } from './MainTabs';
@@ -91,6 +92,7 @@ export function RootNavigator() {
   const theme = useTheme();
   useSessionBootstrap();
   useLessonOutboxSync();
+  useListeningOutboxSync();
   const navigationRef = useNavigationContainerRef<RootStackParamList>();
   const [navLog] = React.useState(createDevNavigationLog);
   const branch = selectRootBranch(
