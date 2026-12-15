@@ -192,7 +192,7 @@ function MockSection({ dev }: { dev: DevMockTools }) {
           size="sm"
           variant="soft"
           label={t('uiKit.resetFakeServer')}
-          onPress={() => void dev.resetFakeServer()}
+          onPress={() => void dev.resetFakeServer().then(() => setScenarios(dev.scenarios().filter((s) => s.id !== 'empty')))}
           testID="uikit-reset-fake-server"
         />
       </View>
