@@ -1,0 +1,55 @@
+import type { Schemas } from '@pela/api-contract';
+import type { ListeningClipViewDto, ListeningTopicDto } from '../../../core/infrastructure/http/pendingContracts';
+import { ANSWER_LETTERS, type AnswerLetter, type ListeningClip, type ListeningClipSummary, type ListeningResult, type ListeningTopic } from '../application/types';
+
+const asLetter = (v: unknown): AnswerLetter | null => ((ANSWER_LETTERS as readonly unknown[]).includes(v) ? (v as AnswerLetter) : null);
+const nonEmpty = (v: string | null | undefined): string | null => (v && v.trim() ? v : null);
+
+/** `GET /practice/listening/topics` (kèm trường tạm API-57) → chủ đề. */
+export const toListeningTopics = (dto: ListeningTopicDto[]): ListeningTopic[] =>
+  dto.map((t) => ({ topic: t.topic, clipCount: t.clipCount, completedCount: t.completedCount ?? null, bestStars: t.bestStars ?? null }));
+
+/** `GET /practice/listening/clips`: giữ đúng thứ tự server trả (Admin đặt, DE-5). */
+export const toListeningClipSummaries = (dto: Schemas['ListeningClipItem'][]): ListeningClipSummary[] =>
+  dto.map((c) => ({
+    clipId: c.clipId,
+    title: c.title,
+    orderIndex: c.orderIndex,
+    durationSec: c.durationSec ?? null,
+    questionCount: c.questionCount,
+    bestStars: c.bestStars ?? null,
+  }));
+
+/** `GET /practice/listening/clips/{clipId}` (kèm đáp án, giải thích tạm API-57) → bài nghe. */
+export const toListeningClip = (dto: ListeningClipViewDto): ListeningClip => ({
+  clipId: dto.clipId,
+  title: dto.title,
+  topic: dto.topic,
+  cefrLevel: dto.cefrLevel,
+  durationSec: dto.durationSec ?? null,
+  audioUrl: dto.audioUrl,
+  audioUrlExpiresAt: dto.audioUrlExpiresAt,
+  bestStars: dto.bestStars ?? null,
+  questions: dto.questions.map((q) => ({
+    questionId: q.questionId,
+    type: q.type,
+    text: q.text,
+    options: q.options,
+    correctAnswer: asLetter(q.correctAnswer),
+    explanation: nonEmpty(q.explanation),
+  })),
+});
+
+/** `POST /practice/listening/sessions` → kết quả (cùng hình dạng; chỉ đổi sang kiểu của feature). */
+export const toListeningResult = (dto: Schemas['ListeningSessionResult']): ListeningResult => ({
+  sessionId: dto.sessionId,
+  clipId: dto.clipId,
+  correctCount: dto.correctCount,
+  totalQuestions: dto.totalQuestions,
+  stars: dto.stars,
+  previousBest: dto.previousBest,
+  starsAdded: dto.starsAdded,
+  completedAt: dto.completedAt,
+  results: dto.results,
+  transcript: dto.transcript,
+});

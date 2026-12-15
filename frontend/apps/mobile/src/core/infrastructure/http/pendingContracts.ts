@@ -44,6 +44,18 @@ export interface DismissVocabSuggestionDto {
   status: 'dismissed';
 }
 
+// PENDING API-57 (Listening: tiến độ topic, đáp án và giải thích tiếng Việt trong chi tiết bài): endpoint có trong openapi,
+// chỉ thêm trường tạm, không bắt buộc (server cũ không trả thì app chạy như trước).
+// (1) `GET /practice/listening/topics` thêm `completedCount` (số bài đã làm xong) và `bestStars` (sao cao nhất của topic): tiến độ theo
+//     chủ đề (Bảng 6.7 "theo cấp độ và tiến độ").
+// (2) `GET /practice/listening/clips/{clipId}`: mỗi câu hỏi thêm `correctAnswer` (A-D) và `explanation` (tiếng Việt) để hiện giải thích
+//     ngay sau từng câu, kể cả offline (SRS Listening.Answer.Explain). Trái dòng "chưa trả đáp án trước khi nộp" của tài liệu kiến
+//     trúc (Bảng 6.7); Star vẫn do server chấm lại từ đáp án thô (BR-23). Transcript vẫn chỉ có sau khi nộp.
+export type ListeningTopicDto = { topic: string; clipCount: number; completedCount?: number | null; bestStars?: number | null };
+export type ListeningClipViewDto = Omit<Schemas['ListeningClipView'], 'questions'> & {
+  questions: (Schemas['ListeningClipView']['questions'][number] & { correctAnswer?: string | null; explanation?: string | null })[];
+};
+
 /** Các endpoint chờ đặc tả; thêm theo từng feature. */
 export interface PendingPaths {
   // PENDING API-53
