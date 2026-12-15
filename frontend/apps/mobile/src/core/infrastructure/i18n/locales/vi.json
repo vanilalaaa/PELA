@@ -1228,6 +1228,15 @@
   },
   "writing": {
     "wordRange": "{{min}}–{{max}} từ",
+    "assistant": {
+      "speaker": "Thỏ PELA",
+      "idle": "Bạn có muốn Thỏ PELA tạo một đề mới về chủ đề {{topic}} không?",
+      "generating": "Thỏ PELA đang soạn đề cho bạn…",
+      "error": "Chưa tạo được đề. Vui lòng thử lại.",
+      "offline": "Vui lòng kết nối mạng để Thỏ PELA tạo đề mới.",
+      "create": "Tạo đề mới",
+      "retry": "Thử lại"
+    },
     "source": {
       "ai": "AI tạo",
       "freeform": "Tự do"
@@ -1257,8 +1266,6 @@
       "noPrompts": "Chủ đề này chưa có đề gợi ý. Vui lòng chọn chủ đề khác hoặc viết tự do.",
       "noTopics": "Chưa có chủ đề để chọn đề gợi ý. Vui lòng viết tự do.",
       "done": "Đã làm",
-      "generate": "Để AI tạo đề mới",
-      "generateFailed": "Chưa tạo được đề. Vui lòng thử lại.",
       "recent": "Bài đã nộp gần đây",
       "seeAll": "Xem tất cả",
       "submittedOn": "Nộp {{date}}",

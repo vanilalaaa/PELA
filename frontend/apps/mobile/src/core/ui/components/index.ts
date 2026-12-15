@@ -75,3 +75,5 @@ export { AchievementBadge } from './AchievementBadge';
 export type { AchievementBadgeProps } from './AchievementBadge';
 export { Toast } from './Toast';
 export type { ToastProps, ToastTone } from './Toast';
+export { AssistantPromptCard } from './AssistantPromptCard';
+export type { AssistantPromptCardProps } from './AssistantPromptCard';

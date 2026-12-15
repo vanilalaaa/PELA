@@ -1235,6 +1235,15 @@
   },
   "writing": {
     "wordRange": "{{min}}–{{max}} words",
+    "assistant": {
+      "speaker": "PELA Bunny",
+      "idle": "Would you like PELA Bunny to create a new prompt about {{topic}}?",
+      "generating": "PELA Bunny is writing a prompt for you…",
+      "error": "The prompt could not be created. Please try again.",
+      "offline": "Please connect to the internet so PELA Bunny can create a new prompt.",
+      "create": "Create prompt",
+      "retry": "Try again"
+    },
     "source": {
       "ai": "AI",
       "freeform": "Freeform"
@@ -1264,8 +1273,6 @@
       "noPrompts": "This topic has no suggested prompts yet. Please choose another topic or write freely.",
       "noTopics": "There are no topics to suggest prompts for yet. Please write freely.",
       "done": "Done",
-      "generate": "Let AI create a new prompt",
-      "generateFailed": "Could not create a prompt. Please try again.",
       "recent": "Recently submitted",
       "seeAll": "See all",
       "submittedOn": "Submitted {{date}}",

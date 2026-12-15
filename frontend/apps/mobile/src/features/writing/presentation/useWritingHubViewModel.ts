@@ -3,7 +3,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useUseCases } from '../../../app/UseCasesContext';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useSession } from '../../../app/session/sessionStore';
-import { choiceFromBankPrompt, nextQuota, settleSubmittedDrafts, toWritingError } from '../application';
+import { assistantView, choiceFromBankPrompt, nextQuota, settleSubmittedDrafts, toWritingError } from '../application';
 import type {
   GradingQuota,
   WritingBankPrompt,
@@ -137,7 +137,8 @@ export function useWritingHubViewModel() {
     recent,
     generating,
     generateFailed,
-    canGenerate: online && !!topic && !generating,
+    /** Thẻ Trợ lý tạo đề: 4 trạng thái; Hub đang hiện lỗi có mascot thì thẻ ẩn Thỏ. */
+    assistant: assistantView({ online, generating, failed: generateFailed, hasTopic: !!topic, otherMascot: prompts.kind === 'error' }),
     /** Đề AI (RAG) hoặc đề có sẵn kèm fallbackReason; null khi không gọi được server. */
     generate: async (): Promise<WritingPromptChoice | null> => {
       if (!topic || generating) return null;

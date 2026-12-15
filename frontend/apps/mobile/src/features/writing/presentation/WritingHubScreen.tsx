@@ -4,7 +4,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 import type { RootStackParamList } from '../../../app/navigation/types';
-import { Button, Chip, InlineAlert, Screen, Tag, Toast } from '../../../core/ui/components';
+import { AssistantPromptCard, Button, Chip, InlineAlert, Screen, Tag, Toast } from '../../../core/ui/components';
 import { UIIcon } from '../../../core/ui/icons';
 import { formatDayMonth } from '../../../core/ui/logic/dateFormat';
 import { useTheme } from '../../../core/ui/theme';
@@ -143,17 +143,18 @@ export function WritingHubScreen() {
               </Pressable>
             ))
           : null}
-        {/* GAP-11: đề do AI tạo theo topic + trình độ (UC-24); lỗi hoặc dưới ngưỡng thì server trả đề có sẵn. */}
-        <Button
-          label={t('writing.hub.generate')}
-          variant="soft"
-          fullWidth
-          loading={vm.generating}
-          disabled={!vm.canGenerate}
-          onPress={() => void onGenerate()}
-          testID="writing-generate"
+        {/* GAP-11, GAP-85: Thỏ PELA tạo đề theo topic + trình độ (UC-24); lỗi hoặc dưới ngưỡng thì server trả đề có sẵn. */}
+        <AssistantPromptCard
+          message={t(`writing.assistant.${vm.assistant.kind}`, { topic: vm.topic ?? '' })}
+          speaker={t('writing.assistant.speaker')}
+          pose={vm.assistant.pose}
+          showMascot={vm.assistant.showMascot}
+          actionLabel={t(vm.assistant.kind === 'error' ? 'writing.assistant.retry' : 'writing.assistant.create')}
+          onAction={() => void onGenerate()}
+          loading={vm.assistant.loading}
+          disabled={vm.assistant.disabled}
+          testID={`writing-assistant-${vm.assistant.kind}`}
         />
-        {vm.generateFailed ? <InlineAlert tone="warn" message={t('writing.hub.generateFailed')} testID="writing-generate-failed" /> : null}
       </>
     );
   };

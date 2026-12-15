@@ -22,3 +22,5 @@ export { runVocabAction } from './vocabActions';
 export type { VocabAction, VocabActionOutcome } from './vocabActions';
 export { EXCERPT_WORDS, TITLE_MAX, draftPromptSource, normalizeTitle, promptSourceBadge, submissionTitle } from './display';
 export type { PromptSource, PromptSourceBadge } from './display';
+export { assistantView } from './assistant';
+export type { AssistantInput, AssistantKind, AssistantPose, AssistantView } from './assistant';
