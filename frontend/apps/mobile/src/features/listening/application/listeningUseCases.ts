@@ -1,6 +1,7 @@
 import type { AudioPrefetchPort } from '../../../core/application/audio';
 import { isAudioReady, toListeningError, type ListeningError } from './listeningErrors';
-import { provisionalScore } from './listeningSession';
+import { provisionalScore, startSession, type ListeningSessionState } from './listeningSession';
+import type { IdGeneratorPort } from '../../../core/application/idGenerator';
 import type { ListeningRepository } from './ListeningRepository';
 import type { ListeningContentCache, ListeningOutbox } from './ListeningStores';
 import type { CefrLevel, ListeningClip, ListeningClipSummary, ListeningResult, ListeningSubmitInput, ListeningTopic } from './types';
@@ -26,6 +27,8 @@ export interface ListeningUseCases {
    * chưa sẵn sàng, API-52) được ném ra. Bài chưa từng tải và đang offline thì ném lỗi mạng.
    */
   openClip(userId: string, clipId: string): Promise<Loaded<ListeningClip>>;
+  /** Bắt đầu một phiên làm bài: `sessionId` do client sinh (gửi lại an toàn, BR-23) và thời điểm bắt đầu. */
+  start(clip: ListeningClip): ListeningSessionState;
   /** Tải sẵn nội dung và audio của các bài trong nền để nghe offline (lỗi bỏ qua). */
   prefetchClips(userId: string, clipIds: readonly string[]): Promise<void>;
   /** Ghi vào outbox rồi gửi ngay nếu `online`; lỗi thì bài ở lại hàng đợi. Chấm và sao luôn do server (BR-23). */
@@ -66,6 +69,12 @@ export function createListeningUseCases(
   repo: ListeningRepository,
   stores: { content: ListeningContentCache; outbox: ListeningOutbox },
   audio: AudioPrefetchPort = { prefetch: async () => undefined },
+  ids: IdGeneratorPort = {
+    newId: () => {
+      throw new Error('IdGeneratorPort chưa được cấp cho ListeningUseCases');
+    },
+  },
+  now: () => Date = () => new Date(),
 ): ListeningUseCases {
   const listeners = new Set<SyncedListener>();
   const emit = (sessionId: string, result: ListeningResult) => listeners.forEach((l) => l(sessionId, result));
@@ -135,6 +144,7 @@ export function createListeningUseCases(
         return queued(toListeningError(e));
       }
     },
+    start: (clip) => startSession(ids.newId(), clip, now().toISOString()),
     async syncPending(userId) {
       const pending = await stores.outbox.pending(userId).catch(() => []);
       let synced = 0;

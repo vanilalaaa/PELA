@@ -1439,6 +1439,58 @@
       "questions_one": "{{count}} câu hỏi",
       "questions_other": "{{count}} câu hỏi",
       "offlineBody": "Vui lòng kết nối mạng để tải danh sách bài nghe lần đầu."
+    },
+    "session": {
+      "eyebrow": "Luyện nghe · {{topic}} · Câu {{index}}/{{total}}",
+      "heading": {
+        "choose_heard": "Nghe và chọn cụm từ đúng",
+        "fill_blank": "Nghe và điền từ còn thiếu",
+        "dialogue_question": "Nghe hội thoại và trả lời"
+      },
+      "replaysLeft_one": "Còn {{count}} lần nghe lại",
+      "replaysLeft_other": "Còn {{count}} lần nghe lại",
+      "noReplays": "Đã hết lượt nghe lại ở câu này",
+      "audioError": "Không phát được âm thanh. Vui lòng bấm phát lần nữa.",
+      "check": "Kiểm tra",
+      "next": "Tiếp tục",
+      "finish": "Hoàn thành",
+      "correct": "Chính xác",
+      "wrong": "Chưa đúng",
+      "exit": "Thoát bài nghe",
+      "exitTitle": "Thoát bài nghe này?",
+      "exitMessage": "Các câu trả lời trong bài chưa được lưu. Vui lòng xác nhận nếu bạn muốn thoát.",
+      "exitCancel": "Ở lại",
+      "exitConfirm": "Thoát",
+      "audioNotReadyTitle": "Bài nghe chưa sẵn sàng",
+      "audioNotReadyBody": "Âm thanh của bài này đang được chuẩn bị. Vui lòng chọn bài khác hoặc quay lại sau.",
+      "pickAnother": "Chọn bài khác",
+      "offlineBody": "Vui lòng kết nối mạng để tải bài nghe này lần đầu."
+    },
+    "result": {
+      "another": "Nghe bài khác",
+      "backToTopics": "Về danh sách chủ đề",
+      "correctLabel": "câu đúng",
+      "scoreA11y": "{{correct}} trên {{total}} câu đúng",
+      "starsA11y_one": "{{count}} sao",
+      "starsA11y_other": "{{count}} sao",
+      "starsAdded_one": "Cộng thêm {{count}} sao",
+      "starsAdded_other": "Cộng thêm {{count}} sao",
+      "noNewStars": "Chưa có sao mới so với kết quả tốt nhất",
+      "previousBest_one": "Kết quả tốt nhất trước đó: {{count}} sao",
+      "previousBest_other": "Kết quả tốt nhất trước đó: {{count}} sao",
+      "pendingChip": "Chờ đồng bộ",
+      "pendingBody": "Số câu đúng ở trên là tạm tính. Sao sẽ hiển thị sau khi bài được gửi lên máy chủ.",
+      "pendingBodyNoScore": "Bài đã được lưu. Sao sẽ hiển thị sau khi bài được gửi lên máy chủ.",
+      "retrySync": "Thử gửi lại",
+      "syncFailed": "Chưa gửi được bài. Vui lòng thử lại sau ít phút.",
+      "syncOffline": "Chưa có kết nối mạng. Vui lòng thử lại khi có mạng.",
+      "questionsTitle": "Kết quả từng câu",
+      "right": "Đúng",
+      "notRight": "Chưa đúng",
+      "questionLine": "Câu {{index}}: bạn chọn {{chosen}}, đáp án {{correct}}",
+      "transcriptTitle": "Lời thoại",
+      "showTranslation": "Xem bản dịch tiếng Việt",
+      "hideTranslation": "Ẩn bản dịch"
     }
   }
 }

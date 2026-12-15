@@ -14,6 +14,8 @@ import { selectRootBranch } from '../session/rootBranch';
 import { useSessionBootstrap } from '../session/useSessionActions';
 import { useLessonOutboxSync } from '../hooks/useLessonOutboxSync';
 import { ListeningClipsScreen } from '../../features/listening/presentation/ListeningClipsScreen';
+import { ListeningResultScreen } from '../../features/listening/presentation/ListeningResultScreen';
+import { ListeningSessionScreen } from '../../features/listening/presentation/ListeningSessionScreen';
 import { ListeningTopicsScreen } from '../../features/listening/presentation/ListeningTopicsScreen';
 import { useListeningOutboxSync } from '../hooks/useListeningOutboxSync';
 import { StaleSessionBanner } from '../session/StaleSessionBanner';
@@ -147,7 +149,8 @@ export function RootNavigator() {
             <Stack.Screen name="ChallengeSession" component={P.ChallengeSessionScreen} options={title('ChallengeSession')} />
             <Stack.Screen name="ListeningTopics" component={ListeningTopicsScreen} options={{ headerShown: false }} />
             <Stack.Screen name="ListeningClips" component={ListeningClipsScreen} options={{ headerShown: false }} />
-            <Stack.Screen name="ListeningSession" component={P.ListeningSessionScreen} options={title('ListeningSession')} />
+            <Stack.Screen name="ListeningSession" component={ListeningSessionScreen} options={{ headerShown: false, gestureEnabled: false }} />
+            <Stack.Screen name="ListeningResult" component={ListeningResultScreen} options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="WritingHub" component={WritingHubScreen} options={title('WritingHub')} />
             <Stack.Screen name="WritingCompose" component={WritingComposeScreen} options={title('WritingCompose')} />
             <Stack.Screen name="WritingGrading" component={WritingGradingScreen} options={title('WritingGrading')} />

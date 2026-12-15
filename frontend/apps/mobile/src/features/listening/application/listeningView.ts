@@ -8,3 +8,10 @@ export function formatClock(totalSec: number | null): string {
 /** Có tiến độ để hiện "x/y đã nghe" hay không (server chưa trả thì ẩn, API-57). */
 export const hasTopicProgress = (completedCount: number | null, clipCount: number): boolean =>
   completedCount !== null && clipCount > 0;
+
+/** Tách câu điền từ quanh chỗ trống đầu tiên (`___` trở lên). Không có chỗ trống thì toàn câu nằm ở `before`. */
+export function splitBlank(text: string): { before: string; after: string; hasBlank: boolean } {
+  const m = /_{3,}/.exec(text);
+  if (!m) return { before: text, after: '', hasBlank: false };
+  return { before: text.slice(0, m.index).trimEnd(), after: text.slice(m.index + m[0].length).trimStart(), hasBlank: true };
+}

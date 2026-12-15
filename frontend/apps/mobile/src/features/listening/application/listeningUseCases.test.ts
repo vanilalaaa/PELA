@@ -154,3 +154,14 @@ describe('nộp đáp án: outbox trước, rồi gửi (BR-13, BR-23)', () => {
     expect(await uc.pendingCount('u1')).toBe(1);
   });
 });
+
+describe('start', () => {
+  it('sinh sessionId từ bộ sinh id và ghi thời điểm bắt đầu', () => {
+    const uc = createListeningUseCases(repo(), memoryStores(), undefined, { newId: () => 'sess-1' }, () => new Date('2026-12-10T01:00:00Z'));
+    const s = uc.start(clip);
+    expect(s.sessionId).toBe('sess-1');
+    expect(s.clipId).toBe('c1');
+    expect(s.startedAt).toBe('2026-12-10T01:00:00.000Z');
+    expect(s.index).toBe(0);
+  });
+});

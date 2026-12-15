@@ -7,6 +7,7 @@ import type { NavigatorScreenParams } from '@react-navigation/native';
 import type { CefrLevel } from '../../domain/types';
 import type { SurveyAnswers } from '../../features/onboarding/application/types';
 import type { HubTab } from '../../features/writing/application/hubTabs';
+import type { ListeningResult } from '../../features/listening/application/types';
 
 /** AuthStack (UC-01): 01 Welcome, 02/03 Register, 04 Verify Email, 05/06 Login, 44b–44d quên mật khẩu. */
 export type AuthStackParamList = {
@@ -93,6 +94,11 @@ export type RootStackParamList = {
   ListeningTopics: undefined;
   ListeningClips: { topic: string };
   ListeningSession: { clipId: string };
+  /**
+   * `result` null: bài đã vào outbox (chưa có mạng hoặc server lỗi), màn hiện số câu đúng tạm (`provisional`) và nhận kết
+   * quả chấm khi đồng bộ xong. Sao chỉ do server tính (BR-23).
+   */
+  ListeningResult: { clipId: string; topic: string; sessionId: string; result: ListeningResult | null; provisional: { correct: number; total: number } | null };
   /**
    * `notice`: toast một lần khi quay về (vd. rời Soạn bài mà nháp chưa lưu được). `tab`: mở tab này (Kết quả → Bài đã
    * nộp; Làm bài khác, Để sau → Đề bài); thiếu thì mở tab chọn lần trước.

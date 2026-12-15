@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatClock, hasTopicProgress } from './listeningView';
+import { formatClock, hasTopicProgress, splitBlank } from './listeningView';
 
 describe('formatClock', () => {
   it('đổi giây sang m:ss', () => {
@@ -19,5 +19,16 @@ describe('hasTopicProgress', () => {
     expect(hasTopicProgress(null, 8)).toBe(false);
     expect(hasTopicProgress(0, 8)).toBe(true);
     expect(hasTopicProgress(2, 0)).toBe(false);
+  });
+});
+
+describe('splitBlank', () => {
+  it('tách quanh chỗ trống', () => {
+    expect(splitBlank('Boarding starts at gate ____.')).toEqual({ before: 'Boarding starts at gate', after: '.', hasBlank: true });
+    expect(splitBlank('___ is late')).toEqual({ before: '', after: 'is late', hasBlank: true });
+  });
+  it('không có chỗ trống', () => {
+    expect(splitBlank('What time is it?')).toEqual({ before: 'What time is it?', after: '', hasBlank: false });
+    expect(splitBlank('a __ b').hasBlank).toBe(false);
   });
 });

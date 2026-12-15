@@ -236,6 +236,8 @@ export const useCases: UseCases = {
     createApiListeningRepository(clientFor('listening')),
     { content: createWatermelonListeningContentCache(getDatabase), outbox: createWatermelonListeningOutbox(getDatabase) },
     createExpoAudioPrefetch(),
+    idGenerator,
+    () => new Date(),
   ),
   profile: createProfileUseCases(
     legacy('profile', legacyMocks.profile),

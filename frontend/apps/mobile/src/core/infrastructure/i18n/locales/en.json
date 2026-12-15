@@ -1446,6 +1446,58 @@
       "questions_one": "{{count}} question",
       "questions_other": "{{count}} questions",
       "offlineBody": "Please connect to the internet to load the clips for the first time."
+    },
+    "session": {
+      "eyebrow": "Listening · {{topic}} · Question {{index}}/{{total}}",
+      "heading": {
+        "choose_heard": "Listen and choose the right phrase",
+        "fill_blank": "Listen and fill in the missing word",
+        "dialogue_question": "Listen to the dialogue and answer"
+      },
+      "replaysLeft_one": "{{count}} replay left",
+      "replaysLeft_other": "{{count}} replays left",
+      "noReplays": "No replays left for this question",
+      "audioError": "The audio could not be played. Please press play again.",
+      "check": "Check",
+      "next": "Continue",
+      "finish": "Finish",
+      "correct": "Correct",
+      "wrong": "Not quite",
+      "exit": "Leave the clip",
+      "exitTitle": "Leave this clip?",
+      "exitMessage": "Your answers in this clip are not saved. Please confirm if you want to leave.",
+      "exitCancel": "Stay",
+      "exitConfirm": "Leave",
+      "audioNotReadyTitle": "This clip is not ready",
+      "audioNotReadyBody": "The audio for this clip is still being prepared. Please choose another clip or come back later.",
+      "pickAnother": "Choose another clip",
+      "offlineBody": "Please connect to the internet to load this clip for the first time."
+    },
+    "result": {
+      "another": "Another clip",
+      "backToTopics": "Back to topics",
+      "correctLabel": "correct answers",
+      "scoreA11y": "{{correct}} of {{total}} correct",
+      "starsA11y_one": "{{count}} star",
+      "starsA11y_other": "{{count}} stars",
+      "starsAdded_one": "{{count}} star added",
+      "starsAdded_other": "{{count}} stars added",
+      "noNewStars": "No new stars compared with your best result",
+      "previousBest_one": "Previous best: {{count}} star",
+      "previousBest_other": "Previous best: {{count}} stars",
+      "pendingChip": "Waiting to sync",
+      "pendingBody": "The correct count above is provisional. Stars will appear once the clip is sent to the server.",
+      "pendingBodyNoScore": "The clip is saved. Stars will appear once it is sent to the server.",
+      "retrySync": "Try sending again",
+      "syncFailed": "The clip could not be sent. Please try again in a few minutes.",
+      "syncOffline": "There is no connection. Please try again when you are online.",
+      "questionsTitle": "Results by question",
+      "right": "Correct",
+      "notRight": "Not quite",
+      "questionLine": "Question {{index}}: you chose {{chosen}}, answer {{correct}}",
+      "transcriptTitle": "Transcript",
+      "showTranslation": "Show Vietnamese translation",
+      "hideTranslation": "Hide translation"
     }
   }
 }
