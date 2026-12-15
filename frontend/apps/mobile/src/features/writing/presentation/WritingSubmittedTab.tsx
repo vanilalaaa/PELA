@@ -134,7 +134,10 @@ export function WritingSubmittedTab({ vm, onOpen, onShowPrompts }: WritingSubmit
             {t('writing.history.emptyTitle')}
           </Text>
           <Text style={[theme.typeScale.body, styles.center, { color: theme.colors.textSecondary }]}>{t('writing.history.emptyBody')}</Text>
-          <Button label={t('writing.history.toPrompts')} variant="secondary" onPress={onShowPrompts} testID="writing-submitted-to-prompts" />
+          {/* Button không phải fullWidth tự canh trái (alignSelf); bọc View để canh giữa như chữ phía trên. */}
+          <View>
+            <Button label={t('writing.history.toPrompts')} variant="secondary" onPress={onShowPrompts} testID="writing-submitted-to-prompts" />
+          </View>
         </View>
       );
     }
