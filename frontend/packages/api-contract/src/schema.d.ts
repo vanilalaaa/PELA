@@ -1643,8 +1643,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * [Legacy] Lịch sử bài viết và xu hướng điểm (Writing.History.List)
-         * @description Giữ cho client đang dùng (gồm cả nháp). Danh sách có phân trang, không gồm nháp, dùng `GET /practice/writing/history`.
+         * [Deprecated] Lịch sử bài viết và xu hướng điểm (Writing.History.List)
+         * @deprecated
+         * @description K33 (ADR 0011): dùng `GET /practice/writing/history` (có phân trang, không gồm nháp). Endpoint này bị xoá trước khi
+         *     phát hành, sau khi mobile chuyển sang `/history`.
          */
         get: operations["listWritingSubmissions"];
         put?: never;
@@ -1718,10 +1720,21 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Cập nhật nội dung bài nháp (UC-10) - ghi đè, đề giữ nguyên */
+        /**
+         * Cập nhật nội dung bài nháp (UC-10, Offline.Sync.Conflict) - ghi đè, đề giữ nguyên
+         * @description K31 (ADR 0011): bản ghi sau thắng theo giờ server. `baseUpdatedAt` là `updatedAt` của bản client đã thấy; bản trên
+         *     server mới hơn thì vẫn ghi đè, nhưng bản cũ được giữ trong `sync_conflict` `sync.conflict_retention_days` ngày (DI-4)
+         *     và trả `conflict = true`. Nội dung gửi lên trùng bản hiện có (gửi lại do mất phản hồi) thì không đổi gì,
+         *     `conflict = false`. So sánh tới mili giây. Dùng `updatedAt` trả về làm `baseUpdatedAt` cho lần sau.
+         */
         put: operations["updateWritingDraft"];
         post?: never;
-        delete?: never;
+        /**
+         * Xoá bài nháp (UC-10, Writing.Draft)
+         * @description K32 (ADR 0011): xoá hẳn. Nháp không có (đã xoá, hoặc không phải của người gọi) vẫn trả 204 để gửi lại từ outbox an
+         *     toàn. Nháp đã nộp là bài nộp, không xoá được.
+         */
+        delete: operations["deleteWritingDraft"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2551,6 +2564,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sync/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Đẩy một lô bản ghi outbox (UC-14, Offline.Sync, BR-13, BR-23, PER-5)
+         * @description **Hợp đồng đã chốt, backend chưa làm (P14A).** Trong lúc chờ, mobile gửi từng loại vào endpoint riêng của nó. ADR 0014.
+         *
+         *     Mỗi bản ghi đi qua đúng use case của endpoint tương ứng, nên cùng luật, cùng mã lỗi và cùng tính idempotent:
+         *
+         *     | `kind` | Endpoint tương ứng | Khoá chống trùng |
+         *     |---|---|---|
+         *     | `lesson_answers` | `POST /lessons/{lessonId}/complete` | `payload.sessionId` |
+         *     | `challenge_answers` | `POST /challenge/{sessionId}/complete` | `payload.sessionId` |
+         *     | `listening_answers` | `POST /practice/listening/sessions` | `payload.sessionId` |
+         *     | `writing_draft` | `POST` rồi `PUT /practice/writing/drafts` | `payload.draftId` + nội dung |
+         *     | `writing_draft_delete` | `DELETE /practice/writing/drafts/{draftId}` | `payload.draftId` |
+         *     | `app_report` | `POST /app-reports` | `payload.reportId` |
+         *
+         *     - Xử lý tuần tự theo thứ tự trong `records`; client gửi theo thứ tự tạo. Mỗi bản ghi một transaction: một bản ghi
+         *       hỏng không ảnh hưởng bản ghi khác. `results` cùng thứ tự và cùng số phần tử với `records`.
+         *     - Tối đa `sync.batch_max` (50) bản ghi; ít hơn 20 vẫn nhận khi hàng đợi chỉ còn bấy nhiêu.
+         *     - Chỉ nhận dữ liệu thô. Star, streak, SM-2 do server tính lại; trường lạ trong payload bị bỏ qua (BR-23, ROB-3).
+         *     - Client xoá bản ghi khỏi outbox khi nhận `accepted`, `duplicate` hoặc `conflict`. `rejected` thì giữ lại: gửi lại sau
+         *       nếu `error.retryable`, ngược lại hiển thị cho người học. Mất phản hồi thì gửi lại cả lô.
+         *     - Đẩy xong, client gọi `GET /sync/pull` để nhận SM-2 và tiến độ mới.
+         *     - Final Test, Placement, Level-up, nộp Writing để chấm và tạo đề AI cần mạng (Offline.OnlineOnly), không đi qua đây.
+         *     - Mỗi lần gọi ghi một dòng `sync_log` (giữ `sync.log_retention_days` ngày, DI-2).
+         */
+        post: operations["syncPush"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sync/pull": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kéo thay đổi từ lần đồng bộ trước (UC-14, Offline.Prefetch, Offline.Sync)
+         * @description **Hợp đồng đã chốt, backend chưa làm (P14A).** ADR 0014.
+         *
+         *     - Không gửi `since` = lần đầu: trả toàn bộ. `cursor` là chuỗi do server cấp, client lưu và gửi lại nguyên văn.
+         *     - Áp dụng `changes` và lưu `cursor` trong cùng một transaction trên máy. `hasMore = true` thì gọi tiếp với `cursor` mới.
+         *     - `reset = true`: cursor quá cũ, không đọc được, hoặc của tài khoản khác. Client xoá các bảng có trong `changes` rồi áp
+         *       dụng (trang đầu của một lần kéo toàn bộ); không đụng tới `outbox`.
+         *     - Server có thể trả bản ghi mới trong `updated`; client tạo mới nếu chưa có (`sendCreatedAsUpdated` của WatermelonDB).
+         *       Một bản ghi có thể được trả lại ở lần kéo sau; áp dụng lại không đổi kết quả.
+         *     - Bản ghi còn chờ trong outbox (vd nháp đang sửa) không bị bản kéo về ghi đè.
+         *     - Phạm vi: Topic, Lesson đã publish và bài nghe published của cấp hiện tại; từ vựng kho chung của cấp hiện tại (làm cả
+         *       nhiễu khi sinh Daily offline) cộng mọi từ có thẻ ôn của learner, kể cả từ riêng. Dữ liệu của learner chỉ là của người
+         *       gọi (SEC-4). Nội dung bị ngừng hoặc xoá nằm trong `deleted`.
+         *     - Câu hỏi của Lesson lấy ở `GET /lessons/{lessonId}`, phiên Challenge ở `GET /challenge/daily|weekly`, câu hỏi và URL
+         *       audio của bài nghe ở `GET /practice/listening/clips/{clipId}`. Transcript không có ở đây vì chỉ xem sau khi nộp.
+         */
+        get: operations["syncPull"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3062,6 +3149,507 @@ export interface components {
                     audioUrl?: string | null;
                 }[];
             }[];
+        };
+        LessonCompleteRequest: {
+            /** Format: uuid */
+            sessionId: string;
+            /** Format: date-time */
+            startedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Giờ thiết bị; tương lai thì dùng giờ server
+             */
+            completedAt?: string | null;
+            answers: {
+                /** Format: uuid */
+                questionId: string;
+                answer?: string | null;
+                /** Format: date-time */
+                answeredAt?: string | null;
+                attemptNo: number;
+            }[];
+        };
+        ChallengeCompleteRequest: {
+            answers: {
+                /** Format: uuid */
+                itemId: string;
+                answer?: string | null;
+                /** Format: date-time */
+                answeredAt?: string | null;
+            }[];
+        };
+        AppReportRequest: {
+            /** Format: uuid */
+            reportId: string;
+            /** @enum {string} */
+            category: "bug" | "wrong_content" | "suggestion" | "other";
+            message: string;
+            /** @enum {string} */
+            source: "settings" | "shake";
+            context?: {
+                screen?: string;
+                appVersion?: string;
+                device?: string;
+                os?: string;
+            };
+            /** Format: uuid */
+            questionId?: string | null;
+            /** Format: uuid */
+            clipId?: string | null;
+        };
+        WritingDraftCreateRequest: {
+            /** Format: uuid */
+            draftId: string;
+            /**
+             * @default freeform
+             * @enum {string}
+             */
+            promptSource: "bank" | "ai_generated" | "freeform";
+            /** Format: uuid */
+            promptQuestionId?: string | null;
+            /** Format: uuid */
+            ragCacheId?: string | null;
+            text?: string;
+        };
+        /** @description Một dòng outbox; `kind` quyết định dạng của `payload`. */
+        SyncRecord: components["schemas"]["SyncRecordLessonAnswers"] | components["schemas"]["SyncRecordChallengeAnswers"] | components["schemas"]["SyncRecordListeningAnswers"] | components["schemas"]["SyncRecordWritingDraft"] | components["schemas"]["SyncRecordWritingDraftDelete"] | components["schemas"]["SyncRecordAppReport"];
+        SyncRecordLessonAnswers: {
+            /**
+             * Format: uuid
+             * @description Id dòng outbox do client sinh
+             */
+            id: string;
+            /** @enum {string} */
+            kind: "lesson_answers";
+            /**
+             * Format: date-time
+             * @description Giờ thiết bị lúc ghi
+             */
+            createdAt: string;
+            payload: components["schemas"]["LessonCompleteRequest"] & {
+                /** Format: uuid */
+                lessonId: string;
+            };
+        };
+        SyncRecordChallengeAnswers: {
+            /**
+             * Format: uuid
+             * @description Id dòng outbox do client sinh
+             */
+            id: string;
+            /** @enum {string} */
+            kind: "challenge_answers";
+            /**
+             * Format: date-time
+             * @description Giờ thiết bị lúc ghi
+             */
+            createdAt: string;
+            payload: components["schemas"]["ChallengeCompleteRequest"] & {
+                /** Format: uuid */
+                sessionId: string;
+                /**
+                 * @description Bắt buộc khi phiên do app sinh lúc offline (UC-21 A1), null khi phiên lấy từ server. App sinh bằng
+                 *     `composeChallenge` và `generateItems` với seed = fnv1a32("{userId}:{date}:{type}"), `sessionId` =
+                 *     `deterministicQuestionId(seed, 0)`. Server kiểm `sessionId`, câu có khớp từ vựng
+                 *     (`isPayloadConsistentWithVocab`) và learner có quyền với từ đó; sai → `rejected`
+                 *     `OFFLINE_SESSION_INVALID`. Đáp án đúng luôn do server suy từ kho từ. Ngày đó đã có phiên khác hoàn thành →
+                 *     `rejected` `ALREADY_COMPLETED` (BR-5); phiên khác còn dở thì bị phiên này thay.
+                 */
+                offlineSession?: {
+                    /** @enum {string} */
+                    type: "daily" | "weekly";
+                    /**
+                     * Format: date
+                     * @description Ngày theo múi giờ learner (BR-5)
+                     */
+                    challengeDate: string;
+                    items: {
+                        /** Format: uuid */
+                        itemId: string;
+                        position: number;
+                        /** Format: uuid */
+                        vocabId: string;
+                        /** @enum {string} */
+                        type: "mcq" | "fill_blank" | "spelling" | "listen_choose";
+                        /**
+                         * @description Chỉ với mcq
+                         * @enum {string|null}
+                         */
+                        direction?: "word_to_meaning" | "meaning_to_word" | null;
+                        /** @enum {string} */
+                        source: "due_review" | "weak" | "new_vocab";
+                        prompt: string;
+                        options: string[];
+                    }[];
+                } | null;
+            };
+        };
+        SyncRecordListeningAnswers: {
+            /**
+             * Format: uuid
+             * @description Id dòng outbox do client sinh
+             */
+            id: string;
+            /** @enum {string} */
+            kind: "listening_answers";
+            /**
+             * Format: date-time
+             * @description Giờ thiết bị lúc ghi
+             */
+            createdAt: string;
+            payload: components["schemas"]["ListeningSubmitRequest"];
+        };
+        SyncRecordWritingDraft: {
+            /**
+             * Format: uuid
+             * @description Id dòng outbox do client sinh
+             */
+            id: string;
+            /** @enum {string} */
+            kind: "writing_draft";
+            /**
+             * Format: date-time
+             * @description Giờ thiết bị lúc ghi
+             */
+            createdAt: string;
+            /** @description Toàn bộ nháp tại lúc ghi. Chưa có trên server thì tạo, có rồi thì ghi đè nội dung (đề giữ nguyên). */
+            payload: components["schemas"]["WritingDraftCreateRequest"] & {
+                text: string;
+                /**
+                 * Format: date-time
+                 * @description `updatedAt` của bản client đã thấy từ server; null khi chưa từng thấy. Server có bản khác nội dung và mới hơn
+                 *     (hoặc base null) → ghi đè, giữ bản cũ ở `sync_conflict`, trả `conflict` (K31).
+                 */
+                baseUpdatedAt: string | null;
+            };
+        };
+        SyncRecordWritingDraftDelete: {
+            /**
+             * Format: uuid
+             * @description Id dòng outbox do client sinh
+             */
+            id: string;
+            /** @enum {string} */
+            kind: "writing_draft_delete";
+            /**
+             * Format: date-time
+             * @description Giờ thiết bị lúc ghi
+             */
+            createdAt: string;
+            payload: {
+                /** Format: uuid */
+                draftId: string;
+            };
+        };
+        SyncRecordAppReport: {
+            /**
+             * Format: uuid
+             * @description Id dòng outbox do client sinh
+             */
+            id: string;
+            /** @enum {string} */
+            kind: "app_report";
+            /**
+             * Format: date-time
+             * @description Giờ thiết bị lúc ghi
+             */
+            createdAt: string;
+            payload: components["schemas"]["AppReportRequest"];
+        };
+        SyncPushResult: {
+            /**
+             * Format: uuid
+             * @description sync_log.sync_id
+             */
+            syncId: string;
+            /**
+             * @description success = không có bản ghi rejected; failed = mọi bản ghi rejected
+             * @enum {string}
+             */
+            status: "success" | "partial" | "failed";
+            /** @description Số bản ghi không bị rejected */
+            recordsSynced: number;
+            /** Format: date-time */
+            syncStartedAt: string;
+            /** Format: date-time */
+            syncCompletedAt: string;
+            results: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                kind: "lesson_answers" | "challenge_answers" | "listening_answers" | "writing_draft" | "writing_draft_delete" | "app_report";
+                /**
+                 * @description accepted = đã ghi; duplicate = đã ghi ở lần gửi trước, không tính lại; conflict = đã ghi và giữ lại bản cũ
+                 *     bị ghi đè (chỉ writing_draft); rejected = không ghi.
+                 * @enum {string}
+                 */
+                status: "accepted" | "duplicate" | "conflict" | "rejected";
+                /** @description Giá trị chuẩn để ghi đè giá trị tạm (BR-23); null khi rejected hoặc loại bản ghi không có */
+                outcome?: components["schemas"]["SyncRecordOutcome"] | null;
+                /** @description Chỉ có khi rejected */
+                error?: {
+                    /** @description Mã của endpoint tương ứng (vd LESSON_LOCKED, DRAFT_ALREADY_SUBMITTED), VALIDATION_FAILED, UNKNOWN_RECORD_KIND hoặc INTERNAL_ERROR */
+                    code: string;
+                    message: string;
+                    /** @description Như `error.details` của endpoint tương ứng */
+                    details?: unknown;
+                    /** @description true chỉ khi lỗi tạm thời ở server */
+                    retryable: boolean;
+                } | null;
+            }[];
+            /** @description Tổng sau khi xử lý cả lô */
+            canonical: {
+                starTotal: number;
+                currentStreak: number;
+                longestStreak: number;
+                /** Format: date */
+                lastActiveDate?: string | null;
+            };
+        };
+        /** @description Bài học, Challenge và bài nghe có điểm, sao; nháp Writing có `updatedAt`. */
+        SyncRecordOutcome: {
+            correctCount?: number;
+            totalCount?: number;
+            starsEarned?: number;
+            /** @description Phần cộng vào tổng (BR-36) */
+            starsAdded?: number;
+            newBadgeIds?: string[];
+            unlockedTopicIds?: string[];
+            /**
+             * Format: date-time
+             * @description Dùng làm `baseUpdatedAt` cho lần sửa sau
+             */
+            updatedAt?: string;
+        };
+        SyncPullResult: {
+            cursor: string;
+            hasMore: boolean;
+            reset: boolean;
+            /** @description Luôn đủ mọi bảng, bảng không đổi có ba mảng rỗng. Tên bảng là dạng camelCase của bảng trên máy. */
+            changes: {
+                vocabulary: {
+                    created: components["schemas"]["SyncVocabulary"][];
+                    updated: components["schemas"]["SyncVocabulary"][];
+                    /** @description id */
+                    deleted: string[];
+                };
+                topic: {
+                    created: components["schemas"]["SyncTopic"][];
+                    updated: components["schemas"]["SyncTopic"][];
+                    /** @description id */
+                    deleted: string[];
+                };
+                lesson: {
+                    created: components["schemas"]["SyncLesson"][];
+                    updated: components["schemas"]["SyncLesson"][];
+                    /** @description id */
+                    deleted: string[];
+                };
+                lessonVocab: {
+                    created: components["schemas"]["SyncLessonVocab"][];
+                    updated: components["schemas"]["SyncLessonVocab"][];
+                    /** @description id */
+                    deleted: string[];
+                };
+                lessonProgress: {
+                    created: components["schemas"]["SyncLessonProgress"][];
+                    updated: components["schemas"]["SyncLessonProgress"][];
+                    /** @description id */
+                    deleted: string[];
+                };
+                topicProgress: {
+                    created: components["schemas"]["SyncTopicProgress"][];
+                    updated: components["schemas"]["SyncTopicProgress"][];
+                    /** @description id */
+                    deleted: string[];
+                };
+                reviewCard: {
+                    created: components["schemas"]["SyncReviewCard"][];
+                    updated: components["schemas"]["SyncReviewCard"][];
+                    /** @description id */
+                    deleted: string[];
+                };
+                listeningClip: {
+                    created: components["schemas"]["SyncListeningClip"][];
+                    updated: components["schemas"]["SyncListeningClip"][];
+                    /** @description id */
+                    deleted: string[];
+                };
+                writingDraft: {
+                    created: components["schemas"]["SyncWritingDraft"][];
+                    updated: components["schemas"]["SyncWritingDraft"][];
+                    /** @description id */
+                    deleted: string[];
+                };
+                streak: {
+                    created: components["schemas"]["SyncStreak"][];
+                    updated: components["schemas"]["SyncStreak"][];
+                    /** @description id */
+                    deleted: string[];
+                };
+                userStats: {
+                    created: components["schemas"]["SyncUserStats"][];
+                    updated: components["schemas"]["SyncUserStats"][];
+                    /** @description id */
+                    deleted: string[];
+                };
+            };
+        };
+        /** @description id = vocabId */
+        SyncVocabulary: {
+            id: string;
+            word: string;
+            meaning: string;
+            partOfSpeech?: string | null;
+            ipa?: string | null;
+            exampleSentence?: string | null;
+            exampleMeaning?: string | null;
+            audioUrl?: string | null;
+            imageUrl?: string | null;
+            topic?: string | null;
+            /** @enum {string|null} */
+            cefrLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | null;
+            /** @enum {string} */
+            source: "curated" | "writing";
+        };
+        /** @description id = topicId */
+        SyncTopic: {
+            id: string;
+            cefrLevel: components["schemas"]["CefrLevel"];
+            name: string;
+            orderIndex: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @description id = lessonId */
+        SyncLesson: {
+            id: string;
+            /** Format: uuid */
+            topicId: string;
+            orderIndex: number;
+            newWordCount: number;
+        };
+        /** @description id = "{lessonId}:{vocabId}" */
+        SyncLessonVocab: {
+            id: string;
+            /** Format: uuid */
+            lessonId: string;
+            /** Format: uuid */
+            vocabId: string;
+            isNewWord: boolean;
+        };
+        /** @description id = progressId */
+        SyncLessonProgress: {
+            id: string;
+            /** Format: uuid */
+            lessonId: string;
+            /** @enum {string} */
+            status: "not_started" | "in_progress" | "completed";
+            starsEarned?: number | null;
+            correctCount?: number | null;
+            totalCount?: number | null;
+            resumeState?: {
+                [key: string]: unknown;
+            } | null;
+            /** Format: date-time */
+            completedAt?: string | null;
+        };
+        /** @description id = topicId */
+        SyncTopicProgress: {
+            id: string;
+            /** @enum {string} */
+            status: "available" | "in_progress" | "completed" | "locked";
+            starsEarnedSinceLock: number;
+            unlockCycle: number;
+            /** Format: date-time */
+            lockedAt?: string | null;
+            /** Format: date-time */
+            unlockedAt?: string | null;
+            /** Format: date-time */
+            completedAt?: string | null;
+        };
+        /** @description id = cardId; đủ trường để chạy SM2.DueList trên máy */
+        SyncReviewCard: {
+            id: string;
+            /** Format: uuid */
+            vocabId: string;
+            easinessFactor: number;
+            intervalDays: number;
+            repetitionCount: number;
+            errorCount: number;
+            /** Format: date */
+            nextReviewDate: string;
+            /** Format: date-time */
+            lastReviewedAt?: string | null;
+            /** @enum {string} */
+            status: "new" | "learning" | "review" | "lapsed" | "mastered";
+            consecutiveIncorrectCount: number;
+            needsReinforcement: boolean;
+            /** @enum {string} */
+            origin: "topic" | "writing";
+            inPool: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @description id = clipId */
+        SyncListeningClip: {
+            id: string;
+            topic: string;
+            title: string;
+            cefrLevel: components["schemas"]["CefrLevel"];
+            orderIndex: number;
+            durationSec?: number | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @description id = draftId; nháp đã nộp hoặc đã xoá nằm trong deleted */
+        SyncWritingDraft: {
+            id: string;
+            /** @enum {string} */
+            promptSource: "bank" | "ai_generated" | "freeform";
+            /** Format: uuid */
+            promptQuestionId?: string | null;
+            /** Format: uuid */
+            ragCacheId?: string | null;
+            promptText?: string | null;
+            text: string;
+            wordCount: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @description id = userId */
+        SyncStreak: {
+            id: string;
+            currentStreak: number;
+            longestStreak: number;
+            restoresUsed: number;
+            /** Format: date */
+            restoresMonth?: string | null;
+            brokenStreak?: number | null;
+            /** Format: date */
+            brokenOn?: string | null;
+            /** Format: date */
+            lastActiveDate?: string | null;
+        };
+        /** @description id = userId */
+        SyncUserStats: {
+            id: string;
+            lessonsCompleted: number;
+            wordsMastered: number;
+            finalTestsPassed: number;
+            writingsSubmitted: number;
+            listeningCompleted: number;
+            dailyChallengesDone: number;
+            friendsCount: number;
+            starTotal: number;
+            /** Format: date-time */
+            updatedAt: string;
         };
         WritingDraft: {
             /** Format: uuid */
@@ -5376,25 +5964,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    /** Format: uuid */
-                    sessionId: string;
-                    /** Format: date-time */
-                    startedAt?: string | null;
-                    /**
-                     * Format: date-time
-                     * @description Giờ thiết bị; tương lai thì dùng giờ server
-                     */
-                    completedAt?: string | null;
-                    answers: {
-                        /** Format: uuid */
-                        questionId: string;
-                        answer?: string | null;
-                        /** Format: date-time */
-                        answeredAt?: string | null;
-                        attemptNo: number;
-                    }[];
-                };
+                "application/json": components["schemas"]["LessonCompleteRequest"];
             };
         };
         responses: {
@@ -5787,15 +6357,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    answers: {
-                        /** Format: uuid */
-                        itemId: string;
-                        answer?: string | null;
-                        /** Format: date-time */
-                        answeredAt?: string | null;
-                    }[];
-                };
+                "application/json": components["schemas"]["ChallengeCompleteRequest"];
             };
         };
         responses: {
@@ -6570,25 +7132,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    /** Format: uuid */
-                    reportId: string;
-                    /** @enum {string} */
-                    category: "bug" | "wrong_content" | "suggestion" | "other";
-                    message: string;
-                    /** @enum {string} */
-                    source: "settings" | "shake";
-                    context?: {
-                        screen?: string;
-                        appVersion?: string;
-                        device?: string;
-                        os?: string;
-                    };
-                    /** Format: uuid */
-                    questionId?: string | null;
-                    /** Format: uuid */
-                    clipId?: string | null;
-                };
+                "application/json": components["schemas"]["AppReportRequest"];
             };
         };
         responses: {
@@ -7936,20 +8480,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    /** Format: uuid */
-                    draftId: string;
-                    /**
-                     * @default freeform
-                     * @enum {string}
-                     */
-                    promptSource?: "bank" | "ai_generated" | "freeform";
-                    /** Format: uuid */
-                    promptQuestionId?: string | null;
-                    /** Format: uuid */
-                    ragCacheId?: string | null;
-                    text?: string;
-                };
+                "application/json": components["schemas"]["WritingDraftCreateRequest"];
             };
         };
         responses: {
@@ -8007,6 +8538,11 @@ export interface operations {
             content: {
                 "application/json": {
                     text: string;
+                    /**
+                     * Format: date-time
+                     * @description `updatedAt` của bản nháp client đã thấy
+                     */
+                    baseUpdatedAt: string;
                 };
             };
         };
@@ -8017,7 +8553,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WritingDraft"];
+                    "application/json": components["schemas"]["WritingDraft"] & {
+                        /** @description true khi đã ghi đè một bản mới hơn bản client từng thấy */
+                        conflict: boolean;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -8041,6 +8580,37 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationFailed"];
+        };
+    };
+    deleteWritingDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draftId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Không còn nháp này */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+            /** @description DRAFT_ALREADY_SUBMITTED, details {status} */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     listWritingHistory: {
@@ -10134,6 +10704,85 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    syncPush: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Cùng id với `PUT /devices/{deviceId}` */
+                    deviceId: string;
+                    records: components["schemas"]["SyncRecord"][];
+                };
+            };
+        };
+        responses: {
+            /** @description Đã xử lý cả lô (từng bản ghi có trạng thái riêng) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncPushResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+            /**
+             * @description VALIDATION_FAILED cho cả lô, không xử lý bản ghi nào: thiếu `deviceId`, lô rỗng hoặc quá `sync.batch_max`, `id` thiếu
+             *     hoặc trùng trong lô. Payload của riêng một bản ghi sai thì bản ghi đó `rejected`, các bản ghi khác vẫn xử lý.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    syncPull: {
+        parameters: {
+            query?: {
+                /** @description `cursor` của lần kéo trước */
+                since?: string;
+                /** @description Số bản ghi tối đa của mọi bảng cộng lại */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Thay đổi */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncPullResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+            /** @description Mã: ONBOARDING_INCOMPLETE (chưa có cấp độ) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
         };
     };
 }

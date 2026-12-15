@@ -20,7 +20,7 @@ public interface WritingSubmissionPort {
     boolean insert(NewSubmission submission);
 
     /** Cập nhật bản nháp đã có thành bài nộp/nháp mới (cùng chủ, đang ở trạng thái draft). */
-    boolean updateDraft(NewSubmission submission);
+    boolean updateDraft(NewSubmission submission, Instant at);
 
     /**
      * Bài đang giữ lượt chấm (BR-29) trong số bài nộp ([submitted_at]) thuộc khoảng [from, to): đã chấm (graded) và

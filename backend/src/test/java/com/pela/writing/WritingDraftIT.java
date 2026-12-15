@@ -1,13 +1,21 @@
 package com.pela.writing;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import com.pela.support.PostgresIntegrationTest;
+import com.pela.sync.application.port.in.PurgeSyncConflictsUseCase;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,11 +31,16 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @AutoConfigureMockMvc
 class WritingDraftIT extends PostgresIntegrationTest {
 
+    static final String DRAFTS = "/v1/practice/writing/drafts/";
+
     @Autowired
     MockMvc mvc;
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    PurgeSyncConflictsUseCase purge;
 
     UUID learner;
     UUID other;
@@ -63,13 +76,14 @@ class WritingDraftIT extends PostgresIntegrationTest {
         String body = "{\"draftId\":\"" + draft + "\",\"promptSource\":\"freeform\",\"text\":\"short start\"}";
         json(learner, post("/v1/practice/writing/drafts"), body).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.wordCount").value(2));
-        json(learner, put("/v1/practice/writing/drafts/" + draft), "{\"text\":\"" + words(25) + "\"}")
+        json(learner, put("/v1/practice/writing/drafts/" + draft), edit(words(25), updatedAt(draft)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.wordCount").value(25));
         // Gửi lại POST không ghi đè bản đã sửa
         json(learner, post("/v1/practice/writing/drafts"), body).andExpect(status().isOk())
                 .andExpect(jsonPath("$.wordCount").value(25));
         json(other, post("/v1/practice/writing/drafts"), body).andExpect(status().isConflict());
-        json(other, put("/v1/practice/writing/drafts/" + draft), "{\"text\":\"x\"}").andExpect(status().isNotFound());
+        json(other, put("/v1/practice/writing/drafts/" + draft), edit("x", updatedAt(draft)))
+                .andExpect(status().isNotFound());
         call(learner, get("/v1/practice/writing/drafts")).andExpect(jsonPath("$.items.length()").value(1));
         call(learner, get("/v1/practice/writing/history")).andExpect(jsonPath("$.total").value(0));
 
@@ -80,11 +94,122 @@ class WritingDraftIT extends PostgresIntegrationTest {
         call(learner, get("/v1/practice/writing/history").param("limit", "10"))
                 .andExpect(jsonPath("$.total").value(1))
                 .andExpect(jsonPath("$.items[0].submissionId").value(draft.toString()));
-        json(learner, put("/v1/practice/writing/drafts/" + draft), "{\"text\":\"x\"}")
+        json(learner, put("/v1/practice/writing/drafts/" + draft), edit("x", "2026-01-01T00:00:00Z"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error.code").value("DRAFT_ALREADY_SUBMITTED"));
         call(learner, get("/v1/practice/writing/history").param("page", "0"))
                 .andExpect(status().isUnprocessableEntity());
+    }
+
+    /** K31: máy B sửa từ bản cũ vẫn thắng, bản của máy A được giữ 30 ngày (DI-4). */
+    @Test
+    void staleUpdateOverwritesAndKeepsLosingVersion() throws Exception {
+        UUID draft = newDraft("first");
+        String base = updatedAt(draft);
+        json(learner, put(DRAFTS + draft), edit("from device A", base)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.conflict").value(false)).andExpect(jsonPath("$.text").value("from device A"));
+        assertThat(conflicts(draft)).isEmpty();
+
+        json(learner, put(DRAFTS + draft), edit("from device B", base)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.conflict").value(true)).andExpect(jsonPath("$.draftId").value(draft.toString()))
+                .andExpect(jsonPath("$.text").value("from device B"));
+        assertThat(conflicts(draft)).singleElement().satisfies(c -> {
+            assertThat(c).containsEntry("user_id", learner).containsEntry("entity_type", "writing_draft")
+                    .containsEntry("text", "from device A").containsEntry("days", 30);
+        });
+
+        // Gửi lại do mất phản hồi: base vẫn cũ nhưng nội dung đã có, không phải xung đột
+        json(learner, put(DRAFTS + draft), edit("from device B", base)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.conflict").value(false));
+        // Base chỉ tới mili giây (Date của JS) vẫn là bản mới nhất
+        String millis = Instant.parse(updatedAt(draft)).truncatedTo(ChronoUnit.MILLIS).toString();
+        json(learner, put(DRAFTS + draft), edit("third", millis)).andExpect(jsonPath("$.conflict").value(false));
+        assertThat(conflicts(draft)).hasSize(1);
+
+        json(learner, put(DRAFTS + draft), "{\"text\":\"x\"}").andExpect(status().isUnprocessableEntity());
+    }
+
+    /** Nộp khi hết lượt cũng ghi đè nháp, nên phải đổi updatedAt để máy khác phát hiện được. */
+    @Test
+    void quotaExceededSubmitChangesDraftVersion() throws Exception {
+        UUID draft = newDraft("first");
+        String base = updatedAt(draft);
+        int limit = jdbc.queryForObject("SELECT value::text::int FROM system_setting WHERE setting_key = "
+                + "'writing.daily_limit'", Integer.class);
+        for (int i = 0; i < limit; i++) {
+            jdbc.update("""
+                    INSERT INTO writing_submission (submission_id, user_id, prompt_source, submitted_text, word_count,
+                                                    grading_status, submitted_at)
+                    VALUES (?, ?, 'freeform', 'x', 25, 'graded', now())
+                    """, UUID.randomUUID(), learner);
+        }
+        json(learner, post("/v1/practice/writing/submissions"), "{\"submissionId\":\"" + draft
+                + "\",\"promptSource\":\"freeform\",\"text\":\"" + words(25) + "\"}")
+                .andExpect(status().isTooManyRequests());
+        json(learner, put(DRAFTS + draft), edit("other device", base)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.conflict").value(true));
+        assertThat(conflicts(draft)).singleElement().satisfies(c -> assertThat(c).containsEntry("text", words(25)));
+    }
+
+    /** K32. */
+    @Test
+    void deleteIsIdempotentAndRejectsSubmittedDraft() throws Exception {
+        UUID draft = newDraft("to delete");
+        call(other, delete(DRAFTS + draft)).andExpect(status().isNoContent());
+        call(learner, get("/v1/practice/writing/drafts")).andExpect(jsonPath("$.items.length()").value(1));
+        call(learner, delete(DRAFTS + draft)).andExpect(status().isNoContent());
+        call(learner, delete(DRAFTS + draft)).andExpect(status().isNoContent());
+        call(learner, get("/v1/practice/writing/drafts")).andExpect(jsonPath("$.items.length()").value(0));
+
+        UUID submitted = newDraft("x");
+        json(learner, post("/v1/practice/writing/submissions"), "{\"submissionId\":\"" + submitted
+                + "\",\"promptSource\":\"freeform\",\"text\":\"" + words(25) + "\"}")
+                .andExpect(status().isAccepted());
+        call(learner, delete(DRAFTS + submitted)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("DRAFT_ALREADY_SUBMITTED"));
+        call(learner, get("/v1/practice/writing/history")).andExpect(jsonPath("$.total").value(1));
+    }
+
+    /** DI-4. */
+    @Test
+    void purgeRemovesOnlyExpiredConflicts() {
+        UUID expired = UUID.randomUUID();
+        UUID kept = UUID.randomUUID();
+        for (Object[] row : new Object[][] {{expired, "-1"}, {kept, "1"}}) {
+            jdbc.update("""
+                    INSERT INTO sync_conflict (user_id, entity_type, entity_id, losing_payload, expires_at)
+                    VALUES (?, 'writing_draft', ?, '{}', now() + (? || ' days')::interval)
+                    """, learner, row[0], row[1]);
+        }
+        purge.purgeExpired();
+        assertThat(conflicts(expired)).isEmpty();
+        assertThat(conflicts(kept)).hasSize(1);
+    }
+
+    UUID newDraft(String text) throws Exception {
+        UUID draft = UUID.randomUUID();
+        json(learner, post("/v1/practice/writing/drafts"), "{\"draftId\":\"" + draft + "\",\"text\":\"" + text + "\"}")
+                .andExpect(status().isCreated());
+        return draft;
+    }
+
+    /** updatedAt đúng như API trả cho chủ nháp. */
+    String updatedAt(UUID draft) throws Exception {
+        String body = call(learner, get("/v1/practice/writing/drafts")).andReturn().getResponse().getContentAsString();
+        List<String> found = JsonPath.read(body, "$.items[?(@.draftId == '" + draft + "')].updatedAt");
+        return found.getFirst();
+    }
+
+    static String edit(String text, String baseUpdatedAt) {
+        return "{\"text\":\"" + text + "\",\"baseUpdatedAt\":\"" + baseUpdatedAt + "\"}";
+    }
+
+    List<Map<String, Object>> conflicts(UUID draft) {
+        return jdbc.queryForList("""
+                SELECT user_id, entity_type, losing_payload->>'text' AS text,
+                       extract(day FROM expires_at - resolved_at)::int AS days
+                FROM sync_conflict WHERE entity_id = ?
+                """, draft);
     }
 
     @Test

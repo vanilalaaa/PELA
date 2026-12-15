@@ -1097,24 +1097,7 @@ paths:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required: [sessionId, answers]
-              properties:
-                sessionId: {type: string, format: uuid}
-                startedAt: {type: [string, 'null'], format: date-time}
-                completedAt: {type: [string, 'null'], format: date-time, description: Giờ thiết bị; tương lai thì dùng giờ server}
-                answers:
-                  type: array
-                  maxItems: 1000
-                  items:
-                    type: object
-                    required: [questionId, attemptNo]
-                    properties:
-                      questionId: {type: string, format: uuid}
-                      answer: {type: [string, 'null'], maxLength: 200}
-                      answeredAt: {type: [string, 'null'], format: date-time}
-                      attemptNo: {type: integer, minimum: 1, maximum: 50}
+            schema: {$ref: '#/components/schemas/LessonCompleteRequest'}
       responses:
         '200':
           description: Kết quả
@@ -1386,20 +1369,7 @@ paths:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required: [answers]
-              properties:
-                answers:
-                  type: array
-                  maxItems: 100
-                  items:
-                    type: object
-                    required: [itemId]
-                    properties:
-                      itemId: {type: string, format: uuid}
-                      answer: {type: [string, 'null'], maxLength: 200}
-                      answeredAt: {type: [string, 'null'], format: date-time}
+            schema: {$ref: '#/components/schemas/ChallengeCompleteRequest'}
       responses:
         '200':
           description: Kết quả
@@ -1940,23 +1910,7 @@ paths:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required: [reportId, category, message, source]
-              properties:
-                reportId: {type: string, format: uuid}
-                category: {type: string, enum: [bug, wrong_content, suggestion, other]}
-                message: {type: string, maxLength: 1000}
-                source: {type: string, enum: [settings, shake]}
-                context:
-                  type: object
-                  properties:
-                    screen: {type: string, maxLength: 100}
-                    appVersion: {type: string, maxLength: 100}
-                    device: {type: string, maxLength: 100}
-                    os: {type: string, maxLength: 100}
-                questionId: {type: [string, 'null'], format: uuid}
-                clipId: {type: [string, 'null'], format: uuid}
+            schema: {$ref: '#/components/schemas/AppReportRequest'}
       responses:
         '200':
           description: Đã ghi nhận
@@ -2805,8 +2759,11 @@ paths:
             resetsAt}. Bài đã được lưu nháp.
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
     get:
-      summary: "[Legacy] Lịch sử bài viết và xu hướng điểm (Writing.History.List)"
-      description: Giữ cho client đang dùng (gồm cả nháp). Danh sách có phân trang, không gồm nháp, dùng `GET /practice/writing/history`.
+      deprecated: true
+      summary: "[Deprecated] Lịch sử bài viết và xu hướng điểm (Writing.History.List)"
+      description: |
+        K33 (ADR 0011): dùng `GET /practice/writing/history` (có phân trang, không gồm nháp). Endpoint này bị xoá trước khi
+        phát hành, sau khi mobile chuyển sang `/history`.
       operationId: listWritingSubmissions
       tags: [writing]
       parameters:
@@ -2873,15 +2830,7 @@ paths:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required: [draftId]
-              properties:
-                draftId: {type: string, format: uuid}
-                promptSource: {type: string, enum: [bank, ai_generated, freeform], default: freeform}
-                promptQuestionId: {type: [string, 'null'], format: uuid}
-                ragCacheId: {type: [string, 'null'], format: uuid}
-                text: {type: string}
+            schema: {$ref: '#/components/schemas/WritingDraftCreateRequest'}
       responses:
         '201':
           description: Đã tạo
@@ -2904,7 +2853,12 @@ paths:
         '422': {$ref: '#/components/responses/ValidationFailed'}
   /practice/writing/drafts/{draftId}:
     put:
-      summary: Cập nhật nội dung bài nháp (UC-10) - ghi đè, đề giữ nguyên
+      summary: Cập nhật nội dung bài nháp (UC-10, Offline.Sync.Conflict) - ghi đè, đề giữ nguyên
+      description: |
+        K31 (ADR 0011): bản ghi sau thắng theo giờ server. `baseUpdatedAt` là `updatedAt` của bản client đã thấy; bản trên
+        server mới hơn thì vẫn ghi đè, nhưng bản cũ được giữ trong `sync_conflict` `sync.conflict_retention_days` ngày (DI-4)
+        và trả `conflict = true`. Nội dung gửi lên trùng bản hiện có (gửi lại do mất phản hồi) thì không đổi gì,
+        `conflict = false`. So sánh tới mili giây. Dùng `updatedAt` trả về làm `baseUpdatedAt` cho lần sau.
       operationId: updateWritingDraft
       tags: [writing]
       parameters:
@@ -2915,15 +2869,22 @@ paths:
           application/json:
             schema:
               type: object
-              required: [text]
+              required: [text, baseUpdatedAt]
               properties:
                 text: {type: string}
+                baseUpdatedAt: {type: string, format: date-time, description: '`updatedAt` của bản nháp client đã thấy'}
       responses:
         '200':
           description: Nháp sau khi sửa
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/WritingDraft'}
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/WritingDraft'}
+                  - type: object
+                    required: [conflict]
+                    properties:
+                      conflict: {type: boolean, description: true khi đã ghi đè một bản mới hơn bản client từng thấy}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/AccountBlocked'}
         '404':
@@ -2933,6 +2894,22 @@ paths:
           description: DRAFT_ALREADY_SUBMITTED
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422': {$ref: '#/components/responses/ValidationFailed'}
+    delete:
+      summary: Xoá bài nháp (UC-10, Writing.Draft)
+      description: |
+        K32 (ADR 0011): xoá hẳn. Nháp không có (đã xoá, hoặc không phải của người gọi) vẫn trả 204 để gửi lại từ outbox an
+        toàn. Nháp đã nộp là bài nộp, không xoá được.
+      operationId: deleteWritingDraft
+      tags: [writing]
+      parameters:
+        - {name: draftId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Không còn nháp này}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '409':
+          description: "DRAFT_ALREADY_SUBMITTED, details {status}"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /practice/writing/history:
     get:
       summary: Lịch sử bài đã nộp, có phân trang, không gồm nháp (UC-10)
@@ -4280,6 +4257,96 @@ paths:
         '404':
           description: "Mã: CLIP_NOT_FOUND"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /sync/push:
+    post:
+      summary: Đẩy một lô bản ghi outbox (UC-14, Offline.Sync, BR-13, BR-23, PER-5)
+      description: |
+        **Hợp đồng đã chốt, backend chưa làm (P14A).** Trong lúc chờ, mobile gửi từng loại vào endpoint riêng của nó. ADR 0014.
+
+        Mỗi bản ghi đi qua đúng use case của endpoint tương ứng, nên cùng luật, cùng mã lỗi và cùng tính idempotent:
+
+        | `kind` | Endpoint tương ứng | Khoá chống trùng |
+        |---|---|---|
+        | `lesson_answers` | `POST /lessons/{lessonId}/complete` | `payload.sessionId` |
+        | `challenge_answers` | `POST /challenge/{sessionId}/complete` | `payload.sessionId` |
+        | `listening_answers` | `POST /practice/listening/sessions` | `payload.sessionId` |
+        | `writing_draft` | `POST` rồi `PUT /practice/writing/drafts` | `payload.draftId` + nội dung |
+        | `writing_draft_delete` | `DELETE /practice/writing/drafts/{draftId}` | `payload.draftId` |
+        | `app_report` | `POST /app-reports` | `payload.reportId` |
+
+        - Xử lý tuần tự theo thứ tự trong `records`; client gửi theo thứ tự tạo. Mỗi bản ghi một transaction: một bản ghi
+          hỏng không ảnh hưởng bản ghi khác. `results` cùng thứ tự và cùng số phần tử với `records`.
+        - Tối đa `sync.batch_max` (50) bản ghi; ít hơn 20 vẫn nhận khi hàng đợi chỉ còn bấy nhiêu.
+        - Chỉ nhận dữ liệu thô. Star, streak, SM-2 do server tính lại; trường lạ trong payload bị bỏ qua (BR-23, ROB-3).
+        - Client xoá bản ghi khỏi outbox khi nhận `accepted`, `duplicate` hoặc `conflict`. `rejected` thì giữ lại: gửi lại sau
+          nếu `error.retryable`, ngược lại hiển thị cho người học. Mất phản hồi thì gửi lại cả lô.
+        - Đẩy xong, client gọi `GET /sync/pull` để nhận SM-2 và tiến độ mới.
+        - Final Test, Placement, Level-up, nộp Writing để chấm và tạo đề AI cần mạng (Offline.OnlineOnly), không đi qua đây.
+        - Mỗi lần gọi ghi một dòng `sync_log` (giữ `sync.log_retention_days` ngày, DI-2).
+      operationId: syncPush
+      tags: [sync]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deviceId, records]
+              properties:
+                deviceId: {type: string, minLength: 1, maxLength: 100, description: 'Cùng id với `PUT /devices/{deviceId}`'}
+                records:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items: {$ref: '#/components/schemas/SyncRecord'}
+      responses:
+        '200':
+          description: Đã xử lý cả lô (từng bản ghi có trạng thái riêng)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SyncPushResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '422':
+          description: |
+            VALIDATION_FAILED cho cả lô, không xử lý bản ghi nào: thiếu `deviceId`, lô rỗng hoặc quá `sync.batch_max`, `id` thiếu
+            hoặc trùng trong lô. Payload của riêng một bản ghi sai thì bản ghi đó `rejected`, các bản ghi khác vẫn xử lý.
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /sync/pull:
+    get:
+      summary: Kéo thay đổi từ lần đồng bộ trước (UC-14, Offline.Prefetch, Offline.Sync)
+      description: |
+        **Hợp đồng đã chốt, backend chưa làm (P14A).** ADR 0014.
+
+        - Không gửi `since` = lần đầu: trả toàn bộ. `cursor` là chuỗi do server cấp, client lưu và gửi lại nguyên văn.
+        - Áp dụng `changes` và lưu `cursor` trong cùng một transaction trên máy. `hasMore = true` thì gọi tiếp với `cursor` mới.
+        - `reset = true`: cursor quá cũ, không đọc được, hoặc của tài khoản khác. Client xoá các bảng có trong `changes` rồi áp
+          dụng (trang đầu của một lần kéo toàn bộ); không đụng tới `outbox`.
+        - Server có thể trả bản ghi mới trong `updated`; client tạo mới nếu chưa có (`sendCreatedAsUpdated` của WatermelonDB).
+          Một bản ghi có thể được trả lại ở lần kéo sau; áp dụng lại không đổi kết quả.
+        - Bản ghi còn chờ trong outbox (vd nháp đang sửa) không bị bản kéo về ghi đè.
+        - Phạm vi: Topic, Lesson đã publish và bài nghe published của cấp hiện tại; từ vựng kho chung của cấp hiện tại (làm cả
+          nhiễu khi sinh Daily offline) cộng mọi từ có thẻ ôn của learner, kể cả từ riêng. Dữ liệu của learner chỉ là của người
+          gọi (SEC-4). Nội dung bị ngừng hoặc xoá nằm trong `deleted`.
+        - Câu hỏi của Lesson lấy ở `GET /lessons/{lessonId}`, phiên Challenge ở `GET /challenge/daily|weekly`, câu hỏi và URL
+          audio của bài nghe ở `GET /practice/listening/clips/{clipId}`. Transcript không có ở đây vì chỉ xem sau khi nộp.
+      operationId: syncPull
+      tags: [sync]
+      parameters:
+        - {name: since, in: query, required: false, schema: {type: string, maxLength: 500}, description: '`cursor` của lần kéo trước'}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 1000, default: 500}, description: Số bản ghi tối đa của mọi bảng cộng lại}
+      responses:
+        '200':
+          description: Thay đổi
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SyncPullResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '409':
+          description: "Mã: ONBOARDING_INCOMPLETE (chưa có cấp độ)"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
 
 components:
   securitySchemes:
@@ -4797,6 +4864,476 @@ components:
                     exampleMeaning: {type: [string, 'null']}
                     imageUrl: {type: [string, 'null']}
                     audioUrl: {type: [string, 'null']}
+    LessonCompleteRequest:
+      type: object
+      required: [sessionId, answers]
+      properties:
+        sessionId: {type: string, format: uuid}
+        startedAt: {type: [string, 'null'], format: date-time}
+        completedAt: {type: [string, 'null'], format: date-time, description: Giờ thiết bị; tương lai thì dùng giờ server}
+        answers:
+          type: array
+          maxItems: 1000
+          items:
+            type: object
+            required: [questionId, attemptNo]
+            properties:
+              questionId: {type: string, format: uuid}
+              answer: {type: [string, 'null'], maxLength: 200}
+              answeredAt: {type: [string, 'null'], format: date-time}
+              attemptNo: {type: integer, minimum: 1, maximum: 50}
+    ChallengeCompleteRequest:
+      type: object
+      required: [answers]
+      properties:
+        answers:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required: [itemId]
+            properties:
+              itemId: {type: string, format: uuid}
+              answer: {type: [string, 'null'], maxLength: 200}
+              answeredAt: {type: [string, 'null'], format: date-time}
+    AppReportRequest:
+      type: object
+      required: [reportId, category, message, source]
+      properties:
+        reportId: {type: string, format: uuid}
+        category: {type: string, enum: [bug, wrong_content, suggestion, other]}
+        message: {type: string, maxLength: 1000}
+        source: {type: string, enum: [settings, shake]}
+        context:
+          type: object
+          properties:
+            screen: {type: string, maxLength: 100}
+            appVersion: {type: string, maxLength: 100}
+            device: {type: string, maxLength: 100}
+            os: {type: string, maxLength: 100}
+        questionId: {type: [string, 'null'], format: uuid}
+        clipId: {type: [string, 'null'], format: uuid}
+    WritingDraftCreateRequest:
+      type: object
+      required: [draftId]
+      properties:
+        draftId: {type: string, format: uuid}
+        promptSource: {type: string, enum: [bank, ai_generated, freeform], default: freeform}
+        promptQuestionId: {type: [string, 'null'], format: uuid}
+        ragCacheId: {type: [string, 'null'], format: uuid}
+        text: {type: string}
+    SyncRecord:
+      description: Một dòng outbox; `kind` quyết định dạng của `payload`.
+      oneOf:
+        - {$ref: '#/components/schemas/SyncRecordLessonAnswers'}
+        - {$ref: '#/components/schemas/SyncRecordChallengeAnswers'}
+        - {$ref: '#/components/schemas/SyncRecordListeningAnswers'}
+        - {$ref: '#/components/schemas/SyncRecordWritingDraft'}
+        - {$ref: '#/components/schemas/SyncRecordWritingDraftDelete'}
+        - {$ref: '#/components/schemas/SyncRecordAppReport'}
+    SyncRecordLessonAnswers:
+      type: object
+      required: [id, kind, createdAt, payload]
+      properties:
+        id: {type: string, format: uuid, description: Id dòng outbox do client sinh}
+        kind: {type: string, enum: [lesson_answers]}
+        createdAt: {type: string, format: date-time, description: Giờ thiết bị lúc ghi}
+        payload:
+          allOf:
+            - {$ref: '#/components/schemas/LessonCompleteRequest'}
+            - type: object
+              required: [lessonId]
+              properties:
+                lessonId: {type: string, format: uuid}
+    SyncRecordChallengeAnswers:
+      type: object
+      required: [id, kind, createdAt, payload]
+      properties:
+        id: {type: string, format: uuid, description: Id dòng outbox do client sinh}
+        kind: {type: string, enum: [challenge_answers]}
+        createdAt: {type: string, format: date-time, description: Giờ thiết bị lúc ghi}
+        payload:
+          allOf:
+            - {$ref: '#/components/schemas/ChallengeCompleteRequest'}
+            - type: object
+              required: [sessionId]
+              properties:
+                sessionId: {type: string, format: uuid}
+                offlineSession:
+                  description: |
+                    Bắt buộc khi phiên do app sinh lúc offline (UC-21 A1), null khi phiên lấy từ server. App sinh bằng
+                    `composeChallenge` và `generateItems` với seed = fnv1a32("{userId}:{date}:{type}"), `sessionId` =
+                    `deterministicQuestionId(seed, 0)`. Server kiểm `sessionId`, câu có khớp từ vựng
+                    (`isPayloadConsistentWithVocab`) và learner có quyền với từ đó; sai → `rejected`
+                    `OFFLINE_SESSION_INVALID`. Đáp án đúng luôn do server suy từ kho từ. Ngày đó đã có phiên khác hoàn thành →
+                    `rejected` `ALREADY_COMPLETED` (BR-5); phiên khác còn dở thì bị phiên này thay.
+                  oneOf:
+                    - type: object
+                      required: [type, challengeDate, items]
+                      properties:
+                        type: {type: string, enum: [daily, weekly]}
+                        challengeDate: {type: string, format: date, description: Ngày theo múi giờ learner (BR-5)}
+                        items:
+                          type: array
+                          minItems: 1
+                          maxItems: 100
+                          items:
+                            type: object
+                            required: [itemId, position, vocabId, type, source, prompt, options]
+                            properties:
+                              itemId: {type: string, format: uuid}
+                              position: {type: integer}
+                              vocabId: {type: string, format: uuid}
+                              type: {type: string, enum: [mcq, fill_blank, spelling, listen_choose]}
+                              direction: {type: [string, 'null'], enum: [word_to_meaning, meaning_to_word, null], description: Chỉ với mcq}
+                              source: {type: string, enum: [due_review, weak, new_vocab]}
+                              prompt: {type: string}
+                              options: {type: array, items: {type: string}}
+                    - {type: 'null'}
+    SyncRecordListeningAnswers:
+      type: object
+      required: [id, kind, createdAt, payload]
+      properties:
+        id: {type: string, format: uuid, description: Id dòng outbox do client sinh}
+        kind: {type: string, enum: [listening_answers]}
+        createdAt: {type: string, format: date-time, description: Giờ thiết bị lúc ghi}
+        payload:
+          $ref: '#/components/schemas/ListeningSubmitRequest'
+    SyncRecordWritingDraft:
+      type: object
+      required: [id, kind, createdAt, payload]
+      properties:
+        id: {type: string, format: uuid, description: Id dòng outbox do client sinh}
+        kind: {type: string, enum: [writing_draft]}
+        createdAt: {type: string, format: date-time, description: Giờ thiết bị lúc ghi}
+        payload:
+          description: Toàn bộ nháp tại lúc ghi. Chưa có trên server thì tạo, có rồi thì ghi đè nội dung (đề giữ nguyên).
+          allOf:
+            - {$ref: '#/components/schemas/WritingDraftCreateRequest'}
+            - type: object
+              required: [text, baseUpdatedAt]
+              properties:
+                text: {type: string}
+                baseUpdatedAt:
+                  type: [string, 'null']
+                  format: date-time
+                  description: |
+                    `updatedAt` của bản client đã thấy từ server; null khi chưa từng thấy. Server có bản khác nội dung và mới hơn
+                    (hoặc base null) → ghi đè, giữ bản cũ ở `sync_conflict`, trả `conflict` (K31).
+    SyncRecordWritingDraftDelete:
+      type: object
+      required: [id, kind, createdAt, payload]
+      properties:
+        id: {type: string, format: uuid, description: Id dòng outbox do client sinh}
+        kind: {type: string, enum: [writing_draft_delete]}
+        createdAt: {type: string, format: date-time, description: Giờ thiết bị lúc ghi}
+        payload:
+          type: object
+          required: [draftId]
+          properties:
+            draftId: {type: string, format: uuid}
+    SyncRecordAppReport:
+      type: object
+      required: [id, kind, createdAt, payload]
+      properties:
+        id: {type: string, format: uuid, description: Id dòng outbox do client sinh}
+        kind: {type: string, enum: [app_report]}
+        createdAt: {type: string, format: date-time, description: Giờ thiết bị lúc ghi}
+        payload:
+          $ref: '#/components/schemas/AppReportRequest'
+    SyncPushResult:
+      type: object
+      required: [syncId, status, recordsSynced, syncStartedAt, syncCompletedAt, results, canonical]
+      properties:
+        syncId: {type: string, format: uuid, description: sync_log.sync_id}
+        status: {type: string, enum: [success, partial, failed], description: 'success = không có bản ghi rejected; failed = mọi bản ghi rejected'}
+        recordsSynced: {type: integer, description: Số bản ghi không bị rejected}
+        syncStartedAt: {type: string, format: date-time}
+        syncCompletedAt: {type: string, format: date-time}
+        results:
+          type: array
+          items:
+            type: object
+            required: [id, kind, status]
+            properties:
+              id: {type: string, format: uuid}
+              kind: {type: string, enum: [lesson_answers, challenge_answers, listening_answers, writing_draft, writing_draft_delete, app_report]}
+              status:
+                type: string
+                enum: [accepted, duplicate, conflict, rejected]
+                description: |
+                  accepted = đã ghi; duplicate = đã ghi ở lần gửi trước, không tính lại; conflict = đã ghi và giữ lại bản cũ
+                  bị ghi đè (chỉ writing_draft); rejected = không ghi.
+              outcome:
+                description: Giá trị chuẩn để ghi đè giá trị tạm (BR-23); null khi rejected hoặc loại bản ghi không có
+                oneOf:
+                  - {$ref: '#/components/schemas/SyncRecordOutcome'}
+                  - {type: 'null'}
+              error:
+                description: Chỉ có khi rejected
+                oneOf:
+                  - type: object
+                    required: [code, message, retryable]
+                    properties:
+                      code: {type: string, description: 'Mã của endpoint tương ứng (vd LESSON_LOCKED, DRAFT_ALREADY_SUBMITTED), VALIDATION_FAILED, UNKNOWN_RECORD_KIND hoặc INTERNAL_ERROR'}
+                      message: {type: string}
+                      details: {description: Như `error.details` của endpoint tương ứng}
+                      retryable: {type: boolean, description: true chỉ khi lỗi tạm thời ở server}
+                  - {type: 'null'}
+        canonical:
+          description: Tổng sau khi xử lý cả lô
+          type: object
+          required: [starTotal, currentStreak, longestStreak]
+          properties:
+            starTotal: {type: integer}
+            currentStreak: {type: integer}
+            longestStreak: {type: integer}
+            lastActiveDate: {type: [string, 'null'], format: date}
+    SyncRecordOutcome:
+      type: object
+      description: Bài học, Challenge và bài nghe có điểm, sao; nháp Writing có `updatedAt`.
+      properties:
+        correctCount: {type: integer}
+        totalCount: {type: integer}
+        starsEarned: {type: integer}
+        starsAdded: {type: integer, description: Phần cộng vào tổng (BR-36)}
+        newBadgeIds: {type: array, items: {type: string, format: uuid}}
+        unlockedTopicIds: {type: array, items: {type: string, format: uuid}}
+        updatedAt: {type: string, format: date-time, description: Dùng làm `baseUpdatedAt` cho lần sửa sau}
+    SyncPullResult:
+      type: object
+      required: [cursor, hasMore, reset, changes]
+      properties:
+        cursor: {type: string}
+        hasMore: {type: boolean}
+        reset: {type: boolean}
+        changes:
+          type: object
+          description: Luôn đủ mọi bảng, bảng không đổi có ba mảng rỗng. Tên bảng là dạng camelCase của bảng trên máy.
+          required: [vocabulary, topic, lesson, lessonVocab, lessonProgress, topicProgress, reviewCard, listeningClip, writingDraft, streak, userStats]
+          properties:
+            vocabulary:
+              type: object
+              required: [created, updated, deleted]
+              properties:
+                created: {type: array, items: {$ref: '#/components/schemas/SyncVocabulary'}}
+                updated: {type: array, items: {$ref: '#/components/schemas/SyncVocabulary'}}
+                deleted: {type: array, items: {type: string}, description: id}
+            topic:
+              type: object
+              required: [created, updated, deleted]
+              properties:
+                created: {type: array, items: {$ref: '#/components/schemas/SyncTopic'}}
+                updated: {type: array, items: {$ref: '#/components/schemas/SyncTopic'}}
+                deleted: {type: array, items: {type: string}, description: id}
+            lesson:
+              type: object
+              required: [created, updated, deleted]
+              properties:
+                created: {type: array, items: {$ref: '#/components/schemas/SyncLesson'}}
+                updated: {type: array, items: {$ref: '#/components/schemas/SyncLesson'}}
+                deleted: {type: array, items: {type: string}, description: id}
+            lessonVocab:
+              type: object
+              required: [created, updated, deleted]
+              properties:
+                created: {type: array, items: {$ref: '#/components/schemas/SyncLessonVocab'}}
+                updated: {type: array, items: {$ref: '#/components/schemas/SyncLessonVocab'}}
+                deleted: {type: array, items: {type: string}, description: id}
+            lessonProgress:
+              type: object
+              required: [created, updated, deleted]
+              properties:
+                created: {type: array, items: {$ref: '#/components/schemas/SyncLessonProgress'}}
+                updated: {type: array, items: {$ref: '#/components/schemas/SyncLessonProgress'}}
+                deleted: {type: array, items: {type: string}, description: id}
+            topicProgress:
+              type: object
+              required: [created, updated, deleted]
+              properties:
+                created: {type: array, items: {$ref: '#/components/schemas/SyncTopicProgress'}}
+                updated: {type: array, items: {$ref: '#/components/schemas/SyncTopicProgress'}}
+                deleted: {type: array, items: {type: string}, description: id}
+            reviewCard:
+              type: object
+              required: [created, updated, deleted]
+              properties:
+                created: {type: array, items: {$ref: '#/components/schemas/SyncReviewCard'}}
+                updated: {type: array, items: {$ref: '#/components/schemas/SyncReviewCard'}}
+                deleted: {type: array, items: {type: string}, description: id}
+            listeningClip:
+              type: object
+              required: [created, updated, deleted]
+              properties:
+                created: {type: array, items: {$ref: '#/components/schemas/SyncListeningClip'}}
+                updated: {type: array, items: {$ref: '#/components/schemas/SyncListeningClip'}}
+                deleted: {type: array, items: {type: string}, description: id}
+            writingDraft:
+              type: object
+              required: [created, updated, deleted]
+              properties:
+                created: {type: array, items: {$ref: '#/components/schemas/SyncWritingDraft'}}
+                updated: {type: array, items: {$ref: '#/components/schemas/SyncWritingDraft'}}
+                deleted: {type: array, items: {type: string}, description: id}
+            streak:
+              type: object
+              required: [created, updated, deleted]
+              properties:
+                created: {type: array, items: {$ref: '#/components/schemas/SyncStreak'}}
+                updated: {type: array, items: {$ref: '#/components/schemas/SyncStreak'}}
+                deleted: {type: array, items: {type: string}, description: id}
+            userStats:
+              type: object
+              required: [created, updated, deleted]
+              properties:
+                created: {type: array, items: {$ref: '#/components/schemas/SyncUserStats'}}
+                updated: {type: array, items: {$ref: '#/components/schemas/SyncUserStats'}}
+                deleted: {type: array, items: {type: string}, description: id}
+    SyncVocabulary:
+      type: object
+      description: id = vocabId
+      required: [id, word, meaning, source]
+      properties:
+        id: {type: string}
+        word: {type: string}
+        meaning: {type: string}
+        partOfSpeech: {type: [string, 'null']}
+        ipa: {type: [string, 'null']}
+        exampleSentence: {type: [string, 'null']}
+        exampleMeaning: {type: [string, 'null']}
+        audioUrl: {type: [string, 'null']}
+        imageUrl: {type: [string, 'null']}
+        topic: {type: [string, 'null']}
+        cefrLevel: {type: [string, 'null'], enum: [A1, A2, B1, B2, C1, C2, null]}
+        source: {type: string, enum: [curated, writing]}
+    SyncTopic:
+      type: object
+      description: id = topicId
+      required: [id, cefrLevel, name, orderIndex, createdAt, updatedAt]
+      properties:
+        id: {type: string}
+        cefrLevel: {$ref: '#/components/schemas/CefrLevel'}
+        name: {type: string}
+        orderIndex: {type: integer}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    SyncLesson:
+      type: object
+      description: id = lessonId
+      required: [id, topicId, orderIndex, newWordCount]
+      properties:
+        id: {type: string}
+        topicId: {type: string, format: uuid}
+        orderIndex: {type: integer}
+        newWordCount: {type: integer}
+    SyncLessonVocab:
+      type: object
+      description: 'id = "{lessonId}:{vocabId}"'
+      required: [id, lessonId, vocabId, isNewWord]
+      properties:
+        id: {type: string}
+        lessonId: {type: string, format: uuid}
+        vocabId: {type: string, format: uuid}
+        isNewWord: {type: boolean}
+    SyncLessonProgress:
+      type: object
+      description: id = progressId
+      required: [id, lessonId, status]
+      properties:
+        id: {type: string}
+        lessonId: {type: string, format: uuid}
+        status: {type: string, enum: [not_started, in_progress, completed]}
+        starsEarned: {type: [integer, 'null']}
+        correctCount: {type: [integer, 'null']}
+        totalCount: {type: [integer, 'null']}
+        resumeState: {type: [object, 'null'], additionalProperties: true}
+        completedAt: {type: [string, 'null'], format: date-time}
+    SyncTopicProgress:
+      type: object
+      description: id = topicId
+      required: [id, status, starsEarnedSinceLock, unlockCycle]
+      properties:
+        id: {type: string}
+        status: {type: string, enum: [available, in_progress, completed, locked]}
+        starsEarnedSinceLock: {type: integer}
+        unlockCycle: {type: integer}
+        lockedAt: {type: [string, 'null'], format: date-time}
+        unlockedAt: {type: [string, 'null'], format: date-time}
+        completedAt: {type: [string, 'null'], format: date-time}
+    SyncReviewCard:
+      type: object
+      description: id = cardId; đủ trường để chạy SM2.DueList trên máy
+      required: [id, vocabId, easinessFactor, intervalDays, repetitionCount, errorCount, nextReviewDate, status, consecutiveIncorrectCount, needsReinforcement, origin, inPool, createdAt, updatedAt]
+      properties:
+        id: {type: string}
+        vocabId: {type: string, format: uuid}
+        easinessFactor: {type: number}
+        intervalDays: {type: integer}
+        repetitionCount: {type: integer}
+        errorCount: {type: integer}
+        nextReviewDate: {type: string, format: date}
+        lastReviewedAt: {type: [string, 'null'], format: date-time}
+        status: {type: string, enum: [new, learning, review, lapsed, mastered]}
+        consecutiveIncorrectCount: {type: integer}
+        needsReinforcement: {type: boolean}
+        origin: {type: string, enum: [topic, writing]}
+        inPool: {type: boolean}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    SyncListeningClip:
+      type: object
+      description: id = clipId
+      required: [id, topic, title, cefrLevel, orderIndex, createdAt]
+      properties:
+        id: {type: string}
+        topic: {type: string}
+        title: {type: string}
+        cefrLevel: {$ref: '#/components/schemas/CefrLevel'}
+        orderIndex: {type: integer}
+        durationSec: {type: [integer, 'null']}
+        createdAt: {type: string, format: date-time}
+    SyncWritingDraft:
+      type: object
+      description: id = draftId; nháp đã nộp hoặc đã xoá nằm trong deleted
+      required: [id, promptSource, text, wordCount, createdAt, updatedAt]
+      properties:
+        id: {type: string}
+        promptSource: {type: string, enum: [bank, ai_generated, freeform]}
+        promptQuestionId: {type: [string, 'null'], format: uuid}
+        ragCacheId: {type: [string, 'null'], format: uuid}
+        promptText: {type: [string, 'null']}
+        text: {type: string}
+        wordCount: {type: integer}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    SyncStreak:
+      type: object
+      description: id = userId
+      required: [id, currentStreak, longestStreak, restoresUsed]
+      properties:
+        id: {type: string}
+        currentStreak: {type: integer}
+        longestStreak: {type: integer}
+        restoresUsed: {type: integer}
+        restoresMonth: {type: [string, 'null'], format: date}
+        brokenStreak: {type: [integer, 'null']}
+        brokenOn: {type: [string, 'null'], format: date}
+        lastActiveDate: {type: [string, 'null'], format: date}
+    SyncUserStats:
+      type: object
+      description: id = userId
+      required: [id, lessonsCompleted, wordsMastered, finalTestsPassed, writingsSubmitted, listeningCompleted, dailyChallengesDone, friendsCount, starTotal, updatedAt]
+      properties:
+        id: {type: string}
+        lessonsCompleted: {type: integer}
+        wordsMastered: {type: integer}
+        finalTestsPassed: {type: integer}
+        writingsSubmitted: {type: integer}
+        listeningCompleted: {type: integer}
+        dailyChallengesDone: {type: integer}
+        friendsCount: {type: integer}
+        starTotal: {type: integer}
+        updatedAt: {type: string, format: date-time}
     WritingDraft:
       type: object
       required: [draftId, promptSource, text, wordCount, createdAt, updatedAt]

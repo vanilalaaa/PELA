@@ -46,6 +46,20 @@ public class JdbcWritingDraftAdapter implements WritingDraftPort {
     }
 
     @Override
+    public Optional<DraftView> lockDraft(UUID userId, UUID draftId) {
+        return jdbc.query(DRAFT + " WHERE submission_id = ? AND user_id = ? AND grading_status = 'draft' FOR UPDATE",
+                this::draftRow, draftId, userId).stream().findFirst();
+    }
+
+    @Override
+    public boolean delete(UUID userId, UUID draftId) {
+        return jdbc.update("""
+                DELETE FROM writing_submission
+                WHERE submission_id = ? AND user_id = ? AND grading_status = 'draft'
+                """, draftId, userId) > 0;
+    }
+
+    @Override
     public boolean updateText(UUID userId, UUID draftId, String text, int wordCount, Instant at) {
         return jdbc.update("""
                 UPDATE writing_submission SET submitted_text = ?, word_count = ?, updated_at = ?

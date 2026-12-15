@@ -57,14 +57,15 @@ public class JdbcWritingSubmissionAdapter implements WritingSubmissionPort {
     }
 
     @Override
-    public boolean updateDraft(NewSubmission s) {
+    public boolean updateDraft(NewSubmission s, Instant at) {
         return jdbc.update("""
                 UPDATE writing_submission
                 SET prompt_question_id = ?, rag_cache_id = ?, prompt_source = ?, prompt_text = ?, submitted_text = ?,
-                    word_count = ?, grading_status = ?, submitted_at = ?
+                    word_count = ?, grading_status = ?, submitted_at = ?,
+                    updated_at = greatest(?, coalesce(updated_at, created_at) + interval '1 millisecond')
                 WHERE submission_id = ? AND user_id = ? AND grading_status = 'draft'
                 """, s.promptQuestionId(), s.ragCacheId(), s.promptSource(), s.promptText(), s.text(), s.wordCount(),
-                s.status(), timestamp(s.submittedAt()), s.submissionId(), s.userId()) > 0;
+                s.status(), timestamp(s.submittedAt()), timestamp(at), s.submissionId(), s.userId()) > 0;
     }
 
     @Override

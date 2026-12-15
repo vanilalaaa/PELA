@@ -247,10 +247,10 @@ class WritingSubmissionServiceTest {
     void draftIsSubmittedLaterWithSameId() {
         UUID id = UUID.randomUUID();
         when(submissions.find(id)).thenReturn(Optional.of(new Existing(id, USER, "draft")));
-        when(submissions.updateDraft(any())).thenReturn(true);
+        when(submissions.updateDraft(any(), any())).thenReturn(true);
 
         assertThat(service.submit(USER, freeform(id, TEXT_25_WORDS)).status()).isEqualTo("pending");
-        verify(submissions).updateDraft(any());
+        verify(submissions).updateDraft(any(), any());
         verify(trigger).gradeSoon(id);
     }
 

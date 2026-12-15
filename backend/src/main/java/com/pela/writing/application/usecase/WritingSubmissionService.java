@@ -99,7 +99,7 @@ public class WritingSubmissionService implements SubmitWritingUseCase, WritingQu
                 prompt == null ? null : prompt.questionId(), prompt == null ? null : prompt.ragCacheId(),
                 prompt == null ? null : prompt.text(), text, wordCount,
                 status, status.equals("pending") ? now : null);
-        boolean stored = existing == null ? submissions.insert(submission) : submissions.updateDraft(submission);
+        boolean stored = existing == null ? submissions.insert(submission) : submissions.updateDraft(submission, now);
         if (!stored) {
             // Bị gửi trùng đồng thời: bản kia đã được lưu
             Existing winner = submissions.find(command.submissionId()).orElseThrow();

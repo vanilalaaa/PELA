@@ -133,9 +133,6 @@ ADR 0008–0012. Các mục "Lô C/D/E/F/G - điểm tự quyết" bên dưới 
 - **Dọn thông báo cũ (giữ 90 ngày):** chưa có job xoá.
 - **Job nhắc học quét toàn bộ learner mỗi 15 phút:** theo lô 500; quy mô lớn thì lọc theo giờ local trong SQL.
 
-## Writing
-
-
 ## Listening
 
 - **Dọn WAV tạm trong Storage:** xoá WAV tạm trong `imports/jobs/*` và `imports/clips/*` sau khi lưu. Hai bucket riêng
@@ -206,8 +203,15 @@ ADR 0008–0012. Các mục "Lô C/D/E/F/G - điểm tự quyết" bên dưới 
 - **Đã có:** `GET/POST /practice/writing/drafts`, `PUT /drafts/{id}`, `GET /history` (phân trang, không gồm nháp),
   `POST /vocab-suggestions/{id}/dismiss`. Migration V22 (`writing_submission.updated_at`, `writing.max_drafts`,
   `writing.draft_max_chars`). `GET /submissions` giữ, ghi legacy.
-- **Cần chốt:** (1) Mobile đang để nháp chỉ ở local (schema.ts, R1.0); nháp server có thì có đồng bộ không. (2) Sửa nháp
-  ghi đè (last-write-wins), không kiểm phiên bản. (3) Chưa có xoá nháp. (4) POST nháp trùng id trả bản cũ, không ghi đè.
+- **Lô 7 (15/12/2026) - backend xong K31, K32, K33 (ADR 0011):**
+  - K31: `PUT /drafts/{id}` bắt buộc `baseUpdatedAt`; bản server mới hơn thì ghi đè, giữ bản cũ ở `sync_conflict`
+    (`sync.conflict_retention_days`), trả `conflict`. Cùng nội dung thì không ghi. Job dọn bản quá hạn chạy 03:45 mỗi ngày.
+  - K32: `DELETE /drafts/{id}`, gọi lại vẫn 204; nháp đã nộp → 409 `DRAFT_ALREADY_SUBMITTED`.
+  - K33: `GET /submissions` đánh dấu deprecated; xoá khi mobile chuyển sang `/history` (`ApiWritingRepository.getHistory`).
+    `/history` không có `scoreTrend` và lỗi hay gặp: nếu màn lịch sử còn dùng thì cần bổ sung trước khi xoá.
+- **Xoá nháp không kiểm phiên bản:** máy A xoá thì bản máy B vừa sửa cũng mất, không lưu vào `sync_conflict`.
+- **Sync (UC-14, P14A):** hợp đồng đã có trong openapi; backend, migration và mobile chưa làm. Hai điểm cần chốt và phần
+  việc kéo theo ở ADR 0014. Chưa có job dọn `sync_log` (DI-2).
 
 ## Admin web
 

@@ -26,6 +26,10 @@ public interface WritingDraftUseCase {
     record CreateResult(DraftView draft, boolean created) {
     }
 
+    /** {@code conflict}: đã ghi đè một bản mới hơn bản client từng thấy (K31). */
+    record UpdateResult(DraftView draft, boolean conflict) {
+    }
+
     record HistoryItem(UUID submissionId, String status, String promptSource, String promptText, int wordCount,
             Integer score, Integer starsEarned, Instant submittedAt, Instant gradedAt) {
     }
@@ -39,7 +43,14 @@ public interface WritingDraftUseCase {
     /** Idempotent theo draftId: đã có thì trả bản hiện có, không ghi đè. */
     CreateResult create(UUID userId, DraftCommand command);
 
-    DraftView update(UUID userId, UUID draftId, String text);
+    /**
+     * K31 (ADR 0011): bản ghi sau thắng theo giờ server. Bản trên server mới hơn {@code baseUpdatedAt} thì vẫn ghi đè và
+     * giữ bản cũ ở sync_conflict. Nội dung không đổi thì không ghi gì.
+     */
+    UpdateResult update(UUID userId, UUID draftId, String text, Instant baseUpdatedAt);
+
+    /** K32: idempotent; không có nháp thì không làm gì. Nháp đã nộp → 409. */
+    void delete(UUID userId, UUID draftId);
 
     List<DraftView> drafts(UUID userId);
 

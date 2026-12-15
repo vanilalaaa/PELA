@@ -19,6 +19,12 @@ public interface WritingDraftPort {
 
     Optional<DraftView> draft(UUID userId, UUID draftId);
 
+    /** Như {@link #draft} nhưng khoá dòng tới hết transaction. */
+    Optional<DraftView> lockDraft(UUID userId, UUID draftId);
+
+    /** Chỉ khi còn draft của đúng learner. */
+    boolean delete(UUID userId, UUID draftId);
+
     /** Chỉ khi còn draft của đúng learner. */
     boolean updateText(UUID userId, UUID draftId, String text, int wordCount, Instant at);
 
