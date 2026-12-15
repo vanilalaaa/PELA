@@ -13,15 +13,17 @@ export interface ListeningSessionState {
   startedAt: string;
   /** Chỉ số câu đang làm (từ 0). */
   index: number;
-  /** Đáp án đã khóa theo câu. */
+  /** Đáp án đã khóa theo câu (sau khi bấm Kiểm tra). */
   answers: Record<string, AnswerLetter>;
+  /** Lựa chọn đang chọn, còn đổi được cho tới khi bấm Kiểm tra. */
+  choices: Record<string, AnswerLetter>;
   /** Số lần đã phát từ đầu của từng câu (lần đầu không tính nghe lại). */
   plays: Record<string, number>;
   rate: PlaybackRate;
 }
 
 export function startSession(sessionId: string, clip: ListeningClip, startedAt: string): ListeningSessionState {
-  return { sessionId, clipId: clip.clipId, startedAt, index: 0, answers: {}, plays: {}, rate: 1 };
+  return { sessionId, clipId: clip.clipId, startedAt, index: 0, answers: {}, choices: {}, plays: {}, rate: 1 };
 }
 
 export const currentQuestion = (state: ListeningSessionState, clip: ListeningClip): ListeningQuestion | null =>
@@ -58,6 +60,27 @@ export const replaysLeftCurrent = (state: ListeningSessionState, clip: Listening
   return q ? replaysLeft(state.plays[q.questionId] ?? 0, max) : max;
 };
 
+/** Chọn (hoặc đổi) lựa chọn của câu hiện tại; câu đã kiểm tra thì bỏ qua. */
+export function chooseOption(state: ListeningSessionState, clip: ListeningClip, letter: AnswerLetter): ListeningSessionState {
+  const q = currentQuestion(state, clip);
+  if (!q || isAnswered(state, q)) return state;
+  if (ANSWER_LETTERS.indexOf(letter) >= q.options.length) return state;
+  return { ...state, choices: { ...state.choices, [q.questionId]: letter } };
+}
+
+export const currentChoice = (state: ListeningSessionState, clip: ListeningClip): AnswerLetter | undefined => {
+  const q = currentQuestion(state, clip);
+  return q ? (state.answers[q.questionId] ?? state.choices[q.questionId]) : undefined;
+};
+
+/** Bấm Kiểm tra: khóa lựa chọn hiện tại thành đáp án. Chưa chọn thì bỏ qua. */
+export function checkAnswer(state: ListeningSessionState, clip: ListeningClip): ListeningSessionState {
+  const q = currentQuestion(state, clip);
+  const choice = q ? state.choices[q.questionId] : undefined;
+  if (!q || !choice || isAnswered(state, q)) return state;
+  return { ...state, answers: { ...state.answers, [q.questionId]: choice } };
+}
+
 /** Khóa đáp án câu hiện tại. Câu đã trả lời hoặc chữ cái không có trong lựa chọn thì bỏ qua. */
 export function selectAnswer(state: ListeningSessionState, clip: ListeningClip, letter: AnswerLetter): ListeningSessionState {
   const q = currentQuestion(state, clip);
@@ -92,10 +115,12 @@ export function feedbackFor(question: ListeningQuestion, selected: AnswerLetter 
   return { correct: selected === question.correctAnswer, correctAnswer: question.correctAnswer, explanation: question.explanation };
 }
 
-export function optionStates(question: ListeningQuestion, selected: AnswerLetter | undefined): OptionState[] {
-  const feedback = feedbackFor(question, selected);
+/** `checked=false`: mới chọn, chưa bấm Kiểm tra (chỉ tô lựa chọn, chưa lộ đúng sai). */
+export function optionStates(question: ListeningQuestion, selected: AnswerLetter | undefined, checked = true): OptionState[] {
+  const feedback = checked ? feedbackFor(question, selected) : null;
   return ANSWER_LETTERS.slice(0, question.options.length).map((letter): OptionState => {
     if (!selected) return 'idle';
+    if (!checked) return letter === selected ? 'selected' : 'idle';
     if (feedback) {
       if (letter === feedback.correctAnswer) return 'correct';
       return letter === selected ? 'wrong' : 'dimmed';

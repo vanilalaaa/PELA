@@ -17,6 +17,9 @@ export {
 export type { PlaybackAction, PlaybackPhase, PlaybackRate } from './playback';
 export {
   canPlayCurrent,
+  checkAnswer,
+  chooseOption,
+  currentChoice,
   currentQuestion,
   feedbackFor,
   hasAnswerKey,

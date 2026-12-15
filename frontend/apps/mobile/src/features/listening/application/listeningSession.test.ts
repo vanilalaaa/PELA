@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  chooseOption,
+  checkAnswer,
+  currentChoice,
+  isAnswered,
   canPlayCurrent,
   currentQuestion,
   feedbackFor,
@@ -155,5 +159,26 @@ describe('nộp bài', () => {
     const s = start(c);
     expect(setRate(s, 1.5)).toEqual({ ...s, rate: 1.5 });
     expect(setRate(s, 1)).toBe(s);
+  });
+});
+
+describe('chọn rồi kiểm tra', () => {
+  const c = clip([q('q1'), q('q2')]);
+  it('đổi lựa chọn được tới khi kiểm tra, rồi khóa', () => {
+    let s = chooseOption(start(c), c, 'A');
+    s = chooseOption(s, c, 'C');
+    expect(currentChoice(s, c)).toBe('C');
+    expect(isAnswered(s, c.questions[0]!)).toBe(false);
+    s = checkAnswer(s, c);
+    expect(isAnswered(s, c.questions[0]!)).toBe(true);
+    s = chooseOption(s, c, 'D');
+    expect(currentChoice(s, c)).toBe('C');
+  });
+  it('chưa chọn thì Kiểm tra không làm gì', () => {
+    const s = start(c);
+    expect(checkAnswer(s, c)).toBe(s);
+  });
+  it('chưa kiểm tra thì chỉ tô lựa chọn, chưa lộ đúng sai', () => {
+    expect(optionStates(c.questions[0]!, 'D', false)).toEqual(['idle', 'idle', 'idle', 'selected']);
   });
 });
