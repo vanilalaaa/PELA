@@ -1,0 +1,89 @@
+import { useCallback, useRef, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { useUseCases } from '../../../app/UseCasesContext';
+import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
+import { hasMoreHistory, mergeHistoryPage, toWritingError } from '../application';
+import type { HistoryList, WritingError } from '../application';
+
+const PAGE_SIZE = 20;
+
+export type HistoryState = { kind: 'loading' } | { kind: 'ready'; data: HistoryList } | { kind: 'error'; error: WritingError };
+export type LoadMoreState = 'idle' | 'loading' | 'failed';
+
+const failed = (e: unknown, online: boolean): WritingError => (online ? toWritingError(e) : { kind: 'offline' });
+
+/**
+ * ViewModel Lịch sử bài viết (FLOW-20, UC-10 A1; GET /practice/writing/history theo DTO tạm API-53): mới nhất trước,
+ * tải thêm theo trang, xu hướng điểm và loại lỗi hay gặp do server tính. Mỗi lần quay lại màn thì tải lại trang 1;
+ * tải lại lỗi mà đã có dữ liệu thì giữ dữ liệu và bật `stale`.
+ */
+export function useWritingHistoryViewModel() {
+  const { writing } = useUseCases();
+  const online = useOnlineStatus();
+  const [state, setState] = useState<HistoryState>({ kind: 'loading' });
+  const [stale, setStale] = useState(false);
+  const [more, setMore] = useState<LoadMoreState>('idle');
+  const last = useRef<HistoryList | null>(null);
+  // Chỉ nhận phản hồi của lần tải mới nhất (tải lại trang 1 khi đang tải thêm).
+  const requestId = useRef(0);
+  const loadingMore = useRef(false);
+
+  const load = useCallback(async () => {
+    const id = ++requestId.current;
+    loadingMore.current = false;
+    try {
+      const page = await writing.getHistory({ page: 1, limit: PAGE_SIZE });
+      if (id !== requestId.current) return;
+      const data = mergeHistoryPage(null, page);
+      last.current = data;
+      setState({ kind: 'ready', data });
+      setStale(false);
+      setMore('idle');
+    } catch (e) {
+      if (id !== requestId.current) return;
+      if (last.current) setStale(true);
+      else setState({ kind: 'error', error: failed(e, online) });
+    }
+  }, [writing, online]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+
+  const loadMore = useCallback(async () => {
+    const current = last.current;
+    if (!current || !hasMoreHistory(current) || loadingMore.current) return;
+    loadingMore.current = true;
+    const id = requestId.current;
+    setMore('loading');
+    try {
+      const page = await writing.getHistory({ page: current.page + 1, limit: current.limit });
+      if (id !== requestId.current) return;
+      const data = mergeHistoryPage(current, page);
+      last.current = data;
+      setState({ kind: 'ready', data });
+      setMore('idle');
+    } catch {
+      if (id === requestId.current) setMore('failed');
+    } finally {
+      if (id === requestId.current) loadingMore.current = false;
+    }
+  }, [writing]);
+
+  const retry = useCallback(() => {
+    if (!last.current) setState({ kind: 'loading' });
+    void load();
+  }, [load]);
+
+  return {
+    state,
+    stale,
+    online,
+    more,
+    hasMore: state.kind === 'ready' && hasMoreHistory(state.data),
+    loadMore,
+    retry,
+  };
+}

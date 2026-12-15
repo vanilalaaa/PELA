@@ -34,8 +34,7 @@ export const ListeningTopicsScreen = placeholderScreen({
   actions: [{ label: 'openClip', run: (n) => n.navigate('ListeningSession', { clipId: DEMO }) }],
 });
 export const ListeningSessionScreen = placeholderScreen({ title: 'ListeningSession', figma: '38–38d, 38b' });
-// 39 Writing Hub, 40 Soạn bài, 40b Đang chấm, 41 Kết quả đã có màn thật ở features/writing.
-export const WritingHistoryScreen = placeholderScreen({ title: 'WritingHistory', figma: 'FLOW-20' });
+// 39 Writing Hub, 40 Soạn bài, 40b Đang chấm, 41 Kết quả, Lịch sử (FLOW-20) đã có màn thật ở features/writing.
 
 // ---- Root: hồ sơ, xã hội
 export const StreakScreen = placeholderScreen({ title: 'Streak', figma: '33, 33c, 33d · FLOW-17' });

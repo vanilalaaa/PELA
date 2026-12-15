@@ -5,19 +5,16 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 import type { RootStackParamList } from '../../../app/navigation/types';
 import { Button, Chip, InlineAlert, Screen, Tag, Toast } from '../../../core/ui/components';
-import type { ChipTone } from '../../../core/ui/components';
 import { UIIcon } from '../../../core/ui/icons';
 import { formatDayMonth } from '../../../core/ui/logic/dateFormat';
 import { useTheme } from '../../../core/ui/theme';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
-import { scoreBand, scoreOutOfTen, wordRangeOf } from '../application';
-import type { WritingBankPrompt, WritingDraft, WritingError, WritingHistoryPage } from '../application';
+import { submissionTarget, wordRangeOf } from '../application';
+import type { HistoryItem, WritingBankPrompt, WritingDraft, WritingError } from '../application';
+import { SubmissionRow } from './SubmissionRow';
 import { useWritingHubViewModel } from './useWritingHubViewModel';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
-type RecentItem = WritingHistoryPage['items'][number];
-
-const BAND_TONE: Record<ReturnType<typeof scoreBand>, ChipTone> = { needsWork: 'coral', fair: 'sky', good: 'mint' };
 
 /**
  * 39 Writing Hub (UC-10, UC-23, UC-24). Thêm so với Figma: chọn chủ đề, nháp trên máy (FLOW-8), "Để AI tạo đề mới"
@@ -43,10 +40,10 @@ export function WritingHubScreen() {
     if (prompt && vm.topic) nav.navigate('WritingCompose', { prompt, topic: vm.topic });
   };
   const openPrompt = (p: WritingBankPrompt) => nav.navigate('WritingCompose', { prompt: vm.choose(p), topic: vm.topic ?? undefined });
-  const openRecent = (x: RecentItem) =>
-    x.status === 'pending' || x.status === 'retry_queued'
-      ? nav.navigate('WritingGrading', { submissionId: x.submissionId })
-      : nav.navigate('WritingResult', { submissionId: x.submissionId });
+  const openRecent = (x: HistoryItem) =>
+    submissionTarget(x) === 'result'
+      ? nav.navigate('WritingResult', { submissionId: x.submissionId })
+      : nav.navigate('WritingGrading', { submissionId: x.submissionId });
 
   const promptMeta = (p: { taskType?: WritingBankPrompt['taskType']; minWords?: number | null; maxWords?: number | null }) => {
     const r = wordRangeOf(p);
@@ -157,36 +154,9 @@ export function WritingHubScreen() {
           <View style={styles.flex} />
           <Button label={t('writing.hub.seeAll')} variant="ghost" size="sm" onPress={() => nav.navigate('WritingHistory')} testID="writing-see-all" />
         </View>
-        {vm.recent.data.map((x) => {
-          const graded = x.status === 'graded' && x.score != null;
-          const chip = graded
-            ? { label: scoreOutOfTen(x.score ?? 0), tone: BAND_TONE[scoreBand(x.starsEarned ?? 0)] }
-            : x.status === 'failed'
-              ? { label: t('writing.status.failed'), tone: 'coral' as const }
-              : x.status === 'retry_queued'
-                ? { label: t('writing.status.retryQueued'), tone: 'amber' as const }
-                : { label: t('writing.status.pending'), tone: 'sky' as const };
-          const date = day(x.submittedAt);
-          return (
-            <Pressable
-              key={x.submissionId}
-              onPress={() => openRecent(x)}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.recentRow, pressed && styles.pressed]}
-              testID={`writing-recent-${x.submissionId}`}
-            >
-              <View style={styles.flex}>
-                <Text style={[theme.typeScale.bodyStrong, { color: theme.colors.textPrimary }]} numberOfLines={1}>
-                  {x.promptText ?? t('writing.hub.freeformTitle')}
-                </Text>
-                {date ? (
-                  <Text style={[theme.typeScale.caption, { color: theme.colors.textSecondary }]}>{t('writing.hub.submittedOn', { date })}</Text>
-                ) : null}
-              </View>
-              <Chip label={chip.label} tone={chip.tone} />
-            </Pressable>
-          );
-        })}
+        {vm.recent.data.map((x) => (
+          <SubmissionRow key={x.submissionId} item={x} onPress={() => openRecent(x)} testID={`writing-recent-${x.submissionId}`} />
+        ))}
       </View>
     );
   };
@@ -261,5 +231,4 @@ const styles = StyleSheet.create({
   chipStart: { alignSelf: 'flex-start', marginTop: 4 },
   card: { padding: 16, gap: 4 },
   head: { flexDirection: 'row', alignItems: 'center' },
-  recentRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, minHeight: 44 },
 });

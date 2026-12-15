@@ -1,4 +1,4 @@
-import type { WritingHistory } from './types';
+import type { WritingHistory, WritingHistoryPage } from './types';
 
 export interface TrendBar {
   submissionId: string;
@@ -19,4 +19,44 @@ export function trendBars(scoreTrend: WritingHistory['scoreTrend'], limit: numbe
 /** Tối đa 3 loại lỗi gặp nhiều nhất (openapi: server đã chọn; client chỉ cắt cho chắc). */
 export function topIssues(topIssueCategories: WritingHistory['topIssueCategories'], max = 3) {
   return [...topIssueCategories].sort((a, b) => b.count - a.count).slice(0, max);
+}
+
+export type HistoryItem = WritingHistory['items'][number];
+
+/** Lịch sử đã tải (các trang nối lại). `page` là trang cuối đã tải. */
+export interface HistoryList {
+  items: HistoryItem[];
+  scoreTrend: WritingHistory['scoreTrend'];
+  topIssueCategories: WritingHistory['topIssueCategories'];
+  page: number;
+  limit: number;
+  total: number;
+}
+
+/**
+ * Trang 1 (hoặc chưa có gì) thay toàn bộ; trang sau nối vào cuối, bỏ bài đã có (bài nộp mới làm lệch trang).
+ * Bỏ bài `draft` (giữ vì hết lượt): chúng hiện ở mục Nháp của Hub. Xu hướng và loại lỗi lấy theo phản hồi mới nhất.
+ */
+export function mergeHistoryPage(prev: HistoryList | null, next: WritingHistoryPage): HistoryList {
+  const fresh = next.items.filter((x) => x.status !== 'draft');
+  const base = prev && next.page > 1 ? prev.items : [];
+  const seen = new Set(base.map((x) => x.submissionId));
+  return {
+    items: [...base, ...fresh.filter((x) => !seen.has(x.submissionId))],
+    scoreTrend: next.scoreTrend,
+    topIssueCategories: next.topIssueCategories,
+    page: next.page,
+    limit: next.limit,
+    total: next.total,
+  };
+}
+
+/** Còn trang sau không (theo `total` của server, tính cả bài nháp đã lọc). */
+export function hasMoreHistory(list: HistoryList): boolean {
+  return list.page * list.limit < list.total;
+}
+
+/** Mở bài: đã chấm → Kết quả; đang chấm, chờ chấm lại, chấm hỏng → màn Đang chấm (màn này hiện đúng trạng thái). */
+export function submissionTarget(item: Pick<HistoryItem, 'status' | 'score'>): 'result' | 'grading' {
+  return item.status === 'graded' && item.score != null ? 'result' : 'grading';
 }

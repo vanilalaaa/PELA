@@ -1369,6 +1369,22 @@
         "offline": "Vui lòng kết nối mạng để thực hiện.",
         "failed": "Chưa thực hiện được. Vui lòng thử lại."
       }
+    },
+    "history": {
+      "trendTitle": "Xu hướng điểm",
+      "trendHint_other": "{{count}} bài chấm gần nhất, cũ đến mới",
+      "trendEmpty": "Chưa có bài nào được chấm.",
+      "trendA11y_other": "Điểm {{count}} bài chấm gần nhất, cũ đến mới: {{scores}}",
+      "issuesTitle": "Lỗi hay gặp",
+      "issuesEmpty": "Chưa có lỗi nào được ghi nhận.",
+      "issueCount_other": "{{count}} lần",
+      "listTitle": "Bài đã nộp",
+      "loadMore": "Tải thêm",
+      "loadMoreFailed": "Chưa tải thêm được. Vui lòng thử lại.",
+      "emptyTitle": "Chưa có bài nộp",
+      "emptyBody": "Các bài bạn nộp sẽ hiện ở đây cùng điểm và nhận xét.",
+      "toHub": "Về Luyện viết",
+      "offlineBody": "Kết nối mạng để xem lịch sử bài viết."
     }
   }
 }

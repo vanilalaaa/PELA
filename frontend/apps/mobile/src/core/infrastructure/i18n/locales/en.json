@@ -1382,6 +1382,25 @@
         "offline": "Please connect to the internet to do this.",
         "failed": "Could not complete this. Please try again."
       }
+    },
+    "history": {
+      "trendTitle": "Score trend",
+      "trendHint_one": "Last {{count}} graded essay, oldest to newest",
+      "trendHint_other": "Last {{count}} graded essays, oldest to newest",
+      "trendEmpty": "No essays have been graded yet.",
+      "trendA11y_one": "Score of the last {{count}} graded essay: {{scores}}",
+      "trendA11y_other": "Scores of the last {{count}} graded essays, oldest to newest: {{scores}}",
+      "issuesTitle": "Common mistakes",
+      "issuesEmpty": "No mistakes recorded yet.",
+      "issueCount_one": "{{count}} time",
+      "issueCount_other": "{{count}} times",
+      "listTitle": "Submitted essays",
+      "loadMore": "Load more",
+      "loadMoreFailed": "Could not load more. Please try again.",
+      "emptyTitle": "No submissions yet",
+      "emptyBody": "Essays you submit will appear here with their scores and feedback.",
+      "toHub": "Back to Writing",
+      "offlineBody": "Connect to the internet to see your writing history."
     }
   }
 }
