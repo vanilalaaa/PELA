@@ -6,6 +6,7 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
 import type { CefrLevel } from '../../domain/types';
 import type { SurveyAnswers } from '../../features/onboarding/application/types';
+import type { HubTab } from '../../features/writing/application/hubTabs';
 
 /** AuthStack (UC-01): 01 Welcome, 02/03 Register, 04 Verify Email, 05/06 Login, 44b–44d quên mật khẩu. */
 export type AuthStackParamList = {
@@ -91,12 +92,14 @@ export type RootStackParamList = {
   ChallengeSession: { type: 'daily' | 'weekly' };
   ListeningTopics: undefined;
   ListeningSession: { clipId: string };
-  /** `notice`: toast một lần khi quay về (vd. rời Soạn bài mà nháp chưa lưu được). */
-  WritingHub: { notice?: 'draftNotSaved' } | undefined;
+  /**
+   * `notice`: toast một lần khi quay về (vd. rời Soạn bài mà nháp chưa lưu được). `tab`: mở tab này (Kết quả → Bài đã
+   * nộp; Làm bài khác, Để sau → Đề bài); thiếu thì mở tab chọn lần trước.
+   */
+  WritingHub: { notice?: 'draftNotSaved'; tab?: HubTab } | undefined;
   WritingCompose: WritingComposeParams;
   WritingGrading: { submissionId: string };
   WritingResult: { submissionId: string };
-  WritingHistory: undefined;
   // Hồ sơ, xã hội, gamification.
   Streak: undefined;
   Badges: undefined;

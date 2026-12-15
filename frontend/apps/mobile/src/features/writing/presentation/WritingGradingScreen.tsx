@@ -29,8 +29,8 @@ export function WritingGradingScreen() {
     if (s.kind === 'graded') nav.replace('WritingResult', { submissionId });
   }, [s.kind, nav, submissionId]);
 
-  // popTo: quay về Hub có sẵn trong stack (React Navigation 7 navigate sẽ đẩy thêm Hub mới).
-  const toHub = () => nav.popTo('WritingHub');
+  // popTo: quay về Hub có sẵn trong stack (React Navigation 7 navigate sẽ đẩy thêm Hub mới), mở tab Đề bài.
+  const toHub = () => nav.popTo('WritingHub', { tab: 'prompts' });
 
   if (s.kind === 'error') {
     const kind = s.error.kind === 'offline' || s.error.kind === 'network' ? s.error.kind : 'unknown';

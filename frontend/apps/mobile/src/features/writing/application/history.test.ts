@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasMoreHistory, historyView, mergeHistoryPage, submissionTarget, type HistoryItem, type HistoryList } from './history';
+import { averageScore, hasMoreHistory, historyView, mergeHistoryPage, submissionTarget, type HistoryItem, type HistoryList } from './history';
 import type { WritingHistoryPage } from './types';
 
 const item = (id: string, status: HistoryItem['status'] = 'graded', score: number | null = 72): HistoryItem => ({
@@ -51,7 +51,7 @@ describe('history: nối trang (API-53)', () => {
   });
 });
 
-describe('historyView: trạng thái màn Lịch sử', () => {
+describe('historyView: trạng thái tab Bài đã nộp (rỗng, lỗi, danh sách)', () => {
   const list = (items: HistoryItem[]): HistoryList => ({ items, scoreTrend: [], topIssueCategories: [], page: 1, limit: 20, total: items.length });
 
   it('rỗng: trang đầu không có bài và không còn trang sau', () => {
@@ -73,5 +73,17 @@ describe('historyView: trạng thái màn Lịch sử', () => {
     expect(historyView({ kind: 'loading' }, false)).toEqual({ kind: 'loading' });
     const data = list([item('a')]);
     expect(historyView({ kind: 'ready', data }, false)).toEqual({ kind: 'list', data });
+  });
+});
+
+describe('averageScore: điểm trung bình ở tab Bài đã nộp', () => {
+  const point = (submissionId: string, score: number) => ({ submissionId, gradedAt: '2026-12-10T01:00:00Z', score });
+
+  it('trung bình các bài đã chấm (thang 100)', () => {
+    expect(averageScore([point('a', 60), point('b', 80), point('c', 70)])).toBe(70);
+  });
+
+  it('chưa có bài chấm → null (không hiện điểm trung bình)', () => {
+    expect(averageScore([])).toBeNull();
   });
 });

@@ -194,7 +194,6 @@
       "WritingCompose": "Soạn bài",
       "WritingGrading": "Đang chấm",
       "WritingResult": "Kết quả chấm",
-      "WritingHistory": "Lịch sử bài viết",
       "Streak": "Chuỗi ngày học",
       "Badges": "Huy hiệu",
       "ProgressReport": "Báo cáo tiến độ",
@@ -1266,13 +1265,15 @@
       "noPrompts": "Chủ đề này chưa có đề gợi ý. Vui lòng chọn chủ đề khác hoặc viết tự do.",
       "noTopics": "Chưa có chủ đề để chọn đề gợi ý. Vui lòng viết tự do.",
       "done": "Đã làm",
-      "recent": "Bài đã nộp gần đây",
-      "seeAll": "Xem tất cả",
       "submittedOn": "Nộp {{date}}",
       "freeform": "Viết tự do",
       "stale": "Chưa tải lại được dữ liệu mới. Đang hiện dữ liệu đã tải trước đó.",
       "toast": {
         "draftNotSaved": "Chưa lưu được bài nháp."
+      },
+      "tabs": {
+        "prompts": "Đề bài",
+        "submitted": "Bài đã nộp"
       }
     },
     "compose": {
@@ -1389,7 +1390,8 @@
         "notFound": "Từ gợi ý này không còn.",
         "offline": "Vui lòng kết nối mạng để thực hiện.",
         "failed": "Chưa thực hiện được. Vui lòng thử lại."
-      }
+      },
+      "backToHub": "Về Luyện viết"
     },
     "history": {
       "trendTitle": "Xu hướng điểm",
@@ -1403,12 +1405,13 @@
       "issueCount_one": "{{count}} lần",
       "issueCount_other": "{{count}} lần",
       "listTitle": "Bài đã nộp",
-      "loadMore": "Tải thêm",
       "loadMoreFailed": "Chưa tải thêm được. Vui lòng thử lại.",
       "emptyTitle": "Chưa có bài nộp",
       "emptyBody": "Các bài bạn nộp sẽ hiện ở đây cùng điểm và nhận xét.",
-      "toHub": "Về Luyện viết",
-      "offlineBody": "Vui lòng kết nối mạng để xem lịch sử bài viết."
+      "offlineBody": "Vui lòng kết nối mạng để xem lịch sử bài viết.",
+      "average_one": "Điểm trung bình {{count}} bài đã chấm",
+      "average_other": "Điểm trung bình {{count}} bài đã chấm",
+      "toPrompts": "Xem đề bài"
     }
   }
 }

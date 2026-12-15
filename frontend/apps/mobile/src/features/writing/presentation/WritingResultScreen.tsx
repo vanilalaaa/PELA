@@ -66,7 +66,25 @@ export function WritingResultScreen() {
       <Screen
         edges={['bottom']}
         contentStyle={styles.content}
-        footer={<Button label={t('writing.result.another')} size="lg" fullWidth onPress={() => nav.popTo('WritingHub')} testID="writing-result-another" />}
+        footer={
+          <>
+            {/* popTo: về Hub có sẵn trong stack, kèm tab cần mở. */}
+            <Button
+              label={t('writing.result.another')}
+              size="lg"
+              fullWidth
+              onPress={() => nav.popTo('WritingHub', { tab: 'prompts' })}
+              testID="writing-result-another"
+            />
+            <Button
+              label={t('writing.result.backToHub')}
+              variant="ghost"
+              fullWidth
+              onPress={() => nav.popTo('WritingHub', { tab: 'submitted' })}
+              testID="writing-result-back"
+            />
+          </>
+        }
         testID="writing-result"
       >
         {/* Đề đã làm và nguồn đề (AI tạo / Tự do). */}

@@ -10,7 +10,7 @@ export { toWritingError } from './submitErrors';
 export type { WritingError } from './submitErrors';
 export { CRITERIA_KEYS, criteriaRows, gradingStage, highlightSegments, isSettled, scoreBand, scoreOutOfTen } from './feedback';
 export type { CriterionKey, GradingStage, ScoreBand, TextSegment } from './feedback';
-export { hasMoreHistory, historyView, mergeHistoryPage, submissionTarget, topIssues, trendBars } from './history';
+export { averageScore, hasMoreHistory, historyView, mergeHistoryPage, submissionTarget, topIssues, trendBars } from './history';
 export type { HistoryItem, HistoryList, HistoryState, HistoryView, TrendBar } from './history';
 export { nextQuota, showQuotaHeld } from './quota';
 export type { GradingQuota } from './quota';
@@ -24,3 +24,5 @@ export { EXCERPT_WORDS, TITLE_MAX, draftPromptSource, normalizeTitle, promptSour
 export type { PromptSource, PromptSourceBadge } from './display';
 export { assistantView } from './assistant';
 export type { AssistantInput, AssistantKind, AssistantPose, AssistantView } from './assistant';
+export { HUB_TABS, resolveHubTab, shouldLoadMore } from './hubTabs';
+export type { HubTab, LoadMoreState } from './hubTabs';

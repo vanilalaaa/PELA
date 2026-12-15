@@ -17,6 +17,12 @@ export function trendBars(scoreTrend: WritingHistory['scoreTrend'], limit: numbe
   }));
 }
 
+/** Điểm trung bình (thang 100) các bài đã chấm trong xu hướng do server trả; chưa có bài chấm thì null. */
+export function averageScore(scoreTrend: WritingHistory['scoreTrend']): number | null {
+  if (scoreTrend.length === 0) return null;
+  return scoreTrend.reduce((sum, p) => sum + p.score, 0) / scoreTrend.length;
+}
+
 /** Tối đa 3 loại lỗi gặp nhiều nhất (openapi: server đã chọn; client chỉ cắt cho chắc). */
 export function topIssues(topIssueCategories: WritingHistory['topIssueCategories'], max = 3) {
   return [...topIssueCategories].sort((a, b) => b.count - a.count).slice(0, max);
@@ -62,10 +68,10 @@ export function submissionTarget(item: Pick<HistoryItem, 'status' | 'score'>): '
   return item.status === 'graded' && item.score != null ? 'result' : 'grading';
 }
 
-/** Trạng thái tải của màn Lịch sử (ViewModel giữ). */
+/** Trạng thái tải của tab Bài đã nộp (ViewModel giữ). */
 export type HistoryState = { kind: 'loading' } | { kind: 'ready'; data: HistoryList } | { kind: 'error'; error: WritingError };
 
-/** Màn Lịch sử hiện gì: đang tải, lỗi (theo loại), rỗng, hoặc danh sách. */
+/** Tab Bài đã nộp hiện gì: đang tải, lỗi (theo loại), rỗng, hoặc danh sách. */
 export type HistoryView =
   | { kind: 'loading' }
   | { kind: 'error'; errorKind: 'offline' | 'network' | 'unknown' }
@@ -73,7 +79,7 @@ export type HistoryView =
   | { kind: 'list'; data: HistoryList };
 
 /**
- * Chọn trạng thái màn Lịch sử (FLOW-20). Lỗi lúc chưa có dữ liệu thì hiện khối lỗi (mất mạng có chữ riêng); rỗng khi
+ * Chọn trạng thái tab Bài đã nộp (FLOW-20). Lỗi lúc chưa có dữ liệu thì hiện khối lỗi (mất mạng có chữ riêng); rỗng khi
  * trang đầu không có bài nào (bài nháp đã lọc) và không còn trang sau.
  */
 export function historyView(state: HistoryState, hasMore: boolean): HistoryView {

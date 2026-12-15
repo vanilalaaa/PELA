@@ -42,7 +42,6 @@ import { WritingHubScreen } from '../../features/writing/presentation/WritingHub
 import { WritingComposeScreen } from '../../features/writing/presentation/WritingComposeScreen';
 import { WritingGradingScreen } from '../../features/writing/presentation/WritingGradingScreen';
 import { WritingResultScreen } from '../../features/writing/presentation/WritingResultScreen';
-import { WritingHistoryScreen } from '../../features/writing/presentation/WritingHistoryScreen';
 import { createDevNavigationLog } from './devNavigationLog';
 import type { RootStackParamList } from './types';
 
@@ -148,7 +147,6 @@ export function RootNavigator() {
             <Stack.Screen name="WritingCompose" component={WritingComposeScreen} options={title('WritingCompose')} />
             <Stack.Screen name="WritingGrading" component={WritingGradingScreen} options={title('WritingGrading')} />
             <Stack.Screen name="WritingResult" component={WritingResultScreen} options={title('WritingResult')} />
-            <Stack.Screen name="WritingHistory" component={WritingHistoryScreen} options={title('WritingHistory')} />
             <Stack.Screen name="Streak" component={P.StreakScreen} options={title('Streak')} />
             <Stack.Screen name="Badges" component={BadgesScreen} options={title('Badges')} />
             <Stack.Screen name="ProgressReport" component={P.ProgressReportScreen} options={title('ProgressReport')} />

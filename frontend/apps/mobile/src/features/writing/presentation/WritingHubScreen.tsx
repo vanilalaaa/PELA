@@ -1,32 +1,42 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 import type { RootStackParamList } from '../../../app/navigation/types';
-import { AssistantPromptCard, Button, Chip, InlineAlert, Screen, Tag, Toast } from '../../../core/ui/components';
+import { AssistantPromptCard, Button, Chip, InlineAlert, Screen, Tabs, Tag, Toast } from '../../../core/ui/components';
 import { UIIcon } from '../../../core/ui/icons';
 import { formatDayMonth } from '../../../core/ui/logic/dateFormat';
 import { useTheme } from '../../../core/ui/theme';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
 import { draftPromptSource, promptSourceBadge, showQuotaHeld, submissionTarget, submissionTitle, wordRangeOf } from '../application';
-import type { HistoryItem, WritingBankPrompt, WritingDraft, WritingError } from '../application';
+import type { HistoryItem, HubTab, WritingBankPrompt, WritingDraft, WritingError } from '../application';
 import { PromptSourceChip } from './PromptSourceChip';
-import { SubmissionRow } from './SubmissionRow';
+import { WritingSubmittedTab } from './WritingSubmittedTab';
+import { useWritingHubTab } from './useWritingHubTab';
 import { useWritingHubViewModel } from './useWritingHubViewModel';
+import { useWritingSubmittedViewModel } from './useWritingSubmittedViewModel';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
+/** Bề rộng thẻ nháp trong dải cuộn ngang (thấy một phần thẻ kế tiếp để biết còn cuộn được). */
+const DRAFT_CARD_WIDTH = 260;
+
 /**
- * 39 Writing Hub (UC-10, UC-23, UC-24). Thêm so với Figma: chọn chủ đề, nháp trên máy (FLOW-8), "Để AI tạo đề mới"
- * (GAP-11), "Xem tất cả" (FLOW-20), offline. Độ khó Dễ/Vừa/Khó của Figma không có trong API: hiện dạng bài và số từ.
+ * 39 Writing Hub (UC-10, UC-23, UC-24), 2 tab (GAP-86): "Đề bài" (Thỏ PELA tạo đề ở đầu trang kèm "Viết tự do", nháp,
+ * chủ đề, đề gợi ý) và "Bài đã nộp" (thay màn Lịch sử, FLOW-20). Thêm so với Figma: chọn chủ đề, nháp trên máy (FLOW-8),
+ * thẻ trợ lý tạo đề (GAP-11, GAP-85), offline. Độ khó Dễ/Vừa/Khó của Figma không có trong API: hiện dạng bài và số từ.
  */
 export function WritingHubScreen() {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const nav = useNavigation<Nav>();
-  const notice = useRoute<RouteProp<RootStackParamList, 'WritingHub'>>().params?.notice ?? null;
+  const params = useRoute<RouteProp<RootStackParamList, 'WritingHub'>>().params;
+  const notice = params?.notice ?? null;
   const vm = useWritingHubViewModel();
+  const submitted = useWritingSubmittedViewModel(vm.reloadDrafts);
+  const clearTabParam = useCallback(() => nav.setParams({ tab: undefined }), [nav]);
+  const { tab, setTab } = useWritingHubTab(params?.tab, clearTabParam);
 
   const day = (iso: string | null | undefined) => (iso ? formatDayMonth(new Date(iso), i18n.language) : null);
   const section = (label: string) => (
@@ -41,7 +51,7 @@ export function WritingHubScreen() {
     if (prompt && vm.topic) nav.navigate('WritingCompose', { prompt, topic: vm.topic });
   };
   const openPrompt = (p: WritingBankPrompt) => nav.navigate('WritingCompose', { prompt: vm.choose(p), topic: vm.topic ?? undefined });
-  const openRecent = (x: HistoryItem) =>
+  const openSubmission = (x: HistoryItem) =>
     submissionTarget(x) === 'result'
       ? nav.navigate('WritingResult', { submissionId: x.submissionId })
       : nav.navigate('WritingGrading', { submissionId: x.submissionId });
@@ -62,7 +72,7 @@ export function WritingHubScreen() {
       key={d.draftId}
       onPress={() => nav.navigate('WritingCompose', { draftId: d.draftId })}
       accessibilityRole="button"
-      style={({ pressed }) => [rowStyle, pressed && styles.pressed]}
+      style={({ pressed }) => [rowStyle, styles.draftCard, pressed && styles.pressed]}
       testID={`writing-draft-${d.draftId}`}
     >
       <UIIcon name="Save" size={24} color={theme.colors.textBrand} />
@@ -143,87 +153,96 @@ export function WritingHubScreen() {
               </Pressable>
             ))
           : null}
-        {/* GAP-11, GAP-85: Thỏ PELA tạo đề theo topic + trình độ (UC-24); lỗi hoặc dưới ngưỡng thì server trả đề có sẵn. */}
-        <AssistantPromptCard
-          message={t(`writing.assistant.${vm.assistant.kind}`, { topic: vm.topic ?? '' })}
-          speaker={t('writing.assistant.speaker')}
-          pose={vm.assistant.pose}
-          showMascot={vm.assistant.showMascot}
-          actionLabel={t(vm.assistant.kind === 'error' ? 'writing.assistant.retry' : 'writing.assistant.create')}
-          onAction={() => void onGenerate()}
-          loading={vm.assistant.loading}
-          disabled={vm.assistant.disabled}
-          testID={`writing-assistant-${vm.assistant.kind}`}
-        />
       </>
     );
   };
 
-  const renderRecent = () => {
-    if (vm.recent.kind !== 'ready' || vm.recent.data.length === 0) return null;
-    return (
-      <View style={[styles.card, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface, borderRadius: theme.radii.card }]}>
-        <View style={styles.head}>
-          {section(t('writing.hub.recent'))}
-          <View style={styles.flex} />
-          <Button label={t('writing.hub.seeAll')} variant="ghost" size="sm" onPress={() => nav.navigate('WritingHistory')} testID="writing-see-all" />
+  const header = (
+    <View style={styles.header}>
+      {vm.quota ? (
+        <Chip
+          label={
+            vm.quota.limit != null
+              ? t('writing.hub.quota', { left: vm.quota.left, limit: vm.quota.limit })
+              : t('writing.hub.quotaLeft', { left: vm.quota.left })
+          }
+          tone={vm.quota.left > 0 ? 'sky' : 'coral'}
+          size="md"
+          testID="writing-quota"
+        />
+      ) : null}
+      <Tabs<HubTab>
+        items={[
+          { key: 'prompts', label: t('writing.hub.tabs.prompts') },
+          { key: 'submitted', label: t('writing.hub.tabs.submitted') },
+        ]}
+        value={tab}
+        onChange={setTab}
+        testID="writing-hub-tabs"
+      />
+    </View>
+  );
+
+  const renderPromptsTab = () => (
+    <>
+      {/* GAP-11, GAP-85: Thỏ PELA tạo đề theo topic + trình độ (UC-24); lỗi hoặc dưới ngưỡng thì server trả đề có sẵn. */}
+      <AssistantPromptCard
+        message={t(`writing.assistant.${vm.assistant.kind}`, { topic: vm.topic ?? '' })}
+        speaker={t('writing.assistant.speaker')}
+        pose={vm.assistant.pose}
+        showMascot={vm.assistant.showMascot}
+        actionLabel={t(vm.assistant.kind === 'error' ? 'writing.assistant.retry' : 'writing.assistant.create')}
+        onAction={() => void onGenerate()}
+        loading={vm.assistant.loading}
+        disabled={vm.assistant.disabled}
+        secondaryLabel={t('writing.hub.freeform')}
+        onSecondary={() => nav.navigate('WritingCompose', {})}
+        testID={`writing-assistant-${vm.assistant.kind}`}
+      />
+      {!vm.online ? <InlineAlert tone="info" message={t('writing.hub.offline')} testID="writing-offline" /> : null}
+      {vm.online && vm.stale ? (
+        <InlineAlert
+          tone="info"
+          message={t('writing.hub.stale')}
+          action={<Button size="sm" variant="ghost" label={t('common.retry')} onPress={vm.retry} testID="writing-stale-retry" />}
+          testID="writing-stale"
+        />
+      ) : null}
+
+      {vm.drafts.length > 0 ? (
+        <View style={styles.group}>
+          {section(t('writing.hub.drafts'))}
+          {/* Dải tràn ra mép màn (lề âm + đệm bằng lề màn) để thẻ cuộn tới mép và bóng không bị cắt. */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={{ marginHorizontal: -theme.spacing.screenGutter }}
+            contentContainerStyle={[styles.drafts, { paddingHorizontal: theme.spacing.screenGutter }]}
+            testID="writing-drafts"
+          >
+            {vm.drafts.map(renderDraft)}
+          </ScrollView>
         </View>
-        {vm.recent.data.map((x) => (
-          <SubmissionRow key={x.submissionId} item={x} onPress={() => openRecent(x)} testID={`writing-recent-${x.submissionId}`} />
-        ))}
-      </View>
-    );
-  };
+      ) : null}
+
+      <View style={styles.group}>{renderPrompts()}</View>
+    </>
+  );
 
   return (
     <View style={styles.flex}>
       <Screen
         edges={['bottom']}
-        contentStyle={styles.content}
-        footer={
-          <Button
-            label={t('writing.hub.freeform')}
-            size="lg"
-            fullWidth
-            renderLeftIcon={(color, size) => <UIIcon name="Pen" size={size} color={color} />}
-            onPress={() => nav.navigate('WritingCompose', {})}
-            testID="writing-freeform"
-          />
-        }
+        header={header}
+        scroll={tab === 'prompts'}
+        contentStyle={tab === 'prompts' ? styles.content : styles.listFrame}
         testID="writing-hub"
       >
-        {vm.quota ? (
-          <Chip
-            label={
-              vm.quota.limit != null
-                ? t('writing.hub.quota', { left: vm.quota.left, limit: vm.quota.limit })
-                : t('writing.hub.quotaLeft', { left: vm.quota.left })
-            }
-            tone={vm.quota.left > 0 ? 'sky' : 'coral'}
-            size="md"
-            testID="writing-quota"
-          />
-        ) : null}
-        {!vm.online ? <InlineAlert tone="info" message={t('writing.hub.offline')} testID="writing-offline" /> : null}
-        {vm.online && vm.stale ? (
-          <InlineAlert
-            tone="info"
-            message={t('writing.hub.stale')}
-            action={<Button size="sm" variant="ghost" label={t('common.retry')} onPress={vm.retry} testID="writing-stale-retry" />}
-            testID="writing-stale"
-          />
-        ) : null}
-
-        {vm.drafts.length > 0 ? (
-          <View style={styles.group}>
-            {section(t('writing.hub.drafts'))}
-            {vm.drafts.map(renderDraft)}
-          </View>
-        ) : null}
-
-        <View style={styles.group}>{renderPrompts()}</View>
-
-        {renderRecent()}
+        {tab === 'prompts' ? (
+          renderPromptsTab()
+        ) : (
+          <WritingSubmittedTab vm={submitted} onOpen={openSubmission} onShowPrompts={() => setTab('prompts')} />
+        )}
       </Screen>
       <Toast
         message={notice ? t(`writing.hub.toast.${notice}`) : null}
@@ -243,6 +262,9 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, minHeight: 44 },
   pressed: { opacity: 0.85 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
-  card: { padding: 16, gap: 4 },
-  head: { flexDirection: 'row', alignItems: 'center' },
+  header: { gap: 12, paddingBottom: 4 },
+  drafts: { gap: 12, paddingVertical: 4 },
+  draftCard: { width: DRAFT_CARD_WIDTH, alignItems: 'flex-start' },
+  // Tab Bài đã nộp: FlatList tự cuộn và tự chừa safe area dưới, khung không đệm dưới.
+  listFrame: { gap: 0, paddingBottom: 0 },
 });
