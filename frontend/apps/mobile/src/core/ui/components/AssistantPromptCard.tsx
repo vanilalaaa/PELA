@@ -19,6 +19,9 @@ export interface AssistantPromptCardProps {
   onAction: () => void;
   loading?: boolean;
   disabled?: boolean;
+  /** Liên kết phụ dưới nút chính (vd. "Viết tự do"); vẫn bấm được khi nút chính tắt. */
+  secondaryLabel?: string;
+  onSecondary?: () => void;
   testID?: string;
 }
 
@@ -26,7 +29,7 @@ export interface AssistantPromptCardProps {
 const MASCOT_WIDTH = 76;
 
 /**
- * Thẻ trợ lý: Thỏ PELA bên trái, bong bóng thoại bên phải, nút bên dưới; khoảng cách 12 theo dialog có mascot (690:29894).
+ * Thẻ trợ lý: Thỏ PELA bên trái, bong bóng thoại bên phải, nút chính bên dưới, tuỳ chọn liên kết phụ; khoảng cách 12 theo dialog có mascot (690:29894).
  * Không có khung (nền, bo góc, bóng): Thỏ và bong bóng đứng thẳng trên nền trang.
  */
 export function AssistantPromptCard({
@@ -38,6 +41,8 @@ export function AssistantPromptCard({
   onAction,
   loading = false,
   disabled = false,
+  secondaryLabel,
+  onSecondary,
   testID,
 }: AssistantPromptCardProps) {
   return (
@@ -50,13 +55,21 @@ export function AssistantPromptCard({
       </View>
       <Button
         label={actionLabel}
-        variant="soft"
         fullWidth
         loading={loading}
         disabled={disabled}
         onPress={onAction}
         testID={testID ? `${testID}-action` : undefined}
       />
+      {secondaryLabel && onSecondary ? (
+        <Button
+          label={secondaryLabel}
+          variant="ghost"
+          fullWidth
+          onPress={onSecondary}
+          testID={testID ? `${testID}-secondary` : undefined}
+        />
+      ) : null}
     </View>
   );
 }

@@ -173,13 +173,15 @@ export function DisplayPage() {
       </Section>
 
       <Section title="AssistantPromptCard">
-        <Caption>idle · generating · error · offline · không mascot</Caption>
+        <Caption>idle (có liên kết phụ) · generating · error · offline · không mascot</Caption>
         <AssistantPromptCard
           pose="guide"
           message={t('writing.assistant.idle', { topic: 'Travel' })}
           speaker={t('writing.assistant.speaker')}
           actionLabel={t('writing.assistant.create')}
           onAction={() => undefined}
+          secondaryLabel={t('writing.hub.freeform')}
+          onSecondary={() => undefined}
         />
         <AssistantPromptCard
           pose="analyze"
