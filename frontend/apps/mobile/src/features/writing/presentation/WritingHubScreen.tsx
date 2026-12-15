@@ -9,7 +9,7 @@ import { UIIcon } from '../../../core/ui/icons';
 import { formatDayMonth } from '../../../core/ui/logic/dateFormat';
 import { useTheme } from '../../../core/ui/theme';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
-import { submissionTarget, wordRangeOf } from '../application';
+import { showQuotaHeld, submissionTarget, wordRangeOf } from '../application';
 import type { HistoryItem, WritingBankPrompt, WritingDraft, WritingError } from '../application';
 import { SubmissionRow } from './SubmissionRow';
 import { useWritingHubViewModel } from './useWritingHubViewModel';
@@ -69,7 +69,7 @@ export function WritingHubScreen() {
         <Text style={[theme.typeScale.caption, { color: theme.colors.textSecondary }]}>
           {t('writing.hub.draftMeta', { count: d.wordCount, date: day(d.updatedAt) })}
         </Text>
-        {d.status === 'quotaHeld' ? (
+        {showQuotaHeld(d, vm.quota) ? (
           <View style={styles.chipStart}>
             <Chip label={t('writing.hub.quotaHeld')} tone="amber" />
           </View>

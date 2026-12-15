@@ -12,7 +12,7 @@ export { CRITERIA_KEYS, criteriaRows, gradingStage, highlightSegments, isSettled
 export type { CriterionKey, GradingStage, ScoreBand, TextSegment } from './feedback';
 export { hasMoreHistory, mergeHistoryPage, submissionTarget, topIssues, trendBars } from './history';
 export type { HistoryItem, HistoryList, TrendBar } from './history';
-export { nextQuota } from './quota';
+export { nextQuota, showQuotaHeld } from './quota';
 export type { GradingQuota } from './quota';
 export { submitDraft } from './submitDraft';
 export type { SubmitDraftOutcome } from './submitDraft';
