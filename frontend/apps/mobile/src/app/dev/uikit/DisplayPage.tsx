@@ -20,6 +20,7 @@ import {
   StatPill,
   Tabs,
   Tag,
+  TranscriptToggle,
   WordChip,
   type AnswerOptionState,
   type AvatarSize,
@@ -184,9 +185,16 @@ export function DisplayPage() {
           <PlayButton size={96} />
           <PlayButton size={84} state="playing" />
           <PlayButton size={56} state="disabled" />
+          <PlayButton size={56} glyph="play" />
         </View>
         <SpeedToggle value={rate} onChange={setRate} />
         <SpeedToggle value={1} onChange={() => undefined} disabled />
+      </Section>
+
+      <Section title="TranscriptToggle">
+        <Caption>đóng · mở</Caption>
+        <TranscriptToggle label="Xem chi tiết đoạn hội thoại" open={false} onPress={() => undefined} />
+        <TranscriptToggle label="Ẩn đoạn hội thoại" open onPress={() => undefined} />
       </Section>
 
       <Section title="InlineBlank · WordChip">

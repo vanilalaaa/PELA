@@ -85,3 +85,5 @@ export { WordChip } from './WordChip';
 export type { WordChipProps } from './WordChip';
 export { InlineBlank } from './InlineBlank';
 export type { InlineBlankProps, InlineBlankState } from './InlineBlank';
+export { TranscriptToggle } from './TranscriptToggle';
+export type { TranscriptToggleProps } from './TranscriptToggle';

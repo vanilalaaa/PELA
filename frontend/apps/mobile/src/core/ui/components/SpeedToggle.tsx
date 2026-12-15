@@ -18,7 +18,7 @@ const DEFAULT_RATES = [0.5, 1, 1.5] as const;
 
 /**
  * Chọn tốc độ phát (Figma 482:6044): nền track bo tròn, mục đang chọn là viên trắng + bóng sm. Biểu tượng rùa cho
- * tốc độ chậm nhất, thỏ cho nhanh nhất. Mỗi mục cao ≥ 44.
+ * tốc độ chậm nhất, thỏ cho nhanh nhất. Viên chọn cao 40 + hitSlop (vùng chạm 44).
  */
 export function SpeedToggle({ rates = DEFAULT_RATES, value, onChange, disabled = false, testID }: SpeedToggleProps) {
   const theme = useTheme();
@@ -38,6 +38,7 @@ export function SpeedToggle({ rates = DEFAULT_RATES, value, onChange, disabled =
             accessibilityRole="radio"
             accessibilityLabel={t('ui.speedToggle.option', { speed: label })}
             accessibilityState={{ selected: on, disabled }}
+            hitSlop={{ top: 2, bottom: 2 }}
             style={[styles.option, on ? [{ backgroundColor: theme.colors.bgSurface }, theme.elevation.sm] : null]}
           >
             {icon ? <SvgXml xml={icon.xml} width={20} height={20} /> : null}
@@ -50,6 +51,7 @@ export function SpeedToggle({ rates = DEFAULT_RATES, value, onChange, disabled =
 }
 
 const styles = StyleSheet.create({
-  track: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 999, alignSelf: 'center' },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 14, borderRadius: 999 },
+  // Figma: khung cao 52, viên chọn cao 40 (đệm 4 ngang, 6 dọc); hitSlop 2 giữ vùng chạm 44.
+  track: { flexDirection: 'row', gap: 4, paddingHorizontal: 4, paddingVertical: 6, borderRadius: 999, alignSelf: 'center' },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: 999 },
 });

@@ -4,7 +4,7 @@ import { useTheme } from '../theme';
 
 export interface WordChipProps {
   label: string;
-  /** Đã được điền vào chỗ trống. */
+  /** Đã được đặt vào chỗ trống: nền ink-100, chữ disabled (Figma 38c, WordChip Used). */
   selected?: boolean;
   disabled?: boolean;
   onPress?: () => void;
@@ -12,8 +12,8 @@ export interface WordChipProps {
 }
 
 /**
- * Thẻ từ để điền chỗ trống (Figma 38c): viên thuốc cao 48, nền trắng + bóng sm; đang chọn viền primary và nền
- * primary subtle; khoá thì mờ. Nội dung là dữ liệu bài (tiếng Anh), không đi qua i18n.
+ * Thẻ từ để điền chỗ trống (Figma 38c): viên thuốc cao 48, nền trắng + bóng sm; đã đặt vào ô thì nền ink-100 và chữ
+ * disabled; khoá thì nền disabled. Nội dung là dữ liệu bài (tiếng Anh), không đi qua i18n.
  */
 export function WordChip({ label, selected = false, disabled = false, onPress, testID }: WordChipProps) {
   const theme = useTheme();
@@ -28,17 +28,16 @@ export function WordChip({ label, selected = false, disabled = false, onPress, t
       style={[
         styles.chip,
         {
-          backgroundColor: disabled ? theme.colors.bgDisabled : selected ? theme.colors.bgPrimarySubtle : theme.colors.bgSurface,
-          borderColor: selected ? theme.colors.bgPrimary : 'transparent',
+          backgroundColor: disabled ? theme.colors.bgDisabled : selected ? theme.componentColors.tabs.track : theme.colors.bgSurface,
         },
         !disabled && !selected ? theme.elevation.sm : null,
       ]}
     >
-      <Text style={[theme.typeScale.bodyStrong, { color: disabled ? theme.colors.textDisabled : selected ? theme.colors.textBrand : theme.colors.textPrimary }]}>{label}</Text>
+      <Text style={[theme.typeScale.bodyStrong, { color: disabled || selected ? theme.colors.textDisabled : theme.colors.textPrimary }]}>{label}</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  chip: { minHeight: 48, paddingHorizontal: 20, borderRadius: 999, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  chip: { minHeight: 48, paddingHorizontal: 20, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
 });
