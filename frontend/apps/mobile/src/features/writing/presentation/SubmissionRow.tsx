@@ -7,6 +7,7 @@ import { formatDayMonth } from '../../../core/ui/logic/dateFormat';
 import { useTheme } from '../../../core/ui/theme';
 import { scoreBand, scoreOutOfTen } from '../application';
 import type { HistoryItem } from '../application';
+import { PromptSourceChip } from './PromptSourceChip';
 
 const BAND_TONE: Record<ReturnType<typeof scoreBand>, ChipTone> = { needsWork: 'coral', fair: 'sky', good: 'mint' };
 
@@ -36,7 +37,10 @@ export function SubmissionRow({ item, onPress, testID }: { item: HistoryItem; on
         <Text style={[theme.typeScale.bodyStrong, { color: theme.colors.textPrimary }]} numberOfLines={1}>
           {title}
         </Text>
-        {date ? <Text style={[theme.typeScale.caption, { color: theme.colors.textSecondary }]}>{t('writing.hub.submittedOn', { date })}</Text> : null}
+        <View style={styles.meta}>
+          {date ? <Text style={[theme.typeScale.caption, { color: theme.colors.textSecondary }]}>{t('writing.hub.submittedOn', { date })}</Text> : null}
+          <PromptSourceChip source={item.promptSource} />
+        </View>
       </View>
       <Chip label={chip.label} tone={chip.tone} />
     </Pressable>
@@ -46,5 +50,6 @@ export function SubmissionRow({ item, onPress, testID }: { item: HistoryItem; on
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, minHeight: 44 },
+  meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 2 },
   pressed: { opacity: 0.85 },
 });

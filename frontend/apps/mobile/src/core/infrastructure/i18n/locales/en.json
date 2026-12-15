@@ -1235,6 +1235,10 @@
   },
   "writing": {
     "wordRange": "{{min}}–{{max}} words",
+    "source": {
+      "ai": "AI",
+      "freeform": "Freeform"
+    },
     "taskType": {
       "email": "Email",
       "paragraph": "Paragraph",

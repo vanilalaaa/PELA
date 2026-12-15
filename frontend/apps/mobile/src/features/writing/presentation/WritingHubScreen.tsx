@@ -9,8 +9,9 @@ import { UIIcon } from '../../../core/ui/icons';
 import { formatDayMonth } from '../../../core/ui/logic/dateFormat';
 import { useTheme } from '../../../core/ui/theme';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
-import { showQuotaHeld, submissionTarget, wordRangeOf } from '../application';
+import { draftPromptSource, promptSourceBadge, showQuotaHeld, submissionTarget, wordRangeOf } from '../application';
 import type { HistoryItem, WritingBankPrompt, WritingDraft, WritingError } from '../application';
+import { PromptSourceChip } from './PromptSourceChip';
 import { SubmissionRow } from './SubmissionRow';
 import { useWritingHubViewModel } from './useWritingHubViewModel';
 
@@ -53,7 +54,10 @@ export function WritingHubScreen() {
 
   const errorKind = (e: WritingError) => (e.kind === 'offline' || e.kind === 'network' ? e.kind : 'unknown');
 
-  const renderDraft = (d: WritingDraft) => (
+  const renderDraft = (d: WritingDraft) => {
+    const source = draftPromptSource(d.prompt);
+    const held = showQuotaHeld(d, vm.quota);
+    return (
     <Pressable
       key={d.draftId}
       onPress={() => nav.navigate('WritingCompose', { draftId: d.draftId })}
@@ -69,14 +73,16 @@ export function WritingHubScreen() {
         <Text style={[theme.typeScale.caption, { color: theme.colors.textSecondary }]}>
           {t('writing.hub.draftMeta', { count: d.wordCount, date: day(d.updatedAt) })}
         </Text>
-        {showQuotaHeld(d, vm.quota) ? (
-          <View style={styles.chipStart}>
-            <Chip label={t('writing.hub.quotaHeld')} tone="amber" />
+        {held || promptSourceBadge(source) ? (
+          <View style={styles.chips}>
+            <PromptSourceChip source={source} />
+            {held ? <Chip label={t('writing.hub.quotaHeld')} tone="amber" /> : null}
           </View>
         ) : null}
       </View>
     </Pressable>
-  );
+    );
+  };
 
   const renderPrompts = () => {
     if (vm.topics.kind === 'error') {
@@ -235,7 +241,7 @@ const styles = StyleSheet.create({
   tags: { gap: 8, paddingVertical: 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, minHeight: 44 },
   pressed: { opacity: 0.85 },
-  chipStart: { alignSelf: 'flex-start', marginTop: 4 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
   card: { padding: 16, gap: 4 },
   head: { flexDirection: 'row', alignItems: 'center' },
 });

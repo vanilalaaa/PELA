@@ -1228,6 +1228,10 @@
   },
   "writing": {
     "wordRange": "{{min}}–{{max}} từ",
+    "source": {
+      "ai": "AI tạo",
+      "freeform": "Tự do"
+    },
     "taskType": {
       "email": "Email",
       "paragraph": "Đoạn văn",

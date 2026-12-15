@@ -11,6 +11,7 @@ import { useTheme } from '../../../core/ui/theme';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
 import { criteriaRows, highlightSegments, scoreBand, scoreOutOfTen } from '../application';
 import type { ScoreBand, WritingIssue, WritingSubmission } from '../application';
+import { PromptSourceChip } from './PromptSourceChip';
 import { useWritingResultViewModel } from './useWritingResultViewModel';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -67,6 +68,19 @@ export function WritingResultScreen() {
         footer={<Button label={t('writing.result.another')} size="lg" fullWidth onPress={() => nav.popTo('WritingHub')} testID="writing-result-another" />}
         testID="writing-result"
       >
+        {/* Đề đã làm và nguồn đề (AI tạo / Tự do). */}
+        <View style={card} testID="writing-result-prompt">
+          <View style={styles.promptHead}>
+            <View style={styles.flex}>{eyebrow(t(sub.promptSource === 'freeform' ? 'writing.compose.freeformLabel' : 'writing.compose.promptLabel'))}</View>
+            <PromptSourceChip source={sub.promptSource} testID="writing-result-source" />
+          </View>
+          {sub.promptText ? (
+            <Text style={[theme.typeScale.bodyStrong, { color: theme.colors.textPrimary }]} numberOfLines={3}>
+              {sub.promptText}
+            </Text>
+          ) : null}
+        </View>
+
         {/* Điểm (Figma ScoreScale): thang 10, mức theo sao. */}
         <View style={card} testID="writing-result-score">
           <View style={styles.scoreRow}>
@@ -260,6 +274,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { gap: 16 },
   card: { padding: 16, gap: 10 },
+  promptHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   scoreRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
   outOf: { paddingBottom: 6 },
   starsRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },

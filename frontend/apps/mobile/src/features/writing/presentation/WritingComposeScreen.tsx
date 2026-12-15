@@ -8,7 +8,9 @@ import { Button, InlineAlert, Mascot, Screen, TextArea, Toast } from '../../../c
 import { UIIcon } from '../../../core/ui/icons';
 import { formatDateTime } from '../../../core/ui/logic/dateFormat';
 import { useTheme } from '../../../core/ui/theme';
+import { draftPromptSource } from '../application';
 import type { WritingError } from '../application';
+import { PromptSourceChip } from './PromptSourceChip';
 import { useWritingComposeViewModel } from './useWritingComposeViewModel';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -142,9 +144,12 @@ export function WritingComposeScreen() {
       >
         {/* Đề bài (Figma 40: nền info, bo 24). */}
         <View style={[styles.prompt, { backgroundColor: theme.colors.infoBg, borderRadius: theme.radii.card }]}>
-          <Text style={[theme.typeScale.captionBold, { color: theme.colors.infoFg }]}>
-            {t(prompt ? 'writing.compose.promptLabel' : 'writing.compose.freeformLabel').toLocaleUpperCase()}
-          </Text>
+          <View style={styles.promptHead}>
+            <Text style={[theme.typeScale.captionBold, styles.flex, { color: theme.colors.infoFg }]}>
+              {t(prompt ? 'writing.compose.promptLabel' : 'writing.compose.freeformLabel').toLocaleUpperCase()}
+            </Text>
+            <PromptSourceChip source={draftPromptSource(prompt)} testID="writing-compose-source" />
+          </View>
           <Text style={[theme.typeScale.h3, { color: theme.colors.textPrimary }]} testID="writing-prompt-text">
             {prompt?.promptText ?? t('writing.compose.freeformBody')}
           </Text>
@@ -203,5 +208,6 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center' },
   textCenter: { textAlign: 'center', alignSelf: 'stretch' },
   prompt: { padding: 20, gap: 8 },
+  promptHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   saved: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, alignSelf: 'stretch' },
 });
