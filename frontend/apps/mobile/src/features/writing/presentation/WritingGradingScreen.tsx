@@ -54,7 +54,7 @@ export function WritingGradingScreen() {
         };
       }
       case 'failed':
-        return { pose: 'comfort', title: t('writing.grading.failedTitle'), body: t('writing.grading.failedBody'), busy: false, check: false };
+        return { pose: 'comfort', title: t('writing.grading.failedTitle'), body: t(vm.draftRestored ? 'writing.grading.failedBodyDraft' : 'writing.grading.failedBody'), busy: false, check: false };
       case 'slow':
         return { pose: 'reassure', title: t('writing.grading.slowTitle'), body: t('writing.grading.slowBody'), busy: false, check: true };
       default:

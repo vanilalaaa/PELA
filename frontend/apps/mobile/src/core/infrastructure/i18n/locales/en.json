@@ -1321,6 +1321,7 @@
       "retryBodyAt": "The grading service is busy. Your writing is saved and will be graded again at {{at}}.",
       "failedTitle": "This writing could not be graded",
       "failedBody": "Grading failed after several attempts. Today’s grading quota was not used; you can submit another text.",
+      "failedBodyDraft": "Grading failed after several attempts. Today’s grading quota was not used. Your text has been saved as a draft so you can submit it again.",
       "slowTitle": "Grading is taking longer than usual",
       "slowBody": "Your writing is still being graded. Please check again in a few minutes.",
       "offlineBody": "Please connect to the internet to check the grading status."

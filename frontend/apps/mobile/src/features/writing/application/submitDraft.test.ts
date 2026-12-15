@@ -20,18 +20,18 @@ function deps(submit: () => Promise<unknown>) {
   const drafts = {
     saveDraft: vi.fn(async (d: WritingDraft, text: string) => ({ ...d, text })),
     holdForQuota: vi.fn(async (d: WritingDraft, text: string) => ({ ...d, text, status: 'quotaHeld' as const })),
-    discardDraft: vi.fn(async () => undefined),
+    markSubmitted: vi.fn(async (d: WritingDraft, text: string) => ({ ...d, text, status: 'submitted' as const })),
   };
   return { writing, drafts };
 }
 
 describe('submitDraft: nộp bài từ màn Soạn bài', () => {
-  it('202: bỏ nháp, trả kết quả', async () => {
+  it('202: nháp thành bản chụp đã nộp (GAP-10), trả kết quả', async () => {
     const { writing, drafts } = deps(async () => ({ submissionId: 's1', status: 'pending' }));
     const r = await submitDraft(writing as never, drafts, DRAFT, 'some text', true);
     expect(r).toEqual({ kind: 'submitted', result: { submissionId: 's1', status: 'pending' } });
     expect(writing.submitForPrompt).toHaveBeenCalledWith('s1', null, 'some text');
-    expect(drafts.discardDraft).toHaveBeenCalledWith('u1', 'd1');
+    expect(drafts.markSubmitted).toHaveBeenCalledWith(DRAFT, 'some text');
   });
 
   it('mất mạng: không gọi server, lưu nháp', async () => {
@@ -47,7 +47,7 @@ describe('submitDraft: nộp bài từ màn Soạn bài', () => {
     });
     const r = await submitDraft(writing as never, drafts, DRAFT, 'some text', true);
     expect(r).toMatchObject({ kind: 'quota', dailyLimit: 5, resetsAt: '2026-12-12T00:00:00Z', draft: { submissionId: 's1', status: 'quotaHeld' } });
-    expect(drafts.discardDraft).not.toHaveBeenCalled();
+    expect(drafts.markSubmitted).not.toHaveBeenCalled();
   });
 
   it('422 số từ: giữ chữ, trả chi tiết', async () => {
@@ -68,9 +68,9 @@ describe('submitDraft: nộp bài từ màn Soạn bài', () => {
     expect(drafts.saveDraft).not.toHaveBeenCalled();
   });
 
-  it('202 mà xóa nháp lỗi: vẫn là đã nộp', async () => {
+  it('202 mà lưu bản chụp lỗi: vẫn là đã nộp', async () => {
     const { writing, drafts } = deps(async () => ({ submissionId: 's1', status: 'pending' }));
-    drafts.discardDraft.mockRejectedValueOnce(new Error('db'));
+    drafts.markSubmitted.mockRejectedValueOnce(new Error('db'));
     await expect(submitDraft(writing as never, drafts, DRAFT, 'x', true)).resolves.toMatchObject({ kind: 'submitted' });
   });
 });

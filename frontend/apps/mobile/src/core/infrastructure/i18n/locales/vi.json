@@ -1314,6 +1314,7 @@
       "retryBodyAt": "Hệ thống chấm đang bận. Bài của bạn đã được lưu và sẽ được chấm lại vào {{at}}.",
       "failedTitle": "Chưa chấm được bài này",
       "failedBody": "Hệ thống chưa chấm được bài sau nhiều lần thử. Lượt chấm hôm nay không bị trừ; bạn có thể nộp bài khác.",
+      "failedBodyDraft": "Hệ thống chưa chấm được bài sau nhiều lần thử. Lượt chấm hôm nay không bị trừ. Bài của bạn đã được lưu nháp để nộp lại.",
       "slowTitle": "Việc chấm đang lâu hơn bình thường",
       "slowBody": "Bài của bạn vẫn đang được chấm. Vui lòng kiểm tra lại sau ít phút.",
       "offlineBody": "Vui lòng kết nối mạng để xem tình trạng chấm bài."

@@ -2,7 +2,8 @@ import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { useUseCases } from '../../../app/UseCasesContext';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
-import { hasMoreHistory, mergeHistoryPage, toWritingError } from '../application';
+import { useSession } from '../../../app/session/sessionStore';
+import { hasMoreHistory, mergeHistoryPage, settleSubmittedDrafts, toWritingError } from '../application';
 import type { HistoryList, WritingError } from '../application';
 
 const PAGE_SIZE = 20;
@@ -18,8 +19,9 @@ const failed = (e: unknown, online: boolean): WritingError => (online ? toWritin
  * tải lại lỗi mà đã có dữ liệu thì giữ dữ liệu và bật `stale`.
  */
 export function useWritingHistoryViewModel() {
-  const { writing } = useUseCases();
+  const { writing, writingDrafts } = useUseCases();
   const online = useOnlineStatus();
+  const userId = useSession((s) => s.me?.userId ?? null);
   const [state, setState] = useState<HistoryState>({ kind: 'loading' });
   const [stale, setStale] = useState(false);
   const [more, setMore] = useState<LoadMoreState>('idle');
@@ -33,6 +35,8 @@ export function useWritingHistoryViewModel() {
     loadingMore.current = false;
     try {
       const page = await writing.getHistory({ page: 1, limit: PAGE_SIZE });
+      // Bài chấm hỏng mà người học đã rời màn Đang chấm: tạo lại nháp trên máy (GAP-10).
+      if (userId) void settleSubmittedDrafts(writingDrafts, userId, page.items);
       if (id !== requestId.current) return;
       const data = mergeHistoryPage(null, page);
       last.current = data;
@@ -44,7 +48,7 @@ export function useWritingHistoryViewModel() {
       if (last.current) setStale(true);
       else setState({ kind: 'error', error: failed(e, online) });
     }
-  }, [writing, online]);
+  }, [writing, writingDrafts, userId, online]);
 
   useFocusEffect(
     useCallback(() => {

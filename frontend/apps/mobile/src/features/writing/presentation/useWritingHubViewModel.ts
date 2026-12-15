@@ -3,7 +3,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useUseCases } from '../../../app/UseCasesContext';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useSession } from '../../../app/session/sessionStore';
-import { choiceFromBankPrompt, nextQuota, toWritingError } from '../application';
+import { choiceFromBankPrompt, nextQuota, settleSubmittedDrafts, toWritingError } from '../application';
 import type {
   GradingQuota,
   WritingBankPrompt,
@@ -85,9 +85,16 @@ export function useWritingHubViewModel() {
     }
   }, [writing, online, loadPrompts]);
 
+  const loadDrafts = useCallback(async () => {
+    if (!userId) return;
+    setDrafts(await writingDrafts.listDrafts(userId).catch(() => []));
+  }, [writingDrafts, userId]);
+
   const loadRecent = useCallback(async () => {
     try {
       const page = await writing.getHistory({ limit: RECENT_FETCH });
+      // Bài đã nộp vừa chấm hỏng (người học đã rời màn Đang chấm): tạo lại nháp (GAP-10).
+      if (userId && (await settleSubmittedDrafts(writingDrafts, userId, page.items)) > 0) void loadDrafts();
       // Nháp trên server (API-4) chưa dùng: nháp chỉ ở máy.
       const data = page.items.filter((x) => x.status !== 'draft').slice(0, RECENT_LIMIT);
       lastRecent.current = data;
@@ -96,12 +103,7 @@ export function useWritingHubViewModel() {
       if (lastRecent.current) setStale(true);
       else setRecent({ kind: 'error', error: failed(e, online) });
     }
-  }, [writing, online]);
-
-  const loadDrafts = useCallback(async () => {
-    if (!userId) return;
-    setDrafts(await writingDrafts.listDrafts(userId).catch(() => []));
-  }, [writingDrafts, userId]);
+  }, [writing, writingDrafts, userId, loadDrafts, online]);
 
   const reload = useCallback(() => {
     setStale(false);

@@ -22,7 +22,7 @@ const toDraft = (r: DraftRecord): WritingDraft => ({
   topic: r.topic,
   text: r.content,
   wordCount: r.wordCount,
-  status: r.status === 'quota_held' ? 'quotaHeld' : 'editing',
+  status: r.status === 'quota_held' ? 'quotaHeld' : r.status === 'submitted' ? 'submitted' : 'editing',
   createdAt: r.createdAt.toISOString(),
   updatedAt: r.updatedAt.toISOString(),
 });
@@ -36,12 +36,15 @@ const apply = (r: DraftRecord, d: WritingDraft) => {
   r.cefrLevel = null;
   r.content = d.text;
   r.wordCount = d.wordCount;
-  r.status = d.status === 'quotaHeld' ? 'quota_held' : 'draft';
+  r.status = d.status === 'quotaHeld' ? 'quota_held' : d.status === 'submitted' ? 'submitted' : 'draft';
   r.createdAt = new Date(d.createdAt);
   r.updatedAt = new Date(d.updatedAt);
 };
 
-/** Nháp Writing trên bảng `writing_draft` (chỉ ở máy, Release 1.0). Id bản ghi = `draftId`. */
+/**
+ * Nháp Writing trên bảng `writing_draft` (chỉ ở máy, Release 1.0). Id bản ghi = `draftId`. Cột `status`: `draft`,
+ * `quota_held`, `submitted` (bản chụp bài đã nộp, GAP-10; cột chuỗi nên không cần migration).
+ */
 export function createWatermelonWritingDraftStore(getDatabase: () => Promise<Database>): WritingDraftStore {
   const find = async (db: Database, userId: string, draftId: string) => {
     const rows = await db.get<DraftRecord>(TABLE).query(Q.where('id', draftId), Q.where('user_id', userId)).fetch();
@@ -50,8 +53,16 @@ export function createWatermelonWritingDraftStore(getDatabase: () => Promise<Dat
   return {
     async list(userId) {
       const db = await getDatabase();
-      const rows = await db.get<DraftRecord>(TABLE).query(Q.where('user_id', userId), Q.sortBy('updated_at', Q.desc)).fetch();
+      const rows = await db
+        .get<DraftRecord>(TABLE)
+        .query(Q.where('user_id', userId), Q.where('status', Q.notEq('submitted')), Q.sortBy('updated_at', Q.desc))
+        .fetch();
       return rows.map(toDraft);
+    },
+    async findBySubmission(userId, submissionId) {
+      const db = await getDatabase();
+      const rows = await db.get<DraftRecord>(TABLE).query(Q.where('user_id', userId), Q.where('submission_id', submissionId)).fetch();
+      return rows[0] ? toDraft(rows[0]) : null;
     },
     async get(userId, draftId) {
       const r = await find(await getDatabase(), userId, draftId);

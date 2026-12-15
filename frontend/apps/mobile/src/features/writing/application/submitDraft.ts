@@ -4,7 +4,7 @@ import type { WritingSubmitResult } from './types';
 import type { WritingUseCases } from './writingUseCases';
 
 export type SubmitDraftOutcome =
-  /** 202: bài đã vào hàng chấm; nháp trên máy đã bỏ. */
+  /** 202: bài đã vào hàng chấm; nháp trên máy thành bản chụp ẩn (chấm hỏng thì tạo lại nháp, GAP-10). */
   | { kind: 'submitted'; result: WritingSubmitResult }
   /** 429 (BR-29): bài giữ dạng nháp với cùng `submissionId` để nộp lại khi có lượt mới. */
   | { kind: 'quota'; draft: WritingDraft; dailyLimit: number | null; resetsAt: string | null }
@@ -17,7 +17,7 @@ export type SubmitDraftOutcome =
  */
 export async function submitDraft(
   writing: Pick<WritingUseCases, 'submitForPrompt'>,
-  drafts: Pick<WritingDraftUseCases, 'saveDraft' | 'holdForQuota' | 'discardDraft'>,
+  drafts: Pick<WritingDraftUseCases, 'saveDraft' | 'holdForQuota' | 'markSubmitted'>,
   draft: WritingDraft,
   text: string,
   online: boolean,
@@ -39,7 +39,7 @@ export async function submitDraft(
     }
     return keep(error);
   }
-  // Bài đã nhận: xóa nháp lỗi cũng không ảnh hưởng bài nộp.
-  await drafts.discardDraft(draft.userId, draft.draftId).catch(() => undefined);
+  // Bài đã nhận: lưu bản chụp lỗi cũng không ảnh hưởng bài nộp.
+  await drafts.markSubmitted(draft, text).catch(() => undefined);
   return { kind: 'submitted', result };
 }

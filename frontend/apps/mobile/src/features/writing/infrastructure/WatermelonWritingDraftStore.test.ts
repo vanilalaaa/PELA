@@ -57,4 +57,14 @@ describe('WatermelonWritingDraftStore (LokiJS)', () => {
     await store.remove('u1', a.draftId);
     expect((await store.list('u1')).map((d) => d.draftId)).toEqual([b.draftId]);
   });
+
+  it('bản chụp đã nộp (GAP-10): ẩn khỏi list, tìm được theo submissionId', async () => {
+    const db = createTestDatabase();
+    const store = createWatermelonWritingDraftStore(async () => db);
+    const snap = draft({ status: 'submitted' });
+    await store.save(snap);
+    expect(await store.list('u1')).toEqual([]);
+    expect(await store.findBySubmission('u1', snap.submissionId)).toEqual(snap);
+    expect(await store.findBySubmission('u2', snap.submissionId)).toBeNull();
+  });
 });
