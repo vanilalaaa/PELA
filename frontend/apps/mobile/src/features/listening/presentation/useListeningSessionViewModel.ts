@@ -6,6 +6,7 @@ import { useSession } from '../../../app/session/sessionStore';
 import { createSingleFlight } from '../../../core/ui/logic/singleFlight';
 import {
   ListeningOpenError,
+  advanceElapsed,
   canPlayCurrent,
   checkAnswer,
   chooseOption,
@@ -20,6 +21,7 @@ import {
   onPlaybackEnded,
   onPlaybackFailed,
   optionStates,
+  playbackFraction,
   pressPlay,
   registerPlay,
   replaysLeftCurrent,
@@ -52,6 +54,7 @@ export function useListeningSessionViewModel(clipId: string, onSubmitted: (clip:
   const [session, setSession] = useState<ListeningSessionState | null>(null);
   const [phase, setPhase] = useState<PlaybackPhase>('idle');
   const [audioError, setAudioError] = useState(false);
+  const [elapsedMs, setElapsedMs] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [singleFlight] = useState(createSingleFlight);
   const phaseRef = useRef(phase);
@@ -95,6 +98,16 @@ export function useListeningSessionViewModel(clipId: string, onSubmitted: (clip:
     };
   }, [audio]);
 
+  // Trình phát chưa báo vị trí: thanh tiến độ ước lượng theo thời gian đã phát (xem playbackFraction).
+  const rateRef = useRef(1);
+  rateRef.current = session?.rate ?? 1;
+  useEffect(() => {
+    if (phase !== 'playing') return;
+    const TICK = 250;
+    const id = setInterval(() => setElapsedMs((e) => advanceElapsed(e, TICK, rateRef.current)), TICK);
+    return () => clearInterval(id);
+  }, [phase]);
+
   const question = clip && session ? currentQuestion(session, clip) : null;
   const questionId = question?.questionId ?? null;
   // Sang câu mới: dừng audio, bộ đếm nghe lại tính riêng theo câu (đã nằm trong state phiên).
@@ -102,6 +115,7 @@ export function useListeningSessionViewModel(clipId: string, onSubmitted: (clip:
     audio.stop();
     setPhase('idle');
     setAudioError(false);
+    setElapsedMs(0);
   }, [audio, questionId]);
 
   const choice = clip && session ? currentChoice(session, clip) : undefined;
@@ -113,6 +127,7 @@ export function useListeningSessionViewModel(clipId: string, onSubmitted: (clip:
     const next = pressPlay(phaseRef.current, canPlayCurrent(session, clip));
     if (next.action === 'none') return;
     setPhase(next.phase);
+    if (next.action === 'play') setElapsedMs(0);
     if (next.action === 'pause') return audio.pause();
     if (next.action === 'resume') return audio.resume();
     setAudioError(false);
@@ -175,6 +190,8 @@ export function useListeningSessionViewModel(clipId: string, onSubmitted: (clip:
     total: clip?.questions.length ?? 0,
     rate: (session?.rate ?? 1) as PlaybackRate,
     phase,
+    progress: playbackFraction(phase, elapsedMs, clip?.durationSec ?? null),
+    transcript: clip?.transcript ?? [],
     audioError,
     replaysLeft: clip && session ? replaysLeftCurrent(session, clip) : 0,
     canPlay: clip && session ? canPlayCurrent(session, clip) : false,

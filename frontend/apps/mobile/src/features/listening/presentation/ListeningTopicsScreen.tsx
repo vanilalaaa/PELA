@@ -3,12 +3,14 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
+import { useLearnerStats } from '../../../app/hooks/useLearnerStats';
 import type { RootStackParamList } from '../../../app/navigation/types';
-import { IconCircle, Screen, ScreenHeader } from '../../../core/ui/components';
-import { UIIcon } from '../../../core/ui/icons';
+import { Screen, ScreenHeader } from '../../../core/ui/components';
+import { PelaIcon, UIIcon } from '../../../core/ui/icons';
 import { useTheme } from '../../../core/ui/theme';
 import { LearningStateView, StaleNotice } from '../../roadmap/presentation/LearningStates';
 import { hasTopicProgress } from '../application';
+import { ListeningStatPills } from './ListeningStatPills';
 import { useListeningTopicsViewModel } from './useListeningCatalog';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -22,11 +24,20 @@ export function ListeningTopicsScreen() {
   const theme = useTheme();
   const nav = useNavigation<Nav>();
   const vm = useListeningTopicsViewModel();
+  const stats = useLearnerStats();
   const s = vm.state;
 
   return (
     <Screen edges={['top', 'bottom']} contentStyle={styles.content} testID="listening-topics">
-      <ScreenHeader onBack={() => nav.goBack()} backLabel={t('common.back')} title={t('listening.topics.title')} testID="listening-back" />
+      <ScreenHeader
+        inset
+        onBack={() => nav.goBack()}
+        backLabel={t('common.back')}
+        title={t('listening.topics.title')}
+        titleSize="h1"
+        trailing={<ListeningStatPills stats={stats} />}
+        testID="listening-back"
+      />
       <Text style={[theme.typeScale.body, { color: theme.colors.textSecondary }]}>{t('listening.topics.subtitle')}</Text>
 
       {s.kind === 'loading' ? <LearningStateView kind="loading" /> : null}
@@ -43,16 +54,16 @@ export function ListeningTopicsScreen() {
               style={[styles.row, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface, borderRadius: theme.radii.answer }]}
               testID={`listening-topic-${topic.topic}`}
             >
-              <IconCircle size="md" tone="blue" renderIcon={(c, sz) => <UIIcon name="Volume" size={sz} color={c} />} />
+              <PelaIcon name="Listening" size={32} />
               <View style={styles.flex}>
                 <Text style={[theme.typeScale.h3, { color: theme.colors.textPrimary }]}>{topic.topic}</Text>
-                <Text style={[theme.typeScale.caption, { color: theme.colors.textSecondary }]}>
+                <Text style={[theme.typeScale.captionBold, { color: theme.colors.textTertiary }]}>
                   {hasTopicProgress(topic.completedCount, topic.clipCount)
                     ? t('listening.topics.countProgress', { count: topic.clipCount, done: topic.completedCount })
                     : t('listening.topics.count', { count: topic.clipCount })}
                 </Text>
               </View>
-              <UIIcon name="CaretRight" size={20} color={theme.colors.textTertiary} />
+              <UIIcon name="CaretRight" size={18} color={theme.colors.textTertiary} />
             </Pressable>
           ))
         : null}
@@ -63,5 +74,5 @@ export function ListeningTopicsScreen() {
 const styles = StyleSheet.create({
   content: { gap: 12, paddingBottom: 24 },
   flex: { flex: 1, gap: 2 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, minHeight: 72 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 14 },
 });

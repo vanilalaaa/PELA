@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
+import { useLearnerStats } from '../../../app/hooks/useLearnerStats';
 import type { RootStackParamList } from '../../../app/navigation/types';
 import {
   AnswerOption,
@@ -15,14 +16,17 @@ import {
   ProgressBar,
   Screen,
   SpeedToggle,
+  StatPill,
+  TranscriptToggle,
   WordChip,
 } from '../../../core/ui/components';
 import type { AnswerOptionState } from '../../../core/ui/components';
-import { UIIcon } from '../../../core/ui/icons';
+import { PelaIcon, UIIcon } from '../../../core/ui/icons';
 import { useTheme } from '../../../core/ui/theme';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
-import { ANSWER_LETTERS, PLAYBACK_RATES, splitBlank } from '../application';
-import type { ListeningQuestion, ListeningQuestionType, OptionState, QuestionFeedback } from '../application';
+import { ANSWER_LETTERS, PLAYBACK_RATES, dialogueSummary, splitBlank } from '../application';
+import type { ListeningQuestion, ListeningQuestionType, ListeningTranscriptLine, OptionState, QuestionFeedback } from '../application';
+import { ListeningTranscriptPanel } from './ListeningTranscriptPanel';
 import { useListeningSessionViewModel } from './useListeningSessionViewModel';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -47,6 +51,7 @@ export function ListeningSessionScreen() {
   const nav = useNavigation<Nav>();
   const { clipId } = useRoute<RouteProp<RootStackParamList, 'ListeningSession'>>().params;
   const [confirmExit, setConfirmExit] = useState(false);
+  const stats = useLearnerStats();
   const vm = useListeningSessionViewModel(clipId, (clip, sessionId, outcome) => {
     nav.replace('ListeningResult', {
       clipId: clip.clipId,
@@ -95,11 +100,49 @@ export function ListeningSessionScreen() {
   const heading = t(`listening.session.heading.${q.type}`);
   const eyebrow = t('listening.session.eyebrow', { topic: vm.clip.topic, index: vm.index + 1, total: vm.total }).toLocaleUpperCase();
   const letterOf = (i: number) => ANSWER_LETTERS[i]!;
+  const replaysText = vm.audioError
+    ? t('listening.session.audioError')
+    : vm.replaysLeft > 0
+      ? t('listening.session.replaysLeft', { count: vm.replaysLeft })
+      : t('listening.session.noReplays');
+  const replays = (
+    <Text
+      style={[theme.typeScale.captionBold, styles.centerText, { color: vm.audioError ? theme.colors.warnFg : theme.colors.textTertiary }]}
+      accessibilityLiveRegion="polite"
+      testID="listening-replays"
+    >
+      {replaysText}
+    </Text>
+  );
+  const speed = <SpeedToggle rates={PLAYBACK_RATES} value={vm.rate} onChange={vm.setRate} testID="listening-speed" />;
+  const showAnswered = vm.answered && !!vm.feedback;
+  // Figma 38b (chọn cụm từ): sau khi trả lời chỉ còn banner, các đáp án và lời thoại; các dạng khác giữ câu hỏi/câu điền.
+  const hideQuestion = showAnswered && q.type === 'choose_heard';
+
+  const question = (
+    <Text style={[theme.typeScale.bodyLg, { color: theme.colors.textPrimary }]} testID="listening-question">
+      {q.text}
+    </Text>
+  );
+  const options = (
+    <View style={[styles.options, { gap: q.type === 'choose_heard' && !vm.answered ? 10 : 8 }]}>
+      {q.options.map((label, i) => (
+        <AnswerOption
+          key={letterOf(i)}
+          keyLabel={letterOf(i)}
+          label={label}
+          state={OPTION_STATE[vm.optionStates[i] ?? 'idle']}
+          onPress={() => vm.choose(letterOf(i))}
+          testID={`listening-option-${letterOf(i)}`}
+        />
+      ))}
+    </View>
+  );
 
   return (
     <Screen
       edges={['top', 'bottom']}
-      contentStyle={styles.content}
+      contentStyle={[styles.content, q.type === 'fill_blank' ? styles.contentFill : null]}
       header={
         <View style={styles.topBar}>
           <IconButton
@@ -112,6 +155,7 @@ export function ListeningSessionScreen() {
           <View style={styles.flex}>
             <ProgressBar progress={(vm.index + (vm.answered ? 1 : 0)) / Math.max(1, vm.total)} height={10} />
           </View>
+          {stats ? <StatPill kind="star" value={stats.starTotal} testID="listening-stat-star" /> : null}
         </View>
       }
       footer={
@@ -130,54 +174,53 @@ export function ListeningSessionScreen() {
       }
       testID="listening-session"
     >
-      <Text style={[theme.typeScale.eyebrow, { color: theme.colors.textTertiary }]} testID="listening-eyebrow">
-        {eyebrow}
-      </Text>
-      <Text style={[theme.typeScale.h2, { color: theme.colors.textPrimary }]} accessibilityRole="header">
-        {heading}
-      </Text>
-
-      {vm.answered && vm.feedback ? (
-        <ExplanationBanner feedback={vm.feedback} />
+      {showAnswered ? (
+        <ExplanationBanner feedback={vm.feedback!} />
       ) : (
-        <View style={styles.player}>
-          <PlayButton size={PLAY_SIZE[q.type]} state={playState} onPress={() => void vm.press()} testID="listening-play" />
-          <SpeedToggle rates={PLAYBACK_RATES} value={vm.rate} onChange={vm.setRate} testID="listening-speed" />
-          <Text
-            style={[theme.typeScale.bodyBold, styles.centerText, { color: vm.audioError ? theme.colors.warnFg : theme.colors.textTertiary }]}
-            accessibilityLiveRegion="polite"
-            testID="listening-replays"
-          >
-            {vm.audioError
-              ? t('listening.session.audioError')
-              : vm.replaysLeft > 0
-                ? t('listening.session.replaysLeft', { count: vm.replaysLeft })
-                : t('listening.session.noReplays')}
+        <>
+          <Text style={[theme.typeScale.captionBold, { color: theme.colors.textTertiary }]} testID="listening-eyebrow">
+            {eyebrow}
           </Text>
-        </View>
+          <Text style={[theme.typeScale.h2, { color: theme.colors.textPrimary }]} accessibilityRole="header">
+            {heading}
+          </Text>
+          {q.type === 'dialogue_question' ? (
+            <DialogueCard
+              state={playState}
+              progress={vm.progress}
+              summary={dialogueSummary(vm.transcript)}
+              onPlay={() => void vm.press()}
+              speed={speed}
+              replays={replays}
+            />
+          ) : (
+            <View style={styles.player}>
+              <PlayButton size={PLAY_SIZE[q.type]} state={playState} onPress={() => void vm.press()} testID="listening-play" />
+              {speed}
+              {replays}
+            </View>
+          )}
+        </>
       )}
 
       {q.type === 'fill_blank' ? (
         <FillBlank question={q} choice={vm.choice} states={vm.optionStates} answered={vm.answered} onChoose={vm.choose} letterOf={letterOf} />
       ) : (
         <>
-          <Text style={[theme.typeScale.bodyLg, { color: theme.colors.textPrimary }]} testID="listening-question">
-            {q.text}
-          </Text>
-          <View style={styles.options}>
-            {q.options.map((label, i) => (
-              <AnswerOption
-                key={letterOf(i)}
-                keyLabel={letterOf(i)}
-                label={label}
-                state={OPTION_STATE[vm.optionStates[i] ?? 'idle']}
-                onPress={() => vm.choose(letterOf(i))}
-                testID={`listening-option-${letterOf(i)}`}
-              />
-            ))}
-          </View>
+          {hideQuestion ? null : question}
+          {options}
         </>
       )}
+
+      {showAnswered && vm.transcript.length > 0 ? (
+        <TranscriptSection
+          key={q.questionId}
+          lines={vm.transcript}
+          onListenAgain={() => void vm.press()}
+          listenAgainDisabled={!vm.canPlay && vm.phase !== 'playing' && vm.phase !== 'paused'}
+          playing={vm.phase === 'playing'}
+        />
+      ) : null}
 
       <ConfirmDialog
         visible={confirmExit}
@@ -195,6 +238,87 @@ export function ListeningSessionScreen() {
         }}
       />
     </Screen>
+  );
+}
+
+/** 38d: thẻ hội thoại (nút phát 56, thanh tiến độ phát, "Linh & Nam · 3 lượt lời", chọn tốc độ). */
+function DialogueCard({
+  state,
+  progress,
+  summary,
+  onPlay,
+  speed,
+  replays,
+}: {
+  state: 'idle' | 'playing' | 'disabled';
+  progress: number;
+  summary: ReturnType<typeof dialogueSummary>;
+  onPlay: () => void;
+  speed: React.ReactNode;
+  replays: React.ReactNode;
+}) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  return (
+    <View style={[styles.dialogueCard, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface, borderRadius: theme.radii.answer }]} testID="listening-dialogue-card">
+      <View style={styles.dialogueTop}>
+        <PlayButton size={56} glyph="play" state={state} onPress={onPlay} testID="listening-play" />
+        <View style={styles.dialogueMeta}>
+          <ProgressBar progress={progress} height={14} />
+          {summary ? (
+            <View style={styles.speakers}>
+              <PelaIcon name="Friends" size={18} />
+              <Text style={[theme.typeScale.captionBold, styles.flex, { color: theme.colors.textTertiary }]} testID="listening-dialogue-label">
+                {t('listening.session.dialogueLabel', { names: summary.speakers.join(' & '), count: summary.turns })}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      </View>
+      {speed}
+      {replays}
+    </View>
+  );
+}
+
+/** 38b mở hội thoại: hàng nút mở/ẩn lời thoại + nút nghe lại, rồi bảng lời thoại (bản dịch chỉ hiện khi chạm vào câu). */
+function TranscriptSection({
+  lines,
+  onListenAgain,
+  listenAgainDisabled,
+  playing,
+}: {
+  lines: ListeningTranscriptLine[];
+  onListenAgain: () => void;
+  listenAgainDisabled: boolean;
+  playing: boolean;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <View style={styles.transcriptRow}>
+        <TranscriptToggle
+          label={t(open ? 'listening.session.transcriptHide' : 'listening.session.transcriptShow')}
+          open={open}
+          onPress={() => setOpen((v) => !v)}
+          testID="listening-transcript-toggle"
+        />
+        <View style={styles.spacer} />
+        <View style={styles.noShrink}>
+          <IconButton
+            variant="soft"
+            size="sm"
+            accessibilityLabel={t('listening.session.listenAgain')}
+            disabled={listenAgainDisabled}
+            renderIcon={(c, sz) => <UIIcon name={playing ? 'PauseCircle' : 'Play'} size={sz} color={c} />}
+            onPress={onListenAgain}
+            testID="listening-listen-again"
+          />
+        </View>
+      </View>
+      {open ? <ListeningTranscriptPanel lines={lines} /> : null}
+    </>
   );
 }
 
@@ -221,7 +345,7 @@ function FillBlank({
   const blankState = !picked ? 'empty' : pickedState === 'correct' ? 'correct' : pickedState === 'wrong' ? 'wrong' : 'filled';
   return (
     <>
-      <View style={[styles.sentence, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface, borderRadius: theme.radii.card }]} testID="listening-question">
+      <View style={[styles.sentence, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface, borderRadius: theme.radii.answer }]} testID="listening-question">
         <Text style={[theme.typeScale.bodyLg, styles.italic, { color: theme.colors.textPrimary }]}>
           {before}
           {hasBlank ? ' ' : ''}
@@ -250,31 +374,42 @@ function ExplanationBanner({ feedback }: { feedback: QuestionFeedback }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const ok = feedback.correct;
+  const color = ok ? theme.colors.successFg : theme.colors.warnFg;
   return (
     <View
-      style={[styles.banner, { backgroundColor: ok ? theme.colors.successBg : theme.colors.warnBg, borderRadius: theme.radii.xl }]}
+      style={[styles.banner, { backgroundColor: ok ? theme.colors.successBg : theme.colors.warnBg, borderRadius: theme.radii.answer }]}
       accessible
       accessibilityLiveRegion="polite"
       testID="listening-explanation"
     >
-      <Text style={[theme.typeScale.h3, { color: ok ? theme.colors.successFg : theme.colors.warnFg }]}>
-        {t(ok ? 'listening.session.correct' : 'listening.session.wrong')}
-      </Text>
-      <Text style={[theme.typeScale.body, { color: theme.colors.textPrimary }]}>{feedback.explanation}</Text>
+      <PelaIcon name={ok ? 'Success' : 'Info'} state={ok ? 'default' : 'warn'} size={24} />
+      <View style={styles.bannerText}>
+        <Text style={[theme.typeScale.h3, { color }]}>{t(ok ? 'listening.session.correct' : 'listening.session.wrong')}</Text>
+        <Text style={[theme.typeScale.body, { color }]}>{feedback.explanation}</Text>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 16, paddingBottom: 16 },
+  content: { gap: 12, paddingBottom: 16 },
+  contentFill: { gap: 14 },
   flex: { flex: 1 },
-  topBar: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
-  player: { alignItems: 'center', gap: 12, paddingVertical: 8 },
+  topBar: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
+  player: { alignItems: 'center', gap: 12, paddingTop: 2, paddingBottom: 4 },
   options: { gap: 10 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center' },
-  sentence: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, padding: 20 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  sentence: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, paddingHorizontal: 20, paddingVertical: 18 },
   italic: { fontStyle: 'italic' },
-  banner: { padding: 16, gap: 6 },
+  banner: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: 14, paddingVertical: 12 },
+  bannerText: { flex: 1, gap: 2 },
+  dialogueCard: { alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
+  dialogueTop: { flexDirection: 'row', alignItems: 'center', gap: 12, width: '100%' },
+  dialogueMeta: { flex: 1, gap: 6 },
+  speakers: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  transcriptRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  noShrink: { flexShrink: 0 },
+  spacer: { flexGrow: 1, flexShrink: 0, minWidth: 0 },
   center: { alignItems: 'center', gap: 12, paddingVertical: 40 },
   centerAction: { alignSelf: 'center' },
   centerText: { textAlign: 'center', alignSelf: 'stretch' },

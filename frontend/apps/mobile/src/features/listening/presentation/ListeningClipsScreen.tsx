@@ -3,12 +3,14 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
+import { useLearnerStats } from '../../../app/hooks/useLearnerStats';
 import type { RootStackParamList } from '../../../app/navigation/types';
 import { Screen, ScreenHeader, StarRating } from '../../../core/ui/components';
 import { UIIcon } from '../../../core/ui/icons';
 import { useTheme } from '../../../core/ui/theme';
 import { LearningStateView, StaleNotice } from '../../roadmap/presentation/LearningStates';
 import { formatClock } from '../application';
+import { ListeningStatPills } from './ListeningStatPills';
 import { useListeningClipsViewModel } from './useListeningCatalog';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -23,11 +25,20 @@ export function ListeningClipsScreen() {
   const nav = useNavigation<Nav>();
   const { topic } = useRoute<RouteProp<RootStackParamList, 'ListeningClips'>>().params;
   const vm = useListeningClipsViewModel(topic);
+  const stats = useLearnerStats();
   const s = vm.state;
 
   return (
     <Screen edges={['top', 'bottom']} contentStyle={styles.content} testID="listening-clips">
-      <ScreenHeader onBack={() => nav.goBack()} backLabel={t('common.back')} title={topic} testID="listening-clips-back" />
+      <ScreenHeader
+        inset
+        onBack={() => nav.goBack()}
+        backLabel={t('common.back')}
+        title={topic}
+        titleSize="h1"
+        trailing={<ListeningStatPills stats={stats} />}
+        testID="listening-clips-back"
+      />
       <Text style={[theme.typeScale.body, { color: theme.colors.textSecondary }]}>{t('listening.clips.subtitle')}</Text>
 
       {s.kind === 'loading' ? <LearningStateView kind="loading" /> : null}
@@ -46,12 +57,12 @@ export function ListeningClipsScreen() {
             >
               <View style={styles.flex}>
                 <Text style={[theme.typeScale.h3, { color: theme.colors.textPrimary }]}>{clip.title}</Text>
-                <Text style={[theme.typeScale.caption, { color: theme.colors.textSecondary }]}>
+                <Text style={[theme.typeScale.captionBold, { color: theme.colors.textTertiary }]}>
                   {formatClock(clip.durationSec)} · {t('listening.clips.questions', { count: clip.questionCount })}
                 </Text>
                 {clip.bestStars !== null ? <StarRating value={clip.bestStars} size={18} /> : null}
               </View>
-              <UIIcon name="CaretRight" size={20} color={theme.colors.textTertiary} />
+              <UIIcon name="CaretRight" size={18} color={theme.colors.textTertiary} />
             </Pressable>
           ))
         : null}
@@ -62,5 +73,5 @@ export function ListeningClipsScreen() {
 const styles = StyleSheet.create({
   content: { gap: 12, paddingBottom: 24 },
   flex: { flex: 1, gap: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, minHeight: 72 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 14 },
 });

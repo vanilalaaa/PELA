@@ -34,3 +34,17 @@ export const replaysLeft = (plays: number, max: number = REPLAYS_PER_QUESTION): 
 
 /** Còn được bắt đầu một lần phát từ đầu: lần đầu luôn được, các lần sau tối đa `max` lần nghe lại. */
 export const canStartPlay = (plays: number, max: number = REPLAYS_PER_QUESTION): boolean => plays === 0 || plays - 1 < max;
+
+/** Thời gian nghe được cộng thêm sau `deltaMs` thực ở tốc độ `rate` (audio chạy nhanh/chậm theo tốc độ). */
+export const advanceElapsed = (elapsedMs: number, deltaMs: number, rate: number): number =>
+  Math.max(0, elapsedMs) + Math.max(0, deltaMs) * (rate > 0 ? rate : 1);
+
+/**
+ * Tỉ lệ đã phát (0–1) cho thanh tiến độ của thẻ hội thoại (Figma 38d). Ước lượng theo thời gian đã phát và độ dài bài
+ * vì trình phát chưa báo vị trí; chưa biết độ dài thì 0. Phát xong thì đầy.
+ */
+export function playbackFraction(phase: PlaybackPhase, elapsedMs: number, durationSec: number | null): number {
+  if (phase === 'finished') return 1;
+  if (durationSec === null || !(durationSec > 0)) return 0;
+  return Math.min(1, Math.max(0, elapsedMs / (durationSec * 1000)));
+}

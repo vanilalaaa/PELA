@@ -1464,7 +1464,13 @@
       "audioNotReadyTitle": "Bài nghe chưa sẵn sàng",
       "audioNotReadyBody": "Âm thanh của bài này đang được chuẩn bị. Vui lòng chọn bài khác hoặc quay lại sau.",
       "pickAnother": "Chọn bài khác",
-      "offlineBody": "Vui lòng kết nối mạng để tải bài nghe này lần đầu."
+      "offlineBody": "Vui lòng kết nối mạng để tải bài nghe này lần đầu.",
+      "transcriptShow": "Xem chi tiết đoạn hội thoại",
+      "transcriptHide": "Ẩn đoạn hội thoại",
+      "listenAgain": "Nghe lại đoạn hội thoại",
+      "translationHint": "Chạm vào câu để xem bản dịch",
+      "dialogueLabel_one": "{{names}} · {{count}} lượt lời",
+      "dialogueLabel_other": "{{names}} · {{count}} lượt lời"
     },
     "result": {
       "another": "Nghe bài khác",

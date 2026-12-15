@@ -3,9 +3,11 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
+import { useLearnerStats } from '../../../app/hooks/useLearnerStats';
 import type { RootStackParamList } from '../../../app/navigation/types';
 import { Button, Chip, InlineAlert, Mascot, Screen, StarRating } from '../../../core/ui/components';
 import { useTheme } from '../../../core/ui/theme';
+import { ListeningStatPills } from './ListeningStatPills';
 import { useListeningResultViewModel } from './useListeningResultViewModel';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -22,9 +24,10 @@ export function ListeningResultScreen() {
   const { topic, sessionId, result: initial, provisional } = useRoute<RouteProp<RootStackParamList, 'ListeningResult'>>().params;
   const vm = useListeningResultViewModel(sessionId, initial);
   const r = vm.result;
-  const card = [styles.card, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface, borderRadius: theme.radii.card }];
+  const stats = useLearnerStats();
+  const card = [styles.card, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface, borderRadius: theme.radii.answer }];
   const eyebrow = (label: string) => (
-    <Text style={[theme.typeScale.eyebrow, { color: theme.colors.textTertiary }]} accessibilityRole="header">
+    <Text style={[theme.typeScale.captionBold, { color: theme.colors.textTertiary }]} accessibilityRole="header">
       {label.toLocaleUpperCase()}
     </Text>
   );
@@ -41,6 +44,11 @@ export function ListeningResultScreen() {
       }
       testID="listening-result"
     >
+      {stats ? (
+        <View style={styles.statsRow}>
+          <ListeningStatPills stats={stats} />
+        </View>
+      ) : null}
       {r ? (
         <View style={[card, styles.centered]} testID="listening-result-score">
           {r.stars > 0 ? <Mascot pose="celebrate" width={110} /> : null}
@@ -111,7 +119,8 @@ export function ListeningResultScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 16, paddingBottom: 16 },
+  content: { gap: 12, paddingBottom: 16 },
+  statsRow: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 6 },
   flex: { flex: 1 },
   card: { padding: 20, gap: 10, alignItems: 'stretch' },
   center: { textAlign: 'center' },

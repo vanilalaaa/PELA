@@ -1471,7 +1471,13 @@
       "audioNotReadyTitle": "This clip is not ready",
       "audioNotReadyBody": "The audio for this clip is still being prepared. Please choose another clip or come back later.",
       "pickAnother": "Choose another clip",
-      "offlineBody": "Please connect to the internet to load this clip for the first time."
+      "offlineBody": "Please connect to the internet to load this clip for the first time.",
+      "transcriptShow": "Show the dialogue",
+      "transcriptHide": "Hide the dialogue",
+      "listenAgain": "Listen to the dialogue again",
+      "translationHint": "Tap a line to see the translation",
+      "dialogueLabel_one": "{{names}} · {{count}} turn",
+      "dialogueLabel_other": "{{names}} · {{count}} turns"
     },
     "result": {
       "another": "Another clip",

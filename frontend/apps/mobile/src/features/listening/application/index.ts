@@ -12,6 +12,8 @@ export {
   onPlaybackEnded,
   onPlaybackFailed,
   pressPlay,
+  advanceElapsed,
+  playbackFraction,
   replaysLeft,
 } from './playback';
 export type { PlaybackAction, PlaybackPhase, PlaybackRate } from './playback';
@@ -37,4 +39,4 @@ export {
   toSubmitInput,
 } from './listeningSession';
 export type { ListeningSessionState, OptionState, QuestionFeedback } from './listeningSession';
-export { formatClock, hasTopicProgress, splitBlank } from './listeningView';
+export { dialogueSummary, formatClock, hasTopicProgress, splitBlank } from './listeningView';
