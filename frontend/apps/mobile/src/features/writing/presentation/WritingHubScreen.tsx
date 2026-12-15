@@ -86,7 +86,14 @@ export function WritingHubScreen() {
       return <LearningStateView kind={errorKind(vm.topics.error)} onRetry={vm.retry} offlineBody={t('writing.hub.offlineBody')} />;
     }
     if (vm.topics.kind === 'loading') return <LearningStateView kind="loading" />;
-    if (vm.topics.data.length === 0) return <LearningStateView kind="empty" />;
+    // Câu riêng của Writing (không dùng câu "Lộ trình đang được chuẩn bị" của Lộ trình).
+    if (vm.topics.data.length === 0) {
+      return (
+        <Text style={[theme.typeScale.body, { color: theme.colors.textSecondary }]} testID="writing-topics-empty">
+          {t('writing.hub.noTopics')}
+        </Text>
+      );
+    }
     return (
       <>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tags} accessibilityRole="tablist">
