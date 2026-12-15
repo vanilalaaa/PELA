@@ -135,21 +135,25 @@ export function ListeningSessionScreen() {
         {heading}
       </Text>
 
-      <View style={styles.player}>
-        <PlayButton size={PLAY_SIZE[q.type]} state={playState} onPress={() => void vm.press()} testID="listening-play" />
-        <SpeedToggle rates={PLAYBACK_RATES} value={vm.rate} onChange={vm.setRate} testID="listening-speed" />
-        <Text
-          style={[theme.typeScale.bodyBold, { color: vm.audioError ? theme.colors.warnFg : theme.colors.textTertiary }]}
-          accessibilityLiveRegion="polite"
-          testID="listening-replays"
-        >
-          {vm.audioError
-            ? t('listening.session.audioError')
-            : vm.replaysLeft > 0
-              ? t('listening.session.replaysLeft', { count: vm.replaysLeft })
-              : t('listening.session.noReplays')}
-        </Text>
-      </View>
+      {vm.answered && vm.feedback ? (
+        <ExplanationBanner feedback={vm.feedback} />
+      ) : (
+        <View style={styles.player}>
+          <PlayButton size={PLAY_SIZE[q.type]} state={playState} onPress={() => void vm.press()} testID="listening-play" />
+          <SpeedToggle rates={PLAYBACK_RATES} value={vm.rate} onChange={vm.setRate} testID="listening-speed" />
+          <Text
+            style={[theme.typeScale.bodyBold, { color: vm.audioError ? theme.colors.warnFg : theme.colors.textTertiary }]}
+            accessibilityLiveRegion="polite"
+            testID="listening-replays"
+          >
+            {vm.audioError
+              ? t('listening.session.audioError')
+              : vm.replaysLeft > 0
+                ? t('listening.session.replaysLeft', { count: vm.replaysLeft })
+                : t('listening.session.noReplays')}
+          </Text>
+        </View>
+      )}
 
       {q.type === 'fill_blank' ? (
         <FillBlank question={q} choice={vm.choice} states={vm.optionStates} answered={vm.answered} onChoose={vm.choose} letterOf={letterOf} />
@@ -172,8 +176,6 @@ export function ListeningSessionScreen() {
           </View>
         </>
       )}
-
-      {vm.answered && vm.feedback ? <ExplanationBanner feedback={vm.feedback} /> : null}
 
       <ConfirmDialog
         visible={confirmExit}

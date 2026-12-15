@@ -42,7 +42,7 @@ export function ListeningResultScreen() {
       testID="listening-result"
     >
       {r ? (
-        <View style={card} testID="listening-result-score">
+        <View style={[card, styles.centered]} testID="listening-result-score">
           {r.stars > 0 ? <Mascot pose="celebrate" width={110} /> : null}
           <Text style={[theme.typeScale.numberLg, { color: theme.colors.textBrand }]} accessibilityLabel={t('listening.result.scoreA11y', { correct: r.correctCount, total: r.totalQuestions })}>
             {r.correctCount}/{r.totalQuestions}
@@ -59,7 +59,7 @@ export function ListeningResultScreen() {
           ) : null}
         </View>
       ) : (
-        <View style={card} testID="listening-result-pending">
+        <View style={[card, styles.centered]} testID="listening-result-pending">
           <Chip label={t('listening.result.pendingChip')} tone="amber" size="md" />
           {provisional ? (
             <Text style={[theme.typeScale.numberLg, { color: theme.colors.textBrand }]}>
@@ -95,7 +95,7 @@ export function ListeningResultScreen() {
             <View key={i} style={styles.line}>
               <Text style={[theme.typeScale.bodyBold, { color: theme.colors.textBrand }]}>{line.speaker}</Text>
               <Text style={[theme.typeScale.bodyReading, { color: theme.colors.textPrimary }]}>{line.en}</Text>
-              {vm.showVi ? <Text style={[theme.typeScale.body, { color: theme.colors.textSecondary }]}>{line.vi}</Text> : null}
+              {vm.showVi ? <Text style={[theme.typeScale.body, styles.italic, { color: theme.colors.textSecondary }]}>{line.vi}</Text> : null}
             </View>
           ))}
           <Button
@@ -115,6 +115,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   card: { padding: 20, gap: 10, alignItems: 'stretch' },
   center: { textAlign: 'center' },
+  centered: { alignItems: 'center' },
+  italic: { fontStyle: 'italic' },
   starsRow: { alignItems: 'center', paddingVertical: 4 },
   qRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   line: { gap: 2, paddingVertical: 4 },
