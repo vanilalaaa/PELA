@@ -18,6 +18,12 @@ public interface UserDirectoryUseCase {
 
     Map<UUID, PublicProfile> availableProfiles(Collection<UUID> userIds);
 
+    /** Các id khả dụng trong {@code userIds}; không lấy hồ sơ, không ký URL ảnh. */
+    Set<UUID> availableIds(Collection<UUID> userIds);
+
+    /** Có tài khoản learner, bất kể trạng thái (kể cả đình chỉ, chờ xoá). */
+    boolean learnerExists(UUID userId);
+
     /** {@code normalizedQuery} đã qua {@code SearchText.normalize}; khớp một phần họ tên hoặc username. */
     List<PublicProfile> search(String normalizedQuery, Set<UUID> excludeIds, int limit);
 

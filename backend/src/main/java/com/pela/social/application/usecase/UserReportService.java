@@ -58,12 +58,12 @@ public class UserReportService implements UserReportUseCase {
         // Báo cáo được cả người đã chặn nhau; chỉ cần tài khoản còn khả dụng
         directory.available(targetId).orElseThrow(SocialErrors::userNotFound);
         if (reports.hasOpen(userId, targetId)) {
-            throw SocialErrors.reportPending();
+            throw SocialErrors.reportAlreadyOpen();
         }
         Instant now = clock.now();
         if (!reports.insert(reportId, userId, targetId, reason.code(), checked.note(), now)) {
             // Gửi lại đồng thời cùng reportId, hoặc vừa có báo cáo mở khác
-            return reports.findById(reportId).map(r -> receipt(userId, r)).orElseThrow(SocialErrors::reportPending);
+            return reports.findById(reportId).map(r -> receipt(userId, r)).orElseThrow(SocialErrors::reportAlreadyOpen);
         }
         return new ReportReceipt(reportId, "open", now);
     }

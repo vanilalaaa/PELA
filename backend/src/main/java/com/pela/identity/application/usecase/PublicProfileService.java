@@ -46,6 +46,17 @@ public class PublicProfileService implements GetPublicProfilesUseCase, UserDirec
     }
 
     @Override
+    public Set<UUID> availableIds(Collection<UUID> userIds) {
+        return profiles.findActiveLearners(userIds).stream().map(PublicProfile::userId)
+                .collect(java.util.stream.Collectors.toSet());
+    }
+
+    @Override
+    public boolean learnerExists(UUID userId) {
+        return profiles.learnerExists(userId);
+    }
+
+    @Override
     public List<PublicProfile> search(String normalizedQuery, Set<UUID> excludeIds, int limit) {
         return profiles.searchActiveLearners(normalizedQuery, excludeIds, limit).stream().map(this::signed).toList();
     }

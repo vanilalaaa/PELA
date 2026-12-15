@@ -974,7 +974,7 @@ export interface paths {
         put?: never;
         /**
          * Chấp nhận, từ chối (người nhận) hoặc huỷ (người gửi) lời mời (UC-05)
-         * @description Từ chối và huỷ không báo cho người kia.
+         * @description Từ chối và huỷ không báo cho người kia. Chỉ người nhận được accept/reject, chỉ người gửi được cancel (K12).
          */
         post: operations["respondFriendRequest"];
         delete?: never;
@@ -1012,7 +1012,8 @@ export interface paths {
         /**
          * Chặn người dùng (UC-26, BR-31)
          * @description Xoá quan hệ bạn bè và lời mời hai phía, ẩn hai chiều khỏi tìm kiếm, hồ sơ, bảng xếp hạng Bạn bè. Người bị chặn
-         *     không nhận thông báo. Gọi lại không lỗi.
+         *     không nhận thông báo. Gọi lại không lỗi. Luôn 204 (K13), kể cả khi người kia đã chặn mình, bị đình chỉ, chờ xoá
+         *     hoặc id không tồn tại, để không lộ quan hệ chặn; chỉ chặn chính mình mới lỗi.
          */
         post: operations["blockUser"];
         /** Bỏ chặn (UC-26) - không khôi phục quan hệ bạn bè trước đó */
@@ -1994,7 +1995,7 @@ export interface paths {
          *     `leaderboard.recompute_minutes`, mặc định 15). Xếp theo tổng Star của kỳ; bằng Star thì cùng hạng.
          *     `weekly`: Thứ Hai 00:00 – Chủ nhật 23:59 theo `leaderboard.timezone` (Asia/Ho_Chi_Minh) cho mọi learner.
          *     `all_time`: tổng từ khi tạo tài khoản. `friends`: bạn đã chấp nhận + chính mình, bỏ người chặn hoặc bị chặn
-         *     (BR-31); bạn chưa có Star trong kỳ hiện 0. `global`: Top `leaderboard.global_top_n` (100); `me` luôn là dòng
+         *     (BR-31) và tài khoản bị đình chỉ/chờ xoá (SAF-2, K11); bạn chưa có Star trong kỳ hiện 0. `global`: Top `leaderboard.global_top_n` (100); `me` luôn là dòng
          *     của người gọi (null nếu chưa có Star trong kỳ). Mỗi dòng kèm tối đa 3 huy hiệu đang hiển thị (BR-22).
          */
         get: operations["getLeaderboard"];
@@ -6102,6 +6103,15 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            /** @description REQUEST_ACTION_NOT_ALLOWED - sai vai trò: người gửi accept/reject, hoặc người nhận cancel (K12) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description REQUEST_NOT_FOUND - không có, không phải của mình, đã huỷ, hoặc có quan hệ chặn */
             404: {
                 headers: {
@@ -6163,15 +6173,6 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
-            /** @description USER_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
             /** @description CANNOT_BLOCK_SELF */
             422: {
                 headers: {
@@ -6304,7 +6305,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            /** @description USER_NOT_FOUND - không tồn tại, không khả dụng (đình chỉ, chờ xoá) hoặc có quan hệ chặn */
+            /** @description USER_NOT_FOUND - không tồn tại, không khả dụng (đình chỉ, chờ xoá) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -6313,7 +6314,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description REPORT_PENDING (đã có báo cáo đang mở về người này, UC-26 E1); REPORT_ID_CONFLICT */
+            /** @description REPORT_ALREADY_OPEN (reportId khác, đã có báo cáo đang mở về người này, UC-26 E1, K14); REPORT_ID_CONFLICT */
             409: {
                 headers: {
                     [name: string]: unknown;

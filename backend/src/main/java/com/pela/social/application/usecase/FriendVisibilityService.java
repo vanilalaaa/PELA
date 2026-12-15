@@ -1,5 +1,6 @@
 package com.pela.social.application.usecase;
 
+import com.pela.identity.application.port.in.UserDirectoryUseCase;
 import com.pela.social.application.port.in.FriendVisibilityUseCase;
 import com.pela.social.application.port.out.FriendshipQueryPort;
 import java.util.HashSet;
@@ -11,9 +12,11 @@ import org.springframework.stereotype.Service;
 public class FriendVisibilityService implements FriendVisibilityUseCase {
 
     private final FriendshipQueryPort friendships;
+    private final UserDirectoryUseCase directory;
 
-    public FriendVisibilityService(FriendshipQueryPort friendships) {
+    public FriendVisibilityService(FriendshipQueryPort friendships, UserDirectoryUseCase directory) {
         this.friendships = friendships;
+        this.directory = directory;
     }
 
     @Override
@@ -21,6 +24,7 @@ public class FriendVisibilityService implements FriendVisibilityUseCase {
         Set<UUID> ids = new HashSet<>(friendships.acceptedFriendIds(userId));
         ids.removeAll(friendships.blockedEitherWay(userId));
         ids.remove(userId);
-        return ids;
+        // K11, SAF-2: bạn bị đình chỉ hoặc chờ xoá không hiện
+        return directory.availableIds(ids);
     }
 }

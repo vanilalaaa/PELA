@@ -40,6 +40,13 @@ public class JdbcPublicProfileAdapter implements PublicProfilePort {
     }
 
     @Override
+    public boolean learnerExists(UUID userId) {
+        return Boolean.TRUE.equals(named.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM users WHERE user_id = :id AND role = 'learner')",
+                new MapSqlParameterSource("id", userId), Boolean.class));
+    }
+
+    @Override
     public List<PublicProfile> searchActiveLearners(String normalizedQuery, Collection<UUID> excludeIds, int limit) {
         // translate() cùng bảng ký tự với SearchText.normalize để bỏ dấu ở cả hai phía; position() tránh ký tự đại diện LIKE
         var params = new MapSqlParameterSource()

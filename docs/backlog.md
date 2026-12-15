@@ -87,12 +87,20 @@ ADR 0008–0012. Các mục "Lô C/D/E/F/G - điểm tự quyết" bên dưới 
 
 ## Social (lô E)
 
-- **Lô E - các điểm tự quyết, cần chốt:** (1) Tài khoản "khả dụng" = learner `status = 'active'`; chưa xác minh, đình
-  chỉ, chờ xoá đều trả 404 `USER_NOT_FOUND` như có quan hệ chặn. (2) Huỷ lời mời đã gửi dùng `respond` với
-  `action = cancel` (không thêm endpoint). (3) Huỷ kết bạn khi không phải bạn trả 204. (4) Chặn và báo cáo được cả người
-  đã chặn mình. (5) `/profile/me` chỉ trả số liệu hiển thị; sửa thông tin vẫn qua `/account`; `wordsLearned` lấy
-  `user_stats.words_mastered` (D-7: "thuộc" = thẻ review/mastered, khớp AS-14). (6) Gửi lại báo cáo cùng `reportId`
-  trả 200 với báo cáo cũ; `reportId` của người khác trả 409 `REPORT_ID_CONFLICT`.
+- **Lô 5 - backend xong K11–K14:**
+  - K11: tài khoản khả dụng = learner `status = 'active'`. Bạn bị đình chỉ/chờ xoá ẩn khỏi danh sách bạn, tìm kiếm, số
+    bạn và bảng xếp hạng Bạn bè; quan hệ không bị xoá, mở khoá thì hiện lại. Huỷ kết bạn khi không phải bạn → 204.
+  - K12: sai vai trò khi `respond` → 403 `REQUEST_ACTION_NOT_ALLOWED` (trước là 422).
+  - K13: chặn luôn 204, kể cả người bị đình chỉ/chờ xoá (vẫn ghi chặn) và id không tồn tại (bỏ qua); chỉ chặn chính
+    mình → 422.
+  - K14: `REPORT_PENDING` đổi thành `REPORT_ALREADY_OPEN` (backend, openapi, mobile). Gửi lại cùng `reportId` → 200 với
+    báo cáo cũ; `reportId` của người khác → 409 `REPORT_ID_CONFLICT`.
+  - `/profile/me` chỉ trả số liệu hiển thị; sửa thông tin qua `/account`; `wordsLearned` lấy `user_stats.words_mastered`
+    (D-7, AS-14).
+- **Cần chốt - báo cáo có thể lộ việc bị chặn:** hồ sơ trả 404 cho cả người đã chặn mình lẫn người bị đình chỉ, nhưng
+  `POST /reports` trả 200 với người đã chặn mình và 404 với người bị đình chỉ, nên so hai kết quả thì suy ra được. K13 chỉ
+  chốt cho chặn.
+- **Cần chốt - bảng xếp hạng Global** vẫn hiện tài khoản bị đình chỉ/chờ xoá: K11 chỉ nêu danh sách bạn và tìm kiếm.
 - **Thông báo `friend_accepted`:** chưa tạo (lô F chỉ nối `friend_request`; cài đặt không có công tắc riêng).
 - **Tìm kiếm người dùng chưa có index:** so khớp bằng `translate()` + `position()` quét bảng `users`. Đủ cho quy mô đồ
   án; nhiều người dùng thì thêm cột chuẩn hoá + index trigram (`pg_trgm`).
