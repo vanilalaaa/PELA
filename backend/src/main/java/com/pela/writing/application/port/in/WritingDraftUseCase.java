@@ -1,5 +1,7 @@
 package com.pela.writing.application.port.in;
 
+import com.pela.writing.application.port.in.WritingQueryUseCase.CategoryCount;
+import com.pela.writing.application.port.in.WritingQueryUseCase.ScorePoint;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -34,7 +36,9 @@ public interface WritingDraftUseCase {
             Integer score, Integer starsEarned, Instant submittedAt, Instant gradedAt) {
     }
 
-    record HistoryPage(List<HistoryItem> items, int page, int limit, long total) {
+    /** {@code scoreTrend}, {@code topIssueCategories} (Writing.History.List) tính trên mọi bài, không theo trang. */
+    record HistoryPage(List<HistoryItem> items, int page, int limit, long total, List<ScorePoint> scoreTrend,
+            List<CategoryCount> topIssueCategories) {
     }
 
     record DismissResult(UUID suggestionId, String status) {

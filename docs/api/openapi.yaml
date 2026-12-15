@@ -2912,7 +2912,7 @@ paths:
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /practice/writing/history:
     get:
-      summary: Lịch sử bài đã nộp, có phân trang, không gồm nháp (UC-10)
+      summary: Lịch sử bài đã nộp kèm xu hướng điểm và lỗi hay gặp, có phân trang, không gồm nháp (UC-10 A1, Writing.History.List)
       operationId: listWritingHistory
       tags: [writing]
       parameters:
@@ -2925,8 +2925,17 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items, page, limit, total]
+                required: [items, page, limit, total, scoreTrend, topIssueCategories]
                 properties:
+                  scoreTrend:
+                    type: array
+                    description: Điểm của `limit` bài chấm gần nhất, cũ → mới; không đổi theo `page`
+                    items: {$ref: '#/components/schemas/WritingScorePoint'}
+                  topIssueCategories:
+                    type: array
+                    maxItems: 3
+                    description: Loại lỗi (severity error) gặp nhiều nhất trong mọi bài, nhiều nhất trước
+                    items: {$ref: '#/components/schemas/WritingIssueCount'}
                   items:
                     type: array
                     items:
@@ -5593,22 +5602,24 @@ components:
               gradedAt: {type: [string, 'null'], format: date-time}
         scoreTrend:
           type: array
-          items:
-            type: object
-            required: [submissionId, gradedAt, score]
-            properties:
-              submissionId: {type: string, format: uuid}
-              gradedAt: {type: string, format: date-time}
-              score: {type: integer}
+          items: {$ref: '#/components/schemas/WritingScorePoint'}
         topIssueCategories:
           type: array
           description: Tối đa 3 loại lỗi (severity error) gặp nhiều nhất
-          items:
-            type: object
-            required: [category, count]
-            properties:
-              category: {type: string}
-              count: {type: integer}
+          items: {$ref: '#/components/schemas/WritingIssueCount'}
+    WritingScorePoint:
+      type: object
+      required: [submissionId, gradedAt, score]
+      properties:
+        submissionId: {type: string, format: uuid}
+        gradedAt: {type: string, format: date-time}
+        score: {type: integer}
+    WritingIssueCount:
+      type: object
+      required: [category, count]
+      properties:
+        category: {type: string}
+        count: {type: integer}
     DueReviewCardPage:
       type: object
       required: [page, limit, total, today, items]

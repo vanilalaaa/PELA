@@ -1,6 +1,7 @@
 package com.pela.writing;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -168,6 +169,47 @@ class WritingDraftIT extends PostgresIntegrationTest {
         call(learner, delete(DRAFTS + submitted)).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error.code").value("DRAFT_ALREADY_SUBMITTED"));
         call(learner, get("/v1/practice/writing/history")).andExpect(jsonPath("$.total").value(1));
+    }
+
+    /** Writing.History.List: xu hướng điểm và lỗi hay gặp không phụ thuộc trang, chỉ của người gọi. */
+    @Test
+    void historyHasScoreTrendAndTopIssues() throws Exception {
+        UUID oldest = graded(learner, 50, 3);
+        UUID middle = graded(learner, 60, 2);
+        UUID newest = graded(learner, 70, 1);
+        graded(other, 99, 1);
+        issue(oldest, "grammar", "error");
+        issue(middle, "grammar", "error");
+        issue(middle, "spelling", "error");
+        issue(newest, "style", "suggestion");
+        for (String page : List.of("1", "2")) {
+            call(learner, get("/v1/practice/writing/history").param("limit", "2").param("page", page))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(3))
+                    .andExpect(jsonPath("$.scoreTrend[*].score").value(contains(60, 70)))
+                    .andExpect(jsonPath("$.topIssueCategories[*].category").value(contains("grammar", "spelling")))
+                    .andExpect(jsonPath("$.topIssueCategories[0].count").value(2));
+        }
+        call(user(), get("/v1/practice/writing/history")).andExpect(jsonPath("$.scoreTrend").isEmpty())
+                .andExpect(jsonPath("$.topIssueCategories").isEmpty());
+    }
+
+    UUID graded(UUID owner, int score, int daysAgo) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO writing_submission (submission_id, user_id, prompt_source, submitted_text, word_count,
+                                                grading_status, score, submitted_at, graded_at)
+                VALUES (?, ?, 'freeform', 'x', 25, 'graded', ?, now() - make_interval(days => ?),
+                        now() - make_interval(days => ?))
+                """, id, owner, score, daysAgo, daysAgo);
+        return id;
+    }
+
+    void issue(UUID submission, String category, String severity) {
+        jdbc.update("""
+                INSERT INTO writing_issue (submission_id, sentence_index, start_offset, end_offset, original, suggestion,
+                                           category, severity, explanation_vi)
+                VALUES (?, 0, 0, 1, 'x', 'y', ?, ?, 'z')
+                """, submission, category, severity);
     }
 
     /** DI-4. */

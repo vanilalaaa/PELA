@@ -208,7 +208,7 @@ ADR 0008–0012. Các mục "Lô C/D/E/F/G - điểm tự quyết" bên dưới 
     (`sync.conflict_retention_days`), trả `conflict`. Cùng nội dung thì không ghi. Job dọn bản quá hạn chạy 03:45 mỗi ngày.
   - K32: `DELETE /drafts/{id}`, gọi lại vẫn 204; nháp đã nộp → 409 `DRAFT_ALREADY_SUBMITTED`.
   - K33: `GET /submissions` đánh dấu deprecated; xoá khi mobile chuyển sang `/history` (`ApiWritingRepository.getHistory`).
-    `/history` không có `scoreTrend` và lỗi hay gặp: nếu màn lịch sử còn dùng thì cần bổ sung trước khi xoá.
+    `/history` đã có `scoreTrend` và `topIssueCategories` (Writing.History.List).
 - **Xoá nháp không kiểm phiên bản:** máy A xoá thì bản máy B vừa sửa cũng mất, không lưu vào `sync_conflict`.
 - **Sync (UC-14, P14A):** hợp đồng đã có trong openapi; backend, migration và mobile chưa làm. Hai điểm cần chốt và phần
   việc kéo theo ở ADR 0014. Chưa có job dọn `sync_log` (DI-2).

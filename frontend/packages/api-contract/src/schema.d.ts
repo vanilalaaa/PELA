@@ -1747,7 +1747,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lịch sử bài đã nộp, có phân trang, không gồm nháp (UC-10) */
+        /** Lịch sử bài đã nộp kèm xu hướng điểm và lỗi hay gặp, có phân trang, không gồm nháp (UC-10 A1, Writing.History.List) */
         get: operations["listWritingHistory"];
         put?: never;
         post?: never;
@@ -3980,18 +3980,20 @@ export interface components {
                 /** Format: date-time */
                 gradedAt?: string | null;
             }[];
-            scoreTrend: {
-                /** Format: uuid */
-                submissionId: string;
-                /** Format: date-time */
-                gradedAt: string;
-                score: number;
-            }[];
+            scoreTrend: components["schemas"]["WritingScorePoint"][];
             /** @description Tối đa 3 loại lỗi (severity error) gặp nhiều nhất */
-            topIssueCategories: {
-                category: string;
-                count: number;
-            }[];
+            topIssueCategories: components["schemas"]["WritingIssueCount"][];
+        };
+        WritingScorePoint: {
+            /** Format: uuid */
+            submissionId: string;
+            /** Format: date-time */
+            gradedAt: string;
+            score: number;
+        };
+        WritingIssueCount: {
+            category: string;
+            count: number;
         };
         DueReviewCardPage: {
             page: number;
@@ -8632,6 +8634,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @description Điểm của `limit` bài chấm gần nhất, cũ → mới; không đổi theo `page` */
+                        scoreTrend: components["schemas"]["WritingScorePoint"][];
+                        /** @description Loại lỗi (severity error) gặp nhiều nhất trong mọi bài, nhiều nhất trước */
+                        topIssueCategories: components["schemas"]["WritingIssueCount"][];
                         items: {
                             /** Format: uuid */
                             submissionId: string;

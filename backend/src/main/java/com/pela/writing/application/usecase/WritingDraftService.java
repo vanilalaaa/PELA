@@ -149,7 +149,8 @@ public class WritingDraftService implements WritingDraftUseCase {
     public HistoryPage history(UUID userId, int page, int limit) {
         AdminInputs.requirePaging(page, limit);
         return new HistoryPage(drafts.submitted(userId, Paging.offset(page, limit), limit), page, limit,
-                drafts.countSubmitted(userId));
+                drafts.countSubmitted(userId), submissions.scoreTrend(userId, limit),
+                submissions.topIssueCategories(userId));
     }
 
     @Override
