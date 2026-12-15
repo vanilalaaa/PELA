@@ -1237,6 +1237,7 @@
     "assistant": {
       "speaker": "PELA Bunny",
       "idle": "Would you like PELA Bunny to create a new prompt about {{topic}}?",
+      "noTopic": "Please choose a topic so PELA Bunny can create a new prompt.",
       "generating": "PELA Bunny is writing a prompt for you…",
       "error": "The prompt could not be created. Please try again.",
       "offline": "Please connect to the internet so PELA Bunny can create a new prompt.",

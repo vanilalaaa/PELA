@@ -187,7 +187,7 @@ export function WritingHubScreen() {
     <>
       {/* GAP-11, GAP-85: Thỏ PELA tạo đề theo topic + trình độ (UC-24); lỗi hoặc dưới ngưỡng thì server trả đề có sẵn. */}
       <AssistantPromptCard
-        message={t(`writing.assistant.${vm.assistant.kind}`, { topic: vm.topic ?? '' })}
+        message={t(`writing.assistant.${vm.assistant.message}`, { topic: vm.topic ?? '' })}
         speaker={t('writing.assistant.speaker')}
         pose={vm.assistant.pose}
         showMascot={vm.assistant.showMascot}

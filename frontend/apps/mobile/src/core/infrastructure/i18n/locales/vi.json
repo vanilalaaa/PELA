@@ -1230,6 +1230,7 @@
     "assistant": {
       "speaker": "Thỏ PELA",
       "idle": "Bạn có muốn Thỏ PELA tạo một đề mới về chủ đề {{topic}} không?",
+      "noTopic": "Vui lòng chọn một chủ đề để Thỏ PELA tạo đề mới.",
       "generating": "Thỏ PELA đang soạn đề cho bạn…",
       "error": "Chưa tạo được đề. Vui lòng thử lại.",
       "offline": "Vui lòng kết nối mạng để Thỏ PELA tạo đề mới.",

@@ -5,19 +5,19 @@ const base: AssistantInput = { online: true, generating: false, failed: false, h
 
 describe('assistantView: thẻ Trợ lý tạo đề', () => {
   it('bình thường: dáng guide, nút bấm được', () => {
-    expect(assistantView(base)).toEqual({ kind: 'idle', pose: 'guide', showMascot: true, loading: false, disabled: false });
+    expect(assistantView(base)).toEqual({ kind: 'idle', message: 'idle', pose: 'guide', showMascot: true, loading: false, disabled: false });
   });
 
   it('đang tạo: dáng analyze, nút loading', () => {
-    expect(assistantView({ ...base, generating: true })).toEqual({ kind: 'generating', pose: 'analyze', showMascot: true, loading: true, disabled: false });
+    expect(assistantView({ ...base, generating: true })).toEqual({ kind: 'generating', message: 'generating', pose: 'analyze', showMascot: true, loading: true, disabled: false });
   });
 
   it('lỗi: dáng comfort, nút Thử lại bấm được', () => {
-    expect(assistantView({ ...base, failed: true })).toEqual({ kind: 'error', pose: 'comfort', showMascot: true, loading: false, disabled: false });
+    expect(assistantView({ ...base, failed: true })).toEqual({ kind: 'error', message: 'error', pose: 'comfort', showMascot: true, loading: false, disabled: false });
   });
 
   it('mất mạng: dáng comfort, nút tắt; ưu tiên hơn lỗi và đang tạo', () => {
-    const offline = { kind: 'offline', pose: 'comfort', showMascot: true, loading: false, disabled: true };
+    const offline = { kind: 'offline', message: 'offline', pose: 'comfort', showMascot: true, loading: false, disabled: true };
     expect(assistantView({ ...base, online: false })).toEqual(offline);
     expect(assistantView({ ...base, online: false, failed: true, generating: true })).toEqual(offline);
   });
@@ -25,5 +25,9 @@ describe('assistantView: thẻ Trợ lý tạo đề', () => {
   it('Hub đang có mascot khác thì ẩn Thỏ; chưa chọn chủ đề thì tắt nút', () => {
     expect(assistantView({ ...base, otherMascot: true }).showMascot).toBe(false);
     expect(assistantView({ ...base, hasTopic: false }).disabled).toBe(true);
+  });
+
+  it('chưa có chủ đề (danh sách chủ đề lỗi/rỗng): câu riêng, không chèn tên chủ đề rỗng', () => {
+    expect(assistantView({ ...base, hasTopic: false })).toMatchObject({ kind: 'idle', message: 'noTopic', disabled: true });
   });
 });
