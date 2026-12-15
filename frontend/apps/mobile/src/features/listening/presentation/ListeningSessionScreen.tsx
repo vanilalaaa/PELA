@@ -75,7 +75,9 @@ export function ListeningSessionScreen() {
             <Mascot pose="comfort" width={100} />
             <Text style={[theme.typeScale.h3, styles.centerText, { color: theme.colors.textPrimary }]}>{t('listening.session.audioNotReadyTitle')}</Text>
             <Text style={[theme.typeScale.body, styles.centerText, { color: theme.colors.textSecondary }]}>{t('listening.session.audioNotReadyBody')}</Text>
-            <Button label={t('listening.session.pickAnother')} variant="secondary" onPress={() => nav.goBack()} testID="listening-pick-another" />
+            <View style={styles.centerAction}>
+              <Button label={t('listening.session.pickAnother')} variant="secondary" onPress={() => nav.goBack()} testID="listening-pick-another" />
+            </View>
           </View>
         ) : (
           <LearningStateView
@@ -142,7 +144,7 @@ export function ListeningSessionScreen() {
           <PlayButton size={PLAY_SIZE[q.type]} state={playState} onPress={() => void vm.press()} testID="listening-play" />
           <SpeedToggle rates={PLAYBACK_RATES} value={vm.rate} onChange={vm.setRate} testID="listening-speed" />
           <Text
-            style={[theme.typeScale.bodyBold, { color: vm.audioError ? theme.colors.warnFg : theme.colors.textTertiary }]}
+            style={[theme.typeScale.bodyBold, styles.centerText, { color: vm.audioError ? theme.colors.warnFg : theme.colors.textTertiary }]}
             accessibilityLiveRegion="polite"
             testID="listening-replays"
           >
@@ -184,6 +186,7 @@ export function ListeningSessionScreen() {
         cancelLabel={t('listening.session.exitCancel')}
         confirmLabel={t('listening.session.exitConfirm')}
         destructive
+        renderIcon={(c, sz) => <UIIcon name="Logout" size={sz} color={c} />}
         onCancel={() => setConfirmExit(false)}
         onConfirm={() => {
           setConfirmExit(false);
@@ -273,5 +276,6 @@ const styles = StyleSheet.create({
   italic: { fontStyle: 'italic' },
   banner: { padding: 16, gap: 6 },
   center: { alignItems: 'center', gap: 12, paddingVertical: 40 },
+  centerAction: { alignSelf: 'center' },
   centerText: { textAlign: 'center', alignSelf: 'stretch' },
 });
