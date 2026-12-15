@@ -89,7 +89,7 @@ export function WritingHistoryScreen() {
           ? caption(t('writing.history.issuesEmpty'))
           : issues.map((c) => (
               <View key={c.category} style={styles.issueRow}>
-                <Chip label={t(`writing.category.${c.category}`, { defaultValue: c.category })} tone="coral" />
+                <Chip label={t(`writing.category.${c.category}`, { defaultValue: c.category })} tone="coral" style={styles.issueChip} />
                 <View style={styles.flex} />
                 <Text style={[theme.typeScale.body, { color: theme.colors.textPrimary }]}>{t('writing.history.issueCount', { count: c.count })}</Text>
               </View>
@@ -163,6 +163,7 @@ const styles = StyleSheet.create({
   barCol: { flex: 1, alignItems: 'center', gap: 4 },
   barTrack: { alignSelf: 'stretch', justifyContent: 'flex-end', overflow: 'hidden' },
   issueRow: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
+  issueChip: { alignSelf: 'center' },
   empty: { alignItems: 'center', gap: 12, paddingVertical: 40 },
   center: { textAlign: 'center', alignSelf: 'stretch' },
 });
