@@ -1,6 +1,5 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useTheme } from '../theme';
 import { Button } from './Button';
 import { ChatBubble } from './ChatBubble';
 import { Mascot, type MascotPose } from './Mascot';
@@ -27,8 +26,8 @@ export interface AssistantPromptCardProps {
 const MASCOT_WIDTH = 76;
 
 /**
- * Thẻ trợ lý: Thỏ PELA bên trái, bong bóng thoại bên phải, nút bên dưới. Khung theo dialog có mascot (690:29894):
- * nền surface, padding 24/20/20, khoảng cách 12; bo `radii.card` và bóng `sm` như các thẻ trong trang.
+ * Thẻ trợ lý: Thỏ PELA bên trái, bong bóng thoại bên phải, nút bên dưới; khoảng cách 12 theo dialog có mascot (690:29894).
+ * Không có khung (nền, bo góc, bóng): Thỏ và bong bóng đứng thẳng trên nền trang.
  */
 export function AssistantPromptCard({
   message,
@@ -41,12 +40,8 @@ export function AssistantPromptCard({
   disabled = false,
   testID,
 }: AssistantPromptCardProps) {
-  const theme = useTheme();
   return (
-    <View
-      testID={testID}
-      style={[styles.card, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface, borderRadius: theme.radii.card }]}
-    >
+    <View testID={testID} style={styles.root}>
       <View style={styles.row}>
         {showMascot ? <Mascot pose={pose} width={MASCOT_WIDTH} testID={testID ? `${testID}-mascot` : undefined} /> : null}
         <View style={styles.bubble}>
@@ -67,7 +62,7 @@ export function AssistantPromptCard({
 }
 
 const styles = StyleSheet.create({
-  card: { paddingTop: 24, paddingHorizontal: 20, paddingBottom: 20, gap: 12 },
+  root: { gap: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   bubble: { flex: 1, alignItems: 'flex-start' },
 });
