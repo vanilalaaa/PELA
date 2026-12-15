@@ -52,6 +52,12 @@ public class PublicProfileService implements GetPublicProfilesUseCase, UserDirec
     }
 
     @Override
+    public Optional<String> availableName(UUID userId) {
+        return profiles.findActiveLearners(List.of(userId)).stream().map(PublicProfile::fullName)
+                .filter(java.util.Objects::nonNull).findFirst();
+    }
+
+    @Override
     public boolean learnerExists(UUID userId) {
         return profiles.learnerExists(userId);
     }

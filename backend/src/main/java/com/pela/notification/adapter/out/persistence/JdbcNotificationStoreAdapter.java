@@ -4,12 +4,15 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pela.notification.application.port.out.NotificationStorePort;
+import com.pela.notification.domain.NotificationPayload;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -42,21 +45,29 @@ public class JdbcNotificationStoreAdapter implements NotificationStorePort {
     }
 
     @Override
-    public List<Stored> page(UUID userId, int offset, int limit) {
+    public Set<UUID> actorIds(UUID userId) {
+        return jdbc.queryForList("SELECT DISTINCT payload ->> ? FROM notification WHERE user_id = ? "
+                        + "AND payload ->> ? IS NOT NULL", String.class, NotificationPayload.ACTOR_ID, userId,
+                NotificationPayload.ACTOR_ID).stream().map(UUID::fromString).collect(Collectors.toSet());
+    }
+
+    @Override
+    public List<Stored> page(UUID userId, Collection<UUID> hiddenActors, int offset, int limit) {
         return jdbc.query("""
                 SELECT notification_id, type, payload::text AS payload, read_at, created_at FROM notification
-                WHERE user_id = ? ORDER BY created_at DESC, notification_id DESC OFFSET ? LIMIT ?
-                """, (rs, i) -> {
+                WHERE user_id = ?""" + HiddenActors.CONDITION
+                + " ORDER BY created_at DESC, notification_id DESC OFFSET ? LIMIT ?", (rs, i) -> {
             Timestamp read = rs.getTimestamp("read_at");
             return new Stored(rs.getObject("notification_id", UUID.class), rs.getString("type"),
                     read(rs.getString("payload")), read == null ? null : read.toInstant(),
                     rs.getTimestamp("created_at").toInstant());
-        }, userId, offset, limit);
+        }, userId, HiddenActors.parameter(hiddenActors), offset, limit);
     }
 
     @Override
-    public int count(UUID userId) {
-        Integer n = jdbc.queryForObject("SELECT count(*) FROM notification WHERE user_id = ?", Integer.class, userId);
+    public int count(UUID userId, Collection<UUID> hiddenActors) {
+        Integer n = jdbc.queryForObject("SELECT count(*) FROM notification WHERE user_id = ?"
+                + HiddenActors.CONDITION, Integer.class, userId, HiddenActors.parameter(hiddenActors));
         return n == null ? 0 : n;
     }
 

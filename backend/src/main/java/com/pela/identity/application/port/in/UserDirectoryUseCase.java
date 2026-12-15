@@ -21,6 +21,9 @@ public interface UserDirectoryUseCase {
     /** Các id khả dụng trong {@code userIds}; không lấy hồ sơ, không ký URL ảnh. */
     Set<UUID> availableIds(Collection<UUID> userIds);
 
+    /** Tên hiển thị của learner khả dụng; không ký URL ảnh. */
+    Optional<String> availableName(UUID userId);
+
     /** Có tài khoản learner, bất kể trạng thái (kể cả đình chỉ, chờ xoá). */
     boolean learnerExists(UUID userId);
 

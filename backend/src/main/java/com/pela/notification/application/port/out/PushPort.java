@@ -8,7 +8,10 @@ public interface PushPort {
 
     void send(PushMessage message);
 
-    /** {@code data}: chỉ id và loại, không chứa PII; client dựng nội dung theo loại. */
+    /**
+     * {@code data}: loại, id và {@code actorName} - tên người gây ra tại lúc gửi (ADR 0009). Client dựng câu theo ngôn
+     * ngữ của thiết bị. Không ghi log {@code data}.
+     */
     record PushMessage(List<String> tokens, String type, Map<String, String> data) {
     }
 }

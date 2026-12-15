@@ -113,14 +113,21 @@ ADR 0008–0012. Các mục "Lô C/D/E/F/G - điểm tự quyết" bên dưới 
 - **Adapter FCM/APNs thật (SI-4):** hiện `LoggingPushAdapter` chỉ ghi loại + số thiết bị. Cần bạn đồng ý cấu hình
   Firebase (service account chỉ ở backend) trước khi làm. Khi làm cần thêm tiêu đề/nội dung push theo ngôn ngữ của
   learner (hiện payload chỉ có `type`, `notificationId`) và xoá token FCM trả lỗi "unregistered".
-- **Lô F - các điểm tự quyết, cần chốt:** (1) Tắt công tắc tổng hoặc công tắc loại thì không tạo cả thông báo trong
-  app lẫn push. (2) Nhắc học gửi khi đã tới `remind_time` và hôm nay chưa học; nhắc "sắp mất streak" từ
-  `notification.streak_at_risk_local_time` (21:00) khi có streak, chưa học hôm nay và hôm qua có học. Mỗi loại tối đa 1
-  lần/ngày local (khoá `dedupe_key`, V19). Job quét 15 phút một lần nên trễ tối đa ~15 phút. (3) Huy hiệu
-  (`badge_earned`) chỉ theo công tắc tổng. (4) Thông báo chỉ chứa id, không có tên; client tự lấy hồ sơ.
-  (5) `/settings/help`, `/settings/about` đọc JSON trong `system_setting`; liên kết điều khoản/chính sách/email hỗ
-  trợ đang null - cần nội dung thật.
-- **Chưa nối các nguồn thông báo khác:** `writing_graded` (mục Writing), `badge_earned`, `friend_overtake` (bảng xếp hạng). Dùng `NotifyUseCase`.
+- **Lô 6 - backend xong K15–K18 (ADR 0009):**
+  - K15: công tắc chỉ quyết định push; thông báo sự kiện luôn vào hộp thư. Nhắc học và sắp mất streak chỉ là push,
+    chống trùng bằng bảng `reminder_sent` (V26, mỗi loại tối đa 1 lần/ngày local); chưa có thiết bị thì không giữ lượt.
+  - K16: nhắc học khi tới `remind_time` và hôm nay chưa học; sắp mất streak từ
+    `notification.streak_at_risk_local_time` khi streak > 0, hôm qua có học, hôm nay chưa. Job quét 15 phút một lần.
+  - K17: `badge_earned` {badgeId} tạo khi trao huy hiệu. Nối thêm `writing_graded` {submissionId} khi chấm xong.
+  - K18: hộp thư chỉ lưu id, trả `actor` (tên, avatar hiện tại); ẩn thông báo từ người chặn nhau, bị khoá, đã xoá
+    (không tính vào `total`, `unreadCount`). Push có `actorName` lúc gửi; client dựng câu theo ngôn ngữ của thiết bị.
+  - `/settings/help`, `/settings/about` đọc JSON trong `system_setting`; liên kết điều khoản, chính sách và email hỗ trợ
+    đang null, cần nội dung thật.
+- **RLS:** V26 bật RLS cho `rag_generation_log`, `reauth_token`, `reauth_otp`, `auth_ban_sync` (bị sót ở V10, V23, V24);
+  `FlywayMigrationIT` kiểm mọi bảng `public`.
+- **Chưa nối `friend_overtake` (SI-4):** cần so thứ hạng trước/sau mỗi lần tính lại bảng xếp hạng và chốt tần suất báo.
+- **Mobile - hộp thư:** kiểu `AppNotification` (mock) còn `title`/`body`; khi nối API thì dựng từ `type`, `payload`,
+  `actor`.
 - **Ảnh chụp trong báo cáo sự cố (UC-31, `app_report.screenshot_path`):** chưa hỗ trợ tải ảnh. Cần signed upload URL
   vào bucket riêng tư và xoá khi đóng báo cáo (DI-7).
 - **Dọn thông báo cũ (giữ 90 ngày):** chưa có job xoá.
@@ -128,8 +135,6 @@ ADR 0008–0012. Các mục "Lô C/D/E/F/G - điểm tự quyết" bên dưới 
 
 ## Writing
 
-- **Thông báo `writing_graded` (CI-2):** khi chấm xong, tạo thông báo trong app / push. Chờ module notification
-  (gamification đã nhận sự kiện chấm qua `GamificationWritingGradedEventAdapter`).
 
 ## Listening
 

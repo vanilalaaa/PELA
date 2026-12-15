@@ -8,6 +8,11 @@ public enum NotificationType {
     /** K6: hoàn thành một cấp CEFR (payload {level, nextLevel | null}). */
     LEVEL_COMPLETED;
 
+    /** Chỉ có push, không ghi vào hộp thư (ADR 0009). */
+    public boolean pushOnly() {
+        return this == DAILY_REMINDER || this == STREAK_AT_RISK;
+    }
+
     public String code() {
         return name().toLowerCase(Locale.ROOT);
     }

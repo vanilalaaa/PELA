@@ -1,5 +1,6 @@
 package com.pela.social.application.port.in;
 
+import java.util.Collection;
 import java.util.Set;
 import java.util.UUID;
 
@@ -7,4 +8,7 @@ import java.util.UUID;
 public interface FriendVisibilityUseCase {
 
     Set<UUID> visibleFriendIds(UUID userId);
+
+    /** Những người trong {@code otherIds} còn khả dụng và không có quan hệ chặn với learner (bạn bè hay không). */
+    Set<UUID> visibleAmong(UUID userId, Collection<UUID> otherIds);
 }

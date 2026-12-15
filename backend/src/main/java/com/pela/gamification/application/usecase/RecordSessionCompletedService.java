@@ -33,10 +33,11 @@ public class RecordSessionCompletedService implements RecordSessionCompletedUseC
     private final SettingsPort settings;
     private final IdGeneratorPort ids;
     private final TransactionPort tx;
+    private final BadgeNotifier notifier;
 
     public RecordSessionCompletedService(GamificationStorePort store, AccumulateFinalTestUnlockStarsUseCase unlock,
             BadgeAwarder badges, GamificationClock clock, SettingsPort settings, IdGeneratorPort ids,
-            TransactionPort tx) {
+            TransactionPort tx, BadgeNotifier notifier) {
         this.store = store;
         this.unlock = unlock;
         this.badges = badges;
@@ -44,6 +45,7 @@ public class RecordSessionCompletedService implements RecordSessionCompletedUseC
         this.settings = settings;
         this.ids = ids;
         this.tx = tx;
+        this.notifier = notifier;
     }
 
     @Override
@@ -56,7 +58,7 @@ public class RecordSessionCompletedService implements RecordSessionCompletedUseC
         LocalDate day = LocalDate.ofInstant(completedAt, clock.learnerZone(c.userId()));
         LocalDate weekStart = LeaderboardWeek.containing(completedAt, clock.leaderboardZone()).start();
 
-        return tx.inTransaction(() -> {
+        Result result = tx.inTransaction(() -> {
             if (!store.claimRecord(source.code(), c.sourceId(), c.itemId(), c.userId(), c.rating(), starsAdded,
                     completedAt)) {
                 StreakState s = store.findStreak(c.userId());
@@ -89,6 +91,8 @@ public class RecordSessionCompletedService implements RecordSessionCompletedUseC
             List<UUID> newBadges = badges.evaluate(c.userId(), today, now);
             return new Result(false, starsAdded, today, newBadges, unlocked);
         });
+        notifier.earned(c.userId(), result.newBadgeIds());
+        return result;
     }
 
     private void streakMilestone(UUID userId, StreakState before, StreakState after, Instant at) {

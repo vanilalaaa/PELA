@@ -1,6 +1,7 @@
 package com.pela.notification.adapter.out.persistence;
 
 import com.pela.notification.application.port.out.NotificationReadPort;
+import java.util.Collection;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -15,9 +16,9 @@ public class JdbcNotificationReadAdapter implements NotificationReadPort {
     }
 
     @Override
-    public int unreadCount(UUID userId) {
-        Integer n = jdbc.queryForObject("SELECT count(*) FROM notification WHERE user_id = ? AND read_at IS NULL",
-                Integer.class, userId);
+    public int unreadCount(UUID userId, Collection<UUID> hiddenActors) {
+        Integer n = jdbc.queryForObject("SELECT count(*) FROM notification WHERE user_id = ? AND read_at IS NULL"
+                + HiddenActors.CONDITION, Integer.class, userId, HiddenActors.parameter(hiddenActors));
         return n == null ? 0 : n;
     }
 }

@@ -124,10 +124,10 @@ Nguồn: trả lời của nhóm sau khi đối chiếu SRS 4.3. ADR ghi các đ
 | K12 | E | `respond action=cancel` | Đồng ý, kèm phân quyền: chỉ người gửi được cancel, chỉ người nhận được accept/reject; sai vai trò → 403 | UC-05 | backend xong (lô 5) |
 | K13 | E | Chặn | Luôn 204, không tiết lộ người kia có chặn mình | UC-26 | backend xong (lô 5) |
 | K14 | E | Gửi lại `reportId` | Đồng ý; thêm UC-26 E1: `reportId` khác khi đã có báo cáo open về cùng người → 409 `REPORT_ALREADY_OPEN` | UC-26 E1 | backend xong (lô 5) |
-| K15 | F | Công tắc thông báo | Sửa theo UC-27 A1: công tắc chỉ quyết định PUSH; thông báo sự kiện (huy hiệu, lời mời, chấm Writing, nội dung mới, bị vượt) luôn vào hộp thư; nhắc học và "sắp mất streak" chỉ là push, tắt thì không gửi, không vào hộp thư | UC-27 A1 · ADR 0009 | cần làm |
-| K16 | F | Nhắc học, sắp mất streak | Đồng ý; giờ 21:00 đã là `notification.streak_at_risk_local_time`; chỉ gửi khi streak > 0 và hôm nay chưa học; không nhắc học nếu hôm nay đã học | UC-27 | kiểm |
-| K17 | F | Huy hiệu | Luôn vào hộp thư; push theo công tắc tổng | UC-27 · ADR 0009 | cần làm |
-| K18 | F | Nội dung thông báo | Chỉ lưu id; `GET /notifications` lấy tên + avatar HIỆN TẠI; ẩn thông báo từ người bị chặn, bị khoá, đã xoá; nội dung push ghi tên lúc gửi | SAF-2 · ADR 0009 | cần làm |
+| K15 | F | Công tắc thông báo | Sửa theo UC-27 A1: công tắc chỉ quyết định PUSH; thông báo sự kiện (huy hiệu, lời mời, chấm Writing, nội dung mới, bị vượt) luôn vào hộp thư; nhắc học và "sắp mất streak" chỉ là push, tắt thì không gửi, không vào hộp thư | UC-27 A1 · ADR 0009 | backend xong (lô 6) |
+| K16 | F | Nhắc học, sắp mất streak | Đồng ý; giờ 21:00 đã là `notification.streak_at_risk_local_time`; chỉ gửi khi streak > 0 và hôm nay chưa học; không nhắc học nếu hôm nay đã học | UC-27 | backend xong (lô 6) |
+| K17 | F | Huy hiệu | Luôn vào hộp thư; push theo công tắc tổng | UC-27 · ADR 0009 | backend xong (lô 6) |
+| K18 | F | Nội dung thông báo | Chỉ lưu id; `GET /notifications` lấy tên + avatar HIỆN TẠI; ẩn thông báo từ người bị chặn, bị khoá, đã xoá; nội dung push ghi tên lúc gửi | SAF-2 · ADR 0009 | backend xong (lô 6), mobile cần nối API |
 | K19 | F | Help/about | Email hỗ trợ: nhóm cung cấp. Điều khoản, chính sách: null; app ẩn liên kết khi null | - | chờ email |
 | K20 | F | Push thật | Chỉ FCM Android, sau khi xong API chính, khi nhóm cấu hình Firebase; APNs ngoài phạm vi; trước đó giữ adapter ghi log | SI-4 | hoãn |
 | K21 | G | Lỗi Supabase khi ban/unban | Không làm hỏng thao tác chính, nhưng ghi tác vụ chờ đồng bộ; job thử lại có backoff tới khi thành công; admin-web cảnh báo tác vụ còn treo | BR-33 | backend xong (lô 2), admin-web cần đổi |

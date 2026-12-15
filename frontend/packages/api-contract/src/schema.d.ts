@@ -1126,10 +1126,12 @@ export interface paths {
         };
         /**
          * Hộp thông báo, mới nhất trước (UC-27)
-         * @description `type`: daily_reminder, streak_at_risk, friend_request, writing_graded, new_content, friend_overtake, badge_earned,
-         *     level_completed (K6: hoàn thành mọi Topic đã phát hành của một cấp; payload {level, nextLevel | null}).
-         *     Nội dung hiển thị do client dựng theo `type` và `payload` (chỉ id/ngày, không có PII; vd friend_request
-         *     {requestId, fromUserId}, daily_reminder {localDate}).
+         * @description `type`: friend_request, writing_graded, new_content, friend_overtake, badge_earned, level_completed (K6: hoàn thành mọi Topic đã phát hành của một cấp; payload {level, nextLevel | null}).
+         *     Luôn có dù learner tắt công tắc loại đó (công tắc chỉ quyết định push). Nhắc học và sắp mất streak chỉ là push,
+         *     không vào hộp thư (ADR 0009). Nội dung hiển thị do client dựng theo `type`, `payload` (chỉ id: friend_request
+         *     {requestId, fromUserId}, badge_earned {badgeId}, writing_graded {submissionId}, new_content {topicId, cefrLevel})
+         *     và `actor`. Thông báo từ người đã chặn nhau, bị khoá hoặc đã xoá bị ẩn, không tính vào `total` và `unreadCount`
+         *     (SAF-2, K18).
          */
         get: operations["listNotifications"];
         put?: never;
@@ -2892,7 +2894,7 @@ export interface components {
             requestId?: string | null;
         };
         NotificationSettings: {
-            /** @description Tắt thì không tạo thông báo và không gửi push loại nào */
+            /** @description Tắt thì không gửi push loại nào; hộp thư vẫn có thông báo (UC-27 A1, K15) */
             masterEnabled: boolean;
             dailyReminder: boolean;
             /** @description Giờ local HH:mm */
@@ -6469,6 +6471,15 @@ export interface operations {
                             payload: {
                                 [key: string]: unknown;
                             };
+                            /** @description Hồ sơ hiện tại của người gây ra thông báo; null với loại không có người liên quan */
+                            actor: {
+                                /** Format: uuid */
+                                userId: string;
+                                fullName: string | null;
+                                username: string | null;
+                                /** @description URL ký tạm */
+                                avatarUrl: string | null;
+                            } | null;
                             /** Format: date-time */
                             readAt?: string | null;
                             /** Format: date-time */
