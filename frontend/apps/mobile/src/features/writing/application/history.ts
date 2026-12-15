@@ -1,3 +1,4 @@
+import type { WritingError } from './submitErrors';
 import type { WritingHistory, WritingHistoryPage } from './types';
 
 export interface TrendBar {
@@ -59,4 +60,28 @@ export function hasMoreHistory(list: HistoryList): boolean {
 /** Mở bài: đã chấm → Kết quả; đang chấm, chờ chấm lại, chấm hỏng → màn Đang chấm (màn này hiện đúng trạng thái). */
 export function submissionTarget(item: Pick<HistoryItem, 'status' | 'score'>): 'result' | 'grading' {
   return item.status === 'graded' && item.score != null ? 'result' : 'grading';
+}
+
+/** Trạng thái tải của màn Lịch sử (ViewModel giữ). */
+export type HistoryState = { kind: 'loading' } | { kind: 'ready'; data: HistoryList } | { kind: 'error'; error: WritingError };
+
+/** Màn Lịch sử hiện gì: đang tải, lỗi (theo loại), rỗng, hoặc danh sách. */
+export type HistoryView =
+  | { kind: 'loading' }
+  | { kind: 'error'; errorKind: 'offline' | 'network' | 'unknown' }
+  | { kind: 'empty' }
+  | { kind: 'list'; data: HistoryList };
+
+/**
+ * Chọn trạng thái màn Lịch sử (FLOW-20). Lỗi lúc chưa có dữ liệu thì hiện khối lỗi (mất mạng có chữ riêng); rỗng khi
+ * trang đầu không có bài nào (bài nháp đã lọc) và không còn trang sau.
+ */
+export function historyView(state: HistoryState, hasMore: boolean): HistoryView {
+  if (state.kind === 'loading') return { kind: 'loading' };
+  if (state.kind === 'error') {
+    const k = state.error.kind;
+    return { kind: 'error', errorKind: k === 'offline' || k === 'network' ? k : 'unknown' };
+  }
+  if (state.data.items.length === 0 && !hasMore) return { kind: 'empty' };
+  return { kind: 'list', data: state.data };
 }

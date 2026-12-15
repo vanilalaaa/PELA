@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasMoreHistory, mergeHistoryPage, submissionTarget, type HistoryItem } from './history';
+import { hasMoreHistory, historyView, mergeHistoryPage, submissionTarget, type HistoryItem, type HistoryList } from './history';
 import type { WritingHistoryPage } from './types';
 
 const item = (id: string, status: HistoryItem['status'] = 'graded', score: number | null = 72): HistoryItem => ({
@@ -48,5 +48,30 @@ describe('history: nối trang (API-53)', () => {
     expect(submissionTarget(item('a', 'pending', null))).toBe('grading');
     expect(submissionTarget(item('a', 'retry_queued', null))).toBe('grading');
     expect(submissionTarget(item('a', 'failed', null))).toBe('grading');
+  });
+});
+
+describe('historyView: trạng thái màn Lịch sử', () => {
+  const list = (items: HistoryItem[]): HistoryList => ({ items, scoreTrend: [], topIssueCategories: [], page: 1, limit: 20, total: items.length });
+
+  it('rỗng: trang đầu không có bài và không còn trang sau', () => {
+    expect(historyView({ kind: 'ready', data: list([]) }, false)).toEqual({ kind: 'empty' });
+  });
+
+  it('còn trang sau (vd. trang đầu chỉ có nháp đã lọc) thì không coi là rỗng', () => {
+    expect(historyView({ kind: 'ready', data: list([]) }, true).kind).toBe('list');
+  });
+
+  it('lỗi: mất mạng, lỗi mạng giữ loại; lỗi khác thành unknown', () => {
+    expect(historyView({ kind: 'error', error: { kind: 'offline' } }, false)).toEqual({ kind: 'error', errorKind: 'offline' });
+    expect(historyView({ kind: 'error', error: { kind: 'network' } }, false)).toEqual({ kind: 'error', errorKind: 'network' });
+    expect(historyView({ kind: 'error', error: { kind: 'unknown' } }, false)).toEqual({ kind: 'error', errorKind: 'unknown' });
+    expect(historyView({ kind: 'error', error: { kind: 'levelRequired' } }, false)).toEqual({ kind: 'error', errorKind: 'unknown' });
+  });
+
+  it('đang tải và có bài', () => {
+    expect(historyView({ kind: 'loading' }, false)).toEqual({ kind: 'loading' });
+    const data = list([item('a')]);
+    expect(historyView({ kind: 'ready', data }, false)).toEqual({ kind: 'list', data });
   });
 });

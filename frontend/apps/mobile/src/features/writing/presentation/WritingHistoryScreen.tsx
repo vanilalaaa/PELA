@@ -7,8 +7,8 @@ import type { RootStackParamList } from '../../../app/navigation/types';
 import { Button, Chip, InlineAlert, Mascot, Screen } from '../../../core/ui/components';
 import { useTheme } from '../../../core/ui/theme';
 import { LearningStateView, StaleNotice } from '../../roadmap/presentation/LearningStates';
-import { scoreOutOfTen, submissionTarget, topIssues, trendBars } from '../application';
-import type { HistoryItem, HistoryList, WritingError } from '../application';
+import { historyView, scoreOutOfTen, submissionTarget, topIssues, trendBars } from '../application';
+import type { HistoryItem, HistoryList } from '../application';
 import { SubmissionRow } from './SubmissionRow';
 import { useWritingHistoryViewModel } from './useWritingHistoryViewModel';
 
@@ -125,21 +125,19 @@ export function WritingHistoryScreen() {
     </View>
   );
 
-  const errorKind = (e: WritingError) => (e.kind === 'offline' || e.kind === 'network' ? e.kind : 'unknown');
-
   const renderBody = () => {
-    const s = vm.state;
-    if (s.kind === 'loading') return <LearningStateView kind="loading" />;
-    if (s.kind === 'error') return <LearningStateView kind={errorKind(s.error)} onRetry={vm.retry} offlineBody={t('writing.history.offlineBody')} />;
-    if (s.data.items.length === 0 && !vm.hasMore) return renderEmpty();
+    const v = historyView(vm.state, vm.hasMore);
+    if (v.kind === 'loading') return <LearningStateView kind="loading" />;
+    if (v.kind === 'error') return <LearningStateView kind={v.errorKind} onRetry={vm.retry} offlineBody={t('writing.history.offlineBody')} />;
+    if (v.kind === 'empty') return renderEmpty();
     return (
       <>
         {vm.stale ? <StaleNotice onRetry={vm.retry} online={vm.online} /> : null}
-        {renderTrend(s.data)}
-        {renderIssues(s.data)}
+        {renderTrend(v.data)}
+        {renderIssues(v.data)}
         <View style={cardStyle}>
           {section(t('writing.history.listTitle'))}
-          {s.data.items.map((x) => (
+          {v.data.items.map((x) => (
             <SubmissionRow key={x.submissionId} item={x} onPress={() => open(x)} testID={`writing-history-${x.submissionId}`} />
           ))}
         </View>

@@ -4,11 +4,10 @@ import { useUseCases } from '../../../app/UseCasesContext';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useSession } from '../../../app/session/sessionStore';
 import { hasMoreHistory, mergeHistoryPage, settleSubmittedDrafts, toWritingError } from '../application';
-import type { HistoryList, WritingError } from '../application';
+import type { HistoryList, HistoryState, WritingError } from '../application';
 
 const PAGE_SIZE = 20;
 
-export type HistoryState = { kind: 'loading' } | { kind: 'ready'; data: HistoryList } | { kind: 'error'; error: WritingError };
 export type LoadMoreState = 'idle' | 'loading' | 'failed';
 
 const failed = (e: unknown, online: boolean): WritingError => (online ? toWritingError(e) : { kind: 'offline' });
