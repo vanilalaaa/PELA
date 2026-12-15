@@ -2,7 +2,13 @@ import type { Schemas } from '@pela/api-contract';
 import { countWords } from '@pela/domain';
 import writingFixture from '@pela/fixtures/mock/writing.json';
 import type { CefrLevel } from '../../../../domain/types';
-import type { DismissVocabSuggestionDto, WritingBankPromptDto, WritingHistoryPageDto } from '../../../../core/infrastructure/http/pendingContracts';
+import type {
+  DismissVocabSuggestionDto,
+  WritingBankPromptDto,
+  WritingHistoryPageDto,
+  WritingSubmissionDto,
+  WritingSubmitRequestDto,
+} from '../../../../core/infrastructure/http/pendingContracts';
 import { EMPTY_SCENARIO, fail, reply, type FakeRequest, type FakeServer } from '../../../../core/infrastructure/fakeServer';
 
 /**
@@ -76,6 +82,8 @@ interface StoredSubmission {
   promptSource: Schemas['WritingSubmitRequest']['promptSource'];
   promptQuestionId: string | null;
   promptText: string | null;
+  /** Tiêu đề bài tự do (API-56, tạm). */
+  title: string | null;
   text: string;
   wordCount: number;
   status: Status;
@@ -129,6 +137,10 @@ function sentenceAt(text: string, offset: number): { index: number; start: numbe
   }
   return { index, start, end: text.length };
 }
+
+/** Tiêu đề tối đa (API-56) và số từ đầu bài server giả gửi làm `excerpt`. */
+const TITLE_MAX = 80;
+const EXCERPT_WORDS_SENT = 20;
 
 const invalid = (field: string, message: string) => fail(422, 'VALIDATION_FAILED', { details: [{ field, message }] });
 
@@ -229,13 +241,14 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
     return sub;
   }
 
-  function toSubmissionDto(sub: StoredSubmission): Schemas['WritingSubmission'] {
+  function toSubmissionDto(sub: StoredSubmission): WritingSubmissionDto {
     const g = sub.graded;
     return {
       submissionId: sub.submissionId,
       status: sub.status,
       promptSource: sub.promptSource,
       promptText: sub.promptText,
+      title: sub.title ?? null,
       submittedText: sub.text,
       wordCount: sub.wordCount,
       score: g?.score ?? null,
@@ -319,7 +332,7 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
   server.on('POST /practice/writing/submissions', (req) => submit(req));
 
   function submit(req: FakeRequest): Response {
-    const body = (req.body ?? {}) as Partial<Schemas['WritingSubmitRequest']>;
+    const body = (req.body ?? {}) as Partial<WritingSubmitRequestDto>;
     const userId = req.userId!;
     if (typeof body.submissionId !== 'string' || !body.submissionId) return invalid('submissionId', 'required');
     if (typeof body.text !== 'string') return invalid('text', 'required');
@@ -349,6 +362,13 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
       range = { minWords: rag.minWords, maxWords: rag.maxWords };
     }
 
+    // PENDING API-56: tiêu đề chỉ cho bài tự do, tối đa 80 ký tự.
+    let title: string | null = null;
+    if (body.promptSource === 'freeform' && body.title != null) {
+      if (typeof body.title !== 'string' || body.title.length > TITLE_MAX) return invalid('title', 'max 80 characters');
+      title = body.title.trim() || null;
+    }
+
     const wordCount = countWords(body.text);
     if (wordCount < range.minWords || wordCount > range.maxWords) {
       return fail(422, 'WORD_COUNT_OUT_OF_RANGE', { details: { wordCount, ...range } });
@@ -361,6 +381,7 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
       promptSource: body.promptSource!,
       promptQuestionId: body.promptSource === 'bank' ? body.promptQuestionId! : null,
       promptText,
+      title,
       text: body.text,
       wordCount,
       status: 'pending',
@@ -405,6 +426,8 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
         status: s.status,
         promptSource: s.promptSource,
         promptText: s.promptText,
+        title: s.title ?? null,
+        excerpt: s.promptSource === 'freeform' ? s.text.trim().split(/\s+/).slice(0, EXCERPT_WORDS_SENT).join(' ') : null,
         wordCount: s.wordCount,
         score: s.graded?.score ?? null,
         starsEarned: s.graded?.starsEarned ?? null,

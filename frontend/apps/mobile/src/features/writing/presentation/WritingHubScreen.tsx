@@ -9,7 +9,7 @@ import { UIIcon } from '../../../core/ui/icons';
 import { formatDayMonth } from '../../../core/ui/logic/dateFormat';
 import { useTheme } from '../../../core/ui/theme';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
-import { draftPromptSource, promptSourceBadge, showQuotaHeld, submissionTarget, wordRangeOf } from '../application';
+import { draftPromptSource, promptSourceBadge, showQuotaHeld, submissionTarget, submissionTitle, wordRangeOf } from '../application';
 import type { HistoryItem, WritingBankPrompt, WritingDraft, WritingError } from '../application';
 import { PromptSourceChip } from './PromptSourceChip';
 import { SubmissionRow } from './SubmissionRow';
@@ -68,7 +68,7 @@ export function WritingHubScreen() {
       <UIIcon name="Save" size={24} color={theme.colors.textBrand} />
       <View style={styles.flex}>
         <Text style={[theme.typeScale.bodyStrong, { color: theme.colors.textPrimary }]} numberOfLines={2}>
-          {d.prompt?.promptText ?? t('writing.hub.freeformTitle')}
+          {submissionTitle({ promptSource: source, promptText: d.prompt?.promptText, title: d.title, text: d.text }) ?? t('writing.hub.freeformTitle')}
         </Text>
         <Text style={[theme.typeScale.caption, { color: theme.colors.textSecondary }]}>
           {t('writing.hub.draftMeta', { count: d.wordCount, date: day(d.updatedAt) })}

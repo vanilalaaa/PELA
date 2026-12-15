@@ -4,11 +4,11 @@ import { CommonActions, useNavigation, useRoute, type RouteProp } from '@react-n
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 import type { RootStackParamList } from '../../../app/navigation/types';
-import { Button, InlineAlert, Mascot, Screen, TextArea, Toast } from '../../../core/ui/components';
+import { Button, InlineAlert, Input, Mascot, Screen, TextArea, Toast } from '../../../core/ui/components';
 import { UIIcon } from '../../../core/ui/icons';
 import { formatDateTime } from '../../../core/ui/logic/dateFormat';
 import { useTheme } from '../../../core/ui/theme';
-import { draftPromptSource } from '../application';
+import { TITLE_MAX, draftPromptSource } from '../application';
 import type { WritingError } from '../application';
 import { PromptSourceChip } from './PromptSourceChip';
 import { useWritingComposeViewModel } from './useWritingComposeViewModel';
@@ -160,6 +160,18 @@ export function WritingComposeScreen() {
         {!vm.online ? <InlineAlert tone="info" message={t('writing.compose.offline')} testID="writing-compose-offline" /> : null}
         {vm.error ? <InlineAlert tone="warn" message={errorMessage(vm.error, t)} testID={`writing-error-${vm.error.kind}`} /> : null}
 
+        {vm.freeform ? (
+          <Input
+            label={t('writing.compose.titleLabel')}
+            value={vm.title}
+            onChangeText={vm.setTitle}
+            placeholder={t('writing.compose.titlePlaceholder')}
+            maxLength={TITLE_MAX}
+            autoCapitalize="sentences"
+            returnKeyType="next"
+            testID="writing-title"
+          />
+        ) : null}
         <TextArea
           value={vm.text}
           onChangeText={vm.setText}

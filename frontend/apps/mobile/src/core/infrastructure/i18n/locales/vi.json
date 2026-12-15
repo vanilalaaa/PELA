@@ -1280,6 +1280,8 @@
       "offline": "Vui lòng kết nối mạng để nộp bài. Bài của bạn vẫn được lưu nháp trên máy.",
       "placeholder": "Viết bài của bạn tại đây",
       "inputLabel": "Nội dung bài viết",
+      "titleLabel": "Tiêu đề (không bắt buộc)",
+      "titlePlaceholder": "Đặt tiêu đề cho bài viết",
       "counter_one": "{{count}}/{{max}} từ",
       "counter_other": "{{count}}/{{max}} từ",
       "tooShort_one": "Cần thêm {{count}} từ (tối thiểu {{min}} từ).",

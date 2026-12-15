@@ -1287,6 +1287,8 @@
       "offline": "Please connect to the internet to submit. Your work is still saved as a draft on this device.",
       "placeholder": "Write your answer here",
       "inputLabel": "Your writing",
+      "titleLabel": "Title (optional)",
+      "titlePlaceholder": "Give your text a title",
       "counter_one": "{{count}}/{{max}} words",
       "counter_other": "{{count}}/{{max}} words",
       "tooShort_one": "{{count}} more word needed (minimum {{min}}).",

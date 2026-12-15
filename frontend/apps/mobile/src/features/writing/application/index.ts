@@ -20,5 +20,5 @@ export { LEAVE_SAVE_TIMEOUT_MS, saveWithin } from './leaveSave';
 export type { LeaveSaveResult } from './leaveSave';
 export { runVocabAction } from './vocabActions';
 export type { VocabAction, VocabActionOutcome } from './vocabActions';
-export { draftPromptSource, promptSourceBadge } from './display';
+export { EXCERPT_WORDS, TITLE_MAX, draftPromptSource, normalizeTitle, promptSourceBadge, submissionTitle } from './display';
 export type { PromptSource, PromptSourceBadge } from './display';

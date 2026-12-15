@@ -4,7 +4,7 @@ import { criteriaRows, highlightSegments, scoreBand, scoreOutOfTen } from './fee
 import { topIssues, trendBars } from './history';
 import { toWritingError } from './submitErrors';
 import type { WritingIssue, WritingSubmission } from './types';
-import { createWritingUseCases } from './writingUseCases';
+import { buildSubmitInput, createWritingUseCases } from './writingUseCases';
 import type { WritingRepository } from './WritingRepository';
 
 const issue = (startOffset: number, endOffset: number, over: Partial<WritingIssue> = {}): WritingIssue => ({
@@ -205,5 +205,16 @@ describe('gradingStage: trạng thái màn Đang chấm', () => {
     expect(gradingStage({ status: 'failed', nextRetryAt: null }, true)).toEqual({ kind: 'failed' });
     expect(gradingStage({ status: 'pending', nextRetryAt: null }, false)).toEqual({ kind: 'pending' });
     expect(gradingStage({ status: 'pending', nextRetryAt: null }, true)).toEqual({ kind: 'slow' });
+  });
+});
+
+describe('buildSubmitInput: tiêu đề tạm (API-56)', () => {
+  it('tự do có tiêu đề thì gửi kèm (đã chuẩn hoá); không có thì không gửi trường', () => {
+    expect(buildSubmitInput('s1', null, 'text', '  My  trip ')).toEqual({ submissionId: 's1', promptSource: 'freeform', text: 'text', title: 'My trip' });
+    expect(buildSubmitInput('s1', null, 'text', '   ')).toEqual({ submissionId: 's1', promptSource: 'freeform', text: 'text' });
+  });
+  it('đề có sẵn không gửi tiêu đề', () => {
+    const prompt = { promptSource: 'bank' as const, promptText: 'p', cacheHit: false, questionId: 'q1' };
+    expect(buildSubmitInput('s1', prompt, 'text', 'x')).toEqual({ submissionId: 's1', promptSource: 'bank', promptQuestionId: 'q1', text: 'text' });
   });
 });

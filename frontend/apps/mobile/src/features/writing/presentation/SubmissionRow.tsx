@@ -5,7 +5,7 @@ import { Chip } from '../../../core/ui/components';
 import type { ChipTone } from '../../../core/ui/components';
 import { formatDayMonth } from '../../../core/ui/logic/dateFormat';
 import { useTheme } from '../../../core/ui/theme';
-import { scoreBand, scoreOutOfTen } from '../application';
+import { scoreBand, scoreOutOfTen, submissionTitle } from '../application';
 import type { HistoryItem } from '../application';
 import { PromptSourceChip } from './PromptSourceChip';
 
@@ -24,7 +24,7 @@ export function SubmissionRow({ item, onPress, testID }: { item: HistoryItem; on
         ? { label: t('writing.status.retryQueued'), tone: 'amber' as const }
         : { label: t('writing.status.pending'), tone: 'sky' as const };
   const date = item.submittedAt ? formatDayMonth(new Date(item.submittedAt), i18n.language) : null;
-  const title = item.promptText ?? t('writing.hub.freeformTitle');
+  const title = submissionTitle({ ...item, text: item.excerpt }) ?? t('writing.hub.freeformTitle');
   return (
     <Pressable
       onPress={onPress}

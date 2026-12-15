@@ -23,7 +23,7 @@ import { appSchema, tableSchema } from '@nozbe/watermelondb';
  * Mọi thay đổi schema phải tăng `version` và thêm bước tương ứng trong `migrations.ts`.
  */
 export const schema = appSchema({
-  version: 2,
+  version: 3,
   tables: [
     tableSchema({
       name: 'vocabulary',
@@ -170,6 +170,8 @@ export const schema = appSchema({
         // v2: id bài nộp do client sinh (nộp lại sau 429 dùng đúng id) và đề đã chọn dạng JSON (WritingPromptChoice).
         { name: 'submission_id', type: 'string', isOptional: true },
         { name: 'prompt_json', type: 'string', isOptional: true },
+        // v3: tiêu đề bài viết tự do (không bắt buộc, tối đa 80 ký tự; API-56).
+        { name: 'title', type: 'string', isOptional: true },
         { name: 'created_at', type: 'number' },
         { name: 'updated_at', type: 'number' },
       ],

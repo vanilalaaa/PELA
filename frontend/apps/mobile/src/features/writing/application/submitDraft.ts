@@ -30,7 +30,7 @@ export async function submitDraft(
 
   let result: WritingSubmitResult;
   try {
-    result = await writing.submitForPrompt(draft.submissionId, draft.prompt, text);
+    result = await writing.submitForPrompt(draft.submissionId, draft.prompt, text, draft.title);
   } catch (e) {
     const error = toWritingError(e);
     if (error.kind === 'quota') {

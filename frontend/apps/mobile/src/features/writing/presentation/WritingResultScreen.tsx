@@ -9,7 +9,7 @@ import type { ChipTone, ProgressTone } from '../../../core/ui/components';
 import { UIIcon } from '../../../core/ui/icons';
 import { useTheme } from '../../../core/ui/theme';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
-import { criteriaRows, highlightSegments, scoreBand, scoreOutOfTen } from '../application';
+import { criteriaRows, highlightSegments, scoreBand, scoreOutOfTen, submissionTitle } from '../application';
 import type { ScoreBand, WritingIssue, WritingSubmission } from '../application';
 import { PromptSourceChip } from './PromptSourceChip';
 import { useWritingResultViewModel } from './useWritingResultViewModel';
@@ -53,6 +53,7 @@ export function WritingResultScreen() {
   const sub = vm.state.submission;
   const stars = sub.starsEarned ?? 0;
   const band = scoreBand(stars);
+  const promptTitle = submissionTitle({ ...sub, text: sub.submittedText });
   const card = [styles.card, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface, borderRadius: theme.radii.card }];
   const eyebrow = (label: string) => (
     <Text style={[theme.typeScale.eyebrow, { color: theme.colors.textTertiary }]} accessibilityRole="header">
@@ -74,9 +75,9 @@ export function WritingResultScreen() {
             <View style={styles.flex}>{eyebrow(t(sub.promptSource === 'freeform' ? 'writing.compose.freeformLabel' : 'writing.compose.promptLabel'))}</View>
             <PromptSourceChip source={sub.promptSource} testID="writing-result-source" />
           </View>
-          {sub.promptText ? (
-            <Text style={[theme.typeScale.bodyStrong, { color: theme.colors.textPrimary }]} numberOfLines={3}>
-              {sub.promptText}
+          {promptTitle ? (
+            <Text style={[theme.typeScale.bodyStrong, { color: theme.colors.textPrimary }]} numberOfLines={3} testID="writing-result-title">
+              {promptTitle}
             </Text>
           ) : null}
         </View>

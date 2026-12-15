@@ -18,6 +18,8 @@ export interface WritingDraft {
   /** Đề đã chọn; `null` = viết tự do. */
   prompt: WritingPromptChoice | null;
   topic: string | null;
+  /** Tiêu đề của bài viết tự do (không bắt buộc, tối đa TITLE_MAX ký tự); đề có sẵn/AI thì null. */
+  title: string | null;
   text: string;
   wordCount: number;
   status: 'editing' | 'quotaHeld' | 'submitted';
@@ -41,7 +43,7 @@ export interface WritingDraftUseCases {
   getDraft(userId: string, draftId: string): Promise<WritingDraft | null>;
   /** Nháp mới (chưa lưu) cho một đề hoặc viết tự do; có sẵn `submissionId` dùng khi nộp. */
   newDraft(userId: string, prompt: WritingPromptChoice | null, topic: string | null): WritingDraft;
-  /** Lưu chữ hiện tại; đếm từ bằng quy tắc chung với server (@pela/domain). */
+  /** Lưu chữ hiện tại (và `draft.title`); đếm từ bằng quy tắc chung với server (@pela/domain). */
   saveDraft(draft: WritingDraft, text: string): Promise<WritingDraft>;
   /** Hết lượt chấm (429): giữ nháp với cùng `submissionId` để nộp lại ngày sau (BR-29). */
   holdForQuota(draft: WritingDraft, text: string): Promise<WritingDraft>;
@@ -92,6 +94,7 @@ export function createWritingDraftUseCases(store: WritingDraftStore, ids: IdGene
         submissionId: ids.newId(),
         prompt,
         topic,
+        title: null,
         text: '',
         wordCount: 0,
         status: 'editing',

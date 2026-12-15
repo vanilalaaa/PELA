@@ -20,6 +20,7 @@ export class WritingDraft extends Model {
   @field('status') status!: 'draft' | 'quota_held' | 'submitted';
   @field('submission_id') submissionId!: string | null;
   @field('prompt_json') promptJson!: string | null;
+  @field('title') title!: string | null;
   @date('created_at') createdAt!: Date;
   @date('updated_at') updatedAt!: Date;
 }

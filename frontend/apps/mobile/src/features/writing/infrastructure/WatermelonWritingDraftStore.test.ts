@@ -17,6 +17,7 @@ const draft = (over: Partial<WritingDraft> = {}): WritingDraft => ({
     taskType: 'email',
   },
   topic: 'Travel',
+  title: null,
   text: 'Hello there',
   wordCount: 2,
   status: 'editing',
@@ -66,5 +67,13 @@ describe('WatermelonWritingDraftStore (LokiJS)', () => {
     expect(await store.list('u1')).toEqual([]);
     expect(await store.findBySubmission('u1', snap.submissionId)).toEqual(snap);
     expect(await store.findBySubmission('u2', snap.submissionId)).toBeNull();
+  });
+
+  it('tiêu đề bài tự do (v3, API-56) lưu và đọc lại', async () => {
+    const db = createTestDatabase();
+    const store = createWatermelonWritingDraftStore(async () => db);
+    const d = draft({ prompt: null, title: 'My weekend' });
+    await store.save(d);
+    expect((await store.get('u1', d.draftId))?.title).toBe('My weekend');
   });
 });

@@ -1,4 +1,5 @@
 import type { WritingRepository } from './WritingRepository';
+import { normalizeTitle } from './display';
 import { isSettled } from './feedback';
 import type { WritingPromptChoice, WritingSubmission, WritingSubmitInput } from './types';
 
@@ -16,7 +17,12 @@ export interface WaitForGradingOptions {
 
 export interface WritingUseCases extends WritingRepository {
   /** Dựng body nộp bài từ đề đã chọn: gửi đúng promptSource + ragCacheId/promptQuestionId (OpenAPI). */
-  submitForPrompt(submissionId: string, prompt: WritingPromptChoice | null, text: string): ReturnType<WritingRepository['submit']>;
+  submitForPrompt(
+    submissionId: string,
+    prompt: WritingPromptChoice | null,
+    text: string,
+    title?: string | null,
+  ): ReturnType<WritingRepository['submit']>;
   /**
    * Hỏi `GET /practice/writing/submissions/{id}` đến khi chấm xong (`graded`), hẹn chấm lại (`retry_queued`, GAP-10),
    * chấm hỏng (`failed`), hết thời gian chờ hoặc màn bị rời. Không tự tính điểm hay sao (BR-23).
@@ -24,9 +30,17 @@ export interface WritingUseCases extends WritingRepository {
   waitForGrading(submissionId: string, options: WaitForGradingOptions): Promise<WritingSubmission>;
 }
 
-/** Body nộp bài theo nguồn đề; `null` = viết tự do (freeform). */
-export function buildSubmitInput(submissionId: string, prompt: WritingPromptChoice | null, text: string): WritingSubmitInput {
-  if (!prompt) return { submissionId, promptSource: 'freeform', text };
+/** Body nộp bài theo nguồn đề; `null` = viết tự do (freeform), kèm tiêu đề tạm nếu có (API-56). */
+export function buildSubmitInput(
+  submissionId: string,
+  prompt: WritingPromptChoice | null,
+  text: string,
+  title: string | null = null,
+): WritingSubmitInput {
+  if (!prompt) {
+    const t = normalizeTitle(title);
+    return t ? { submissionId, promptSource: 'freeform', text, title: t } : { submissionId, promptSource: 'freeform', text };
+  }
   if (prompt.promptSource === 'ai_generated') {
     return { submissionId, promptSource: 'ai_generated', ragCacheId: prompt.ragCacheId ?? null, text };
   }
@@ -43,7 +57,7 @@ export function createWritingUseCases(repo: WritingRepository): WritingUseCases 
     getHistory: (query) => repo.getHistory(query),
     addVocabSuggestion: (id) => repo.addVocabSuggestion(id),
     dismissVocabSuggestion: (id) => repo.dismissVocabSuggestion(id),
-    submitForPrompt: (submissionId, prompt, text) => repo.submit(buildSubmitInput(submissionId, prompt, text)),
+    submitForPrompt: (submissionId, prompt, text, title) => repo.submit(buildSubmitInput(submissionId, prompt, text, title)),
     async waitForGrading(submissionId, { intervalMs, timeoutMs, sleep, isCancelled, onUpdate }) {
       let waited = 0;
       for (;;) {

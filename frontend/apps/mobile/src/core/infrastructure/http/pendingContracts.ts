@@ -15,11 +15,19 @@ type NoParams = { query?: never; header?: never; path?: never; cookie?: never };
 // PENDING API-53 (lịch sử Writing): Bảng 6.8 ghi
 // `GET /practice/writing/history` có phân trang; openapi ghi `GET /practice/writing/submissions` (`WritingHistory`, chỉ `limit`).
 // Theo Bảng 6.8; các trường giữ như `WritingHistory`, thêm phân trang theo khuôn `GET /notifications`.
-export type WritingHistoryPageDto = Schemas['WritingHistory'] & {
+export type WritingHistoryPageDto = Omit<Schemas['WritingHistory'], 'items'> & {
+  items: WritingHistoryItemDto[];
   page: number;
   limit: number;
   total: number;
 };
+
+// PENDING API-56 (tiêu đề bài viết tự do): `writing_submission.title` nullable khi `prompt_source = freeform`, tối đa 80 ký
+// tự. Có trong body nộp bài, kết quả chấm và từng mục lịch sử; lịch sử thêm `excerpt` (đoạn đầu bài viết) để hiện tên cho
+// bài tự do không có tiêu đề. Server cũ bỏ qua trường lạ nên gửi kèm được ngay.
+export type WritingSubmitRequestDto = Schemas['WritingSubmitRequest'] & { title?: string | null };
+export type WritingSubmissionDto = Schemas['WritingSubmission'] & { title?: string | null };
+export type WritingHistoryItemDto = Schemas['WritingHistory']['items'][number] & { title?: string | null; excerpt?: string | null };
 
 // PENDING API-54 (lượt chấm còn lại trong ngày): Bảng 6.8 ghi `GET /practice/writing/prompts` trả "kèm số lượt chấm còn
 // lại trong ngày", openapi chỉ trả mảng `WritingBankPrompt`. Phản hồi là mảng nên trường tạm đặt trên từng đề (cùng giá

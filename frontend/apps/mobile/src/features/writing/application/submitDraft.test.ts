@@ -8,6 +8,7 @@ const DRAFT: WritingDraft = {
   submissionId: 's1',
   prompt: null,
   topic: null,
+  title: null,
   text: '',
   wordCount: 0,
   status: 'editing',
@@ -30,7 +31,7 @@ describe('submitDraft: nộp bài từ màn Soạn bài', () => {
     const { writing, drafts } = deps(async () => ({ submissionId: 's1', status: 'pending' }));
     const r = await submitDraft(writing as never, drafts, DRAFT, 'some text', true);
     expect(r).toEqual({ kind: 'submitted', result: { submissionId: 's1', status: 'pending' } });
-    expect(writing.submitForPrompt).toHaveBeenCalledWith('s1', null, 'some text');
+    expect(writing.submitForPrompt).toHaveBeenCalledWith('s1', null, 'some text', null);
     expect(drafts.markSubmitted).toHaveBeenCalledWith(DRAFT, 'some text');
   });
 

@@ -3,7 +3,7 @@ import { useUseCases } from '../../../app/UseCasesContext';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useSession } from '../../../app/session/sessionStore';
 import type { WritingComposeParams } from '../../../app/navigation/types';
-import { checkWordCount, saveWithin, submitDraft, wordRangeOf } from '../application';
+import { checkWordCount, normalizeTitle, saveWithin, submitDraft, wordRangeOf } from '../application';
 import type { WritingDraft, WritingError, WritingSubmitResult } from '../application';
 
 export type ComposeState =
@@ -26,6 +26,9 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
   const [state, setState] = useState<ComposeState>({ kind: 'loading' });
   const [draft, setDraft] = useState<WritingDraft | null>(null);
   const [text, setText] = useState('');
+  // Tiêu đề bài viết tự do (không bắt buộc, API-56); lưu cùng nháp.
+  const [title, setTitle] = useState('');
+  const [savedTitle, setSavedTitle] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<WritingError | null>(null);
   const [toast, setToast] = useState<{ kind: 'saved' | 'saveFailed'; nonce: number } | null>(null);
@@ -46,6 +49,8 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
         setDraft(found);
         setText(found.text);
         setSavedText(found.text);
+        setTitle(found.title ?? '');
+        setSavedTitle(found.title ?? '');
       } else {
         setDraft(writingDrafts.newDraft(userId, params.prompt ?? null, params.topic ?? null));
       }
@@ -59,15 +64,18 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
   }, [userId]);
 
   const range = wordRangeOf(draft?.prompt ?? null);
+  const withTitle = useCallback((d: WritingDraft): WritingDraft => (d.prompt ? d : { ...d, title: normalizeTitle(title) }), [title]);
+  const changed = text !== savedText || title !== savedTitle;
   const check = checkWordCount(text, range);
 
   const save = useCallback(
     async (silent: boolean): Promise<boolean> => {
       if (!draft || !text.trim() || submittedRef.current) return true;
       try {
-        const next = await writingDrafts.saveDraft(draft, text);
+        const next = await writingDrafts.saveDraft(withTitle(draft), text);
         setDraft(next);
         setSavedText(text);
+        setSavedTitle(title);
         if (!silent) setToast((t) => ({ kind: 'saved', nonce: (t?.nonce ?? 0) + 1 }));
         return true;
       } catch {
@@ -75,7 +83,7 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
         return false;
       }
     },
-    [draft, text, writingDrafts],
+    [draft, text, title, withTitle, writingDrafts],
   );
 
   return {
@@ -88,13 +96,17 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
       setText(next);
       if (error?.kind === 'wordCount') setError(null);
     },
+    /** Bài viết tự do có ô tiêu đề. */
+    freeform: !!draft && !draft.prompt,
+    title,
+    setTitle,
     range,
     check,
     error,
     submitting,
     canSubmit: online && !submitting && check.status === 'ok' && !!draft,
     /** Có chữ chưa lưu: màn tự lưu khi rời hoặc khi app vào nền. */
-    dirty: text.trim().length > 0 && text !== savedText && !submitted,
+    dirty: text.trim().length > 0 && changed && !submitted,
     saveDraft: () => save(false),
     /** Lưu khi rời màn, chờ tối đa LEAVE_SAVE_TIMEOUT_MS; lỗi hoặc quá hạn thì màn vẫn rời đi. */
     saveBeforeLeave: () => saveWithin(() => save(true)),
@@ -108,7 +120,7 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
       setSubmitting(true);
       setError(null);
       try {
-        const r = await submitDraft(writing, writingDrafts, draft, text, online);
+        const r = await submitDraft(writing, writingDrafts, withTitle(draft), text, online);
         if (r.kind === 'submitted') {
           submittedRef.current = true;
           setSubmitted(true);
@@ -116,6 +128,7 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
         }
         setDraft(r.draft);
         setSavedText(r.draft.text);
+        setSavedTitle(title);
         if (r.kind === 'quota') setState({ kind: 'quota', dailyLimit: r.dailyLimit, resetsAt: r.resetsAt });
         else setError(r.error);
         return null;

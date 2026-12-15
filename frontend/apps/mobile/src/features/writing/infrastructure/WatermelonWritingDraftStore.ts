@@ -20,6 +20,7 @@ const toDraft = (r: DraftRecord): WritingDraft => ({
   submissionId: r.submissionId ?? r.id,
   prompt: parsePrompt(r.promptJson),
   topic: r.topic,
+  title: r.title ?? null,
   text: r.content,
   wordCount: r.wordCount,
   status: r.status === 'quota_held' ? 'quotaHeld' : r.status === 'submitted' ? 'submitted' : 'editing',
@@ -33,6 +34,7 @@ const apply = (r: DraftRecord, d: WritingDraft) => {
   r.promptId = d.prompt?.questionId ?? d.prompt?.ragCacheId ?? null;
   r.promptJson = d.prompt ? JSON.stringify(d.prompt) : null;
   r.topic = d.topic;
+  r.title = d.title;
   r.cefrLevel = null;
   r.content = d.text;
   r.wordCount = d.wordCount;
