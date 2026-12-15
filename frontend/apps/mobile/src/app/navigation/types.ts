@@ -91,6 +91,7 @@ export type RootStackParamList = {
   FinalTestResult: { topicId: string; result: FinalTestResult | null; status: FinalTestStatus };
   ChallengeSession: { type: 'daily' | 'weekly' };
   ListeningTopics: undefined;
+  ListeningClips: { topic: string };
   ListeningSession: { clipId: string };
   /**
    * `notice`: toast một lần khi quay về (vd. rời Soạn bài mà nháp chưa lưu được). `tab`: mở tab này (Kết quả → Bài đã

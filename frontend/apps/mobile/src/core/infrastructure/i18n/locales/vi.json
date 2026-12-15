@@ -162,6 +162,13 @@
       "practice": "Luyện tập",
       "leaderboard": "Xếp hạng",
       "profile": "Hồ sơ"
+    },
+    "playButton": {
+      "play": "Phát âm thanh",
+      "pause": "Tạm dừng"
+    },
+    "speedToggle": {
+      "option": "Tốc độ {{speed}}"
     }
   },
   "nav": {
@@ -215,7 +222,9 @@
       "ReportProblem": "Báo lỗi ứng dụng",
       "DeleteAccountConfirm": "Xác nhận xóa tài khoản",
       "RecoverPasswordOtp": "Đổi mật khẩu",
-      "RecoverPasswordReset": "Đổi mật khẩu"
+      "RecoverPasswordReset": "Đổi mật khẩu",
+      "ListeningClips": "Bài nghe",
+      "ListeningResult": "Kết quả luyện nghe"
     },
     "action": {
       "toRegister": "Tạo tài khoản",
@@ -1413,6 +1422,23 @@
       "average_one": "Điểm trung bình {{count}} bài đã chấm",
       "average_other": "Điểm trung bình {{count}} bài đã chấm",
       "toPrompts": "Xem đề bài"
+    }
+  },
+  "listening": {
+    "topics": {
+      "title": "Luyện nghe",
+      "subtitle": "Chọn chủ đề để nghe hội thoại ngắn.",
+      "count_one": "{{count}} bài nghe",
+      "count_other": "{{count}} bài nghe",
+      "countProgress_one": "{{count}} bài nghe · {{done}}/{{count}} đã nghe",
+      "countProgress_other": "{{count}} bài nghe · {{done}}/{{count}} đã nghe",
+      "offlineBody": "Vui lòng kết nối mạng để tải danh sách chủ đề nghe lần đầu."
+    },
+    "clips": {
+      "subtitle": "Chọn một bài nghe để bắt đầu.",
+      "questions_one": "{{count}} câu hỏi",
+      "questions_other": "{{count}} câu hỏi",
+      "offlineBody": "Vui lòng kết nối mạng để tải danh sách bài nghe lần đầu."
     }
   }
 }

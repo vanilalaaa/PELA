@@ -1,0 +1,67 @@
+import React from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
+import type { RootStackParamList } from '../../../app/navigation/types';
+import { IconCircle, Screen, ScreenHeader } from '../../../core/ui/components';
+import { UIIcon } from '../../../core/ui/icons';
+import { useTheme } from '../../../core/ui/theme';
+import { LearningStateView, StaleNotice } from '../../roadmap/presentation/LearningStates';
+import { hasTopicProgress } from '../application';
+import { useListeningTopicsViewModel } from './useListeningCatalog';
+
+type Nav = NativeStackNavigationProp<RootStackParamList>;
+
+/**
+ * 37 Chủ đề nghe (UC-11, Listening.Topic.Select): danh sách chủ đề theo trình độ, mỗi dòng có số bài và tiến độ
+ * "đã nghe" (API-57, tạm). Tên chủ đề là dữ liệu tiếng Anh, giữ nguyên. Thêm so với Figma: loading, rỗng, lỗi, offline.
+ */
+export function ListeningTopicsScreen() {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const nav = useNavigation<Nav>();
+  const vm = useListeningTopicsViewModel();
+  const s = vm.state;
+
+  return (
+    <Screen edges={['top', 'bottom']} contentStyle={styles.content} testID="listening-topics">
+      <ScreenHeader onBack={() => nav.goBack()} backLabel={t('common.back')} title={t('listening.topics.title')} testID="listening-back" />
+      <Text style={[theme.typeScale.body, { color: theme.colors.textSecondary }]}>{t('listening.topics.subtitle')}</Text>
+
+      {s.kind === 'loading' ? <LearningStateView kind="loading" /> : null}
+      {s.kind === 'error' ? <LearningStateView kind={s.error} onRetry={() => void vm.retry()} retrying={vm.retrying} offlineBody={t('listening.topics.offlineBody')} /> : null}
+      {s.kind === 'ready' && s.data.length === 0 ? <LearningStateView kind="empty" /> : null}
+      {s.kind === 'ready' && s.stale ? <StaleNotice onRetry={() => void vm.retry()} online={vm.online} /> : null}
+      {s.kind === 'ready'
+        ? s.data.map((topic) => (
+            <Pressable
+              key={topic.topic}
+              onPress={() => nav.navigate('ListeningClips', { topic: topic.topic })}
+              accessibilityRole="button"
+              accessibilityLabel={`${topic.topic}, ${t('listening.topics.count', { count: topic.clipCount })}`}
+              style={[styles.row, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface, borderRadius: theme.radii.answer }]}
+              testID={`listening-topic-${topic.topic}`}
+            >
+              <IconCircle size="md" tone="blue" renderIcon={(c, sz) => <UIIcon name="Volume" size={sz} color={c} />} />
+              <View style={styles.flex}>
+                <Text style={[theme.typeScale.h3, { color: theme.colors.textPrimary }]}>{topic.topic}</Text>
+                <Text style={[theme.typeScale.caption, { color: theme.colors.textSecondary }]}>
+                  {hasTopicProgress(topic.completedCount, topic.clipCount)
+                    ? t('listening.topics.countProgress', { count: topic.clipCount, done: topic.completedCount })
+                    : t('listening.topics.count', { count: topic.clipCount })}
+                </Text>
+              </View>
+              <UIIcon name="CaretRight" size={20} color={theme.colors.textTertiary} />
+            </Pressable>
+          ))
+        : null}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { gap: 12, paddingBottom: 24 },
+  flex: { flex: 1, gap: 2 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, minHeight: 72 },
+});

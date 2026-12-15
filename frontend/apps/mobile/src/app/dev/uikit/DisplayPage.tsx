@@ -12,11 +12,15 @@ import {
   Card,
   Chip,
   IconCircle,
+  InlineBlank,
+  PlayButton,
   ProgressBar,
+  SpeedToggle,
   StarRating,
   StatPill,
   Tabs,
   Tag,
+  WordChip,
   type AnswerOptionState,
   type AvatarSize,
   type AvatarTone,
@@ -52,6 +56,8 @@ export function DisplayPage() {
   const [tab3, setTab3] = useState<'vocab' | 'grammar' | 'listening'>('grammar');
   const [nav, setNav] = useState<BottomNavTab>('home');
   const [answer, setAnswer] = useState<string | null>('B');
+  const [rate, setRate] = useState(1);
+  const [chip, setChip] = useState<string | null>('flight');
   const tabItems = [
     { key: 'vocab', label: t('uiKit.tabVocab') },
     { key: 'grammar', label: t('uiKit.tabGrammar') },
@@ -170,6 +176,33 @@ export function DisplayPage() {
         {ANSWER_STATES.map((s) => (
           <AnswerOption key={s} keyLabel="A" label={`${t('uiKit.answerSample')} · ${s}`} state={s} />
         ))}
+      </Section>
+
+      <Section title="PlayButton · SpeedToggle">
+        <Caption>96 idle · 84 playing · 56 disabled</Caption>
+        <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
+          <PlayButton size={96} />
+          <PlayButton size={84} state="playing" />
+          <PlayButton size={56} state="disabled" />
+        </View>
+        <SpeedToggle value={rate} onChange={setRate} />
+        <SpeedToggle value={1} onChange={() => undefined} disabled />
+      </Section>
+
+      <Section title="InlineBlank · WordChip">
+        <Caption>empty · filled · correct · wrong</Caption>
+        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+          <InlineBlank />
+          <InlineBlank state="filled" value="flight" />
+          <InlineBlank state="correct" value="flight" />
+          <InlineBlank state="wrong" value="ticket" />
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+          {['flight', 'ticket', 'luggage'].map((w) => (
+            <WordChip key={w} label={w} selected={chip === w} onPress={() => setChip(w)} />
+          ))}
+          <WordChip label="gate" disabled />
+        </View>
       </Section>
 
       <Section title="AssistantPromptCard">

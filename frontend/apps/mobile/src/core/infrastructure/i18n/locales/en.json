@@ -162,6 +162,13 @@
       "practice": "Practice",
       "leaderboard": "Ranking",
       "profile": "Profile"
+    },
+    "playButton": {
+      "play": "Play audio",
+      "pause": "Pause"
+    },
+    "speedToggle": {
+      "option": "Speed {{speed}}"
     }
   },
   "nav": {
@@ -215,7 +222,9 @@
       "ReportProblem": "Report a problem",
       "DeleteAccountConfirm": "Confirm account deletion",
       "RecoverPasswordOtp": "Change password",
-      "RecoverPasswordReset": "Change password"
+      "RecoverPasswordReset": "Change password",
+      "ListeningClips": "Clips",
+      "ListeningResult": "Listening result"
     },
     "action": {
       "toRegister": "Create account",
@@ -1420,6 +1429,23 @@
       "average_one": "Average of {{count}} graded text",
       "average_other": "Average of {{count}} graded texts",
       "toPrompts": "See prompts"
+    }
+  },
+  "listening": {
+    "topics": {
+      "title": "Listening",
+      "subtitle": "Choose a topic to hear a short dialogue.",
+      "count_one": "{{count}} clip",
+      "count_other": "{{count}} clips",
+      "countProgress_one": "{{count}} clip · {{done}}/{{count}} heard",
+      "countProgress_other": "{{count}} clips · {{done}}/{{count}} heard",
+      "offlineBody": "Please connect to the internet to load the listening topics for the first time."
+    },
+    "clips": {
+      "subtitle": "Choose a clip to begin.",
+      "questions_one": "{{count}} question",
+      "questions_other": "{{count}} questions",
+      "offlineBody": "Please connect to the internet to load the clips for the first time."
     }
   }
 }

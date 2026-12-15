@@ -13,6 +13,8 @@ import { useSession } from '../session/sessionStore';
 import { selectRootBranch } from '../session/rootBranch';
 import { useSessionBootstrap } from '../session/useSessionActions';
 import { useLessonOutboxSync } from '../hooks/useLessonOutboxSync';
+import { ListeningClipsScreen } from '../../features/listening/presentation/ListeningClipsScreen';
+import { ListeningTopicsScreen } from '../../features/listening/presentation/ListeningTopicsScreen';
 import { useListeningOutboxSync } from '../hooks/useListeningOutboxSync';
 import { StaleSessionBanner } from '../session/StaleSessionBanner';
 import { AuthNavigator } from './AuthNavigator';
@@ -143,7 +145,8 @@ export function RootNavigator() {
             <Stack.Screen name="FinalTestSession" component={FinalTestSessionScreen} options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="FinalTestResult" component={FinalTestResultScreen} options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="ChallengeSession" component={P.ChallengeSessionScreen} options={title('ChallengeSession')} />
-            <Stack.Screen name="ListeningTopics" component={P.ListeningTopicsScreen} options={title('ListeningTopics')} />
+            <Stack.Screen name="ListeningTopics" component={ListeningTopicsScreen} options={{ headerShown: false }} />
+            <Stack.Screen name="ListeningClips" component={ListeningClipsScreen} options={{ headerShown: false }} />
             <Stack.Screen name="ListeningSession" component={P.ListeningSessionScreen} options={title('ListeningSession')} />
             <Stack.Screen name="WritingHub" component={WritingHubScreen} options={title('WritingHub')} />
             <Stack.Screen name="WritingCompose" component={WritingComposeScreen} options={title('WritingCompose')} />
