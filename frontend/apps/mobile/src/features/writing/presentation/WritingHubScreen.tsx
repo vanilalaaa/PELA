@@ -157,20 +157,22 @@ export function WritingHubScreen() {
     );
   };
 
+  /** Lượt chấm còn lại hôm nay (API-54): nằm trong tab Bài đã nộp, ngay dưới thanh tab. */
+  const quotaChip = vm.quota ? (
+    <Chip
+      label={
+        vm.quota.limit != null
+          ? t('writing.hub.quota', { left: vm.quota.left, limit: vm.quota.limit })
+          : t('writing.hub.quotaLeft', { left: vm.quota.left })
+      }
+      tone={vm.quota.left > 0 ? 'sky' : 'coral'}
+      size="md"
+      testID="writing-quota"
+    />
+  ) : null;
+
   const header = (
     <View style={styles.header}>
-      {vm.quota ? (
-        <Chip
-          label={
-            vm.quota.limit != null
-              ? t('writing.hub.quota', { left: vm.quota.left, limit: vm.quota.limit })
-              : t('writing.hub.quotaLeft', { left: vm.quota.left })
-          }
-          tone={vm.quota.left > 0 ? 'sky' : 'coral'}
-          size="md"
-          testID="writing-quota"
-        />
-      ) : null}
       <Tabs<HubTab>
         items={[
           { key: 'prompts', label: t('writing.hub.tabs.prompts') },
@@ -241,7 +243,12 @@ export function WritingHubScreen() {
         {tab === 'prompts' ? (
           renderPromptsTab()
         ) : (
-          <WritingSubmittedTab vm={submitted} onOpen={openSubmission} onShowPrompts={() => setTab('prompts')} />
+          <WritingSubmittedTab
+            vm={submitted}
+            top={quotaChip}
+            onOpen={openSubmission}
+            onShowPrompts={() => setTab('prompts')}
+          />
         )}
       </Screen>
       <Toast

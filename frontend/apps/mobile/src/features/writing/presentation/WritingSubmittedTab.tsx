@@ -17,6 +17,8 @@ const CHART_HEIGHT = 120;
 export interface WritingSubmittedTabProps {
   vm: ReturnType<typeof useWritingSubmittedViewModel>;
   onOpen: (item: HistoryItem) => void;
+  /** Đặt đầu tab, trên mọi trạng thái (chip lượt chấm còn lại). */
+  top?: React.ReactNode;
   /** Trạng thái rỗng: chuyển sang tab Đề bài. */
   onShowPrompts: () => void;
 }
@@ -26,7 +28,7 @@ export interface WritingSubmittedTabProps {
  * tắt (điểm trung bình, xu hướng, lỗi hay gặp) là đầu danh sách và cuộn cùng danh sách; cuộn tới cuối thì tải trang tiếp
  * (API-53). Điểm, xu hướng và loại lỗi do server tính; màn chỉ vẽ.
  */
-export function WritingSubmittedTab({ vm, onOpen, onShowPrompts }: WritingSubmittedTabProps) {
+export function WritingSubmittedTab({ vm, top, onOpen, onShowPrompts }: WritingSubmittedTabProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -114,9 +116,10 @@ export function WritingSubmittedTab({ vm, onOpen, onShowPrompts }: WritingSubmit
   };
 
   const renderHeader = () => {
-    if (view.kind !== 'list') return null;
+    if (view.kind !== 'list') return top ? <View style={styles.top}>{top}</View> : null;
     return (
       <View style={styles.header}>
+        {top}
         {vm.stale ? <StaleNotice onRetry={vm.retry} online={vm.online} /> : null}
         {renderTrend(view.data)}
         {renderIssues(view.data)}
@@ -197,6 +200,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   list: { gap: 12, flexGrow: 1 },
   header: { gap: 20 },
+  top: { paddingBottom: 8 },
   card: { padding: 16, gap: 8 },
   averageRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
   chart: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, paddingTop: 4 },
