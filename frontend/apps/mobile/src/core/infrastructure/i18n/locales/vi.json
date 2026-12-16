@@ -747,6 +747,7 @@
       "starsProvisionalA11y": "Tạm tính {{count}}/{{max}} sao, đang đồng bộ",
       "added": "+{{count}} sao vào tổng",
       "provisional": "Tạm tính · đang đồng bộ",
+      "expired": "Không được tính vì nộp quá hạn",
       "correct": "Đúng lần đầu",
       "accuracy": "Độ chính xác",
       "kinds": "Các dạng bài đã luyện",
@@ -759,6 +760,8 @@
       },
       "continue": "Tiếp tục lộ trình"
     },
+    "expired_one": "{{count}} bài học offline đã quá hạn nộp nên không được tính. Hãy làm lại bài đó.",
+    "expired_other": "{{count}} bài học offline đã quá hạn nộp nên không được tính. Hãy làm lại các bài đó.",
     "offlineBody": "Kết nối mạng để tải bài học này lần đầu. Sau đó bạn học được cả khi không có mạng."
   },
   "finalTest": {

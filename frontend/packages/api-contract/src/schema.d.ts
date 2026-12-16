@@ -2598,12 +2598,12 @@ export interface paths {
          *       sau nếu `error.retryable`; ngược lại báo cho người học rồi xoá khỏi outbox. Mất phản hồi thì gửi lại cả lô.
          *     - Mỗi lần đồng bộ bắt đầu bằng push, kể cả khi outbox rỗng (`records = []`, `hasMore = false`), để server ghi mốc
          *       "thiết bị đã gửi hết". `hasMore = true` khi outbox còn bản ghi chưa nằm trong lô này.
-         *     - **Giờ làm Challenge (K36):** nhận khi `receivedAt - sync.offline_max_age_days` (3 ngày) ≤ `completedAt` ≤
+         *     - **Giờ làm Challenge và Lesson (K36):** nhận khi `receivedAt - sync.offline_max_age_days` (3 ngày) ≤ `completedAt` ≤
          *       `receivedAt + sync.clock_skew_minutes` (5 phút). Cũ hơn → `rejected` `OFFLINE_SESSION_EXPIRED`; ở tương lai →
-         *       `rejected` `OFFLINE_SESSION_INVALID`; cả hai không `retryable`. Ngày của phiên và streak tính theo `completedAt`,
+         *       `rejected` `OFFLINE_SESSION_INVALID` với Challenge, dùng giờ server với Lesson; cả hai mã không `retryable`. Ngày của phiên và streak tính theo `completedAt`,
          *       giờ địa phương của learner.
          *     - **Chống chỉnh lùi giờ (K36):** mốc là `sync_started_at` của lần push gần nhất từ cùng `deviceId` có
-         *       `status = success` và `hasMore = false`. Challenge có `completedAt` trước mốc quá `sync.clock_skew_minutes` mà giờ mới
+         *       `status = success` và `hasMore = false`. Challenge hoặc Lesson có `completedAt` trước mốc quá `sync.clock_skew_minutes` mà giờ mới
          *       gửi là bất thường: vẫn chấm, cập nhật SM-2 và cộng sao, nhưng không nối streak (`outcome.streakCounted = false`),
          *       lý do ghi ở `sync_log`. Thiết bị chưa có mốc thì không áp dụng.
          *     - Đẩy xong, client gọi `GET /sync/pull` để nhận SM-2 và tiến độ mới.
@@ -3171,7 +3171,7 @@ export interface components {
             startedAt?: string | null;
             /**
              * Format: date-time
-             * @description Giờ thiết bị; tương lai thì dùng giờ server
+             * @description Giờ thiết bị; null hoặc tương lai thì dùng giờ server. Nộp ngay khi có mạng thì gửi null. Cũ hơn `sync.offline_max_age_days` → 422 OFFLINE_SESSION_EXPIRED (K36)
              */
             completedAt?: string | null;
             answers: {
@@ -3243,6 +3243,11 @@ export interface components {
             payload: components["schemas"]["LessonCompleteRequest"] & {
                 /** Format: uuid */
                 lessonId: string;
+                /**
+                 * Format: date-time
+                 * @description Giờ thiết bị lúc hoàn thành; điều kiện ở `POST /sync/push` (K36)
+                 */
+                completedAt: string;
             };
         };
         SyncRecordChallengeAnswers: {
@@ -3435,7 +3440,7 @@ export interface components {
             starsEarned?: number;
             /** @description Phần cộng vào tổng (BR-36) */
             starsAdded?: number;
-            /** @description Chỉ với Challenge; false khi giờ làm bài bất thường nên không nối streak (K36) */
+            /** @description Chỉ với Challenge và Lesson; false khi giờ làm bài bất thường nên không nối streak (K36) */
             streakCounted?: boolean;
             newBadgeIds?: string[];
             unlockedTopicIds?: string[];
@@ -6074,7 +6079,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            422: components["responses"]["ValidationFailed"];
+            /** @description VALIDATION_FAILED; OFFLINE_SESSION_EXPIRED (làm xong quá 3 ngày mới nộp, K36: không gửi lại) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     getLessonReview: {

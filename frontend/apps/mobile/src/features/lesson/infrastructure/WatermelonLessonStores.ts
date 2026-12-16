@@ -88,6 +88,14 @@ export function createWatermelonLessonOutbox(getDatabase: () => Promise<Database
         });
       });
     },
+    async discard(userId, sessionId) {
+      const db = await getDatabase();
+      const row = await rowOf(db, userId, sessionId);
+      if (!row) return;
+      await db.write(async () => {
+        await row.destroyPermanently();
+      });
+    },
     result: async (userId, sessionId) => (await (await getDatabase()).localStorage.get<LessonResult>(resultKey(userId, sessionId))) ?? null,
   };
 }

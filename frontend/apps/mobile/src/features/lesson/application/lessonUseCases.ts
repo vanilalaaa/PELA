@@ -12,6 +12,9 @@ import {
 } from './lessonSession';
 import type { LessonContent, LessonResult } from './types';
 
+/** Server từ chối hẳn bài nộp quá hạn (K36): báo người học, không gửi lại. */
+const OFFLINE_SESSION_EXPIRED = 'OFFLINE_SESSION_EXPIRED';
+
 export type OpenError = 'offline' | 'network' | 'unknown';
 
 export interface OpenedLesson {
@@ -39,6 +42,8 @@ export interface LessonUseCases {
   finish(userId: string, content: LessonContent, state: LessonSessionState, online: boolean): Promise<FinishedLesson>;
   /** Gửi lại mọi bài chờ; trả số bài đã đồng bộ. */
   syncPending(userId: string): Promise<number>;
+  /** Nghe bài bị bỏ vì nộp quá hạn; trả hàm huỷ. */
+  onExpired(listener: (sessionId: string) => void): () => void;
   /** Số bài học còn trong outbox chưa đồng bộ (cảnh báo khi đăng xuất, BR-13). */
   pendingCount(userId: string): Promise<number>;
   result(userId: string, sessionId: string): Promise<LessonResult | null>;
@@ -71,6 +76,17 @@ export function createLessonUseCases(
 ): LessonUseCases {
   const cached = async (userId: string, lessonId: string) =>
     parseLessonContent(await stores.content.load(userId, lessonId).catch(() => null), lessonId);
+
+  const expiredListeners = new Set<(sessionId: string) => void>();
+  const submitFailed = async (userId: string, sessionId: string, e: unknown) => {
+    const code = String((e as { code?: string } | null)?.code ?? 'ERROR');
+    if (code !== OFFLINE_SESSION_EXPIRED) {
+      await stores.outbox.markFailed(userId, sessionId, code).catch(() => undefined);
+      return;
+    }
+    await stores.outbox.discard(userId, sessionId).catch(() => undefined);
+    expiredListeners.forEach((listener) => listener(sessionId));
+  };
 
   const fetchAndCache = async (userId: string, lessonId: string) => {
     const content = await repo.getLesson(lessonId);
@@ -117,11 +133,12 @@ export function createLessonUseCases(
       const base = { sessionId: state.sessionId, correct: score.correct, total: score.total, provisionalStars: provisionalStars(state, content) };
       if (!online) return { ...base, server: null };
       try {
-        const server = await repo.submit(input);
+        // Đang có mạng: dùng giờ server, để máy sai giờ không bị coi là nộp quá hạn (K36).
+        const server = await repo.submit({ ...input, completedAt: null });
         await stores.outbox.markSynced(userId, input.sessionId, server).catch(() => undefined);
         return { ...base, server };
       } catch (e) {
-        await stores.outbox.markFailed(userId, input.sessionId, String((e as { code?: string })?.code ?? 'ERROR')).catch(() => undefined);
+        await submitFailed(userId, input.sessionId, e);
         return { ...base, server: null };
       }
     },
@@ -134,10 +151,14 @@ export function createLessonUseCases(
           await stores.outbox.markSynced(userId, input.sessionId, result);
           synced += 1;
         } catch (e) {
-          await stores.outbox.markFailed(userId, input.sessionId, String((e as { code?: string })?.code ?? 'ERROR')).catch(() => undefined);
+          await submitFailed(userId, input.sessionId, e);
         }
       }
       return synced;
+    },
+    onExpired(listener) {
+      expiredListeners.add(listener);
+      return () => void expiredListeners.delete(listener);
     },
     pendingCount: async (userId) => (await stores.outbox.pending(userId)).length,
     result: (userId, sessionId) => stores.outbox.result(userId, sessionId).catch(() => null),

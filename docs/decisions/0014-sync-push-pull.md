@@ -49,15 +49,21 @@ K37 - cấu hình: `pull` trả `config { version, values }` theo whitelist (s�
 số SM-2, bảng sao, `generatorVersion`), chỉ khi version đổi. App có sẵn giá trị mặc định. Cấu hình phía app chỉ để sinh đề và
 hiển thị tạm, server vẫn chấm lại từ đáp án thô (BR-23).
 
-## Cần chốt
+## Áp dụng K36 cho Lesson (chốt 16/12/2026)
 
-- `POST /lessons/{lessonId}/complete` (đã chạy) nhận `completedAt` ở quá khứ không giới hạn, và Lesson cũng tính streak, nên vẫn
-  chỉnh lùi giờ để vá streak được bằng Lesson. Đề xuất áp dụng K36 cho cả `lesson_answers`. Bài nghe dùng giờ server nên
-  không bị, nhưng bài nghe làm offline sẽ tính vào ngày đồng bộ.
+Lesson cũng tính streak và nhận `completedAt` từ máy, nên theo cùng luật giờ.
+
+- Hạn 3 ngày đã chạy ở `POST /lessons/{lessonId}/complete` (422 `OFFLINE_SESSION_EXPIRED`). Phiên server đã nhận thì gửi lại vẫn
+  trả kết quả cũ. Giờ ở tương lai vẫn quy về giờ server như trước.
+- Nộp ngay khi có mạng thì app gửi `completedAt = null` để server dùng giờ của mình; máy sai giờ vì vậy không bị từ chối.
+- Mobile bỏ bài quá hạn khỏi outbox và báo người học.
+- Mốc đồng bộ cuối cần `sync_log`, nên làm cùng `POST /sync/push`. Đến lúc đó vẫn chỉnh lùi giờ trong phạm vi 3 ngày được. Khi sync
+  chạy, `POST /lessons/{lessonId}/complete` chỉ còn nhận bài làm online (bỏ qua `completedAt`), nếu không sẽ né được mốc.
+- Bài nghe dùng giờ server nên không bị, nhưng bài nghe làm offline sẽ tính vào ngày đồng bộ.
 
 ## Hệ quả
 
-- Migration của sync thêm setting `sync.offline_max_age_days` = 3, `sync.clock_skew_minutes` = 5 và cột ở `sync_log`: đã gửi hết
+- Migration của sync thêm setting `sync.clock_skew_minutes` = 5 (`sync.offline_max_age_days` đã có từ V27) và cột ở `sync_log`: đã gửi hết
   outbox hay chưa, lý do không nối streak (id phiên, mốc so sánh).
 - Backend cần mốc thay đổi cho các bảng chưa có `updated_at` (`lesson`, `lesson_vocab`, `vocabulary`, `lesson_progress`,
   `topic_progress`, `listening_clip`, `streak`) và tombstone cho dòng bị xoá hẳn (nháp, Topic nháp): một migration riêng.

@@ -13,7 +13,7 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
   `vocabulary-media` (K1).
 - **Đã chốt 10/12:** lọc `source` ở app-reports (C14, làm); API-17 tách `sync/push` + `sync/pull`, chốt openapi trước,
   code sau lô A–H; API-25 thay bằng `/me/reauth` + `/me/reauth/otp` và quy tắc tài khoản chỉ Google (ADR 0013).
-- **Chưa chốt:** áp dụng luật giờ của K36 cho Lesson (ADR 0014); các điểm "Tự quyết, cần xác nhận" của lô 2.
+- **Chưa chốt:** các điểm "Tự quyết, cần xác nhận" của lô 2.
 - **Mobile, ADR 0013 (backend xong 10/12):** `AccountRepository` đổi sang `/me/reauth` (+ `/me/reauth/otp`), gửi
   `reauthToken` cho đổi email, đổi mật khẩu, xoá tài khoản; tài khoản Google (`hasPassword = false`) xoá bằng OTP email
   thay cho gõ "XÓA"; ẩn đổi email/mật khẩu khi `hasPassword = false`. Cần màn nhập OTP (Figma).
@@ -193,7 +193,8 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
     `/history` đã có `scoreTrend` và `topIssueCategories` (Writing.History.List).
 - **Xoá nháp không kiểm phiên bản:** máy A xoá thì bản máy B vừa sửa cũng mất, không lưu vào `sync_conflict`.
 - **Sync (UC-14, P14A):** hợp đồng đã đủ trong openapi (gồm K36, K37); backend, migration và mobile chưa làm, phần việc kéo theo
-  ở ADR 0014. Chưa có job dọn `sync_log` (DI-2).
+  ở ADR 0014. Chưa có job dọn `sync_log` (DI-2). Lesson đã có hạn 3 ngày (V27) nhưng chưa có mốc đồng bộ cuối, nên vẫn chỉnh
+  lùi giờ trong 3 ngày được cho tới khi có `sync_log`.
 
 ## Admin web
 
