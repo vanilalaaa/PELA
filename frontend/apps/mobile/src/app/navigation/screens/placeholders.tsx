@@ -34,26 +34,7 @@ export const ListeningTopicsScreen = placeholderScreen({
   actions: [{ label: 'openClip', run: (n) => n.navigate('ListeningSession', { clipId: DEMO }) }],
 });
 export const ListeningSessionScreen = placeholderScreen({ title: 'ListeningSession', figma: '38–38d, 38b' });
-export const WritingHubScreen = placeholderScreen({
-  title: 'WritingHub',
-  figma: '39 · GAP-11, FLOW-8',
-  actions: [
-    { label: 'compose', variant: 'primary', run: (n) => n.navigate('WritingCompose', { promptSource: 'freeform' }) },
-    { label: 'writingHistory', run: (n) => n.navigate('WritingHistory') },
-  ],
-});
-export const WritingComposeScreen = placeholderScreen({
-  title: 'WritingCompose',
-  figma: '40 · FLOW-6',
-  actions: [{ label: 'submit', variant: 'primary', run: (n) => n.navigate('WritingGrading', { submissionId: DEMO }) }],
-});
-export const WritingGradingScreen = placeholderScreen({
-  title: 'WritingGrading',
-  figma: '40b, 41b · GAP-10, FLOW-9',
-  actions: [{ label: 'viewResult', run: (n) => n.replace('WritingResult', { submissionId: DEMO }) }],
-});
-export const WritingResultScreen = placeholderScreen({ title: 'WritingResult', figma: '41 · FLOW-7' });
-export const WritingHistoryScreen = placeholderScreen({ title: 'WritingHistory', figma: 'FLOW-20' });
+// 39 Writing Hub, 40 Soạn bài, 40b Đang chấm, 41 Kết quả, Lịch sử (FLOW-20) đã có màn thật ở features/writing.
 
 // ---- Root: hồ sơ, xã hội
 export const StreakScreen = placeholderScreen({ title: 'Streak', figma: '33, 33c, 33d · FLOW-17' });

@@ -5,6 +5,7 @@ import { useTheme } from '../../../core/ui/theme';
 import { PelaIcon, UIIcon } from '../../../core/ui/icons';
 import {
   AnswerOption,
+  AssistantPromptCard,
   Avatar,
   Badge,
   BottomNav,
@@ -169,6 +170,43 @@ export function DisplayPage() {
         {ANSWER_STATES.map((s) => (
           <AnswerOption key={s} keyLabel="A" label={`${t('uiKit.answerSample')} · ${s}`} state={s} />
         ))}
+      </Section>
+
+      <Section title="AssistantPromptCard">
+        <Caption>idle (có liên kết phụ) · generating · error · offline · không mascot</Caption>
+        <AssistantPromptCard
+          pose="guide"
+          message={t('writing.assistant.idle', { topic: 'Travel' })}
+          speaker={t('writing.assistant.speaker')}
+          actionLabel={t('writing.assistant.create')}
+          onAction={() => undefined}
+          secondaryLabel={t('writing.hub.freeform')}
+          onSecondary={() => undefined}
+        />
+        <AssistantPromptCard
+          pose="analyze"
+          message={t('writing.assistant.generating')}
+          actionLabel={t('writing.assistant.create')}
+          onAction={() => undefined}
+          loading
+        />
+        <AssistantPromptCard pose="comfort" message={t('writing.assistant.error')} actionLabel={t('writing.assistant.retry')} onAction={() => undefined} />
+        <AssistantPromptCard
+          pose="comfort"
+          message={t('writing.assistant.offline')}
+          actionLabel={t('writing.assistant.create')}
+          onAction={() => undefined}
+          disabled
+        />
+        <AssistantPromptCard
+          pose="comfort"
+          showMascot={false}
+          speaker={t('writing.assistant.speaker')}
+          message={t('writing.assistant.offline')}
+          actionLabel={t('writing.assistant.create')}
+          onAction={() => undefined}
+          disabled
+        />
       </Section>
 
       <Section title="BottomNav">

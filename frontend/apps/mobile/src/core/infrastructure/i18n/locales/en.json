@@ -101,7 +101,14 @@
     "resetLevel": "Reset level change",
     "resetSocial": "Reset friends",
     "resetAccount": "Reset account",
-    "toggleGoogle": "Toggle Google account (mock)"
+    "toggleGoogle": "Toggle Google account (mock)",
+    "textAreaPlaceholder": "Write your answer here",
+    "textAreaCounter": "{{n}}/{{max}} words",
+    "textAreaOver": "Sample text over the word limit.",
+    "scenariosHint": "Fake server scenarios: tap to turn on/off (reset when the app reloads). Resetting the fake server clears submissions, quota and the session, and turns every scenario off.",
+    "scenarioOn": "On",
+    "scenarioOff": "Off",
+    "resetFakeServer": "Reset fake server"
   },
   "dbCheck": {
     "title": "DB check (dev)",
@@ -187,7 +194,6 @@
       "WritingCompose": "Compose",
       "WritingGrading": "Grading",
       "WritingResult": "Grading result",
-      "WritingHistory": "Writing history",
       "Streak": "Streak",
       "Badges": "Badges",
       "ProgressReport": "Progress report",
@@ -1227,6 +1233,196 @@
     },
     "deleted": {
       "notice": "The account has been deleted. Data will be permanently removed on {{date}}."
+    }
+  },
+  "writing": {
+    "wordRange": "{{min}}–{{max}} words",
+    "assistant": {
+      "speaker": "PELA Bunny",
+      "idle": "Would you like PELA Bunny to create a new prompt about {{topic}}?",
+      "noTopic": "Please choose a topic so PELA Bunny can create a new prompt.",
+      "generating": "PELA Bunny is writing a prompt for you…",
+      "error": "The prompt could not be created. Please try again.",
+      "offline": "Please connect to the internet so PELA Bunny can create a new prompt.",
+      "create": "Create prompt",
+      "retry": "Try again"
+    },
+    "source": {
+      "ai": "AI",
+      "freeform": "Freeform"
+    },
+    "taskType": {
+      "email": "Email",
+      "paragraph": "Paragraph",
+      "essay": "Essay"
+    },
+    "status": {
+      "pending": "Grading",
+      "retryQueued": "Waiting to retry",
+      "failed": "Not graded"
+    },
+    "hub": {
+      "quota": "{{left}}/{{limit}} gradings left today",
+      "quotaLeft": "{{left}} gradings left today",
+      "offline": "No network connection. You can still open your drafts; please connect to get prompts and submit.",
+      "offlineBody": "Please connect to the internet to see suggested prompts. Saved drafts are still available.",
+      "levelRequired": "Please complete the placement test to practise writing.",
+      "drafts": "Drafts",
+      "draftMeta_one": "{{count}} word · Saved {{date}}",
+      "draftMeta_other": "{{count}} words · Saved {{date}}",
+      "quotaHeld": "Waiting for grading",
+      "freeformTitle": "Free writing",
+      "suggested": "Suggested prompts",
+      "noPrompts": "This topic has no suggested prompts yet. Please choose another topic or write freely.",
+      "noTopics": "There are no topics to suggest prompts for yet. Please write freely.",
+      "done": "Done",
+      "submittedOn": "Submitted {{date}}",
+      "freeform": "Free writing",
+      "stale": "Could not refresh. Showing previously loaded data.",
+      "toast": {
+        "draftNotSaved": "The draft could not be saved."
+      },
+      "tabs": {
+        "prompts": "Prompts",
+        "submitted": "Submitted"
+      }
+    },
+    "compose": {
+      "saveDraft": "Save draft",
+      "submit": "Submit",
+      "backToHub": "Back to Writing",
+      "missing": "This draft is no longer on this device.",
+      "promptLabel": "Prompt",
+      "freeformLabel": "Free writing",
+      "freeformBody": "Write about any topic you like in English.",
+      "fallback": "AI could not create a new prompt, so PELA picked an existing prompt on the same topic.",
+      "offline": "Please connect to the internet to submit. Your work is still saved as a draft on this device.",
+      "placeholder": "Write your answer here",
+      "inputLabel": "Your writing",
+      "titleLabel": "Title (optional)",
+      "titlePlaceholder": "Give your text a title",
+      "counter_one": "{{count}}/{{max}} words",
+      "counter_other": "{{count}}/{{max}} words",
+      "tooShort_one": "{{count}} more word needed (minimum {{min}}).",
+      "tooShort_other": "{{count}} more words needed (minimum {{min}}).",
+      "tooLong": "Your text is longer than {{max}} words. Please shorten it.",
+      "toast": {
+        "saved": "Draft saved.",
+        "saveFailed": "Could not save the draft. Please try again."
+      },
+      "error": {
+        "offline": "Please connect to the internet to submit.",
+        "network": "Could not connect. Your work is saved as a draft; please try again.",
+        "unknown": "Could not submit. Your work is saved as a draft; please try again in a few minutes.",
+        "levelRequired": "Please complete the placement test before submitting.",
+        "wordCount_one": "Your text has {{count}} word; the prompt requires {{min}}–{{max}} words.",
+        "wordCount_other": "Your text has {{count}} words; the prompt requires {{min}}–{{max}} words.",
+        "wordCountPlain": "The word count does not match the prompt.",
+        "promptNotFound": "This prompt is no longer available. Your work is saved as a draft; please choose another prompt.",
+        "conflict": "Could not submit this text. Please try again."
+      }
+    },
+    "limit": {
+      "title": "No gradings left today",
+      "body": "You have used all {{limit}} AI gradings for today.",
+      "bodyNoLimit": "You have used all AI gradings for today.",
+      "saved": "Your work has been saved as a draft",
+      "resetsAt": "You can submit again from {{at}}.",
+      "resetsLater": "You can submit again when new gradings are available."
+    },
+    "grading": {
+      "title": "PELA is grading your writing",
+      "body": "This usually takes about a minute. You can leave this screen; the result will be in your History.",
+      "later": "Later, write something else",
+      "check": "Check again",
+      "retryTitle": "Waiting to be graded again",
+      "retryBody": "The grading service is busy. Your writing is saved and will be graded again later.",
+      "retryBodyAt": "The grading service is busy. Your writing is saved and will be graded again at {{at}}.",
+      "failedTitle": "This writing could not be graded",
+      "failedBody": "Grading failed after several attempts. Today’s grading quota was not used; you can submit another text.",
+      "failedBodyDraft": "Grading failed after several attempts. Today’s grading quota was not used. Your text has been saved as a draft so you can submit it again.",
+      "slowTitle": "Grading is taking longer than usual",
+      "slowBody": "Your writing is still being graded. Please check again in a few minutes.",
+      "offlineBody": "Please connect to the internet to check the grading status."
+    },
+    "band": {
+      "needsWork": "Needs work",
+      "fair": "Fair",
+      "good": "Good"
+    },
+    "criteria": {
+      "task_achievement": "Task achievement",
+      "coherence": "Coherence",
+      "vocabulary": "Vocabulary",
+      "grammar": "Grammar"
+    },
+    "category": {
+      "grammar": "Grammar",
+      "spelling": "Spelling",
+      "word_choice": "Word choice",
+      "repetition": "Repetition",
+      "punctuation": "Punctuation",
+      "style": "Style"
+    },
+    "reason": {
+      "misspelled": "You misspelled: \"{{form}}\"",
+      "misused": "You misused: \"{{form}}\"",
+      "wrong_form": "Wrong word form: \"{{form}}\"",
+      "better_alternative": "Instead of \"{{form}}\""
+    },
+    "vocabStatus": {
+      "added": "Added to review",
+      "auto_added": "Added to review automatically",
+      "dismissed": "Skipped"
+    },
+    "result": {
+      "another": "Write another",
+      "offlineBody": "Please connect to the internet to see the grading result.",
+      "stars_one": "{{count}} star",
+      "stars_other": "{{count}} stars",
+      "starsA11y_one": "{{count}} out of 5 stars",
+      "starsA11y_other": "{{count}} out of 5 stars",
+      "criteria": "Criterion scores",
+      "yourText": "Your writing",
+      "issues": "Issues to fix",
+      "rewrites": "Rewritten sentences",
+      "comment": "Comment",
+      "vocab": "Words worth learning",
+      "suggestionOnly": "Suggestion, no score deduction",
+      "remove": "(remove this part)",
+      "add": "Add to review",
+      "dismiss": "Skip",
+      "toast": {
+        "added": "Word added to your review list.",
+        "autoAdded": "This word was added to review automatically.",
+        "dismissed": "Word skipped.",
+        "conflictAdded": "This word was already added to review.",
+        "conflictDismissed": "This word was already skipped.",
+        "notFound": "This suggestion is no longer available.",
+        "offline": "Please connect to the internet to do this.",
+        "failed": "Could not complete this. Please try again."
+      },
+      "backToHub": "Back to Writing"
+    },
+    "history": {
+      "trendTitle": "Score trend",
+      "trendHint_one": "Last {{count}} graded essay, oldest to newest",
+      "trendHint_other": "Last {{count}} graded essays, oldest to newest",
+      "trendEmpty": "No essays have been graded yet.",
+      "trendA11y_one": "Score of the last {{count}} graded essay: {{scores}}",
+      "trendA11y_other": "Scores of the last {{count}} graded essays, oldest to newest: {{scores}}",
+      "issuesTitle": "Common mistakes",
+      "issuesEmpty": "No mistakes recorded yet.",
+      "issueCount_one": "{{count}} time",
+      "issueCount_other": "{{count}} times",
+      "listTitle": "Submitted essays",
+      "loadMoreFailed": "Could not load more. Please try again.",
+      "emptyTitle": "No submissions yet",
+      "emptyBody": "Essays you submit will appear here with their scores and feedback.",
+      "offlineBody": "Connect to the internet to see your writing history.",
+      "average_one": "Average of {{count}} graded text",
+      "average_other": "Average of {{count}} graded texts",
+      "toPrompts": "See prompts"
     }
   }
 }

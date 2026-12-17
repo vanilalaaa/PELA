@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { EMPTY_SCENARIO, createFakeServer } from '../../../../core/infrastructure/fakeServer';
 import { createApiClient } from '../../../../core/infrastructure/http/createApiClient';
 import { createMemoryTokenStore } from '../../../../core/infrastructure/http/tokenStore';
+import { createMemoryKeyValueStore } from '../../../../core/infrastructure/storage/keyValueStore';
 import type { CefrLevel } from '../../../../domain/types';
 import { createApiWritingRepository } from '../ApiWritingRepository';
-import { WRITING_FIXTURE, WRITING_SCENARIOS, registerWritingHandlers } from './writingHandlers';
+import { LONG_HISTORY_COUNT, WRITING_FIXTURE, WRITING_SCENARIOS, registerWritingHandlers } from './writingHandlers';
 
 const ME = 'de5e0000-0000-4000-8000-000000000001';
 const OTHER = 'de5e0000-0000-4000-8000-000000000002';
@@ -18,9 +19,9 @@ const ESSAY =
   'The beach was clean and the food was delicious. My favourite thing was swimming in the sea every morning. ' +
   'In the evening we walked along the river and watched the dragon bridge. I want to visit Da Nang again next year with my friends.';
 
-async function setup(level: CefrLevel | null = 'A2', userId = ME) {
+async function setup(level: CefrLevel | null = 'A2', userId = ME, store = createMemoryKeyValueStore()) {
   let now = START;
-  const server = createFakeServer({ now: () => now });
+  const server = createFakeServer({ store, now: () => now });
   registerWritingHandlers(server, { learnerLevel: () => level });
   const tokenStore = createMemoryTokenStore();
   const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: server.fetch });
@@ -39,20 +40,35 @@ async function setup(level: CefrLevel | null = 'A2', userId = ME) {
 const bankSubmit = (submissionId: string, text = ESSAY) => ({ submissionId, promptSource: 'bank' as const, promptQuestionId: TRAVEL_1, text });
 
 describe('server giả: Writing (ApiWritingRepository)', () => {
-  it('đề có sẵn: đề seed 9a… theo topic + trình độ, đề chưa làm trước', async () => {
-    const { repo } = await setup();
-    const prompts = await repo.listPrompts('travel');
-    expect(prompts.map((p) => p.questionId)).toEqual(WRITING_FIXTURE.prompts.filter((p) => p.topic === 'Travel').map((p) => p.questionId));
-    expect(prompts[0]).toEqual({ questionId: TRAVEL_1, text: expect.stringContaining('holiday'), taskType: 'email', minWords: 50, maxWords: 100, done: false });
-    expect(await repo.listPrompts('Work')).toEqual([]);
-    expect(await repo.listPrompts('Travel', 2)).toHaveLength(2);
+  it('mở lại app (server mới, cùng store): bài nộp, kết quả chấm và lượt đã dùng vẫn còn', async () => {
+    const store = createMemoryKeyValueStore();
+    const first = await setup('A2', ME, store);
+    const id = '5d000000-0000-4000-8000-0000000000a1';
+    await first.repo.submit(bankSubmit(id));
+
+    const again = await setup('A2', ME, store);
+    again.advance(WRITING_FIXTURE.settings.gradeDelayMs);
+    expect(await again.repo.getSubmission(id)).toMatchObject({ submissionId: id, status: 'graded' });
+    expect((await again.repo.listPrompts('Travel')).gradingsLeft).toBe(4);
+    expect((await again.repo.getHistory()).items.map((x) => x.submissionId)).toContain(id);
   });
 
-  it('đề đã làm xuống cuối danh sách; chưa có trình độ → 422 LEVEL_REQUIRED', async () => {
+  it('đề có sẵn: đề seed 9a… theo topic + trình độ, đề chưa làm trước; kèm lượt chấm còn lại (API-54)', async () => {
+    const { repo } = await setup();
+    const list = await repo.listPrompts('travel');
+    expect(list.items.map((p) => p.questionId)).toEqual(WRITING_FIXTURE.prompts.filter((p) => p.topic === 'Travel').map((p) => p.questionId));
+    expect(list.items[0]).toEqual({ questionId: TRAVEL_1, text: expect.stringContaining('holiday'), taskType: 'email', minWords: 50, maxWords: 100, done: false });
+    expect(list).toMatchObject({ gradingsLeft: 5, dailyLimit: 5 });
+    expect(await repo.listPrompts('Work')).toEqual({ items: [], gradingsLeft: null, dailyLimit: null });
+    expect((await repo.listPrompts('Travel', 2)).items).toHaveLength(2);
+  });
+
+  it('đề đã làm xuống cuối danh sách, lượt còn lại giảm; chưa có trình độ → 422 LEVEL_REQUIRED', async () => {
     const { repo } = await setup();
     await repo.submit(bankSubmit('5d000000-0000-4000-8000-000000000001'));
-    const prompts = await repo.listPrompts('Travel');
-    expect(prompts.at(-1)).toMatchObject({ questionId: TRAVEL_1, done: true });
+    const list = await repo.listPrompts('Travel');
+    expect(list.items.at(-1)).toMatchObject({ questionId: TRAVEL_1, done: true });
+    expect(list.gradingsLeft).toBe(4);
     await expect((await setup(null)).repo.listPrompts('Travel')).rejects.toMatchObject({ status: 422, code: 'LEVEL_REQUIRED' });
   });
 
@@ -133,6 +149,27 @@ describe('server giả: Writing (ApiWritingRepository)', () => {
     expect(await repo.getSubmission('5d000000-0000-4000-8000-000000000202')).toMatchObject({ status: 'retry_queued', nextRetryAt: expect.any(String) });
   });
 
+  it('retry_queued tới nextRetryAt thì chấm lại (A.14); kịch bản gradeFailed → failed và hoàn lượt', async () => {
+    const { repo, server, advance } = await setup();
+    const queued = '5d000000-0000-4000-8000-000000000211';
+    server.setScenario(WRITING_SCENARIOS.retryQueued, true);
+    await repo.submit(bankSubmit(queued));
+    advance(WRITING_FIXTURE.settings.gradeDelayMs);
+    expect(await repo.getSubmission(queued)).toMatchObject({ status: 'retry_queued' });
+    // Chờ chấm lại vẫn tạm tính lượt để không nộp vượt (openapi submitWriting).
+    expect((await repo.listPrompts('Travel')).gradingsLeft).toBe(4);
+    server.setScenario(WRITING_SCENARIOS.retryQueued, false);
+    advance(WRITING_FIXTURE.settings.retryDelayMinutes * 60_000);
+    expect(await repo.getSubmission(queued)).toMatchObject({ status: 'graded', nextRetryAt: null });
+
+    const failed = '5d000000-0000-4000-8000-000000000212';
+    server.setScenario(WRITING_SCENARIOS.gradeFailed, true);
+    await repo.submit(bankSubmit(failed));
+    advance(WRITING_FIXTURE.settings.gradeDelayMs);
+    expect(await repo.getSubmission(failed)).toMatchObject({ status: 'failed', score: null, nextRetryAt: null });
+    expect((await repo.listPrompts('Travel')).gradingsLeft).toBe(4);
+  });
+
   it('AI tạo đề → ai_generated kèm ragCacheId nộp được; lỗi AI → đề có sẵn chưa làm kèm fallbackReason', async () => {
     const { repo, server } = await setup();
     const ai = await repo.generatePrompt({ topic: 'Travel' });
@@ -167,6 +204,21 @@ describe('server giả: Writing (ApiWritingRepository)', () => {
     expect(await repo.getHistory()).toMatchObject({ items: [], total: 0 });
   });
 
+  it('kịch bản longHistory: thêm bài đã chấm ở các ngày trước để thấy tải trang; mở được kết quả; không tốn lượt hôm nay', async () => {
+    const { repo, server } = await setup();
+    server.setScenario(WRITING_SCENARIOS.longHistory, true);
+    const first = await repo.getHistory({ page: 1, limit: 20 });
+    expect(first).toMatchObject({ page: 1, total: LONG_HISTORY_COUNT });
+    expect(first.items).toHaveLength(20);
+    const second = await repo.getHistory({ page: 2, limit: 20 });
+    expect(second.items).toHaveLength(LONG_HISTORY_COUNT - 20);
+    expect(new Set([...first.items, ...second.items].map((x) => x.submissionId)).size).toBe(LONG_HISTORY_COUNT);
+    expect(await repo.getSubmission(first.items[0]!.submissionId)).toMatchObject({ status: 'graded' });
+    expect((await repo.listPrompts('Travel')).gradingsLeft).toBe(WRITING_FIXTURE.settings.dailyLimit);
+    server.setScenario(WRITING_SCENARIOS.longHistory, false);
+    expect((await repo.getHistory()).total).toBe(0);
+  });
+
   it('thêm từ gợi ý vào ôn tập: added kèm vocabId; gọi lại trả trạng thái hiện tại; id lạ → 404', async () => {
     const { repo, advance } = await setup();
     await repo.submit(bankSubmit('5d000000-0000-4000-8000-000000000501'));
@@ -177,5 +229,58 @@ describe('server giả: Writing (ApiWritingRepository)', () => {
     expect(await repo.addVocabSuggestion(suggestionId)).toEqual(added);
     expect((await repo.getSubmission('5d000000-0000-4000-8000-000000000501')).vocabSuggestions[0]).toMatchObject({ status: 'added' });
     await expect(repo.addVocabSuggestion('b2000000-0000-4000-8000-000000000999')).rejects.toMatchObject({ status: 404, code: 'SUGGESTION_NOT_FOUND' });
+  });
+
+  it('bỏ qua từ gợi ý (API-5): suggested → dismissed, gọi lại vẫn dismissed; đã thêm thì 409; thêm sau khi bỏ qua → 409', async () => {
+    const { repo, advance } = await setup();
+    const id = '5d000000-0000-4000-8000-000000000301';
+    await repo.submit(bankSubmit(id, `${ESSAY} The view was beautifull.`));
+    advance(WRITING_FIXTURE.settings.gradeDelayMs);
+    const [first, second] = (await repo.getSubmission(id)).vocabSuggestions;
+    expect(second).toBeDefined();
+    expect(await repo.dismissVocabSuggestion(first!.suggestionId)).toEqual({ suggestionId: first!.suggestionId, status: 'dismissed' });
+    expect(await repo.dismissVocabSuggestion(first!.suggestionId)).toEqual({ suggestionId: first!.suggestionId, status: 'dismissed' });
+    await expect(repo.addVocabSuggestion(first!.suggestionId)).rejects.toMatchObject({ status: 409, code: 'SUGGESTION_DISMISSED' });
+    await repo.addVocabSuggestion(second!.suggestionId);
+    await expect(repo.dismissVocabSuggestion(second!.suggestionId)).rejects.toMatchObject({ status: 409, code: 'SUGGESTION_ALREADY_ADDED' });
+    expect((await repo.getSubmission(id)).vocabSuggestions.map((v) => v.status)).toEqual(['dismissed', 'added']);
+    await expect(repo.dismissVocabSuggestion('b2000000-0000-4000-8000-000000000999')).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('kịch bản dev: vocabFailed → 503 không đổi trạng thái; vocabConflict → máy khác đã đổi trước, trả 409', async () => {
+    const { repo, advance, server } = await setup();
+    const id = '5d000000-0000-4000-8000-000000000311';
+    await repo.submit(bankSubmit(id, `${ESSAY} The view was beautifull.`));
+    advance(WRITING_FIXTURE.settings.gradeDelayMs);
+    const [first, second] = (await repo.getSubmission(id)).vocabSuggestions;
+
+    server.setScenario(WRITING_SCENARIOS.vocabFailed, true);
+    await expect(repo.addVocabSuggestion(first!.suggestionId)).rejects.toMatchObject({ status: 503 });
+    await expect(repo.dismissVocabSuggestion(first!.suggestionId)).rejects.toMatchObject({ status: 503 });
+    expect((await repo.getSubmission(id)).vocabSuggestions.map((v) => v.status)).toEqual(['suggested', 'suggested']);
+    server.setScenario(WRITING_SCENARIOS.vocabFailed, false);
+
+    server.setScenario(WRITING_SCENARIOS.vocabConflict, true);
+    await expect(repo.addVocabSuggestion(first!.suggestionId)).rejects.toMatchObject({ status: 409, code: 'SUGGESTION_DISMISSED' });
+    await expect(repo.dismissVocabSuggestion(second!.suggestionId)).rejects.toMatchObject({ status: 409, code: 'SUGGESTION_ALREADY_ADDED' });
+    expect((await repo.getSubmission(id)).vocabSuggestions.map((v) => v.status)).toEqual(['dismissed', 'added']);
+  });
+
+  it('tiêu đề bài tự do (API-56): lưu, trả trong kết quả và lịch sử kèm excerpt; quá 80 ký tự → 422; đề có sẵn bỏ qua', async () => {
+    const { repo, advance } = await setup();
+    const text = 'word '.repeat(25).trim();
+    await repo.submit({ submissionId: '5d000000-0000-4000-8000-0000000000f1', promptSource: 'freeform', text, title: 'My weekend' });
+    await repo.submit({ submissionId: '5d000000-0000-4000-8000-0000000000f2', promptSource: 'freeform', text });
+    await repo.submit({ ...bankSubmit('5d000000-0000-4000-8000-0000000000f3'), title: 'ignored' });
+    await expect(
+      repo.submit({ submissionId: '5d000000-0000-4000-8000-0000000000f4', promptSource: 'freeform', text, title: 'x'.repeat(81) }),
+    ).rejects.toMatchObject({ status: 422, code: 'VALIDATION_FAILED' });
+    advance(WRITING_FIXTURE.settings.gradeDelayMs);
+    expect(await repo.getSubmission('5d000000-0000-4000-8000-0000000000f1')).toMatchObject({ title: 'My weekend' });
+    const items = (await repo.getHistory()).items;
+    const byId = (id: string) => items.find((x) => x.submissionId === id)!;
+    expect(byId('5d000000-0000-4000-8000-0000000000f1')).toMatchObject({ title: 'My weekend', excerpt: expect.stringMatching(/^word word/) });
+    expect(byId('5d000000-0000-4000-8000-0000000000f2')).toMatchObject({ title: null });
+    expect(byId('5d000000-0000-4000-8000-0000000000f3')).toMatchObject({ title: null, excerpt: null });
   });
 });

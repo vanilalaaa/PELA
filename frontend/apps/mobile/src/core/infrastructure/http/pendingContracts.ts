@@ -15,11 +15,34 @@ type NoParams = { query?: never; header?: never; path?: never; cookie?: never };
 // PENDING API-53 (lịch sử Writing): Bảng 6.8 ghi
 // `GET /practice/writing/history` có phân trang; openapi ghi `GET /practice/writing/submissions` (`WritingHistory`, chỉ `limit`).
 // Theo Bảng 6.8; các trường giữ như `WritingHistory`, thêm phân trang theo khuôn `GET /notifications`.
-export type WritingHistoryPageDto = Schemas['WritingHistory'] & {
+export type WritingHistoryPageDto = Omit<Schemas['WritingHistory'], 'items'> & {
+  items: WritingHistoryItemDto[];
   page: number;
   limit: number;
   total: number;
 };
+
+// PENDING API-56 (tiêu đề bài viết tự do): `writing_submission.title` nullable khi `prompt_source = freeform`, tối đa 80 ký
+// tự. Có trong body nộp bài, kết quả chấm và từng mục lịch sử; lịch sử thêm `excerpt` (đoạn đầu bài viết) để hiện tên cho
+// bài tự do không có tiêu đề. Server cũ bỏ qua trường lạ nên gửi kèm được ngay.
+export type WritingSubmitRequestDto = Schemas['WritingSubmitRequest'] & { title?: string | null };
+export type WritingSubmissionDto = Schemas['WritingSubmission'] & { title?: string | null };
+export type WritingHistoryItemDto = Schemas['WritingHistory']['items'][number] & { title?: string | null; excerpt?: string | null };
+
+// PENDING API-54 (lượt chấm còn lại trong ngày): Bảng 6.8 ghi `GET /practice/writing/prompts` trả "kèm số lượt chấm còn
+// lại trong ngày", openapi chỉ trả mảng `WritingBankPrompt`. Phản hồi là mảng nên trường tạm đặt trên từng đề (cùng giá
+// trị), không bắt buộc: thiếu thì app chỉ biết hết lượt khi nhận 429.
+export type WritingBankPromptDto = Schemas['WritingBankPrompt'] & {
+  gradingsLeftToday?: number | null;
+  dailyGradingLimit?: number | null;
+};
+
+// PENDING API-5 (bỏ qua từ gợi ý): Bảng 6.8 có `POST /practice/writing/vocab-suggestions/{suggestionId}/dismiss`,
+// openapi chưa có. Khuôn theo `.../add`: trả trạng thái mới; 404 SUGGESTION_NOT_FOUND, 409 SUGGESTION_ALREADY_ADDED.
+export interface DismissVocabSuggestionDto {
+  suggestionId: string;
+  status: 'dismissed';
+}
 
 /** Các endpoint chờ đặc tả; thêm theo từng feature. */
 export interface PendingPaths {
@@ -30,6 +53,19 @@ export interface PendingPaths {
       parameters: { query?: { page?: number; limit?: number }; header?: never; path?: never; cookie?: never };
       requestBody?: never;
       responses: { 200: JsonResponse<WritingHistoryPageDto> };
+    };
+  };
+  // PENDING API-5
+  '/practice/writing/vocab-suggestions/{suggestionId}/dismiss': {
+    parameters: NoParams;
+    post: {
+      parameters: { query?: never; header?: never; path: { suggestionId: string }; cookie?: never };
+      requestBody?: never;
+      responses: {
+        200: JsonResponse<DismissVocabSuggestionDto>;
+        404: JsonResponse<Schemas['Error']>;
+        409: JsonResponse<Schemas['Error']>;
+      };
     };
   };
 }

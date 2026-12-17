@@ -6,6 +6,7 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
 import type { CefrLevel } from '../../domain/types';
 import type { SurveyAnswers } from '../../features/onboarding/application/types';
+import type { HubTab } from '../../features/writing/application/hubTabs';
 
 /** AuthStack (UC-01): 01 Welcome, 02/03 Register, 04 Verify Email, 05/06 Login, 44b–44d quên mật khẩu. */
 export type AuthStackParamList = {
@@ -49,14 +50,18 @@ export type MainTabParamList = {
   Profile: undefined;
 };
 
+/**
+ * Mở nháp đã lưu (`draftId`) hoặc bài mới. Bài mới mang theo nguyên đề đã chọn (không có endpoint lấy đề theo id);
+ * thiếu `prompt` là viết tự do.
+ */
 export type WritingComposeParams = {
-  promptSource: 'bank' | 'ai_generated' | 'freeform';
-  promptQuestionId?: string;
-  ragCacheId?: string;
   draftId?: string;
+  prompt?: WritingPromptChoice;
+  topic?: string;
 };
 
 import type { FinalTestResult, FinalTestStatus } from '../../features/finalTest/application/types';
+import type { WritingPromptChoice } from '../../features/writing/application/types';
 import type { LevelUpResult } from '../../features/level/application/types';
 
 export type LessonResultParams = {
@@ -87,11 +92,14 @@ export type RootStackParamList = {
   ChallengeSession: { type: 'daily' | 'weekly' };
   ListeningTopics: undefined;
   ListeningSession: { clipId: string };
-  WritingHub: undefined;
+  /**
+   * `notice`: toast một lần khi quay về (vd. rời Soạn bài mà nháp chưa lưu được). `tab`: mở tab này (Kết quả → Bài đã
+   * nộp; Làm bài khác, Để sau → Đề bài); thiếu thì mở tab chọn lần trước.
+   */
+  WritingHub: { notice?: 'draftNotSaved'; tab?: HubTab } | undefined;
   WritingCompose: WritingComposeParams;
   WritingGrading: { submissionId: string };
   WritingResult: { submissionId: string };
-  WritingHistory: undefined;
   // Hồ sơ, xã hội, gamification.
   Streak: undefined;
   Badges: undefined;

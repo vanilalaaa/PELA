@@ -1,0 +1,12 @@
+{
+  "_note": "Topic của server giả cho GET /roadmap (tối thiểu, chỉ phục vụ chọn chủ đề Writing). Id, cấp, tên, thứ tự khớp db/seed/R__dev_seed.sql. Không dùng cho màn Lộ trình (vẫn chạy mock cũ).",
+  "topics": [
+    { "topicId": "70000000-0000-4000-8000-000000000003", "level": "A1", "name": "Daily Life", "orderIndex": 1 },
+    { "topicId": "70000000-0000-4000-8000-000000000004", "level": "A1", "name": "Work", "orderIndex": 2 },
+    { "topicId": "70000000-0000-4000-8000-000000000005", "level": "A1", "name": "Technology", "orderIndex": 3 },
+    { "topicId": "70000000-0000-4000-8000-000000000001", "level": "A2", "name": "Travel", "orderIndex": 1 },
+    { "topicId": "70000000-0000-4000-8000-000000000006", "level": "A2", "name": "Daily Life", "orderIndex": 2 },
+    { "topicId": "70000000-0000-4000-8000-000000000007", "level": "A2", "name": "Technology", "orderIndex": 3 },
+    { "topicId": "70000000-0000-4000-8000-000000000002", "level": "B1", "name": "Work", "orderIndex": 1 }
+  ]
+}

@@ -155,6 +155,17 @@ describe('fake server', () => {
     expect((await second.api.client.GET('/profile/me')).response.status).toBe(401);
   });
 
+  it('reset tắt mọi kịch bản dev, giữ "empty" vì đi theo chế độ Rỗng', async () => {
+    const server = createFakeServer();
+    server.defineScenario({ id: 'writing.quota', description: 'Hết lượt chấm' });
+    server.defineScenario({ id: 'writing.ai', description: 'AI lỗi' });
+    server.setScenario('writing.quota', true);
+    server.setScenario('writing.ai', true);
+    server.setScenario(EMPTY_SCENARIO, true);
+    await server.reset();
+    expect(server.scenarios().filter((s) => s.active).map((s) => s.id)).toEqual([EMPTY_SCENARIO]);
+  });
+
   it('kịch bản dev: có sẵn "empty", kịch bản lạ báo lỗi', () => {
     const server = createFakeServer();
     server.defineScenario({ id: 'writing.quota', description: 'Hết lượt chấm' });
