@@ -272,7 +272,7 @@ export function BlankSentence({
     <View style={styles.gap16}>
       <View style={[styles.sentenceCard, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface }]}>
         <View style={styles.sentence}>
-          {before ? <Text style={[theme.typeScale.bodyLg, styles.italic, { color: theme.colors.textPrimary }]}>{`“${before}`}</Text> : null}
+          {before ? <Text style={[theme.typeScale.body, { color: theme.colors.textSecondary }]}>{`“${before}`}</Text> : null}
           <View style={styles.blankRow}>
             <Pressable
               disabled={locked || !value}
@@ -290,7 +290,7 @@ export function BlankSentence({
             >
               {value ? <Text style={[theme.typeScale.answerLabel, { color: tone?.fg ?? theme.colors.textBrand }]}>{value}</Text> : null}
             </Pressable>
-            {after ? <Text style={[theme.typeScale.bodyLg, styles.italic, { color: theme.colors.textPrimary }]}>{`${after}”`}</Text> : null}
+            {after ? <Text style={[theme.typeScale.body, { color: theme.colors.textSecondary }]}>{`${after}”`}</Text> : null}
           </View>
         </View>
         {item.hint ? (
@@ -346,7 +346,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   gap12: { gap: 12 },
   gap16: { gap: 16 },
-  italic: { fontStyle: 'italic' },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   wordCard: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 14, borderRadius: 20, borderWidth: 2 },
   listen: { alignItems: 'center', gap: 8, paddingVertical: 6 },

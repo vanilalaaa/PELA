@@ -103,7 +103,7 @@ export function ListeningResultScreen() {
             <View key={i} style={styles.line}>
               <Text style={[theme.typeScale.bodyBold, { color: theme.colors.textBrand }]}>{line.speaker}</Text>
               <Text style={[theme.typeScale.bodyReading, { color: theme.colors.textPrimary }]}>{line.en}</Text>
-              {vm.showVi ? <Text style={[theme.typeScale.body, styles.italic, { color: theme.colors.textSecondary }]}>{line.vi}</Text> : null}
+              {vm.showVi ? <Text style={[theme.typeScale.caption, { color: theme.colors.textSecondary }]}>{line.vi}</Text> : null}
             </View>
           ))}
           <Button
@@ -125,7 +125,6 @@ const styles = StyleSheet.create({
   card: { padding: 20, gap: 10, alignItems: 'stretch' },
   center: { textAlign: 'center' },
   centered: { alignItems: 'center' },
-  italic: { fontStyle: 'italic' },
   starsRow: { alignItems: 'center', paddingVertical: 4 },
   qRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   line: { gap: 2, paddingVertical: 4 },

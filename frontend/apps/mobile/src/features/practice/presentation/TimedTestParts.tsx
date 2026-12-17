@@ -20,7 +20,7 @@ export function QuestionText({ text, blankA11y }: { text: string; blankA11y: str
   }
   const [before, after] = text.split(BLANK);
   return (
-    <Text style={[theme.typeScale.bodyLg, styles.italic, { color: theme.colors.textPrimary }]} accessibilityLabel={text.replace(BLANK, blankA11y)}>
+    <Text style={[theme.typeScale.body, { color: theme.colors.textSecondary }]} accessibilityLabel={text.replace(BLANK, blankA11y)}>
       {'“'}
       {before}
       <Text style={{ color: theme.colors.bgPrimary }}>{' _______ '}</Text>
@@ -66,7 +66,6 @@ export function ScoreThresholdBar({ score, passPercent }: { score: number; passP
 }
 
 const styles = StyleSheet.create({
-  italic: { fontStyle: 'italic' },
   scoreWrap: { paddingTop: 22 },
   barRow: { justifyContent: 'center' },
   marker: { position: 'absolute', width: 2, height: 22, marginLeft: -1, borderRadius: 1 },

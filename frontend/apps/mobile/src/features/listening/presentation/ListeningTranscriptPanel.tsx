@@ -16,8 +16,7 @@ export interface ListeningTranscriptPanelProps {
 
 /**
  * Bảng lời thoại (Figma 765:41533): nền trắng, bo 20, bóng sm, px 14 py 12, gap 12. Mỗi lượt lời: Avatar 32, tên người nói
- * (caption-bold), câu tiếng Anh nghiêng, bản dịch tiếng Việt ngay dưới. Câu căn cứ: nền blue-50 bo 6, chữ blue-700 đậm,
- * không nghiêng. Bảng chỉ mở được sau khi đã trả lời (Listening.Answer.Explain).
+ * (caption-bold), câu tiếng Anh, bản dịch tiếng Việt ngay dưới. Câu căn cứ: nền blue-50 bo 6, chữ blue-700 đậm. Bảng chỉ mở được sau khi đã trả lời (Listening.Answer.Explain).
  */
 export function ListeningTranscriptPanel({ lines, evidenceLine = null }: ListeningTranscriptPanelProps) {
   const theme = useTheme();
@@ -34,7 +33,7 @@ export function ListeningTranscriptPanel({ lines, evidenceLine = null }: Listeni
                 <Text style={[theme.typeScale.bodyStrong, { color: theme.colors.textLink }]}>{line.en}</Text>
               </View>
             ) : (
-              <Text style={[theme.typeScale.bodyBold, styles.en, { color: theme.colors.textPrimary }]}>{line.en}</Text>
+              <Text style={[theme.typeScale.bodyBold, { color: theme.colors.textPrimary }]}>{line.en}</Text>
             )}
             <Text style={[theme.typeScale.caption, { color: theme.colors.textSecondary }]}>{line.vi}</Text>
           </View>
@@ -48,6 +47,5 @@ const styles = StyleSheet.create({
   panel: { gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
   line: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   text: { flex: 1, gap: 2 },
-  en: { fontStyle: 'italic' },
   evidence: { borderRadius: 6, paddingHorizontal: 4 },
 });

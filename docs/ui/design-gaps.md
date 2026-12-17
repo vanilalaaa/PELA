@@ -104,9 +104,10 @@ Nhật ký các chỗ Figma chưa khớp hoặc chưa đủ so với SRS (`docs/
 
 ## Figma lệch SRS
 
-Chỗ Figma vẽ khác SRS; app làm theo SRS.
+Chỗ app cố ý khác Figma: Figma vẽ khác SRS (app làm theo SRS), hoặc app chưa có tài nguyên Figma dùng.
 
-| Màn | Figma | App làm theo SRS |
+| Màn | Figma | App |
 |---|---|---|
 | 38, 38c, 38d (đã trả lời) | Viên "★ +1" sau mỗi câu đúng | Không hiện +1 sao từng câu (BR-16, BR-36): sao tính theo cả bài, do server tính |
+| Toàn app (lời thoại, bản dịch, câu trích 38c, Bài học, Test) | Chữ nghiêng | App không có Nunito Italic (Android sẽ thay bằng font khác) và không nạp thêm font: bỏ nghiêng, câu trích và bản dịch dùng màu chữ phụ, cỡ nhỏ hơn; câu tiếng Anh trong lời thoại giữ đậm |
 

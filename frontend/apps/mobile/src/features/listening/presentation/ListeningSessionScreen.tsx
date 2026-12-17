@@ -329,12 +329,12 @@ function FillBlank({
   return (
     <>
       <View style={[styles.sentence, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface, borderRadius: theme.radii.answer }]} testID="listening-question">
-        <Text style={[theme.typeScale.bodyLg, styles.italic, { color: theme.colors.textPrimary }]}>
+        <Text style={[theme.typeScale.body, { color: theme.colors.textSecondary }]}>
           {/* Figma 38c: câu trích trong ngoặc kép. */}
           {hasBlank ? `“${before} ` : `“${before}”`}
         </Text>
         {hasBlank ? <InlineBlank value={picked} state={blankState} testID="listening-blank" /> : null}
-        {hasBlank ? <Text style={[theme.typeScale.bodyLg, styles.italic, { color: theme.colors.textPrimary }]}>{`${after}”`}</Text> : null}
+        {hasBlank ? <Text style={[theme.typeScale.body, { color: theme.colors.textSecondary }]}>{`${after}”`}</Text> : null}
       </View>
       <View style={styles.chips}>
         {question.options.map((label, i) => (
@@ -363,7 +363,6 @@ const styles = StyleSheet.create({
   options: { gap: 10 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   sentence: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, paddingHorizontal: 20, paddingVertical: 18 },
-  italic: { fontStyle: 'italic' },
   dialogueCard: { alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
   dialogueTop: { flexDirection: 'row', alignItems: 'center', gap: 12, width: '100%' },
   dialogueMeta: { flex: 1, gap: 6 },
