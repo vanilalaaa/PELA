@@ -5,7 +5,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useDevMockSettings } from '../core/infrastructure/mock';
 import { createMemoryKeyValueStore } from '../core/infrastructure/storage/keyValueStore';
-import { createMockChallengeRepository } from './challenge/infrastructure/MockChallengeRepository';
 import { createMockFinalTestRepository } from './finalTest/infrastructure/MockFinalTestRepository';
 import { createMockGamificationRepository } from './gamification/infrastructure/MockGamificationRepository';
 import { createMockLessonRepository } from './lesson/infrastructure/MockLessonRepository';
@@ -119,14 +118,6 @@ describe('Mock repositories', () => {
     }
     expect(last).toMatchObject({ passed: false, status: { locked: true, starsEarnedSinceLock: 18 } });
     await expect(run(repo.start('t'))).rejects.toMatchObject({ status: 423 });
-  });
-
-  it('challenge: daily 0–5 sao; chế độ lỗi ném MOCK_FORCED_ERROR', async () => {
-    const repo = createMockChallengeRepository();
-    expect((await run(repo.getCurrent('daily')))?.type).toBe('daily');
-    useDevMockSettings.getState().setMode('error');
-    const code = await run(repo.getCurrent('daily')).catch((e: { code: string }) => e.code);
-    expect(code).toBe('MOCK_FORCED_ERROR');
   });
 
   it('profile: đổi tên trả hồ sơ mới', async () => {

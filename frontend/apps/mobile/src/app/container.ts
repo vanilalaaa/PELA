@@ -41,6 +41,7 @@ import { clearDownloadedAudio, createExpoAudioPlayer, createExpoAudioPrefetch } 
 import { createFinalTestUseCases } from '../features/finalTest/application/finalTestUseCases';
 import { createWatermelonFinalTestProgressStore } from '../features/finalTest/infrastructure/WatermelonFinalTestProgressStore';
 import { createChallengeUseCases } from '../features/challenge/application/challengeUseCases';
+import { createApiChallengeRepository } from '../features/challenge/infrastructure/ApiChallengeRepository';
 import { createListeningUseCases } from '../features/listening/application/listeningUseCases';
 import { createApiListeningRepository } from '../features/listening/infrastructure/ApiListeningRepository';
 import { createWatermelonListeningContentCache, createWatermelonListeningOutbox } from '../features/listening/infrastructure/WatermelonListeningStores';
@@ -229,7 +230,7 @@ export const useCases: UseCases = {
     legacy('finalTest', legacyMocks.finalTest),
     createWatermelonFinalTestProgressStore(getDatabase),
   ),
-  challenge: createChallengeUseCases(legacy('challenge', legacyMocks.challenge)),
+  challenge: createChallengeUseCases(createApiChallengeRepository(clientFor('challenge'))),
   writing: createWritingUseCases(createApiWritingRepository(clientFor('writing'))),
   // Nháp Writing chỉ ở máy (Release 1.0); Bảng 6.8 có nháp trên server (API-4) chưa có trong openapi.
   writingDrafts: createWritingDraftUseCases(createWatermelonWritingDraftStore(getDatabase), idGenerator, () => new Date()),

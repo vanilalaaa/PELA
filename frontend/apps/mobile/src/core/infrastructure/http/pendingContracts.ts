@@ -45,6 +45,21 @@ export type ListeningClipViewDto = Omit<Schemas['ListeningClipView'], 'questions
   questions: (Schemas['ListeningClipView']['questions'][number] & { correctAnswer?: string | null; explanation?: string | null; evidenceLine?: number | null })[];
 };
 
+// PENDING API-59 (Challenge: đáp án và thông tin từ để chấm tạm trên máy): openapi ghi `ChallengeSession` "Không trả đáp
+// án", nhưng Figma 36 báo đúng/sai từng câu và kiến trúc (Hình 4.2) chấm tạm trên máy. Mỗi câu thêm `correctAnswer` và
+// `word` (nghĩa, IPA, từ loại, ví dụ) để giải thích. Không bắt buộc: server chưa trả thì app không báo đúng/sai từng câu.
+// Server vẫn chấm lại từ đáp án thô (BR-23).
+export type ChallengeWordDto = {
+  word: string;
+  meaning: string;
+  ipa?: string | null;
+  partOfSpeech?: string | null;
+  exampleSentence?: string | null;
+  exampleMeaning?: string | null;
+};
+export type ChallengeItemDto = Schemas['ChallengeSession']['items'][number] & { correctAnswer?: string | null; word?: ChallengeWordDto | null };
+export type ChallengeSessionDto = Omit<Schemas['ChallengeSession'], 'items'> & { items: ChallengeItemDto[] };
+
 /** Các endpoint chờ đặc tả; thêm theo từng feature (hiện không có: mọi đường dẫn mobile gọi đều đã có trong openapi). */
 export type PendingPaths = Record<never, never>;
 

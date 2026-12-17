@@ -11,7 +11,6 @@ import { createMockHomeRepository } from '../features/home/infrastructure/MockHo
 import { createMockRoadmapRepository } from '../features/roadmap/infrastructure/MockRoadmapRepository';
 import { createMockLessonRepository } from '../features/lesson/infrastructure/MockLessonRepository';
 import { createMockFinalTestRepository } from '../features/finalTest/infrastructure/MockFinalTestRepository';
-import { createMockChallengeRepository } from '../features/challenge/infrastructure/MockChallengeRepository';
 import { createMockProfileRepository } from '../features/profile/infrastructure/MockProfileRepository';
 import { createMockAccountRepository } from '../features/profile/infrastructure/MockAccountRepository';
 import { createMockSocialRepository } from '../features/social/infrastructure/MockSocialRepository';
@@ -37,7 +36,6 @@ export function createLegacyMocks(mockStore: KeyValueStore, session: LegacyMockS
     roadmap: () => createMockRoadmapRepository(mockStore),
     lesson: () => createMockLessonRepository(mockStore, session.stats),
     finalTest: () => createMockFinalTestRepository(mockStore),
-    challenge: createMockChallengeRepository,
     profile: () => createMockProfileRepository(mockStore, session.fullName, session.stats),
     account: () => createMockAccountRepository(mockStore, session.email, session.newTokens),
     social: () => createMockSocialRepository(mockStore),

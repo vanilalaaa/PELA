@@ -1,33 +1,85 @@
-import type { IsoDateTime, LocalDate, PracticeQuestion, RawAnswer } from '../../../domain/types';
+import type { IsoDateTime, LocalDate, QuestionType, Uuid } from '../../../domain/types';
 
-/** UC-08/09 Daily/Weekly Challenge (SRS 4.1.13, 4.1.14). Sinh theo luật, không gọi AI (BR-5, quyết định 3.2). */
+/** UC-08/09 Daily/Weekly Challenge. Sinh theo luật, không gọi AI (BR-5); hình dạng theo openapi (`ChallengeSession`). */
 export type ChallengeType = 'daily' | 'weekly';
 export type ChallengeItemSource = 'due_review' | 'weak' | 'new_vocab';
+export type ChallengeStatus = 'not_started' | 'in_progress' | 'completed';
 
-export interface ChallengeItem extends PracticeQuestion {
-  source: ChallengeItemSource;
+/** Thông tin từ của câu (API-59), để giải thích sau khi trả lời. */
+export interface ChallengeWord {
+  word: string;
+  meaning: string;
+  ipa: string | null;
+  partOfSpeech: string | null;
+  exampleSentence: string | null;
+  exampleMeaning: string | null;
+}
+
+export interface ChallengeQuestion {
+  itemId: Uuid;
   position: number;
+  vocabId: Uuid;
+  type: QuestionType;
+  source: ChallengeItemSource;
+  /** `mcq`: từ hoặc nghĩa; `fill_blank`: câu có `___`; `spelling`: nghĩa; `listen_choose`: rỗng. */
+  prompt: string;
+  options: string[];
+  hint: string | null;
+  answerLength: number | null;
+  audioUrl: string | null;
+  /** API-59; null = server không trả, app không báo đúng/sai từng câu. */
+  correctAnswer: string | null;
+  word: ChallengeWord | null;
 }
 
 export interface ChallengeSession {
-  challengeId: string;
+  sessionId: Uuid;
   type: ChallengeType;
   challengeDate: LocalDate;
   status: 'in_progress' | 'completed';
-  /** 0–5 daily, 0–6 weekly (BR-16, BR-17); null khi chưa xong. */
+  /** 0–5 Daily, 0–6 Weekly (BR-16, BR-17); null khi chưa xong. */
   starsEarned: number | null;
-  items: ChallengeItem[];
-  generatedAt: IsoDateTime;
+  maxStars: number;
+  correctCount: number | null;
+  totalCount: number;
+  items: ChallengeQuestion[];
 }
 
-export interface ChallengeSubmitInput {
-  challengeId: string;
-  answers: RawAnswer[];
+/** Đáp án thô gửi theo lô (BR-23); câu không gửi tính sai. */
+export interface ChallengeAnswer {
+  itemId: Uuid;
+  answer: string;
+  answeredAt: IsoDateTime;
 }
 
+/** Kết quả do server chấm lại. */
 export interface ChallengeResult {
-  challengeId: string;
+  sessionId: Uuid;
+  type: ChallengeType;
   correctCount: number;
   totalCount: number;
   starsEarned: number;
+  maxStars: number;
+  currentStreak: number;
+  reviewCardsUpdated: number;
+  /** Phiên này đã nộp trước đó: số liệu là kết quả đã lưu, không chấm lại. */
+  alreadyCompleted: boolean;
+}
+
+/** Thử thách của hôm nay (server quyết định Daily hay Weekly và ngày Weekly kế tiếp). */
+export interface TodayChallengeInfo {
+  date: LocalDate;
+  type: ChallengeType;
+  sessionId: Uuid | null;
+  status: ChallengeStatus;
+  questionCount: number;
+  answeredCount: number;
+  starsEarned: number | null;
+  maxStars: number;
+  nextWeeklyDate: LocalDate;
+}
+
+export interface PracticeHub {
+  challenge: TodayChallengeInfo;
+  dueReviewCount: number;
 }
