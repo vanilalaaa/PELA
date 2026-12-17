@@ -1,11 +1,11 @@
-import authFixture from '@pela/fixtures/mock/auth.json';
+import credentialsFixture from '@pela/fixtures/mock/credentials.json';
 import { fixture, mockCall } from '../../../core/infrastructure/mock';
 import { ApiRequestError } from '../../../core/infrastructure/http/ApiRequestError';
 import { createMemoryKeyValueStore, type KeyValueStore } from '../../../core/infrastructure/storage/keyValueStore';
 import { isDeleteWord } from '../application/accountRules';
 import type { AccountRepository, PendingEmailChange } from '../application/AccountRepository';
 
-const data = fixture<{ wrongPassword: string; samePassword: string }>(authFixture);
+const data = fixture<{ wrongPassword: string; samePassword: string }>(credentialsFixture);
 const KEY = 'mock.account';
 const RETENTION_DAYS = 30;
 const DAY = 24 * 60 * 60 * 1000;
@@ -37,11 +37,16 @@ export async function readMockAccount(store: KeyValueStore): Promise<MockAccount
 export const resetMockAccount = (store: KeyValueStore) => store.remove(KEY);
 
 /**
- * Mock UC-04 tài khoản (API-25). Mật khẩu sai khi bằng `wrongPassword` của fixture auth (cùng quy ước với đăng
+ * Mock UC-04 tài khoản (API-25). Mật khẩu sai khi bằng `wrongPassword` của credentials.json (cùng quy ước với đăng
  * nhập); sai 3 lần liên tiếp → 429 khóa 30 giây. Mật khẩu mới = mật khẩu cũ hoặc `samePassword` → SAME_PASSWORD.
  * Email mới `taken@example.com` → 409. Xóa tài khoản đánh dấu email để đăng nhập lại bị chặn.
  */
-export function createMockAccountRepository(store: KeyValueStore = createMemoryKeyValueStore(), getEmail: () => string | null = () => null): AccountRepository {
+/** `newTokens`: cặp token trả sau khi đổi mật khẩu; bản dev lấy phiên thật của server giả (auth đã chạy trên đó). */
+export function createMockAccountRepository(
+  store: KeyValueStore = createMemoryKeyValueStore(),
+  getEmail: () => string | null = () => null,
+  newTokens: () => { accessToken: string; refreshToken: string } = () => NEW_TOKENS,
+): AccountRepository {
   const act = async <T,>(run: (s: MockAccountState) => T | Promise<T>): Promise<T> => {
     const s = await readMockAccount(store);
     await mockCall(() => null, null);
@@ -77,7 +82,7 @@ export function createMockAccountRepository(store: KeyValueStore = createMemoryK
         if (newPassword === currentPassword || newPassword === data.samePassword) {
           throw new ApiRequestError(422, 'SAME_PASSWORD', 'New password must differ');
         }
-        return NEW_TOKENS;
+        return newTokens();
       }),
     getEmailChange: async () => {
       const s = await readMockAccount(store);

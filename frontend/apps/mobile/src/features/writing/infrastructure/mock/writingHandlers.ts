@@ -1,0 +1,429 @@
+import type { Schemas } from '@pela/api-contract';
+import { countWords } from '@pela/domain';
+import writingFixture from '@pela/fixtures/mock/writing.json';
+import type { CefrLevel } from '../../../../domain/types';
+import type { WritingHistoryPageDto } from '../../../../core/infrastructure/http/pendingContracts';
+import { EMPTY_SCENARIO, fail, reply, type FakeRequest, type FakeServer } from '../../../../core/infrastructure/fakeServer';
+
+/**
+ * Handler của server giả cho /practice/writing/* (Bảng 6.8; DTO theo openapi, lịch sử theo DTO tạm API-53).
+ * Bài nộp đi qua `pending` rồi tự thành `graded` sau `settings.gradeDelayMs` (chấm khi đọc lại); điểm, sao, lượt/ngày do
+ * server giả quyết như server thật (BR-23, BR-29). Không có màn nào gọi nháp (API-4) hay bỏ qua từ (API-5) nên chưa làm.
+ */
+
+type TaskType = NonNullable<Schemas['WritingBankPrompt']['taskType']>;
+type Status = Schemas['WritingSubmission']['status'];
+type IssueCategory = Schemas['WritingIssue']['category'];
+
+interface FixturePrompt {
+  questionId: string;
+  topic: string;
+  cefrLevel: CefrLevel;
+  taskType: TaskType;
+  minWords: number;
+  maxWords: number;
+  text: string;
+}
+
+export interface WritingFixture {
+  settings: {
+    dailyLimit: number;
+    aiPromptDailyLimit: number;
+    vocabSuggestionsMax: number;
+    freeformMinWords: number;
+    freeformMaxWords: number;
+    gradeDelayMs: number;
+    retryDelayMinutes: number;
+    starBands: { minScore: number; stars: number }[];
+  };
+  prompts: FixturePrompt[];
+  aiPrompt: { promptText: string; taskType: TaskType; minWords: number; maxWords: number };
+  grading: {
+    criteria: { task_achievement: number; coherence: number; vocabulary: number; grammar: number };
+    comment: string;
+    issues: { original: string; suggestion: string; category: IssueCategory; severity: 'error' | 'suggestion'; explanationVi: string }[];
+    vocabSuggestions: Omit<Schemas['WritingVocabSuggestion'], 'suggestionId' | 'status'>[];
+  };
+}
+
+export const WRITING_FIXTURE = writingFixture as unknown as WritingFixture;
+
+/** Kịch bản dev của Writing. */
+export const WRITING_SCENARIOS = {
+  quotaExceeded: 'writing.quotaExceeded',
+  aiFallback: 'writing.aiFallback',
+  retryQueued: 'writing.retryQueued',
+} as const;
+
+interface Graded {
+  score: number;
+  starsEarned: number;
+  criteria: WritingFixture['grading']['criteria'];
+  comment: string;
+  rewrites: string[];
+  issues: Schemas['WritingIssue'][];
+  suggestionIds: string[];
+  gradedAt: string;
+}
+
+interface StoredSubmission {
+  userId: string;
+  submissionId: string;
+  promptSource: Schemas['WritingSubmitRequest']['promptSource'];
+  promptQuestionId: string | null;
+  promptText: string | null;
+  text: string;
+  wordCount: number;
+  status: Status;
+  /** Thời điểm nhận bài (ms); bài nháp do hết lượt cũng có để sắp xếp. */
+  receivedMs: number;
+  submittedAt: string | null;
+  nextRetryAt: string | null;
+  graded: Graded | null;
+}
+
+interface StoredSuggestion extends Omit<Schemas['WritingVocabSuggestion'], 'status'> {
+  userId: string;
+  status: Schemas['WritingVocabSuggestion']['status'];
+  vocabId: string | null;
+  reviewCardId: string | null;
+}
+
+interface WritingState {
+  submissions: Record<string, StoredSubmission>;
+  /** Đề AI đã phát (ragCacheId → người nhận và nội dung). */
+  rag: Record<string, { userId: string; promptText: string; minWords: number; maxWords: number; issuedDay: string }>;
+  suggestions: Record<string, StoredSuggestion>;
+}
+
+export interface WritingHandlerDeps {
+  /** Trình độ của người học (đề lọc theo topic + trình độ). */
+  learnerLevel: () => CefrLevel | null;
+}
+
+/** Múi giờ của người học mặc định (`Me.timezone` = Asia/Ho_Chi_Minh, không có giờ mùa hè). */
+const TZ_OFFSET_MS = 7 * 3_600_000;
+const localDay = (ms: number) => new Date(ms + TZ_OFFSET_MS).toISOString().slice(0, 10);
+function nextMidnightIso(ms: number): string {
+  const local = new Date(ms + TZ_OFFSET_MS);
+  return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + 1) - TZ_OFFSET_MS).toISOString();
+}
+
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const findPhrase = (text: string, phrase: string) => new RegExp(`\\b${escapeRegExp(phrase)}\\b`, 'i').exec(text);
+const SENTENCE_END = /[.!?]+(\s+|$)/g;
+
+/** Chỉ số câu (đếm từ 0) chứa vị trí `offset`, và khoảng ký tự của câu đó. */
+function sentenceAt(text: string, offset: number): { index: number; start: number; end: number } {
+  let index = 0;
+  let start = 0;
+  for (const m of text.matchAll(SENTENCE_END)) {
+    const end = m.index! + m[0].length;
+    if (offset < end) return { index, start, end: m.index! + m[0].trimEnd().length };
+    index += 1;
+    start = end;
+  }
+  return { index, start, end: text.length };
+}
+
+const invalid = (field: string, message: string) => fail(422, 'VALIDATION_FAILED', { details: [{ field, message }] });
+
+export function registerWritingHandlers(server: FakeServer, deps: WritingHandlerDeps): void {
+  const data = WRITING_FIXTURE;
+  const state = server.slice<WritingState>('writing', () => ({ submissions: {}, rag: {}, suggestions: {} }));
+  const nowIso = () => new Date(server.now()).toISOString();
+
+  const promptsForLearner = (topic: string) => {
+    const level = deps.learnerLevel();
+    return data.prompts.filter((p) => p.cefrLevel === level && p.topic.toLowerCase() === topic.trim().toLowerCase());
+  };
+
+  const userSubmissions = (userId: string) => Object.values(state.get().submissions).filter((s) => s.userId === userId);
+
+  /** Bài đã làm đề này (không tính nháp và bài chấm hỏng). */
+  const hasDone = (userId: string, questionId: string) =>
+    userSubmissions(userId).some((s) => s.promptQuestionId === questionId && s.status !== 'draft' && s.status !== 'failed');
+
+  /** Lượt chấm đã dùng hôm nay: bài đã chấm và bài đang chờ chấm (openapi: chờ chấm cũng tính để không nộp vượt). */
+  const usedToday = (userId: string) => {
+    const today = localDay(server.now());
+    return userSubmissions(userId).filter(
+      (s) => s.submittedAt && localDay(Date.parse(s.submittedAt)) === today && ['pending', 'retry_queued', 'graded'].includes(s.status),
+    ).length;
+  };
+
+  function grade(sub: StoredSubmission): Graded {
+    const { criteria, comment } = data.grading;
+    const score = criteria.task_achievement + criteria.coherence + criteria.vocabulary + criteria.grammar;
+    const starsEarned = data.settings.starBands.find((b) => score >= b.minScore)?.stars ?? 0;
+
+    const issues: Schemas['WritingIssue'][] = [];
+    for (const template of data.grading.issues) {
+      const m = findPhrase(sub.text, template.original);
+      if (!m) continue;
+      issues.push({
+        issueId: server.nextId('a1000000'),
+        sentenceIndex: sentenceAt(sub.text, m.index).index,
+        startOffset: m.index,
+        endOffset: m.index + m[0].length,
+        original: m[0],
+        suggestion: template.suggestion,
+        category: template.category,
+        severity: template.severity,
+        explanationVi: template.explanationVi,
+      });
+    }
+
+    // Câu viết lại: mỗi câu có lỗi, thay cụm sai bằng gợi ý (từ cuối lên để giữ vị trí).
+    const rewrites: string[] = [];
+    for (const index of [...new Set(issues.map((i) => i.sentenceIndex))]) {
+      const inSentence = issues.filter((i) => i.sentenceIndex === index).sort((a, b) => b.startOffset - a.startOffset);
+      const range = sentenceAt(sub.text, inSentence[0]!.startOffset);
+      let sentence = sub.text.slice(range.start, range.end);
+      for (const issue of inSentence) {
+        const from = issue.startOffset - range.start;
+        sentence = sentence.slice(0, from) + issue.suggestion + sentence.slice(issue.endOffset - range.start);
+      }
+      rewrites.push(sentence.trim());
+    }
+
+    const suggestionIds: string[] = [];
+    for (const template of data.grading.vocabSuggestions) {
+      if (suggestionIds.length >= data.settings.vocabSuggestionsMax || !findPhrase(sub.text, template.learnerForm)) continue;
+      const suggestionId = server.nextId('b2000000');
+      state.get().suggestions[suggestionId] = { ...template, suggestionId, userId: sub.userId, status: 'suggested', vocabId: null, reviewCardId: null };
+      suggestionIds.push(suggestionId);
+    }
+    return { score, starsEarned, criteria, comment, rewrites, issues, suggestionIds, gradedAt: nowIso() };
+  }
+
+  /** Chấm khi đã đủ thời gian chờ (kịch bản retryQueued: AI lỗi, hẹn chấm lại). */
+  function settle(sub: StoredSubmission): StoredSubmission {
+    if (sub.status !== 'pending' || server.now() < sub.receivedMs + data.settings.gradeDelayMs) return sub;
+    state.set(state.get()); // đánh dấu cần lưu: GET cũng đổi trạng thái bài
+    if (server.isScenario(WRITING_SCENARIOS.retryQueued)) {
+      sub.status = 'retry_queued';
+      sub.nextRetryAt = new Date(server.now() + data.settings.retryDelayMinutes * 60_000).toISOString();
+      return sub;
+    }
+    sub.graded = grade(sub);
+    sub.status = 'graded';
+    sub.nextRetryAt = null;
+    return sub;
+  }
+
+  function toSubmissionDto(sub: StoredSubmission): Schemas['WritingSubmission'] {
+    const g = sub.graded;
+    return {
+      submissionId: sub.submissionId,
+      status: sub.status,
+      promptSource: sub.promptSource,
+      promptText: sub.promptText,
+      submittedText: sub.text,
+      wordCount: sub.wordCount,
+      score: g?.score ?? null,
+      starsEarned: g?.starsEarned ?? null,
+      ...(g ? { criteria: g.criteria } : {}),
+      comment: g?.comment ?? null,
+      rewrites: g?.rewrites ?? [],
+      issues: g?.issues ?? [],
+      vocabSuggestions: (g?.suggestionIds ?? []).map((id) => {
+        const { userId: _userId, vocabId: _vocabId, reviewCardId: _reviewCardId, ...dto } = state.get().suggestions[id]!;
+        return dto;
+      }),
+      submittedAt: sub.submittedAt,
+      gradedAt: g?.gradedAt ?? null,
+      nextRetryAt: sub.nextRetryAt,
+    };
+  }
+
+  server.on('GET /practice/writing/prompts', (req) => {
+    const topic = req.query.get('topic');
+    if (!topic) return invalid('topic', 'required');
+    const limit = Number(req.query.get('limit') ?? 10);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 20) return invalid('limit', 'must be 1-20');
+    if (!deps.learnerLevel()) return fail(422, 'LEVEL_REQUIRED');
+    if (server.isScenario(EMPTY_SCENARIO)) return reply<Schemas['WritingBankPrompt'][]>(200, []);
+    const items = promptsForLearner(topic)
+      .map((p) => ({ questionId: p.questionId, text: p.text, taskType: p.taskType, minWords: p.minWords, maxWords: p.maxWords, done: hasDone(req.userId!, p.questionId) }))
+      .sort((a, b) => Number(a.done) - Number(b.done))
+      .slice(0, limit);
+    return reply<Schemas['WritingBankPrompt'][]>(200, items);
+  });
+
+  server.on('POST /practice/writing/prompts/generate', (req) => {
+    const body = (req.body ?? {}) as Partial<Schemas['GenerateWritingPromptRequest']>;
+    if (!body.topic?.trim()) return invalid('topic', 'required');
+    if (!deps.learnerLevel()) return fail(422, 'LEVEL_REQUIRED');
+    const userId = req.userId!;
+    const today = localDay(server.now());
+    const aiUsed = Object.values(state.get().rag).filter((r) => r.userId === userId && r.issuedDay === today).length;
+    const fallbackReason = server.isScenario(WRITING_SCENARIOS.aiFallback)
+      ? 'TIMEOUT'
+      : aiUsed >= data.settings.aiPromptDailyLimit
+        ? 'DAILY_LIMIT'
+        : null;
+
+    if (fallbackReason) {
+      const candidates = promptsForLearner(body.topic);
+      const prompt = candidates.find((p) => !hasDone(userId, p.questionId)) ?? candidates[0];
+      if (!prompt) return fail(404, 'NO_PROMPT_AVAILABLE');
+      return reply<Schemas['WritingPromptChoice']>(200, {
+        promptSource: 'bank',
+        ragCacheId: null,
+        questionId: prompt.questionId,
+        promptText: prompt.text,
+        taskType: prompt.taskType,
+        minWords: prompt.minWords,
+        maxWords: prompt.maxWords,
+        cacheHit: false,
+        fallbackReason,
+      });
+    }
+
+    const ai = data.aiPrompt;
+    const ragCacheId = server.nextId('7c000000');
+    state.get().rag[ragCacheId] = { userId, promptText: ai.promptText, minWords: ai.minWords, maxWords: ai.maxWords, issuedDay: today };
+    return reply<Schemas['WritingPromptChoice']>(200, {
+      promptSource: 'ai_generated',
+      ragCacheId,
+      questionId: null,
+      promptText: ai.promptText,
+      taskType: body.taskType ?? ai.taskType,
+      minWords: ai.minWords,
+      maxWords: ai.maxWords,
+      cacheHit: false,
+      fallbackReason: null,
+    });
+  });
+
+  server.on('POST /practice/writing/submissions', (req) => submit(req));
+
+  function submit(req: FakeRequest): Response {
+    const body = (req.body ?? {}) as Partial<Schemas['WritingSubmitRequest']>;
+    const userId = req.userId!;
+    if (typeof body.submissionId !== 'string' || !body.submissionId) return invalid('submissionId', 'required');
+    if (typeof body.text !== 'string') return invalid('text', 'required');
+    if (!['bank', 'ai_generated', 'freeform'].includes(body.promptSource ?? '')) return invalid('promptSource', 'invalid');
+
+    const existing = state.get().submissions[body.submissionId];
+    if (existing && existing.userId !== userId) return fail(409, 'SUBMISSION_ID_CONFLICT');
+    // Gửi lại cùng id: trả trạng thái hiện tại, không nộp lần hai (trừ bài nháp do hết lượt).
+    if (existing && existing.status !== 'draft') {
+      const status = settle(existing).status as Schemas['WritingSubmitResult']['status'];
+      return reply<Schemas['WritingSubmitResult']>(202, { submissionId: existing.submissionId, status });
+    }
+
+    let promptText: string | null = null;
+    let range = { minWords: data.settings.freeformMinWords, maxWords: data.settings.freeformMaxWords };
+    if (body.promptSource === 'bank') {
+      if (!body.promptQuestionId) return invalid('promptQuestionId', 'required for bank');
+      const prompt = data.prompts.find((p) => p.questionId === body.promptQuestionId);
+      if (!prompt) return fail(404, 'PROMPT_NOT_FOUND');
+      promptText = prompt.text;
+      range = { minWords: prompt.minWords, maxWords: prompt.maxWords };
+    } else if (body.promptSource === 'ai_generated') {
+      if (!body.ragCacheId) return invalid('ragCacheId', 'required for ai_generated');
+      const rag = state.get().rag[body.ragCacheId];
+      if (!rag || rag.userId !== userId) return fail(404, 'PROMPT_NOT_FOUND');
+      promptText = rag.promptText;
+      range = { minWords: rag.minWords, maxWords: rag.maxWords };
+    }
+
+    const wordCount = countWords(body.text);
+    if (wordCount < range.minWords || wordCount > range.maxWords) {
+      return fail(422, 'WORD_COUNT_OUT_OF_RANGE', { details: { wordCount, ...range } });
+    }
+
+    const now = server.now();
+    const sub: StoredSubmission = {
+      userId,
+      submissionId: body.submissionId,
+      promptSource: body.promptSource!,
+      promptQuestionId: body.promptSource === 'bank' ? body.promptQuestionId! : null,
+      promptText,
+      text: body.text,
+      wordCount,
+      status: 'pending',
+      receivedMs: now,
+      submittedAt: new Date(now).toISOString(),
+      nextRetryAt: null,
+      graded: null,
+    };
+
+    if (server.isScenario(WRITING_SCENARIOS.quotaExceeded) || usedToday(userId) >= data.settings.dailyLimit) {
+      state.get().submissions[sub.submissionId] = { ...sub, status: 'draft', submittedAt: null };
+      return fail(429, 'WRITING_QUOTA_EXCEEDED', {
+        details: { submissionId: sub.submissionId, status: 'draft', dailyLimit: data.settings.dailyLimit, resetsAt: nextMidnightIso(now) },
+      });
+    }
+    state.get().submissions[sub.submissionId] = sub;
+    return reply<Schemas['WritingSubmitResult']>(202, { submissionId: sub.submissionId, status: 'pending' });
+  }
+
+  server.on('GET /practice/writing/submissions/{submissionId}', (req) => {
+    const sub = state.get().submissions[req.params.submissionId!];
+    if (!sub || sub.userId !== req.userId) return fail(404, 'SUBMISSION_NOT_FOUND');
+    return reply(200, toSubmissionDto(settle(sub)));
+  });
+
+  server.on('GET /practice/writing/history', (req) => {
+    const page = Number(req.query.get('page') ?? 1);
+    const limit = Number(req.query.get('limit') ?? 20);
+    if (!Number.isInteger(page) || page < 1) return invalid('page', 'must be >= 1');
+    if (!Number.isInteger(limit) || limit < 1 || limit > 50) return invalid('limit', 'must be 1-50');
+    const all = server.isScenario(EMPTY_SCENARIO)
+      ? []
+      : userSubmissions(req.userId!)
+          .map(settle)
+          .sort((a, b) => b.receivedMs - a.receivedMs);
+    const graded = all.filter((s) => s.graded);
+    const categories = new Map<string, number>();
+    for (const issue of graded.flatMap((s) => s.graded!.issues)) categories.set(issue.category, (categories.get(issue.category) ?? 0) + 1);
+    return reply<WritingHistoryPageDto>(200, {
+      items: all.slice((page - 1) * limit, page * limit).map((s) => ({
+        submissionId: s.submissionId,
+        status: s.status,
+        promptSource: s.promptSource,
+        promptText: s.promptText,
+        wordCount: s.wordCount,
+        score: s.graded?.score ?? null,
+        starsEarned: s.graded?.starsEarned ?? null,
+        submittedAt: s.submittedAt,
+        gradedAt: s.graded?.gradedAt ?? null,
+      })),
+      scoreTrend: [...graded]
+        .sort((a, b) => a.graded!.gradedAt.localeCompare(b.graded!.gradedAt) || a.receivedMs - b.receivedMs)
+        .map((s) => ({ submissionId: s.submissionId, gradedAt: s.graded!.gradedAt, score: s.graded!.score })),
+      topIssueCategories: [...categories].map(([category, count]) => ({ category, count })).sort((a, b) => b.count - a.count),
+      page,
+      limit,
+      total: all.length,
+    });
+  });
+
+  server.on('POST /practice/writing/vocab-suggestions/{suggestionId}/add', (req) => {
+    const suggestion = state.get().suggestions[req.params.suggestionId!];
+    if (!suggestion || suggestion.userId !== req.userId) return fail(404, 'SUGGESTION_NOT_FOUND');
+    if (suggestion.status === 'dismissed') return fail(409, 'SUGGESTION_DISMISSED');
+    if (suggestion.status === 'suggested') {
+      suggestion.status = 'added';
+      suggestion.vocabId = server.nextId('7e500000');
+      suggestion.reviewCardId = server.nextId('7e600000');
+    }
+    return reply(200, {
+      suggestionId: suggestion.suggestionId,
+      status: suggestion.status as 'added' | 'auto_added',
+      vocabId: suggestion.vocabId!,
+      reviewCardId: suggestion.reviewCardId,
+    });
+  });
+
+  for (const [id, description] of [
+    [WRITING_SCENARIOS.quotaExceeded, 'Writing: hết lượt chấm hôm nay (429)'],
+    [WRITING_SCENARIOS.aiFallback, 'Writing: AI tạo đề lỗi, trả đề có sẵn'],
+    [WRITING_SCENARIOS.retryQueued, 'Writing: AI chấm lỗi, hẹn chấm lại'],
+  ] as const) {
+    server.defineScenario({ id, description });
+  }
+}

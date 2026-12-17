@@ -60,10 +60,10 @@ describe('auth use cases', () => {
     await createAuthUseCases(repo(), tokens).logout();
     expect(await tokens.get()).toBeNull();
   });
-  it('logout vẫn xoá token khi server lỗi / mất mạng', async () => {
+  it('logout vẫn xoá token và không ném lỗi khi server lỗi / mất mạng', async () => {
     const tokens = createMemoryTokenStore(TOKENS);
     const auth = createAuthUseCases(repo({ logout: () => Promise.reject(new Error('offline')) }), tokens);
-    await expect(auth.logout()).rejects.toThrow('offline');
+    await expect(auth.logout()).resolves.toBeUndefined();
     expect(await tokens.get()).toBeNull();
   });
   it('restoreSession: không token → null, không gọi /me', async () => {

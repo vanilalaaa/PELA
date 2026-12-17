@@ -60,7 +60,7 @@
     "answerSample": "grateful",
     "sectionDisplay": "Display",
     "mockTitle": "Mock data",
-    "mockHint": "Applies to every mock repository. Chips: actual data source of each feature.",
+    "mockHint": "Applies to every mock: legacy mocks and the fake server (auth, writing). Chips: actual data source of each feature.",
     "mockMode": {
       "normal": "Normal",
       "error": "Force error",

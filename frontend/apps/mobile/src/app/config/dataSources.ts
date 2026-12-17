@@ -1,6 +1,10 @@
 /**
- * Bảng chọn nguồn dữ liệu cho từng tính năng. Chuyển một tính năng sang API thật = đổi một
- * dòng ở đây (UI không đổi). Chỉ tính năng đã có endpoint trong OpenAPI mới được đặt 'api'.
+ * Bảng chọn nguồn dữ liệu cho từng tính năng. Quy tắc (thống nhất với admin-web, docs/api-requests.md):
+ * - 'api': tính năng đã có `Api<Feature>Repository` và endpoint có trong openapi HOẶC Bảng 6.3–6.12 của tài liệu kiến trúc
+ *   (DTO tạm ở `core/infrastructure/http/pendingContracts.ts`). Có EXPO_PUBLIC_API_BASE_URL thì gọi backend thật; không có
+ *   (hoặc ép mock) thì chạy CÙNG repository đó trên server giả của `app/mockWiring.ts`. Không trộn mock với API trong một luồng.
+ * - 'mock': tính năng chưa chuyển, chạy mock kiểu cũ (`app/legacyMocks.ts`).
+ * Thao tác không có trong cả openapi lẫn Bảng 6.x chỉ chạy ở mock; ở chế độ API thì ẩn hoặc dùng giá trị mặc định theo SRS.
  */
 export const FEATURES = [
   'auth',
@@ -14,6 +18,7 @@ export const FEATURES = [
   'writing',
   'listening',
   'profile',
+  'account',
   'social',
   'gamification',
   'settings',
@@ -25,6 +30,7 @@ export type FeatureName = (typeof FEATURES)[number];
 export type DataSource = 'api' | 'mock';
 
 export const dataSources: Record<FeatureName, DataSource> = {
+  // /auth/*, /me (Bảng 6.3, openapi).
   auth: 'api',
   onboarding: 'mock',
   placement: 'mock',
@@ -33,9 +39,13 @@ export const dataSources: Record<FeatureName, DataSource> = {
   lesson: 'mock',
   finalTest: 'mock',
   challenge: 'mock',
+  // /practice/writing/* (Bảng 6.8, openapi); lịch sử theo Bảng 6.8 với DTO tạm (API-53).
   writing: 'api',
   listening: 'mock',
   profile: 'mock',
+  // Đổi mật khẩu, đổi email, xóa tài khoản (UC-04): `/account/*` có một phần trong openapi; xác nhận mật khẩu, xem/gửi lại/hủy đổi
+  // email, số ngày lưu không có trong thiết kế (API-25) nên khi chuyển sang 'api' phải ẩn hoặc dùng mặc định SRS (BR-33).
+  account: 'mock',
   social: 'mock',
   gamification: 'mock',
   settings: 'mock',

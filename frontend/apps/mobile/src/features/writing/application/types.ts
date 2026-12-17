@@ -11,6 +11,18 @@ export type WritingIssue = Schemas['WritingIssue'];
 export type WritingVocabSuggestion = Schemas['WritingVocabSuggestion'];
 export type WritingHistory = Schemas['WritingHistory'];
 
+/** Một trang lịch sử (Bảng 6.8 có phân trang; docs/api-requests.md API-53). */
+export interface WritingHistoryPage extends WritingHistory {
+  page: number;
+  limit: number;
+  total: number;
+}
+
+export interface WritingHistoryQuery {
+  page?: number;
+  limit?: number;
+}
+
 export interface AddVocabSuggestionResult {
   suggestionId: string;
   status: 'added' | 'auto_added';

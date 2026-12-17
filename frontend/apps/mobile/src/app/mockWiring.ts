@@ -1,0 +1,97 @@
+/**
+ * Nơi DUY NHẤT (ngoài test và các mock cũ ở `legacyMocks.ts`) được import server giả, `core/infrastructure/mock` và
+ * `@pela/fixtures/mock` (luật dependency-cruiser). Bản production không có file này: metro.config.js trỏ
+ * `app/mockWiring` sang `mockWiring.stub.ts` (trả null), nên server giả và công cụ dev không vào bundle.
+ */
+import { createApiClient } from '../core/infrastructure/http/createApiClient';
+import { createFakeServer, followDevMockMode } from '../core/infrastructure/fakeServer';
+import {
+  FINAL_TEST_OUTCOME_MODES,
+  INITIAL_ONBOARDING,
+  LEARNING_VARIANTS,
+  pickMockLatency,
+  useDevFinalTestOutcome,
+  useDevLearningVariant,
+  useDevMockSettings,
+  writeMockOnboarding,
+} from '../core/infrastructure/mock';
+import { AUTH_FIXTURE, registerAuthHandlers } from '../features/auth/infrastructure/mock/authHandlers';
+import { registerWritingHandlers } from '../features/writing/infrastructure/mock/writingHandlers';
+import { createWatermelonSurveyDraftStore } from '../features/onboarding/infrastructure/WatermelonSurveyDraftStore';
+import { createWatermelonPlacementProgressStore } from '../features/placement/infrastructure/WatermelonPlacementProgressStore';
+import { resetMockPlacement } from '../features/placement/infrastructure/MockPlacementRepository';
+import { resetMockFinalTest } from '../features/finalTest/infrastructure/MockFinalTestRepository';
+import { resetMockLevel } from '../features/level/infrastructure/MockLevelRepository';
+import { createWatermelonLevelProgressStore } from '../features/level/infrastructure/WatermelonLevelProgressStore';
+import { readMockGoogleAccount, resetMockProfile, setMockGoogleAccount } from '../features/profile/infrastructure/MockProfileRepository';
+import { resetMockAccount } from '../features/profile/infrastructure/MockAccountRepository';
+import { resetMockBadges } from '../features/gamification/infrastructure/MockGamificationRepository';
+import { resetMockSocial } from '../features/social/infrastructure/MockSocialRepository';
+import { resetSnapshotResources } from './hooks/useSnapshotResource';
+import type { CreateMockWiring, DevMockMode } from './mockWiringTypes';
+
+const MOCK_MODES: readonly DevMockMode[] = ['normal', 'error', 'empty'];
+
+export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSessionExpired, getDatabase, getUseCases }) => {
+  const server = createFakeServer({ store: mockStore, latencyMs: () => pickMockLatency(Math.random()) });
+  registerAuthHandlers(server, { legacyAccountStore: mockStore });
+  registerWritingHandlers(server, { learnerLevel: () => AUTH_FIXTURE.me.cefrLevel ?? null });
+  followDevMockMode(server, () => useDevMockSettings.getState().mode, (listener) => useDevMockSettings.subscribe(listener));
+  const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired, fetchFn: server.fetch });
+
+  return {
+    client,
+    issueSession() {
+      const { accessToken, refreshToken } = server.sessions.issue(AUTH_FIXTURE.me.userId);
+      void server.flush();
+      return { accessToken, refreshToken };
+    },
+    dev: {
+      mockMode: {
+        options: MOCK_MODES,
+        useValue: () => [useDevMockSettings((s) => s.mode), useDevMockSettings((s) => s.setMode)],
+      },
+      learningVariant: {
+        options: LEARNING_VARIANTS,
+        useValue: () => [useDevLearningVariant((s) => s.variant), useDevLearningVariant((s) => s.setVariant) as (v: string) => void],
+      },
+      finalTestOutcome: {
+        options: FINAL_TEST_OUTCOME_MODES,
+        useValue: () => [useDevFinalTestOutcome((s) => s.mode), useDevFinalTestOutcome((s) => s.setMode) as (m: string) => void],
+      },
+      // Về surveyPending và xoá nháp khảo sát, giữ phiên; caller tự chuyển session sang nhánh Onboarding.
+      async resetOnboarding() {
+        await writeMockOnboarding(mockStore, INITIAL_ONBOARDING);
+        await resetMockPlacement(mockStore);
+        await createWatermelonSurveyDraftStore(getDatabase).clear();
+        await createWatermelonPlacementProgressStore(getDatabase).clear();
+      },
+      resetFinalTest: () => resetMockFinalTest(mockStore),
+      async resetLevel() {
+        await resetMockLevel(mockStore);
+        await createWatermelonLevelProgressStore(getDatabase).clear();
+      },
+      async resetProfile() {
+        await Promise.all([resetMockProfile(mockStore), resetMockBadges(mockStore), getUseCases().profile.snapshots.clear()]);
+      },
+      async resetSocial() {
+        await Promise.all([resetMockSocial(mockStore), getUseCases().social.snapshots.clear(), getUseCases().profile.snapshots.clear()]);
+      },
+      async resetAccount() {
+        await resetMockAccount(mockStore);
+        await setMockGoogleAccount(mockStore, false);
+        await getUseCases().profile.snapshots.clear();
+      },
+      async toggleGoogleAccount() {
+        const next = !(await readMockGoogleAccount(mockStore));
+        await setMockGoogleAccount(mockStore, next);
+        await getUseCases().profile.snapshots.clear();
+        resetSnapshotResources();
+        return next;
+      },
+      scenarios: () => server.scenarios(),
+      setScenario: (id, active) => server.setScenario(id, active),
+      resetFakeServer: () => server.reset(),
+    },
+  };
+};

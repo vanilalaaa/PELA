@@ -14,8 +14,12 @@ describe('resolveDataSource', () => {
   it('chưa có base URL → mock', () => {
     expect(resolveDataSource('writing', { forced: undefined, apiBaseUrl: null })).toBe('mock');
   });
-  it('chỉ auth và writing là api (có endpoint trong OpenAPI)', () => {
+  it('chỉ auth và writing là api (đã có Api repository; endpoint trong openapi hoặc Bảng 6.x)', () => {
     expect(FEATURES.filter((f) => dataSources[f] === 'api').sort()).toEqual(['auth', 'writing']);
-    expect(FEATURES).toHaveLength(16);
+    expect(FEATURES).toHaveLength(17);
+  });
+  it('account có trong bảng và đang chạy mock', () => {
+    expect(dataSources.account).toBe('mock');
+    expect(resolveDataSource('account', { forced: undefined, apiBaseUrl: URL })).toBe('mock');
   });
 });

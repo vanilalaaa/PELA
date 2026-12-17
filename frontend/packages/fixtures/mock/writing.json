@@ -1,46 +1,51 @@
 {
+  "_note": "Dữ liệu server giả của mobile cho /practice/writing/*. 'prompts' là đề Writing của seed (db/seed/R__dev_seed.sql, id 9a000000-…: Travel A2 và Work B1, kèm topic và cefrLevel để lọc theo trình độ người học). 'settings' bám system_setting (writing.daily_limit, writing.ai_prompt_daily_limit, writing.vocab_suggestions_max, star.writing_bands; giới hạn 20–300 từ của bài tự do). 'grading' là kết quả chấm mẫu: điểm 4 tiêu chí cố định; lỗi và 'từ đáng học' chỉ hiện khi bài có đúng cụm 'original' / 'learnerForm' (vị trí do server giả tính trên bài nộp).",
+  "settings": {
+    "dailyLimit": 5,
+    "aiPromptDailyLimit": 10,
+    "vocabSuggestionsMax": 3,
+    "freeformMinWords": 20,
+    "freeformMaxWords": 300,
+    "gradeDelayMs": 4000,
+    "retryDelayMinutes": 5,
+    "starBands": [
+      { "minScore": 90, "stars": 5 },
+      { "minScore": 75, "stars": 4 },
+      { "minScore": 60, "stars": 3 },
+      { "minScore": 40, "stars": 2 },
+      { "minScore": 20, "stars": 1 }
+    ]
+  },
   "prompts": [
-    { "questionId": "5b000000-0000-4000-8000-000000000001", "text": "Write an email to a friend about your last weekend.", "taskType": "email", "minWords": 50, "maxWords": 120, "done": false },
-    { "questionId": "5b000000-0000-4000-8000-000000000002", "text": "Describe your favourite place in your city.", "taskType": "paragraph", "minWords": 60, "maxWords": 150, "done": true }
+    { "questionId": "9a000000-0000-4000-8000-000000000101", "topic": "Travel", "cefrLevel": "A2", "taskType": "email", "minWords": 50, "maxWords": 100, "text": "Write an email to a friend about your last holiday. Say where you went, how you travelled and what you liked most." },
+    { "questionId": "9a000000-0000-4000-8000-000000000102", "topic": "Travel", "cefrLevel": "A2", "taskType": "paragraph", "minWords": 50, "maxWords": 100, "text": "Describe a place in your country that tourists should visit. Explain why it is special." },
+    { "questionId": "9a000000-0000-4000-8000-000000000103", "topic": "Travel", "cefrLevel": "A2", "taskType": "email", "minWords": 50, "maxWords": 100, "text": "Write a message to a hotel to book a room. Include the dates, the number of people and one question." },
+    { "questionId": "9a000000-0000-4000-8000-000000000104", "topic": "Travel", "cefrLevel": "A2", "taskType": "paragraph", "minWords": 50, "maxWords": 100, "text": "Tell the story of a problem you had on a trip, for example a delay or lost luggage. What happened and what did you do?" },
+    { "questionId": "9a000000-0000-4000-8000-000000000105", "topic": "Travel", "cefrLevel": "A2", "taskType": "paragraph", "minWords": 50, "maxWords": 100, "text": "Do you prefer travelling by train or by plane? Give reasons for your answer." },
+    { "questionId": "9a000000-0000-4000-8000-000000000106", "topic": "Travel", "cefrLevel": "A2", "taskType": "paragraph", "minWords": 50, "maxWords": 100, "text": "Write a short plan for a weekend trip: where you will go, what you will pack and what you will do each day." },
+    { "questionId": "9a000000-0000-4000-8000-000000000201", "topic": "Work", "cefrLevel": "B1", "taskType": "email", "minWords": 80, "maxWords": 150, "text": "Write an email to your manager asking to move a meeting. Explain why and suggest a new time." },
+    { "questionId": "9a000000-0000-4000-8000-000000000202", "topic": "Work", "cefrLevel": "B1", "taskType": "essay", "minWords": 80, "maxWords": 150, "text": "Describe your ideal job. What would you do every day and why would you enjoy it?" },
+    { "questionId": "9a000000-0000-4000-8000-000000000203", "topic": "Work", "cefrLevel": "B1", "taskType": "essay", "minWords": 80, "maxWords": 150, "text": "Some people prefer working from home, others prefer the office. Which do you prefer? Give reasons." },
+    { "questionId": "9a000000-0000-4000-8000-000000000204", "topic": "Work", "cefrLevel": "B1", "taskType": "paragraph", "minWords": 80, "maxWords": 150, "text": "Write a short report about a project you finished. What was the goal, what went well and what was difficult?" },
+    { "questionId": "9a000000-0000-4000-8000-000000000205", "topic": "Work", "cefrLevel": "B1", "taskType": "email", "minWords": 80, "maxWords": 150, "text": "Write a cover letter for a part-time job. Describe your skills and experience." },
+    { "questionId": "9a000000-0000-4000-8000-000000000206", "topic": "Work", "cefrLevel": "B1", "taskType": "paragraph", "minWords": 80, "maxWords": 150, "text": "Give advice to a new colleague on their first week at work. What should they do and avoid?" }
   ],
-  "generated": {
-    "promptSource": "ai_generated",
-    "ragCacheId": "7c000000-0000-4000-8000-000000000001",
-    "questionId": null,
-    "promptText": "Write a short paragraph about a hobby you would like to try.",
+  "aiPrompt": {
+    "promptText": "Write a short paragraph about a trip you would like to take next year. Say where you want to go and why.",
     "taskType": "paragraph",
     "minWords": 50,
-    "maxWords": 150,
-    "cacheHit": false,
-    "fallbackReason": null
+    "maxWords": 100
   },
-  "submission": {
-    "submissionId": "8d000000-0000-4000-8000-000000000001",
-    "status": "graded",
-    "promptSource": "bank",
-    "promptText": "Write an email to a friend about your last weekend.",
-    "submittedText": "Hi Lan, last weekend I go to the beach with my family. It was very fun.",
-    "wordCount": 15,
-    "score": 72,
-    "starsEarned": 3,
+  "grading": {
     "criteria": { "task_achievement": 19, "coherence": 18, "vocabulary": 17, "grammar": 18 },
-    "comment": "Bài viết rõ ý, cần chú ý thì của động từ.",
-    "rewrites": ["Hi Lan, last weekend I went to the beach with my family. It was a lot of fun."],
+    "comment": "Bài viết rõ ý và đúng yêu cầu của đề. Cần chú ý thì quá khứ của động từ khi kể chuyện đã xảy ra.",
     "issues": [
-      { "issueId": "a1000000-0000-4000-8000-000000000001", "sentenceIndex": 0, "startOffset": 22, "endOffset": 24, "original": "go", "suggestion": "went", "category": "grammar", "severity": "error", "explanationVi": "Dùng quá khứ đơn cho hành động đã xảy ra." }
+      { "original": "go", "suggestion": "went", "category": "grammar", "severity": "error", "explanationVi": "Dùng quá khứ đơn cho hành động đã xảy ra." },
+      { "original": "very fun", "suggestion": "a lot of fun", "category": "word_choice", "severity": "suggestion", "explanationVi": "\"Fun\" là danh từ, nên nói \"a lot of fun\" hoặc \"really fun\"." }
     ],
     "vocabSuggestions": [
-      { "suggestionId": "b2000000-0000-4000-8000-000000000001", "learnerForm": "very fun", "word": "enjoyable", "reason": "better_alternative", "meaningVi": "thú vị, dễ chịu", "cefrLevel": "B1", "status": "suggested" }
-    ],
-    "submittedAt": "2026-11-16T12:00:00Z",
-    "gradedAt": "2026-11-16T12:00:20Z",
-    "nextRetryAt": null
-  },
-  "history": {
-    "items": [
-      { "submissionId": "8d000000-0000-4000-8000-000000000001", "status": "graded", "promptSource": "bank", "promptText": "Write an email to a friend about your last weekend.", "wordCount": 15, "score": 72, "starsEarned": 3, "submittedAt": "2026-11-16T12:00:00Z", "gradedAt": "2026-11-16T12:00:20Z" }
-    ],
-    "scoreTrend": [{ "submissionId": "8d000000-0000-4000-8000-000000000001", "gradedAt": "2026-11-16T12:00:20Z", "score": 72 }],
-    "topIssueCategories": [{ "category": "grammar", "count": 1 }]
+      { "learnerForm": "very fun", "word": "enjoyable", "reason": "better_alternative", "meaningVi": "thú vị, dễ chịu", "cefrLevel": "B1" },
+      { "learnerForm": "beautifull", "word": "beautiful", "reason": "misspelled", "meaningVi": "đẹp", "cefrLevel": "A1" }
+    ]
   }
 }

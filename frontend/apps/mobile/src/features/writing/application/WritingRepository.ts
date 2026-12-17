@@ -2,7 +2,8 @@ import type {
   AddVocabSuggestionResult,
   GenerateWritingPromptInput,
   WritingBankPrompt,
-  WritingHistory,
+  WritingHistoryPage,
+  WritingHistoryQuery,
   WritingPromptChoice,
   WritingSubmission,
   WritingSubmitInput,
@@ -17,6 +18,7 @@ export interface WritingRepository {
   /** `submissionId` do client sinh; gửi lại cùng id là an toàn. */
   submit(input: WritingSubmitInput): Promise<WritingSubmitResult>;
   getSubmission(submissionId: string): Promise<WritingSubmission>;
-  getHistory(limit?: number): Promise<WritingHistory>;
+  /** Bài mới nhất trước; `scoreTrend` cũ → mới. */
+  getHistory(query?: WritingHistoryQuery): Promise<WritingHistoryPage>;
   addVocabSuggestion(suggestionId: string): Promise<AddVocabSuggestionResult>;
 }

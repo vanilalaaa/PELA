@@ -16,8 +16,13 @@ Quy tắc chung của repo nằm ở [`/AGENTS.md`](../../../AGENTS.md) và đư
 npx expo install <package>   # luôn dùng để thêm thư viện — chọn phiên bản tương thích SDK
 npx expo run:android         # tạo và chạy dev build (không dùng Expo Go)
 pnpm --filter mobile start   # Metro cho dev build
-pnpm --filter mobile typecheck
 npx expo-doctor
+```
+
+Kiểm tra trước mỗi commit, chạy từ `frontend/`, giống CI (lint gồm cả `react-hooks/rules-of-hooks` của oxlint):
+
+```bash
+pnpm typecheck && pnpm lint && pnpm --filter mobile test && pnpm depcruise
 ```
 
 ## Cấu trúc
