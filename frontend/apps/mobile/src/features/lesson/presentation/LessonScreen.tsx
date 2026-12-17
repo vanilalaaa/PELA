@@ -12,7 +12,8 @@ import type { RootStackParamList } from '../../../app/navigation/types';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
 import { capitalize, countKinds, highlight, vocabOf } from '../application/lessonView';
 import type { LessonCardItem, LessonQuestionItem } from '../application/types';
-import { BlankSentence, FeedbackSheet, LessonTopBar, LetterTiles, ListenPanel, QuestionHeader, SpeakerButton, WordCard } from './LessonParts';
+import { BlankSentence, LessonTopBar, LetterTiles, ListenPanel, QuestionHeader, SpeakerButton, WordCard } from '../../practice/presentation/QuestionParts';
+import { FeedbackSheet } from './LessonParts';
 import { useLessonViewModel } from './useLessonViewModel';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;

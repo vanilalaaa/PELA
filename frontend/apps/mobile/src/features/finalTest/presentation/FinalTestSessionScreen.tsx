@@ -7,7 +7,7 @@ import { AnswerOption, Button, ConfirmDialog, InlineAlert, Screen } from '../../
 import { PelaIcon, UIIcon } from '../../../core/ui/icons';
 import type { RootStackParamList } from '../../../app/navigation/types';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
-import { BlankSentence, LessonTopBar, LetterTiles, ListenPanel, QuestionHeader, WordCard } from '../../lesson/presentation/LessonParts';
+import { BlankSentence, LessonTopBar, LetterTiles, ListenPanel, QuestionHeader, WordCard } from '../../practice/presentation/QuestionParts';
 import { useFinalTestSessionViewModel } from './useFinalTestViewModels';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
