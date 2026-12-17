@@ -1531,7 +1531,8 @@
       "done": "Completed · {{earned}}/{{max}} stars",
       "due_one": "{{count}} card due for review",
       "due_other": "{{count}} cards due for review",
-      "weeklyOpens": "Weekly challenge opens on {{date}}"
+      "weeklyOpens": "Weekly challenge opens on {{date}}",
+      "pending": "Finished · Waiting to sync"
     },
     "listening": {
       "title": "Listening",
@@ -1567,11 +1568,6 @@
     },
     "submitFailed": "Could not submit. Your answers are kept, please try again.",
     "done": {
-      "title": {
-        "daily": "You finished today’s challenge",
-        "weekly": "You finished the weekly challenge"
-      },
-      "body": "{{correct}}/{{total}} correct, {{stars}}/{{max}} stars.",
       "back": "Back to Practice"
     },
     "openError": {
@@ -1593,6 +1589,25 @@
         "body": "You can take today’s challenge meanwhile.",
         "action": "Take today’s challenge"
       }
+    },
+    "result": {
+      "title": {
+        "daily": "Challenge complete",
+        "weekly": "Weekly challenge complete"
+      },
+      "streakLabel": "Day streak",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "streakNote": "Your streak counts for today.",
+      "correct": "Correct",
+      "correctProvisional": "Correct (provisional)",
+      "stars": "Stars earned",
+      "starsPending": "Stars pending sync",
+      "review_one": "Word to review",
+      "review_other": "{{count}} words to review",
+      "queuedOffline": "Saved on this device. It will be sent when you are online.",
+      "queuedOnline": "Could not send yet. It is saved on this device.",
+      "send": "Send again"
     }
   }
 }

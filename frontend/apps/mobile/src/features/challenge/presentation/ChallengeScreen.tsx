@@ -23,8 +23,9 @@ import { PelaIcon, UIIcon } from '../../../core/ui/icons';
 import { useTheme } from '../../../core/ui/theme';
 import { BlankSentence, LetterTiles, ListenPanel, PromptCard, WordCard } from '../../practice/presentation/QuestionParts';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
-import { hasNoDueCards, mcqDirection, slotCount, type ChallengeOpenError } from '../application/challengeSession';
+import { hasNoDueCards, mcqDirection, provisionalScore, slotCount, wordsToReview, type ChallengeOpenError } from '../application/challengeSession';
 import type { ChallengeQuestion } from '../application/types';
+import { ChallengeResultView } from './ChallengeResultView';
 import { useChallengeViewModel, type ChallengeFeedback } from './useChallengeViewModel';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -82,24 +83,30 @@ export function ChallengeScreen() {
     );
   }
   const session = vm.session;
-  const done = vm.result ?? (session.status === 'completed' ? session : null);
 
   if (!vm.item) {
+    const graded = vm.outcome?.kind === 'graded' ? vm.outcome.result : null;
+    const completed = session.status === 'completed';
+    if (graded || completed || vm.outcome?.kind === 'queued') {
+      const done = graded ?? (completed ? session : null);
+      return (
+        <ChallengeResultView
+          type={session.type}
+          date={session.challengeDate}
+          score={done ? { correct: done.correctCount ?? 0, total: done.totalCount } : provisionalScore(session, vm.answers)}
+          stars={done ? { earned: done.starsEarned ?? 0, max: done.maxStars } : null}
+          streak={graded?.currentStreak ?? stats?.currentStreak ?? null}
+          review={wordsToReview(session, vm.answers)}
+          online={vm.online}
+          onSyncNow={vm.syncNow}
+          onDone={() => nav.goBack()}
+        />
+      );
+    }
     return (
-      <Screen testID="challenge-done">
+      <Screen testID="challenge-submitting">
         {closeButton}
-        {done ? (
-          <View style={styles.message}>
-            <Mascot pose="celebrate" width={120} />
-            <Text style={[theme.typeScale.h2, styles.center, { color: theme.colors.textPrimary }]} accessibilityRole="header">
-              {t(`challenge.done.title.${session.type}`)}
-            </Text>
-            <Text style={[theme.typeScale.body, styles.center, { color: theme.colors.textSecondary }]}>
-              {t('challenge.done.body', { correct: done.correctCount ?? 0, total: done.totalCount, stars: done.starsEarned ?? 0, max: done.maxStars })}
-            </Text>
-            <Button label={t('challenge.done.back')} fullWidth onPress={() => nav.goBack()} testID="challenge-back" />
-          </View>
-        ) : vm.submitFailed ? (
+        {vm.submitFailed ? (
           <View style={styles.message}>
             <Mascot pose="comfort" width={100} />
             <Text style={[theme.typeScale.body, styles.center, { color: theme.colors.textSecondary }]}>{t('challenge.submitFailed')}</Text>

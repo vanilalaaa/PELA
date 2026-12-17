@@ -5,8 +5,8 @@ import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useSession } from '../../../app/session/sessionStore';
 import { createSingleFlight } from '../../../core/ui/logic/singleFlight';
 import { currentQuestion, judge, slotCount, type ChallengeOpenError } from '../application/challengeSession';
-import { ChallengeOpenFailure } from '../application/challengeUseCases';
-import type { ChallengeAnswer, ChallengeQuestion, ChallengeResult, ChallengeSession, ChallengeType } from '../application/types';
+import { ChallengeOpenFailure, type SubmitOutcome } from '../application/challengeUseCases';
+import type { ChallengeAnswer, ChallengeQuestion, ChallengeSession, ChallengeType } from '../application/types';
 
 export type Selection = { kind: 'option'; value: string } | { kind: 'letters'; picked: number[] };
 
@@ -26,7 +26,7 @@ export function useChallengeViewModel(type: ChallengeType) {
   const [error, setError] = useState<ChallengeOpenError | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [feedback, setFeedback] = useState<ChallengeFeedback | null>(null);
-  const [result, setResult] = useState<ChallengeResult | null>(null);
+  const [outcome, setOutcome] = useState<SubmitOutcome | null>(null);
   const [submitFailed, setSubmitFailed] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [audioError, setAudioError] = useState(false);
@@ -40,7 +40,7 @@ export function useChallengeViewModel(type: ChallengeType) {
     setError(null);
     setSession(null);
     setFeedback(null);
-    setResult(null);
+    setOutcome(null);
     setSubmitFailed(false);
     try {
       const opened = await challenge.open(userId, type, onlineRef.current);
@@ -81,19 +81,28 @@ export function useChallengeViewModel(type: ChallengeType) {
         if (!session) return;
         setSubmitFailed(false);
         try {
-          setResult(await challenge.submit(session.sessionId, all));
+          if (userId) setOutcome(await challenge.submit(userId, session.sessionId, all, onlineRef.current));
         } catch {
           setSubmitFailed(true);
         }
       }),
-    [challenge, session, singleFlight],
+    [challenge, session, singleFlight, userId],
   );
 
   // Trả lời hết (kể cả mở lại phiên đã đủ câu nhưng chưa nộp) thì nộp một lần.
   const finished = session !== null && session.status !== 'completed' && !feedback && currentQuestion(session, answers) === null;
   useEffect(() => {
-    if (finished && !result && !submitFailed) void submit(answers);
-  }, [finished, result, submitFailed, submit, answers]);
+    if (finished && !outcome && !submitFailed) void submit(answers);
+  }, [finished, outcome, submitFailed, submit, answers]);
+
+  // Bài chờ được đồng bộ trong lúc đang xem kết quả: thay số tạm bằng số server.
+  useEffect(
+    () =>
+      challenge.onSynced((result) => {
+        if (result.sessionId === session?.sessionId) setOutcome({ kind: 'graded', result });
+      }),
+    [challenge, session?.sessionId],
+  );
 
   const answerText = (): string | null => {
     if (!selection || !item) return null;
@@ -120,7 +129,8 @@ export function useChallengeViewModel(type: ChallengeType) {
     online,
     feedback,
     selection,
-    result,
+    answers,
+    outcome,
     submitFailed,
     playing,
     audioError,
@@ -130,6 +140,7 @@ export function useChallengeViewModel(type: ChallengeType) {
     canCheck: answerText() !== null,
     retry: () => void load(),
     retrySubmit: () => void submit(answers),
+    syncNow: () => (userId ? void challenge.syncPending(userId).catch(() => undefined) : undefined),
     select: setSelection,
     setRate: (r: number) => {
       setRate(r);

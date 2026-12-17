@@ -1524,7 +1524,8 @@
       "done": "Đã hoàn thành · {{earned}}/{{max}} sao",
       "due_one": "{{count}} thẻ đến hạn ôn",
       "due_other": "{{count}} thẻ đến hạn ôn",
-      "weeklyOpens": "Thử thách tuần mở ngày {{date}}"
+      "weeklyOpens": "Thử thách tuần mở ngày {{date}}",
+      "pending": "Đã làm xong · Chờ đồng bộ"
     },
     "listening": {
       "title": "Luyện nghe",
@@ -1560,11 +1561,6 @@
     },
     "submitFailed": "Không thể nộp bài. Câu trả lời vẫn được giữ, vui lòng thử lại.",
     "done": {
-      "title": {
-        "daily": "Bạn đã hoàn thành thử thách hôm nay",
-        "weekly": "Bạn đã hoàn thành thử thách tuần"
-      },
-      "body": "Đúng {{correct}}/{{total}} câu, nhận {{stars}}/{{max}} sao.",
       "back": "Về Luyện tập"
     },
     "openError": {
@@ -1586,6 +1582,25 @@
         "body": "Bạn có thể làm thử thách hôm nay trong lúc chờ.",
         "action": "Làm thử thách hôm nay"
       }
+    },
+    "result": {
+      "title": {
+        "daily": "Thử thách hoàn thành",
+        "weekly": "Thử thách tuần hoàn thành"
+      },
+      "streakLabel": "Chuỗi ngày",
+      "days_one": "{{count}} ngày",
+      "days_other": "{{count}} ngày",
+      "streakNote": "Chuỗi đã tính cho hôm nay.",
+      "correct": "Câu đúng",
+      "correctProvisional": "Câu đúng (tạm tính)",
+      "stars": "Sao nhận được",
+      "starsPending": "Sao chờ đồng bộ",
+      "review_one": "Từ cần ôn lại",
+      "review_other": "{{count}} từ cần ôn lại",
+      "queuedOffline": "Bài đã lưu trên máy và sẽ được gửi khi có mạng.",
+      "queuedOnline": "Chưa gửi được bài. Bài đã lưu trên máy.",
+      "send": "Gửi lại"
     }
   }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SnapshotStore } from '../../../core/application/snapshot';
-import { currentQuestion, judge, mcqDirection, toOpenError } from './challengeSession';
+import { currentQuestion, judge, mcqDirection, provisionalScore, toOpenError, wordsToReview } from './challengeSession';
 import { ChallengeOpenFailure, createChallengeUseCases } from './challengeUseCases';
 import type { ChallengeQuestion, ChallengeSession } from './types';
 
@@ -37,7 +37,26 @@ function memory<T>(initial: T | null = null): SnapshotStore<T> {
   return { load: async () => value, save: async (_u, v) => void (value = v), clear: async () => void (value = null) };
 }
 
-const stores = () => ({ hub: memory<never>(), session: memory<ChallengeSession>(), progress: memory<never>() });
+function memoryOutbox() {
+  const byUser = new Map<string, { sessionId: string; answers: never[] }[]>();
+  return {
+    list: async (u: string) => byUser.get(u) ?? [],
+    replace: async (u: string, items: never[]) => void byUser.set(u, items),
+  };
+}
+
+const stores = () => ({ hub: memory<never>(), session: memory<ChallengeSession>(), progress: memory<never>(), outbox: memoryOutbox() });
+const graded = {
+  sessionId: 's1',
+  type: 'daily' as const,
+  correctCount: 1,
+  totalCount: 2,
+  starsEarned: 2,
+  maxStars: 5,
+  currentStreak: 3,
+  reviewCardsUpdated: 2,
+  alreadyCompleted: false,
+};
 const answer = { itemId: 'i1', answer: 'chú', answeredAt: '2026-12-18T01:00:00Z' };
 const now = () => new Date(2026, 11, 18, 9);
 
@@ -85,5 +104,43 @@ describe('mở phiên', () => {
     await s.session.save('u', { ...session, challengeDate: '2026-12-17' });
     const useCases = createChallengeUseCases(repo(async () => Promise.reject({ status: 0 })), s, now);
     await expect(useCases.open('u', 'daily', false)).rejects.toEqual(new ChallengeOpenFailure('offline'));
+  });
+});
+
+describe('nộp bài', () => {
+  const make = (submit: () => Promise<typeof graded>) => {
+    const s = stores();
+    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit }, s, now);
+    return { s, useCases };
+  };
+
+  it('mất mạng hoặc server lỗi thì vào hàng chờ, có mạng thì gửi và báo kết quả', async () => {
+    const submit = vi.fn(async () => graded);
+    const { s, useCases } = make(submit);
+    await s.session.save('u', session);
+    await expect(useCases.submit('u', 's1', [answer], false)).resolves.toEqual({ kind: 'queued' });
+    expect(submit).not.toHaveBeenCalled();
+    submit.mockRejectedValueOnce({ status: 503 });
+    await expect(useCases.submit('u', 's1', [answer], true)).resolves.toEqual({ kind: 'queued' });
+    expect(await useCases.pendingCount('u')).toBe(1);
+
+    const seen: number[] = [];
+    useCases.onSynced((r) => seen.push(r.starsEarned));
+    await expect(useCases.syncPending('u')).resolves.toBe(1);
+    expect(seen).toEqual([2]);
+    expect(await useCases.pendingCount('u')).toBe(0);
+    expect((await s.session.load('u'))?.status).toBe('completed');
+  });
+
+  it('lỗi do yêu cầu thì ném ra và không giữ trong hàng chờ', async () => {
+    const { useCases } = make(async () => Promise.reject({ status: 404, code: 'CHALLENGE_NOT_FOUND' }));
+    await expect(useCases.submit('u', 's1', [answer], true)).rejects.toMatchObject({ status: 404 });
+    expect(await useCases.pendingCount('u')).toBe(0);
+  });
+
+  it('số câu đúng tạm và từ cần ôn', () => {
+    const wrong = { ...answer, itemId: 'i2', answer: 'cô' };
+    expect(provisionalScore(session, [answer, wrong])).toEqual({ correct: 1, total: 2 });
+    expect(wordsToReview(session, [answer, wrong])).toEqual([{ word: 'uncle', meaning: 'chú' }]);
   });
 });

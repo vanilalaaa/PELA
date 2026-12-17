@@ -70,6 +70,31 @@ export function parseChallengeProgress(raw: unknown): ChallengeProgress | null {
   return typeof p.sessionId === 'string' && Array.isArray(p.answers) ? (p as ChallengeProgress) : null;
 }
 
+/** Bài đã làm xong, chờ gửi server (mất mạng hoặc server lỗi). Gửi lại cùng `sessionId` là an toàn. */
+export interface ChallengeSubmission {
+  sessionId: string;
+  answers: ChallengeAnswer[];
+}
+
+/** Số câu đúng tính tạm tại máy; null khi server không trả đáp án. */
+export function provisionalScore(session: ChallengeSession, answers: readonly ChallengeAnswer[]) {
+  if (session.items.some((i) => i.correctAnswer === null)) return null;
+  const given = new Map(answers.map((a) => [a.itemId, a.answer]));
+  return { correct: session.items.filter((i) => judge(i, given.get(i.itemId) ?? '') === true).length, total: session.totalCount };
+}
+
+/** Từ cần ôn lại: các câu đã trả lời sai (tính tạm), mỗi từ một lần. */
+export function wordsToReview(session: ChallengeSession, answers: readonly ChallengeAnswer[]) {
+  const given = new Map(answers.map((a) => [a.itemId, a.answer]));
+  const words = new Map<string, { word: string; meaning: string }>();
+  for (const item of session.items) {
+    const answer = given.get(item.itemId);
+    if (answer === undefined || !item.word || judge(item, answer) !== false) continue;
+    words.set(item.vocabId, { word: item.word.word, meaning: item.word.meaning });
+  }
+  return [...words.values()];
+}
+
 /** Bản lưu dùng được khi mất mạng: đúng loại và đúng ngày hôm nay. */
 export const isResumable = (session: ChallengeSession | null, type: ChallengeType, today: string): session is ChallengeSession =>
   session !== null && session.type === type && session.challengeDate === today;

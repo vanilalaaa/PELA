@@ -42,6 +42,7 @@ import { createFinalTestUseCases } from '../features/finalTest/application/final
 import { createWatermelonFinalTestProgressStore } from '../features/finalTest/infrastructure/WatermelonFinalTestProgressStore';
 import { createChallengeUseCases } from '../features/challenge/application/challengeUseCases';
 import { parseChallengeProgress, parseChallengeSession } from '../features/challenge/application/challengeSession';
+import { createWatermelonChallengeOutbox } from '../features/challenge/infrastructure/WatermelonChallengeOutbox';
 import { parsePracticeHub } from '../features/challenge/application/practiceHub';
 import { createApiChallengeRepository } from '../features/challenge/infrastructure/ApiChallengeRepository';
 import { createListeningUseCases } from '../features/listening/application/listeningUseCases';
@@ -243,6 +244,7 @@ export const useCases: UseCases = {
       hub: createWatermelonSnapshotStore(getDatabase, 'practiceHub.snapshot', parsePracticeHub),
       session: createWatermelonSnapshotStore(getDatabase, 'challenge.session', parseChallengeSession),
       progress: createWatermelonSnapshotStore(getDatabase, 'challenge.progress', parseChallengeProgress),
+      outbox: createWatermelonChallengeOutbox(getDatabase),
     },
   ),
   writing: createWritingUseCases(createApiWritingRepository(clientFor('writing'))),

@@ -1,11 +1,12 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 import { useUseCases } from '../../../app/UseCasesContext';
 import { useLearnerStats } from '../../../app/hooks/useLearnerStats';
 import { useSnapshotResource } from '../../../app/hooks/useSnapshotResource';
+import { useSession } from '../../../app/session/sessionStore';
 import type { PracticeStackParamList, RootStackParamList } from '../../../app/navigation/types';
 import { useInTabs } from '../../../app/navigation/useInTabs';
 import { ModeCard, Screen, StatPill } from '../../../core/ui/components';
@@ -33,6 +34,23 @@ export function PracticeHubScreen() {
   const { challenge } = useUseCases();
   const hub = useSnapshotResource('practiceHub', challenge.hubSnapshots, challenge.getHub);
   const stats = useLearnerStats();
+  const userId = useSession((s) => s.me?.userId ?? null);
+  const [pending, setPending] = useState(false);
+  const refresh = hub.refresh;
+
+  useFocusEffect(
+    useCallback(() => {
+      if (userId) void challenge.pendingCount(userId).then((n) => setPending(n > 0));
+    }, [challenge, userId]),
+  );
+  useEffect(
+    () =>
+      challenge.onSynced(() => {
+        setPending(false);
+        void refresh();
+      }),
+    [challenge, refresh],
+  );
 
   return (
     <Screen edges={inTabs ? ['top'] : ['top', 'bottom']} contentStyle={styles.content} testID="practice-hub">
@@ -51,7 +69,7 @@ export function PracticeHubScreen() {
 
       {hub.data && hub.stale ? <StaleNotice onRetry={() => void hub.refresh()} online={hub.online} /> : null}
       {hub.data ? (
-        <ChallengeModeCard hub={hub.data} onPress={() => nav.navigate('ChallengeSession', { type: hub.data!.challenge.type })} />
+        <ChallengeModeCard hub={hub.data} pending={pending} onPress={() => nav.navigate('ChallengeSession', { type: hub.data!.challenge.type })} />
       ) : (
         <LearningStateView
           kind={hub.error ?? 'loading'}
@@ -80,13 +98,14 @@ export function PracticeHubScreen() {
   );
 }
 
-function ChallengeModeCard({ hub, onPress }: { hub: PracticeHub; onPress: () => void }) {
+function ChallengeModeCard({ hub, pending, onPress }: { hub: PracticeHub; pending: boolean; onPress: () => void }) {
   const { t, i18n } = useTranslation();
   const info = hub.challenge;
   const summary = hubChallengeSummary(info);
   const weekly = upcomingWeeklyDate(info);
-  const subtitle =
-    summary.status === 'completed'
+  const subtitle = pending
+    ? t('practiceHub.challenge.pending')
+    : summary.status === 'completed'
       ? t('practiceHub.challenge.done', { earned: summary.starsEarned, max: summary.maxStars })
       : summary.status === 'in_progress'
         ? t('practiceHub.challenge.inProgress', { count: summary.maxStars })
@@ -104,7 +123,7 @@ function ChallengeModeCard({ hub, onPress }: { hub: PracticeHub; onPress: () => 
       title={t(`practiceHub.challenge.title.${info.type}`)}
       subtitle={subtitle}
       detail={detail || undefined}
-      chip={info.status === 'not_started' ? t('practiceHub.challenge.new') : undefined}
+      chip={!pending && info.status === 'not_started' ? t('practiceHub.challenge.new') : undefined}
       onPress={onPress}
       testID={`practice-challenge-${info.status}`}
     />
