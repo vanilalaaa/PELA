@@ -63,7 +63,7 @@ export function SpeakerButton({ url, playing, onPlay }: { url: string | null; pl
 }
 
 /** Thẻ từ (20): từ display, IPA · loại từ, nút loa. */
-export function WordCard({ word, vocab, playing, onPlay }: { word: string; vocab: Vocabulary | null; playing: boolean; onPlay: () => void }) {
+export function WordCard({ word, vocab, playing, onPlay }: { word: string; vocab: Pick<Vocabulary, 'ipa' | 'partOfSpeech' | 'audioUrl'> | null; playing: boolean; onPlay: () => void }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const meta = [vocab?.ipa, vocab?.partOfSpeech ? t(`lesson.pos.${vocab.partOfSpeech}`, { defaultValue: vocab.partOfSpeech }) : null]
@@ -76,6 +76,16 @@ export function WordCard({ word, vocab, playing, onPlay }: { word: string; vocab
         {meta ? <Text style={[theme.typeScale.caption, { color: theme.colors.textTertiary }]}>{meta}</Text> : null}
       </View>
       <SpeakerButton url={vocab?.audioUrl ?? null} playing={playing} onPlay={onPlay} />
+    </View>
+  );
+}
+
+/** Đề là nghĩa tiếng Việt (ghép chữ, trắc nghiệm chiều nghĩa → từ). */
+export function PromptCard({ text }: { text: string }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.promptCard, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface }]}>
+      <Text style={[theme.typeScale.h1, styles.promptText, { color: theme.colors.textBrand }]}>{text}</Text>
     </View>
   );
 }
@@ -324,6 +334,8 @@ export function BlankSentence({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  promptCard: { padding: 20, borderRadius: 20, alignItems: 'center' },
+  promptText: { textAlign: 'center', alignSelf: 'stretch' },
   gap12: { gap: 12 },
   gap16: { gap: 16 },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 10 },

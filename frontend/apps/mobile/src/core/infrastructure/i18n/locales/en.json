@@ -1541,5 +1541,58 @@
       "title": "Writing",
       "subtitle": "Write short sentences with grammar feedback"
     }
+  },
+  "challenge": {
+    "exit": "Leave challenge",
+    "exitTitle": "Leave the challenge?",
+    "exitMessage": "Your answers are kept until the end of today.",
+    "exitCancel": "Keep going",
+    "exitConfirm": "Leave",
+    "next": "Continue",
+    "eyebrow": {
+      "daily": "Today’s challenge · Question {{n}}/{{total}}",
+      "weekly": "Weekly challenge · Question {{n}}/{{total}}"
+    },
+    "mcqTitle": {
+      "toWord": "Which word has this meaning?",
+      "generic": "Choose the correct answer"
+    },
+    "noDue": "No cards are due for review today.",
+    "feedback": {
+      "correct": "Correct. Well done.",
+      "wrong": "Not quite. This card will come back for review.",
+      "correctShort": "Correct",
+      "wrongShort": "Not quite",
+      "example": "Example: {{sentence}}"
+    },
+    "submitFailed": "Could not submit. Your answers are kept, please try again.",
+    "done": {
+      "title": {
+        "daily": "You finished today’s challenge",
+        "weekly": "You finished the weekly challenge"
+      },
+      "body": "{{correct}}/{{total}} correct, {{stars}}/{{max}} stars.",
+      "back": "Back to Practice"
+    },
+    "openError": {
+      "noContent": {
+        "title": "No content yet",
+        "body": "Challenges for your level are being prepared."
+      },
+      "onboarding": {
+        "title": "Setup not finished",
+        "body": "Please finish the survey and placement test before taking a challenge."
+      },
+      "weeklyToday": {
+        "title": "It is weekly challenge day",
+        "body": "The weekly challenge replaces today’s challenge.",
+        "action": "Take the weekly challenge"
+      },
+      "weeklyNotToday": {
+        "title": "The weekly challenge is not open yet",
+        "body": "You can take today’s challenge meanwhile.",
+        "action": "Take today’s challenge"
+      }
+    }
   }
 }

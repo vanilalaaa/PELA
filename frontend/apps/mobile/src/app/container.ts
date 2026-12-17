@@ -41,6 +41,7 @@ import { clearDownloadedAudio, createExpoAudioPlayer, createExpoAudioPrefetch } 
 import { createFinalTestUseCases } from '../features/finalTest/application/finalTestUseCases';
 import { createWatermelonFinalTestProgressStore } from '../features/finalTest/infrastructure/WatermelonFinalTestProgressStore';
 import { createChallengeUseCases } from '../features/challenge/application/challengeUseCases';
+import { parseChallengeProgress, parseChallengeSession } from '../features/challenge/application/challengeSession';
 import { parsePracticeHub } from '../features/challenge/application/practiceHub';
 import { createApiChallengeRepository } from '../features/challenge/infrastructure/ApiChallengeRepository';
 import { createListeningUseCases } from '../features/listening/application/listeningUseCases';
@@ -199,7 +200,7 @@ export async function clearLearningSnapshotsForDev(): Promise<void> {
   await Promise.all([
     useCases.home.snapshots.clear(),
     useCases.roadmap.snapshots.clear(),
-    useCases.challenge.hubSnapshots.clear(),
+    useCases.challenge.clear(),
   ]);
 }
 
@@ -238,7 +239,11 @@ export const useCases: UseCases = {
   ),
   challenge: createChallengeUseCases(
     createApiChallengeRepository(clientFor('challenge')),
-    createWatermelonSnapshotStore(getDatabase, 'practiceHub.snapshot', parsePracticeHub),
+    {
+      hub: createWatermelonSnapshotStore(getDatabase, 'practiceHub.snapshot', parsePracticeHub),
+      session: createWatermelonSnapshotStore(getDatabase, 'challenge.session', parseChallengeSession),
+      progress: createWatermelonSnapshotStore(getDatabase, 'challenge.progress', parseChallengeProgress),
+    },
   ),
   writing: createWritingUseCases(createApiWritingRepository(clientFor('writing'))),
   // Nháp Writing chỉ ở máy (Release 1.0); Bảng 6.8 có nháp trên server (API-4) chưa có trong openapi.
@@ -290,7 +295,7 @@ export const useCases: UseCases = {
         useCases.home.snapshots.clear(),
         useCases.roadmap.snapshots.clear(),
         useCases.profile.snapshots.clear(),
-        useCases.challenge.hubSnapshots.clear(),
+        useCases.challenge.clear(),
       ]);
     },
   ),

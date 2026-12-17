@@ -12,7 +12,7 @@ import type { RootStackParamList } from '../../../app/navigation/types';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
 import { capitalize, countKinds, highlight, vocabOf } from '../application/lessonView';
 import type { LessonCardItem, LessonQuestionItem } from '../application/types';
-import { BlankSentence, LessonTopBar, LetterTiles, ListenPanel, QuestionHeader, SpeakerButton, WordCard } from '../../practice/presentation/QuestionParts';
+import { BlankSentence, LessonTopBar, LetterTiles, ListenPanel, PromptCard, QuestionHeader, SpeakerButton, WordCard } from '../../practice/presentation/QuestionParts';
 import { FeedbackSheet } from './LessonParts';
 import { useLessonViewModel } from './useLessonViewModel';
 
@@ -258,15 +258,6 @@ function QuestionBody({
   }
 }
 
-function PromptCard({ text }: { text: string }) {
-  const theme = useTheme();
-  return (
-    <View style={[styles.promptCard, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface }]}>
-      <Text style={[theme.typeScale.h1, styles.centerText, { color: theme.colors.textBrand }]}>{text}</Text>
-    </View>
-  );
-}
-
 /** 19 Thẻ từ mới: chip "TỪ MỚI", minh hoạ, từ, loa + loa chậm 0.5x, IPA · loại từ, nghĩa, ví dụ. */
 function FlashcardView({ item, playing, onPlay }: { item: LessonCardItem; playing: boolean; onPlay: (rate: number) => void }) {
   const { t } = useTranslation();
@@ -347,5 +338,4 @@ const styles = StyleSheet.create({
   wordRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   exampleCard: { gap: 8, padding: 16, borderRadius: 20 },
   slowBadge: { position: 'absolute', left: 6, top: 34, height: 18, paddingHorizontal: 6, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  promptCard: { padding: 20, borderRadius: 20, alignItems: 'center' },
 });

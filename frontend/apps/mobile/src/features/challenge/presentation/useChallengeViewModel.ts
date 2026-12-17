@@ -1,0 +1,152 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
+import { useUseCases } from '../../../app/UseCasesContext';
+import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
+import { useSession } from '../../../app/session/sessionStore';
+import { createSingleFlight } from '../../../core/ui/logic/singleFlight';
+import { currentQuestion, judge, slotCount, type ChallengeOpenError } from '../application/challengeSession';
+import { ChallengeOpenFailure } from '../application/challengeUseCases';
+import type { ChallengeAnswer, ChallengeQuestion, ChallengeResult, ChallengeSession, ChallengeType } from '../application/types';
+
+export type Selection = { kind: 'option'; value: string } | { kind: 'letters'; picked: number[] };
+
+export interface ChallengeFeedback {
+  item: ChallengeQuestion;
+  answer: string;
+  correct: boolean;
+}
+
+/** ViewModel phiên Thử thách (36, UC-08/09). Chấm tạm và lưu tiến độ ở application; sao và streak do server trả. */
+export function useChallengeViewModel(type: ChallengeType) {
+  const { challenge, audio } = useUseCases();
+  const userId = useSession((s) => s.me?.userId ?? null);
+  const online = useOnlineStatus();
+  const [session, setSession] = useState<ChallengeSession | null>(null);
+  const [answers, setAnswers] = useState<ChallengeAnswer[]>([]);
+  const [error, setError] = useState<ChallengeOpenError | null>(null);
+  const [selection, setSelection] = useState<Selection | null>(null);
+  const [feedback, setFeedback] = useState<ChallengeFeedback | null>(null);
+  const [result, setResult] = useState<ChallengeResult | null>(null);
+  const [submitFailed, setSubmitFailed] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [audioError, setAudioError] = useState(false);
+  const [rate, setRate] = useState(1);
+  const [singleFlight] = useState(createSingleFlight);
+  const onlineRef = useRef(online);
+  onlineRef.current = online;
+
+  const load = useCallback(async () => {
+    if (!userId) return;
+    setError(null);
+    setSession(null);
+    setFeedback(null);
+    setResult(null);
+    setSubmitFailed(false);
+    try {
+      const opened = await challenge.open(userId, type, onlineRef.current);
+      setAnswers(opened.answers);
+      setSession(opened.session);
+    } catch (e) {
+      setError(e instanceof ChallengeOpenFailure ? e.kind : 'unknown');
+    }
+  }, [challenge, type, userId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => audio.subscribe(setPlaying), [audio]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s !== 'active') audio.stop();
+    });
+    return () => {
+      sub.remove();
+      audio.stop();
+    };
+  }, [audio]);
+
+  // Đang xem bảng đúng/sai thì giữ nguyên câu vừa trả lời.
+  const item = feedback?.item ?? (session && session.status !== 'completed' ? currentQuestion(session, answers) : null);
+  const itemId = item?.itemId ?? null;
+  useEffect(() => {
+    audio.stop();
+    setAudioError(false);
+    setSelection(null);
+  }, [audio, itemId]);
+
+  const submit = useCallback(
+    (all: ChallengeAnswer[]) =>
+      singleFlight(async () => {
+        if (!session) return;
+        setSubmitFailed(false);
+        try {
+          setResult(await challenge.submit(session.sessionId, all));
+        } catch {
+          setSubmitFailed(true);
+        }
+      }),
+    [challenge, session, singleFlight],
+  );
+
+  // Trả lời hết (kể cả mở lại phiên đã đủ câu nhưng chưa nộp) thì nộp một lần.
+  const finished = session !== null && session.status !== 'completed' && !feedback && currentQuestion(session, answers) === null;
+  useEffect(() => {
+    if (finished && !result && !submitFailed) void submit(answers);
+  }, [finished, result, submitFailed, submit, answers]);
+
+  const answerText = (): string | null => {
+    if (!selection || !item) return null;
+    if (selection.kind === 'option') return selection.value;
+    return selection.picked.length >= slotCount(item) ? selection.picked.map((i) => item.options[i] ?? '').join('') : null;
+  };
+
+  const play = async (url: string | null, r = rate) => {
+    if (!url) return;
+    setAudioError(false);
+    try {
+      await audio.play(url, r);
+    } catch {
+      setAudioError(true);
+    }
+  };
+
+  const position = item && session ? session.items.findIndex((i) => i.itemId === item.itemId) + 1 : 0;
+
+  return {
+    session,
+    item,
+    error,
+    online,
+    feedback,
+    selection,
+    result,
+    submitFailed,
+    playing,
+    audioError,
+    rate,
+    position,
+    progress: session && session.totalCount > 0 ? answers.length / session.totalCount : 0,
+    canCheck: answerText() !== null,
+    retry: () => void load(),
+    retrySubmit: () => void submit(answers),
+    select: setSelection,
+    setRate: (r: number) => {
+      setRate(r);
+      if (item?.audioUrl) void play(item.audioUrl, r);
+    },
+    play,
+    check: () => {
+      const text = answerText();
+      if (!session || !item || text === null || feedback) return;
+      audio.stop();
+      const next = [...answers, { itemId: item.itemId, answer: text, answeredAt: new Date().toISOString() }];
+      const correct = judge(item, text);
+      if (correct !== null) setFeedback({ item, answer: text, correct });
+      setAnswers(next);
+      if (userId) void challenge.saveProgress(userId, session.sessionId, next);
+    },
+    continueAfterFeedback: () => setFeedback(null),
+    leave: () => audio.stop(),
+  };
+}

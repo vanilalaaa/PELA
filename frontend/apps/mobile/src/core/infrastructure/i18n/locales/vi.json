@@ -1534,5 +1534,58 @@
       "title": "Luyện viết",
       "subtitle": "Viết câu ngắn, chấm ngữ pháp"
     }
+  },
+  "challenge": {
+    "exit": "Thoát thử thách",
+    "exitTitle": "Thoát thử thách?",
+    "exitMessage": "Câu đã trả lời được giữ đến hết hôm nay.",
+    "exitCancel": "Làm tiếp",
+    "exitConfirm": "Thoát",
+    "next": "Tiếp tục",
+    "eyebrow": {
+      "daily": "Thử thách hôm nay · Câu {{n}}/{{total}}",
+      "weekly": "Thử thách tuần · Câu {{n}}/{{total}}"
+    },
+    "mcqTitle": {
+      "toWord": "Từ nào có nghĩa này?",
+      "generic": "Chọn đáp án đúng"
+    },
+    "noDue": "Hôm nay không có thẻ đến hạn ôn.",
+    "feedback": {
+      "correct": "Chính xác. Bạn làm tốt lắm.",
+      "wrong": "Chưa đúng. Thẻ này sẽ được ôn lại.",
+      "correctShort": "Chính xác",
+      "wrongShort": "Chưa đúng",
+      "example": "Ví dụ: {{sentence}}"
+    },
+    "submitFailed": "Không thể nộp bài. Câu trả lời vẫn được giữ, vui lòng thử lại.",
+    "done": {
+      "title": {
+        "daily": "Bạn đã hoàn thành thử thách hôm nay",
+        "weekly": "Bạn đã hoàn thành thử thách tuần"
+      },
+      "body": "Đúng {{correct}}/{{total}} câu, nhận {{stars}}/{{max}} sao.",
+      "back": "Về Luyện tập"
+    },
+    "openError": {
+      "noContent": {
+        "title": "Chưa có nội dung",
+        "body": "Thử thách cho bậc của bạn đang được chuẩn bị."
+      },
+      "onboarding": {
+        "title": "Chưa hoàn tất thiết lập",
+        "body": "Vui lòng hoàn tất khảo sát và bài xếp lớp trước khi làm thử thách."
+      },
+      "weeklyToday": {
+        "title": "Hôm nay là ngày thử thách tuần",
+        "body": "Thử thách tuần thay cho thử thách hôm nay.",
+        "action": "Làm thử thách tuần"
+      },
+      "weeklyNotToday": {
+        "title": "Thử thách tuần chưa mở",
+        "body": "Bạn có thể làm thử thách hôm nay trong lúc chờ.",
+        "action": "Làm thử thách hôm nay"
+      }
+    }
   }
 }

@@ -16,7 +16,6 @@ export const LeaderboardScreen = placeholderScreen({
   actions: [{ label: 'userProfile', run: (n) => n.navigate('UserProfile', { userId: DEMO }) }],
 });
 // ---- Root: phiên học (18–24 Lesson, 25–26c Final Test đã có màn thật ở features/lesson, features/finalTest)
-export const ChallengeSessionScreen = placeholderScreen({ title: 'ChallengeSession', figma: '36, 36b · FLOW-2, FLOW-14' });
 // 39 Writing Hub, 40 Soạn bài, 40b Đang chấm, 41 Kết quả, Lịch sử (FLOW-20) đã có màn thật ở features/writing.
 
 // ---- Root: hồ sơ, xã hội
