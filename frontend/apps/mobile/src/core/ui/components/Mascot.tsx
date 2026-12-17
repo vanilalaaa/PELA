@@ -6,6 +6,7 @@ import {
   thoPelaCelebrate,
   thoPelaCheer,
   thoPelaComfort,
+  thoPelaDroop,
   thoPelaGuide,
   thoPelaReassure,
   thoPelaVerify,
@@ -13,7 +14,7 @@ import {
   thoPelaWelcome,
 } from '../brand/brandSvgs';
 
-export type MascotPose = 'verify' | 'comfort' | 'wave' | 'analyze' | 'reassure' | 'celebrate' | 'cheer' | 'welcome' | 'guide';
+export type MascotPose = 'verify' | 'comfort' | 'droop' | 'wave' | 'analyze' | 'reassure' | 'celebrate' | 'cheer' | 'welcome' | 'guide';
 
 export interface MascotProps {
   /** Dáng Thỏ PELA; thêm dáng khác khi màn cần (Figma Thỏ PELA 456:1344: Wave, Reassure, Analyze…). */
@@ -26,6 +27,7 @@ export interface MascotProps {
 const POSES = {
   verify: thoPelaVerify,
   comfort: thoPelaComfort,
+  droop: thoPelaDroop,
   wave: thoPelaWave,
   analyze: thoPelaAnalyze,
   reassure: thoPelaReassure,

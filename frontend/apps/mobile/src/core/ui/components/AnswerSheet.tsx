@@ -108,7 +108,7 @@ export function AnswerSheet({
       {collapsed ? null : (
         <ScrollView style={[styles.scroll, scrollMaxHeight ? { maxHeight: scrollMaxHeight } : null]} contentContainerStyle={styles.content}>
           <View style={styles.mascotRow}>
-            <Mascot pose={correct ? 'cheer' : 'comfort'} width={72} />
+            <Mascot pose={correct ? 'cheer' : 'droop'} width={72} />
             {/* Figma: bong bóng trắng ôm theo chữ; bản sky của Lesson giữ như cũ. */}
             <View style={[styles.flex, bubbleTone === 'white' ? styles.hug : null]}>
               <ChatBubble message={message} size="sm" tone={bubbleTone} />
