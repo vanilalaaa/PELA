@@ -35,6 +35,7 @@ import {
   type TagTone,
   Screen,
 } from '../../../core/ui/components';
+import { AnswerSheetSection } from './AnswerSheetSection';
 import { Caption, Row, Section } from './Section';
 
 const TAG_TONES: TagTone[] = ['blue', 'amber', 'mint', 'coral'];
@@ -249,6 +250,8 @@ export function DisplayPage() {
           disabled
         />
       </Section>
+
+      <AnswerSheetSection />
 
       <Section title="BottomNav">
         <View style={{ marginHorizontal: -theme.spacing.screenGutter }}>

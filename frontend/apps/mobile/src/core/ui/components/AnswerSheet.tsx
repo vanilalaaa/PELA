@@ -24,6 +24,8 @@ export interface AnswerSheetProps {
   explanation?: { label: string; text: string };
   /** Dòng hiện khi thu gọn; bỏ trống thì chỉ còn tay cầm và nút. */
   summary?: { label: string; value?: string };
+  /** Mở ở dạng thu gọn (DevUiKit). */
+  defaultCollapsed?: boolean;
   /** Nội dung thêm dưới giải thích (vd. lời thoại bài nghe). */
   children?: React.ReactNode;
   bubbleTone?: ChatBubbleTone;
@@ -50,6 +52,7 @@ export function AnswerSheet({
   answer,
   explanation,
   summary,
+  defaultCollapsed = false,
   children,
   bubbleTone = 'white',
   scrollMaxHeight,
@@ -65,7 +68,7 @@ export function AnswerSheet({
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { height, width } = useWindowDimensions();
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(defaultCollapsed);
   const fg = correct ? theme.colors.successFg : theme.colors.warnFg;
   const toggle = () => setCollapsed((c) => !c);
   return (
