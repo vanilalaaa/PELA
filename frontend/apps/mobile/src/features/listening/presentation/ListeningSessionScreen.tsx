@@ -333,8 +333,13 @@ function FillBlank({
           {/* Figma 38c: câu trích trong ngoặc kép. */}
           {hasBlank ? `“${before} ` : `“${before}”`}
         </Text>
-        {hasBlank ? <InlineBlank value={picked} state={blankState} testID="listening-blank" /> : null}
-        {hasBlank ? <Text style={[theme.typeScale.body, { color: theme.colors.textSecondary }]}>{`${after}”`}</Text> : null}
+        {hasBlank ? (
+          // Ô trống đi cùng phần đuôi câu để dấu câu không rớt lẻ xuống dòng.
+          <View style={styles.blankTail}>
+            <InlineBlank value={picked} state={blankState} testID="listening-blank" />
+            <Text style={[theme.typeScale.body, styles.tailText, { color: theme.colors.textSecondary }]}>{`${after}”`}</Text>
+          </View>
+        ) : null}
       </View>
       <View style={styles.chips}>
         {question.options.map((label, i) => (
@@ -362,6 +367,8 @@ const styles = StyleSheet.create({
   speed: { alignItems: 'center', alignSelf: 'stretch', gap: 4 },
   options: { gap: 10 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  blankTail: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' },
+  tailText: { flexShrink: 1 },
   sentence: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, paddingHorizontal: 20, paddingVertical: 18 },
   dialogueCard: { alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
   dialogueTop: { flexDirection: 'row', alignItems: 'center', gap: 12, width: '100%' },
