@@ -327,7 +327,8 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
     if (!deps.learnerLevel()) return fail(422, 'LEVEL_REQUIRED');
     if (server.isScenario(EMPTY_SCENARIO)) return reply<WritingBankPromptDto[]>(200, []);
     // API-54 (tạm): lượt chấm còn lại hôm nay gắn trên từng đề.
-    const quota = { gradingsLeftToday: Math.max(0, data.settings.dailyLimit - usedToday(req.userId!)), dailyGradingLimit: data.settings.dailyLimit };
+    const left = server.isScenario(WRITING_SCENARIOS.quotaExceeded) ? 0 : Math.max(0, data.settings.dailyLimit - usedToday(req.userId!));
+    const quota = { gradingsLeftToday: left, dailyGradingLimit: data.settings.dailyLimit };
     const items = promptsForLearner(topic)
       .map((p) => ({ questionId: p.questionId, text: p.text, taskType: p.taskType, minWords: p.minWords, maxWords: p.maxWords, done: hasDone(req.userId!, p.questionId), ...quota }))
       .sort((a, b) => Number(a.done) - Number(b.done))
