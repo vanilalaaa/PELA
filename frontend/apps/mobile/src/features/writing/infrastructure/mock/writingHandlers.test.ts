@@ -142,8 +142,7 @@ describe('server giả: Writing (ApiWritingRepository)', () => {
     const { repo, server, advance } = await setup();
     server.setScenario(WRITING_SCENARIOS.quotaExceeded, true);
     // Số lượt trên đề cũng phải là 0, khớp với 429 khi nộp.
-    const topic = (await repo.listTopics())[0]!.name;
-    expect(await repo.listPrompts(topic)).toMatchObject({ gradingsLeft: 0 });
+    expect(await repo.listPrompts('Travel')).toMatchObject({ gradingsLeft: 0 });
     await expect(repo.submit(bankSubmit('5d000000-0000-4000-8000-000000000201'))).rejects.toMatchObject({ status: 429 });
     server.setScenario(WRITING_SCENARIOS.quotaExceeded, false);
     server.setScenario(WRITING_SCENARIOS.retryQueued, true);
