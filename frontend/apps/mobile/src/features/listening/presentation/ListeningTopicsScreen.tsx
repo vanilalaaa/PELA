@@ -4,7 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 import { useLearnerStats } from '../../../app/hooks/useLearnerStats';
-import type { RootStackParamList } from '../../../app/navigation/types';
+import type { PracticeStackParamList } from '../../../app/navigation/types';
 import { Screen, ScreenHeader } from '../../../core/ui/components';
 import { PelaIcon, UIIcon } from '../../../core/ui/icons';
 import { useTheme } from '../../../core/ui/theme';
@@ -13,7 +13,7 @@ import { hasTopicProgress } from '../application';
 import { ListeningStatPills } from './ListeningStatPills';
 import { useListeningTopicsViewModel } from './useListeningCatalog';
 
-type Nav = NativeStackNavigationProp<RootStackParamList>;
+type Nav = NativeStackNavigationProp<PracticeStackParamList>;
 
 /**
  * 37 Chủ đề nghe (UC-11, Listening.Topic.Select): danh sách chủ đề theo trình độ, mỗi dòng có số bài và tiến độ
@@ -28,7 +28,7 @@ export function ListeningTopicsScreen() {
   const s = vm.state;
 
   return (
-    <Screen edges={['top', 'bottom']} contentStyle={styles.content} testID="listening-topics">
+    <Screen edges={['top']} contentStyle={styles.content} testID="listening-topics">
       <ScreenHeader
         inset
         onBack={() => nav.goBack()}

@@ -16,8 +16,8 @@ export const PracticeScreen = placeholderScreen({
   actions: [
     { label: 'dailyChallenge', variant: 'star', run: (n) => n.navigate('ChallengeSession', { type: 'daily' }) },
     { label: 'weeklyChallenge', run: (n) => n.navigate('ChallengeSession', { type: 'weekly' }) },
-    { label: 'listening', run: (n) => n.navigate('ListeningTopics') },
-    { label: 'writing', run: (n) => n.navigate('WritingHub') },
+    { label: 'listening', run: (n) => n.navigate('Main', { screen: 'Practice', params: { screen: 'ListeningTopics' } }) },
+    { label: 'writing', run: (n) => n.navigate('Main', { screen: 'Practice', params: { screen: 'WritingHub' } }) },
   ],
 });
 export const LeaderboardScreen = placeholderScreen({

@@ -298,8 +298,8 @@ function Locked({ onRoadmap }: { onRoadmap: () => void }) {
       ) : null}
       <View style={[styles.card, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface }]}>
         <Text style={[theme.typeScale.eyebrow, { color: theme.colors.textTertiary }]}>{t('finalTest.locked.otherWays')}</Text>
-        <OtherWay icon="Listening" label={t('finalTest.locked.listening')} onPress={() => nav.navigate('ListeningTopics')} testID="ft-way-listening" />
-        <OtherWay icon="Pen" label={t('finalTest.locked.writing')} onPress={() => nav.navigate('WritingHub')} testID="ft-way-writing" />
+        <OtherWay icon="Listening" label={t('finalTest.locked.listening')} onPress={() => nav.popTo('Main', { screen: 'Practice', params: { screen: 'ListeningTopics', initial: false } })} testID="ft-way-listening" />
+        <OtherWay icon="Pen" label={t('finalTest.locked.writing')} onPress={() => nav.popTo('Main', { screen: 'Practice', params: { screen: 'WritingHub', initial: false } })} testID="ft-way-writing" />
         {challengeDone ? null : (
           <OtherWay
             icon="Star"

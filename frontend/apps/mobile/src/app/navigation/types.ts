@@ -46,7 +46,7 @@ export type MainTabParamList = {
   Home: undefined;
   /** `topicId`: Topic mở sẵn khi vào từ Home. */
   Roadmap: { topicId?: string } | undefined;
-  Practice: undefined;
+  Practice: NavigatorScreenParams<PracticeStackParamList> | undefined;
   Leaderboard: undefined;
   Profile: undefined;
 };
@@ -64,6 +64,27 @@ export type WritingComposeParams = {
 import type { FinalTestResult, FinalTestStatus } from '../../features/finalTest/application/types';
 import type { WritingPromptChoice } from '../../features/writing/application/types';
 import type { LevelUpResult } from '../../features/level/application/types';
+
+/** Stack của tab Luyện tập (35 → 37, 38 Luyện nghe; 39–41 Luyện viết). */
+export type PracticeStackParamList = {
+  PracticeHome: undefined;
+  ListeningTopics: undefined;
+  ListeningClips: { topic: string };
+  ListeningSession: { clipId: string };
+  /**
+   * `result` null: bài đã vào outbox (chưa có mạng hoặc server lỗi), màn hiện số câu đúng tạm (`provisional`) và nhận kết
+   * quả chấm khi đồng bộ xong. Sao chỉ do server tính (BR-23).
+   */
+  ListeningResult: { clipId: string; topic: string; sessionId: string; result: ListeningResult | null; provisional: { correct: number; total: number } | null };
+  /**
+   * `notice`: toast một lần khi quay về (vd. rời Soạn bài mà nháp chưa lưu được). `tab`: mở tab này (Kết quả → Bài đã
+   * nộp; Làm bài khác, Để sau → Đề bài); thiếu thì mở tab chọn lần trước.
+   */
+  WritingHub: { notice?: 'draftNotSaved'; tab?: HubTab } | undefined;
+  WritingCompose: WritingComposeParams;
+  WritingGrading: { submissionId: string };
+  WritingResult: { submissionId: string };
+};
 
 export type LessonResultParams = {
   lessonId: string;
@@ -91,22 +112,6 @@ export type RootStackParamList = {
   /** `result` null: vào thẳng 26c khi Final Test đang khoá. */
   FinalTestResult: { topicId: string; result: FinalTestResult | null; status: FinalTestStatus };
   ChallengeSession: { type: 'daily' | 'weekly' };
-  ListeningTopics: undefined;
-  ListeningClips: { topic: string };
-  ListeningSession: { clipId: string };
-  /**
-   * `result` null: bài đã vào outbox (chưa có mạng hoặc server lỗi), màn hiện số câu đúng tạm (`provisional`) và nhận kết
-   * quả chấm khi đồng bộ xong. Sao chỉ do server tính (BR-23).
-   */
-  ListeningResult: { clipId: string; topic: string; sessionId: string; result: ListeningResult | null; provisional: { correct: number; total: number } | null };
-  /**
-   * `notice`: toast một lần khi quay về (vd. rời Soạn bài mà nháp chưa lưu được). `tab`: mở tab này (Kết quả → Bài đã
-   * nộp; Làm bài khác, Để sau → Đề bài); thiếu thì mở tab chọn lần trước.
-   */
-  WritingHub: { notice?: 'draftNotSaved'; tab?: HubTab } | undefined;
-  WritingCompose: WritingComposeParams;
-  WritingGrading: { submissionId: string };
-  WritingResult: { submissionId: string };
   // Hồ sơ, xã hội, gamification.
   Streak: undefined;
   Badges: undefined;

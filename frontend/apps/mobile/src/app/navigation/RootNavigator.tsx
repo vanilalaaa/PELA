@@ -13,10 +13,6 @@ import { useSession } from '../session/sessionStore';
 import { selectRootBranch } from '../session/rootBranch';
 import { useSessionBootstrap } from '../session/useSessionActions';
 import { useLessonOutboxSync } from '../hooks/useLessonOutboxSync';
-import { ListeningClipsScreen } from '../../features/listening/presentation/ListeningClipsScreen';
-import { ListeningResultScreen } from '../../features/listening/presentation/ListeningResultScreen';
-import { ListeningSessionScreen } from '../../features/listening/presentation/ListeningSessionScreen';
-import { ListeningTopicsScreen } from '../../features/listening/presentation/ListeningTopicsScreen';
 import { useListeningOutboxSync } from '../hooks/useListeningOutboxSync';
 import { StaleSessionBanner } from '../session/StaleSessionBanner';
 import { AuthNavigator } from './AuthNavigator';
@@ -43,10 +39,7 @@ import { LevelUpTestScreen } from '../../features/level/presentation/LevelUpTest
 import { LevelUpResultScreen } from '../../features/level/presentation/LevelUpResultScreen';
 import { LessonScreen } from '../../features/lesson/presentation/LessonScreen';
 import { LessonResultScreen } from '../../features/lesson/presentation/LessonResultScreen';
-import { WritingHubScreen } from '../../features/writing/presentation/WritingHubScreen';
-import { WritingComposeScreen } from '../../features/writing/presentation/WritingComposeScreen';
-import { WritingGradingScreen } from '../../features/writing/presentation/WritingGradingScreen';
-import { WritingResultScreen } from '../../features/writing/presentation/WritingResultScreen';
+import { practiceLinking } from './practiceLinking';
 import { createDevNavigationLog } from './devNavigationLog';
 import type { RootStackParamList } from './types';
 
@@ -62,11 +55,16 @@ const linking: LinkingOptions<RootStackParamList> = {
     screens: {
       Auth: { screens: { Welcome: 'welcome', Login: 'login', Register: 'register' } },
       Main: {
-        screens: { Home: 'home', Roadmap: 'roadmap', Practice: 'practice', Leaderboard: 'leaderboard', Profile: 'profile' },
+        screens: {
+          Home: 'home',
+          Roadmap: 'roadmap',
+          Practice: practiceLinking,
+          Leaderboard: 'leaderboard',
+          Profile: 'profile',
+        },
       },
       ChallengeSession: 'challenge/:type',
       FinalTestIntro: 'final-test/:topicId',
-      WritingResult: 'writing/result/:submissionId',
       Streak: 'streak',
       NotificationInbox: 'notifications',
       DevUiKit: 'dev/ui-kit',
@@ -147,14 +145,6 @@ export function RootNavigator() {
             <Stack.Screen name="FinalTestSession" component={FinalTestSessionScreen} options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="FinalTestResult" component={FinalTestResultScreen} options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="ChallengeSession" component={P.ChallengeSessionScreen} options={title('ChallengeSession')} />
-            <Stack.Screen name="ListeningTopics" component={ListeningTopicsScreen} options={{ headerShown: false }} />
-            <Stack.Screen name="ListeningClips" component={ListeningClipsScreen} options={{ headerShown: false }} />
-            <Stack.Screen name="ListeningSession" component={ListeningSessionScreen} options={{ headerShown: false, gestureEnabled: false }} />
-            <Stack.Screen name="ListeningResult" component={ListeningResultScreen} options={{ headerShown: false, gestureEnabled: false }} />
-            <Stack.Screen name="WritingHub" component={WritingHubScreen} options={title('WritingHub')} />
-            <Stack.Screen name="WritingCompose" component={WritingComposeScreen} options={title('WritingCompose')} />
-            <Stack.Screen name="WritingGrading" component={WritingGradingScreen} options={title('WritingGrading')} />
-            <Stack.Screen name="WritingResult" component={WritingResultScreen} options={title('WritingResult')} />
             <Stack.Screen name="Streak" component={P.StreakScreen} options={title('Streak')} />
             <Stack.Screen name="Badges" component={BadgesScreen} options={title('Badges')} />
             <Stack.Screen name="ProgressReport" component={P.ProgressReportScreen} options={title('ProgressReport')} />

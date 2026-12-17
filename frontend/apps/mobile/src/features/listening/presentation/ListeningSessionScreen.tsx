@@ -4,7 +4,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 import { useLearnerStats } from '../../../app/hooks/useLearnerStats';
-import type { RootStackParamList } from '../../../app/navigation/types';
+import type { PracticeStackParamList } from '../../../app/navigation/types';
 import {
   AnswerOption,
   AnswerSheet,
@@ -30,7 +30,7 @@ import type { ListeningQuestion, ListeningQuestionType, ListeningTranscriptLine,
 import { ListeningTranscriptPanel } from './ListeningTranscriptPanel';
 import { useListeningSessionViewModel } from './useListeningSessionViewModel';
 
-type Nav = NativeStackNavigationProp<RootStackParamList>;
+type Nav = NativeStackNavigationProp<PracticeStackParamList>;
 
 const OPTION_STATE: Record<OptionState, AnswerOptionState> = {
   idle: 'idle',
@@ -50,7 +50,7 @@ export function ListeningSessionScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const nav = useNavigation<Nav>();
-  const { clipId } = useRoute<RouteProp<RootStackParamList, 'ListeningSession'>>().params;
+  const { clipId } = useRoute<RouteProp<PracticeStackParamList, 'ListeningSession'>>().params;
   const [confirmExit, setConfirmExit] = useState(false);
   const [sheetHeight, setSheetHeight] = useState(0);
   const stats = useLearnerStats();

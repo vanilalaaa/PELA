@@ -3,7 +3,7 @@ import { AppState, StyleSheet, Text, View } from 'react-native';
 import { CommonActions, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
-import type { RootStackParamList } from '../../../app/navigation/types';
+import type { PracticeStackParamList } from '../../../app/navigation/types';
 import { Button, InlineAlert, Input, Mascot, Screen, TextArea, Toast } from '../../../core/ui/components';
 import { UIIcon } from '../../../core/ui/icons';
 import { formatDateTime } from '../../../core/ui/logic/dateFormat';
@@ -13,7 +13,7 @@ import type { WritingError } from '../application';
 import { PromptSourceChip } from './PromptSourceChip';
 import { useWritingComposeViewModel } from './useWritingComposeViewModel';
 
-type Nav = NativeStackNavigationProp<RootStackParamList>;
+type Nav = NativeStackNavigationProp<PracticeStackParamList>;
 
 /**
  * 40 Soạn bài (UC-10) và 41b Hết lượt chấm (BR-29). Thêm so với Figma: thông báo đề có sẵn khi AI lỗi (BR-7), số từ
@@ -23,7 +23,7 @@ export function WritingComposeScreen() {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const nav = useNavigation<Nav>();
-  const params = useRoute<RouteProp<RootStackParamList, 'WritingCompose'>>().params ?? {};
+  const params = useRoute<RouteProp<PracticeStackParamList, 'WritingCompose'>>().params ?? {};
   const vm = useWritingComposeViewModel(params);
 
   // Rời màn hoặc app vào nền khi còn chữ chưa lưu: tự lưu nháp.

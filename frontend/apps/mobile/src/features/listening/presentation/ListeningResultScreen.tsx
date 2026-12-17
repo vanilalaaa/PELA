@@ -4,13 +4,13 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 import { useLearnerStats } from '../../../app/hooks/useLearnerStats';
-import type { RootStackParamList } from '../../../app/navigation/types';
+import type { PracticeStackParamList } from '../../../app/navigation/types';
 import { Button, Chip, InlineAlert, Mascot, Screen, StarRating } from '../../../core/ui/components';
 import { useTheme } from '../../../core/ui/theme';
 import { ListeningStatPills } from './ListeningStatPills';
 import { useListeningResultViewModel } from './useListeningResultViewModel';
 
-type Nav = NativeStackNavigationProp<RootStackParamList>;
+type Nav = NativeStackNavigationProp<PracticeStackParamList>;
 
 /**
  * Kết quả bài nghe (UC-11, Listening.Result). Figma chưa có frame (GAP-91): dựng theo phong cách màn kết quả Writing.
@@ -21,7 +21,7 @@ export function ListeningResultScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const nav = useNavigation<Nav>();
-  const { topic, sessionId, result: initial, provisional } = useRoute<RouteProp<RootStackParamList, 'ListeningResult'>>().params;
+  const { topic, sessionId, result: initial, provisional } = useRoute<RouteProp<PracticeStackParamList, 'ListeningResult'>>().params;
   const vm = useListeningResultViewModel(sessionId, initial);
   const r = vm.result;
   const stats = useLearnerStats();

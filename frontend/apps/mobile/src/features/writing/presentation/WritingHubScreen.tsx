@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
-import type { RootStackParamList } from '../../../app/navigation/types';
+import type { PracticeStackParamList } from '../../../app/navigation/types';
 import { AssistantPromptCard, Button, Chip, InlineAlert, Screen, Tabs, Tag, Toast } from '../../../core/ui/components';
 import { UIIcon } from '../../../core/ui/icons';
 import { formatDayMonth } from '../../../core/ui/logic/dateFormat';
@@ -17,7 +17,7 @@ import { useWritingHubTab } from './useWritingHubTab';
 import { useWritingHubViewModel } from './useWritingHubViewModel';
 import { useWritingSubmittedViewModel } from './useWritingSubmittedViewModel';
 
-type Nav = NativeStackNavigationProp<RootStackParamList>;
+type Nav = NativeStackNavigationProp<PracticeStackParamList>;
 
 /** Bề rộng thẻ nháp trong dải cuộn ngang (thấy một phần thẻ kế tiếp để biết còn cuộn được). */
 const DRAFT_CARD_WIDTH = 260;
@@ -31,7 +31,7 @@ export function WritingHubScreen() {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const nav = useNavigation<Nav>();
-  const params = useRoute<RouteProp<RootStackParamList, 'WritingHub'>>().params;
+  const params = useRoute<RouteProp<PracticeStackParamList, 'WritingHub'>>().params;
   const notice = params?.notice ?? null;
   const vm = useWritingHubViewModel();
   const submitted = useWritingSubmittedViewModel(vm.reloadDrafts);
@@ -234,7 +234,8 @@ export function WritingHubScreen() {
   return (
     <View style={styles.flex}>
       <Screen
-        edges={['bottom']}
+        // BottomNav của tab đã chừa safe area dưới.
+        edges={[]}
         header={header}
         scroll={tab === 'prompts'}
         contentStyle={tab === 'prompts' ? styles.content : styles.listFrame}

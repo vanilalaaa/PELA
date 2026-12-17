@@ -3,7 +3,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
-import type { RootStackParamList } from '../../../app/navigation/types';
+import type { PracticeStackParamList } from '../../../app/navigation/types';
 import { Button, Mascot, Screen } from '../../../core/ui/components';
 import type { MascotPose } from '../../../core/ui/components';
 import { formatDateTime } from '../../../core/ui/logic/dateFormat';
@@ -11,7 +11,7 @@ import { useTheme } from '../../../core/ui/theme';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
 import { useWritingGradingViewModel } from './useWritingGradingViewModel';
 
-type Nav = NativeStackNavigationProp<RootStackParamList>;
+type Nav = NativeStackNavigationProp<PracticeStackParamList>;
 
 /**
  * 40b Đang chấm (UC-10, UC-23). Thêm so với Figma: hẹn chấm lại và chấm hỏng (GAP-10), chấm lâu, lỗi tải. Người học rời
@@ -21,7 +21,7 @@ export function WritingGradingScreen() {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const nav = useNavigation<Nav>();
-  const { submissionId } = useRoute<RouteProp<RootStackParamList, 'WritingGrading'>>().params;
+  const { submissionId } = useRoute<RouteProp<PracticeStackParamList, 'WritingGrading'>>().params;
   const vm = useWritingGradingViewModel(submissionId);
   const s = vm.state;
 

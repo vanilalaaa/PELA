@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
-import type { RootStackParamList } from '../../../app/navigation/types';
+import type { PracticeStackParamList } from '../../../app/navigation/types';
 import { Button, Chip, ProgressBar, Screen, StarRating, Toast } from '../../../core/ui/components';
 import type { ChipTone, ProgressTone } from '../../../core/ui/components';
 import { UIIcon } from '../../../core/ui/icons';
@@ -14,7 +14,7 @@ import type { ScoreBand, WritingIssue, WritingSubmission } from '../application'
 import { PromptSourceChip } from './PromptSourceChip';
 import { useWritingResultViewModel } from './useWritingResultViewModel';
 
-type Nav = NativeStackNavigationProp<RootStackParamList>;
+type Nav = NativeStackNavigationProp<PracticeStackParamList>;
 
 const BAND_CHIP: Record<ScoreBand, ChipTone> = { needsWork: 'coral', fair: 'sky', good: 'mint' };
 const BAND_BAR: Record<ScoreBand, ProgressTone> = { needsWork: 'coral', fair: 'blue', good: 'mint' };
@@ -29,7 +29,7 @@ export function WritingResultScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const nav = useNavigation<Nav>();
-  const { submissionId } = useRoute<RouteProp<RootStackParamList, 'WritingResult'>>().params;
+  const { submissionId } = useRoute<RouteProp<PracticeStackParamList, 'WritingResult'>>().params;
   const vm = useWritingResultViewModel(submissionId);
 
   useEffect(() => {

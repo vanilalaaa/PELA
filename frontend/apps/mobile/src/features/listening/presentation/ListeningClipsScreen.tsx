@@ -4,7 +4,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 import { useLearnerStats } from '../../../app/hooks/useLearnerStats';
-import type { RootStackParamList } from '../../../app/navigation/types';
+import type { PracticeStackParamList } from '../../../app/navigation/types';
 import { Screen, ScreenHeader, StarRating } from '../../../core/ui/components';
 import { UIIcon } from '../../../core/ui/icons';
 import { useTheme } from '../../../core/ui/theme';
@@ -13,7 +13,7 @@ import { formatClock } from '../application';
 import { ListeningStatPills } from './ListeningStatPills';
 import { useListeningClipsViewModel } from './useListeningCatalog';
 
-type Nav = NativeStackNavigationProp<RootStackParamList>;
+type Nav = NativeStackNavigationProp<PracticeStackParamList>;
 
 /**
  * Danh sách bài nghe của một chủ đề (UC-11, Listening.Clip.Select). Figma chưa có frame (GAP-90): dựng theo phong
@@ -23,13 +23,13 @@ export function ListeningClipsScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const nav = useNavigation<Nav>();
-  const { topic } = useRoute<RouteProp<RootStackParamList, 'ListeningClips'>>().params;
+  const { topic } = useRoute<RouteProp<PracticeStackParamList, 'ListeningClips'>>().params;
   const vm = useListeningClipsViewModel(topic);
   const stats = useLearnerStats();
   const s = vm.state;
 
   return (
-    <Screen edges={['top', 'bottom']} contentStyle={styles.content} testID="listening-clips">
+    <Screen edges={['top']} contentStyle={styles.content} testID="listening-clips">
       <ScreenHeader
         inset
         onBack={() => nav.goBack()}
