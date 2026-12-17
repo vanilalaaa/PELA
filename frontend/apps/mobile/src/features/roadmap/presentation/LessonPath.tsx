@@ -6,7 +6,7 @@ import { Button, Mascot, StarRating } from '../../../core/ui/components';
 import { PelaIcon, UIIcon } from '../../../core/ui/icons';
 import { useTheme } from '../../../core/ui/theme';
 import type { LessonNode, TopicView } from '../application/roadmapUseCases';
-import { lessonPathLayout, NODE_BOX, popoverLayout, type PathPoint } from './lessonPathLayout';
+import { lessonPathLayout, NODE_BOX, popoverLayout, popoverStacked, type PathPoint } from './lessonPathLayout';
 
 /** Mục đang mở thẻ: một bài hoặc khiên Final Test của Topic. */
 export type OpenTarget = { kind: 'lesson'; lessonId: string } | { kind: 'final' } | null;
@@ -46,9 +46,8 @@ export function LessonPath({
       : open?.kind === 'lesson'
         ? (layout.nodes[topic.lessons.findIndex((l) => l.lessonId === open.lessonId)] ?? null)
         : null;
-  // Cỡ chữ lớn: thẻ nổi xuống dưới node để chữ và nút không bị ép.
-  const stacked = fontScale >= 1.3;
-  const pop = openPoint ? popoverLayout(openPoint, width, cardH, stacked) : null;
+  // Chỗ bên cạnh quá hẹp (khiên Final Test, cỡ chữ lớn): thẻ nổi xuống dưới node để chữ và nút không bị ép.
+  const pop = openPoint && open ? popoverLayout(openPoint, width, cardH, popoverStacked(open.kind, fontScale)) : null;
   const openLesson = open?.kind === 'lesson' ? topic.lessons.find((l) => l.lessonId === open.lessonId) : undefined;
   const showGuide = openLesson?.state === 'current';
   // Không mở thẻ thì Thỏ vẫn đứng cạnh bài hiện tại.
