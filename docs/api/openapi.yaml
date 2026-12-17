@@ -3252,10 +3252,12 @@ paths:
                 type: array
                 items:
                   type: object
-                  required: [topic, clipCount]
+                  required: [topic, clipCount, completedCount, bestStars]
                   properties:
                     topic: {type: string}
                     clipCount: {type: integer}
+                    completedCount: {type: integer, description: Số bài nghe của chủ đề mà learner đã hoàn thành ít nhất một lần}
+                    bestStars: {type: [integer, 'null'], description: Sao cao nhất đạt được trong các bài của chủ đề; null = chưa làm bài nào}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/AccountBlocked'}
         '422': {$ref: '#/components/responses/ValidationFailed'}
@@ -3283,8 +3285,10 @@ paths:
     get:
       summary: Chi tiết bài nghe để làm bài (UC-11)
       description: |
-        URL audio ký tạm (hết hạn sau `listening.audio_url_ttl_sec`) và câu hỏi. Không trả đáp án, giải thích hay
-        transcript trước khi nộp; chúng nằm trong kết quả `POST /practice/listening/sessions`.
+        URL audio ký tạm (hết hạn sau `listening.audio_url_ttl_sec`), câu hỏi và lời thoại. Mỗi câu hỏi kèm sẵn
+        `correctAnswer`, `explanation` và `evidenceLine` để hiện giải thích ngay sau khi learner trả lời từng câu,
+        kể cả khi offline (Listening.Answer.Explain). `POST /practice/listening/sessions` vẫn luôn chấm lại từ đáp
+        án thô mà client gửi (BR-23); các trường này chỉ phục vụ hiển thị, không được client tự tính điểm thay server.
       operationId: getListeningClip
       tags: [listening]
       parameters:
@@ -5825,7 +5829,7 @@ components:
         bestStars: {type: [integer, 'null'], description: Sao cao nhất người gọi từng đạt; null = chưa làm}
     ListeningClipView:
       type: object
-      required: [clipId, title, topic, cefrLevel, audioUrl, audioUrlExpiresAt, questions]
+      required: [clipId, title, topic, cefrLevel, audioUrl, audioUrlExpiresAt, questions, transcript]
       properties:
         clipId: {type: string, format: uuid}
         title: {type: string}
@@ -5839,12 +5843,32 @@ components:
           type: array
           items:
             type: object
-            required: [questionId, type, text, options]
+            required: [questionId, type, text, options, correctAnswer, explanation, evidenceLine]
             properties:
               questionId: {type: string, format: uuid}
               type: {$ref: '#/components/schemas/ListeningQuestionType'}
               text: {type: string}
               options: {type: array, minItems: 4, maxItems: 4, items: {type: string}, description: 'Lựa chọn A, B, C, D theo thứ tự'}
+              correctAnswer:
+                type: string
+                enum: [A, B, C, D]
+                description: |
+                  Đáp án đúng, để hiện giải thích ngay sau khi learner trả lời câu này, kể cả offline
+                  (Listening.Answer.Explain, API-57). `POST /sessions` vẫn chấm lại từ đáp án thô (BR-23).
+              explanation: {type: string, description: Giải thích tiếng Việt, hiện dù đúng hay sai}
+              evidenceLine:
+                type: [integer, 'null']
+                description: Chỉ số từ 0 của dòng trong `transcript` làm căn cứ cho đáp án; null = không có căn cứ rõ ràng
+        transcript:
+          type: array
+          description: Lời thoại kèm bản dịch; mobile chỉ hiện sau khi learner đã trả lời câu tương ứng
+          items:
+            type: object
+            required: [speaker, en, vi]
+            properties:
+              speaker: {type: string}
+              en: {type: string}
+              vi: {type: string}
     ListeningQuestionType:
       type: string
       enum: [choose_heard, fill_blank, dialogue_question]
