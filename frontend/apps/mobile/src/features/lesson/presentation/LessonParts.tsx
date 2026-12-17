@@ -1,9 +1,8 @@
-import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { useTranslation } from 'react-i18next';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, ChatBubble, IconButton, Mascot, ProgressBar } from '../../../core/ui/components';
+import { AnswerSheet, Button, IconButton, ProgressBar } from '../../../core/ui/components';
 import { UIIcon } from '../../../core/ui/icons';
 import { bunnyFast, turtleSlow } from '../../../core/ui/brand/brandSvgs';
 import { useTheme } from '../../../core/ui/theme';
@@ -321,70 +320,25 @@ export function BlankSentence({
   );
 }
 
-/**
- * Sheet đúng/sai (AnswerExplanationSheet 584:14002): đáy màn, bo trên 28, có tay cầm thu gọn. Sai: nền warn, Thỏ
- * Comfort, "Đáp án đúng" + chip, giải thích, nút Primary. Đúng: nền success, Thỏ Cheer, nút Success. Sai lần 3:
- * chữ riêng (FLOW-18).
- */
+/** Sheet đúng/sai của Lesson. Sai lần 3: chữ riêng (FLOW-18). */
 export function FeedbackSheet({ outcome, explanation, onContinue }: { outcome: AnswerOutcome; explanation: string | null; onContinue: () => void }) {
   const { t } = useTranslation();
-  const theme = useTheme();
-  const insets = useSafeAreaInsets();
-  const [collapsed, setCollapsed] = useState(false);
   const ok = outcome.kind === 'correct';
-  const fg = ok ? theme.colors.successFg : theme.colors.warnFg;
-  const message = ok ? t('lesson.feedback.correct') : outcome.kind === 'revealed' ? t('lesson.feedback.revealed') : t('lesson.feedback.wrong');
   return (
-    <View
-      style={[styles.sheet, { backgroundColor: ok ? theme.colors.successBg : theme.colors.warnBg, paddingBottom: insets.bottom + 16 }]}
-      accessibilityLiveRegion="polite"
+    <AnswerSheet
+      correct={ok}
+      message={ok ? t('lesson.feedback.correct') : outcome.kind === 'revealed' ? t('lesson.feedback.revealed') : t('lesson.feedback.wrong')}
+      answer={outcome.kind === 'correct' ? undefined : { label: t('lesson.feedback.answerIs'), value: outcome.correctAnswer }}
+      explanation={explanation ? { label: t('lesson.feedback.explanation'), text: explanation } : undefined}
+      bubbleTone="sky"
+      scrollMaxHeight={277}
+      expandLabel={t('lesson.feedback.expand')}
+      collapseLabel={t('lesson.feedback.collapse')}
+      continueLabel={t('lesson.feedback.continue')}
+      onContinue={onContinue}
       testID={`lesson-feedback-${outcome.kind}`}
-    >
-      <Pressable
-        onPress={() => setCollapsed((c) => !c)}
-        accessibilityRole="button"
-        accessibilityLabel={t(collapsed ? 'lesson.feedback.expand' : 'lesson.feedback.collapse')}
-        style={styles.handle}
-        hitSlop={8}
-      >
-        <View style={[styles.handleBar, { backgroundColor: theme.colors.bgDisabled }]} />
-        <UIIcon name={collapsed ? 'CaretUp' : 'CaretDown'} size={16} color={theme.colors.iconDefault} />
-      </Pressable>
-      {collapsed ? null : (
-        <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.gap12}>
-          <View style={styles.mascotRow}>
-            <Mascot pose={ok ? 'cheer' : 'comfort'} width={72} />
-            <View style={styles.flex}>
-              <ChatBubble message={message} size="sm" />
-            </View>
-          </View>
-          {ok ? null : (
-            <View style={styles.answerRow}>
-              <Text style={[theme.typeScale.bodyStrong, styles.noShrink, { color: fg }]} numberOfLines={1} textBreakStrategy="simple">
-                {t('lesson.feedback.answerIs')}
-              </Text>
-              <View style={[styles.answerChip, { backgroundColor: theme.colors.successBg, borderColor: theme.colors.successAccent }]}>
-                <UIIcon name="Check" size={16} color={theme.colors.successFg} />
-                <Text style={[theme.typeScale.bodyStrong, { color: theme.colors.successFg }]}>{outcome.correctAnswer}</Text>
-              </View>
-            </View>
-          )}
-          {explanation ? (
-            <Text style={[theme.typeScale.body, { color: fg }]}>
-              <Text style={theme.typeScale.bodyStrong}>{t('lesson.feedback.explanation')}</Text> {explanation}
-            </Text>
-          ) : null}
-        </ScrollView>
-      )}
-      <Button
-        label={t('lesson.feedback.continue')}
-        variant={ok ? 'success' : 'primary'}
-        size="lg"
-        fullWidth
-        onPress={onContinue}
-        testID="lesson-continue"
-      />
-    </View>
+      continueTestID="lesson-continue"
+    />
   );
 }
 
@@ -393,7 +347,6 @@ const styles = StyleSheet.create({
   gap12: { gap: 12 },
   gap16: { gap: 16 },
   italic: { fontStyle: 'italic' },
-  noShrink: { flexShrink: 0 },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   wordCard: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 14, borderRadius: 20, borderWidth: 2 },
   listen: { alignItems: 'center', gap: 8, paddingVertical: 6 },
@@ -412,11 +365,4 @@ const styles = StyleSheet.create({
   blank: { minWidth: 100, minHeight: 44, paddingHorizontal: 14, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   chip: { minHeight: 44, paddingHorizontal: 20, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 8, paddingHorizontal: 20, gap: 12, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
-  sheetScroll: { maxHeight: 277 },
-  handle: { alignItems: 'center', gap: 2, minHeight: 28 },
-  handleBar: { width: 40, height: 5, borderRadius: 999 },
-  mascotRow: { flexDirection: 'row', alignItems: 'center' },
-  answerRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 6 },
-  answerChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 2 },
 });

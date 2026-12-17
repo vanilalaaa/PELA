@@ -7,6 +7,7 @@ import { useLearnerStats } from '../../../app/hooks/useLearnerStats';
 import type { RootStackParamList } from '../../../app/navigation/types';
 import {
   AnswerOption,
+  AnswerSheet,
   Button,
   ConfirmDialog,
   IconButton,
@@ -25,7 +26,7 @@ import { PelaIcon, UIIcon } from '../../../core/ui/icons';
 import { useTheme } from '../../../core/ui/theme';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
 import { ANSWER_LETTERS, PLAYBACK_RATES, dialogueSummary, splitBlank } from '../application';
-import type { ListeningQuestion, ListeningQuestionType, ListeningTranscriptLine, OptionState, QuestionFeedback } from '../application';
+import type { ListeningQuestion, ListeningQuestionType, ListeningTranscriptLine, OptionState } from '../application';
 import { ListeningTranscriptPanel } from './ListeningTranscriptPanel';
 import { useListeningSessionViewModel } from './useListeningSessionViewModel';
 
@@ -42,7 +43,7 @@ const PLAY_SIZE: Record<ListeningQuestionType, 96 | 84 | 56> = { choose_heard: 9
 
 /**
  * 38 / 38c / 38d Nghe và trả lời (UC-11): ba dạng câu của một bài nghe. Luồng mỗi câu: nghe (nghe lại tối đa 3 lần) →
- * chọn → Kiểm tra → giải thích tiếng Việt → Tiếp tục (Listening.Answer.Explain). Câu hỏi và đáp án là dữ liệu tiếng
+ * chọn → Kiểm tra → sheet giải thích tiếng Việt → Tiếp tục (Listening.Answer.Explain). Câu hỏi và đáp án là dữ liệu tiếng
  * Anh, không đi qua i18n. Bản dịch và lời thoại chỉ có ở màn kết quả. Điểm và sao do server tính (BR-23).
  */
 export function ListeningSessionScreen() {
@@ -51,6 +52,7 @@ export function ListeningSessionScreen() {
   const nav = useNavigation<Nav>();
   const { clipId } = useRoute<RouteProp<RootStackParamList, 'ListeningSession'>>().params;
   const [confirmExit, setConfirmExit] = useState(false);
+  const [sheetHeight, setSheetHeight] = useState(0);
   const stats = useLearnerStats();
   const vm = useListeningSessionViewModel(clipId, (clip, sessionId, outcome) => {
     nav.replace('ListeningResult', {
@@ -115,9 +117,10 @@ export function ListeningSessionScreen() {
     </Text>
   );
   const speed = <SpeedToggle rates={PLAYBACK_RATES} value={vm.rate} onChange={vm.setRate} testID="listening-speed" />;
-  const showAnswered = vm.answered && !!vm.feedback;
-  // Figma 38b (chọn cụm từ): sau khi trả lời chỉ còn banner, các đáp án và lời thoại; các dạng khác giữ câu hỏi/câu điền.
-  const hideQuestion = showAnswered && q.type === 'choose_heard';
+  const feedback = vm.answered ? vm.feedback : null;
+  const nextLabel = t(vm.isLast ? 'listening.session.finish' : 'listening.session.next');
+  // Đáp án đúng (dữ liệu tiếng Anh) chỉ hiện trong sheet khi trả lời sai.
+  const rightAnswer = feedback && !feedback.correct ? q.options[ANSWER_LETTERS.indexOf(feedback.correctAnswer)] : undefined;
 
   const question = (
     <Text style={[theme.typeScale.bodyLg, { color: theme.colors.textPrimary }]} testID="listening-question">
@@ -140,104 +143,104 @@ export function ListeningSessionScreen() {
   );
 
   return (
-    <Screen
-      edges={['top', 'bottom']}
-      contentStyle={[styles.content, q.type === 'fill_blank' ? styles.contentFill : null]}
-      header={
-        <View style={styles.topBar}>
-          <IconButton
-            variant="ghost"
-            accessibilityLabel={t('listening.session.exit')}
-            renderIcon={(c, s) => <UIIcon name="Close" size={s} color={c} />}
-            onPress={() => setConfirmExit(true)}
-            testID="listening-close"
-          />
-          <View style={styles.flex}>
-            <ProgressBar progress={(vm.index + (vm.answered ? 1 : 0)) / Math.max(1, vm.total)} height={10} />
+    <View style={styles.flex}>
+      <Screen
+        edges={['top', 'bottom']}
+        contentStyle={[styles.content, q.type === 'fill_blank' ? styles.contentFill : null, feedback ? { paddingBottom: sheetHeight + 16 } : null]}
+        header={
+          <View style={styles.topBar}>
+            <IconButton
+              variant="ghost"
+              accessibilityLabel={t('listening.session.exit')}
+              renderIcon={(c, s) => <UIIcon name="Close" size={s} color={c} />}
+              onPress={() => setConfirmExit(true)}
+              testID="listening-close"
+            />
+            <View style={styles.flex}>
+              <ProgressBar progress={(vm.index + (vm.answered ? 1 : 0)) / Math.max(1, vm.total)} height={10} />
+            </View>
+            {stats ? <StatPill kind="star" value={stats.starTotal} testID="listening-stat-star" /> : null}
           </View>
-          {stats ? <StatPill kind="star" value={stats.starTotal} testID="listening-stat-star" /> : null}
-        </View>
-      }
-      footer={
-        vm.answered ? (
-          <Button
-            label={t(vm.isLast ? 'listening.session.finish' : 'listening.session.next')}
-            size="lg"
-            fullWidth
-            loading={vm.submitting}
-            onPress={vm.next}
-            testID="listening-next"
+        }
+        // Đã trả lời thì nút Tiếp tục nằm trong sheet; chưa có đáp án từ server (API-57) thì vẫn ở chân màn.
+        footer={
+          feedback ? undefined : vm.answered ? (
+            <Button label={nextLabel} size="lg" fullWidth loading={vm.submitting} onPress={vm.next} testID="listening-next" />
+          ) : (
+            <Button label={t('listening.session.check')} size="lg" fullWidth disabled={!vm.choice} onPress={vm.check} testID="listening-check" />
+          )
+        }
+        testID="listening-session"
+      >
+        <Text style={[theme.typeScale.captionBold, { color: theme.colors.textTertiary }]} testID="listening-eyebrow">
+          {eyebrow}
+        </Text>
+        <Text style={[theme.typeScale.h2, { color: theme.colors.textPrimary }]} accessibilityRole="header">
+          {heading}
+        </Text>
+        {q.type === 'dialogue_question' ? (
+          <DialogueCard
+            state={playState}
+            progress={vm.progress}
+            summary={dialogueSummary(vm.transcript)}
+            onPlay={() => void vm.press()}
+            speed={speed}
+            replays={replays}
           />
         ) : (
-          <Button label={t('listening.session.check')} size="lg" fullWidth disabled={!vm.choice} onPress={vm.check} testID="listening-check" />
-        )
-      }
-      testID="listening-session"
-    >
-      {showAnswered ? (
-        <ExplanationBanner feedback={vm.feedback!} />
-      ) : (
-        <>
-          <Text style={[theme.typeScale.captionBold, { color: theme.colors.textTertiary }]} testID="listening-eyebrow">
-            {eyebrow}
-          </Text>
-          <Text style={[theme.typeScale.h2, { color: theme.colors.textPrimary }]} accessibilityRole="header">
-            {heading}
-          </Text>
-          {q.type === 'dialogue_question' ? (
-            <DialogueCard
-              state={playState}
-              progress={vm.progress}
-              summary={dialogueSummary(vm.transcript)}
-              onPlay={() => void vm.press()}
-              speed={speed}
-              replays={replays}
-            />
-          ) : (
-            <View style={styles.player}>
-              <PlayButton size={PLAY_SIZE[q.type]} state={playState} onPress={() => void vm.press()} testID="listening-play" />
-              {speed}
-              {replays}
-            </View>
-          )}
-        </>
-      )}
+          <View style={styles.player}>
+            <PlayButton size={PLAY_SIZE[q.type]} state={playState} onPress={() => void vm.press()} testID="listening-play" />
+            {speed}
+            {replays}
+          </View>
+        )}
 
-      {q.type === 'fill_blank' ? (
-        <FillBlank question={q} choice={vm.choice} states={vm.optionStates} answered={vm.answered} onChoose={vm.choose} letterOf={letterOf} />
-      ) : (
-        <>
-          {hideQuestion ? null : question}
-          {options}
-        </>
-      )}
+        {q.type === 'fill_blank' ? (
+          <FillBlank question={q} choice={vm.choice} states={vm.optionStates} answered={vm.answered} onChoose={vm.choose} letterOf={letterOf} />
+        ) : (
+          <>
+            {question}
+            {options}
+          </>
+        )}
 
-      {showAnswered && vm.transcript.length > 0 ? (
-        <TranscriptSection
-          key={q.questionId}
-          lines={vm.transcript}
-          onListenAgain={() => void vm.press()}
-          listenAgainDisabled={!vm.canPlay && vm.phase !== 'playing' && vm.phase !== 'paused'}
-          playing={vm.phase === 'playing'}
+        <ConfirmDialog
+          visible={confirmExit}
+          title={t('listening.session.exitTitle')}
+          message={t('listening.session.exitMessage')}
+          cancelLabel={t('listening.session.exitCancel')}
+          confirmLabel={t('listening.session.exitConfirm')}
+          destructive
+          renderIcon={(c, sz) => <UIIcon name="Logout" size={sz} color={c} />}
+          onCancel={() => setConfirmExit(false)}
+          onConfirm={() => {
+            setConfirmExit(false);
+            vm.leave();
+            nav.goBack();
+          }}
         />
+      </Screen>
+      {feedback ? (
+        <AnswerSheet
+          key={q.questionId}
+          correct={feedback.correct}
+          message={t(feedback.correct ? 'listening.session.correct' : 'listening.session.wrong')}
+          answer={rightAnswer ? { label: t('listening.session.answerIs'), value: rightAnswer } : undefined}
+          explanation={{ label: t('listening.session.explanation'), text: feedback.explanation }}
+          summary={rightAnswer ? { label: t('listening.session.answerIs'), value: rightAnswer } : { label: t('listening.session.correctShort') }}
+          expandLabel={t('listening.session.sheetExpand')}
+          collapseLabel={t('listening.session.sheetCollapse')}
+          continueLabel={nextLabel}
+          continueLoading={vm.submitting}
+          onContinue={vm.next}
+          onHeightChange={setSheetHeight}
+          testID="listening-explanation"
+          continueTestID="listening-next"
+        >
+          {vm.transcript.length > 0 ? <TranscriptSection lines={vm.transcript} /> : null}
+        </AnswerSheet>
       ) : null}
-
-      <ConfirmDialog
-        visible={confirmExit}
-        title={t('listening.session.exitTitle')}
-        message={t('listening.session.exitMessage')}
-        cancelLabel={t('listening.session.exitCancel')}
-        confirmLabel={t('listening.session.exitConfirm')}
-        destructive
-        renderIcon={(c, sz) => <UIIcon name="Logout" size={sz} color={c} />}
-        onCancel={() => setConfirmExit(false)}
-        onConfirm={() => {
-          setConfirmExit(false);
-          vm.leave();
-          nav.goBack();
-        }}
-      />
-    </Screen>
+    </View>
   );
 }
 
@@ -281,42 +284,18 @@ function DialogueCard({
   );
 }
 
-/** 38b mở hội thoại: hàng nút mở/ẩn lời thoại + nút nghe lại, rồi bảng lời thoại (bản dịch chỉ hiện khi chạm vào câu). */
-function TranscriptSection({
-  lines,
-  onListenAgain,
-  listenAgainDisabled,
-  playing,
-}: {
-  lines: ListeningTranscriptLine[];
-  onListenAgain: () => void;
-  listenAgainDisabled: boolean;
-  playing: boolean;
-}) {
+/** Lời thoại trong sheet: nút mở/ẩn, rồi bảng lời thoại (bản dịch chỉ hiện khi chạm vào câu). */
+function TranscriptSection({ lines }: { lines: ListeningTranscriptLine[] }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   return (
     <>
-      <View style={styles.transcriptRow}>
-        <TranscriptToggle
-          label={t(open ? 'listening.session.transcriptHide' : 'listening.session.transcriptShow')}
-          open={open}
-          onPress={() => setOpen((v) => !v)}
-          testID="listening-transcript-toggle"
-        />
-        <View style={styles.spacer} />
-        <View style={styles.noShrink}>
-          <IconButton
-            variant="soft"
-            size="sm"
-            accessibilityLabel={t('listening.session.listenAgain')}
-            disabled={listenAgainDisabled}
-            renderIcon={(c, sz) => <UIIcon name={playing ? 'PauseCircle' : 'Play'} size={sz} color={c} />}
-            onPress={onListenAgain}
-            testID="listening-listen-again"
-          />
-        </View>
-      </View>
+      <TranscriptToggle
+        label={t(open ? 'listening.session.transcriptHide' : 'listening.session.transcriptShow')}
+        open={open}
+        onPress={() => setOpen((v) => !v)}
+        testID="listening-transcript-toggle"
+      />
       {open ? <ListeningTranscriptPanel lines={lines} /> : null}
     </>
   );
@@ -347,11 +326,11 @@ function FillBlank({
     <>
       <View style={[styles.sentence, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface, borderRadius: theme.radii.answer }]} testID="listening-question">
         <Text style={[theme.typeScale.bodyLg, styles.italic, { color: theme.colors.textPrimary }]}>
-          {before}
-          {hasBlank ? ' ' : ''}
+          {/* Figma 38c: câu trích trong ngoặc kép. */}
+          {hasBlank ? `“${before} ` : `“${before}”`}
         </Text>
         {hasBlank ? <InlineBlank value={picked} state={blankState} testID="listening-blank" /> : null}
-        {after ? <Text style={[theme.typeScale.bodyLg, styles.italic, { color: theme.colors.textPrimary }]}>{after}</Text> : null}
+        {hasBlank ? <Text style={[theme.typeScale.bodyLg, styles.italic, { color: theme.colors.textPrimary }]}>{`${after}”`}</Text> : null}
       </View>
       <View style={styles.chips}>
         {question.options.map((label, i) => (
@@ -369,28 +348,6 @@ function FillBlank({
   );
 }
 
-/** 38b: giải thích tiếng Việt sau mỗi câu, đúng (mint) hoặc chưa đúng (coral); lời lẽ lịch sự theo quy ước. */
-function ExplanationBanner({ feedback }: { feedback: QuestionFeedback }) {
-  const { t } = useTranslation();
-  const theme = useTheme();
-  const ok = feedback.correct;
-  const color = ok ? theme.colors.successFg : theme.colors.warnFg;
-  return (
-    <View
-      style={[styles.banner, { backgroundColor: ok ? theme.colors.successBg : theme.colors.warnBg, borderRadius: theme.radii.answer }]}
-      accessible
-      accessibilityLiveRegion="polite"
-      testID="listening-explanation"
-    >
-      <PelaIcon name={ok ? 'Success' : 'Info'} state={ok ? 'default' : 'warn'} size={24} />
-      <View style={styles.bannerText}>
-        <Text style={[theme.typeScale.h3, { color }]}>{t(ok ? 'listening.session.correct' : 'listening.session.wrong')}</Text>
-        <Text style={[theme.typeScale.body, { color }]}>{feedback.explanation}</Text>
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   content: { gap: 12, paddingBottom: 16 },
   contentFill: { gap: 14 },
@@ -401,15 +358,10 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   sentence: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, paddingHorizontal: 20, paddingVertical: 18 },
   italic: { fontStyle: 'italic' },
-  banner: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: 14, paddingVertical: 12 },
-  bannerText: { flex: 1, gap: 2 },
   dialogueCard: { alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
   dialogueTop: { flexDirection: 'row', alignItems: 'center', gap: 12, width: '100%' },
   dialogueMeta: { flex: 1, gap: 6 },
   speakers: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  transcriptRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  noShrink: { flexShrink: 0 },
-  spacer: { flexGrow: 1, flexShrink: 0, minWidth: 0 },
   center: { alignItems: 'center', gap: 12, paddingVertical: 40 },
   centerAction: { alignSelf: 'center' },
   centerText: { textAlign: 'center', alignSelf: 'stretch' },
