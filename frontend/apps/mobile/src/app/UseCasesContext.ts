@@ -5,6 +5,7 @@ import type { AuthUseCases } from '../features/auth/application';
 import type { ChallengeUseCases } from '../features/challenge/application/challengeUseCases';
 import type { FinalTestUseCases } from '../features/finalTest/application/finalTestUseCases';
 import type { HomeUseCases } from '../features/home/application/homeUseCases';
+import type { LeaderboardUseCases } from '../features/gamification/application/leaderboardUseCases';
 import type { GamificationUseCases } from '../features/gamification/application/gamificationUseCases';
 import type { LevelUseCases } from '../features/level/application/levelUseCases';
 import type { LessonUseCases } from '../features/lesson/application/lessonUseCases';
@@ -39,6 +40,7 @@ export interface UseCases {
   account: AccountUseCases;
   social: SocialUseCases;
   gamification: GamificationUseCases;
+  leaderboard: LeaderboardUseCases;
   settings: SettingsUseCases;
   sync: SyncUseCases;
   level: LevelUseCases;

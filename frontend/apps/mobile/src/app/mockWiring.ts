@@ -16,6 +16,7 @@ import {
   writeMockOnboarding,
 } from '../core/infrastructure/mock';
 import { createApiChallengeRepository } from '../features/challenge/infrastructure/ApiChallengeRepository';
+import { registerLeaderboardHandlers } from '../features/gamification/infrastructure/mock/leaderboardHandlers';
 import { registerChallengeHandlers } from '../features/challenge/infrastructure/mock/challengeHandlers';
 import { AUTH_FIXTURE, registerAuthHandlers } from '../features/auth/infrastructure/mock/authHandlers';
 import { registerListeningHandlers } from '../features/listening/infrastructure/mock/listeningHandlers';
@@ -29,8 +30,8 @@ import { resetMockLevel } from '../features/level/infrastructure/MockLevelReposi
 import { createWatermelonLevelProgressStore } from '../features/level/infrastructure/WatermelonLevelProgressStore';
 import { readMockGoogleAccount, resetMockProfile, setMockGoogleAccount } from '../features/profile/infrastructure/MockProfileRepository';
 import { resetMockAccount } from '../features/profile/infrastructure/MockAccountRepository';
-import { resetMockBadges } from '../features/gamification/infrastructure/MockGamificationRepository';
-import { resetMockSocial } from '../features/social/infrastructure/MockSocialRepository';
+import { readMockBadges, resetMockBadges } from '../features/gamification/infrastructure/MockGamificationRepository';
+import { readMockFriendIds, resetMockSocial } from '../features/social/infrastructure/MockSocialRepository';
 import { resetSnapshotResources } from './hooks/useSnapshotResource';
 import type { CreateMockWiring, DevMockMode } from './mockWiringTypes';
 
@@ -41,6 +42,15 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
   registerAuthHandlers(server, { legacyAccountStore: mockStore });
   registerListeningHandlers(server);
   registerChallengeHandlers(server);
+  registerLeaderboardHandlers(server, {
+    friendIds: () => readMockFriendIds(mockStore),
+    myName: () => AUTH_FIXTURE.me.fullName,
+    myBadges: async () =>
+      (await readMockBadges(mockStore))
+        .filter((b) => b.isDisplayed)
+        .slice(0, 3)
+        .map((b) => ({ badgeId: b.badgeId, name: b.name, iconUrl: b.iconUrl, category: b.category as 'streak', tier: b.tier })),
+  });
   registerWritingHandlers(server, { learnerLevel: () => AUTH_FIXTURE.me.cefrLevel ?? null });
   // /roadmap tối thiểu: chỉ cho Writing chọn chủ đề (API-55); màn Lộ trình vẫn chạy mock cũ.
   registerRoadmapHandlers(server, { learnerLevel: () => AUTH_FIXTURE.me.cefrLevel ?? null });

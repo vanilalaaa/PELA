@@ -91,3 +91,6 @@ export { AnswerSheet } from './AnswerSheet';
 export type { AnswerSheetProps } from './AnswerSheet';
 export { ModeCard } from './ModeCard';
 export type { ModeCardProps, ModeCardTone } from './ModeCard';
+export { LeaderboardRow, LeaderboardStars } from './LeaderboardRow';
+export type { LeaderboardPerson } from './LeaderboardRow';
+export { LeaderboardPodium } from './LeaderboardPodium';

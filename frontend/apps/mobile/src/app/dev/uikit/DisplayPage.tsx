@@ -13,6 +13,8 @@ import {
   Chip,
   IconCircle,
   InlineBlank,
+  LeaderboardPodium,
+  LeaderboardRow,
   ModeCard,
   PlayButton,
   ProgressBar,
@@ -69,6 +71,18 @@ export function DisplayPage() {
 
   return (
     <Screen edges={['bottom']} contentStyle={{ gap: theme.spacing.xl }}>
+      <Section title="LeaderboardPodium / Row">
+        <LeaderboardPodium
+          people={[
+            { rank: 1, name: 'Bảo Ngọc', avatarUrl: null, stars: 1980 },
+            { rank: 2, name: 'Hà An', avatarUrl: null, stars: 1640 },
+            { rank: 3, name: 'Minh Khoa', avatarUrl: null, stars: 1410 },
+          ]}
+        />
+        <LeaderboardRow rank={4} name="Linh" avatarUrl={null} stars={1250} isMe />
+        <LeaderboardRow rank={5} name="Quang Huy" avatarUrl={null} stars={1120} />
+      </Section>
+
       <Section title="ModeCard">
         <ModeCard
           tone="amber"

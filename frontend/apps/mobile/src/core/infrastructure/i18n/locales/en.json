@@ -169,6 +169,10 @@
     },
     "speedToggle": {
       "option": "Speed {{speed}}"
+    },
+    "leaderboard": {
+      "row": "Rank {{rank}}, {{name}}, {{stars}} stars",
+      "you": "(You)"
     }
   },
   "nav": {
@@ -1609,5 +1613,21 @@
       "queuedOnline": "Could not send yet. It is saved on this device.",
       "send": "Send again"
     }
+  },
+  "leaderboard": {
+    "title": "Leaderboard",
+    "scope": {
+      "friends": "Friends",
+      "global": "Global"
+    },
+    "period": {
+      "weekly": "This week",
+      "all_time": "All time"
+    },
+    "badges": "Badges: {{names}}",
+    "noFriends": "Add friends to compare stars together.",
+    "invite": "Invite friends",
+    "empty": "No ranking data for this period yet.",
+    "offlineBody": "Connect to the internet to load the leaderboard."
   }
 }

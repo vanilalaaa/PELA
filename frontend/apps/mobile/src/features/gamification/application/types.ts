@@ -28,6 +28,15 @@ export interface Badge {
 }
 
 export type LeaderboardPeriod = 'weekly' | 'all_time';
+export type LeaderboardScope = 'friends' | 'global';
+
+/** Huy hiệu đang hiển thị của một dòng xếp hạng (tối đa 3, BR-22). */
+export interface FeaturedBadge {
+  badgeId: string;
+  name: string;
+  category: string;
+  tier: number;
+}
 
 export interface LeaderboardEntry {
   userId: string;
@@ -36,14 +45,17 @@ export interface LeaderboardEntry {
   starTotal: number;
   rank: number;
   isMe: boolean;
+  featuredBadges: FeaturedBadge[];
 }
 
 export interface Leaderboard {
+  scope: LeaderboardScope;
   period: LeaderboardPeriod;
-  periodStart: LocalDate | null;
+  periodStart: LocalDate;
   entries: LeaderboardEntry[];
+  /** Dòng của người gọi; null khi chưa có sao trong kỳ (chỉ ở global). */
   me: LeaderboardEntry | null;
-  computedAt: IsoDateTime;
+  computedAt: IsoDateTime | null;
 }
 
 export interface UserStats {

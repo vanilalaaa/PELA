@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { createFakeServer } from '../../../../core/infrastructure/fakeServer';
+import { BASE_STAR_TOTAL, learnerStats } from '../../../../core/infrastructure/fakeServer/learnerStats';
+import { createApiClient } from '../../../../core/infrastructure/http/createApiClient';
+import { createMemoryTokenStore } from '../../../../core/infrastructure/http/tokenStore';
+import { createApiLeaderboardRepository } from '../ApiLeaderboardRepository';
+import { LEADERBOARD_SCENARIOS, registerLeaderboardHandlers } from './leaderboardHandlers';
+
+const ME = '6f1c2a3b-0000-4000-8000-000000000001';
+const FRIEND = '6f1c2a3b-0000-4000-8000-000000000002';
+
+async function setup() {
+  const server = createFakeServer({ now: () => Date.parse('2026-12-18T03:00:00Z') });
+  registerLeaderboardHandlers(server, { friendIds: async () => [FRIEND], myName: () => 'Demo', myBadges: async () => [] });
+  const tokenStore = createMemoryTokenStore();
+  const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: server.fetch });
+  await tokenStore.set(server.sessions.issue(ME));
+  return { server, repo: createApiLeaderboardRepository(client) };
+}
+
+describe('server giả Leaderboard', () => {
+  it('bạn bè: bạn và mình; sao của mình khớp sổ chung, tuần chỉ tính sao trong tuần', async () => {
+    const { server, repo } = await setup();
+    learnerStats(server).record(ME, 'lesson', 'l1', 5);
+    const weekly = await repo.get('friends', 'weekly');
+    expect(weekly.entries).toHaveLength(2);
+    expect(weekly.me?.starTotal).toBe(5);
+    expect(weekly.periodStart).toBe('2026-12-14');
+    expect((await repo.get('friends', 'all_time')).me?.starTotal).toBe(BASE_STAR_TOTAL + 5);
+  });
+
+  it('toàn cầu: xếp giảm dần, không có người bị đình chỉ hay chặn', async () => {
+    const { repo } = await setup();
+    const board = await repo.get('global', 'all_time');
+    const totals = board.entries.map((e) => e.starTotal);
+    expect(totals).toEqual([...totals].sort((a, b) => b - a));
+    expect(board.entries.map((e) => e.fullName)).not.toContain('Phạm Minh Châu');
+    expect(board.entries.map((e) => e.fullName)).not.toContain('Vũ Hải Đăng');
+  });
+
+  it('kịch bản ngoài Top: mình chỉ có ở me', async () => {
+    const { server, repo } = await setup();
+    server.setScenario(LEADERBOARD_SCENARIOS.outsideTop, true);
+    const board = await repo.get('global', 'all_time');
+    expect(board.entries.some((e) => e.isMe)).toBe(false);
+    expect(board.me?.rank).toBe(152);
+  });
+});

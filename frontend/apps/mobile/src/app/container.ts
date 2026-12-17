@@ -54,6 +54,8 @@ import { resetSnapshotResources } from './hooks/useSnapshotResource';
 import { createExpoImagePicker, createExpoImageProcessor } from '../core/infrastructure/image/expoImage';
 import { createSocialUseCases, parseFriendsSnapshot } from '../features/social/application/socialUseCases';
 import { createGamificationUseCases } from '../features/gamification/application/gamificationUseCases';
+import { createLeaderboardUseCases, parseLeaderboard } from '../features/gamification/application/leaderboardUseCases';
+import { createApiLeaderboardRepository } from '../features/gamification/infrastructure/ApiLeaderboardRepository';
 import { createSettingsUseCases } from '../features/settings/application/settingsUseCases';
 import { createLevelUseCases } from '../features/level/application/levelUseCases';
 import { createWatermelonLevelProgressStore } from '../features/level/infrastructure/WatermelonLevelProgressStore';
@@ -202,6 +204,7 @@ export async function clearLearningSnapshotsForDev(): Promise<void> {
     useCases.home.snapshots.clear(),
     useCases.roadmap.snapshots.clear(),
     useCases.challenge.clear(),
+    useCases.leaderboard.clear(),
   ]);
 }
 
@@ -286,6 +289,9 @@ export const useCases: UseCases = {
     idGenerator,
   ),
   gamification: createGamificationUseCases(legacy('gamification', legacyMocks.gamification)),
+  leaderboard: createLeaderboardUseCases(createApiLeaderboardRepository(clientFor('leaderboard')), (key) =>
+    createWatermelonSnapshotStore(getDatabase, `leaderboard.${key}`, parseLeaderboard),
+  ),
   settings: createSettingsUseCases(legacy('settings', legacyMocks.settings)),
   sync: createSyncUseCases(legacy('sync', legacyMocks.sync)),
   level: createLevelUseCases(
@@ -298,6 +304,7 @@ export const useCases: UseCases = {
         useCases.roadmap.snapshots.clear(),
         useCases.profile.snapshots.clear(),
         useCases.challenge.clear(),
+    useCases.leaderboard.clear(),
       ]);
     },
   ),

@@ -169,6 +169,10 @@
     },
     "speedToggle": {
       "option": "Tốc độ {{speed}}"
+    },
+    "leaderboard": {
+      "row": "Hạng {{rank}}, {{name}}, {{stars}} sao",
+      "you": "(Bạn)"
     }
   },
   "nav": {
@@ -1602,5 +1606,21 @@
       "queuedOnline": "Chưa gửi được bài. Bài đã lưu trên máy.",
       "send": "Gửi lại"
     }
+  },
+  "leaderboard": {
+    "title": "Xếp hạng",
+    "scope": {
+      "friends": "Bạn bè",
+      "global": "Toàn cầu"
+    },
+    "period": {
+      "weekly": "Tuần này",
+      "all_time": "Mọi lúc"
+    },
+    "badges": "Huy hiệu: {{names}}",
+    "noFriends": "Kết bạn để so sao cùng nhau.",
+    "invite": "Mời bạn bè",
+    "empty": "Chưa có dữ liệu xếp hạng cho kỳ này.",
+    "offlineBody": "Kết nối mạng để tải bảng xếp hạng."
   }
 }
