@@ -24,3 +24,20 @@ export async function prepareLogout({ online, pendingCount, syncPending }: Logou
   }
   return count > 0 ? { kind: 'pending', count } : { kind: 'clear' };
 }
+
+/** Một nguồn outbox (Lesson, Listening…) với hai thao tác dùng khi đăng xuất. */
+export interface OutboxSource {
+  pendingCount: () => Promise<number>;
+  syncPending: () => Promise<unknown>;
+}
+
+/**
+ * Gộp nhiều outbox thành một cặp thao tác cho `prepareLogout` (BR-13): tổng số bản ghi chờ, đồng bộ từng nguồn
+ * (lỗi một nguồn không chặn nguồn khác). Không đếm được một nguồn thì cả phép đếm lỗi → coi là còn bản ghi.
+ */
+export function combineOutboxes(sources: readonly OutboxSource[]): Pick<LogoutDeps, 'pendingCount' | 'syncPending'> {
+  return {
+    pendingCount: async () => (await Promise.all(sources.map((s) => s.pendingCount()))).reduce((a, b) => a + b, 0),
+    syncPending: () => Promise.all(sources.map((s) => s.syncPending().catch(() => undefined))),
+  };
+}

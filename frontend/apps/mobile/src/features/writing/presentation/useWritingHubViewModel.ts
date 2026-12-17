@@ -1,0 +1,141 @@
+import { useCallback, useRef, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { useUseCases } from '../../../app/UseCasesContext';
+import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
+import { useSession } from '../../../app/session/sessionStore';
+import { assistantView, choiceFromBankPrompt, nextQuota, toWritingError } from '../application';
+import type {
+  GradingQuota,
+  WritingBankPrompt,
+  WritingDraft,
+  WritingError,
+  WritingPromptChoice,
+  WritingPromptList,
+  WritingTopic,
+} from '../application';
+
+export type HubLoad<T> = { kind: 'loading' } | { kind: 'ready'; data: T } | { kind: 'error'; error: WritingError };
+
+const failed = (e: unknown, online: boolean): WritingError => (online ? toWritingError(e) : { kind: 'offline' });
+
+/**
+ * ViewModel tab "Đề bài" của 39 Writing Hub (UC-10, UC-23, UC-24): chủ đề ở cấp hiện tại, đề gợi ý, lượt chấm còn lại
+ * (API-54, có thể thiếu), nháp trên máy. Bài đã nộp ở tab riêng (useWritingSubmittedViewModel). Đề AI luôn trả về một
+ * đề (BR-7); màn chỉ điều hướng.
+ * Tải lại lỗi mà đã có dữ liệu thì giữ dữ liệu cũ và bật `stale` (dòng báo có nút Thử lại), không xóa trắng màn.
+ */
+export function useWritingHubViewModel() {
+  const { writing, writingDrafts } = useUseCases();
+  const online = useOnlineStatus();
+  const userId = useSession((s) => s.me?.userId ?? null);
+
+  const [topics, setTopics] = useState<HubLoad<WritingTopic[]>>({ kind: 'loading' });
+  const [topic, setTopic] = useState<string | null>(null);
+  const [prompts, setPrompts] = useState<HubLoad<WritingPromptList>>({ kind: 'loading' });
+  const [quota, setQuota] = useState<GradingQuota | null>(null);
+  const [drafts, setDrafts] = useState<WritingDraft[]>([]);
+  const [stale, setStale] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [generateFailed, setGenerateFailed] = useState(false);
+  // Chỉ nhận kết quả của topic đang chọn (người dùng đổi topic khi lần tải trước chưa xong).
+  const topicRef = useRef<string | null>(null);
+  // Dữ liệu đã tải thành công gần nhất, dùng lại khi tải lại lỗi.
+  const lastTopics = useRef<WritingTopic[] | null>(null);
+  const lastPrompts = useRef(new Map<string, WritingPromptList>());
+
+  const loadPrompts = useCallback(
+    async (name: string) => {
+      topicRef.current = name;
+      const cached = lastPrompts.current.get(name);
+      setPrompts(cached ? { kind: 'ready', data: cached } : { kind: 'loading' });
+      try {
+        const data = await writing.listPrompts(name);
+        lastPrompts.current.set(name, data);
+        setQuota((q) => nextQuota(q, data));
+        if (topicRef.current === name) setPrompts({ kind: 'ready', data });
+      } catch (e) {
+        if (topicRef.current !== name) return;
+        if (cached) setStale(true);
+        else setPrompts({ kind: 'error', error: failed(e, online) });
+      }
+    },
+    [writing, online],
+  );
+
+  const loadTopics = useCallback(async () => {
+    try {
+      const data = await writing.listTopics();
+      lastTopics.current = data;
+      setTopics({ kind: 'ready', data });
+      const keep = data.find((x) => x.name === topicRef.current)?.name ?? data[0]?.name ?? null;
+      setTopic(keep);
+      if (keep) void loadPrompts(keep);
+      else setPrompts({ kind: 'ready', data: { items: [], gradingsLeft: null, dailyLimit: null } });
+    } catch (e) {
+      if (lastTopics.current) setStale(true);
+      else setTopics({ kind: 'error', error: failed(e, online) });
+    }
+  }, [writing, online, loadPrompts]);
+
+  const loadDrafts = useCallback(async () => {
+    if (!userId) return;
+    setDrafts(await writingDrafts.listDrafts(userId).catch(() => []));
+  }, [writingDrafts, userId]);
+
+  const reload = useCallback(() => {
+    setStale(false);
+    void loadDrafts();
+    void loadTopics();
+  }, [loadDrafts, loadTopics]);
+
+  // Quay lại từ Soạn bài/Kết quả: nháp và lượt chấm có thể đã đổi. `reload` đổi theo `online`
+  // nên có mạng lại thì tự tải lại.
+  useFocusEffect(reload);
+
+  return {
+    online,
+    topics,
+    topic,
+    selectTopic: (name: string) => {
+      if (name === topic) return;
+      setTopic(name);
+      setGenerateFailed(false);
+      void loadPrompts(name);
+    },
+    prompts,
+    retryPrompts: () => (topic ? void loadPrompts(topic) : void loadTopics()),
+    retry: reload,
+    /** Đang hiện dữ liệu cũ vì lần tải lại gần nhất bị lỗi. */
+    stale,
+    /** Lượt chấm còn lại hôm nay; null khi server chưa trả (API-54) thì chỉ biết khi nộp bị 429. */
+    quota,
+    drafts,
+    /** Tải lại nháp (tab Bài đã nộp vừa tạo lại nháp từ bài chấm hỏng, GAP-10). */
+    reloadDrafts: loadDrafts,
+    generating,
+    generateFailed,
+    /** Thẻ Trợ lý tạo đề: 4 trạng thái; Hub đang hiện lỗi có mascot thì thẻ ẩn Thỏ. */
+    assistant: assistantView({
+      online,
+      generating,
+      failed: generateFailed,
+      hasTopic: !!topic,
+      otherMascot: prompts.kind === 'error' || (topics.kind === 'error' && topics.error.kind !== 'levelRequired'),
+    }),
+    /** Đề AI (RAG) hoặc đề có sẵn kèm fallbackReason; null khi không gọi được server. */
+    generate: async (): Promise<WritingPromptChoice | null> => {
+      if (!topic || generating) return null;
+      setGenerating(true);
+      setGenerateFailed(false);
+      try {
+        return await writing.generatePrompt({ topic });
+      } catch {
+        setGenerateFailed(true);
+        return null;
+      } finally {
+        setGenerating(false);
+      }
+    },
+    choose: (p: WritingBankPrompt) => choiceFromBankPrompt(p),
+  };
+}

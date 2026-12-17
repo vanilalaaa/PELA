@@ -33,14 +33,15 @@ export function createExpoAudioPrefetch(): AudioPrefetchPort {
 }
 
 /** Âm thanh mẫu của mock (`mock://audio/<tên>`); bản thật dùng URL Storage do server trả. */
-const MOCK_AUDIO: Record<string, number> = {
-  'mock://audio/uncle': require('../../../../assets/mock/uncle.m4a') as number,
-};
+const mockAudio = (url: string): number | undefined =>
+  url === 'mock://audio/uncle' ? (require('../../../../assets/mock/uncle.m4a') as number) : undefined;
 
 /** Cài AudioPlayerPort bằng expo-audio: một player dùng chung, thay nguồn mỗi lần phát. */
 export function createExpoAudioPlayer(): AudioPlayerPort {
   let player: AudioPlayer | null = null;
   let playing = false;
+  /** Tốc độ đang chọn: áp dụng cho lần phát sau khi người học đổi tốc độ lúc chưa phát. */
+  let currentRate = 1;
   const listeners = new Set<(playing: boolean) => void>();
   const emit = (next: boolean) => {
     if (next === playing) return;
@@ -55,9 +56,10 @@ export function createExpoAudioPlayer(): AudioPlayerPort {
   };
   return {
     async play(url, rate = 1) {
+      currentRate = rate;
       const p = ensure();
       const cached = /^https?:/.test(url) ? localFile(url) : null;
-      const source = url.startsWith('mock://') ? MOCK_AUDIO[url] : cached?.exists ? cached.uri : url;
+      const source = url.startsWith('mock://') ? mockAudio(url) : cached?.exists ? cached.uri : url;
       if (source === undefined) throw new Error('AUDIO_NOT_FOUND');
       p.replace(source);
       await p.seekTo(0);
@@ -68,6 +70,21 @@ export function createExpoAudioPlayer(): AudioPlayerPort {
     stop() {
       player?.pause();
       emit(false);
+    },
+    pause() {
+      if (!playing) return;
+      player?.pause();
+      emit(false);
+    },
+    resume() {
+      if (!player || playing) return;
+      player.setPlaybackRate(currentRate);
+      player.play();
+      emit(true);
+    },
+    setRate(rate) {
+      currentRate = rate;
+      player?.setPlaybackRate(rate);
     },
     subscribe(listener) {
       listeners.add(listener);

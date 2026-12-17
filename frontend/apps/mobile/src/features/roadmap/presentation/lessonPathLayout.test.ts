@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import roadmapFixture from '@pela/fixtures/mock/roadmap.json';
 import { topicView } from '../application/roadmapUseCases';
 import type { Roadmap } from '../application/types';
-import { CARD_WIDTH, lessonPathLayout, popoverLayout } from './lessonPathLayout';
+import { CARD_WIDTH, lessonPathLayout, popoverLayout, popoverStacked } from './lessonPathLayout';
 
 const road = roadmapFixture as Roadmap;
 
@@ -56,5 +56,13 @@ describe('popoverLayout chữ lớn', () => {
     const { card, guide } = popoverLayout({ x: 175, y: 242 }, 320, 150, true);
     expect(card).toEqual({ x: 0, y: 288, width: 320 });
     expect(guide.y).toBe(288 + 150 + 4);
+  });
+});
+
+describe('popoverStacked', () => {
+  it('thẻ Final Test luôn nằm dưới khiên; thẻ bài học chỉ xuống dưới khi chữ lớn', () => {
+    expect(popoverStacked('final', 1)).toBe(true);
+    expect(popoverStacked('lesson', 1)).toBe(false);
+    expect(popoverStacked('lesson', 1.3)).toBe(true);
   });
 });

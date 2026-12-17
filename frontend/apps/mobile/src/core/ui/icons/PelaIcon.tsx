@@ -2,7 +2,7 @@ import React from 'react';
 import { IconLayers } from './IconLayers';
 import { pelaIconData, type PelaIconName, type PelaIconVariants } from './pelaIconData';
 
-export type PelaIconState = 'default' | 'inactive';
+export type PelaIconState = 'default' | 'inactive' | 'warn';
 
 export interface PelaIconProps {
   name: PelaIconName;
@@ -17,6 +17,6 @@ export interface PelaIconProps {
  */
 export function PelaIcon({ name, size = 24, state = 'default' }: PelaIconProps) {
   const variants: PelaIconVariants = pelaIconData[name];
-  const layer = state === 'inactive' && variants.inactive ? variants.inactive : variants.default;
+  const layer = (state !== 'default' ? variants[state] : undefined) ?? variants.default;
   return <IconLayers layers={[layer]} size={size} />;
 }

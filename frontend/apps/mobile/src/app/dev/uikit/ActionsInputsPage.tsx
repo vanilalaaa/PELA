@@ -14,6 +14,7 @@ import {
   Radio,
   Select,
   Switch,
+  TextArea,
   type ButtonSize,
   type ButtonVariant,
   type IconButtonSize,
@@ -35,6 +36,7 @@ export function ActionsInputsPage() {
   const [text, setText] = useState('Minh Anh');
   const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
+  const [essay, setEssay] = useState('');
   const [checked, setChecked] = useState(true);
   const [radio, setRadio] = useState<'a' | 'b'>('a');
   const [on, setOn] = useState(true);
@@ -126,6 +128,11 @@ export function ActionsInputsPage() {
           disabled
           renderLeftIcon={(color, size) => <UIIcon name="At" size={size} color={color} />}
         />
+      </Section>
+
+      <Section title="TextArea (Figma 40 WritingTextarea)">
+        <TextArea value={essay} onChangeText={setEssay} placeholder={t('uiKit.textAreaPlaceholder')} counter={t('uiKit.textAreaCounter', { n: 12, max: 100 })} minHeight={110} />
+        <TextArea value={t('uiKit.textAreaOver')} invalid counter={t('uiKit.textAreaCounter', { n: 120, max: 100 })} minHeight={66} />
       </Section>
 
       <Section title="PasswordField · PasswordStrength">

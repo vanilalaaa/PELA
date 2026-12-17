@@ -10,7 +10,6 @@ import { createMockFinalTestRepository } from './finalTest/infrastructure/MockFi
 import { createMockGamificationRepository } from './gamification/infrastructure/MockGamificationRepository';
 import { createMockLessonRepository } from './lesson/infrastructure/MockLessonRepository';
 import { createMockLevelRepository } from './level/infrastructure/MockLevelRepository';
-import { createMockListeningRepository } from './listening/infrastructure/MockListeningRepository';
 import { createMockOnboardingRepository } from './onboarding/infrastructure/MockOnboardingRepository';
 import placementFixture from '@pela/fixtures/mock/placement.json';
 import { createMockPlacementRepository, mockPlacedLevel } from './placement/infrastructure/MockPlacementRepository';
@@ -128,12 +127,6 @@ describe('Mock repositories', () => {
     useDevMockSettings.getState().setMode('error');
     const code = await run(repo.getCurrent('daily')).catch((e: { code: string }) => e.code);
     expect(code).toBe('MOCK_FORCED_ERROR');
-  });
-
-  it('listening: danh sách clip không lộ audio/câu hỏi', async () => {
-    const clips = await run(createMockListeningRepository().listClips());
-    expect(clips.length).toBeGreaterThan(0);
-    expect(clips[0]).not.toHaveProperty('questions');
   });
 
   it('profile: đổi tên trả hồ sơ mới', async () => {

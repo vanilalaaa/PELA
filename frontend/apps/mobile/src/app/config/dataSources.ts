@@ -39,9 +39,10 @@ export const dataSources: Record<FeatureName, DataSource> = {
   lesson: 'mock',
   finalTest: 'mock',
   challenge: 'mock',
-  // /practice/writing/* (Bảng 6.8, openapi); lịch sử theo Bảng 6.8 với DTO tạm (API-53).
+  // /practice/writing/* (openapi); còn trường tạm API-54, API-56.
   writing: 'api',
-  listening: 'mock',
+  // /practice/listening/* (Bảng 6.7, openapi); trường tạm API-57: tiến độ topic, đáp án và giải thích trong chi tiết bài.
+  listening: 'api',
   profile: 'mock',
   // Đổi mật khẩu, đổi email, xóa tài khoản (UC-04): `/account/*` có một phần trong openapi; xác nhận mật khẩu, xem/gửi lại/hủy đổi
   // email, số ngày lưu không có trong thiết kế (API-25) nên khi chuyển sang 'api' phải ẩn hoặc dùng mặc định SRS (BR-33).

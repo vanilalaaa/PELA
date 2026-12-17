@@ -8,6 +8,7 @@ import { Button, Mascot, Screen, StarRating } from '../../../core/ui/components'
 import { PelaIcon, UIIcon, type PelaIconName } from '../../../core/ui/icons';
 import { confetti } from '../../../core/ui/brand/brandSvgs';
 import { useTheme } from '../../../core/ui/theme';
+import { toMainTab } from '../../../app/navigation/crossTab';
 import type { RootStackParamList } from '../../../app/navigation/types';
 import { useLessonResultViewModel } from './useLessonResultViewModel';
 
@@ -59,7 +60,7 @@ export function LessonResultScreen() {
             label={t('lesson.result.continue')}
             size="lg"
             fullWidth
-            onPress={() => nav.navigate('Main', { screen: p.from === 'home' ? 'Home' : 'Roadmap' })}
+            onPress={() => nav.popTo(...toMainTab({ screen: p.from === 'home' ? 'Home' : 'Roadmap' }))}
             testID="lesson-result-continue"
           />
         }
