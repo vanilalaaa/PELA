@@ -3,6 +3,7 @@
  * feature chuyển sang `Api<Feature>Repository` + server giả (`mockWiring.ts`). Chuyển xong feature nào thì xóa dòng đó.
  * Container chỉ lấy mock kiểu cũ qua file này (luật dependency-cruiser).
  */
+import type { LearnerStatsPort } from '../core/application/learnerStatsPort';
 import type { KeyValueStore } from '../core/infrastructure/storage/keyValueStore';
 import { createMockOnboardingRepository } from '../features/onboarding/infrastructure/MockOnboardingRepository';
 import { createMockPlacementRepository } from '../features/placement/infrastructure/MockPlacementRepository';
@@ -24,20 +25,20 @@ export interface LegacyMockSession {
   email(): string | null;
   /** Token sau khi đổi mật khẩu ở mock tài khoản; bỏ trống = token mẫu của mock. */
   newTokens?: () => { accessToken: string; refreshToken: string };
-  /** Sao server giả đã chấm; bỏ trống = chỉ số mẫu. */
-  earnedStars?: () => Promise<number>;
+  /** Tổng sao và streak dùng chung của server giả; bỏ trống = chỉ số mẫu. */
+  stats?: LearnerStatsPort;
 }
 
 export function createLegacyMocks(mockStore: KeyValueStore, session: LegacyMockSession) {
   return {
     onboarding: () => createMockOnboardingRepository(mockStore),
     placement: () => createMockPlacementRepository(mockStore),
-    home: () => createMockHomeRepository(mockStore, session.earnedStars),
+    home: () => createMockHomeRepository(mockStore, session.stats),
     roadmap: () => createMockRoadmapRepository(mockStore),
-    lesson: () => createMockLessonRepository(mockStore),
+    lesson: () => createMockLessonRepository(mockStore, session.stats),
     finalTest: () => createMockFinalTestRepository(mockStore),
     challenge: createMockChallengeRepository,
-    profile: () => createMockProfileRepository(mockStore, session.fullName),
+    profile: () => createMockProfileRepository(mockStore, session.fullName, session.stats),
     account: () => createMockAccountRepository(mockStore, session.email, session.newTokens),
     social: () => createMockSocialRepository(mockStore),
     gamification: () => createMockGamificationRepository(mockStore),

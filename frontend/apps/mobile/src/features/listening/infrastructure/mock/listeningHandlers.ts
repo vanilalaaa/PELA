@@ -3,6 +3,7 @@ import listeningFixture from '@pela/fixtures/mock/listening.json';
 import type { CefrLevel } from '../../../../domain/types';
 import type { ListeningClipViewDto, ListeningTopicDto } from '../../../../core/infrastructure/http/pendingContracts';
 import { EMPTY_SCENARIO, fail, reply, type FakeServer } from '../../../../core/infrastructure/fakeServer';
+import { learnerStats } from '../../../../core/infrastructure/fakeServer/learnerStats';
 
 /**
  * Handler của server giả cho /practice/listening/* (Bảng 6.7; hình dạng theo openapi). Sao tính theo BR-16, phần cộng thêm theo
@@ -59,18 +60,12 @@ interface ListeningState {
   best: Record<string, number>;
 }
 
-/** Tổng sao tốt nhất người gọi đạt ở Listening, cho tổng sao giả của Trang chủ (bản thật: server cộng). */
-export async function listeningStarsOf(server: FakeServer, userId: string): Promise<number> {
-  await server.load();
-  const { best } = server.slice<ListeningState>('listening', () => ({ best: {} })).get();
-  return Object.entries(best).reduce((sum, [k, stars]) => (k.startsWith(`${userId}:`) ? sum + stars : sum), 0);
-}
-
 const invalid = (field: string, message: string) => fail(422, 'VALIDATION_FAILED', { details: [{ field, message }] });
 
 export function registerListeningHandlers(server: FakeServer): void {
   const data = LISTENING_FIXTURE;
   const state = server.slice<ListeningState>('listening', () => ({ best: {} }));
+  const stats = learnerStats(server);
   const key = (userId: string, clipId: string) => `${userId}:${clipId}`;
 
   /** Sao tốt nhất của người gọi; kịch bản bestStars coi mọi bài chưa làm là đã có sao cố định. */
@@ -182,6 +177,8 @@ export function registerListeningHandlers(server: FakeServer): void {
       const stars = starsFor(correctCount, results.length);
       const previousBest = bestOf(userId, clip.clipId) ?? 0;
       state.set({ best: { ...state.get().best, [key(userId, clip.clipId)]: Math.max(previousBest, stars) } });
+      // BR-36: làm lại chỉ cộng phần tăng.
+      stats.record(userId, 'listening', sessionId, Math.max(0, stars - previousBest));
       return reply<Schemas['ListeningSessionResult']>(200, {
         sessionId,
         clipId: clip.clipId,

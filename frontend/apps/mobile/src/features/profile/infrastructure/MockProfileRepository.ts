@@ -1,6 +1,7 @@
 import profileFixture from '@pela/fixtures/mock/profile.json';
 import { clone, fixture, mockCall } from '../../../core/infrastructure/mock';
 import { ApiRequestError } from '../../../core/infrastructure/http/ApiRequestError';
+import type { LearnerStatsPort } from '../../../core/application/learnerStatsPort';
 import { createMemoryKeyValueStore, type KeyValueStore } from '../../../core/infrastructure/storage/keyValueStore';
 import { mockCurrentLevel } from '../../level/infrastructure/MockLevelRepository';
 import { mockSocialCounts } from '../../social/infrastructure/MockSocialRepository';
@@ -42,14 +43,17 @@ export const resetMockProfile = (store: KeyValueStore) => store.remove(KEY);
 export function createMockProfileRepository(
   store: KeyValueStore = createMemoryKeyValueStore(),
   getFullName: () => string | null = () => null,
+  stats?: LearnerStatsPort,
 ): ProfileRepository {
   const current = async (): Promise<Profile> => {
     const o = await readOverrides(store);
     const badges = await readMockBadges(store);
     const social = await mockSocialCounts(store);
+    const totals = stats ? await stats.read() : null;
     const base = clone(data);
     return {
       ...base,
+      ...totals,
       fullName: getFullName() ?? base.fullName,
       hasPassword: !(await readMockGoogleAccount(store)),
       ...o,

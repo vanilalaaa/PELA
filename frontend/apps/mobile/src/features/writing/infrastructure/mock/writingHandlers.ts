@@ -9,6 +9,7 @@ import type {
   WritingSubmitRequestDto,
 } from '../../../../core/infrastructure/http/pendingContracts';
 import { EMPTY_SCENARIO, fail, reply, type FakeRequest, type FakeServer } from '../../../../core/infrastructure/fakeServer';
+import { learnerStats } from '../../../../core/infrastructure/fakeServer/learnerStats';
 
 /**
  * Handler của server giả cho /practice/writing/* (openapi).
@@ -151,6 +152,7 @@ const invalid = (field: string, message: string) => fail(422, 'VALIDATION_FAILED
 export function registerWritingHandlers(server: FakeServer, deps: WritingHandlerDeps): void {
   const data = WRITING_FIXTURE;
   const state = server.slice<WritingState>('writing', () => ({ submissions: {}, rag: {}, suggestions: {} }));
+  const stats = learnerStats(server);
   const nowIso = () => new Date(server.now()).toISOString();
 
   const promptsForLearner = (topic: string) => {
@@ -288,6 +290,7 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
       return sub;
     }
     sub.graded = grade(sub);
+    stats.record(sub.userId, 'writing', sub.submissionId, sub.graded.starsEarned);
     sub.status = 'graded';
     sub.nextRetryAt = null;
     return sub;

@@ -4,7 +4,7 @@
  * `app/mockWiring` sang `mockWiring.stub.ts` (trả null), nên server giả và công cụ dev không vào bundle.
  */
 import { createApiClient } from '../core/infrastructure/http/createApiClient';
-import { createFakeServer, followDevMockMode } from '../core/infrastructure/fakeServer';
+import { createFakeServer, followDevMockMode, learnerStatsPort } from '../core/infrastructure/fakeServer';
 import {
   FINAL_TEST_OUTCOME_MODES,
   INITIAL_ONBOARDING,
@@ -16,7 +16,7 @@ import {
   writeMockOnboarding,
 } from '../core/infrastructure/mock';
 import { AUTH_FIXTURE, registerAuthHandlers } from '../features/auth/infrastructure/mock/authHandlers';
-import { listeningStarsOf, registerListeningHandlers } from '../features/listening/infrastructure/mock/listeningHandlers';
+import { registerListeningHandlers } from '../features/listening/infrastructure/mock/listeningHandlers';
 import { registerWritingHandlers } from '../features/writing/infrastructure/mock/writingHandlers';
 import { registerRoadmapHandlers } from '../features/roadmap/infrastructure/mock/roadmapHandlers';
 import { createWatermelonSurveyDraftStore } from '../features/onboarding/infrastructure/WatermelonSurveyDraftStore';
@@ -46,7 +46,7 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
 
   return {
     client,
-    earnedStars: (userId) => listeningStarsOf(server, userId),
+    learnerStats: (userId) => learnerStatsPort(server, userId),
     issueSession() {
       const { accessToken, refreshToken } = server.sessions.issue(AUTH_FIXTURE.me.userId);
       void server.flush();

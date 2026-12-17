@@ -1,6 +1,7 @@
 import lessonFixture from '@pela/fixtures/mock/lesson.json';
 import { starsForSession, starsToAward } from '@pela/domain';
 import { clone, fixture, mockCall } from '../../../core/infrastructure/mock';
+import type { LearnerStatsPort } from '../../../core/application/learnerStatsPort';
 import type { KeyValueStore } from '../../../core/infrastructure/storage/keyValueStore';
 import type { LessonRepository } from '../application/LessonRepository';
 import type { LessonContent, LessonQuestionItem, LessonResult } from '../application/types';
@@ -12,7 +13,7 @@ const BEST_KEY = 'mock.lesson.best';
  * Mock Lesson: mọi bài dùng chung nội dung fixture. `submit` chấm lại từ đáp án thô như server (lần thử đầu của
  * từng câu, BR-16) và chỉ cộng phần tăng so với sao tốt nhất đã lưu (BR-36). Chỉ là mock.
  */
-export function createMockLessonRepository(store: KeyValueStore): LessonRepository {
+export function createMockLessonRepository(store: KeyValueStore, stats?: LearnerStatsPort): LessonRepository {
   const readBest = async (): Promise<Record<string, number>> => {
     try {
       return JSON.parse((await store.get(BEST_KEY)) ?? '{}') as Record<string, number>;
@@ -50,6 +51,8 @@ export function createMockLessonRepository(store: KeyValueStore): LessonReposito
       if (result.starsEarned > (best[input.lessonId] ?? -1)) {
         await store.set(BEST_KEY, JSON.stringify({ ...best, [input.lessonId]: result.starsEarned }));
       }
+      // Chỉ phiên đã chấm được mới tính sao và ngày học (BR-11, BR-36).
+      if (result.totalCount > 0) await stats?.record('lesson', input.sessionId, result.starsAdded);
       return result;
     },
   };
