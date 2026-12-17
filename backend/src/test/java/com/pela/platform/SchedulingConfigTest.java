@@ -94,7 +94,7 @@ class SchedulingConfigTest {
         runner.run(context -> {
             Map<Class<?>, Task> tasks = tasksByJob(context);
 
-            assertThat(((CronTask) tasks.get(SuspensionReleaseJob.class)).getExpression()).isEqualTo("0 0 * * * *");
+            assertThat(((CronTask) tasks.get(SuspensionReleaseJob.class)).getExpression()).isEqualTo("0 */15 * * * *");
             assertThat(((FixedDelayTask) tasks.get(PasswordResetCleanupJob.class)).getIntervalDuration())
                     .isEqualTo(Duration.ofMinutes(1));
         });
@@ -122,7 +122,7 @@ class SchedulingConfigTest {
         runner.withPropertyValues(jobProperties("application.yml")).run(context -> {
             Map<Class<?>, Task> tasks = tasksByJob(context);
 
-            assertThat(((CronTask) tasks.get(SuspensionReleaseJob.class)).getExpression()).isEqualTo("0 0 * * * *");
+            assertThat(((CronTask) tasks.get(SuspensionReleaseJob.class)).getExpression()).isEqualTo("0 */15 * * * *");
             assertThat(((FixedDelayTask) tasks.get(PasswordResetCleanupJob.class)).getIntervalDuration())
                     .isEqualTo(Duration.ofMinutes(1));
         });

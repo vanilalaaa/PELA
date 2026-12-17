@@ -41,18 +41,36 @@ springdoc:
     enabled: false
 
 pela:
+  # SMTP gửi OTP và email thông báo (ADR 0013, C11). SMTP_HOST trống = chỉ ghi log, không gửi
+  mail:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    from: ${MAIL_FROM:}
   jobs:
     enabled: true
-    # UC-16 A2: mở khoá tài khoản có suspended_until đã qua (mặc định đầu mỗi giờ)
-    suspension-release-cron: "0 0 * * * *"
+    # UC-16 A2: mở khoá tài khoản có suspended_until đã qua (mỗi 15 phút)
+    suspension-release-cron: "0 */15 * * * *"
+    # DI-3 / BR-33: xoá hẳn tài khoản chờ xoá quá account.deletion_grace_days ngày (mặc định 04:15 mỗi ngày)
+    account-purge-cron: "0 15 4 * * *"
+    # K21: thử lại cấm/gỡ cấm phiên ở Supabase Auth đã lỗi (khoảng nghỉ giữa 2 lần chạy)
+    auth-ban-sync-delay: PT1M
+    # DI-7, K29: xoá lại ảnh báo lỗi của báo cáo đã đóng khi lần trước Storage lỗi
+    screenshot-cleanup-delay: PT15M
     # Dọn reset token quá hạn và thu hồi phiên khôi phục (khoảng nghỉ giữa 2 lần chạy)
     password-reset-cleanup-delay: PT1M
     # BR-25: hết hạn cache đề Writing do AI tạo quá 30 ngày (mặc định 03:30 mỗi ngày)
     rag-cache-expiry-cron: "0 30 3 * * *"
+    # DI-4: xoá bản thua của xung đột đồng bộ quá sync.conflict_retention_days ngày (mặc định 03:45 mỗi ngày)
+    sync-conflict-purge-cron: "0 45 3 * * *"
     # Nhận job nhập Listening còn queued (khoảng nghỉ giữa 2 lần chạy)
     import-queue-delay: PT1M
     # BR-12: kiểm tra mỗi phút; chỉ tính lại leaderboard_entry khi quá system_setting leaderboard.recompute_minutes
     leaderboard-check-delay: PT1M
+    # CI-2: nhắc học hằng ngày và "sắp mất streak" theo giờ local (mỗi loại tối đa 1 lần/ngày/learner)
+    daily-reminder-cron: "0 */15 * * * *"
+    streak-at-risk-cron: "0 5/15 * * * *"
   supabase:
     url: ${SUPABASE_URL:}
     # apikey cho endpoint auth công khai (signup, token, recover, verify…)

@@ -1,5 +1,6 @@
 package com.pela.listening.domain;
 
+import com.pela.shared.domain.text.CsvReader;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 

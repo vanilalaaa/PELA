@@ -16,6 +16,7 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -57,14 +58,15 @@ public class JdbcWritingSubmissionAdapter implements WritingSubmissionPort {
     }
 
     @Override
-    public boolean updateDraft(NewSubmission s) {
+    public boolean updateDraft(NewSubmission s, Instant at) {
         return jdbc.update("""
                 UPDATE writing_submission
                 SET prompt_question_id = ?, rag_cache_id = ?, prompt_source = ?, prompt_text = ?, submitted_text = ?,
-                    word_count = ?, grading_status = ?, submitted_at = ?
+                    word_count = ?, grading_status = ?, submitted_at = ?,
+                    updated_at = greatest(?, coalesce(updated_at, created_at) + interval '1 millisecond')
                 WHERE submission_id = ? AND user_id = ? AND grading_status = 'draft'
                 """, s.promptQuestionId(), s.ragCacheId(), s.promptSource(), s.promptText(), s.text(), s.wordCount(),
-                s.status(), timestamp(s.submittedAt()), s.submissionId(), s.userId()) > 0;
+                s.status(), timestamp(s.submittedAt()), timestamp(at), s.submissionId(), s.userId()) > 0;
     }
 
     @Override
@@ -199,7 +201,11 @@ public class JdbcWritingSubmissionAdapter implements WritingSubmissionPort {
                         (Integer) rs.getObject("score"), (Integer) rs.getObject("stars_earned"),
                         instant(rs.getTimestamp("submitted_at")), instant(rs.getTimestamp("graded_at"))),
                 userId, limit);
-        // Xu hướng điểm: các bài đã chấm gần nhất, cũ → mới
+        return new History(items, scoreTrend(userId, limit), topIssueCategories(userId));
+    }
+
+    @Override
+    public List<ScorePoint> scoreTrend(UUID userId, int limit) {
         List<ScorePoint> trend = new ArrayList<>(jdbc.query("""
                         SELECT submission_id, graded_at, score FROM writing_submission
                         WHERE user_id = ? AND grading_status = 'graded'
@@ -208,15 +214,19 @@ public class JdbcWritingSubmissionAdapter implements WritingSubmissionPort {
                 (rs, i) -> new ScorePoint(rs.getObject("submission_id", UUID.class),
                         instant(rs.getTimestamp("graded_at")), rs.getInt("score")),
                 userId, limit));
-        java.util.Collections.reverse(trend);
-        List<CategoryCount> top = jdbc.query("""
+        Collections.reverse(trend);
+        return trend;
+    }
+
+    @Override
+    public List<CategoryCount> topIssueCategories(UUID userId) {
+        return jdbc.query("""
                         SELECT i.category, count(*) AS n FROM writing_issue i
                         JOIN writing_submission s ON s.submission_id = i.submission_id
                         WHERE s.user_id = ? AND i.severity = 'error'
                         GROUP BY i.category ORDER BY n DESC, i.category LIMIT 3
                         """,
                 (rs, i) -> new CategoryCount(rs.getString("category"), rs.getLong("n")), userId);
-        return new History(items, trend, top);
     }
 
     private SubmissionView toView(ResultSet rs) throws SQLException {

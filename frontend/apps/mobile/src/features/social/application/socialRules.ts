@@ -1,4 +1,4 @@
-import { REPORT_PENDING, REQUEST_PENDING, type FriendRequests, type ReportReason, type Relation, type UserCard } from './types';
+import { REPORT_ALREADY_OPEN, REQUEST_PENDING, type FriendRequests, type ReportReason, type Relation, type UserCard } from './types';
 
 /** Độ dài tối đa ghi chú báo cáo "Khác" (UC-26, Friend.Report). */
 export const REPORT_NOTE_MAX = 200;
@@ -76,7 +76,7 @@ export type SocialError = 'offline' | 'duplicate' | 'reportPending' | 'notFound'
 export function mapSocialError(e: unknown): SocialError {
   const err = e as { status?: number; code?: string } | null;
   if (err?.status === 0) return 'offline';
-  if (err?.code === REPORT_PENDING) return 'reportPending';
+  if (err?.code === REPORT_ALREADY_OPEN) return 'reportPending';
   if (err?.code === REQUEST_PENDING) return 'duplicate';
   if (err?.status === 404) return 'notFound';
   if (err?.status === 422) return 'invalid';

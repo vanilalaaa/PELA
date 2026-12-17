@@ -12,6 +12,13 @@ public interface StoragePort {
     String IMPORTS_BUCKET = "imports";
     /** Bucket audio bài nghe đã lưu (BR-37). */
     String LISTENING_AUDIO_BUCKET = "listening-audio";
+    /** Ảnh đại diện learner (Profile.Edit.Avatar); client nhận URL ký tạm. */
+    String AVATARS_BUCKET = "avatars";
+    /** Ảnh/audio từ vựng, đọc công khai, chỉ backend ghi (ADR 0010). */
+    String VOCABULARY_MEDIA_BUCKET = "vocabulary-media";
+
+    /** Thời hạn URL tải lên của {@link #signedUploadUrl} (Supabase cố định 2 giờ). */
+    java.time.Duration SIGNED_UPLOAD_TTL = java.time.Duration.ofHours(2);
 
     /** Ghi đè nếu đã có. */
     void upload(String bucket, String path, byte[] content, String contentType);
@@ -23,6 +30,15 @@ public interface StoragePort {
 
     /** Xoá; không có object thì bỏ qua. */
     void delete(String bucket, String path);
+
+    /**
+     * URL để client tải file thẳng lên Storage (PUT, không qua backend); Supabase cho URL này hiệu lực 2 giờ, chỉ dùng
+     * một lần cho đúng {@code path}.
+     */
+    String signedUploadUrl(String bucket, String path);
+
+    /** URL đọc công khai của object trong bucket public (không gọi mạng). */
+    String publicUrl(String bucket, String path);
 
     /** URL tải trực tiếp, hết hạn sau {@code ttl}. */
     String signedUrl(String bucket, String path, Duration ttl);

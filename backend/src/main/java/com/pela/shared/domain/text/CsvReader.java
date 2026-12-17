@@ -1,4 +1,4 @@
-package com.pela.listening.domain;
+package com.pela.shared.domain.text;
 
 import java.util.ArrayList;
 import java.util.List;

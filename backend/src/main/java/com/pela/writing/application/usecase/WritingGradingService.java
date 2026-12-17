@@ -3,6 +3,8 @@ package com.pela.writing.application.usecase;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.pela.identity.application.port.in.GetCurrentUserUseCase;
 import com.pela.identity.domain.UserAccount;
+import com.pela.notification.application.port.in.NotifyUseCase;
+import com.pela.notification.domain.NotificationType;
 import com.pela.roadmap.application.port.in.VocabularyCatalogUseCase;
 import com.pela.shared.application.port.out.AiCallException;
 import com.pela.shared.application.port.out.ClockPort;
@@ -77,11 +79,12 @@ public class WritingGradingService implements GradeWritingUseCase {
     private final ClockPort clock;
     private final IdGeneratorPort ids;
     private final WritingGradedEventPort gradedEvents;
+    private final NotifyUseCase notifications;
 
     public WritingGradingService(WritingSubmissionPort submissions, WritingPromptPort prompts, LlmPort llm,
             ContentFilterPort contentFilter, GetCurrentUserUseCase users, VocabularyCatalogUseCase vocabulary,
             ReviewQueueUseCase reviewQueue, PromoteMisusedWordsUseCase promoteWords, SettingsPort settings, ClockPort clock, IdGeneratorPort ids,
-            WritingGradedEventPort gradedEvents) {
+            WritingGradedEventPort gradedEvents, NotifyUseCase notifications) {
         this.submissions = submissions;
         this.prompts = prompts;
         this.llm = llm;
@@ -94,6 +97,7 @@ public class WritingGradingService implements GradeWritingUseCase {
         this.clock = clock;
         this.ids = ids;
         this.gradedEvents = gradedEvents;
+        this.notifications = notifications;
     }
 
     @Override
@@ -224,11 +228,24 @@ public class WritingGradingService implements GradeWritingUseCase {
         if (!saved) {
             return;
         }
-        // Ngay sau commit: gamification (star_event, streak, Final Test, thông báo) — hiện là no-op
+        // Ngay sau commit: gamification (star_event, streak, Final Test)
         gradedEvents.writingGraded(new WritingGraded(claimed.submissionId(), claimed.userId(), stars, gradedAt));
+        notifyGraded(claimed);
         log.info("Writing graded: submission={}, score={}, stars={}, issues={}, words={}, template v{}, model={}",
                 claimed.submissionId(), score, stars, issues.size(), suggestions.size(), result.templateVersion(),
                 result.model());
+    }
+
+    /** K15: không đi qua {@link WritingGradedEventPort} vì job tạo bù gửi lại cả bài cũ. */
+    private void notifyGraded(Claimed claimed) {
+        try {
+            notifications.notify(claimed.userId(), NotificationType.WRITING_GRADED,
+                    Map.of("submissionId", claimed.submissionId().toString()),
+                    "writing_graded:" + claimed.submissionId());
+        } catch (RuntimeException e) {
+            log.warn("writing_graded notification failed: submission={}, {}", claimed.submissionId(),
+                    e.getClass().getSimpleName());
+        }
     }
 
     /** BR-30 chọn từ; từ có sẵn trong kho chung được đẩy vào hàng ôn hôm nay (BR-9), từ khác chờ learner bấm thêm. */

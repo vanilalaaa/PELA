@@ -22,7 +22,8 @@ public class SecurityConfig {
 
     /** Endpoint auth chưa có phiên (SEC-2). /v1/auth/logout vẫn cần token. */
     private static final String[] PUBLIC_AUTH_PATHS = {
-            "/v1/auth/register", "/v1/auth/login", "/v1/auth/refresh", "/v1/auth/password/**"};
+            "/v1/auth/register", "/v1/auth/login", "/v1/auth/refresh", "/v1/auth/password/**",
+            "/v1/auth/resend-verification", "/v1/auth/social-login"};
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper,

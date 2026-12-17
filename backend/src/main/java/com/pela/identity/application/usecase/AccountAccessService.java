@@ -51,6 +51,11 @@ public class AccountAccessService implements AccountStatusGuardUseCase, AdminAcc
     }
 
     @Override
+    public void invalidate(UUID userId) {
+        cache.remove(userId);
+    }
+
+    @Override
     public void requireActiveAdmin(UUID userId) {
         boolean allowed = load(userId, clock.now()).map(UserAccount::isActiveAdmin).orElse(false);
         if (!allowed) {

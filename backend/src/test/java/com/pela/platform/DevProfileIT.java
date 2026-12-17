@@ -75,7 +75,7 @@ class DevProfileIT {
 
     @Test
     void devSeedHasMinimalLearningContent() {
-        assertThat(count("SELECT count(*) FROM survey_question")).isEqualTo(3);
+        assertThat(count("SELECT count(*) FROM survey_question WHERE is_active")).isEqualTo(5);
         assertThat(count("SELECT count(*) FROM survey_level_rule WHERE answer_pattern = '{}'")).isEqualTo(1);
 
         assertThat(jdbc.queryForList("SELECT cefr_level || ' ' || name FROM topic ORDER BY cefr_level, order_index",

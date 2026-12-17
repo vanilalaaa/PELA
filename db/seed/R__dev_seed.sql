@@ -19,23 +19,8 @@ UPDATE users SET role = 'admin', status = 'active'
 WHERE user_id = 'ad000000-0000-4000-8000-000000000001' AND (role <> 'admin' OR status <> 'active');
 
 -- ---------------------------------------------------------------------
--- 1. Khảo sát định hướng (UC-02) + luật map đáp án -> CEFR (AS-3)
+-- 1. Khảo sát định hướng (UC-02) và luật ánh xạ (AS-3): có sẵn trong V16 (5 câu theo learner_profile).
 -- ---------------------------------------------------------------------
-INSERT INTO survey_question (question_id, position, text, options) VALUES
- ('5e000000-0000-4000-8000-000000000001', 1, 'Bạn đã học tiếng Anh bao lâu?',
-  '[{"key":"a","text":"Mới bắt đầu"},{"key":"b","text":"1-3 năm"},{"key":"c","text":"Trên 3 năm"}]'),
- ('5e000000-0000-4000-8000-000000000002', 2, 'Bạn có thể giới thiệu bản thân bằng tiếng Anh không?',
-  '[{"key":"a","text":"Chưa"},{"key":"b","text":"Vài câu đơn giản"},{"key":"c","text":"Trôi chảy"}]'),
- ('5e000000-0000-4000-8000-000000000003', 3, 'Bạn đọc được email công việc bằng tiếng Anh không?',
-  '[{"key":"a","text":"Không"},{"key":"b","text":"Hiểu ý chính"},{"key":"c","text":"Hiểu gần hết"}]')
-ON CONFLICT DO NOTHING;
-
--- Khớp theo priority tăng dần, luật {} là mặc định
-INSERT INTO survey_level_rule (rule_id, answer_pattern, cefr_level, priority) VALUES
- ('5e100000-0000-4000-8000-000000000001', '{"5e000000-0000-4000-8000-000000000001":"a"}', 'A1', 1),
- ('5e100000-0000-4000-8000-000000000002', '{"5e000000-0000-4000-8000-000000000001":"c","5e000000-0000-4000-8000-000000000003":"c"}', 'B1', 2),
- ('5e100000-0000-4000-8000-000000000003', '{}', 'A2', 100)
-ON CONFLICT DO NOTHING;
 
 -- ---------------------------------------------------------------------
 -- 2. Lộ trình: A1 3 topic, A2 3 topic, B1 1 topic (Level-Up A2->B1, AS-12). Mỗi topic >= 24 từ

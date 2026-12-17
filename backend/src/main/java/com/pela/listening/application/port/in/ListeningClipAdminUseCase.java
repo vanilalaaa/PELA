@@ -39,6 +39,19 @@ public interface ListeningClipAdminUseCase {
             String audioToken) {
     }
 
+    record ClipFilter(String status, String topic, String cefrLevel, String q, int page, int limit) {
+    }
+
+    record ClipSummary(UUID clipId, String title, String topic, String cefrLevel, int orderIndex, String status,
+            Integer durationSec, int questionCount, Instant createdAt, Instant retiredAt) {
+    }
+
+    record ClipPage(List<ClipSummary> items, int page, int limit, long total) {
+    }
+
+    /** Màn Kho đề (UC-19): bài nghe theo trạng thái (published | retired), topic, trình độ, tiêu đề. */
+    ClipPage list(ClipFilter filter);
+
     ClipDetail detail(UUID clipId);
 
     AudioPreview previewAudio(UUID adminId, UUID clipId, AudioRequest request);

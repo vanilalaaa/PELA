@@ -8,7 +8,7 @@ import type {
 
 /**
  * API-14 (docs/api-requests.md). Lỗi theo khuôn chung: 404 NOT_FOUND (người dùng không tồn tại hoặc đã chặn nhau),
- * 409 REQUEST_PENDING / REPORT_PENDING, 422 VALIDATION_FAILED.
+ * 409 REQUEST_PENDING / REPORT_ALREADY_OPEN, 422 VALIDATION_FAILED.
  */
 export interface SocialRepository {
   listFriends(): Promise<UserCard[]>;

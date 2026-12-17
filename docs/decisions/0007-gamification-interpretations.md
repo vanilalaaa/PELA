@@ -36,6 +36,12 @@ thống nhất; ghi lại để sau đối chiếu với SRS.
    - Chống mở trùng: `UPDATE … WHERE status = 'locked' AND stars_earned_since_lock + stars >= ngưỡng` (kèm khoá
      dòng), để hai phiên đồng thời cùng vượt ngưỡng chỉ mở 1 lượt.
    - API Topic / Final Test trả `remaining_attempts` và tiến độ x/30; client không tự suy.
+5. **Sao đến muộn và bảng xếp hạng** (BR-10, BR-12, chốt 16/12/2026, K35, K36):
+   - Phiên làm offline được gửi lên sau khi đã sang tuần mới: sao vẫn cộng vào `star_total` và bảng All-time, với `earned_at` là
+     giờ làm bài. Bảng Weekly của tuần đã kết thúc không tính lại, để thứ hạng tuần trước giữ cố định; sao đó cũng không tính
+     vào tuần mới.
+   - Chỉ learner `status = 'active'` được xếp hạng, lọc lúc tính lại. `star_event` giữ nguyên nên mở khoá thì hiện lại ở lần
+     tính kế tiếp với đủ sao.
 
 ## Hệ quả
 

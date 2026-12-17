@@ -3,6 +3,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { NavigationContainer, useNavigationContainerRef, type LinkingOptions } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
+import { Toast } from '../../core/ui/components';
 import { useTheme } from '../../core/ui/theme';
 import { UiKitScreen } from '../dev/UiKitScreen';
 import { ActionsInputsPage } from '../dev/uikit/ActionsInputsPage';
@@ -86,7 +87,7 @@ export function RootNavigator() {
   const { t } = useTranslation();
   const theme = useTheme();
   useSessionBootstrap();
-  useLessonOutboxSync();
+  const { expiredCount, clearExpired } = useLessonOutboxSync();
   const navigationRef = useNavigationContainerRef<RootStackParamList>();
   const [navLog] = React.useState(createDevNavigationLog);
   const branch = selectRootBranch(
@@ -183,6 +184,14 @@ export function RootNavigator() {
         ) : null}
       </Stack.Navigator>
     </NavigationContainer>
+    <Toast
+      message={expiredCount > 0 ? t('lesson.expired', { count: expiredCount }) : null}
+      tone="warn"
+      nonce={expiredCount}
+      durationMs={5000}
+      onHide={clearExpired}
+      testID="lesson-expired-toast"
+    />
     </StaleSessionBanner>
   );
 }
