@@ -1,6 +1,7 @@
 package com.pela.admin.adapter.in.web;
 
 import com.pela.admin.application.port.in.ListeningImportJobUseCase;
+import com.pela.admin.application.port.in.RoadmapImportJobUseCase;
 import com.pela.admin.application.port.in.ListeningImportJobUseCase.AudioPreview;
 import com.pela.admin.application.port.in.ListeningImportJobUseCase.JobView;
 import com.pela.admin.application.port.in.ListeningImportJobUseCase.SaveResult;
@@ -40,17 +41,24 @@ public class AdminImportController {
 
     static final String LISTENING_TEMPLATE = "templates/listening-import-template.csv";
 
-    private final ListeningImportJobUseCase imports;
+    static final String ROADMAP_TEMPLATE = "templates/roadmap-import-template.csv";
 
-    public AdminImportController(ListeningImportJobUseCase imports) {
+    private final ListeningImportJobUseCase imports;
+    private final RoadmapImportJobUseCase roadmap;
+
+    public AdminImportController(ListeningImportJobUseCase imports, RoadmapImportJobUseCase roadmap) {
         this.imports = imports;
+        this.roadmap = roadmap;
     }
 
     /** 202: job queued, xử lý nền; theo dõi bằng GET /v1/admin/imports/{jobId}. */
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public JobView upload(@CurrentUserId UUID adminId, @RequestParam String kind,
+    public Object upload(@CurrentUserId UUID adminId, @RequestParam String kind,
             @RequestParam("file") MultipartFile file) throws IOException {
+        if (RoadmapImportJobUseCase.KIND.equals(kind)) {
+            return roadmap.upload(adminId, file.getOriginalFilename(), file.getContentType(), file.getBytes());
+        }
         return imports.upload(adminId, new UploadCommand(kind, file.getOriginalFilename(), file.getContentType(),
                 file.getBytes()));
     }
@@ -80,14 +88,24 @@ public class AdminImportController {
     /** Admin.QuestionBank.ImportListening: tải file mẫu. */
     @GetMapping("/templates/listening")
     public ResponseEntity<byte[]> listeningTemplate() throws IOException {
+        return template(LISTENING_TEMPLATE, "listening-import-template.csv");
+    }
+
+    /** Admin.Roadmap.Import: tải file mẫu. */
+    @GetMapping("/templates/roadmap")
+    public ResponseEntity<byte[]> roadmapTemplate() throws IOException {
+        return template(ROADMAP_TEMPLATE, "roadmap-import-template.csv");
+    }
+
+    private static ResponseEntity<byte[]> template(String resource, String filename) throws IOException {
         byte[] body;
-        try (InputStream in = new ClassPathResource(LISTENING_TEMPLATE).getInputStream()) {
+        try (InputStream in = new ClassPathResource(resource).getInputStream()) {
             body = in.readAllBytes();
         }
         return ResponseEntity.ok()
                 .contentType(new MediaType("text", "csv", java.nio.charset.StandardCharsets.UTF_8))
                 .header(HttpHeaders.CONTENT_DISPOSITION,
-                        ContentDisposition.attachment().filename("listening-import-template.csv").build().toString())
+                        ContentDisposition.attachment().filename(filename).build().toString())
                 .body(body);
     }
 

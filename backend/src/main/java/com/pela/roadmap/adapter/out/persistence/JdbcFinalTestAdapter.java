@@ -109,6 +109,17 @@ public class JdbcFinalTestAdapter implements FinalTestPort {
     }
 
     @Override
+    public int countUnfinishedPublishedTopics(UUID userId, com.pela.shared.domain.CefrLevel level) {
+        Integer n = jdbc.queryForObject("""
+                SELECT count(*) FROM topic t
+                WHERE t.cefr_level = ? AND t.status = 'published'
+                  AND NOT EXISTS (SELECT 1 FROM topic_progress p
+                                  WHERE p.topic_id = t.topic_id AND p.user_id = ? AND p.status = 'completed')
+                """, Integer.class, level.name(), userId);
+        return n == null ? 0 : n;
+    }
+
+    @Override
     public void lockTopic(UUID userId, UUID topicId, Instant at) {
         jdbc.update("""
                 INSERT INTO topic_progress (user_id, topic_id, status, locked_at, stars_earned_since_lock)

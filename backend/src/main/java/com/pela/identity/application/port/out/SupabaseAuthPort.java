@@ -41,6 +41,12 @@ public interface SupabaseAuthPort {
     /** Xoá hẳn auth.users (Admin API, dùng service role key). */
     void deleteUser(UUID userId);
 
+    /**
+     * Admin API: cấm đăng nhập và làm mới phiên trong {@code banDuration} (vd "72h", "876000h"); "none" = gỡ cấm.
+     * Dùng khi Admin khoá/xoá tài khoản để mọi thiết bị mất phiên (UC-16, BR-33).
+     */
+    void setBan(UUID userId, String banDuration);
+
     enum LogoutScope {
         /** Chỉ phiên hiện tại. */
         LOCAL,

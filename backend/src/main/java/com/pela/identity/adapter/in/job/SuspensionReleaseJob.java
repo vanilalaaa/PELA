@@ -6,7 +6,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** UC-16 A2: mỗi giờ mở khoá các tài khoản có suspended_until đã qua. */
+/** UC-16 A2: mỗi 15 phút mở khoá các tài khoản có suspended_until đã qua. */
 @Component
 public class SuspensionReleaseJob {
 
@@ -18,7 +18,7 @@ public class SuspensionReleaseJob {
         this.release = release;
     }
 
-    @Scheduled(cron = "${pela.jobs.suspension-release-cron:0 0 * * * *}")
+    @Scheduled(cron = "${pela.jobs.suspension-release-cron:0 */15 * * * *}")
     public void run() {
         int released = release.releaseAllExpired();
         if (released > 0) {

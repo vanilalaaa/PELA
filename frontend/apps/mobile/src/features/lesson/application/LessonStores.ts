@@ -22,5 +22,7 @@ export interface LessonOutbox {
   pending(userId: string): Promise<LessonSubmitInput[]>;
   markSynced(userId: string, sessionId: string, result: LessonResult): Promise<void>;
   markFailed(userId: string, sessionId: string, message: string): Promise<void>;
+  /** Bỏ hẳn bản chờ mà server không bao giờ nhận (vd. quá hạn, K36). */
+  discard(userId: string, sessionId: string): Promise<void>;
   result(userId: string, sessionId: string): Promise<LessonResult | null>;
 }

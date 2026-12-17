@@ -1,6 +1,8 @@
 package com.pela.writing.application.port.out;
 
+import com.pela.writing.application.port.in.WritingQueryUseCase.CategoryCount;
 import com.pela.writing.application.port.in.WritingQueryUseCase.History;
+import com.pela.writing.application.port.in.WritingQueryUseCase.ScorePoint;
 import com.pela.writing.application.port.in.WritingQueryUseCase.SubmissionView;
 import com.pela.writing.domain.WorthLearningWords;
 import com.pela.writing.domain.WritingGrading.CriterionScores;
@@ -20,7 +22,7 @@ public interface WritingSubmissionPort {
     boolean insert(NewSubmission submission);
 
     /** Cập nhật bản nháp đã có thành bài nộp/nháp mới (cùng chủ, đang ở trạng thái draft). */
-    boolean updateDraft(NewSubmission submission);
+    boolean updateDraft(NewSubmission submission, Instant at);
 
     /**
      * Bài đang giữ lượt chấm (BR-29) trong số bài nộp ([submitted_at]) thuộc khoảng [from, to): đã chấm (graded) và
@@ -54,6 +56,12 @@ public interface WritingSubmissionPort {
     Optional<SubmissionView> view(UUID userId, UUID submissionId);
 
     History history(UUID userId, int limit);
+
+    /** Điểm của {@code limit} bài chấm gần nhất, cũ → mới. */
+    List<ScorePoint> scoreTrend(UUID userId, int limit);
+
+    /** Tối đa 3 loại lỗi (severity error) gặp nhiều nhất. */
+    List<CategoryCount> topIssueCategories(UUID userId);
 
     record Existing(UUID submissionId, UUID userId, String status) {
     }

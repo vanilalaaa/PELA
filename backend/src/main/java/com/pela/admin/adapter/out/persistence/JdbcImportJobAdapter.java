@@ -39,6 +39,23 @@ public class JdbcImportJobAdapter implements ImportJobPort {
     }
 
     @Override
+    public boolean requeue(UUID jobId) {
+        return jdbc.update("""
+                UPDATE import_job SET status = 'queued', preview = NULL, warnings = NULL, error = NULL,
+                    finished_at = NULL, attempts = attempts + 1
+                WHERE job_id = ? AND status IN ('failed', 'preview_ready')
+                """, jobId) > 0;
+    }
+
+    @Override
+    public boolean cancel(UUID jobId, Instant at) {
+        return jdbc.update("""
+                UPDATE import_job SET status = 'cancelled', finished_at = ?
+                WHERE job_id = ? AND status IN ('queued', 'processing', 'transcript_ready', 'preview_ready', 'failed')
+                """, java.sql.Timestamp.from(at), jobId) > 0;
+    }
+
+    @Override
     public Optional<StoredJob> find(UUID jobId) {
         return jdbc.query("""
                 SELECT job_id, kind, status, files::text, attempts, error, created_by, created_at, finished_at,

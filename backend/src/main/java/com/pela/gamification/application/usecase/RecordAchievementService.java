@@ -20,45 +20,52 @@ public class RecordAchievementService implements RecordAchievementUseCase {
     private final BadgeAwarder badges;
     private final GamificationClock clock;
     private final TransactionPort tx;
+    private final BadgeNotifier notifier;
 
     public RecordAchievementService(GamificationStorePort store, BadgeAwarder badges, GamificationClock clock,
-            TransactionPort tx) {
+            TransactionPort tx, BadgeNotifier notifier) {
         this.store = store;
         this.badges = badges;
         this.clock = clock;
         this.tx = tx;
+        this.notifier = notifier;
     }
 
     @Override
     public List<UUID> finalTestPassed(UUID userId, UUID attemptId, Instant passedAt) {
         require(userId != null && attemptId != null, "userId and attemptId are required");
         Instant at = passedAt == null ? clock.now() : passedAt;
-        return tx.inTransaction(() -> {
+        return notified(userId, tx.inTransaction(() -> {
             // Final Test không cho Star (BR-10): chỉ chống đếm trùng
             if (!store.claimRecord(FINAL_TEST_SOURCE, attemptId, null, userId, 0, 0, at)) {
                 return List.<UUID>of();
             }
             store.incrementStats(userId, StatCounter.FINAL_TESTS_PASSED, 0);
             return evaluate(userId);
-        });
+        }));
     }
 
     @Override
     public List<UUID> friendsCountChanged(UUID userId, int friendsCount) {
         require(userId != null && friendsCount >= 0, "friendsCount must be >= 0");
-        return tx.inTransaction(() -> {
+        return notified(userId, tx.inTransaction(() -> {
             store.setStat(userId, StatCounter.FRIENDS_COUNT, friendsCount);
             return evaluate(userId);
-        });
+        }));
     }
 
     @Override
     public List<UUID> wordsMasteredChanged(UUID userId, int wordsMastered) {
         require(userId != null && wordsMastered >= 0, "wordsMastered must be >= 0");
-        return tx.inTransaction(() -> {
+        return notified(userId, tx.inTransaction(() -> {
             store.setStat(userId, StatCounter.WORDS_MASTERED, wordsMastered);
             return evaluate(userId);
-        });
+        }));
+    }
+
+    private List<UUID> notified(UUID userId, List<UUID> newBadges) {
+        notifier.earned(userId, newBadges);
+        return newBadges;
     }
 
     private List<UUID> evaluate(UUID userId) {

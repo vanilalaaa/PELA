@@ -80,7 +80,7 @@ export function LessonResultScreen() {
             <StarRating value={stars} max={5} size={28} />
           </View>
           <Text style={[theme.typeScale.captionBold, styles.centerText, { color: vm.server ? theme.colors.starFg : theme.colors.textTertiary }]}>
-            {vm.server ? t('lesson.result.added', { count: vm.server.starsAdded }) : t('lesson.result.provisional')}
+            {vm.server ? t('lesson.result.added', { count: vm.server.starsAdded }) : t(vm.expired ? 'lesson.result.expired' : 'lesson.result.provisional')}
           </Text>
         </View>
         <View style={styles.stats}>

@@ -23,9 +23,9 @@ const page = (n: number, items: HistoryItem[], total: number, limit = 2): Writin
   total,
 });
 
-describe('history: nối trang (API-53)', () => {
-  it('trang 1 thay toàn bộ, trang sau nối vào cuối; bỏ bài nháp và bài trùng', () => {
-    const first = mergeHistoryPage(null, page(1, [item('a'), item('d', 'draft', null)], 5));
+describe('history: nối trang', () => {
+  it('trang 1 thay toàn bộ, trang sau nối vào cuối; bỏ bài trùng', () => {
+    const first = mergeHistoryPage(null, page(1, [item('a')], 5));
     expect(first.items.map((x) => x.submissionId)).toEqual(['a']);
     expect(hasMoreHistory(first)).toBe(true);
 
@@ -58,7 +58,7 @@ describe('historyView: trạng thái tab Bài đã nộp (rỗng, lỗi, danh s�
     expect(historyView({ kind: 'ready', data: list([]) }, false)).toEqual({ kind: 'empty' });
   });
 
-  it('còn trang sau (vd. trang đầu chỉ có nháp đã lọc) thì không coi là rỗng', () => {
+  it('còn trang sau thì không coi là rỗng', () => {
     expect(historyView({ kind: 'ready', data: list([]) }, true).kind).toBe('list');
   });
 

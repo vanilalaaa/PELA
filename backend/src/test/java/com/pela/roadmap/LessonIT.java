@@ -144,6 +144,36 @@ class LessonIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void lateOfflineLessonIsAcceptedWithinLimitAndRejectedAfter() throws Exception {
+        // K36: quá sync.offline_max_age_days → từ chối, không ghi gì; trong hạn → tính cho ngày làm
+        JsonNode l = lesson(lesson1);
+        java.time.Instant now = java.time.Instant.now();
+        java.time.Instant expired = now.minus(java.time.Duration.ofDays(3)).minusSeconds(60);
+        java.time.Instant late = now.minus(java.time.Duration.ofDays(3)).plusSeconds(600);
+        UUID session = UUID.randomUUID();
+        String body = body(session, l, 100);
+        mvc.perform(as(post("/v1/lessons/" + lesson1 + "/complete")).contentType(MediaType.APPLICATION_JSON)
+                        .content(completedAt(body, expired)))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.code").value("OFFLINE_SESSION_EXPIRED"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM star_event WHERE user_id = ?", Integer.class, userId))
+                .isZero();
+        mvc.perform(as(post("/v1/lessons/" + lesson1 + "/complete")).contentType(MediaType.APPLICATION_JSON)
+                        .content(completedAt(body, late)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.duplicate").value(false));
+        assertThat(jdbc.queryForObject("SELECT earned_at FROM star_event WHERE user_id = ?", java.sql.Timestamp.class,
+                userId).toInstant().getEpochSecond()).isEqualTo(late.getEpochSecond());
+        // Gửi lại phiên đã nhận khi đã quá hạn vẫn trả kết quả cũ
+        mvc.perform(as(post("/v1/lessons/" + lesson1 + "/complete")).contentType(MediaType.APPLICATION_JSON)
+                        .content(completedAt(body, expired)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.duplicate").value(true));
+    }
+
+    static String completedAt(String body, java.time.Instant at) {
+        return body.replaceFirst("\\{", "{\"completedAt\":\"" + at + "\",");
+    }
+
+    @Test
     void progressIsSavedAndShownOnRoadmap() throws Exception {
         mvc.perform(as(put("/v1/lessons/" + lesson1 + "/progress")).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"resumeState\":{\"passed\":3,\"total\":8,\"queue\":[]}}"))

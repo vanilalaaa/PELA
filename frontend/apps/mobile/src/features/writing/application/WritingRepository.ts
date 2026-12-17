@@ -26,6 +26,6 @@ export interface WritingRepository {
   /** Bài mới nhất trước; `scoreTrend` cũ → mới. */
   getHistory(query?: WritingHistoryQuery): Promise<WritingHistoryPage>;
   addVocabSuggestion(suggestionId: string): Promise<AddVocabSuggestionResult>;
-  /** Bỏ qua từ gợi ý (Bảng 6.8; DTO tạm API-5). */
+  /** Bỏ qua từ gợi ý (openapi). */
   dismissVocabSuggestion(suggestionId: string): Promise<DismissVocabSuggestionResult>;
 }

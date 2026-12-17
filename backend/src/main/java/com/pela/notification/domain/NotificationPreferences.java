@@ -11,8 +11,11 @@ public record NotificationPreferences(boolean masterEnabled, boolean dailyRemind
         return new NotificationPreferences(true, true, LocalTime.of(20, 0), true, true, true, true, true);
     }
 
-    /** Công tắc tổng tắt thì không gửi gì; loại không có công tắc riêng (huy hiệu) theo công tắc tổng. */
-    public boolean allows(NotificationType type) {
+    /**
+     * Có gửi push loại này không (UC-27 A1, ADR 0009). Công tắc không ảnh hưởng hộp thư; loại không có công tắc riêng
+     * (huy hiệu, lên cấp) theo công tắc tổng.
+     */
+    public boolean allowsPush(NotificationType type) {
         if (!masterEnabled) {
             return false;
         }
@@ -23,7 +26,7 @@ public record NotificationPreferences(boolean masterEnabled, boolean dailyRemind
             case WRITING_GRADED -> writingFeedback;
             case NEW_CONTENT -> newContent;
             case FRIEND_OVERTAKE -> friendOvertake;
-            case BADGE_EARNED -> true;
+            case BADGE_EARNED, LEVEL_COMPLETED -> true;
         };
     }
 

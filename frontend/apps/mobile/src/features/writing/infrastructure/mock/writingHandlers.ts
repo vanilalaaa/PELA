@@ -1,9 +1,8 @@
-import type { Schemas } from '@pela/api-contract';
+import type { Schemas, paths } from '@pela/api-contract';
 import { countWords } from '@pela/domain';
 import writingFixture from '@pela/fixtures/mock/writing.json';
 import type { CefrLevel } from '../../../../domain/types';
 import type {
-  DismissVocabSuggestionDto,
   WritingBankPromptDto,
   WritingHistoryPageDto,
   WritingSubmissionDto,
@@ -12,12 +11,13 @@ import type {
 import { EMPTY_SCENARIO, fail, reply, type FakeRequest, type FakeServer } from '../../../../core/infrastructure/fakeServer';
 
 /**
- * Handler của server giả cho /practice/writing/* (Bảng 6.8; DTO theo openapi, lịch sử theo DTO tạm API-53).
+ * Handler của server giả cho /practice/writing/* (openapi).
  * Bài nộp đi qua `pending` rồi tự thành `graded` sau `settings.gradeDelayMs` (chấm khi đọc lại); điểm, sao, lượt/ngày do
- * server giả quyết như server thật (BR-23, BR-29). DTO tạm: bỏ qua từ gợi ý (API-5), lượt chấm còn lại trên từng đề (API-54).
- * Nháp chỉ lưu trên máy (API-4) nên không có handler.
+ * server giả quyết như server thật (BR-23, BR-29). Trường tạm: lượt chấm còn lại trên từng đề (API-54), tiêu đề (API-56).
+ * Nháp chỉ lưu trên máy (mobile chưa nối /drafts, K30) nên không có handler.
  */
 
+type DismissResponse = paths['/practice/writing/vocab-suggestions/{suggestionId}/dismiss']['post']['responses'][200]['content']['application/json'];
 type TaskType = NonNullable<Schemas['WritingBankPrompt']['taskType']>;
 type Status = Schemas['WritingSubmission']['status'];
 type IssueCategory = Schemas['WritingIssue']['category'];
@@ -465,19 +465,20 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
     const page = Number(req.query.get('page') ?? 1);
     const limit = Number(req.query.get('limit') ?? 20);
     if (!Number.isInteger(page) || page < 1) return invalid('page', 'must be >= 1');
-    if (!Number.isInteger(limit) || limit < 1 || limit > 50) return invalid('limit', 'must be 1-50');
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) return invalid('limit', 'must be 1-100');
     const all = server.isScenario(EMPTY_SCENARIO)
       ? []
       : userSubmissions(req.userId!)
           .map(settle)
+          .filter((s) => s.status !== 'draft')
           .sort((a, b) => b.receivedMs - a.receivedMs);
     const graded = all.filter((s) => s.graded);
     const categories = new Map<string, number>();
-    for (const issue of graded.flatMap((s) => s.graded!.issues)) categories.set(issue.category, (categories.get(issue.category) ?? 0) + 1);
+    for (const issue of graded.flatMap((s) => s.graded!.issues).filter((i) => i.severity === 'error')) categories.set(issue.category, (categories.get(issue.category) ?? 0) + 1);
     return reply<WritingHistoryPageDto>(200, {
       items: all.slice((page - 1) * limit, page * limit).map((s) => ({
         submissionId: s.submissionId,
-        status: s.status,
+        status: s.status as WritingHistoryPageDto['items'][number]['status'],
         promptSource: s.promptSource,
         promptText: s.promptText,
         title: s.title ?? null,
@@ -490,8 +491,9 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
       })),
       scoreTrend: [...graded]
         .sort((a, b) => a.graded!.gradedAt.localeCompare(b.graded!.gradedAt) || a.receivedMs - b.receivedMs)
+        .slice(-limit)
         .map((s) => ({ submissionId: s.submissionId, gradedAt: s.graded!.gradedAt, score: s.graded!.score })),
-      topIssueCategories: [...categories].map(([category, count]) => ({ category, count })).sort((a, b) => b.count - a.count),
+      topIssueCategories: [...categories].map(([category, count]) => ({ category, count })).sort((a, b) => b.count - a.count).slice(0, 3),
       page,
       limit,
       total: all.length,
@@ -518,7 +520,7 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
     });
   });
 
-  // PENDING API-5: bỏ qua từ gợi ý. Đã thêm (kể cả tự thêm) thì không bỏ qua được → 409.
+  // Bỏ qua từ gợi ý. Đã thêm (kể cả tự thêm) thì không bỏ qua được → 409.
   server.on('POST /practice/writing/vocab-suggestions/{suggestionId}/dismiss', (req) => {
     const suggestion = state.get().suggestions[req.params.suggestionId!];
     if (!suggestion || suggestion.userId !== req.userId) return fail(404, 'SUGGESTION_NOT_FOUND');
@@ -535,7 +537,7 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
       suggestion.status = 'dismissed';
       state.set(state.get());
     }
-    return reply<DismissVocabSuggestionDto>(200, { suggestionId: suggestion.suggestionId, status: 'dismissed' });
+    return reply<DismissResponse>(200, { suggestionId: suggestion.suggestionId, status: 'dismissed' });
   });
 
   for (const [id, description] of [

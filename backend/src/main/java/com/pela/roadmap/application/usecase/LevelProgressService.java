@@ -47,6 +47,11 @@ public class LevelProgressService implements LevelProgressUseCase {
     }
 
     @Override
+    public void complete(UUID userId, CefrLevel level) {
+        progress.save(userId, Map.of(level, COMPLETED));
+    }
+
+    @Override
     public Map<CefrLevel, String> statuses(UUID userId) {
         return progress.statuses(userId);
     }

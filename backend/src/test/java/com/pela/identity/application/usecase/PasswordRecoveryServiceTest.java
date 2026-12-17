@@ -41,7 +41,17 @@ class PasswordRecoveryServiceTest {
     private final SettingsPort settings = key -> Optional.ofNullable(
             Map.of("auth.password_reset_ttl_minutes", "10").get(key));
     private final PasswordRecoveryService service = new PasswordRecoveryService(auth,
-            new InMemoryPasswordResetSessionAdapter(), () -> "reset-token-" + tokenCounter.incrementAndGet(),
+            new InMemoryPasswordResetSessionAdapter(), new com.pela.shared.application.port.out.SecureTokenPort() {
+                @Override
+                public String newToken() {
+                    return "reset-token-" + tokenCounter.incrementAndGet();
+                }
+
+                @Override
+                public String newNumericCode(int digits) {
+                    return "0".repeat(digits);
+                }
+            },
             settings, clock);
 
     private void recoveryOtpAccepted(String recoveryAccessToken) {

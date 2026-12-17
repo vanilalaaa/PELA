@@ -1,4 +1,6 @@
-import type { Schemas } from '@pela/api-contract';
+import type { Schemas, paths } from '@pela/api-contract';
+
+type HistoryResponse = paths['/practice/writing/history']['get']['responses'][200]['content']['application/json'];
 
 /** Kiểu Writing theo OpenAPI (SRS 4.1.16 Writing submission, 4.1.29 issue, 4.1.30 vocab suggestion). */
 export type WritingBankPrompt = Schemas['WritingBankPrompt'];
@@ -15,10 +17,15 @@ export type WritingVocabSuggestion = Schemas['WritingVocabSuggestion'];
  * Một bài trong lịch sử, kèm trường tạm (API-56): `title` của bài tự do và `excerpt` (đoạn đầu bài viết) để hiện tên cho
  * bài tự do không có tiêu đề; lịch sử theo openapi không có nội dung bài.
  */
-export type WritingHistoryItem = Schemas['WritingHistory']['items'][number] & { title?: string | null; excerpt?: string | null };
-export type WritingHistory = Omit<Schemas['WritingHistory'], 'items'> & { items: WritingHistoryItem[] };
+export type WritingHistoryItem = Omit<HistoryResponse['items'][number], 'promptSource'> & {
+  /** openapi khai `string`; mapper thu về đúng ba nguồn đề. */
+  promptSource: Schemas['WritingSubmission']['promptSource'];
+  title?: string | null;
+  excerpt?: string | null;
+};
+export type WritingHistory = Pick<HistoryResponse, 'scoreTrend' | 'topIssueCategories'> & { items: WritingHistoryItem[] };
 
-/** Một trang lịch sử (Bảng 6.8 có phân trang; docs/api-requests.md API-53). */
+/** Một trang lịch sử (`GET /practice/writing/history`; không gồm nháp). */
 export interface WritingHistoryPage extends WritingHistory {
   page: number;
   limit: number;

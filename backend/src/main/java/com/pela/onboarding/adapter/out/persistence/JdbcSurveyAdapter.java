@@ -46,6 +46,32 @@ public class JdbcSurveyAdapter implements SurveyPort {
     }
 
     @Override
+    public List<RuleRow> activeRuleRows() {
+        return jdbc.query("""
+                SELECT rule_id, answer_pattern::text, cefr_level, priority FROM survey_level_rule
+                WHERE is_active ORDER BY priority
+                """, (rs, i) -> new RuleRow(rs.getObject(1, UUID.class),
+                read(rs.getString(2), new TypeReference<Map<String, String>>() { }), rs.getString(3), rs.getInt(4)));
+    }
+
+    @Override
+    public void replaceRules(List<NewRule> rules) {
+        jdbc.execute("LOCK TABLE survey_level_rule IN SHARE ROW EXCLUSIVE MODE");
+        // priority UNIQUE gồm cả luật đã tắt: dời luật cũ lên trên max hiện có
+        jdbc.update("""
+                UPDATE survey_level_rule
+                SET is_active = false, priority = priority + (SELECT max(priority) FROM survey_level_rule) + 1000
+                WHERE is_active
+                """);
+        for (NewRule r : rules) {
+            jdbc.update("""
+                    INSERT INTO survey_level_rule (rule_id, answer_pattern, cefr_level, priority, is_active)
+                    VALUES (?, ?::jsonb, ?, ?, true)
+                    """, r.ruleId(), write(r.pattern()), r.cefrLevel(), r.priority());
+        }
+    }
+
+    @Override
     public Optional<CefrLevel> orientedLevel(UUID userId) {
         return jdbc.query("SELECT oriented_level FROM survey_response WHERE user_id = ?",
                 (rs, i) -> CefrLevel.of(rs.getString(1)), userId).stream().findFirst();

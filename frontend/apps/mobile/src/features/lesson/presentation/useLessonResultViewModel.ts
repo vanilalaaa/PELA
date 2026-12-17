@@ -14,6 +14,9 @@ export function useLessonResultViewModel(sessionId: string) {
   const online = useOnlineStatus();
   const [server, setServer] = useState<LessonResult | null>(null);
   const [checked, setChecked] = useState(false);
+  const [expired, setExpired] = useState(false);
+
+  useEffect(() => lesson.onExpired((id) => id === sessionId && setExpired(true)), [lesson, sessionId]);
 
   useEffect(() => {
     if (!userId) return;
@@ -33,5 +36,5 @@ export function useLessonResultViewModel(sessionId: string) {
     };
   }, [lesson, userId, sessionId, online]);
 
-  return { server, syncing: checked && !server, online };
+  return { server, syncing: checked && !server && !expired, expired, online };
 }

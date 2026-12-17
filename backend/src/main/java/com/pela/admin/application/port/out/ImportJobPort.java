@@ -43,6 +43,12 @@ public interface ImportJobPort {
     /** Gắn audio cho bài thứ {@code clipIndex} và attempts + 1; trả attempts mới, rỗng nếu job không preview_ready. */
     Optional<Integer> setClipAudio(UUID jobId, int clipIndex, ClipAudio audio);
 
+    /** failed | preview_ready → queued: xoá preview/warnings/lỗi, attempts + 1; false nếu trạng thái khác. */
+    boolean requeue(UUID jobId);
+
+    /** queued | processing | transcript_ready | preview_ready | failed → cancelled; false nếu trạng thái khác. */
+    boolean cancel(UUID jobId, Instant at);
+
     /** preview_ready → saved, ghi clip_id đã tạo; false nếu job không còn preview_ready. */
     boolean markSaved(UUID jobId, List<StoredClip> clips, Instant at);
 }

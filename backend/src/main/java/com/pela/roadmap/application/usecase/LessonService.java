@@ -25,6 +25,7 @@ import com.pela.shared.domain.exception.NotFoundException;
 import com.pela.shared.domain.exception.ValidationFailedException;
 import com.pela.srs.application.port.in.RecordLessonErrorsUseCase;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +39,7 @@ public class LessonService implements LessonUseCase {
     static final String REVIEW_ITEMS = "lesson.review_items_from_previous";
     static final String RESUME_MAX_BYTES = "lesson.resume_state_max_bytes";
     static final String STAR_BANDS = "star.bands";
+    static final String OFFLINE_MAX_AGE_DAYS = "sync.offline_max_age_days";
 
     private final RoadmapService roadmap;
     private final RoadmapReadPort read;
@@ -100,6 +102,10 @@ public class LessonService implements LessonUseCase {
         Instant now = clock.now();
         Instant completedAt = command.completedAt() == null || command.completedAt().isAfter(now) ? now
                 : command.completedAt();
+        // K36: giờ thiết bị chỉnh được, nên không nhận bài quá cũ để không dựng lại được streak
+        if (completedAt.isBefore(now.minus(Duration.ofDays(settings.requiredInt(OFFLINE_MAX_AGE_DAYS))))) {
+            throw new ValidationFailedException("OFFLINE_SESSION_EXPIRED", "Session was completed too long ago", null);
+        }
         Instant startedAt = command.startedAt() == null || command.startedAt().isAfter(completedAt) ? completedAt
                 : command.startedAt();
 

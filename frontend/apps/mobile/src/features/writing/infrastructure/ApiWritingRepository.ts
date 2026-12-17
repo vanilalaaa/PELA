@@ -1,8 +1,8 @@
 import type { PelaClient } from '@pela/api-contract';
 import { call, unwrap } from '../../../core/infrastructure/http';
 import {
-  pending,
   type WritingBankPromptDto,
+  type WritingHistoryPageDto,
   type WritingSubmissionDto,
   type WritingSubmitRequestDto,
 } from '../../../core/infrastructure/http/pendingContracts';
@@ -10,11 +10,10 @@ import type { WritingRepository } from '../application';
 import { toWritingHistoryPage, toWritingPromptList, toWritingTopics } from './writingMappers';
 
 /**
- * Writing qua backend /v1/practice/writing/* (Bảng 6.8; DTO theo openapi). DTO tạm: lịch sử (API-53), bỏ qua từ gợi ý
- * (API-5), lượt chấm còn lại trên danh sách đề (API-54), tiêu đề bài tự do (API-56). Chủ đề lấy từ `GET /roadmap` (API-55).
+ * Writing qua backend /v1/practice/writing/* (openapi). Trường tạm: lượt chấm còn lại trên danh sách đề (API-54), tiêu đề
+ * bài tự do (API-56). Chủ đề lấy từ `GET /roadmap` (API-55).
  */
 export function createApiWritingRepository(client: PelaClient): WritingRepository {
-  const pendingClient = pending(client);
   return {
     listTopics: () => call(async () => toWritingTopics(unwrap(await client.GET('/roadmap')))),
     listPrompts: (topic, limit) =>
@@ -31,7 +30,7 @@ export function createApiWritingRepository(client: PelaClient): WritingRepositor
       ),
     getHistory: (query = {}) =>
       call(async () =>
-        toWritingHistoryPage(unwrap(await pendingClient.GET('/practice/writing/history', { params: { query } }))),
+        toWritingHistoryPage(unwrap(await client.GET('/practice/writing/history', { params: { query } })) as WritingHistoryPageDto),
       ),
     addVocabSuggestion: (suggestionId) =>
       call(async () =>
@@ -42,7 +41,7 @@ export function createApiWritingRepository(client: PelaClient): WritingRepositor
     dismissVocabSuggestion: (suggestionId) =>
       call(async () =>
         unwrap(
-          await pendingClient.POST('/practice/writing/vocab-suggestions/{suggestionId}/dismiss', { params: { path: { suggestionId } } }),
+          await client.POST('/practice/writing/vocab-suggestions/{suggestionId}/dismiss', { params: { path: { suggestionId } } }),
         ),
       ),
   };

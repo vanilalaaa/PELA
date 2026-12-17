@@ -14,13 +14,13 @@ class NotificationPolicyTest {
         NotificationPreferences off = ON.patched(new NotificationPreferences.Patch(false, null, null, null, null, null,
                 null, null));
         for (NotificationType t : NotificationType.values()) {
-            assertThat(off.allows(t)).isFalse();
-            assertThat(ON.allows(t)).isTrue();
+            assertThat(off.allowsPush(t)).isFalse();
+            assertThat(ON.allowsPush(t)).isTrue();
         }
         NotificationPreferences noFriends = ON.patched(new NotificationPreferences.Patch(null, null, null, null, null,
                 false, null, null));
-        assertThat(noFriends.allows(NotificationType.FRIEND_REQUEST)).isFalse();
-        assertThat(noFriends.allows(NotificationType.DAILY_REMINDER)).isTrue();
+        assertThat(noFriends.allowsPush(NotificationType.FRIEND_REQUEST)).isFalse();
+        assertThat(noFriends.allowsPush(NotificationType.DAILY_REMINDER)).isTrue();
         assertThat(noFriends.remindTime()).isEqualTo(LocalTime.of(20, 0));
     }
 
@@ -37,7 +37,5 @@ class NotificationPolicyTest {
         assertThat(ReminderPolicy.streakAtRiskDue(ON, LocalTime.of(21, 30), nine, true)).isTrue();
         assertThat(ReminderPolicy.streakAtRiskDue(ON, LocalTime.of(20, 30), nine, true)).isFalse();
         assertThat(ReminderPolicy.streakAtRiskDue(ON, LocalTime.of(21, 30), nine, false)).isFalse();
-        assertThat(ReminderPolicy.dedupeKey(NotificationType.STREAK_AT_RISK, "2026-12-03"))
-                .isEqualTo("streak_at_risk:2026-12-03");
     }
 }

@@ -40,6 +40,13 @@ public class JdbcPublicProfileAdapter implements PublicProfilePort {
     }
 
     @Override
+    public boolean learnerExists(UUID userId) {
+        return Boolean.TRUE.equals(named.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM users WHERE user_id = :id AND role = 'learner')",
+                new MapSqlParameterSource("id", userId), Boolean.class));
+    }
+
+    @Override
     public List<PublicProfile> searchActiveLearners(String normalizedQuery, Collection<UUID> excludeIds, int limit) {
         // translate() cùng bảng ký tự với SearchText.normalize để bỏ dấu ở cả hai phía; position() tránh ký tự đại diện LIKE
         var params = new MapSqlParameterSource()
@@ -71,6 +78,17 @@ public class JdbcPublicProfileAdapter implements PublicProfilePort {
                 ORDER BY user_id LIMIT :limit
                 """, params, (rs, i) -> new com.pela.identity.application.port.in.UserDirectoryUseCase.LearnerZone(
                 rs.getObject("user_id", UUID.class), rs.getString("timezone")));
+    }
+
+    @Override
+    public List<UUID> activeLearnersAtLevel(String cefrLevel, UUID afterUserId, int limit) {
+        return named.queryForList("""
+                SELECT user_id FROM users
+                WHERE status = 'active' AND role = 'learner' AND cefr_level = :level AND user_id > :after
+                ORDER BY user_id LIMIT :limit
+                """, new MapSqlParameterSource("level", cefrLevel)
+                .addValue("after", afterUserId == null ? new UUID(0, 0) : afterUserId).addValue("limit", limit),
+                UUID.class);
     }
 
     private static PublicProfile map(ResultSet rs, int i) throws SQLException {

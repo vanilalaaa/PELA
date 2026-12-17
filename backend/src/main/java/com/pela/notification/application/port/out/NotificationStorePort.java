@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 public interface NotificationStorePort {
@@ -12,9 +13,13 @@ public interface NotificationStorePort {
     boolean insert(UUID notificationId, UUID userId, String type, Map<String, Object> payload, String dedupeKey,
             Instant createdAt);
 
-    List<Stored> page(UUID userId, int offset, int limit);
+    /** Những người xuất hiện trong thông báo của learner. */
+    Set<UUID> actorIds(UUID userId);
 
-    int count(UUID userId);
+    /** {@code hiddenActors}: bỏ thông báo đến từ những người này. */
+    List<Stored> page(UUID userId, Collection<UUID> hiddenActors, int offset, int limit);
+
+    int count(UUID userId, Collection<UUID> hiddenActors);
 
     void markRead(UUID userId, Collection<UUID> notificationIds, Instant at);
 

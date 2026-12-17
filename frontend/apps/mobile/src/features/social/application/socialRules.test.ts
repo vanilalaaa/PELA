@@ -88,7 +88,7 @@ describe('mapSocialError', () => {
     const e = (status: number, code = '') => ({ status, code });
     expect(mapSocialError(e(0))).toBe('offline');
     expect(mapSocialError(e(409, 'REQUEST_PENDING'))).toBe('duplicate');
-    expect(mapSocialError(e(409, 'REPORT_PENDING'))).toBe('reportPending');
+    expect(mapSocialError(e(409, 'REPORT_ALREADY_OPEN'))).toBe('reportPending');
     expect(mapSocialError(e(404))).toBe('notFound');
     expect(mapSocialError(e(422))).toBe('invalid');
     expect(mapSocialError(e(500))).toBe('unknown');

@@ -15,8 +15,14 @@ public interface LeaderboardPort {
     String ALL_TIME = "all_time";
     LocalDate ALL_TIME_START = LocalDate.of(1970, 1, 1);
 
-    /** Thay toàn bộ dòng weekly (tuần {@code weekStart}, Star có earned_at trong [from, to)) và all_time. */
-    void recompute(LocalDate weekStart, Instant from, Instant to, Instant computedAt);
+    /** Mọi người có Star, kể cả tài khoản không còn khả dụng. */
+    List<UUID> usersWithStars();
+
+    /**
+     * Thay toàn bộ dòng weekly (tuần {@code weekStart}, Star có earned_at trong [from, to)) và all_time. Chỉ xếp hạng
+     * người trong {@code eligible}.
+     */
+    void recompute(LocalDate weekStart, Instant from, Instant to, Instant computedAt, Collection<UUID> eligible);
 
     Optional<Instant> lastComputedAt();
 

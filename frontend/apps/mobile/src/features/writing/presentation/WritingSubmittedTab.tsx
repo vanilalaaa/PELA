@@ -24,7 +24,7 @@ export interface WritingSubmittedTabProps {
 /**
  * Tab "Bài đã nộp" của Luyện viết (FLOW-20, UC-10 A1), thay màn Lịch sử riêng. Không có frame Figma (GAP-86): phần tóm
  * tắt (điểm trung bình, xu hướng, lỗi hay gặp) là đầu danh sách và cuộn cùng danh sách; cuộn tới cuối thì tải trang tiếp
- * (API-53). Điểm, xu hướng và loại lỗi do server tính; màn chỉ vẽ.
+ *. Điểm, xu hướng và loại lỗi do server tính; màn chỉ vẽ.
  */
 export function WritingSubmittedTab({ vm, onOpen, onShowPrompts }: WritingSubmittedTabProps) {
   const { t } = useTranslation();

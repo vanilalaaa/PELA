@@ -19,7 +19,7 @@ interface ErrorLike {
 }
 
 /**
- * Thêm từ đáng học vào ôn tập (Writing.ReviewIntegration.AddWord, BR-30) hoặc bỏ qua (Bảng 6.8; DTO tạm API-5).
+ * Thêm từ đáng học vào ôn tập (Writing.ReviewIntegration.AddWord, BR-30) hoặc bỏ qua (openapi).
  * Không đoán trạng thái: chỉ đổi theo phản hồi của server.
  */
 export async function runVocabAction(

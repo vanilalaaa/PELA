@@ -38,6 +38,9 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import com.pela.shared.application.port.out.EmailPort;
+import java.util.Map;
+import org.mockito.ArgumentCaptor;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /** UC-04 với bảng users thật; Supabase Auth và Storage được mock. */
@@ -56,6 +59,9 @@ class AccountIT extends PostgresIntegrationTest {
     @MockitoBean
     StoragePort storage;
 
+    @MockitoBean
+    EmailPort email;
+
     @Autowired
     PurgeDeletedAccountsUseCase purge;
 
@@ -69,6 +75,10 @@ class AccountIT extends PostgresIntegrationTest {
         jdbc.update("UPDATE users SET status = 'active' WHERE user_id = ?", userId);
         when(storage.signedUrl(eq(StoragePort.AVATARS_BUCKET), anyString(), any()))
                 .thenAnswer(inv -> "https://signed.example.test/" + inv.getArgument(1));
+    }
+
+    void withPassword() {
+        jdbc.update("INSERT INTO auth.identities (user_id, provider) VALUES (?, 'email')", userId);
     }
 
     String email() {
@@ -178,19 +188,42 @@ class AccountIT extends PostgresIntegrationTest {
         return new SupabaseSession("reauth-" + userId, "r", 3600, "bearer", userId, true);
     }
 
-    @Test
-    void changeEmailNeedsPasswordAndSyncsAfterConfirmation() throws Exception {
+    String reauth(String purpose) throws Exception {
         when(supabase.signInWithPassword(email(), "Secret123")).thenReturn(reauthSession());
+        String body = mvc.perform(as(post("/v1/me/reauth")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"purpose\":\"" + purpose + "\",\"password\":\"Secret123\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.expiresAt").isString())
+                .andReturn().getResponse().getContentAsString();
+        return com.jayway.jsonpath.JsonPath.read(body, "$.reauthToken");
+    }
+
+    @Test
+    void changeEmailNeedsReauthTokenAndSyncsAfterConfirmation() throws Exception {
+        withPassword();
         String newEmail = "new-" + userId + "@example.test";
+        String body = "{\"newEmail\":\"" + newEmail.toUpperCase() + "\",\"reauthToken\":\"%s\"}";
 
         mvc.perform(as(post("/v1/account/change-email")).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"newEmail\":\"" + newEmail.toUpperCase() + "\",\"currentPassword\":\"Secret123\"}"))
+                        .content(body.formatted("forged")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("REAUTH_REQUIRED"));
+
+        String token = reauth("change_email");
+        mvc.perform(as(post("/v1/account/change-email")).contentType(MediaType.APPLICATION_JSON)
+                        .content(body.formatted(token)))
                 .andExpect(status().isAccepted());
-        verify(supabase).updateEmail("reauth-" + userId, newEmail);
+        verify(supabase).updateEmail("token", newEmail);
         verify(supabase).logout("reauth-" + userId, LogoutScope.LOCAL);
         // Chưa xác minh: email cũ vẫn giữ
         assertThat(jdbc.queryForObject("SELECT email FROM users WHERE user_id = ?", String.class, userId))
                 .isEqualTo(email());
+
+        // Token chỉ dùng một lần
+        mvc.perform(as(post("/v1/account/change-email")).contentType(MediaType.APPLICATION_JSON)
+                        .content(body.formatted(token)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("REAUTH_REQUIRED"));
 
         // Supabase đổi auth.users.email khi người dùng bấm liên kết; trigger V15 đồng bộ users.email
         jdbc.update("UPDATE auth.users SET email = ? WHERE id = ?", newEmail, userId);
@@ -199,12 +232,13 @@ class AccountIT extends PostgresIntegrationTest {
     }
 
     @Test
-    void wrongCurrentPasswordIs422AndCountsTowardLockout() throws Exception {
+    void wrongPasswordOnReauthIs422AndCountsTowardLockout() throws Exception {
+        withPassword();
         when(supabase.signInWithPassword(email(), "wrong"))
                 .thenThrow(new SupabaseAuthException(SupabaseAuthException.Reason.INVALID_CREDENTIALS, "x"));
-        String body = "{\"currentPassword\":\"wrong\",\"newPassword\":\"NewSecret1\",\"confirmPassword\":\"NewSecret1\"}";
 
-        mvc.perform(as(post("/v1/account/change-password")).contentType(MediaType.APPLICATION_JSON).content(body))
+        mvc.perform(as(post("/v1/me/reauth")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"purpose\":\"change_password\",\"password\":\"wrong\"}"))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.error.code").value("INVALID_CURRENT_PASSWORD"));
         assertThat(jdbc.queryForObject("SELECT failed_login_count FROM users WHERE user_id = ?", Integer.class, userId))
@@ -213,28 +247,39 @@ class AccountIT extends PostgresIntegrationTest {
     }
 
     @Test
-    void changePasswordWithCorrectPassword() throws Exception {
-        when(supabase.signInWithPassword(email(), "Secret123")).thenReturn(reauthSession());
-        mvc.perform(as(post("/v1/account/change-password")).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"currentPassword\":\"Secret123\",\"newPassword\":\"NewSecret1\",\"confirmPassword\":\"NewSecret1\"}"))
-                .andExpect(status().isNoContent());
-        verify(supabase).updatePassword("reauth-" + userId, "NewSecret1");
+    void changePasswordWithTokenBoundToPurpose() throws Exception {
+        withPassword();
+        String body = "{\"reauthToken\":\"%s\",\"newPassword\":\"%s\",\"confirmPassword\":\"%s\"}";
 
+        // Token xin cho mục đích khác không dùng được
+        String deleteToken = reauth("delete_account");
         mvc.perform(as(post("/v1/account/change-password")).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"currentPassword\":\"Secret123\",\"newPassword\":\"weak\",\"confirmPassword\":\"weak\"}"))
+                        .content(body.formatted(deleteToken, "NewSecret1", "NewSecret1")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("REAUTH_REQUIRED"));
+
+        String token = reauth("change_password");
+        // Mật khẩu yếu bị từ chối trước khi tiêu thụ token
+        mvc.perform(as(post("/v1/account/change-password")).contentType(MediaType.APPLICATION_JSON)
+                        .content(body.formatted(token, "weak", "weak")))
                 .andExpect(status().isUnprocessableEntity());
+        mvc.perform(as(post("/v1/account/change-password")).contentType(MediaType.APPLICATION_JSON)
+                        .content(body.formatted(token, "NewSecret1", "NewSecret1")))
+                .andExpect(status().isNoContent());
+        verify(supabase).updatePassword("token", "NewSecret1");
     }
 
     @Test
     void deleteAccountLogsOutEverywhereAndBlocksFurtherRequests() throws Exception {
-        when(supabase.signInWithPassword(email(), "Secret123")).thenReturn(reauthSession());
+        withPassword();
+        String token = reauth("delete_account");
 
         mvc.perform(as(delete("/v1/account")).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"password\":\"Secret123\"}"))
+                        .content("{\"reauthToken\":\"" + token + "\"}"))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.deletionScheduledAt").isString());
 
-        verify(supabase).logout("reauth-" + userId, LogoutScope.GLOBAL);
+        verify(supabase).logout("token", LogoutScope.GLOBAL);
         assertThat(jdbc.queryForMap("SELECT status, deletion_requested_at FROM users WHERE user_id = ?", userId))
                 .containsEntry("status", "pending_deletion")
                 .extractingByKey("deletion_requested_at").isNotNull();
@@ -246,15 +291,90 @@ class AccountIT extends PostgresIntegrationTest {
     }
 
     @Test
-    void deleteAccountNeedsCorrectPassword() throws Exception {
-        when(supabase.signInWithPassword(email(), "wrong"))
-                .thenThrow(new SupabaseAuthException(SupabaseAuthException.Reason.INVALID_CREDENTIALS, "x"));
-        mvc.perform(as(delete("/v1/account")).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"password\":\"wrong\"}"))
-                .andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.error.code").value("INVALID_CURRENT_PASSWORD"));
+    void deleteAccountWithoutReauthTokenIs401() throws Exception {
+        mvc.perform(as(delete("/v1/account")).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("REAUTH_REQUIRED"));
         assertThat(jdbc.queryForObject("SELECT status FROM users WHERE user_id = ?", String.class, userId))
                 .isEqualTo("active");
+    }
+
+    @Test
+    void googleOnlyAccountDeletesWithEmailOtp() throws Exception {
+        mvc.perform(as(get("/v1/account")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hasPassword").value(false));
+
+        // Không có mật khẩu: không đổi email / mật khẩu, không xác thực lại bằng mật khẩu
+        mvc.perform(as(post("/v1/me/reauth/otp")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"purpose\":\"change_password\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("PASSWORD_NOT_SET"));
+        mvc.perform(as(post("/v1/me/reauth")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"purpose\":\"delete_account\",\"password\":\"Secret123\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("PASSWORD_NOT_SET"));
+        mvc.perform(as(post("/v1/account/change-email")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"newEmail\":\"x-" + userId + "@example.test\",\"reauthToken\":\"t\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("PASSWORD_NOT_SET"));
+
+        mvc.perform(as(post("/v1/me/reauth/otp")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"purpose\":\"delete_account\"}"))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.expiresAt").isString());
+        ArgumentCaptor<Map<String, String>> vars = ArgumentCaptor.captor();
+        verify(email).send(eq(email()), eq("reauth-otp-delete_account"), vars.capture());
+        String code = vars.getValue().get("code");
+        assertThat(code).matches("[0-9]{6}");
+        assertThat(jdbc.queryForObject("SELECT code_hash FROM reauth_otp WHERE user_id = ?", String.class, userId))
+                .doesNotContain(code);
+
+        // Gửi lại quá sớm
+        mvc.perform(as(post("/v1/me/reauth/otp")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"purpose\":\"delete_account\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.error.code").value("OTP_RESEND_TOO_SOON"));
+
+        String wrong = code.equals("000000") ? "111111" : "000000";
+        mvc.perform(as(post("/v1/me/reauth")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"purpose\":\"delete_account\",\"otp\":\"" + wrong + "\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.code").value("INVALID_OTP"))
+                .andExpect(jsonPath("$.error.details.attemptsLeft").value(4));
+
+        String body = mvc.perform(as(post("/v1/me/reauth")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"purpose\":\"delete_account\",\"otp\":\"" + code + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String token = com.jayway.jsonpath.JsonPath.read(body, "$.reauthToken");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM reauth_token WHERE token_hash = ?", Integer.class, token))
+                .isZero();
+
+        mvc.perform(as(delete("/v1/account")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reauthToken\":\"" + token + "\"}"))
+                .andExpect(status().isAccepted());
+    }
+
+    @Test
+    void otpIsCancelledAfterMaxWrongAttempts() throws Exception {
+        mvc.perform(as(post("/v1/me/reauth/otp")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"purpose\":\"delete_account\"}"))
+                .andExpect(status().isAccepted());
+        ArgumentCaptor<Map<String, String>> vars = ArgumentCaptor.captor();
+        verify(email).send(anyString(), anyString(), vars.capture());
+        String code = vars.getValue().get("code");
+        String wrong = code.equals("000000") ? "111111" : "000000";
+        for (int i = 0; i < 5; i++) {
+            mvc.perform(as(post("/v1/me/reauth")).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"purpose\":\"delete_account\",\"otp\":\"" + wrong + "\"}"))
+                    .andExpect(jsonPath("$.error.code").value("INVALID_OTP"));
+        }
+        // Mã đúng cũng không còn dùng được
+        mvc.perform(as(post("/v1/me/reauth")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"purpose\":\"delete_account\",\"otp\":\"" + code + "\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.code").value("OTP_EXPIRED"));
     }
 
     @Test

@@ -188,7 +188,7 @@ describe('server giả: Writing (ApiWritingRepository)', () => {
     await expect(repo.generatePrompt({ topic: 'Space' })).rejects.toMatchObject({ status: 404, code: 'NO_PROMPT_AVAILABLE' });
   });
 
-  it('lịch sử (GET /practice/writing/history, API-53): mới nhất trước, phân trang, xu hướng điểm cũ → mới, loại lỗi', async () => {
+  it('lịch sử (GET /practice/writing/history): mới nhất trước, phân trang, xu hướng điểm cũ → mới, loại lỗi', async () => {
     const { repo, advance, server } = await setup();
     await repo.submit(bankSubmit('5d000000-0000-4000-8000-000000000401'));
     advance(60_000);
@@ -197,11 +197,14 @@ describe('server giả: Writing (ApiWritingRepository)', () => {
     const first = await repo.getHistory({ page: 1, limit: 1 });
     expect(first).toMatchObject({ page: 1, limit: 1, total: 2 });
     expect(first.items.map((i) => i.submissionId)).toEqual(['5d000000-0000-4000-8000-000000000402']);
-    expect(first.scoreTrend.map((p) => p.submissionId)).toEqual(['5d000000-0000-4000-8000-000000000401', '5d000000-0000-4000-8000-000000000402']);
-    expect(first.topIssueCategories).toEqual([
-      { category: 'grammar', count: 2 },
-      { category: 'word_choice', count: 2 },
+    // openapi: xu hướng là `limit` bài chấm gần nhất, cũ → mới.
+    expect(first.scoreTrend.map((p) => p.submissionId)).toEqual(['5d000000-0000-4000-8000-000000000402']);
+    expect((await repo.getHistory({ page: 2, limit: 2 })).scoreTrend.map((p) => p.submissionId)).toEqual([
+      '5d000000-0000-4000-8000-000000000401',
+      '5d000000-0000-4000-8000-000000000402',
     ]);
+    // Chỉ lỗi mức error (openapi).
+    expect(first.topIssueCategories).toEqual([{ category: 'grammar', count: 2 }]);
     server.setScenario(EMPTY_SCENARIO, true);
     expect(await repo.getHistory()).toMatchObject({ items: [], total: 0 });
   });
@@ -233,7 +236,7 @@ describe('server giả: Writing (ApiWritingRepository)', () => {
     await expect(repo.addVocabSuggestion('b2000000-0000-4000-8000-000000000999')).rejects.toMatchObject({ status: 404, code: 'SUGGESTION_NOT_FOUND' });
   });
 
-  it('bỏ qua từ gợi ý (API-5): suggested → dismissed, gọi lại vẫn dismissed; đã thêm thì 409; thêm sau khi bỏ qua → 409', async () => {
+  it('bỏ qua từ gợi ý: suggested → dismissed, gọi lại vẫn dismissed; đã thêm thì 409; thêm sau khi bỏ qua → 409', async () => {
     const { repo, advance } = await setup();
     const id = '5d000000-0000-4000-8000-000000000301';
     await repo.submit(bankSubmit(id, `${ESSAY} The view was beautifull.`));

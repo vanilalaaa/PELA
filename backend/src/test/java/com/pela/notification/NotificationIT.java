@@ -10,12 +10,17 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.pela.gamification.application.port.in.RecordAchievementUseCase;
 import com.pela.notification.application.port.in.SendRemindersUseCase;
+import com.pela.notification.application.port.out.PushPort;
+import com.pela.notification.application.port.out.PushPort.PushMessage;
 import com.pela.support.MutableClock;
 import com.pela.support.PostgresIntegrationTest;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,6 +53,22 @@ class NotificationIT extends PostgresIntegrationTest {
         MutableClock notificationTestClock() {
             return new MutableClock(EVENING);
         }
+
+        @Bean
+        @Primary
+        RecordingPush recordingPush() {
+            return new RecordingPush();
+        }
+    }
+
+    /** Ghi lại push thay cho FCM. */
+    static class RecordingPush implements PushPort {
+        final List<PushMessage> sent = new CopyOnWriteArrayList<>();
+
+        @Override
+        public void send(PushMessage message) {
+            sent.add(message);
+        }
     }
 
     @Autowired
@@ -62,11 +83,18 @@ class NotificationIT extends PostgresIntegrationTest {
     @Autowired
     SendRemindersUseCase reminders;
 
+    @Autowired
+    RecordingPush push;
+
+    @Autowired
+    RecordAchievementUseCase achievements;
+
     UUID userId;
 
     @BeforeEach
     void setUp() {
         clock.set(EVENING);
+        push.sent.clear();
         userId = user();
     }
 
@@ -74,7 +102,13 @@ class NotificationIT extends PostgresIntegrationTest {
         UUID id = UUID.randomUUID();
         jdbc.update("INSERT INTO auth.users (id, email) VALUES (?, ?)", id, "nt-" + id + "@example.test");
         jdbc.update("UPDATE users SET status = 'active', cefr_level = 'A1' WHERE user_id = ?", id);
+        jdbc.update("INSERT INTO user_device (device_id, user_id, platform, push_token) VALUES (?, ?, 'android', ?)",
+                "d-" + id, id, "tok-" + id);
         return id;
+    }
+
+    List<PushMessage> pushes(UUID user, String type) {
+        return push.sent.stream().filter(m -> m.type().equals(type) && m.tokens().contains("tok-" + user)).toList();
     }
 
     ResultActions call(UUID as, MockHttpServletRequestBuilder r) throws Exception {
@@ -144,11 +178,68 @@ class NotificationIT extends PostgresIntegrationTest {
         json(userId, post("/v1/notifications/read"), "{}").andExpect(status().isUnprocessableEntity());
         call(userId, get("/v1/notifications").param("limit", "101")).andExpect(status().isUnprocessableEntity());
 
-        // Tắt lời mời kết bạn thì không tạo thông báo
+        // K15, UC-27 A1: tắt công tắc chỉ tắt push, hộp thư vẫn có
+        assertThat(pushes(userId, "friend_request")).hasSize(1);
         UUID quiet = user();
         json(quiet, patch("/v1/settings/notifications"), "{\"friendRequest\":false}").andExpect(status().isOk());
-        json(sender, post("/v1/friends/requests"), "{\"userId\":\"" + quiet + "\"}").andExpect(status().isOk());
-        assertThat(count(quiet, "friend_request")).isZero();
+        UUID silent = user();
+        json(silent, patch("/v1/settings/notifications"), "{\"masterEnabled\":false}").andExpect(status().isOk());
+        for (UUID u : List.of(quiet, silent)) {
+            json(sender, post("/v1/friends/requests"), "{\"userId\":\"" + u + "\"}").andExpect(status().isOk());
+            assertThat(count(u, "friend_request")).isEqualTo(1);
+            assertThat(pushes(u, "friend_request")).isEmpty();
+        }
+    }
+
+    @Test
+    void inboxShowsCurrentProfileAndHidesBlockedSuspendedOrDeletedActors() throws Exception {
+        UUID sender = user();
+        UUID other = user();
+        jdbc.update("UPDATE users SET full_name = 'Tên Cũ' WHERE user_id = ?", sender);
+        json(sender, post("/v1/friends/requests"), "{\"userId\":\"" + userId + "\"}").andExpect(status().isOk());
+        // K18: push ghi tên lúc gửi; hộp thư chỉ lưu id, tên lấy lúc xem
+        assertThat(pushes(userId, "friend_request").getFirst().data()).containsEntry("actorName", "Tên Cũ");
+        assertThat(jdbc.queryForObject("SELECT payload::text FROM notification WHERE user_id = ?", String.class, userId))
+                .doesNotContain("Tên");
+        jdbc.update("UPDATE users SET full_name = 'Tên Mới' WHERE user_id = ?", sender);
+        call(userId, get("/v1/notifications"))
+                .andExpect(jsonPath("$.items[0].actor.userId").value(sender.toString()))
+                .andExpect(jsonPath("$.items[0].actor.fullName").value("Tên Mới"));
+
+        json(other, post("/v1/friends/requests"), "{\"userId\":\"" + userId + "\"}").andExpect(status().isOk());
+        jdbc.update("UPDATE users SET status = 'suspended' WHERE user_id = ?", sender);
+        call(userId, get("/v1/notifications"))
+                .andExpect(jsonPath("$.total").value(1)).andExpect(jsonPath("$.unreadCount").value(1))
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].actor.userId").value(other.toString()));
+        call(userId, get("/v1/home/summary")).andExpect(jsonPath("$.unreadNotificationCount").value(1));
+        jdbc.update("UPDATE users SET status = 'active' WHERE user_id = ?", sender);
+        call(userId, get("/v1/notifications")).andExpect(jsonPath("$.total").value(2));
+
+        // Người kia chặn mình cũng ẩn
+        call(other, post("/v1/users/" + userId + "/block")).andExpect(status().isNoContent());
+        call(userId, get("/v1/notifications")).andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].actor.userId").value(sender.toString()));
+        jdbc.update("DELETE FROM users WHERE user_id = ?", sender);
+        call(userId, get("/v1/notifications")).andExpect(jsonPath("$.total").value(0))
+                .andExpect(jsonPath("$.unreadCount").value(0));
+    }
+
+    @Test
+    void badgeAlwaysLandsInInboxAndPushFollowsMasterSwitch() throws Exception {
+        UUID muted = user();
+        json(muted, patch("/v1/settings/notifications"), "{\"masterEnabled\":false}").andExpect(status().isOk());
+        for (UUID u : List.of(userId, muted)) {
+            List<UUID> earned = achievements.wordsMasteredChanged(u, 100_000);
+            assertThat(earned).isNotEmpty();
+            assertThat(count(u, "badge_earned")).isEqualTo(earned.size());
+            // Gọi lại không báo lần nữa
+            achievements.wordsMasteredChanged(u, 100_001);
+            assertThat(count(u, "badge_earned")).isEqualTo(earned.size());
+            assertThat(pushes(u, "badge_earned")).hasSize(u.equals(muted) ? 0 : earned.size());
+        }
+        call(muted, get("/v1/notifications")).andExpect(jsonPath("$.items[0].payload.badgeId").exists())
+                .andExpect(jsonPath("$.items[0].actor").value(org.hamcrest.Matchers.nullValue()));
     }
 
     @Test
@@ -162,10 +253,16 @@ class NotificationIT extends PostgresIntegrationTest {
 
         reminders.sendDailyReminders();
         reminders.sendDailyReminders();
-        assertThat(count(userId, "daily_reminder")).isEqualTo(1);
-        assertThat(count(studied, "daily_reminder")).isZero();
-        assertThat(count(later, "daily_reminder")).isZero();
-        assertThat(count(muted, "daily_reminder")).isZero();
+        assertThat(pushes(userId, "daily_reminder")).hasSize(1);
+        assertThat(pushes(studied, "daily_reminder")).isEmpty();
+        assertThat(pushes(later, "daily_reminder")).isEmpty();
+        assertThat(pushes(muted, "daily_reminder")).isEmpty();
+        // K15: nhắc chỉ là push, không vào hộp thư
+        assertThat(count(userId, "daily_reminder")).isZero();
+        // Ngày local hôm sau nhắc lại
+        clock.set(EVENING.plus(java.time.Duration.ofDays(1)));
+        reminders.sendDailyReminders();
+        assertThat(pushes(userId, "daily_reminder")).hasSize(2);
     }
 
     @Test
@@ -178,11 +275,12 @@ class NotificationIT extends PostgresIntegrationTest {
         jdbc.update("INSERT INTO streak_day (user_id, local_date, kind) VALUES (?, ?, 'active')", safe, TODAY);
 
         reminders.notifyStreakAtRisk();
-        assertThat(count(userId, "streak_at_risk")).isZero();
+        assertThat(pushes(userId, "streak_at_risk")).isEmpty();
         clock.set(LATE);
         reminders.notifyStreakAtRisk();
         reminders.notifyStreakAtRisk();
-        assertThat(count(userId, "streak_at_risk")).isEqualTo(1);
-        assertThat(count(safe, "streak_at_risk")).isZero();
+        assertThat(pushes(userId, "streak_at_risk")).hasSize(1);
+        assertThat(pushes(safe, "streak_at_risk")).isEmpty();
+        assertThat(count(userId, "streak_at_risk")).isZero();
     }
 }

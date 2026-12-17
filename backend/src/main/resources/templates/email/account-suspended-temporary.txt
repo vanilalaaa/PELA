@@ -1,0 +1,9 @@
+[PELA] Tài khoản của bạn đã bị tạm khoá
+Xin chào {{name}},
+
+Tài khoản PELA của bạn đã bị tạm khoá đến {{until}} (giờ Việt Nam).
+Lý do: {{reason}}
+
+Tài khoản sẽ tự mở lại khi hết thời hạn. Nếu bạn cho rằng đây là nhầm lẫn, hãy trả lời email này.
+
+PELA

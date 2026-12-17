@@ -36,4 +36,7 @@ public interface AccountProfilePort {
 
     record ProfileChangeTimes(Instant fullNameChangedAt, Instant usernameChangedAt) {
     }
+
+    /** Có identity provider {@code email} trong auth.identities của Supabase (false = chỉ Google, ADR 0013). */
+    boolean hasPasswordIdentity(UUID userId);
 }

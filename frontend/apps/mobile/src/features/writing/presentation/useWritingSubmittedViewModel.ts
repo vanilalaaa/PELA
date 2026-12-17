@@ -11,7 +11,7 @@ const PAGE_SIZE = 20;
 const failed = (e: unknown, online: boolean): WritingError => (online ? toWritingError(e) : { kind: 'offline' });
 
 /**
- * ViewModel tab "Bài đã nộp" của Luyện viết (FLOW-20, UC-10 A1; GET /practice/writing/history theo DTO tạm API-53):
+ * ViewModel tab "Bài đã nộp" của Luyện viết (FLOW-20, UC-10 A1; GET /practice/writing/history theo openapi):
  * mới nhất trước, tải trang tiếp khi cuộn tới cuối, xu hướng điểm và loại lỗi hay gặp do server tính. Mỗi lần quay lại
  * Luyện viết thì tải lại trang 1 (cả khi đang ở tab Đề bài, để đối chiếu bài chấm hỏng thành nháp, GAP-10);
  * tải lại lỗi mà đã có dữ liệu thì giữ dữ liệu và bật `stale`.

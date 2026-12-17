@@ -42,14 +42,13 @@ export interface HistoryList {
 
 /**
  * Trang 1 (hoặc chưa có gì) thay toàn bộ; trang sau nối vào cuối, bỏ bài đã có (bài nộp mới làm lệch trang).
- * Bỏ bài `draft` (giữ vì hết lượt): chúng hiện ở mục Nháp của Hub. Xu hướng và loại lỗi lấy theo phản hồi mới nhất.
+ * Lịch sử không gồm nháp (openapi). Xu hướng và loại lỗi lấy theo phản hồi mới nhất.
  */
 export function mergeHistoryPage(prev: HistoryList | null, next: WritingHistoryPage): HistoryList {
-  const fresh = next.items.filter((x) => x.status !== 'draft');
   const base = prev && next.page > 1 ? prev.items : [];
   const seen = new Set(base.map((x) => x.submissionId));
   return {
-    items: [...base, ...fresh.filter((x) => !seen.has(x.submissionId))],
+    items: [...base, ...next.items.filter((x) => !seen.has(x.submissionId))],
     scoreTrend: next.scoreTrend,
     topIssueCategories: next.topIssueCategories,
     page: next.page,
@@ -58,7 +57,7 @@ export function mergeHistoryPage(prev: HistoryList | null, next: WritingHistoryP
   };
 }
 
-/** Còn trang sau không (theo `total` của server, tính cả bài nháp đã lọc). */
+/** Còn trang sau không (theo `total` của server). */
 export function hasMoreHistory(list: HistoryList): boolean {
   return list.page * list.limit < list.total;
 }
@@ -80,7 +79,7 @@ export type HistoryView =
 
 /**
  * Chọn trạng thái tab Bài đã nộp (FLOW-20). Lỗi lúc chưa có dữ liệu thì hiện khối lỗi (mất mạng có chữ riêng); rỗng khi
- * trang đầu không có bài nào (bài nháp đã lọc) và không còn trang sau.
+ * trang đầu không có bài nào và không còn trang sau.
  */
 export function historyView(state: HistoryState, hasMore: boolean): HistoryView {
   if (state.kind === 'loading') return { kind: 'loading' };

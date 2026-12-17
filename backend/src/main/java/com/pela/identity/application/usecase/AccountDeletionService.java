@@ -8,9 +8,8 @@ import com.pela.identity.application.port.out.AccountProfilePort.DeletionDue;
 import com.pela.identity.application.port.out.SupabaseAuthException;
 import com.pela.identity.application.port.out.SupabaseAuthPort;
 import com.pela.identity.application.port.out.SupabaseAuthPort.LogoutScope;
-import com.pela.identity.application.port.out.SupabaseSession;
 import com.pela.identity.application.port.out.UserAccountPort;
-import com.pela.identity.domain.UserAccount;
+import com.pela.identity.domain.ReauthPurpose;
 import com.pela.shared.application.port.out.ClockPort;
 import com.pela.shared.application.port.out.SettingsPort;
 import com.pela.shared.application.port.out.StoragePort;
@@ -25,7 +24,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
- * BR-33: xác nhận bằng mật khẩu → pending_deletion + deletion_requested_at, đăng xuất mọi thiết bị (logout scope
+ * BR-33: xác nhận bằng reauthToken (ADR 0013) → pending_deletion + deletion_requested_at, đăng xuất mọi thiết bị (logout scope
  * GLOBAL thu hồi refresh token ở Supabase); bộ lọc trạng thái chặn mọi request sau đó và ẩn tài khoản khỏi
  * learner khác. DI-3: job xoá hẳn auth.users (dữ liệu PELA xoá theo cascade) sau account.deletion_grace_days ngày.
  */
@@ -39,38 +38,37 @@ public class AccountDeletionService implements DeleteAccountUseCase, PurgeDelete
     private final AccountProfilePort profiles;
     private final SupabaseAuthPort auth;
     private final StoragePort storage;
-    private final Reauthentication reauth;
+    private final ReauthGate gate;
     private final SettingsPort settings;
     private final ClockPort clock;
     private final AccountStatusGuardUseCase guard;
 
     AccountDeletionService(UserAccountPort accounts, AccountProfilePort profiles, SupabaseAuthPort auth,
-            StoragePort storage, Reauthentication reauth, SettingsPort settings, ClockPort clock,
+            StoragePort storage, ReauthGate gate, SettingsPort settings, ClockPort clock,
             AccountStatusGuardUseCase guard) {
         this.guard = guard;
         this.accounts = accounts;
         this.profiles = profiles;
         this.auth = auth;
         this.storage = storage;
-        this.reauth = reauth;
+        this.gate = gate;
         this.settings = settings;
         this.clock = clock;
     }
 
     @Override
-    public Instant requestDeletion(UUID userId, String password) {
-        UserAccount account = accounts.findById(userId).orElseThrow(() -> new NotFoundException("Account not found"));
-        SupabaseSession session = reauth.verify(account, password, "password");
+    public Instant requestDeletion(UUID userId, String reauthToken, String accessToken) {
+        accounts.findById(userId).orElseThrow(() -> new NotFoundException("Account not found"));
+        gate.consume(userId, ReauthPurpose.DELETE_ACCOUNT, reauthToken);
         Instant now = clock.now();
         if (!profiles.markPendingDeletion(userId, now)) {
-            reauth.release(session, LogoutScope.LOCAL);
             throw new ConflictException("ACCOUNT_NOT_DELETABLE", "Account cannot be deleted in its current state", null);
         }
         guard.invalidate(userId);
-        // Đăng xuất mọi thiết bị bằng phiên vừa xác thực; lỗi ở đây không hoàn tác yêu cầu xoá vì bộ lọc
+        // Đăng xuất mọi thiết bị bằng token của người gọi; lỗi ở đây không hoàn tác yêu cầu xoá vì bộ lọc
         // trạng thái đã chặn mọi request của tài khoản
         try {
-            auth.logout(session.accessToken(), LogoutScope.GLOBAL);
+            auth.logout(accessToken, LogoutScope.GLOBAL);
         } catch (SupabaseAuthException ex) {
             log.warn("Global logout after deletion request failed: reason={}", ex.reason());
         }

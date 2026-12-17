@@ -17,7 +17,7 @@ export function resolveHubTab(requested: HubTab | null | undefined, remembered: 
 export type LoadMoreState = 'idle' | 'loading' | 'failed';
 
 /**
- * Cuộn tới cuối danh sách thì tải trang tiếp (API-53) khi: đang hiện danh sách, còn trang và không đang tải.
+ * Cuộn tới cuối danh sách thì tải trang tiếp khi: đang hiện danh sách, còn trang và không đang tải.
  * Tải trang lỗi thì không tự thử lại khi cuộn; người học bấm Thử lại.
  */
 export function shouldLoadMore(view: HistoryView['kind'], hasMore: boolean, more: LoadMoreState): boolean {

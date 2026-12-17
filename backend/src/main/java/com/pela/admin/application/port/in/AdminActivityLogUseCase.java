@@ -1,0 +1,23 @@
+package com.pela.admin.application.port.in;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** UC-30: nhật ký thao tác Admin, chỉ đọc. */
+public interface AdminActivityLogUseCase {
+
+    LogPage list(UUID adminId, String actionType, Instant from, Instant to, int page, int limit);
+
+    /** C15: from/to là ngày theo múi giờ Admin, tính cả hai đầu. */
+    LogPage search(UUID adminId, String actionType, java.time.LocalDate from, java.time.LocalDate to, int page,
+            int limit);
+
+    record LogEntry(UUID logId, UUID adminId, String adminName, String actionType, String targetEntity,
+            String targetId, Map<String, Object> detail, Instant actedAt) {
+    }
+
+    record LogPage(List<LogEntry> items, int page, int limit, long total) {
+    }
+}

@@ -20,6 +20,9 @@ public interface VocabularyCatalogUseCase {
     /** BR-20: vocab_id của mọi từ thuộc các Lesson của Topic (lesson_vocab), không trùng. */
     List<UUID> topicVocabularyIds(UUID topicId);
 
+    /** K9: từ của các Lesson learner đã hoàn thành (theo vocab_id). */
+    List<UUID> learnedLessonVocabIds(UUID userId);
+
     /**
      * Từ vựng của mọi Topic và Lesson đã phát hành ở {@code cefrLevel}, không trùng, sắp theo vocab_id (thứ tự ổn
      * định để bộ sinh câu theo seed cho cùng kết quả). Dùng cho Placement và Level-Up (AS-12).
