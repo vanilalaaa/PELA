@@ -1940,8 +1940,10 @@ export interface paths {
         };
         /**
          * Chi tiết bài nghe để làm bài (UC-11)
-         * @description URL audio ký tạm (hết hạn sau `listening.audio_url_ttl_sec`) và câu hỏi. Không trả đáp án, giải thích hay
-         *     transcript trước khi nộp; chúng nằm trong kết quả `POST /practice/listening/sessions`.
+         * @description URL audio ký tạm (hết hạn sau `listening.audio_url_ttl_sec`), câu hỏi và lời thoại. Mỗi câu hỏi kèm sẵn
+         *     `correctAnswer`, `explanation` và `evidenceLine` để hiện giải thích ngay sau khi learner trả lời từng câu,
+         *     kể cả khi offline (Listening.Answer.Explain). `POST /practice/listening/sessions` vẫn luôn chấm lại từ đáp
+         *     án thô mà client gửi (BR-23); các trường này chỉ phục vụ hiển thị, không được client tự tính điểm thay server.
          */
         get: operations["getListeningClip"];
         put?: never;
@@ -4217,6 +4219,22 @@ export interface components {
                 text: string;
                 /** @description Lựa chọn A, B, C, D theo thứ tự */
                 options: string[];
+                /**
+                 * @description Đáp án đúng, để hiện giải thích ngay sau khi learner trả lời câu này, kể cả offline
+                 *     (Listening.Answer.Explain, API-57). `POST /sessions` vẫn chấm lại từ đáp án thô (BR-23).
+                 * @enum {string}
+                 */
+                correctAnswer: "A" | "B" | "C" | "D";
+                /** @description Giải thích tiếng Việt */
+                explanation: string;
+                /** @description Chỉ số từ 0 của dòng trong `transcript` làm căn cứ cho đáp án; null = không có căn cứ rõ ràng */
+                evidenceLine: number | null;
+            }[];
+            /** @description Lời thoại kèm bản dịch; mobile chỉ hiện sau khi learner đã trả lời câu tương ứng */
+            transcript: {
+                speaker: string;
+                en: string;
+                vi: string;
             }[];
         };
         /**
@@ -9176,6 +9194,10 @@ export interface operations {
                     "application/json": {
                         topic: string;
                         clipCount: number;
+                        /** @description Số bài nghe của chủ đề mà learner đã hoàn thành ít nhất một lần */
+                        completedCount: number;
+                        /** @description Sao cao nhất đạt được trong các bài của chủ đề; null = chưa làm bài nào */
+                        bestStars: number | null;
                     }[];
                 };
             };
