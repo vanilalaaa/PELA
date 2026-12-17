@@ -41,6 +41,7 @@ import { clearDownloadedAudio, createExpoAudioPlayer, createExpoAudioPrefetch } 
 import { createFinalTestUseCases } from '../features/finalTest/application/finalTestUseCases';
 import { createWatermelonFinalTestProgressStore } from '../features/finalTest/infrastructure/WatermelonFinalTestProgressStore';
 import { createChallengeUseCases } from '../features/challenge/application/challengeUseCases';
+import { parsePracticeHub } from '../features/challenge/application/practiceHub';
 import { createApiChallengeRepository } from '../features/challenge/infrastructure/ApiChallengeRepository';
 import { createListeningUseCases } from '../features/listening/application/listeningUseCases';
 import { createApiListeningRepository } from '../features/listening/infrastructure/ApiListeningRepository';
@@ -186,6 +187,7 @@ const legacyMocks = createLegacyMocks(mockStore, {
   email: () => useSession.getState().me?.email ?? null,
   newTokens: mockWiring ? () => mockWiring.issueSession() : undefined,
   stats: mockWiring?.learnerStats(() => useSession.getState().me?.userId ?? ''),
+  todayChallenge: mockWiring ? () => mockWiring.todayChallenge() : undefined,
 });
 
 /** Công cụ cho DevUiKit; null ở bản production. */
@@ -194,7 +196,11 @@ export const devMock: DevMockTools | null = __DEV__ ? (mockWiring?.dev ?? null) 
 /** Chỉ dùng ở DevUiKit (__DEV__): xoá ảnh chụp Home/Roadmap để thử trạng thái chưa có dữ liệu. */
 export async function clearLearningSnapshotsForDev(): Promise<void> {
   if (!__DEV__) return;
-  await Promise.all([useCases.home.snapshots.clear(), useCases.roadmap.snapshots.clear()]);
+  await Promise.all([
+    useCases.home.snapshots.clear(),
+    useCases.roadmap.snapshots.clear(),
+    useCases.challenge.hubSnapshots.clear(),
+  ]);
 }
 
 /** Use case của mọi tính năng, đã tiêm repository (mock hoặc API). */
@@ -230,7 +236,10 @@ export const useCases: UseCases = {
     legacy('finalTest', legacyMocks.finalTest),
     createWatermelonFinalTestProgressStore(getDatabase),
   ),
-  challenge: createChallengeUseCases(createApiChallengeRepository(clientFor('challenge'))),
+  challenge: createChallengeUseCases(
+    createApiChallengeRepository(clientFor('challenge')),
+    createWatermelonSnapshotStore(getDatabase, 'practiceHub.snapshot', parsePracticeHub),
+  ),
   writing: createWritingUseCases(createApiWritingRepository(clientFor('writing'))),
   // Nháp Writing chỉ ở máy (Release 1.0); Bảng 6.8 có nháp trên server (API-4) chưa có trong openapi.
   writingDrafts: createWritingDraftUseCases(createWatermelonWritingDraftStore(getDatabase), idGenerator, () => new Date()),
@@ -277,7 +286,12 @@ export const useCases: UseCases = {
     createWatermelonLevelProgressStore(getDatabase),
     () => Date.now(),
     async () => {
-      await Promise.all([useCases.home.snapshots.clear(), useCases.roadmap.snapshots.clear(), useCases.profile.snapshots.clear()]);
+      await Promise.all([
+        useCases.home.snapshots.clear(),
+        useCases.roadmap.snapshots.clear(),
+        useCases.profile.snapshots.clear(),
+        useCases.challenge.hubSnapshots.clear(),
+      ]);
     },
   ),
 };

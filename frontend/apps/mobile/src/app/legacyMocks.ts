@@ -4,6 +4,7 @@
  * Container chỉ lấy mock kiểu cũ qua file này (luật dependency-cruiser).
  */
 import type { LearnerStatsPort } from '../core/application/learnerStatsPort';
+import type { HomeSummary } from '../features/home/application/types';
 import type { KeyValueStore } from '../core/infrastructure/storage/keyValueStore';
 import { createMockOnboardingRepository } from '../features/onboarding/infrastructure/MockOnboardingRepository';
 import { createMockPlacementRepository } from '../features/placement/infrastructure/MockPlacementRepository';
@@ -26,13 +27,15 @@ export interface LegacyMockSession {
   newTokens?: () => { accessToken: string; refreshToken: string };
   /** Tổng sao và streak dùng chung của server giả; bỏ trống = chỉ số mẫu. */
   stats?: LearnerStatsPort;
+  /** Thử thách hôm nay của server giả, để thẻ ở Trang chủ khớp Practice Hub. */
+  todayChallenge?: () => Promise<Pick<HomeSummary, 'challenge' | 'dueReviewCount'> | null>;
 }
 
 export function createLegacyMocks(mockStore: KeyValueStore, session: LegacyMockSession) {
   return {
     onboarding: () => createMockOnboardingRepository(mockStore),
     placement: () => createMockPlacementRepository(mockStore),
-    home: () => createMockHomeRepository(mockStore, session.stats),
+    home: () => createMockHomeRepository(mockStore, session.stats, session.todayChallenge),
     roadmap: () => createMockRoadmapRepository(mockStore),
     lesson: () => createMockLessonRepository(mockStore, session.stats),
     finalTest: () => createMockFinalTestRepository(mockStore),

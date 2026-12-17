@@ -1504,5 +1504,35 @@
       "showTranslation": "Xem bản dịch tiếng Việt",
       "hideTranslation": "Ẩn bản dịch"
     }
+  },
+  "practiceHub": {
+    "title": "Luyện tập",
+    "subtitle": "Chọn cách luyện hôm nay.",
+    "offlineBody": "Kết nối mạng để tải thử thách hôm nay.",
+    "challenge": {
+      "title": {
+        "daily": "Thử thách hôm nay",
+        "weekly": "Thử thách tuần"
+      },
+      "new": "Mới",
+      "questions_one": "{{count}} câu",
+      "questions_other": "{{count}} câu",
+      "maxStars_one": "Tối đa {{count}} sao",
+      "maxStars_other": "Tối đa {{count}} sao",
+      "inProgress_one": "Đang làm dở · Tối đa {{count}} sao",
+      "inProgress_other": "Đang làm dở · Tối đa {{count}} sao",
+      "done": "Đã hoàn thành · {{earned}}/{{max}} sao",
+      "due_one": "{{count}} thẻ đến hạn ôn",
+      "due_other": "{{count}} thẻ đến hạn ôn",
+      "weeklyOpens": "Thử thách tuần mở ngày {{date}}"
+    },
+    "listening": {
+      "title": "Luyện nghe",
+      "subtitle": "Hội thoại ngắn theo chủ đề"
+    },
+    "writing": {
+      "title": "Luyện viết",
+      "subtitle": "Viết câu ngắn, chấm ngữ pháp"
+    }
   }
 }

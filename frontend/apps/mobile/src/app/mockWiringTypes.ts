@@ -2,6 +2,7 @@ import type { Database } from '@nozbe/watermelondb';
 import type { PelaClient } from '@pela/api-contract';
 import type { TokenStore } from '../core/infrastructure/http/tokenStore';
 import type { LearnerStatsPort } from '../core/application/learnerStatsPort';
+import type { HomeSummary } from '../features/home/application/types';
 import type { KeyValueStore } from '../core/infrastructure/storage/keyValueStore';
 import type { UseCases } from './UseCasesContext';
 
@@ -64,6 +65,8 @@ export interface MockWiring {
   dev: DevMockTools;
   /** Sao và streak dùng chung của server giả cho mock kiểu cũ (Trang chủ, Hồ sơ, Bài học). */
   learnerStats(userId: () => string): LearnerStatsPort;
+  /** Thử thách hôm nay của server giả cho thẻ Trang chủ; lỗi → null. */
+  todayChallenge(): Promise<Pick<HomeSummary, 'challenge' | 'dueReviewCount'> | null>;
 }
 
 export type CreateMockWiring = (deps: MockWiringDeps) => MockWiring | null;

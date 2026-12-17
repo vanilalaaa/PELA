@@ -40,17 +40,22 @@ const EMPTY: HomeSummary = {
   continueLesson: null,
 };
 
-/** `stats`: tổng sao và streak dùng chung của server giả; không có thì dùng số của fixture. */
-export function createMockHomeRepository(store?: KeyValueStore, stats?: LearnerStatsPort): HomeRepository {
+/** `stats`, `today`: sao/streak và thử thách hôm nay dùng chung của server giả; không có thì dùng số của fixture. */
+export function createMockHomeRepository(
+  store?: KeyValueStore,
+  stats?: LearnerStatsPort,
+  today?: () => Promise<Pick<HomeSummary, 'challenge' | 'dueReviewCount'> | null>,
+): HomeRepository {
   return {
     getSummary: async () => {
       const level = store ? await mockCurrentLevel(store) : data.cefrLevel;
       const totals = stats ? await stats.read() : null;
+      const variant = useDevLearningVariant.getState().variant;
+      // Biến thể dev ép trạng thái thử thách thì giữ mẫu; còn lại theo server giả để khớp Practice Hub.
+      const forced = variant === 'dailyResume' || variant === 'dailyDone' || variant === 'weekly';
+      const challenge = today && !forced ? await today() : null;
       return mockCall(
-        () => {
-          const summary = mockHomeSummary(useDevLearningVariant.getState().variant);
-          return { ...summary, ...totals, cefrLevel: level };
-        },
+        () => ({ ...mockHomeSummary(variant), ...totals, ...challenge, cefrLevel: level }),
         { ...EMPTY, cefrLevel: level },
       );
     },

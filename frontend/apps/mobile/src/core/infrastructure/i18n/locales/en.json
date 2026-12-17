@@ -1511,5 +1511,35 @@
       "showTranslation": "Show Vietnamese translation",
       "hideTranslation": "Hide translation"
     }
+  },
+  "practiceHub": {
+    "title": "Practice",
+    "subtitle": "Choose how to practise today.",
+    "offlineBody": "Connect to the internet to load today’s challenge.",
+    "challenge": {
+      "title": {
+        "daily": "Today’s challenge",
+        "weekly": "Weekly challenge"
+      },
+      "new": "New",
+      "questions_one": "{{count}} question",
+      "questions_other": "{{count}} questions",
+      "maxStars_one": "Up to {{count}} star",
+      "maxStars_other": "Up to {{count}} stars",
+      "inProgress_one": "In progress · Up to {{count}} star",
+      "inProgress_other": "In progress · Up to {{count}} stars",
+      "done": "Completed · {{earned}}/{{max}} stars",
+      "due_one": "{{count}} card due for review",
+      "due_other": "{{count}} cards due for review",
+      "weeklyOpens": "Weekly challenge opens on {{date}}"
+    },
+    "listening": {
+      "title": "Listening",
+      "subtitle": "Short conversations by topic"
+    },
+    "writing": {
+      "title": "Writing",
+      "subtitle": "Write short sentences with grammar feedback"
+    }
   }
 }

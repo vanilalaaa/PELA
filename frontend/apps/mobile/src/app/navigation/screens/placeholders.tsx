@@ -9,17 +9,6 @@ const TAB = ['top'] as const;
 const DEMO = 'demo';
 
 // ---- MainTabs (16 Home, 17 Roadmap đã có màn thật ở features/home, features/roadmap)
-export const PracticeScreen = placeholderScreen({
-  title: 'Practice',
-  figma: '35 · GAP-1',
-  edges: TAB,
-  actions: [
-    { label: 'dailyChallenge', variant: 'star', run: (n) => n.navigate('ChallengeSession', { type: 'daily' }) },
-    { label: 'weeklyChallenge', run: (n) => n.navigate('ChallengeSession', { type: 'weekly' }) },
-    { label: 'listening', run: (n) => n.navigate('Main', { screen: 'Practice', params: { screen: 'ListeningTopics' } }) },
-    { label: 'writing', run: (n) => n.navigate('Main', { screen: 'Practice', params: { screen: 'WritingHub' } }) },
-  ],
-});
 export const LeaderboardScreen = placeholderScreen({
   title: 'Leaderboard',
   figma: '27 · FLOW-11',

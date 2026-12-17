@@ -15,6 +15,7 @@ import {
   useDevMockSettings,
   writeMockOnboarding,
 } from '../core/infrastructure/mock';
+import { createApiChallengeRepository } from '../features/challenge/infrastructure/ApiChallengeRepository';
 import { registerChallengeHandlers } from '../features/challenge/infrastructure/mock/challengeHandlers';
 import { AUTH_FIXTURE, registerAuthHandlers } from '../features/auth/infrastructure/mock/authHandlers';
 import { registerListeningHandlers } from '../features/listening/infrastructure/mock/listeningHandlers';
@@ -49,6 +50,15 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
   return {
     client,
     learnerStats: (userId) => learnerStatsPort(server, userId),
+    async todayChallenge() {
+      try {
+        const { challenge, dueReviewCount } = await createApiChallengeRepository(client).getHub();
+        const { type, status, questionCount, answeredCount, starsEarned, maxStars } = challenge;
+        return { challenge: { type, status, questionCount, answeredCount, starsEarned, maxStars }, dueReviewCount };
+      } catch {
+        return null;
+      }
+    },
     issueSession() {
       const { accessToken, refreshToken } = server.sessions.issue(AUTH_FIXTURE.me.userId);
       void server.flush();
