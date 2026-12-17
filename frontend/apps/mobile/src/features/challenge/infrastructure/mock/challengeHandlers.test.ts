@@ -5,7 +5,7 @@ import { createApiClient } from '../../../../core/infrastructure/http/createApiC
 import { createMemoryTokenStore } from '../../../../core/infrastructure/http/tokenStore';
 import type { ChallengeSession } from '../../application/types';
 import { createApiChallengeRepository } from '../ApiChallengeRepository';
-import { CHALLENGE_SCENARIOS, registerChallengeHandlers } from './challengeHandlers';
+import { CHALLENGE_FIXTURE, CHALLENGE_SCENARIOS, registerChallengeHandlers } from './challengeHandlers';
 
 const ME = '6f1c2a3b-0000-4000-8000-000000000001';
 /** Thứ Sáu 18/12/2026 và Chủ nhật 20/12/2026, 10:00 giờ Việt Nam. */
@@ -25,6 +25,14 @@ const answers = (s: ChallengeSession, correct = s.items.length) =>
   s.items.map((i, n) => ({ itemId: i.itemId, answer: n < correct ? i.correctAnswer! : 'x', answeredAt: '2026-12-18T03:00:00Z' }));
 
 describe('server giả Challenge', () => {
+  it('fixture đúng cột: nghĩa tiếng Việt, từ loại, IPA', () => {
+    for (const v of CHALLENGE_FIXTURE.vocabulary) {
+      expect(['noun', 'verb', 'adjective', 'adverb', 'phrase', 'preposition']).toContain(v.partOfSpeech);
+      expect(v.ipa).toMatch(/^\/.*\/$/);
+      expect(v.meaning).not.toMatch(/^\/|^(noun|verb|adjective|adverb)$/);
+    }
+  });
+
   it('Daily: 10–15 câu, thẻ cần củng cố trước, gọi lại trả đúng phiên (BR-5, BR-26)', async () => {
     const { repo } = await setup();
     const first = await repo.getSession('daily');
