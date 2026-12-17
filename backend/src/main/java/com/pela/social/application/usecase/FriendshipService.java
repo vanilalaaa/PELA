@@ -116,13 +116,13 @@ public class FriendshipService implements FriendshipUseCase {
         UUID other = f.other(userId);
         // Có quan hệ chặn hoặc người kia không khả dụng: như không tồn tại
         graph.visible(graph.of(userId), other).orElseThrow(SocialErrors::requestNotFound);
-        if (!f.isPending()) {
-            throw SocialErrors.requestNotPending();
-        }
+        // K12: sai vai trò → 403, xét trước trạng thái lời mời
         boolean isRequester = f.requesterId().equals(userId);
         if (!action.allowedFor(isRequester)) {
-            throw SocialErrors.invalid("action", isRequester
-                    ? "The sender can only cancel a request" : "The recipient can only accept or reject a request");
+            throw SocialErrors.actionNotAllowed(isRequester);
+        }
+        if (!f.isPending()) {
+            throw SocialErrors.requestNotPending();
         }
         boolean done = switch (action) {
             case ACCEPT -> friendships.resolvePending(requestId, Friendship.ACCEPTED);

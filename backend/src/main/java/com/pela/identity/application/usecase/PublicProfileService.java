@@ -46,6 +46,23 @@ public class PublicProfileService implements GetPublicProfilesUseCase, UserDirec
     }
 
     @Override
+    public Set<UUID> availableIds(Collection<UUID> userIds) {
+        return profiles.findActiveLearners(userIds).stream().map(PublicProfile::userId)
+                .collect(java.util.stream.Collectors.toSet());
+    }
+
+    @Override
+    public Optional<String> availableName(UUID userId) {
+        return profiles.findActiveLearners(List.of(userId)).stream().map(PublicProfile::fullName)
+                .filter(java.util.Objects::nonNull).findFirst();
+    }
+
+    @Override
+    public boolean learnerExists(UUID userId) {
+        return profiles.learnerExists(userId);
+    }
+
+    @Override
     public List<PublicProfile> search(String normalizedQuery, Set<UUID> excludeIds, int limit) {
         return profiles.searchActiveLearners(normalizedQuery, excludeIds, limit).stream().map(this::signed).toList();
     }
@@ -53,6 +70,11 @@ public class PublicProfileService implements GetPublicProfilesUseCase, UserDirec
     @Override
     public List<LearnerZone> activeLearnerZones(UUID afterUserId, int limit) {
         return profiles.activeLearnerZones(afterUserId, limit);
+    }
+
+    @Override
+    public List<UUID> activeLearnersAtLevel(String cefrLevel, UUID afterUserId, int limit) {
+        return profiles.activeLearnersAtLevel(cefrLevel, afterUserId, limit);
     }
 
     private Map<UUID, PublicProfile> index(List<PublicProfile> list) {

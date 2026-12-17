@@ -82,4 +82,11 @@ public class JdbcAccountProfileAdapter implements AccountProfilePort {
     private static Instant instant(Timestamp value) {
         return value == null ? null : value.toInstant();
     }
+
+    @Override
+    public boolean hasPasswordIdentity(UUID userId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM auth.identities WHERE user_id = ? AND provider = 'email')",
+                Boolean.class, userId));
+    }
 }

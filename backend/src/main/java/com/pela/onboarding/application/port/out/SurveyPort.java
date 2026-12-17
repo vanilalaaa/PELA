@@ -17,6 +17,18 @@ public interface SurveyPort {
 
     List<SurveyLevelRule> activeRules();
 
+    /** K27: luật đang dùng kèm rule_id, theo priority tăng dần. */
+    List<RuleRow> activeRuleRows();
+
+    /** K27: tắt mọi luật đang dùng (dời priority) rồi thêm {@code rules} với priority 1..n. */
+    void replaceRules(List<NewRule> rules);
+
+    record RuleRow(UUID ruleId, java.util.Map<String, String> pattern, String cefrLevel, int priority) {
+    }
+
+    record NewRule(UUID ruleId, java.util.Map<String, String> pattern, String cefrLevel, int priority) {
+    }
+
     Optional<CefrLevel> orientedLevel(UUID userId);
 
     /** Lưu kết quả định hướng lần đầu; đã có thì giữ nguyên. Trả cấp định hướng đang lưu. */

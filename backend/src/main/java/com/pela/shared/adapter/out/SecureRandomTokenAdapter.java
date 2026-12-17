@@ -17,4 +17,13 @@ public class SecureRandomTokenAdapter implements SecureTokenPort {
         random.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
+
+    @Override
+    public String newNumericCode(int digits) {
+        StringBuilder code = new StringBuilder(digits);
+        for (int i = 0; i < digits; i++) {
+            code.append(random.nextInt(10));
+        }
+        return code.toString();
+    }
 }

@@ -24,6 +24,8 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 
 /** UC-04: tài khoản của chính người gọi (userId lấy từ JWT, SEC-4). */
 @RestController
@@ -43,11 +45,12 @@ public class AccountController {
     /** BR-33: không huỷ được; client xoá dữ liệu cục bộ và về màn đăng nhập. */
     @DeleteMapping
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public DeletionResponse delete(@CurrentUserId UUID userId, @Valid @RequestBody DeleteAccountRequest request) {
-        return new DeletionResponse(deletion.requestDeletion(userId, request.password()));
+    public DeletionResponse delete(@CurrentUserId UUID userId, @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody DeleteAccountRequest request) {
+        return new DeletionResponse(deletion.requestDeletion(userId, request.reauthToken(), jwt.getTokenValue()));
     }
 
-    public record DeleteAccountRequest(@NotBlank @Size(max = 72) String password) {
+    public record DeleteAccountRequest(@Size(max = 128) String reauthToken) {
 
         @Override
         public String toString() {
@@ -76,18 +79,21 @@ public class AccountController {
 
     @PostMapping("/change-email")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public void changeEmail(@CurrentUserId UUID userId, @Valid @RequestBody ChangeEmailRequest request) {
-        security.requestEmailChange(userId, request.newEmail(), request.currentPassword());
+    public void changeEmail(@CurrentUserId UUID userId, @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody ChangeEmailRequest request) {
+        security.requestEmailChange(userId, request.newEmail(), request.reauthToken(), jwt.getTokenValue());
     }
 
     @PostMapping("/change-password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void changePassword(@CurrentUserId UUID userId, @Valid @RequestBody ChangePasswordRequest request) {
-        security.changePassword(userId, request.currentPassword(), request.newPassword(), request.confirmPassword());
+    public void changePassword(@CurrentUserId UUID userId, @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody ChangePasswordRequest request) {
+        security.changePassword(userId, request.reauthToken(), request.newPassword(), request.confirmPassword(),
+                jwt.getTokenValue());
     }
 
     public record ChangeEmailRequest(@NotBlank @Email @Size(max = 150) String newEmail,
-            @NotBlank @Size(max = 72) String currentPassword) {
+            @Size(max = 128) String reauthToken) {
 
         @Override
         public String toString() {
@@ -95,7 +101,7 @@ public class AccountController {
         }
     }
 
-    public record ChangePasswordRequest(@NotBlank @Size(max = 72) String currentPassword,
+    public record ChangePasswordRequest(@Size(max = 128) String reauthToken,
             @NotBlank @Size(max = 72) String newPassword, @NotBlank String confirmPassword) {
 
         @Override

@@ -12,6 +12,7 @@ describe('composeChallenge (challenge-compose-cases.json)', () => {
         due: c.input.due.map((d) => ({ vocabId: d.vocab_id, weak: d.weak })),
         otherPool: c.input.other_pool,
         newVocab: c.input.new_vocab,
+        learnedVocab: c.input.learned_vocab ?? [],
       });
       expect(result.map((t) => ({ vocab_id: t.vocabId, source: t.source }))).toEqual(c.expected);
     });

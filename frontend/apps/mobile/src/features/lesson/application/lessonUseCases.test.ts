@@ -12,6 +12,7 @@ const RESULT: LessonResult = { lessonId: content.lessonId, correctCount: 6, tota
 function setup(opts: { fail?: boolean } = {}) {
   const calls = { get: 0, submit: [] as LessonSubmitInput[] };
   let fail = opts.fail ?? false;
+  let expired = false;
   const repo: LessonRepository = {
     getLesson: async () => {
       calls.get += 1;
@@ -20,6 +21,7 @@ function setup(opts: { fail?: boolean } = {}) {
     },
     submit: async (input) => {
       if (fail) throw { status: 0, code: 'NETWORK_ERROR' };
+      if (expired) throw { status: 422, code: 'OFFLINE_SESSION_EXPIRED' };
       calls.submit.push(input);
       return RESULT;
     },
@@ -38,6 +40,7 @@ function setup(opts: { fail?: boolean } = {}) {
     pending: async () => [...out.values()].filter((r) => r.status !== 'synced').map((r) => r.input),
     markSynced: async (_u, id, result) => void out.set(id, { ...out.get(id)!, status: 'synced', result }),
     markFailed: async (_u, id) => void out.set(id, { ...out.get(id)!, status: 'failed' }),
+    discard: async (_u, id) => void out.delete(id),
     result: async (_u, id) => out.get(id)?.result ?? null,
   };
   let n = 0;
@@ -45,7 +48,7 @@ function setup(opts: { fail?: boolean } = {}) {
   const uc = createLessonUseCases(repo, { content: cache, progress, outbox }, { newId: () => `sess-${++n}` }, () => new Date('2026-11-26T10:00:00Z'), {
     prefetch: async (urls) => void prefetched.push(...urls),
   });
-  return { uc, calls, out, progressMap, prefetched, setFail: (v: boolean) => (fail = v) };
+  return { uc, calls, out, progressMap, prefetched, setFail: (v: boolean) => (fail = v), setExpired: (v: boolean) => (expired = v) };
 }
 
 function finishAll(s: LessonSessionState) {
@@ -96,6 +99,7 @@ describe('lessonUseCases', () => {
     const f = await uc.finish('u1', o.content, finishAll(o.session), true);
     expect(f).toMatchObject({ correct: 6, total: 6, provisionalStars: 5, server: RESULT });
     expect(calls.submit).toHaveLength(1);
+    expect(calls.submit[0]?.completedAt).toBeNull(); // giờ server (K36)
     expect(out.get(f.sessionId)?.status).toBe('synced');
     expect(progressMap.size).toBe(0);
   });
@@ -107,7 +111,7 @@ describe('lessonUseCases', () => {
     expect(f.server).toBeNull();
     expect(out.get(f.sessionId)?.status).toBe('pending');
     expect(await uc.syncPending('u1')).toBe(1);
-    expect(calls.submit[0]?.sessionId).toBe(f.sessionId);
+    expect(calls.submit[0]).toMatchObject({ sessionId: f.sessionId, completedAt: '2026-11-26T10:00:00.000Z' });
     expect(await uc.result('u1', f.sessionId)).toEqual(RESULT);
     expect(await uc.syncPending('u1')).toBe(0);
   });
@@ -121,6 +125,20 @@ describe('lessonUseCases', () => {
     expect(out.get(f.sessionId)?.status).toBe('failed');
     setFail(false);
     expect(await uc.syncPending('u1')).toBe(1);
+  });
+
+  it('nộp quá hạn (K36): bỏ khỏi outbox, báo một lần, không gửi lại', async () => {
+    const { uc, setExpired, out } = setup();
+    const o = await uc.open('u1', content.lessonId, true);
+    const f = await uc.finish('u1', o.content, finishAll(o.session), false);
+    const seen: string[] = [];
+    const off = uc.onExpired((id) => seen.push(id));
+    setExpired(true);
+    expect(await uc.syncPending('u1')).toBe(0);
+    expect(await uc.syncPending('u1')).toBe(0);
+    off();
+    expect(seen).toEqual([f.sessionId]);
+    expect(out.size).toBe(0);
   });
 
   it('localProgress: chỉ bài có phiên dở, câu đã qua / tổng câu', async () => {

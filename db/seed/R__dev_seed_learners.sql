@@ -332,9 +332,8 @@ SELECT ('de5eb000-0000-4000-8000-' || lpad(x.k::text, 12, '0'))::uuid,
        CASE WHEN x.is_read THEN ((s.d - x.days_ago) + time '20:30') AT TIME ZONE 'Asia/Ho_Chi_Minh' END,
        ((s.d - x.days_ago) + time '20:00') AT TIME ZONE 'Asia/Ho_Chi_Minh'
 FROM (VALUES
- (1, 'friend_request', '{"from_user_id":"de5e0000-0000-4000-8000-000000000004"}', false, 1),
- (2, 'badge_earned',   '{"badge":"Streak 3"}',                                     true,  3),
- (3, 'streak_at_risk', '{"current_streak":45}',                                     false, 0)
+ (1, 'friend_request', '{"requestId":"de5ef000-0000-4000-8000-000000000005","fromUserId":"de5e0000-0000-4000-8000-000000000004"}', false, 1),
+ (2, 'level_completed', '{"level":"A1","nextLevel":"A2"}', true, 3)
 ) AS x(k, type, payload, is_read, days_ago)
 CROSS JOIN seed_anchor s
 WHERE EXISTS (SELECT 1 FROM users WHERE user_id = 'de5e0000-0000-4000-8000-000000000001')

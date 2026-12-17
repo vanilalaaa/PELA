@@ -36,7 +36,7 @@ class ChallengeComposerTest {
                     d.get("weak").asBoolean())));
             var result = ChallengeComposer.compose(in.get("seed").asInt(), in.get("size").asInt(),
                     Mode.valueOf(in.get("mode").asText().toUpperCase(Locale.ROOT)), due, ids(in.get("other_pool")),
-                    ids(in.get("new_vocab")));
+                    ids(in.get("new_vocab")), in.has("learned_vocab") ? ids(in.get("learned_vocab")) : List.of());
             List<String> actual = result.stream().map(t -> t.vocabId() + "/" + t.source()).toList();
             List<String> expected = new ArrayList<>();
             c.get("expected").forEach(e -> expected.add(e.get("vocab_id").asText() + "/" + e.get("source").asText()));

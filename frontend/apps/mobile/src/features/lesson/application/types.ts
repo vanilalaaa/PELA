@@ -60,7 +60,8 @@ export interface LessonSubmitInput {
   sessionId: Uuid;
   lessonId: Uuid;
   startedAt: IsoDateTime;
-  completedAt: IsoDateTime;
+  /** Giờ thiết bị; null = server dùng giờ của server (nộp ngay khi có mạng). */
+  completedAt: IsoDateTime | null;
   answers: LessonAnswer[];
 }
 

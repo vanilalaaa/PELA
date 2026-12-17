@@ -5,7 +5,7 @@ import { createMemoryKeyValueStore, type KeyValueStore } from '../../../core/inf
 import type { SocialRepository } from '../application/SocialRepository';
 import { matchesQuery } from '../application/socialRules';
 import {
-  REPORT_PENDING,
+  REPORT_ALREADY_OPEN,
   REQUEST_PENDING,
   type FriendRequest,
   type PublicProfile,
@@ -174,7 +174,9 @@ export function createMockSocialRepository(store: KeyValueStore = createMemoryKe
     listBlocked: () => call((s) => compact(s.blocked.map((id) => (userOf(id) ? cardOf(s, userOf(id)!) : null))), []),
     block: (userId) =>
       act((s) => {
-        if (!userOf(userId) || userId === data.selfUserId) throw notFound();
+        if (userId === data.selfUserId) throw new ApiRequestError(422, 'CANNOT_BLOCK_SELF', 'CANNOT_BLOCK_SELF');
+        // K13: id không tồn tại vẫn thành công, không báo gì.
+        if (!userOf(userId)) return;
         s.friends = s.friends.filter((id) => id !== userId);
         s.incoming = s.incoming.filter((r) => r.userId !== userId);
         s.outgoing = s.outgoing.filter((r) => r.userId !== userId);
@@ -190,7 +192,7 @@ export function createMockSocialRepository(store: KeyValueStore = createMemoryKe
         if (!visible(s, userOf(input.targetId)) && !s.blocked.includes(input.targetId)) throw notFound();
         if (input.reason === 'other' && !(input.note ?? '').trim()) throw new ApiRequestError(422, 'VALIDATION_FAILED', 'VALIDATION_FAILED');
         if ((input.note ?? '').length > 200) throw new ApiRequestError(422, 'VALIDATION_FAILED', 'VALIDATION_FAILED');
-        if (s.reported.includes(input.targetId)) throw new ApiRequestError(409, REPORT_PENDING, REPORT_PENDING);
+        if (s.reported.includes(input.targetId)) throw new ApiRequestError(409, REPORT_ALREADY_OPEN, REPORT_ALREADY_OPEN);
         s.reported.push(input.targetId);
       }),
   };

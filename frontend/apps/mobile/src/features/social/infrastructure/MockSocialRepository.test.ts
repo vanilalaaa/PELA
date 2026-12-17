@@ -83,13 +83,13 @@ describe('MockSocialRepository (API-14)', () => {
     await expect(run(r.getPublicProfile(id(14)))).rejects.toMatchObject({ status: 404 });
   });
 
-  it('báo cáo: "Khác" thiếu ghi chú → 422; đang có báo cáo mở → 409 REPORT_PENDING', async () => {
+  it('báo cáo: "Khác" thiếu ghi chú → 422; đang có báo cáo mở → 409 REPORT_ALREADY_OPEN', async () => {
     const r = repo();
     await expect(run(r.report({ reportId: 'a', targetId: id(10), reason: 'other', note: ' ' }))).rejects.toMatchObject({ status: 422 });
     await run(r.report({ reportId: 'b', targetId: id(10), reason: 'spam', note: null }));
     await expect(run(r.report({ reportId: 'c', targetId: id(10), reason: 'spam', note: null }))).rejects.toMatchObject({
       status: 409,
-      code: 'REPORT_PENDING',
+      code: 'REPORT_ALREADY_OPEN',
     });
   });
 });

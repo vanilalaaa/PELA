@@ -30,4 +30,13 @@ describe('WatermelonLessonOutbox', () => {
     await outbox.markSynced('u1', 's1', { lessonId: 'l1', correctCount: 1, totalCount: 1, starsEarned: 5, starsAdded: 2 });
     expect(await outbox.pending('u1')).toHaveLength(0);
   });
+
+  it('discard: bỏ đúng phiên quá hạn, phiên khác vẫn chờ', async () => {
+    const db = createTestDatabase();
+    const outbox = createWatermelonLessonOutbox(async () => db);
+    await outbox.enqueue('u1', input('s1'));
+    await outbox.enqueue('u1', input('s2'));
+    await outbox.discard('u1', 's1');
+    expect((await outbox.pending('u1')).map((p) => p.sessionId)).toEqual(['s2']);
+  });
 });

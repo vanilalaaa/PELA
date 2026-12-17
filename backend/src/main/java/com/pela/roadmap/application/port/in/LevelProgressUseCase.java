@@ -17,5 +17,8 @@ public interface LevelProgressUseCase {
     /** UC-25 xuống cấp: mở {@code level} nếu đang locked; trạng thái các cấp khác giữ nguyên. */
     void moveDownTo(UUID userId, CefrLevel level);
 
+    /** K6: cấp cao nhất (C2) hoàn thành: chỉ đánh dấu completed, không mở cấp nào. */
+    void complete(UUID userId, CefrLevel level);
+
     Map<CefrLevel, String> statuses(UUID userId);
 }

@@ -1,6 +1,7 @@
 package com.pela.social.application.usecase;
 
 import com.pela.shared.domain.exception.ConflictException;
+import com.pela.shared.domain.exception.ForbiddenException;
 import com.pela.shared.domain.exception.NotFoundException;
 import com.pela.shared.domain.exception.ValidationFailedException;
 import java.util.Map;
@@ -19,6 +20,11 @@ final class SocialErrors {
         return new NotFoundException("REQUEST_NOT_FOUND", "Friend request not found", null);
     }
 
+    static ForbiddenException actionNotAllowed(boolean isRequester) {
+        return new ForbiddenException("REQUEST_ACTION_NOT_ALLOWED", isRequester
+                ? "The sender can only cancel a request" : "The recipient can only accept or reject a request", null);
+    }
+
     static ConflictException requestPending() {
         return new ConflictException("REQUEST_PENDING", "A friend request is already pending", null);
     }
@@ -31,8 +37,8 @@ final class SocialErrors {
         return new ConflictException("REQUEST_NOT_PENDING", "Friend request is no longer pending", null);
     }
 
-    static ConflictException reportPending() {
-        return new ConflictException("REPORT_PENDING", "An open report about this user already exists", null);
+    static ConflictException reportAlreadyOpen() {
+        return new ConflictException("REPORT_ALREADY_OPEN", "An open report about this user already exists", null);
     }
 
     static ValidationFailedException self(String code) {

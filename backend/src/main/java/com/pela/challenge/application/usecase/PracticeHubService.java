@@ -20,16 +20,14 @@ public class PracticeHubService implements PracticeHubUseCase, ChallengeStatusUs
     private final ChallengeStorePort store;
     private final ChallengeClock clock;
     private final GetDueReviewCardsUseCase dueCards;
-    private final LearnerPreferencesUseCase preferences;
-    private final SettingsPort settings;
+    private final ChallengeSelection selection;
 
-    public PracticeHubService(ChallengeStorePort store, ChallengeClock clock, GetDueReviewCardsUseCase dueCards,
-            LearnerPreferencesUseCase preferences, SettingsPort settings) {
+    PracticeHubService(ChallengeStorePort store, ChallengeClock clock, GetDueReviewCardsUseCase dueCards,
+            ChallengeSelection selection) {
         this.store = store;
         this.clock = clock;
         this.dueCards = dueCards;
-        this.preferences = preferences;
-        this.settings = settings;
+        this.selection = selection;
     }
 
     @Override
@@ -40,20 +38,16 @@ public class PracticeHubService implements PracticeHubUseCase, ChallengeStatusUs
     @Override
     public TodayChallenge today(UUID userId) {
         LocalDate date = clock.today(userId);
-        ChallengeType type = ChallengePolicy.typeOn(date);
         LocalDate nextWeekly = ChallengePolicy.nextWeeklyDate(date);
         return store.findByDate(userId, date)
                 .map(s -> new TodayChallenge(date, s.type().db(), s.sessionId(), s.status(), s.items().size(),
                         s.answeredCount(), s.starsEarned(), s.type().maxStars(), nextWeekly))
-                .orElseGet(() -> new TodayChallenge(date, type.db(), null, "not_started", expectedSize(userId, type), 0,
-                        null, type.maxStars(), nextWeekly));
-    }
-
-    private int expectedSize(UUID userId, ChallengeType type) {
-        Map<?, ?> raw = settings.requiredJson(type == ChallengeType.WEEKLY ? ChallengeService.WEEKLY_SIZE
-                : ChallengeService.DAILY_SIZE, Map.class);
-        Map<String, Integer> sizes = new HashMap<>();
-        raw.forEach((k, v) -> sizes.put(k.toString(), ((Number) v).intValue()));
-        return ChallengePolicy.size(sizes, preferences.dailyGoalMinutes(userId).stream().boxed().findFirst().orElse(null));
+                .orElseGet(() -> {
+                    // K8, K9: loại thử thách hôm nay (Chủ nhật thiếu từ thì Daily)
+                    ChallengeType type = ChallengePolicy.typeOn(date) == ChallengeType.WEEKLY
+                            ? selection.plan(userId, date, selection.inputs(userId)).type() : ChallengeType.DAILY;
+                    return new TodayChallenge(date, type.db(), null, "not_started", selection.size(userId, type), 0,
+                            null, type.maxStars(), nextWeekly);
+                });
     }
 }

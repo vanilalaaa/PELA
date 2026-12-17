@@ -32,3 +32,11 @@ BEGIN
     END IF;
 END
 $$;
+
+-- Supabase lưu nhà cung cấp đăng nhập của mỗi user ở auth.identities (provider = 'email' khi có mật khẩu,
+-- 'google' khi đăng nhập Google). ADR 0013 đọc bảng này để biết tài khoản có mật khẩu hay không.
+CREATE TABLE IF NOT EXISTS auth.identities (
+    id       uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id  uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    provider text NOT NULL
+);

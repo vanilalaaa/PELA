@@ -44,3 +44,21 @@ File audio sinh ra được lưu ở `backend/build/external-test-tts.wav` để
 - `SettingsPort` (system_setting, cache 5 phút), `PromptTemplatePort` (prompt_template active, cache 5 phút, render `{{x}}`).
 - `LlmPort` → Gemini `generateContent` + structured output; `EmbeddingPort` → `embedContent`, vector chuẩn hoá L2; `TtsPort` → Interactions API; `ContentFilterPort` → danh sách từ cấm trong `src/main/resources/content-filter/`.
 - Model, ngưỡng an toàn, số chiều đọc từ system_setting (`ai.*`); không hard-code. Không log prompt hay bài viết của learner.
+
+## Storage buckets (Supabase, tạo tay)
+
+Flyway không quản lý schema storage; nhóm tạo bucket trên Supabase Dashboard (Storage → New bucket).
+
+| Bucket | Đọc | Ghi | Dùng cho |
+|---|---|---|---|
+| `imports` | riêng tư (URL ký) | backend | tệp Admin nhập, audio nghe thử (SEC-7) |
+| `listening-audio` | riêng tư (URL ký) | backend | audio bài nghe đã lưu (BR-37) |
+| `avatars` | riêng tư (URL ký) | backend | ảnh đại diện |
+| `vocabulary-media` | **công khai** | backend | ảnh/audio từ vựng, đường dẫn `{topicId}/{uuid}.{ext}` (ADR 0010) |
+
+Tạo `vocabulary-media`:
+
+1. Storage → New bucket → tên `vocabulary-media`, bật **Public bucket**.
+2. Không thêm policy INSERT/UPDATE/DELETE cho `anon`/`authenticated`: chỉ service role của backend ghi.
+3. Giới hạn kích thước và MIME (tuỳ chọn): `image/png`, `image/jpeg`, `image/webp`, `audio/mpeg`.
+4. Kiểm tra: mở `https://<project>.supabase.co/storage/v1/object/public/vocabulary-media/<path>` của một tệp thử.

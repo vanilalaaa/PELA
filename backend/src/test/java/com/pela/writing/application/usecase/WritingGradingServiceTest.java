@@ -12,6 +12,8 @@ import static org.mockito.Mockito.when;
 
 import com.pela.identity.application.port.in.GetCurrentUserUseCase;
 import com.pela.identity.domain.UserAccount;
+import com.pela.notification.application.port.in.NotifyUseCase;
+import com.pela.notification.domain.NotificationType;
 import com.pela.roadmap.application.port.in.VocabularyCatalogUseCase;
 import com.pela.roadmap.application.port.in.VocabularyCatalogUseCase.CatalogEntry;
 import com.pela.shared.application.port.out.AiCallException;
@@ -67,6 +69,7 @@ class WritingGradingServiceTest {
     private final ReviewQueueUseCase reviewQueue = mock(ReviewQueueUseCase.class);
     private final PromoteMisusedWordsUseCase promoteWords = mock(PromoteMisusedWordsUseCase.class);
     private final WritingGradedEventPort events = mock(WritingGradedEventPort.class);
+    private final NotifyUseCase notifications = mock(NotifyUseCase.class);
     private final SettingsPort settings = key -> Optional.ofNullable(SETTINGS.get(key));
     /** Chặn mọi đoạn có chữ "badword". */
     private final ContentFilterPort filter = text -> text.contains("badword")
@@ -77,7 +80,7 @@ class WritingGradingServiceTest {
     @BeforeEach
     void setUp() {
         service = new WritingGradingService(submissions, prompts, llm, filter, users, vocabulary, reviewQueue, promoteWords, settings,
-                () -> NOW, UUID::randomUUID, events);
+                () -> NOW, UUID::randomUUID, events, notifications);
         UserAccount learner = mock(UserAccount.class);
         when(learner.cefrLevel()).thenReturn("B1");
         when(learner.timezone()).thenReturn("Asia/Ho_Chi_Minh");
@@ -128,6 +131,8 @@ class WritingGradingServiceTest {
         assertThat(g.aiFeedback()).containsEntry("comment", "Bài viết tốt.")
                 .containsEntry("rewrites", List.of("I go to school every day."));
         verify(events).writingGraded(new WritingGraded(SUBMISSION, USER, 4, NOW));
+        verify(notifications).notify(USER, NotificationType.WRITING_GRADED, Map.of("submissionId", SUBMISSION.toString()),
+                "writing_graded:" + SUBMISSION);
     }
 
     @Test

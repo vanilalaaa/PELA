@@ -39,8 +39,11 @@ public class BlockService implements BlockUseCase {
         if (userId.equals(targetId)) {
             throw SocialErrors.self("CANNOT_BLOCK_SELF");
         }
-        // Chặn được cả người đã chặn mình; chỉ cần tài khoản còn khả dụng
-        directory.available(targetId).orElseThrow(SocialErrors::userNotFound);
+        // K13: không báo lỗi theo trạng thái người kia. Nếu 404 khi họ không khả dụng thì 204 sẽ lộ là họ đã chặn mình.
+        // Vẫn ghi chặn với learner bị đình chỉ/chờ xoá để còn hiệu lực khi họ quay lại; id không có thật thì bỏ qua.
+        if (!directory.learnerExists(targetId)) {
+            return;
+        }
         tx.inTransaction(() -> {
             friendships.deleteAllBetween(userId, targetId);
             blocks.block(userId, targetId, clock.now());

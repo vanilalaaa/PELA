@@ -108,7 +108,16 @@ class SocialIT extends PostgresIntegrationTest {
         call(bob, get("/v1/profile/me")).andExpect(jsonPath("$.pendingRequestCount").value(1));
         // Người gửi không chấp nhận được lời mời của chính mình
         postJson(alice, "/v1/friends/requests/" + requestId + "/respond", "{\"action\":\"accept\"}")
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("REQUEST_ACTION_NOT_ALLOWED"));
+        // K12: người nhận không huỷ được; lời mời vẫn còn
+        postJson(bob, "/v1/friends/requests/" + requestId + "/respond", "{\"action\":\"cancel\"}")
+                .andExpect(status().isForbidden());
+        postJson(alice, "/v1/friends/requests/" + requestId + "/respond", "{\"action\":\"reject\"}")
+                .andExpect(status().isForbidden());
+        // Người thứ ba không biết lời mời tồn tại
+        postJson(carol, "/v1/friends/requests/" + requestId + "/respond", "{\"action\":\"accept\"}")
+                .andExpect(status().isNotFound());
         respond(bob, requestId, "accept");
         postJson(alice, "/v1/friends/requests", "{\"userId\":\"" + bob + "\"}")
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("ALREADY_FRIENDS"));
@@ -172,6 +181,103 @@ class SocialIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void suspendedOrLeavingFriendIsHiddenEverywhereAndReturns() throws Exception {
+        // K11, SAF-2
+        respond(bob, sendRequest(alice, bob), "accept");
+        respond(carol, sendRequest(alice, carol), "accept");
+        jdbc.update("UPDATE users SET status = 'suspended' WHERE user_id = ?", bob);
+        jdbc.update("UPDATE users SET status = 'pending_deletion', deletion_requested_at = now() WHERE user_id = ?", carol);
+        call(alice, get("/v1/friends")).andExpect(jsonPath("$.items.length()").value(0));
+        call(alice, get("/v1/profile/me")).andExpect(jsonPath("$.friendCount").value(0));
+        call(alice, get("/v1/friends/search").param("q", tag)).andExpect(jsonPath("$.items.length()").value(0));
+        call(alice, get("/v1/leaderboard").param("scope", "friends").param("period", "all_time"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.entries.length()").value(1))
+                .andExpect(jsonPath("$.entries[0].userId").value(alice.toString()));
+        // Quan hệ không bị xoá: mở khoá thì hiện lại
+        jdbc.update("UPDATE users SET status = 'active' WHERE user_id = ?", bob);
+        call(alice, get("/v1/friends")).andExpect(jsonPath("$.items.length()").value(1));
+        call(alice, get("/v1/leaderboard").param("scope", "friends").param("period", "all_time"))
+                .andExpect(jsonPath("$.entries.length()").value(2));
+    }
+
+    @Test
+    void unfriendingNonFriendIsSilent() throws Exception {
+        // K11: không phải bạn → 204, không đụng lời mời đang chờ
+        sendRequest(alice, bob);
+        call(alice, delete("/v1/friends/" + bob)).andExpect(status().isNoContent());
+        call(alice, delete("/v1/friends/" + UUID.randomUUID())).andExpect(status().isNoContent());
+        call(bob, get("/v1/friends/requests")).andExpect(jsonPath("$.incoming.length()").value(1));
+    }
+
+    @Test
+    void blockAlwaysSucceedsSoItDoesNotRevealBeingBlocked() throws Exception {
+        // K13: đã bị người kia chặn, bị đình chỉ, id lạ → cùng 204
+        call(bob, post("/v1/users/" + alice + "/block")).andExpect(status().isNoContent());
+        jdbc.update("UPDATE users SET status = 'suspended' WHERE user_id = ?", carol);
+        call(alice, post("/v1/users/" + bob + "/block")).andExpect(status().isNoContent());
+        call(alice, post("/v1/users/" + carol + "/block")).andExpect(status().isNoContent());
+        call(alice, post("/v1/users/" + UUID.randomUUID() + "/block")).andExpect(status().isNoContent());
+        call(alice, get("/v1/users/blocked")).andExpect(jsonPath("$.items.length()").value(2));
+        // Chặn khi đang bị đình chỉ vẫn có hiệu lực sau khi mở khoá
+        jdbc.update("UPDATE users SET status = 'active' WHERE user_id = ?", carol);
+        call(carol, get("/v1/profile/" + alice)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void closedReportAllowsNewOneAndOldIdStillReturnsStoredResult() throws Exception {
+        // K14: chỉ báo cáo đang mở mới chặn báo cáo mới
+        UUID first = UUID.randomUUID();
+        String body = "{\"reportId\":\"" + first + "\",\"userId\":\"" + bob + "\",\"reason\":\"spam\"}";
+        postJson(alice, "/v1/reports", body).andExpect(status().isOk());
+        jdbc.update("UPDATE user_report SET status = 'dismissed', resolved_at = now() WHERE report_id = ?", first);
+        postJson(alice, "/v1/reports", body).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("dismissed"));
+        postJson(alice, "/v1/reports", body.replace(first.toString(), UUID.randomUUID().toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("open"));
+    }
+
+    @Test
+    void reportAnswersTheSameWhateverTheTargetState() throws Exception {
+        // K34: bình thường, đã chặn mình, bị đình chỉ, chờ xoá → cùng mã và cùng thân phản hồi (trừ id, thời điểm)
+        UUID blocker = user("Blocker " + tag, "blocker" + tag);
+        UUID leaving = user("Leaving " + tag, "leaving" + tag);
+        call(blocker, post("/v1/users/" + alice + "/block")).andExpect(status().isNoContent());
+        jdbc.update("UPDATE users SET status = 'suspended' WHERE user_id = ?", carol);
+        jdbc.update("UPDATE users SET status = 'pending_deletion', deletion_requested_at = now() WHERE user_id = ?",
+                leaving);
+        java.util.Set<String> first = new java.util.HashSet<>();
+        java.util.Set<String> again = new java.util.HashSet<>();
+        for (UUID target : java.util.List.of(bob, blocker, carol, leaving)) {
+            first.add(reportShape(target));
+            again.add(reportShape(target));
+            call(alice, post("/v1/users/" + target + "/block")).andExpect(status().isNoContent());
+            call(alice, delete("/v1/users/" + target + "/block")).andExpect(status().isNoContent());
+        }
+        assertThat(first).hasSize(1);
+        assertThat(first.iterator().next()).startsWith("200 ");
+        assertThat(again).hasSize(1);
+        assertThat(again.iterator().next()).startsWith("409 ").contains("REPORT_ALREADY_OPEN");
+
+        UUID admin = user("Admin " + tag, "admin" + tag);
+        jdbc.update("UPDATE users SET role = 'admin' WHERE user_id = ?", admin);
+        assertThat(reportShape(admin)).isEqualTo(reportShape(UUID.randomUUID())).startsWith("404 ");
+        assertThat(reportShape(alice)).startsWith("422 ").contains("CANNOT_REPORT_SELF");
+        // UC-29 E1: tài khoản bị xoá hẳn thì không còn báo cáo chờ xử lý
+        jdbc.update("DELETE FROM auth.users WHERE id = ?", leaving);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM user_report WHERE target_id = ?", Integer.class, leaving))
+                .isZero();
+    }
+
+    String reportShape(UUID target) throws Exception {
+        UUID reportId = UUID.randomUUID();
+        var res = postJson(alice, "/v1/reports", "{\"reportId\":\"" + reportId + "\",\"userId\":\"" + target
+                + "\",\"reason\":\"spam\"}").andReturn().getResponse();
+        return res.getStatus() + " " + res.getContentAsString().replace(reportId.toString(), "<id>")
+                .replaceAll("\"createdAt\":\"[^\"]+\"", "\"createdAt\":\"<at>\"");
+    }
+
+    @Test
     void reportIsIdempotentAndOneOpenPerPair() throws Exception {
         call(alice, get("/v1/reports/reasons"))
                 .andExpect(jsonPath("$.items.length()").value(5))
@@ -184,7 +290,7 @@ class SocialIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.reportId").value(reportId.toString()));
         postJson(alice, "/v1/reports", "{\"reportId\":\"" + UUID.randomUUID() + "\",\"userId\":\"" + bob
                 + "\",\"reason\":\"impersonation\"}")
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("REPORT_PENDING"));
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("REPORT_ALREADY_OPEN"));
         postJson(alice, "/v1/reports", "{\"reportId\":\"" + UUID.randomUUID() + "\",\"userId\":\"" + carol
                 + "\",\"reason\":\"other\"}")
                 .andExpect(status().isUnprocessableEntity())

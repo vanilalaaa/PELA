@@ -5,8 +5,10 @@
  *
  * - Daily: lấy thẻ đến hạn theo đúng thứ tự SM2.DueList (needs_reinforcement → yếu → quá hạn lâu); thiếu thì bù bằng
  *   từ mới (UC-21 E1) xáo theo seed.
- * - Weekly: thẻ đến hạn → thẻ khác trong review pool (xáo theo seed) → vẫn thiếu thì lặp lại từ đã chọn theo thứ tự,
- *   mỗi từ tối đa 2 lần (bộ sinh câu đổi dạng câu cho lần thứ hai); không bù bằng từ mới.
+ * - Weekly: thẻ đến hạn → thẻ khác trong review pool (xáo theo seed) → từ đã học trong Lesson nhưng chưa vào pool
+ *   (K9, xáo theo seed, nguồn `new_vocab`) → vẫn thiếu thì lặp lại từ đã chọn theo thứ tự, mỗi từ tối đa 2 lần (bộ sinh
+ *   câu đổi dạng câu cho lần thứ hai); không bù bằng từ mới chưa học. Số từ khác nhau dưới `challenge.weekly.min_words`
+ *   thì người gọi phát Daily thay cho Weekly (K9, ADR 0008).
  */
 import { createMulberry32, shuffleWithRng } from './prng';
 
@@ -29,6 +31,13 @@ export interface ComposeInput {
   otherPool: readonly string[];
   /** Daily: từ mới ứng viên (chưa ở review pool). */
   newVocab: readonly string[];
+  /** Weekly (K9): từ đã học trong Lesson nhưng chưa vào review pool. */
+  learnedVocab?: readonly string[];
+}
+
+/** K9: số từ khác nhau của bộ đã chọn (để quyết định Weekly hay chuyển Daily). */
+export function distinctVocabCount(targets: readonly ComposedTarget[]): number {
+  return new Set(targets.map((t) => t.vocabId)).size;
 }
 
 export interface ComposedTarget {
@@ -72,6 +81,16 @@ export function composeChallenge(input: ComposeInput): ComposedTarget[] {
     if (chosen.has(v)) continue;
     chosen.add(v);
     out.push({ vocabId: v, source: 'due_review' });
+  }
+  const learned = shuffleWithRng(
+    (input.learnedVocab ?? []).filter((v) => !chosen.has(v)),
+    rng,
+  );
+  for (const v of learned) {
+    if (out.length >= size) break;
+    if (chosen.has(v)) continue;
+    chosen.add(v);
+    out.push({ vocabId: v, source: 'new_vocab' });
   }
   const firstPass = [...out];
   for (const t of firstPass) {

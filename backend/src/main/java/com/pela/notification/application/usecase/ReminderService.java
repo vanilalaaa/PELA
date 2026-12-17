@@ -75,7 +75,7 @@ public class ReminderService implements SendRemindersUseCase {
             Map<UUID, LocalDate> today = new HashMap<>();
             local.forEach((id, t) -> {
                 NotificationPreferences p = stored.getOrDefault(id, NotificationPreferences.defaults());
-                if (p.allows(type)) {
+                if (p.allowsPush(type)) {
                     today.put(id, t.toLocalDate());
                 }
             });
@@ -83,9 +83,7 @@ public class ReminderService implements SendRemindersUseCase {
             for (UUID id : today.keySet()) {
                 NotificationPreferences p = stored.getOrDefault(id, NotificationPreferences.defaults());
                 LocalDateTime t = local.get(id);
-                if (rule.due(p, t, statuses.get(id)) && notify.deliver(id, type,
-                        Map.of("localDate", t.toLocalDate().toString()),
-                        ReminderPolicy.dedupeKey(type, t.toLocalDate()))) {
+                if (rule.due(p, t, statuses.get(id)) && notify.remind(id, type, t.toLocalDate())) {
                     sent++;
                 }
             }

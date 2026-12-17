@@ -747,6 +747,7 @@
       "starsProvisionalA11y": "Provisional {{count}}/{{max}} stars, syncing",
       "added": "+{{count}} stars to your total",
       "provisional": "Provisional · syncing",
+      "expired": "Not counted: submitted too late",
       "correct": "First-try correct",
       "accuracy": "Accuracy",
       "kinds": "Formats practised",
@@ -759,6 +760,8 @@
       },
       "continue": "Continue roadmap"
     },
+    "expired_one": "{{count}} offline lesson was submitted too late and was not counted. Please do it again.",
+    "expired_other": "{{count}} offline lessons were submitted too late and were not counted. Please do them again.",
     "offlineBody": "Connect to the internet to download this lesson the first time. After that you can learn offline."
   },
   "finalTest": {
