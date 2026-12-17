@@ -26,3 +26,9 @@ export function dialogueSummary(lines: readonly { speaker: string }[]): { speake
   for (const l of lines) if (!speakers.includes(l.speaker)) speakers.push(l.speaker);
   return { speakers, turns: lines.length };
 }
+
+/** Câu cần tô trong lời thoại: chỉ số server trả phải là số nguyên nằm trong transcript, nếu không thì không tô. */
+export function evidenceLineIndex(question: { evidenceLine: number | null }, transcript: readonly unknown[]): number | null {
+  const i = question.evidenceLine;
+  return i !== null && Number.isInteger(i) && i >= 0 && i < transcript.length ? i : null;
+}

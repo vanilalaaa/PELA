@@ -7,8 +7,8 @@ import type { ListeningClip, ListeningResult, ListeningSubmitInput } from './typ
 const clip: ListeningClip = {
   clipId: 'c1', title: 'T', topic: 'Travel', cefrLevel: 'A2', durationSec: 1, audioUrl: 'https://x/a.mp3?token=1', audioUrlExpiresAt: 'x', bestStars: null,
   questions: [
-    { questionId: 'q1', type: 'choose_heard', text: 'x', options: ['a', 'b', 'c', 'd'], correctAnswer: 'B', explanation: 'vi' },
-    { questionId: 'q2', type: 'fill_blank', text: 'x ____', options: ['a', 'b', 'c', 'd'], correctAnswer: 'C', explanation: 'vi' },
+    { questionId: 'q1', type: 'choose_heard', text: 'x', options: ['a', 'b', 'c', 'd'], correctAnswer: 'B', evidenceLine: null, explanation: 'vi' },
+    { questionId: 'q2', type: 'fill_blank', text: 'x ____', options: ['a', 'b', 'c', 'd'], correctAnswer: 'C', evidenceLine: null, explanation: 'vi' },
   ],
   transcript: [{ speaker: 'Linh', en: 'Hi', vi: 'Chào' }],
 };

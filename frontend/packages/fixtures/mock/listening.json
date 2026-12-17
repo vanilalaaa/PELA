@@ -1,5 +1,5 @@
 {
- "_note": "Dữ liệu server giả cho /practice/listening/* (U7). Bài, lời thoại, câu hỏi và đáp án lấy từ seed listening-admin.json (clip c11…01 Travel A2, c11…02 Work B1); giải thích tiếng Việt do mobile viết (seed chỉ có tiếng Anh). Hai câu có _note 'ngoài seed' (choose_heard, fill_blank) do mobile thêm để chạy đủ ba dạng câu; xin Văn thêm seed cho hai dạng này (docs/api-requests.md).",
+ "_note": "Dữ liệu server giả cho /practice/listening/* (U7). Bài, lời thoại, câu hỏi và đáp án lấy từ seed listening-admin.json (clip c11…01 Travel A2, c11…02 Work B1); giải thích tiếng Việt do mobile viết (seed chỉ có tiếng Anh). Câu có _note 'ngoài seed' do mobile thêm: choose_heard, fill_blank để chạy đủ ba dạng câu (xin Văn thêm seed cho hai dạng này) và một câu có đáp án dài cả câu. `evidenceLine` là chỉ số (từ 0) câu làm căn cứ, seed chưa có (docs/api-requests.md).",
  "settings": {
   "audioUrl": "mock://audio/uncle",
   "audioFailedUrl": "mock://audio/missing",
@@ -75,7 +75,8 @@
       "A credit card"
      ],
      "answer": "B",
-     "explanation": "Nhân viên mở đầu bằng câu xin xem hộ chiếu (passport)."
+     "explanation": "Nhân viên mở đầu bằng câu xin xem hộ chiếu (passport).",
+     "evidenceLine": 0
     },
     {
      "questionId": "9b000000-0000-4000-8000-000000000102",
@@ -88,7 +89,8 @@
       "Three"
      ],
      "answer": "B",
-     "explanation": "Hành khách nói chỉ có một túi (just one bag)."
+     "explanation": "Hành khách nói chỉ có một túi (just one bag).",
+     "evidenceLine": 3
     },
     {
      "questionId": "9b000000-0000-4000-8000-000000000103",
@@ -101,7 +103,8 @@
       "One hour"
      ],
      "answer": "C",
-     "explanation": "Nhân viên báo chuyến bay trễ ba mươi phút (a thirty-minute delay)."
+     "explanation": "Nhân viên báo chuyến bay trễ ba mươi phút (a thirty-minute delay).",
+     "evidenceLine": 4
     },
     {
      "questionId": "9b000000-0000-4000-8000-000000000104",
@@ -115,6 +118,7 @@
      ],
      "answer": "A",
      "explanation": "Nhân viên nói \"a thirty-minute delay\", nghĩa là chuyến bay bị trễ.",
+     "evidenceLine": 4,
      "_note": "ngoài seed: dạng choose_heard, xin Văn thêm seed"
     },
     {
@@ -129,7 +133,23 @@
      ],
      "answer": "B",
      "explanation": "Nhân viên nói \"Boarding starts at gate 12\".",
+     "evidenceLine": 4,
      "_note": "ngoài seed: dạng fill_blank, xin Văn thêm seed"
+    },
+    {
+      "questionId": "9b000000-0000-4000-8000-000000000106",
+      "type": "dialogue_question",
+      "text": "What does the agent say about the flight?",
+      "options": [
+        "The flight will leave on time from gate 10.",
+        "There is a thirty-minute delay before the flight.",
+        "The flight has been cancelled for today.",
+        "The passengers have already started boarding."
+      ],
+      "answer": "B",
+      "explanation": "Nhân viên nói \"There is a thirty-minute delay\", nghĩa là chuyến bay trễ ba mươi phút.",
+      "evidenceLine": 4,
+      "_note": "ngoài seed: đáp án dài cả câu (Figma 38d), để thử chip đáp án đúng xuống dòng"
     }
    ]
   },
@@ -173,7 +193,8 @@
       "Friday"
      ],
      "answer": "C",
-     "explanation": "Quản lý đề nghị dời cuộc họp sang thứ Năm và Linh đồng ý."
+     "explanation": "Quản lý đề nghị dời cuộc họp sang thứ Năm và Linh đồng ý.",
+     "evidenceLine": 1
     },
     {
      "questionId": "9b000000-0000-4000-8000-000000000202",
@@ -186,7 +207,8 @@
       "The schedule"
      ],
      "answer": "A",
-     "explanation": "Linh nói hạn nộp báo cáo là thứ Tư (the report deadline is Wednesday)."
+     "explanation": "Linh nói hạn nộp báo cáo là thứ Tư (the report deadline is Wednesday).",
+     "evidenceLine": 1
     },
     {
      "questionId": "9b000000-0000-4000-8000-000000000203",
@@ -199,7 +221,8 @@
       "Nobody"
      ],
      "answer": "C",
-     "explanation": "Linh sẽ chia sẻ bản nháp với cả phòng (the whole department)."
+     "explanation": "Linh sẽ chia sẻ bản nháp với cả phòng (the whole department).",
+     "evidenceLine": 3
     }
    ]
   }

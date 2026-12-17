@@ -37,6 +37,7 @@ export const toListeningClip = (dto: ListeningClipViewDto): ListeningClip => ({
     options: q.options,
     correctAnswer: asLetter(q.correctAnswer),
     explanation: nonEmpty(q.explanation),
+    evidenceLine: typeof q.evidenceLine === 'number' ? q.evidenceLine : null,
   })),
   transcript: (dto.transcript ?? []).map((l) => ({ speaker: l.speaker, en: l.en, vi: l.vi })),
 });

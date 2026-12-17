@@ -33,6 +33,8 @@ export interface ListeningClipSummary {
 }
 
 export interface ListeningQuestion {
+  /** PENDING API-57: chỉ số (từ 0) của câu trong `transcript` làm căn cứ cho đáp án; null = server không trả. */
+  evidenceLine: number | null;
   questionId: string;
   type: ListeningQuestionType;
   /** Tiếng Anh nguyên văn từ dữ liệu; câu điền từ có chỗ trống "____". */

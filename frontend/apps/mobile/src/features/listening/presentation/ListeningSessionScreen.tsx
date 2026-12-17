@@ -25,7 +25,7 @@ import type { AnswerOptionState } from '../../../core/ui/components';
 import { PelaIcon, UIIcon } from '../../../core/ui/icons';
 import { useTheme } from '../../../core/ui/theme';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
-import { ANSWER_LETTERS, PLAYBACK_RATES, dialogueSummary, splitBlank } from '../application';
+import { ANSWER_LETTERS, PLAYBACK_RATES, dialogueSummary, evidenceLineIndex, splitBlank } from '../application';
 import type { ListeningQuestion, ListeningQuestionType, ListeningTranscriptLine, OptionState } from '../application';
 import { ListeningTranscriptPanel } from './ListeningTranscriptPanel';
 import { useListeningSessionViewModel } from './useListeningSessionViewModel';
@@ -44,7 +44,7 @@ const PLAY_SIZE: Record<ListeningQuestionType, 96 | 84 | 56> = { choose_heard: 9
 /**
  * 38 / 38c / 38d Nghe và trả lời (UC-11): ba dạng câu của một bài nghe. Luồng mỗi câu: nghe (nghe lại tối đa 3 lần) →
  * chọn → Kiểm tra → sheet giải thích tiếng Việt → Tiếp tục (Listening.Answer.Explain). Câu hỏi và đáp án là dữ liệu tiếng
- * Anh, không đi qua i18n. Bản dịch và lời thoại chỉ có ở màn kết quả. Điểm và sao do server tính (BR-23).
+ * Anh, không đi qua i18n. Lời thoại và bản dịch chỉ mở được sau khi đã trả lời. Điểm và sao do server tính (BR-23).
  */
 export function ListeningSessionScreen() {
   const { t } = useTranslation();
@@ -109,7 +109,7 @@ export function ListeningSessionScreen() {
       : t('listening.session.noReplays');
   const replays = (
     <Text
-      style={[theme.typeScale.captionBold, styles.centerText, { color: vm.audioError ? theme.colors.warnFg : theme.colors.textTertiary }]}
+      style={[theme.typeScale.caption, styles.centerText, { color: vm.audioError ? theme.colors.warnFg : theme.colors.textTertiary }]}
       accessibilityLiveRegion="polite"
       testID="listening-replays"
     >
@@ -190,8 +190,10 @@ export function ListeningSessionScreen() {
         ) : (
           <View style={styles.player}>
             <PlayButton size={PLAY_SIZE[q.type]} state={playState} onPress={() => void vm.press()} testID="listening-play" />
-            {speed}
-            {replays}
+            <View style={styles.speed}>
+              {speed}
+              {replays}
+            </View>
           </View>
         )}
 
@@ -237,7 +239,7 @@ export function ListeningSessionScreen() {
           testID="listening-explanation"
           continueTestID="listening-next"
         >
-          {vm.transcript.length > 0 ? <TranscriptSection lines={vm.transcript} /> : null}
+          {vm.transcript.length > 0 ? <TranscriptSection lines={vm.transcript} evidenceLine={evidenceLineIndex(q, vm.transcript)} /> : null}
         </AnswerSheet>
       ) : null}
     </View>
@@ -278,14 +280,16 @@ function DialogueCard({
           ) : null}
         </View>
       </View>
-      {speed}
-      {replays}
+      <View style={styles.speed}>
+        {speed}
+        {replays}
+      </View>
     </View>
   );
 }
 
-/** Lời thoại trong sheet: nút mở/ẩn, rồi bảng lời thoại (bản dịch chỉ hiện khi chạm vào câu). */
-function TranscriptSection({ lines }: { lines: ListeningTranscriptLine[] }) {
+/** Lời thoại trong sheet: nút mở/ẩn, rồi bảng lời thoại (bản dịch hiện dưới từng câu). */
+function TranscriptSection({ lines, evidenceLine }: { lines: ListeningTranscriptLine[]; evidenceLine: number | null }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   return (
@@ -296,7 +300,7 @@ function TranscriptSection({ lines }: { lines: ListeningTranscriptLine[] }) {
         onPress={() => setOpen((v) => !v)}
         testID="listening-transcript-toggle"
       />
-      {open ? <ListeningTranscriptPanel lines={lines} /> : null}
+      {open ? <ListeningTranscriptPanel lines={lines} evidenceLine={evidenceLine} /> : null}
     </>
   );
 }
@@ -354,6 +358,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
   player: { alignItems: 'center', gap: 12, paddingTop: 2, paddingBottom: 4 },
+  // Số lần nghe lại là chú thích của thanh tốc độ nên đi sát nó.
+  speed: { alignItems: 'center', alignSelf: 'stretch', gap: 4 },
   options: { gap: 10 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   sentence: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, paddingHorizontal: 20, paddingVertical: 18 },

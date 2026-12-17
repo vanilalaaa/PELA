@@ -39,4 +39,4 @@ export {
   toSubmitInput,
 } from './listeningSession';
 export type { ListeningSessionState, OptionState, QuestionFeedback } from './listeningSession';
-export { dialogueSummary, formatClock, hasTopicProgress, splitBlank } from './listeningView';
+export { dialogueSummary, formatClock, hasTopicProgress, splitBlank, evidenceLineIndex } from './listeningView';

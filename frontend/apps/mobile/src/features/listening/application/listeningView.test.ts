@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dialogueSummary, formatClock, hasTopicProgress, splitBlank } from './listeningView';
+import { dialogueSummary, formatClock, hasTopicProgress, splitBlank, evidenceLineIndex } from './listeningView';
 
 describe('formatClock', () => {
   it('đổi giây sang m:ss', () => {
@@ -43,5 +43,19 @@ describe('dialogueSummary', () => {
   });
   it('một người nói', () => {
     expect(dialogueSummary([{ speaker: 'Agent' }, { speaker: 'Agent' }])).toEqual({ speakers: ['Agent'], turns: 2 });
+  });
+});
+
+describe('evidenceLineIndex', () => {
+  const lines = ['a', 'b', 'c'];
+  it('trả chỉ số nằm trong lời thoại', () => {
+    expect(evidenceLineIndex({ evidenceLine: 0 }, lines)).toBe(0);
+    expect(evidenceLineIndex({ evidenceLine: 2 }, lines)).toBe(2);
+  });
+  it.each([null, -1, 3, 1.5, Number.NaN])('không tô khi là %s', (evidenceLine) => {
+    expect(evidenceLineIndex({ evidenceLine }, lines)).toBeNull();
+  });
+  it('không tô khi chưa có lời thoại', () => {
+    expect(evidenceLineIndex({ evidenceLine: 0 }, [])).toBeNull();
   });
 });

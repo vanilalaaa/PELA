@@ -26,7 +26,7 @@ const q = (id: string, answer: AnswerLetter | null = 'B', explanation: string | 
   type: 'dialogue_question',
   text: `Question ${id}`,
   options: ['a', 'b', 'c', 'd'],
-  correctAnswer: answer,
+  correctAnswer: answer, evidenceLine: null,
   explanation,
 });
 

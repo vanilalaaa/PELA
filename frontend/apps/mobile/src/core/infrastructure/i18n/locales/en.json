@@ -1479,7 +1479,6 @@
       "offlineBody": "Please connect to the internet to load this clip for the first time.",
       "transcriptShow": "Show the dialogue",
       "transcriptHide": "Hide the dialogue",
-      "translationHint": "Tap a line to see the translation",
       "dialogueLabel_one": "{{names}} · {{count}} turn",
       "dialogueLabel_other": "{{names}} · {{count}} turns"
     },

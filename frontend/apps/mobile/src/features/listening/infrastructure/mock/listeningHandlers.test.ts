@@ -50,7 +50,7 @@ describe('server giả Listening', () => {
   it('danh sách bài đúng thứ tự Admin, không lộ câu hỏi; level sai thì 422', async () => {
     const { repo } = await setup();
     const clips = await repo.listClips('Travel', 'A2');
-    expect(clips).toEqual([{ clipId: TRAVEL, title: 'At the check-in desk', orderIndex: 1, durationSec: 1, questionCount: 5, bestStars: null }]);
+    expect(clips).toEqual([{ clipId: TRAVEL, title: 'At the check-in desk', orderIndex: 1, durationSec: 1, questionCount: 6, bestStars: null }]);
     expect(clips[0]).not.toHaveProperty('questions');
     await expect(repo.listClips('Travel', 'Z9' as never)).rejects.toMatchObject({ status: 422 });
   });
@@ -58,8 +58,9 @@ describe('server giả Listening', () => {
   it('chi tiết bài có đủ ba dạng câu, đáp án, giải thích và lời thoại (API-57 tạm)', async () => {
     const { repo } = await setup();
     const clip = await repo.getClip(TRAVEL);
-    expect(clip.questions.map((q) => q.type)).toEqual(['dialogue_question', 'dialogue_question', 'dialogue_question', 'choose_heard', 'fill_blank']);
+    expect(clip.questions.map((q) => q.type)).toEqual(['dialogue_question', 'dialogue_question', 'dialogue_question', 'choose_heard', 'fill_blank', 'dialogue_question']);
     expect(clip.questions.every((q) => q.options.length === 4 && q.correctAnswer && q.explanation)).toBe(true);
+    expect(clip.questions.every((q) => typeof q.evidenceLine === 'number' && q.evidenceLine < (clip.transcript?.length ?? 0))).toBe(true);
     expect(clip.transcript.length).toBeGreaterThan(0);
     expect(clip.transcript.every((l) => l.speaker && l.en && l.vi)).toBe(true);
     expect(clip.audioUrl).toBe('mock://audio/uncle');
@@ -78,7 +79,7 @@ describe('server giả Listening', () => {
   it('nộp đúng hết: 5 sao, transcript có bản dịch, giải thích từng câu', async () => {
     const { repo } = await setup();
     const r = await repo.submit({ sessionId: S1, clipId: TRAVEL, answers: answersFor(TRAVEL) });
-    expect(r).toMatchObject({ correctCount: 5, totalQuestions: 5, stars: 5, previousBest: 0, starsAdded: 5 });
+    expect(r).toMatchObject({ correctCount: 6, totalQuestions: 6, stars: 5, previousBest: 0, starsAdded: 5 });
     expect(r.results.every((x) => x.correct && x.explanation)).toBe(true);
     expect(r.transcript[0]).toMatchObject({ speaker: 'Agent', en: expect.any(String), vi: expect.any(String) });
   });

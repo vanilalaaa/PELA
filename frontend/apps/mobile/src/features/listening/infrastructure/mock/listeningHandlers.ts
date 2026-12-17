@@ -6,8 +6,8 @@ import { EMPTY_SCENARIO, fail, reply, type FakeServer } from '../../../../core/i
 
 /**
  * Handler của server giả cho /practice/listening/* (Bảng 6.7; hình dạng theo openapi). Sao tính theo BR-16, phần cộng thêm theo
- * BR-36, gửi lại cùng `sessionId` trả đúng kết quả cũ (BR-23). Trường tạm API-57: tiến độ topic, đáp án và giải thích trong
- * chi tiết bài. Chi tiết bài không có transcript (chỉ có sau khi nộp).
+ * BR-36, gửi lại cùng `sessionId` trả đúng kết quả cũ (BR-23). Trường tạm API-57: tiến độ topic; đáp án, giải thích, câu căn cứ
+ * và lời thoại trong chi tiết bài.
  */
 
 interface FixtureQuestion {
@@ -17,6 +17,7 @@ interface FixtureQuestion {
   options: string[];
   answer: string;
   explanation: string;
+  evidenceLine?: number;
 }
 
 interface FixtureClip {
@@ -135,6 +136,7 @@ export function registerListeningHandlers(server: FakeServer): void {
         options: q.options,
         correctAnswer: q.answer,
         explanation: q.explanation,
+        evidenceLine: q.evidenceLine ?? null,
       })),
       transcript: clip.lines,
     });

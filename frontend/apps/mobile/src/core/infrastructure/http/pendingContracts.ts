@@ -52,11 +52,12 @@ export interface DismissVocabSuggestionDto {
 //     ngay sau từng câu, kể cả offline (SRS Listening.Answer.Explain). Trái dòng "chưa trả đáp án trước khi nộp" của tài liệu kiến
 //     trúc (Bảng 6.7); Star vẫn do server chấm lại từ đáp án thô (BR-23).
 // (3) cùng endpoint thêm `transcript` [{speaker, en, vi}]: nút "Xem chi tiết đoạn hội thoại" sau mỗi câu đã trả lời (Figma 38b) và nhãn
-//     "{người nói} · n lượt lời" ở 38d. Kết quả nộp bài vẫn trả `transcript` như openapi (BR-37).
+//     "{người nói} · n lượt lời" ở 38d. Mỗi câu hỏi thêm `evidenceLine` (chỉ số từ 0 trong transcript, có thể null) để tô câu làm căn cứ.
+//      Kết quả nộp bài vẫn trả `transcript` như openapi (BR-37).
 export type ListeningTopicDto = { topic: string; clipCount: number; completedCount?: number | null; bestStars?: number | null };
 export type ListeningClipViewDto = Omit<Schemas['ListeningClipView'], 'questions'> & {
   transcript?: { speaker: string; en: string; vi: string }[] | null;
-  questions: (Schemas['ListeningClipView']['questions'][number] & { correctAnswer?: string | null; explanation?: string | null })[];
+  questions: (Schemas['ListeningClipView']['questions'][number] & { correctAnswer?: string | null; explanation?: string | null; evidenceLine?: number | null })[];
 };
 
 /** Các endpoint chờ đặc tả; thêm theo từng feature. */
