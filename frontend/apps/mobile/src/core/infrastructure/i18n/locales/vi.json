@@ -1331,7 +1331,7 @@
     },
     "grading": {
       "title": "PELA đang chấm bài của bạn",
-      "body": "Thường mất khoảng một phút. Bạn có thể rời màn này; khi chấm xong, kết quả có trong Lịch sử.",
+      "body": "Thường mất khoảng một phút. Bạn có thể xem kết quả trong mục Bài đã nộp.",
       "later": "Để sau, làm bài khác",
       "check": "Kiểm tra lại",
       "retryTitle": "Bài đang chờ chấm lại",

@@ -1338,7 +1338,7 @@
     },
     "grading": {
       "title": "PELA is grading your writing",
-      "body": "This usually takes about a minute. You can leave this screen; the result will be in your History.",
+      "body": "This usually takes about a minute. You can see the result under Submitted.",
       "later": "Later, write something else",
       "check": "Check again",
       "retryTitle": "Waiting to be graded again",
