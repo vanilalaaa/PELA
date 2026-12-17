@@ -106,6 +106,8 @@ export interface FakeServer {
   idempotent(req: FakeRequest, options: { id: string; conflictCode: string }, produce: () => Response | Promise<Response>): Promise<Response>;
   /** Lưu trạng thái ngay (sau khi sửa slice ngoài một request). */
   flush(): Promise<void>;
+  /** Nạp trạng thái đã lưu; gọi trước khi đọc slice ngoài một request (đọc trước khi nạp sẽ đè dữ liệu đã lưu). */
+  load(): Promise<void>;
   /**
    * Xóa mọi trạng thái (cả phiên đăng nhập) về dữ liệu mẫu và tắt mọi kịch bản dev, trừ `empty` (đi theo chế độ "Rỗng"
    * của DevUiKit, xem devMode.ts).
@@ -329,6 +331,7 @@ export function createFakeServer(options: FakeServerOptions = {}): FakeServer {
       }
       return response;
     },
+    load: ensureLoaded,
     async flush() {
       await ensureLoaded();
       await flush();

@@ -5,7 +5,7 @@ import { createMemoryTokenStore } from '../../../../core/infrastructure/http/tok
 import { createMemoryKeyValueStore } from '../../../../core/infrastructure/storage/keyValueStore';
 import type { ListeningSubmitInput } from '../../application/types';
 import { createApiListeningRepository } from '../ApiListeningRepository';
-import { LISTENING_FIXTURE, LISTENING_SCENARIOS, registerListeningHandlers } from './listeningHandlers';
+import { LISTENING_FIXTURE, LISTENING_SCENARIOS, listeningStarsOf, registerListeningHandlers } from './listeningHandlers';
 
 const ME = 'de5e0000-0000-4000-8000-000000000001';
 const OTHER = 'de5e0000-0000-4000-8000-000000000002';
@@ -38,6 +38,22 @@ describe('server giả Listening', () => {
     expect(await repo.listTopics('A2')).toEqual([{ topic: 'Travel', clipCount: 1, completedCount: 0, bestStars: null }]);
     expect((await repo.listTopics('B1')).map((t) => t.topic)).toEqual(['Work']);
     expect(await repo.listTopics('C2')).toEqual([]);
+  });
+
+  it('tổng sao đã chấm: cộng sao tốt nhất của đúng người gọi, còn nguyên sau khi mở lại app', async () => {
+    const store = createMemoryKeyValueStore();
+    const first = createFakeServer({ store });
+    registerListeningHandlers(first);
+    const tokenStore = createMemoryTokenStore();
+    const { client } = createApiClient({ baseUrl: first.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: first.fetch });
+    await tokenStore.set(first.sessions.issue(ME));
+    const repo = createApiListeningRepository(client);
+    expect(await listeningStarsOf(first, ME)).toBe(0);
+    await repo.submit({ sessionId: S1, clipId: TRAVEL, answers: answersFor(TRAVEL) });
+
+    const reopened = createFakeServer({ store });
+    expect(await listeningStarsOf(reopened, ME)).toBe(5);
+    expect(await listeningStarsOf(reopened, OTHER)).toBe(0);
   });
 
   it('kịch bản empty: không có chủ đề và không có bài', async () => {

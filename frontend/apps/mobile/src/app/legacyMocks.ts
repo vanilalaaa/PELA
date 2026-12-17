@@ -24,13 +24,15 @@ export interface LegacyMockSession {
   email(): string | null;
   /** Token sau khi đổi mật khẩu ở mock tài khoản; bỏ trống = token mẫu của mock. */
   newTokens?: () => { accessToken: string; refreshToken: string };
+  /** Sao server giả đã chấm; bỏ trống = chỉ số mẫu. */
+  earnedStars?: () => Promise<number>;
 }
 
 export function createLegacyMocks(mockStore: KeyValueStore, session: LegacyMockSession) {
   return {
     onboarding: () => createMockOnboardingRepository(mockStore),
     placement: () => createMockPlacementRepository(mockStore),
-    home: () => createMockHomeRepository(mockStore),
+    home: () => createMockHomeRepository(mockStore, session.earnedStars),
     roadmap: () => createMockRoadmapRepository(mockStore),
     lesson: () => createMockLessonRepository(mockStore),
     finalTest: () => createMockFinalTestRepository(mockStore),

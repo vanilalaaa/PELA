@@ -184,6 +184,7 @@ const legacyMocks = createLegacyMocks(mockStore, {
   fullName: () => useSession.getState().me?.fullName ?? null,
   email: () => useSession.getState().me?.email ?? null,
   newTokens: mockWiring ? () => mockWiring.issueSession() : undefined,
+  earnedStars: mockWiring ? () => mockWiring.earnedStars(useSession.getState().me?.userId ?? '') : undefined,
 });
 
 /** Công cụ cho DevUiKit; null ở bản production. */

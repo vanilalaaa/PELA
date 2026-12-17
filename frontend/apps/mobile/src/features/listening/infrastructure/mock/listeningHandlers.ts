@@ -59,6 +59,13 @@ interface ListeningState {
   best: Record<string, number>;
 }
 
+/** Tổng sao tốt nhất người gọi đạt ở Listening, cho tổng sao giả của Trang chủ (bản thật: server cộng). */
+export async function listeningStarsOf(server: FakeServer, userId: string): Promise<number> {
+  await server.load();
+  const { best } = server.slice<ListeningState>('listening', () => ({ best: {} })).get();
+  return Object.entries(best).reduce((sum, [k, stars]) => (k.startsWith(`${userId}:`) ? sum + stars : sum), 0);
+}
+
 const invalid = (field: string, message: string) => fail(422, 'VALIDATION_FAILED', { details: [{ field, message }] });
 
 export function registerListeningHandlers(server: FakeServer): void {

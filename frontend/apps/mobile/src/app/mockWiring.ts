@@ -16,7 +16,7 @@ import {
   writeMockOnboarding,
 } from '../core/infrastructure/mock';
 import { AUTH_FIXTURE, registerAuthHandlers } from '../features/auth/infrastructure/mock/authHandlers';
-import { registerListeningHandlers } from '../features/listening/infrastructure/mock/listeningHandlers';
+import { listeningStarsOf, registerListeningHandlers } from '../features/listening/infrastructure/mock/listeningHandlers';
 import { registerWritingHandlers } from '../features/writing/infrastructure/mock/writingHandlers';
 import { registerRoadmapHandlers } from '../features/roadmap/infrastructure/mock/roadmapHandlers';
 import { createWatermelonSurveyDraftStore } from '../features/onboarding/infrastructure/WatermelonSurveyDraftStore';
@@ -46,6 +46,7 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
 
   return {
     client,
+    earnedStars: (userId) => listeningStarsOf(server, userId),
     issueSession() {
       const { accessToken, refreshToken } = server.sessions.issue(AUTH_FIXTURE.me.userId);
       void server.flush();
