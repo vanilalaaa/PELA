@@ -17,6 +17,7 @@ import { useListeningOutboxSync } from '../hooks/useListeningOutboxSync';
 import { StaleSessionBanner } from '../session/StaleSessionBanner';
 import { AuthNavigator } from './AuthNavigator';
 import { MainTabs } from './MainTabs';
+import { PracticeNavigator } from './PracticeNavigator';
 import { OnboardingNavigator } from './OnboardingNavigator';
 import { SettingsScreen } from './screens/SettingsScreen';
 import * as P from './screens/placeholders';
@@ -139,6 +140,7 @@ export function RootNavigator() {
         ) : (
           <Stack.Group>
             <Stack.Screen name="Main" component={MainTabs} options={{ headerShown: false }} />
+            <Stack.Screen name="PracticeDetour" component={PracticeNavigator} options={{ headerShown: false }} />
             <Stack.Screen name="LessonSession" component={LessonScreen} options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="LessonResult" component={LessonResultScreen} options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="FinalTestIntro" component={FinalTestIntroScreen} options={{ headerShown: false }} />

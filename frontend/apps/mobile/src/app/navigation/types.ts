@@ -103,6 +103,8 @@ export type RootStackParamList = {
   Auth: NavigatorScreenParams<AuthStackParamList> | undefined;
   Onboarding: NavigatorScreenParams<OnboardingStackParamList> | undefined;
   Main: NavigatorScreenParams<MainTabParamList> | undefined;
+  /** Stack Luyện tập mở đè lên màn hiện tại (26c "cách khác"), Back quay lại màn đó; không có BottomNav. */
+  PracticeDetour: NavigatorScreenParams<PracticeStackParamList>;
   // Phiên học toàn màn (ẩn BottomNav).
   /** `from`: màn mở bài, để nút cuối ở 24 quay về đúng chỗ (FLOW-14). */
   LessonSession: { lessonId: string; from?: 'home' | 'roadmap' };

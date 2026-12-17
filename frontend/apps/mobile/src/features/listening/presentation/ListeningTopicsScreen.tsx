@@ -4,6 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 import { useLearnerStats } from '../../../app/hooks/useLearnerStats';
+import { useInTabs } from '../../../app/navigation/useInTabs';
 import type { PracticeStackParamList } from '../../../app/navigation/types';
 import { Screen, ScreenHeader } from '../../../core/ui/components';
 import { PelaIcon, UIIcon } from '../../../core/ui/icons';
@@ -21,6 +22,7 @@ type Nav = NativeStackNavigationProp<PracticeStackParamList>;
  */
 export function ListeningTopicsScreen() {
   const { t } = useTranslation();
+  const inTabs = useInTabs();
   const theme = useTheme();
   const nav = useNavigation<Nav>();
   const vm = useListeningTopicsViewModel();
@@ -28,7 +30,7 @@ export function ListeningTopicsScreen() {
   const s = vm.state;
 
   return (
-    <Screen edges={['top']} contentStyle={styles.content} testID="listening-topics">
+    <Screen edges={inTabs ? ['top'] : ['top', 'bottom']} contentStyle={styles.content} testID="listening-topics">
       <ScreenHeader
         inset
         onBack={() => nav.goBack()}

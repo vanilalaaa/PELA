@@ -1,8 +1,8 @@
-import React, { useEffect } from 'react';
+import React, { useCallback } from 'react';
 import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop, SvgXml } from 'react-native-svg';
 import { useTranslation } from 'react-i18next';
-import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Button, ChatBubble, Chip, IconButton, Mascot, ProgressBar, Screen } from '../../../core/ui/components';
 import { PelaIcon, UIIcon } from '../../../core/ui/icons';
@@ -10,6 +10,7 @@ import { confetti } from '../../../core/ui/brand/brandSvgs';
 import { useTheme } from '../../../core/ui/theme';
 import { useUseCases } from '../../../app/UseCasesContext';
 import { useSnapshotResource } from '../../../app/hooks/useSnapshotResource';
+import { toMainTab, toPracticeDetour } from '../../../app/navigation/crossTab';
 import type { RootStackParamList } from '../../../app/navigation/types';
 import { attemptsLeft, missingToPass, outcome } from '../application/finalTestUseCases';
 import { ScoreThresholdBar } from '../../practice/presentation/TimedTestParts';
@@ -25,16 +26,19 @@ export function FinalTestResultScreen() {
   const nav = useNavigation<Nav>();
   const p = useRoute<RouteProp<RootStackParamList, 'FinalTestResult'>>().params;
   const kind = p.result ? outcome(p.result) : 'locked';
-  const toRoadmap = () => nav.navigate('Main', { screen: 'Roadmap', params: { topicId: p.result?.unlockedTopic?.topicId ?? p.topicId } });
+  const toRoadmap = () => nav.popTo(...toMainTab({ screen: 'Roadmap', params: { topicId: p.result?.unlockedTopic?.topicId ?? p.topicId } }));
 
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      toRoadmap();
-      return true;
-    });
-    return () => sub.remove();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // Chỉ chặn Back khi màn này đang hiện: bài học hay Luyện nghe/viết mở đè lên tự xử lý Back của chúng.
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        toRoadmap();
+        return true;
+      });
+      return () => sub.remove();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []),
+  );
 
   if (kind === 'passed') return <Passed />;
   if (kind === 'retry') return <Retry onRoadmap={toRoadmap} />;
@@ -92,7 +96,7 @@ function Passed() {
             label={t('finalTest.result.continue')}
             size="lg"
             fullWidth
-            onPress={() => nav.navigate('Main', { screen: 'Roadmap', params: { topicId: r.unlockedTopic?.topicId ?? p.topicId } })}
+            onPress={() => nav.popTo(...toMainTab({ screen: 'Roadmap', params: { topicId: r.unlockedTopic?.topicId ?? p.topicId } }))}
             testID="ft-result-continue"
           />
         }
@@ -298,8 +302,8 @@ function Locked({ onRoadmap }: { onRoadmap: () => void }) {
       ) : null}
       <View style={[styles.card, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface }]}>
         <Text style={[theme.typeScale.eyebrow, { color: theme.colors.textTertiary }]}>{t('finalTest.locked.otherWays')}</Text>
-        <OtherWay icon="Listening" label={t('finalTest.locked.listening')} onPress={() => nav.popTo('Main', { screen: 'Practice', params: { screen: 'ListeningTopics', initial: false } })} testID="ft-way-listening" />
-        <OtherWay icon="Pen" label={t('finalTest.locked.writing')} onPress={() => nav.popTo('Main', { screen: 'Practice', params: { screen: 'WritingHub', initial: false } })} testID="ft-way-writing" />
+        <OtherWay icon="Listening" label={t('finalTest.locked.listening')} onPress={() => nav.navigate(...toPracticeDetour('ListeningTopics'))} testID="ft-way-listening" />
+        <OtherWay icon="Pen" label={t('finalTest.locked.writing')} onPress={() => nav.navigate(...toPracticeDetour('WritingHub'))} testID="ft-way-writing" />
         {challengeDone ? null : (
           <OtherWay
             icon="Star"

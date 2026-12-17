@@ -7,6 +7,7 @@ import { Button, Chip, Mascot, RankBadge, Screen } from '../../../core/ui/compon
 import { UIIcon } from '../../../core/ui/icons';
 import { useTheme } from '../../../core/ui/theme';
 import { formatDateTime } from '../../../core/ui/logic/dateFormat';
+import { toMainTab } from '../../../app/navigation/crossTab';
 import type { RootStackParamList } from '../../../app/navigation/types';
 import { ScoreThresholdBar } from '../../practice/presentation/TimedTestParts';
 import { levelGap } from '../application/levelUseCases';
@@ -24,7 +25,7 @@ export function LevelUpResultScreen() {
   const theme = useTheme();
   const nav = useNavigation<Nav>();
   const { result: r } = useRoute<RouteProp<RootStackParamList, 'LevelUpResult'>>().params;
-  const toRoadmap = () => nav.navigate('Main', { screen: 'Roadmap' });
+  const toRoadmap = () => nav.popTo(...toMainTab({ screen: 'Roadmap' }));
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       toRoadmap();

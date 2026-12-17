@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
+import { useInTabs } from '../../../app/navigation/useInTabs';
 import type { PracticeStackParamList } from '../../../app/navigation/types';
 import { AssistantPromptCard, Button, Chip, InlineAlert, Screen, Tabs, Tag, Toast } from '../../../core/ui/components';
 import { UIIcon } from '../../../core/ui/icons';
@@ -29,6 +30,7 @@ const DRAFT_CARD_WIDTH = 260;
  */
 export function WritingHubScreen() {
   const { t, i18n } = useTranslation();
+  const inTabs = useInTabs();
   const theme = useTheme();
   const nav = useNavigation<Nav>();
   const params = useRoute<RouteProp<PracticeStackParamList, 'WritingHub'>>().params;
@@ -234,8 +236,8 @@ export function WritingHubScreen() {
   return (
     <View style={styles.flex}>
       <Screen
-        // BottomNav của tab đã chừa safe area dưới.
-        edges={[]}
+        // Trong tab thì BottomNav đã chừa safe area dưới.
+        edges={inTabs ? [] : ['bottom']}
         header={header}
         scroll={tab === 'prompts'}
         contentStyle={tab === 'prompts' ? styles.content : styles.listFrame}

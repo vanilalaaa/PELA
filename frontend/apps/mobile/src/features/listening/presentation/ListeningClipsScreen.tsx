@@ -4,6 +4,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 import { useLearnerStats } from '../../../app/hooks/useLearnerStats';
+import { useInTabs } from '../../../app/navigation/useInTabs';
 import type { PracticeStackParamList } from '../../../app/navigation/types';
 import { Screen, ScreenHeader, StarRating } from '../../../core/ui/components';
 import { UIIcon } from '../../../core/ui/icons';
@@ -21,6 +22,7 @@ type Nav = NativeStackNavigationProp<PracticeStackParamList>;
  */
 export function ListeningClipsScreen() {
   const { t } = useTranslation();
+  const inTabs = useInTabs();
   const theme = useTheme();
   const nav = useNavigation<Nav>();
   const { topic } = useRoute<RouteProp<PracticeStackParamList, 'ListeningClips'>>().params;
@@ -29,7 +31,7 @@ export function ListeningClipsScreen() {
   const s = vm.state;
 
   return (
-    <Screen edges={['top']} contentStyle={styles.content} testID="listening-clips">
+    <Screen edges={inTabs ? ['top'] : ['top', 'bottom']} contentStyle={styles.content} testID="listening-clips">
       <ScreenHeader
         inset
         onBack={() => nav.goBack()}
