@@ -79,4 +79,10 @@ describe('server giả Challenge', () => {
     const s = await repo.getSession('daily');
     expect(s.items.every((i) => i.source === 'new_vocab' && i.correctAnswer === null && i.word === null)).toBe(true);
   });
+
+  it('số câu trên Hub trước khi mở bằng số câu của phiên', async () => {
+    const { repo } = await setup(SUNDAY);
+    const { challenge } = await repo.getHub();
+    expect((await repo.getSession('weekly')).totalCount).toBe(challenge.questionCount);
+  });
 });

@@ -179,7 +179,8 @@ export function registerChallengeHandlers(server: FakeServer): void {
       type,
       sessionId: session?.sessionId ?? null,
       status: session?.status === 'completed' || completedByScenario ? 'completed' : session ? 'in_progress' : 'not_started',
-      questionCount: session?.totalCount ?? sizeOf(type),
+      // Chưa sinh phiên: đếm bằng cách sinh thử (cùng seed, không lưu) để khớp số câu lúc làm.
+      questionCount: session?.totalCount ?? generate(userId, type).totalCount,
       answeredCount: session?.status === 'completed' ? session.totalCount : 0,
       starsEarned: session?.starsEarned ?? (completedByScenario ? 4 : null),
       maxStars: maxStars(type),
