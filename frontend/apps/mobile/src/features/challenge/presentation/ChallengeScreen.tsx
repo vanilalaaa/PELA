@@ -110,7 +110,7 @@ export function ChallengeScreen() {
           <View style={styles.message}>
             <Mascot pose="comfort" width={100} />
             <Text style={[theme.typeScale.body, styles.center, { color: theme.colors.textSecondary }]}>{t('challenge.submitFailed')}</Text>
-            <Button label={t('common.retry')} variant="secondary" onPress={vm.retrySubmit} testID="challenge-retry-submit" />
+            <View style={styles.action}><Button label={t('common.retry')} variant="secondary" onPress={vm.retrySubmit} testID="challenge-retry-submit" /></View>
           </View>
         ) : (
           <LearningStateView kind="loading" />
@@ -319,7 +319,7 @@ function OpenErrorView({
         {t(`challenge.openError.${error}.title`)}
       </Text>
       <Text style={[theme.typeScale.body, styles.center, { color: theme.colors.textSecondary }]}>{t(`challenge.openError.${error}.body`)}</Text>
-      <Button label={action.label} onPress={action.run} testID="challenge-error-action" />
+      <View style={styles.action}><Button label={action.label} onPress={action.run} testID="challenge-error-action" /></View>
     </View>
   );
 }
@@ -331,4 +331,5 @@ const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   message: { alignItems: 'center', gap: 12, paddingVertical: 40 },
   center: { textAlign: 'center', alignSelf: 'stretch' },
+  action: { alignSelf: 'center' },
 });
