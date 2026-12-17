@@ -8,7 +8,7 @@ import { Button, InlineAlert, Input, Mascot, Screen, TextArea, Toast } from '../
 import { UIIcon } from '../../../core/ui/icons';
 import { formatDateTime } from '../../../core/ui/logic/dateFormat';
 import { useTheme } from '../../../core/ui/theme';
-import { TITLE_MAX, draftPromptSource } from '../application';
+import { TITLE_MAX, draftPromptSource, quotaLabel } from '../application';
 import type { WritingError } from '../application';
 import { PromptSourceChip } from './PromptSourceChip';
 import { useWritingComposeViewModel } from './useWritingComposeViewModel';
@@ -117,6 +117,7 @@ export function WritingComposeScreen() {
     return prompt?.taskType ? `${t(`writing.taskType.${prompt.taskType}`)} · ${range}` : range;
   })();
   const over = vm.check.status === 'tooLong';
+  const quota = quotaLabel(params.quota ?? null);
   const hint =
     vm.check.status === 'tooShort'
       ? t('writing.compose.tooShort', { count: vm.range.minWords - vm.check.count, min: vm.range.minWords })
@@ -130,15 +131,25 @@ export function WritingComposeScreen() {
         edges={['bottom']}
         contentStyle={styles.content}
         footer={
-          <Button
-            label={t('writing.compose.submit')}
-            size="lg"
-            fullWidth
-            loading={vm.submitting}
-            disabled={!vm.canSubmit}
-            onPress={() => void onSubmit()}
-            testID="writing-submit"
-          />
+          <View style={styles.footer}>
+            {quota ? (
+              <Text
+                style={[theme.typeScale.caption, styles.textCenter, { color: quota.exhausted ? theme.colors.warnFg : theme.colors.textTertiary }]}
+                testID="writing-compose-quota"
+              >
+                {t(quota.key, quota.values)}
+              </Text>
+            ) : null}
+            <Button
+              label={t('writing.compose.submit')}
+              size="lg"
+              fullWidth
+              loading={vm.submitting}
+              disabled={!vm.canSubmit}
+              onPress={() => void onSubmit()}
+              testID="writing-submit"
+            />
+          </View>
         }
         testID="writing-compose"
       >
@@ -217,6 +228,7 @@ function errorMessage(e: WritingError, t: (key: string, o?: Record<string, unkno
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { gap: 16 },
+  footer: { gap: 6 },
   center: { alignItems: 'center' },
   textCenter: { textAlign: 'center', alignSelf: 'stretch' },
   prompt: { padding: 20, gap: 8 },

@@ -10,7 +10,7 @@ import { UIIcon } from '../../../core/ui/icons';
 import { formatDayMonth } from '../../../core/ui/logic/dateFormat';
 import { useTheme } from '../../../core/ui/theme';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
-import { draftPromptSource, promptSourceBadge, showQuotaHeld, submissionTarget, submissionTitle, wordRangeOf } from '../application';
+import { draftPromptSource, promptSourceBadge, quotaLabel, showQuotaHeld, submissionTarget, submissionTitle, wordRangeOf } from '../application';
 import type { HistoryItem, HubTab, WritingBankPrompt, WritingDraft, WritingError } from '../application';
 import { PromptSourceChip } from './PromptSourceChip';
 import { WritingSubmittedTab } from './WritingSubmittedTab';
@@ -50,9 +50,9 @@ export function WritingHubScreen() {
 
   const onGenerate = async () => {
     const prompt = await vm.generate();
-    if (prompt && vm.topic) nav.navigate('WritingCompose', { prompt, topic: vm.topic });
+    if (prompt && vm.topic) nav.navigate('WritingCompose', { prompt, topic: vm.topic, quota: composeQuota });
   };
-  const openPrompt = (p: WritingBankPrompt) => nav.navigate('WritingCompose', { prompt: vm.choose(p), topic: vm.topic ?? undefined });
+  const openPrompt = (p: WritingBankPrompt) => nav.navigate('WritingCompose', { prompt: vm.choose(p), topic: vm.topic ?? undefined, quota: composeQuota });
   const openSubmission = (x: HistoryItem) =>
     submissionTarget(x) === 'result'
       ? nav.navigate('WritingResult', { submissionId: x.submissionId })
@@ -72,7 +72,7 @@ export function WritingHubScreen() {
     return (
     <Pressable
       key={d.draftId}
-      onPress={() => nav.navigate('WritingCompose', { draftId: d.draftId })}
+      onPress={() => nav.navigate('WritingCompose', { draftId: d.draftId, quota: composeQuota })}
       accessibilityRole="button"
       style={({ pressed }) => [rowStyle, styles.draftCard, pressed && styles.pressed]}
       testID={`writing-draft-${d.draftId}`}
@@ -159,19 +159,13 @@ export function WritingHubScreen() {
     );
   };
 
-  /** Lượt chấm còn lại hôm nay (API-54): nằm trong tab Bài đã nộp, ngay dưới thanh tab. */
-  const quotaChip = vm.quota ? (
-    <Chip
-      label={
-        vm.quota.limit != null
-          ? t('writing.hub.quota', { left: vm.quota.left, limit: vm.quota.limit })
-          : t('writing.hub.quotaLeft', { left: vm.quota.left })
-      }
-      tone={vm.quota.left > 0 ? 'sky' : 'coral'}
-      size="md"
-      testID="writing-quota"
-    />
+  /** Lượt chấm còn lại hôm nay (API-54): tab Đề bài, ngay dưới thẻ Thỏ PELA. */
+  const quota = quotaLabel(vm.quota);
+  const quotaChip = quota ? (
+    <Chip label={t(quota.key, quota.values)} tone={quota.exhausted ? 'coral' : 'sky'} size="md" testID="writing-quota" />
   ) : null;
+  // Soạn bài hiện cùng số lượt cạnh nút Nộp bài.
+  const composeQuota = vm.quota ?? undefined;
 
   const header = (
     <View style={styles.header}>
@@ -200,9 +194,10 @@ export function WritingHubScreen() {
         loading={vm.assistant.loading}
         disabled={vm.assistant.disabled}
         secondaryLabel={t('writing.hub.freeform')}
-        onSecondary={() => nav.navigate('WritingCompose', {})}
+        onSecondary={() => nav.navigate('WritingCompose', { quota: composeQuota })}
         testID={`writing-assistant-${vm.assistant.kind}`}
       />
+      {quotaChip}
       {!vm.online ? <InlineAlert tone="info" message={t('writing.hub.offline')} testID="writing-offline" /> : null}
       {vm.online && vm.stale ? (
         <InlineAlert
@@ -248,7 +243,6 @@ export function WritingHubScreen() {
         ) : (
           <WritingSubmittedTab
             vm={submitted}
-            top={quotaChip}
             onOpen={openSubmission}
             onShowPrompts={() => setTab('prompts')}
           />

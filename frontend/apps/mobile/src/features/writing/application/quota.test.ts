@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextQuota, showQuotaHeld } from './quota';
+import { nextQuota, quotaLabel, showQuotaHeld } from './quota';
 
 describe('nextQuota: giữ số lượt chấm gần nhất (API-54)', () => {
   it('lấy số mới khi server trả', () => {
@@ -31,5 +31,18 @@ describe('showQuotaHeld: nhãn "Chờ lượt chấm" trên thẻ nháp', () => 
   });
   it('nháp đang viết không có nhãn', () => {
     expect(showQuotaHeld({ status: 'editing' }, { left: 0, limit: 5 })).toBe(false);
+  });
+});
+
+describe('quotaLabel', () => {
+  it('chưa biết số lượt thì không hiện gì', () => {
+    expect(quotaLabel(null)).toBeNull();
+  });
+  it('có hạn mức thì hiện x/y, không có thì chỉ hiện số còn lại', () => {
+    expect(quotaLabel({ left: 4, limit: 5 })).toEqual({ key: 'writing.hub.quota', values: { left: 4, limit: 5 }, exhausted: false });
+    expect(quotaLabel({ left: 2, limit: null })).toEqual({ key: 'writing.hub.quotaLeft', values: { left: 2 }, exhausted: false });
+  });
+  it('còn 0 lượt thì đánh dấu cảnh báo', () => {
+    expect(quotaLabel({ left: 0, limit: 5 })?.exhausted).toBe(true);
   });
 });

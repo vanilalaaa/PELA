@@ -59,9 +59,12 @@ export type WritingComposeParams = {
   draftId?: string;
   prompt?: WritingPromptChoice;
   topic?: string;
+  /** Lượt chấm Hub vừa tải (API-54); Soạn bài chỉ mở từ Hub. */
+  quota?: GradingQuota;
 };
 
 import type { FinalTestResult, FinalTestStatus } from '../../features/finalTest/application/types';
+import type { GradingQuota } from '../../features/writing/application/quota';
 import type { WritingPromptChoice } from '../../features/writing/application/types';
 import type { LevelUpResult } from '../../features/level/application/types';
 

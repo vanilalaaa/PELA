@@ -22,3 +22,12 @@ export function nextQuota(prev: GradingQuota | null, list: Pick<WritingPromptLis
  */
 export const showQuotaHeld = (draft: Pick<WritingDraft, 'status'>, quota: GradingQuota | null): boolean =>
   draft.status === 'quotaHeld' && !(quota && quota.left > 0);
+
+/** Câu hiện số lượt chấm: chọn chuỗi theo việc có biết hạn mức hay không; `exhausted` để tô màu cảnh báo. */
+export function quotaLabel(quota: GradingQuota | null) {
+  if (!quota) return null;
+  const exhausted = quota.left <= 0;
+  return quota.limit != null
+    ? ({ key: 'writing.hub.quota', values: { left: quota.left, limit: quota.limit }, exhausted } as const)
+    : ({ key: 'writing.hub.quotaLeft', values: { left: quota.left }, exhausted } as const);
+}
