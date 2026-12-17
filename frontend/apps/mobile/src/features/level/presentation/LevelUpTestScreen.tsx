@@ -7,6 +7,7 @@ import { AnswerOption, Button, ConfirmDialog, IconButton, InlineAlert, ProgressB
 import { PelaIcon, UIIcon } from '../../../core/ui/icons';
 import { useTheme } from '../../../core/ui/theme';
 import { formatMmSs } from '../../../core/application/countdown';
+import { toChangeLevel } from '../../../app/navigation/crossTab';
 import type { RootStackParamList } from '../../../app/navigation/types';
 import { QuestionText, TimerChip } from '../../practice/presentation/TimedTestParts';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
@@ -26,13 +27,13 @@ export function LevelUpTestScreen() {
   const [confirmSubmit, setConfirmSubmit] = useState(false);
   const vm = useLevelUpTestViewModel(
     (result) => nav.replace('LevelUpResult', { result }),
-    () => nav.navigate('ChangeLevel'),
+    () => nav.popTo(...toChangeLevel()),
   );
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (vm.submit.kind === 'submitting') return true;
-      nav.navigate('ChangeLevel');
+      nav.popTo(...toChangeLevel());
       return true;
     });
     return () => sub.remove();
@@ -80,7 +81,7 @@ export function LevelUpTestScreen() {
           accessibilityLabel={t('level.test.exit')}
           disabled={s.kind === 'submitting'}
           renderIcon={(c, sz) => <UIIcon name="Close" size={sz} color={c} />}
-          onPress={() => nav.navigate('ChangeLevel')}
+          onPress={() => nav.popTo(...toChangeLevel())}
           testID="level-exit"
         />
         <View style={styles.flex}>

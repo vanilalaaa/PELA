@@ -1,10 +1,10 @@
 import { CommonActions, StackActions, StackRouter, type CommonNavigationAction, type StackActionType } from '@react-navigation/routers';
 import { describe, expect, it } from 'vitest';
-import { toMainTab, toPracticeDetour } from './crossTab';
+import { toChangeLevel, toMainTab, toPracticeDetour } from './crossTab';
 
 const router = StackRouter({});
 const options = {
-  routeNames: ['Main', 'FinalTestResult', 'PracticeDetour'],
+  routeNames: ['Main', 'FinalTestResult', 'PracticeDetour', 'ChangeLevel', 'LevelUpTest'],
   routeParamList: {},
   routeGetIdList: {},
 };
@@ -38,5 +38,20 @@ describe('điều hướng chéo tab từ màn ở stack gốc', () => {
       'FinalTestResult',
       'Main',
     ]);
+  });
+});
+
+describe('từ màn thi lên cấp về Đổi cấp', () => {
+  const onLevelUpTest = (): State =>
+    router.getRehydratedState({ stale: true, index: 2, routes: [{ name: 'Main' }, { name: 'ChangeLevel' }, { name: 'LevelUpTest' }] }, options);
+
+  it('quay về Đổi cấp đang có, Back từ đó về Main', () => {
+    const state = run(onLevelUpTest(), StackActions.popTo(...toChangeLevel()));
+    expect(names(state)).toEqual(['Main', 'ChangeLevel']);
+    expect(names(run(state, CommonActions.goBack()))).toEqual(['Main']);
+  });
+
+  it('navigate thường sẽ chồng thêm Đổi cấp', () => {
+    expect(names(run(onLevelUpTest(), CommonActions.navigate(...toChangeLevel())))).toEqual(['Main', 'ChangeLevel', 'LevelUpTest', 'ChangeLevel']);
   });
 });

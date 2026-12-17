@@ -12,3 +12,6 @@ export const toMainTab = (params: NavigatorScreenParams<MainTabParamList>) => ['
  * ngay trên màn hiện tại để Back quay lại đúng màn đó.
  */
 export const toPracticeDetour = (screen: 'ListeningTopics' | 'WritingHub') => ['PracticeDetour', { screen }] as const;
+
+/** Từ màn thi lên cấp về "Đổi cấp" đang nằm dưới; dùng với `popTo` cùng lý do như `toMainTab`. */
+export const toChangeLevel = () => ['ChangeLevel'] as const;
