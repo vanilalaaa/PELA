@@ -21,7 +21,7 @@ type Badges = Entry['featuredBadges'];
 export interface LeaderboardSources {
   /** Id bạn bè hiện tại (đã bỏ người chặn). */
   friendIds(): Promise<string[]>;
-  myName(): string;
+  myName(): Promise<string>;
   myBadges(): Promise<Badges>;
 }
 
@@ -59,7 +59,7 @@ export function registerLeaderboardHandlers(server: FakeServer, sources: Leaderb
     const mine = period === 'weekly' ? stats.weeklyStars(userId) : stats.totals(userId).starTotal;
     const me: Omit<Entry, 'rank'> = {
       userId,
-      fullName: sources.myName(),
+      fullName: await sources.myName(),
       avatarUrl: null,
       starTotal: mine,
       featuredBadges: await sources.myBadges(),

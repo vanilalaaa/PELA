@@ -18,6 +18,7 @@ import {
 import { createApiChallengeRepository } from '../features/challenge/infrastructure/ApiChallengeRepository';
 import { registerLeaderboardHandlers } from '../features/gamification/infrastructure/mock/leaderboardHandlers';
 import { registerChallengeHandlers } from '../features/challenge/infrastructure/mock/challengeHandlers';
+import { readMockProfileName } from '../features/profile/infrastructure/MockProfileRepository';
 import { AUTH_FIXTURE, registerAuthHandlers } from '../features/auth/infrastructure/mock/authHandlers';
 import { registerListeningHandlers } from '../features/listening/infrastructure/mock/listeningHandlers';
 import { registerWritingHandlers } from '../features/writing/infrastructure/mock/writingHandlers';
@@ -39,12 +40,12 @@ const MOCK_MODES: readonly DevMockMode[] = ['normal', 'error', 'empty'];
 
 export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSessionExpired, getDatabase, getUseCases }) => {
   const server = createFakeServer({ store: mockStore, latencyMs: () => pickMockLatency(Math.random()) });
-  registerAuthHandlers(server, { legacyAccountStore: mockStore });
+  registerAuthHandlers(server, { legacyAccountStore: mockStore, fullName: () => readMockProfileName(mockStore) });
   registerListeningHandlers(server);
   registerChallengeHandlers(server);
   registerLeaderboardHandlers(server, {
     friendIds: () => readMockFriendIds(mockStore),
-    myName: () => AUTH_FIXTURE.me.fullName,
+    myName: async () => (await readMockProfileName(mockStore)) ?? AUTH_FIXTURE.me.fullName,
     myBadges: async () =>
       (await readMockBadges(mockStore))
         .filter((b) => b.isDisplayed)
@@ -119,7 +120,11 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
       },
       scenarios: () => server.scenarios(),
       setScenario: (id, active) => server.setScenario(id, active),
-      resetFakeServer: () => server.reset(),
+      resetFakeServer: async () => {
+        server.reset();
+        // Họ tên đã sửa ở Hồ sơ là một phần trạng thái server giả (`/me` đọc nó), đặt lại cùng lúc.
+        await Promise.all([resetMockProfile(mockStore), getUseCases().profile.snapshots.clear()]);
+      },
     },
   };
 };

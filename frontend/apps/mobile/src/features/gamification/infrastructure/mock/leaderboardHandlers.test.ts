@@ -11,7 +11,7 @@ const FRIEND = '6f1c2a3b-0000-4000-8000-000000000002';
 
 async function setup() {
   const server = createFakeServer({ now: () => Date.parse('2026-12-18T03:00:00Z') });
-  registerLeaderboardHandlers(server, { friendIds: async () => [FRIEND], myName: () => 'Demo', myBadges: async () => [] });
+  registerLeaderboardHandlers(server, { friendIds: async () => [FRIEND], myName: async () => 'Demo', myBadges: async () => [] });
   const tokenStore = createMemoryTokenStore();
   const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: server.fetch });
   await tokenStore.set(server.sessions.issue(ME));

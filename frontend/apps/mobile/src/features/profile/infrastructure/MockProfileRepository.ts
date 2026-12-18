@@ -33,6 +33,11 @@ const GOOGLE_KEY = 'mock.account.google';
 export const setMockGoogleAccount = (store: KeyValueStore, on: boolean) => (on ? store.set(GOOGLE_KEY, '1') : store.remove(GOOGLE_KEY));
 export const readMockGoogleAccount = async (store: KeyValueStore) => (await store.get(GOOGLE_KEY)) === '1';
 
+/** Họ tên đã sửa ở Hồ sơ (UC-04); null = chưa sửa. `/me`, Xếp hạng đọc cùng giá trị này để một tên duy nhất. */
+export async function readMockProfileName(store: KeyValueStore): Promise<string | null> {
+  return (await readOverrides(store)).fullName ?? null;
+}
+
 export const resetMockProfile = (store: KeyValueStore) => store.remove(KEY);
 
 /**

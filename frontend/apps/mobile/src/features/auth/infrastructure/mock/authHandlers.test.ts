@@ -38,6 +38,16 @@ describe('server giả: auth (ApiAuthRepository)', () => {
     await expect(repo.login({ email: 'a@b.c', password: 'WrongPass1' })).rejects.toMatchObject({ status: 401, code: 'INVALID_CREDENTIALS' });
   });
 
+  it('/me lấy họ tên đã sửa ở Hồ sơ nếu có (một nguồn tên cho /me, Hồ sơ, Xếp hạng)', async () => {
+    const server = createFakeServer({ now: () => NOW });
+    registerAuthHandlers(server, { legacyAccountStore: createMemoryKeyValueStore(), fullName: async () => 'Tên Đã Sửa' });
+    const tokenStore = createMemoryTokenStore();
+    const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: server.fetch });
+    const repo = createApiAuthRepository(client);
+    await tokenStore.set(await repo.login({ email: 'a@b.c', password: 'Abcdef12' }));
+    expect((await repo.getMe()).fullName).toBe('Tên Đã Sửa');
+  });
+
   it('chưa đăng nhập: /me → 401', async () => {
     await expect(setup().repo.getMe()).rejects.toMatchObject({ status: 401 });
   });

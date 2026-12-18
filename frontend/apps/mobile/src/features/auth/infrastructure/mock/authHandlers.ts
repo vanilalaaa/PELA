@@ -40,6 +40,8 @@ const RESET_TOKEN = 'fake-reset-token';
 export interface AuthHandlerDeps {
   /** Kho của mock tài khoản kiểu cũ: email đã xóa tài khoản → 403 ACCOUNT_PENDING_DELETION khi đăng nhập lại. */
   legacyAccountStore?: KeyValueStore;
+  /** Họ tên người học đã sửa ở Hồ sơ; null = giữ tên mẫu. Nguồn chung của `/me`, Hồ sơ và Xếp hạng. */
+  fullName?: () => Promise<string | null>;
 }
 
 const emailOf = (body: unknown) => String((body as { email?: unknown } | undefined)?.email ?? '').trim().toLowerCase();
@@ -136,5 +138,5 @@ export function registerAuthHandlers(server: FakeServer, deps: AuthHandlerDeps =
     { public: true },
   );
 
-  server.on('GET /me', () => reply<Schemas['Me']>(200, data.me));
+  server.on('GET /me', async () => reply<Schemas['Me']>(200, { ...data.me, fullName: (await deps.fullName?.()) ?? data.me.fullName }));
 }
