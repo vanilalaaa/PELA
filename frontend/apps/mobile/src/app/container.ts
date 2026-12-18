@@ -188,6 +188,7 @@ const mockWiring = createMockWiring({
 /** Mock kiểu cũ (tạm, xem legacyMocks.ts). */
 const legacyMocks = createLegacyMocks(mockStore, {
   fullName: () => useSession.getState().me?.fullName ?? null,
+  username: () => useSession.getState().me?.username ?? null,
   email: () => useSession.getState().me?.email ?? null,
   newTokens: mockWiring ? () => mockWiring.issueSession() : undefined,
   stats: mockWiring?.learnerStats(() => useSession.getState().me?.userId ?? ''),

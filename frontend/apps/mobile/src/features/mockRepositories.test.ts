@@ -3,6 +3,7 @@
  * mà UI cần, và 3 chế độ dev (bình thường / rỗng / lỗi) hoạt động. Dùng fake timer cho độ trễ 300–800 ms.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import authFixture from '@pela/fixtures/mock/auth.json';
 import { useDevMockSettings } from '../core/infrastructure/mock';
 import { createMemoryKeyValueStore } from '../core/infrastructure/storage/keyValueStore';
 import { createMockFinalTestRepository } from './finalTest/infrastructure/MockFinalTestRepository';
@@ -123,6 +124,13 @@ describe('Mock repositories', () => {
   it('profile: đổi tên trả hồ sơ mới', async () => {
     const p = await run(createMockProfileRepository().updateFullName('Lan'));
     expect(p.fullName).toBe('Lan');
+  });
+
+  it('profile: username mặc định là username của phiên (/me), trùng fixture auth', async () => {
+    const p = await run(createMockProfileRepository(undefined, () => null, undefined, () => 'demo_minhanh').getProfile());
+    expect(p.username).toBe(authFixture.me.username);
+    const fallback = await run(createMockProfileRepository().getProfile());
+    expect(fallback.username).toBe(authFixture.me.username);
   });
 
   it('social: tìm bạn theo tên', async () => {

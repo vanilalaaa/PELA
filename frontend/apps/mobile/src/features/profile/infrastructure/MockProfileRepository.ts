@@ -38,6 +38,11 @@ export async function readMockProfileName(store: KeyValueStore): Promise<string 
   return (await readOverrides(store)).fullName ?? null;
 }
 
+/** Username đã sửa ở Hồ sơ; null = chưa sửa. `/me` đọc cùng giá trị này. */
+export async function readMockProfileUsername(store: KeyValueStore): Promise<string | null> {
+  return (await readOverrides(store)).username ?? null;
+}
+
 export const resetMockProfile = (store: KeyValueStore) => store.remove(KEY);
 
 /**
@@ -49,6 +54,7 @@ export function createMockProfileRepository(
   store: KeyValueStore = createMemoryKeyValueStore(),
   getFullName: () => string | null = () => null,
   stats?: LearnerStatsPort,
+  getUsername: () => string | null = () => null,
 ): ProfileRepository {
   const current = async (): Promise<Profile> => {
     const o = await readOverrides(store);
@@ -60,6 +66,7 @@ export function createMockProfileRepository(
       ...base,
       ...totals,
       fullName: getFullName() ?? base.fullName,
+      username: getUsername() ?? base.username,
       hasPassword: !(await readMockGoogleAccount(store)),
       ...o,
       cefrLevel: await mockCurrentLevel(store),

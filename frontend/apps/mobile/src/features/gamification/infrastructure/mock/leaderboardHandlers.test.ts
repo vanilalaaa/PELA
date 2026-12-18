@@ -1,3 +1,4 @@
+import socialFixture from '@pela/fixtures/mock/social.json';
 import { describe, expect, it } from 'vitest';
 import { createFakeServer } from '../../../../core/infrastructure/fakeServer';
 import { BASE_STAR_TOTAL, learnerStats } from '../../../../core/infrastructure/fakeServer/learnerStats';
@@ -36,6 +37,17 @@ describe('server giả Leaderboard', () => {
     expect(totals).toEqual([...totals].sort((a, b) => b - a));
     expect(board.entries.map((e) => e.fullName)).not.toContain('Phạm Minh Châu');
     expect(board.entries.map((e) => e.fullName)).not.toContain('Vũ Hải Đăng');
+  });
+
+  it('username của từng dòng trùng hồ sơ người khác (social.json)', async () => {
+    const { server } = await setup();
+    const token = server.sessions.issue(ME).accessToken;
+    const res = await server.fetch(`${server.baseUrl}/leaderboard?scope=global&period=all_time`, { headers: { Authorization: `Bearer ${token}` } });
+    const body = (await res.json()) as { entries: { userId: string; username?: string | null; isMe: boolean }[] };
+    const byId = new Map(socialFixture.users.map((u) => [u.userId, u.username]));
+    const others = body.entries.filter((e) => !e.isMe);
+    expect(others.length).toBeGreaterThan(0);
+    for (const e of others) expect(e.username).toBe(byId.get(e.userId));
   });
 
   it('kịch bản ngoài Top: mình chỉ có ở me', async () => {

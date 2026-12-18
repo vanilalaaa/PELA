@@ -22,6 +22,8 @@ import { createMockLevelRepository } from '../features/level/infrastructure/Mock
 
 export interface LegacyMockSession {
   fullName(): string | null;
+  /** Username của phiên đăng nhập (`/me`); null = chưa có. */
+  username?: () => string | null;
   email(): string | null;
   /** Token sau khi đổi mật khẩu ở mock tài khoản; bỏ trống = token mẫu của mock. */
   newTokens?: () => { accessToken: string; refreshToken: string };
@@ -39,7 +41,7 @@ export function createLegacyMocks(mockStore: KeyValueStore, session: LegacyMockS
     roadmap: () => createMockRoadmapRepository(mockStore),
     lesson: () => createMockLessonRepository(mockStore, session.stats),
     finalTest: () => createMockFinalTestRepository(mockStore),
-    profile: () => createMockProfileRepository(mockStore, session.fullName, session.stats),
+    profile: () => createMockProfileRepository(mockStore, session.fullName, session.stats, session.username),
     account: () => createMockAccountRepository(mockStore, session.email, session.newTokens),
     social: () => createMockSocialRepository(mockStore),
     gamification: () => createMockGamificationRepository(mockStore),

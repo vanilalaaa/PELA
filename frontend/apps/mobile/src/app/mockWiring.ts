@@ -18,7 +18,7 @@ import {
 import { createApiChallengeRepository } from '../features/challenge/infrastructure/ApiChallengeRepository';
 import { registerLeaderboardHandlers } from '../features/gamification/infrastructure/mock/leaderboardHandlers';
 import { registerChallengeHandlers } from '../features/challenge/infrastructure/mock/challengeHandlers';
-import { readMockProfileName } from '../features/profile/infrastructure/MockProfileRepository';
+import { readMockProfileName, readMockProfileUsername } from '../features/profile/infrastructure/MockProfileRepository';
 import { AUTH_FIXTURE, registerAuthHandlers } from '../features/auth/infrastructure/mock/authHandlers';
 import { registerListeningHandlers } from '../features/listening/infrastructure/mock/listeningHandlers';
 import { registerWritingHandlers } from '../features/writing/infrastructure/mock/writingHandlers';
@@ -40,7 +40,7 @@ const MOCK_MODES: readonly DevMockMode[] = ['normal', 'error', 'empty'];
 
 export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSessionExpired, getDatabase, getUseCases }) => {
   const server = createFakeServer({ store: mockStore, latencyMs: () => pickMockLatency(Math.random()) });
-  registerAuthHandlers(server, { legacyAccountStore: mockStore, fullName: () => readMockProfileName(mockStore) });
+  registerAuthHandlers(server, { legacyAccountStore: mockStore, fullName: () => readMockProfileName(mockStore), username: () => readMockProfileUsername(mockStore) });
   registerListeningHandlers(server);
   registerChallengeHandlers(server);
   registerLeaderboardHandlers(server, {
