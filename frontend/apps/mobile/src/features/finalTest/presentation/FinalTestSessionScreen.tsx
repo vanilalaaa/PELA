@@ -139,9 +139,9 @@ export function FinalTestSessionScreen() {
         </>
       }
     >
-      <LessonTopBar progress={(vm.number.n - 1) / Math.max(vm.number.total, 1)} counter={`${vm.number.n}/${vm.number.total}`} onClose={() => setConfirm('exit')} />
+      <LessonTopBar progress={(vm.number.n - 1) / Math.max(vm.number.total, 1)} position={vm.number.n} total={vm.number.total} onClose={() => setConfirm('exit')} />
       <QuestionHeader
-        eyebrow={t('finalTest.session.eyebrow', { n: vm.number.n, total: vm.number.total, type: t(`lesson.type.${q.type}`) })}
+        eyebrow={t(vm.topicName ? 'finalTest.session.eyebrow' : 'finalTest.session.eyebrowNoTopic', { topic: vm.topicName })}
         title={q.type === 'spelling' ? `${t('lesson.question.title.spelling')} ${q.prompt}` : t(`lesson.question.title.${q.type}`)}
       />
       {body}

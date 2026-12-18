@@ -718,7 +718,7 @@
       "fill_blank": "Fill in the blank"
     },
     "question": {
-      "eyebrow": "Question {{n}}/{{total}} · {{type}}",
+      "eyebrow": "Lesson · {{topic}} · Lesson {{order}}",
       "title": {
         "mcq": "What does this word mean?",
         "listen_choose": "Which word do you hear?",
@@ -805,7 +805,8 @@
       "unknown": "The service is busy. Try again in a few minutes."
     },
     "session": {
-      "eyebrow": "Question {{n}}/{{total}} · {{type}}",
+      "eyebrow": "Final Test · {{topic}}",
+      "eyebrowNoTopic": "Final Test",
       "next": "Next",
       "submit": "Submit",
       "submitTitle": "Submit the test?",
@@ -1457,7 +1458,7 @@
       "offlineBody": "Please connect to the internet to load the clips for the first time."
     },
     "session": {
-      "eyebrow": "Listening · {{topic}} · Question {{index}}/{{total}}",
+      "eyebrow": "Listening · {{topic}}",
       "heading": {
         "choose_heard": "Listen and choose the right phrase",
         "fill_blank": "Listen and fill in the missing word",

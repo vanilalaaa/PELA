@@ -718,7 +718,7 @@
       "fill_blank": "Điền vào chỗ trống"
     },
     "question": {
-      "eyebrow": "Câu {{n}}/{{total}} · {{type}}",
+      "eyebrow": "Bài học · {{topic}} · Bài {{order}}",
       "title": {
         "mcq": "Từ này nghĩa là gì?",
         "listen_choose": "Bạn nghe thấy từ nào?",
@@ -805,7 +805,8 @@
       "unknown": "Hệ thống đang bận. Vui lòng thử lại sau ít phút."
     },
     "session": {
-      "eyebrow": "Câu {{n}}/{{total}} · {{type}}",
+      "eyebrow": "Final Test · {{topic}}",
+      "eyebrowNoTopic": "Final Test",
       "next": "Tiếp theo",
       "submit": "Nộp bài",
       "submitTitle": "Nộp bài?",
@@ -1450,7 +1451,7 @@
       "offlineBody": "Vui lòng kết nối mạng để tải danh sách bài nghe lần đầu."
     },
     "session": {
-      "eyebrow": "Luyện nghe · {{topic}} · Câu {{index}}/{{total}}",
+      "eyebrow": "Luyện nghe · {{topic}}",
       "heading": {
         "choose_heard": "Nghe và chọn cụm từ đúng",
         "fill_blank": "Nghe và điền từ còn thiếu",

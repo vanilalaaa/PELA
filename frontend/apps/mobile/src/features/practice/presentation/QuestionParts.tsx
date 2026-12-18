@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { useTranslation } from 'react-i18next';
-import { Button, IconButton, ProgressBar } from '../../../core/ui/components';
+import { Button, IconButton, ProgressBar, StatPill } from '../../../core/ui/components';
 import { UIIcon } from '../../../core/ui/icons';
 import { bunnyFast, turtleSlow } from '../../../core/ui/brand/brandSvgs';
 import { useTheme } from '../../../core/ui/theme';
@@ -13,10 +13,9 @@ import { capitalize, splitBlank } from '../../lesson/application/lessonView';
  * Phần câu hỏi dùng chung cho Bài học (19–23), Final Test (26) và Thử thách (36). Chữ và testID giữ khoá `lesson.*`.
  */
 
-/** Thanh trên 19–23: ✕ · tiến độ · (19: số mục). Figma bỏ pill sao (GAP-62). */
-export function LessonTopBar({ progress, counter, onClose }: { progress: number; counter?: string; onClose: () => void }) {
+/** Thanh trên mọi màn làm bài (GAP-97): ✕ · tiến độ · pill đếm n/N, không pill sao. */
+export function LessonTopBar({ progress, position, total, onClose }: { progress: number; position: number; total: number; onClose: () => void }) {
   const { t } = useTranslation();
-  const theme = useTheme();
   return (
     <View style={styles.topBar}>
       <IconButton
@@ -29,7 +28,7 @@ export function LessonTopBar({ progress, counter, onClose }: { progress: number;
       <View style={styles.flex}>
         <ProgressBar progress={progress} height={10} />
       </View>
-      {counter ? <Text style={[theme.typeScale.bodyStrong, { color: theme.colors.textTertiary }]}>{counter}</Text> : null}
+      <StatPill kind="counter" value={position} text={`${position}/${total}`} testID="lesson-counter" />
     </View>
   );
 }
@@ -44,7 +43,7 @@ export function QuestionTitle({ title }: { title: string }) {
   );
 }
 
-/** "CÂU n/N · DẠNG" + tiêu đề câu hỏi. */
+/** Dòng nhãn ngữ cảnh (không chứa số câu, đã có pill đếm) + tiêu đề câu hỏi. */
 export function QuestionHeader({ eyebrow, title }: { eyebrow: string; title: string }) {
   const theme = useTheme();
   return (
@@ -190,7 +189,7 @@ export function LetterTiles({
   const used = new Set(picked);
   return (
     <View style={styles.gap16}>
-      <View style={styles.slots}>
+      <View style={[styles.slots, slots > 9 ? styles.slotsTight : null]}>
         {Array.from({ length: slots }, (_, i) => {
           const idx = picked[i];
           const letter = idx !== undefined ? item.options[idx] : undefined;
@@ -213,7 +212,12 @@ export function LetterTiles({
                 },
               ]}
             >
-              {filled ? <Text style={[theme.typeScale.answerLabel, { color: theme.colors.textPrimary }]}>{letter}</Text> : null}
+              {filled ? (
+                // Từ dài (12 chữ) làm ô hẹp ~33dp: giới hạn cỡ chữ lớn để chữ rộng như W, Q không chạm viền ô.
+                <Text style={[theme.typeScale.answerLabel, { color: theme.colors.textPrimary }]} maxFontSizeMultiplier={1.1}>
+                  {letter}
+                </Text>
+              ) : null}
             </Pressable>
           );
         })}
@@ -382,6 +386,8 @@ const styles = StyleSheet.create({
   speedOpt: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 14, borderRadius: 999 },
   // Ô co theo chiều rộng (tối đa 48 như Figma) để từ dài vẫn nằm một hàng.
   slots: { flexDirection: 'row', justifyContent: 'center', gap: 8, paddingVertical: 10 },
+  // Từ dài (>9 chữ): khe hẹp lại để mỗi ô đủ rộng cho chữ ở cỡ chữ lớn.
+  slotsTight: { gap: 4 },
   slot: { flex: 1, maxWidth: 48, height: 56, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, paddingHorizontal: 24 },
   tile: { width: 48, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },

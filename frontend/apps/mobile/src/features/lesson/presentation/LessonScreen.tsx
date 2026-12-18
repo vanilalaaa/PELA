@@ -150,7 +150,7 @@ export function LessonScreen() {
         contentStyle={styles.gap16}
         footer={<Button label={t('lesson.card.next')} size="lg" fullWidth onPress={vm.nextCard} testID="lesson-next-card" />}
       >
-        <LessonTopBar progress={vm.progress} counter={`${vm.number.n}/${vm.number.total}`} onClose={askExit} />
+        <LessonTopBar progress={vm.progress} position={vm.number.n} total={vm.number.total} onClose={askExit} />
         <FlashcardView item={item} playing={vm.playing} onPlay={(r) => void vm.play(item.vocab.audioUrl, r)} />
         {exitDialog}
       </Screen>
@@ -167,9 +167,9 @@ export function LessonScreen() {
           )
         }
       >
-        <LessonTopBar progress={vm.progress} onClose={askExit} />
+        <LessonTopBar progress={vm.progress} position={vm.number.n} total={vm.number.total} onClose={askExit} />
         <QuestionHeader
-          eyebrow={t('lesson.question.eyebrow', { n: vm.number.n, total: vm.number.total, type: t(`lesson.type.${item.type}`) })}
+          eyebrow={t('lesson.question.eyebrow', { topic: vm.content?.topicName ?? '', order: vm.content?.lessonOrder ?? 0 })}
           title={t(`lesson.question.title.${item.type}`)}
         />
         <QuestionBody vm={vm} item={item} contentVocab={vocabOf(content, item.vocabId)} />
