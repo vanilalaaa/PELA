@@ -175,7 +175,7 @@ export function UserProfileScreen() {
             {t('userProfile.badges').toLocaleUpperCase()}
           </Text>
           {p.displayedBadges.length > 0 ? (
-            <View style={[styles.featured, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface }]}>
+            <View style={styles.featured}>
               {p.displayedBadges.map((b) => (
                 <View key={b.badgeId} style={styles.featuredItem} accessible accessibilityLabel={b.description}>
                   <AchievementBadge category={b.category} tier={b.tier} width={56} />
@@ -289,7 +289,7 @@ const styles = StyleSheet.create({
   streak: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 64, paddingHorizontal: 16 },
   friendsChip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 56, borderRadius: 9999 },
   card: { borderRadius: 20, paddingHorizontal: 16, paddingVertical: 12, gap: 8 },
-  featured: { flexDirection: 'row', justifyContent: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 24 },
+  featured: { flexDirection: 'row', justifyContent: 'center', gap: 12, paddingVertical: 4 },
   featuredItem: { flex: 1, maxWidth: 92, alignItems: 'center', gap: 4 },
   sheet: { gap: 12 },
 });

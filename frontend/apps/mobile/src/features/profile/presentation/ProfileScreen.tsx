@@ -161,7 +161,7 @@ export function ProfileScreen() {
           </Pressable>
         </View>
         {p.displayedBadges.length > 0 ? (
-          <View style={[styles.featured, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface }]}>
+          <View style={styles.featured}>
             {p.displayedBadges.map((b) => (
               <FeaturedBadge key={b.badgeId} badge={b} />
             ))}
@@ -338,7 +338,7 @@ const styles = StyleSheet.create({
   card: { borderRadius: 20, paddingHorizontal: 16, paddingVertical: 12, gap: 6 },
   rowHead: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 30 },
   link: { minHeight: 44, justifyContent: 'center' },
-  featured: { flexDirection: 'row', justifyContent: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 24 },
+  featured: { flexDirection: 'row', justifyContent: 'center', gap: 12, paddingVertical: 4 },
   featuredItem: { flex: 1, maxWidth: 92, alignItems: 'center', gap: 4 },
   emptyPins: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 24, padding: 16, gap: 12, alignItems: 'center' },
   report: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16, minHeight: 72 },
