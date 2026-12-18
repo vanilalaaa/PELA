@@ -271,6 +271,13 @@ export function BlankSentence({
   const { t } = useTranslation();
   const theme = useTheme();
   const { before, after } = splitBlank(prompt);
+  const words = before.split(/\s+/).filter(Boolean);
+  const lastWord = words[words.length - 1] ?? '';
+  const leading = words.slice(0, -1);
+  // Đuôi câu: phần dính liền ô trống (dấu câu) đi cùng ô; các từ còn lại chảy tự do như đầu câu. Ngoặc đóng gắn vào từ cuối.
+  const closed = after ? `${after}”` : '”';
+  const stuck = /^\S+/.exec(closed)?.[0] ?? '';
+  const tailWords = closed.slice(stuck.length).split(/\s+/).filter(Boolean);
   const item = { options, hint };
   const tone =
     state === 'correct'
@@ -284,8 +291,14 @@ export function BlankSentence({
     <View style={styles.gap16}>
       <View style={[styles.sentenceCard, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface }]}>
         <View style={styles.sentence}>
-          {before ? <Text style={[theme.typeScale.body, { color: theme.colors.textSecondary }]}>{`“${before}`}</Text> : null}
+          {/* Từng từ là một mục xuống dòng độc lập; từ cuối giữ cùng ô trống và đuôi câu để ô trống luôn nằm cùng dòng với chữ. */}
+          {leading.map((w, i) => (
+            <Text key={i} style={[theme.typeScale.body, { color: theme.colors.textSecondary }]}>{`${i === 0 ? '“' : ''}${w} `}</Text>
+          ))}
           <View style={styles.blankRow}>
+            {lastWord ? (
+              <Text style={[theme.typeScale.body, { color: theme.colors.textSecondary }]}>{`${leading.length === 0 ? '“' : ''}${lastWord}`}</Text>
+            ) : null}
             <Pressable
               disabled={locked || !value}
               onPress={() => onChange(null)}
@@ -302,8 +315,13 @@ export function BlankSentence({
             >
               {value ? <Text style={[theme.typeScale.answerLabel, { color: tone?.fg ?? theme.colors.textBrand }]}>{value}</Text> : null}
             </Pressable>
-            {after ? <Text style={[theme.typeScale.body, { color: theme.colors.textSecondary }]}>{`${after}”`}</Text> : null}
+            {stuck ? <Text style={[theme.typeScale.body, { color: theme.colors.textSecondary }]}>{stuck}</Text> : null}
           </View>
+          {tailWords.map((w, i) => (
+            <Text key={i} style={[theme.typeScale.body, i === 0 && styles.tailGap, { color: theme.colors.textSecondary }]}>
+              {i < tailWords.length - 1 ? `${w} ` : w}
+            </Text>
+          ))}
         </View>
         {item.hint ? (
           <Text style={[theme.typeScale.body, { color: theme.colors.textTertiary }]}>{t('lesson.fill.hint', { hint: item.hint })}</Text>
@@ -351,8 +369,9 @@ const styles = StyleSheet.create({
   tile: { width: 48, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   tileActions: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
   sentenceCard: { gap: 10, padding: 20, borderRadius: 20 },
-  sentence: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, rowGap: 8 },
-  blankRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  sentence: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', rowGap: 8 },
+  tailGap: { marginLeft: 6 },
+  blankRow: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' },
   blank: { minWidth: 100, minHeight: 44, paddingHorizontal: 14, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   chip: { minHeight: 44, paddingHorizontal: 20, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
