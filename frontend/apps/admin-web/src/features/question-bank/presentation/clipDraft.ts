@@ -14,14 +14,23 @@ export function pruneVoices(draft: ListeningClipDraft): ListeningClipDraft {
 
 export const emptyLine = (speaker = ''): ListeningLineDraft => ({ row: null, speaker, en: '', vi: '' })
 
-export const emptyQuestion = (): ListeningQuestionDraft => ({ row: null, type: 'choose_heard', text: '', options: ['', '', '', ''], answer: '', explanation: '' })
+export const emptyQuestion = (): ListeningQuestionDraft => ({ row: null, type: 'choose_heard', text: '', options: ['', '', '', ''], answer: '', explanation: '', evidenceLine: null })
 
 export const setLine = (d: ListeningClipDraft, i: number, patch: Partial<ListeningLineDraft>): ListeningClipDraft =>
   pruneVoices({ ...d, lines: d.lines.map((l, k) => (k === i ? { ...l, ...patch } : l)) })
 
 export const addLine = (d: ListeningClipDraft): ListeningClipDraft => ({ ...d, lines: [...d.lines, emptyLine(d.lines.at(-1)?.speaker ?? '')] })
 
-export const removeLine = (d: ListeningClipDraft, i: number): ListeningClipDraft => pruneVoices({ ...d, lines: d.lines.filter((_, k) => k !== i) })
+/** Câu căn cứ trỏ theo chỉ số dòng: xoá đúng dòng đó thì bỏ căn cứ, xoá dòng phía trên thì lùi một. */
+const evidenceAfterRemove = (evidence: number | null | undefined, removed: number): number | null =>
+  evidence == null || evidence === removed ? null : evidence > removed ? evidence - 1 : evidence
+
+export const removeLine = (d: ListeningClipDraft, i: number): ListeningClipDraft =>
+  pruneVoices({
+    ...d,
+    lines: d.lines.filter((_, k) => k !== i),
+    questions: d.questions.map((q) => ({ ...q, evidenceLine: evidenceAfterRemove(q.evidenceLine, i) })),
+  })
 
 export const setVoice = (d: ListeningClipDraft, speaker: string, voice: string): ListeningClipDraft => ({ ...d, voices: { ...d.voices, [speaker]: voice } })
 

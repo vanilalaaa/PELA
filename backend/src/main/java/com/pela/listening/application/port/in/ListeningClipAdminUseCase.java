@@ -13,7 +13,7 @@ import java.util.UUID;
 public interface ListeningClipAdminUseCase {
 
     record QuestionDetail(UUID questionId, String type, String text, List<String> options, String answer,
-            String explanation, String status) {
+            String explanation, Integer evidenceLine, String status) {
     }
 
     record ClipDetail(UUID clipId, String title, String topic, String cefrLevel, int orderIndex, String status,
@@ -28,7 +28,11 @@ public interface ListeningClipAdminUseCase {
     record AudioRequest(Map<String, String> voices, List<LineDraft> lines) {
     }
 
-    record QuestionEdit(UUID questionId, String text, List<String> options, String answer, String explanation) {
+    /**
+     * Trường null = giữ nguyên, riêng {@code evidenceLine} luôn ghi theo giá trị gửi lên (null = không có câu căn cứ).
+     */
+    record QuestionEdit(UUID questionId, String text, List<String> options, String answer, String explanation,
+            Integer evidenceLine) {
     }
 
     /**

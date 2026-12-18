@@ -112,6 +112,7 @@ function seedData(nowMs: number): MockData {
           options: q.options,
           answer: q.answer as 'A',
           explanation: q.explanation,
+          evidenceLine: q.evidenceLine ?? null,
           status: retired ? 'retired' : 'active',
         })),
         audioUrl: beepDataUri(),

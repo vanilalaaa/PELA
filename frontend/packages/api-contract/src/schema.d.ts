@@ -661,7 +661,9 @@ export interface paths {
         /**
          * Nộp đáp án Lesson theo lô; server chấm lại và tính Star (UC-06, BR-16, BR-21, BR-23, BR-36)
          * @description Gửi MỌI lần thử (kể cả sai) với `attemptNo`. Độ chính xác tính sao = câu đúng ngay lần đầu ÷ tổng câu hỏi
-         *     (không tính thẻ, câu không trả lời tính sai, không làm tròn). Sai `lesson.max_incorrect_attempts` lần liên tiếp
+         *     (không tính thẻ, không làm tròn). Mọi câu phải đã qua: có lần trả lời đúng, hoặc sai đủ
+         *     `lesson.max_incorrect_attempts` lần; còn câu chưa qua thì 422 `LESSON_INCOMPLETE` và không ghi gì.
+         *     Sai `lesson.max_incorrect_attempts` lần liên tiếp
          *     từ đầu thì tăng error_count của từ (BR-21). Làm lại chỉ cộng phần vượt kết quả tốt nhất (BR-36). `sessionId`
          *     do client sinh: gửi lại cùng id trả kết quả cũ với `duplicate = true`.
          */
@@ -4313,6 +4315,8 @@ export interface components {
                 options?: string[];
                 answer?: string;
                 explanation?: string;
+                /** @description Chỉ số từ 0 trong `lines` của câu thoại làm căn cứ; null = không chỉ ra */
+                evidenceLine?: number | null;
             }[];
         };
         /** @description Lỗi theo dòng CSV + cột để admin-web tô đỏ (UC-19 E3) */
@@ -4378,6 +4382,8 @@ export interface components {
                 /** @enum {string} */
                 answer?: "A" | "B" | "C" | "D";
                 explanation?: string;
+                /** @description Chỉ số từ 0 trong `lines` của câu thoại làm căn cứ; null = không chỉ ra */
+                evidenceLine?: number | null;
                 /** @enum {string} */
                 status?: "active" | "retired";
             }[];
@@ -6097,7 +6103,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description VALIDATION_FAILED; OFFLINE_SESSION_EXPIRED (làm xong quá 3 ngày mới nộp, K36: không gửi lại) */
+            /** @description VALIDATION_FAILED; LESSON_INCOMPLETE (còn câu chưa qua; details {total, unresolved}); OFFLINE_SESSION_EXPIRED (làm xong quá 3 ngày mới nộp, K36: không gửi lại) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -10155,7 +10161,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Cột: clip_code, title, topic, cefr_level, row_type, speaker, voice, text_en, text_vi, question_type, option_a…option_d, answer, explanation */
+            /** @description Cột: clip_code, title, topic, cefr_level, row_type, speaker, voice, text_en, text_vi, question_type, option_a…option_d, answer, explanation, evidence_line. `evidence_line` không bắt buộc (file thiếu cột này vẫn nhập được): số thứ tự câu thoại làm căn cứ, từ 1 trong bài */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -10649,6 +10655,8 @@ export interface operations {
                         /** @enum {string} */
                         answer?: "A" | "B" | "C" | "D";
                         explanation?: string;
+                        /** @description Luôn ghi theo giá trị gửi; bỏ trống hoặc null = không có câu căn cứ */
+                        evidenceLine?: number | null;
                     }[];
                     audioToken?: string;
                 };

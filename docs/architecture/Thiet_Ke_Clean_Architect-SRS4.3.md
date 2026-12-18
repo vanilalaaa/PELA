@@ -1225,7 +1225,7 @@ Bảng 6.7 trình bày các endpoint luyện nghe.
 |-------------|-----------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------|-------|
 | GET         | /practice/listening/topics?level=       | Danh sách chủ đề luyện nghe theo cấp độ và tiến độ                                                                                            | UC-11 |
 | GET         | /practice/listening/clips?topic=&level= | Danh sách bài nghe của một chủ đề, theo thứ tự                                                                                                | UC-11 |
-| GET         | /practice/listening/clips/{clip_id}     | Nội dung bài nghe: signed URL audio có thời hạn và câu hỏi; chưa trả đáp án, transcript trước khi nộp                                         | UC-11 |
+| GET         | /practice/listening/clips/{clip_id}     | Nội dung bài nghe: signed URL audio có thời hạn, transcript và câu hỏi kèm đáp án, giải thích, câu căn cứ để giải thích ngay sau từng câu, kể cả offline (Listening.Answer.Explain); điểm vẫn do server chấm lại khi nộp (BR-23) | UC-11 |
 | POST        | /practice/listening/sessions            | Nộp đáp án cả bài (session_id do client sinh, idempotent); trả giải thích, transcript và Star — chỉ cộng phần tăng khi làm lại (BR-16, BR-36) | UC-11 |
 
 ### 6.2.6 Luyện viết
@@ -1566,7 +1566,7 @@ Phụ lục này trình bày dữ liệu mẫu cho các endpoint tiêu biểu. C
 
 > *// Request (multipart/form-data)  
 > kind=listening_csv; file=listening-a2-travel.csv  
-> // Mỗi dòng CSV: clip_code,title,topic,cefr_level,row_type,speaker,voice,text_en,text_vi,question_type,option_a..option_d,answer,explanation  
+> // Mỗi dòng CSV: clip_code,title,topic,cefr_level,row_type,speaker,voice,text_en,text_vi,question_type,option_a..option_d,answer,explanation,evidence_line (không bắt buộc)  
 > // Response 202  
 > { "job_id": "j52a…", "status": "queued" }  
 > // GET /v1/admin/imports/{job_id} — Response 200  

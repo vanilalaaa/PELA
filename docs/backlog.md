@@ -71,6 +71,12 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
 
 ## Identity / Account
 
+- **OTP xác thực lại, review PR 32 (mức vừa, cần access token mới khai thác được):** `ReauthService.verifyOtp` so mã trước khi
+  tăng `attempts`, nên nhiều request song song thử được hơn `reauth.otp_max_attempts`; nhập sai đủ số lần thì xoá dòng OTP, làm
+  mất luôn khoảng chờ `reauth.otp_resend_seconds`. Hướng sửa: tăng `attempts` có điều kiện trước khi so mã, và giữ dòng đã
+  huỷ tới hết thời gian chờ.
+- **Gọi Supabase/SMTP trong transaction, review PR 32:** cần danh sách chỗ cụ thể từ người review (tìm nhanh theo
+  `tx.inTransaction` chưa thấy lời gọi nào). Hướng sửa: chuyển lời gọi ra sau commit, có thử lại như `auth_ban_sync`.
 - **Ban Supabase khi khoá/xoá (lô G):** `SupabaseAuthPort.setBan` (`PUT /admin/users/{id}` với `ban_duration`)
   mới test bằng mock; cần kiểm trên Supabase dev rằng ban thu hồi refresh token như mong đợi.
 - **Bucket `avatars` (riêng tư) chưa tạo trên Supabase:** tạo trên Dashboard như `imports` / `listening-audio`
@@ -127,6 +133,8 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
 
 ## Listening
 
+- **Câu căn cứ cho nội dung đã có:** `docs/content/listening/PELA-Listening-Import.csv` và các bài đã nhập chưa có `evidence_line`;
+  thêm cột rồi nhập lại, hoặc chọn ở màn sửa bài. Chưa có thì app không tô câu nào.
 - **Dọn WAV tạm trong Storage:** xoá WAV tạm trong `imports/jobs/*` và `imports/clips/*` sau khi lưu. Hai bucket riêng
   tư `imports` và `listening-audio` đã được tạo trên Supabase (17/11/2026; Flyway không quản lý schema storage).
 - **Đổi model TTS (ADR 0005):** job sinh lại audio cho clip có `tts_model` cũ.

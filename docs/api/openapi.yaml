@@ -3888,7 +3888,7 @@ paths:
       tags: [admin]
       responses:
         '200':
-          description: "Cột: clip_code, title, topic, cefr_level, row_type, speaker, voice, text_en, text_vi, question_type, option_a…option_d, answer, explanation"
+          description: "Cột: clip_code, title, topic, cefr_level, row_type, speaker, voice, text_en, text_vi, question_type, option_a…option_d, answer, explanation, evidence_line. `evidence_line` không bắt buộc (file thiếu cột này vẫn nhập được): số thứ tự câu thoại làm căn cứ, từ 1 trong bài"
           content:
             text/csv:
               schema: {type: string}
@@ -4193,6 +4193,7 @@ paths:
                       options: {type: array, minItems: 4, maxItems: 4, items: {type: string}}
                       answer: {type: string, enum: [A, B, C, D]}
                       explanation: {type: string}
+                      evidenceLine: {type: [integer, 'null'], description: Luôn ghi theo giá trị gửi; bỏ trống hoặc null = không có câu căn cứ}
                 audioToken: {type: string}
       responses:
         '200':
@@ -5954,6 +5955,7 @@ components:
               options: {type: array, items: {type: string}}
               answer: {type: string}
               explanation: {type: string}
+              evidenceLine: {type: [integer, 'null'], minimum: 0, description: Chỉ số từ 0 trong `lines` của câu thoại làm căn cứ; null = không chỉ ra}
     ImportIssue:
       type: object
       required: [code, message]
@@ -6021,6 +6023,7 @@ components:
               options: {type: array, items: {type: string}}
               answer: {type: string, enum: [A, B, C, D]}
               explanation: {type: string}
+              evidenceLine: {type: [integer, 'null'], description: Chỉ số từ 0 trong `lines` của câu thoại làm căn cứ; null = không chỉ ra}
               status: {type: string, enum: [active, retired]}
         audioUrl: {type: [string, 'null'], format: uri}
         audioFingerprint: {type: string}

@@ -67,12 +67,13 @@ public final class ListeningClipValidator {
         }
 
         for (ClipSpec.Question question : clip.questions()) {
-            validateQuestion(issues, clipIndex, question);
+            validateQuestion(issues, clipIndex, question, clip.lines().size());
         }
         return issues;
     }
 
-    private static void validateQuestion(List<ImportIssue> issues, int clipIndex, ClipSpec.Question question) {
+    private static void validateQuestion(List<ImportIssue> issues, int clipIndex, ClipSpec.Question question,
+            int lineCount) {
         Integer row = question.row();
         if (question.type() == null || !QUESTION_TYPES.contains(question.type().strip().toLowerCase(Locale.ROOT))) {
             issues.add(new ImportIssue(clipIndex, row, "question_type", "INVALID_QUESTION_TYPE",
@@ -98,6 +99,11 @@ public final class ListeningClipValidator {
                     "answer must be exactly one of A, B, C, D"));
         }
         required(issues, clipIndex, row, "explanation", question.explanation());
+        Integer evidence = question.evidenceLine();
+        if (evidence != null && (evidence < 0 || evidence >= lineCount)) {
+            issues.add(new ImportIssue(clipIndex, row, "evidence_line", "EVIDENCE_LINE_INVALID",
+                    "evidence_line must be empty or a transcript line number from 1 to " + lineCount));
+        }
     }
 
     private static void required(List<ImportIssue> issues, int clipIndex, Integer row, String column, String value) {

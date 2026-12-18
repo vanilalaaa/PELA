@@ -275,6 +275,7 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
             options: q.options,
             answer: q.answer as 'A',
             explanation: q.explanation,
+            evidenceLine: q.evidenceLine ?? null,
             status: 'active',
           })),
           audioUrl: c.audio!.audioUrl,
@@ -319,7 +320,7 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
     title?: string
     voices?: Record<string, string>
     lines?: Schemas['ListeningLineDraft'][]
-    questions?: { questionId: string; text?: string; options?: string[]; answer?: string; explanation?: string }[]
+    questions?: { questionId: string; text?: string; options?: string[]; answer?: string; explanation?: string; evidenceLine?: number | null }[]
     audioToken?: string
   }
 
@@ -342,6 +343,7 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
       if (q.options) target.options = q.options
       if (q.answer) target.answer = q.answer as 'A'
       if (q.explanation !== undefined) target.explanation = q.explanation
+      target.evidenceLine = q.evidenceLine ?? null
     }
     const draft: ListeningClipDraft = {
       clipCode: id,
@@ -351,7 +353,7 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
       cefrLevel: next.cefrLevel,
       voices: next.voices,
       lines: next.lines.map((l) => ({ row: null, speaker: l.speaker ?? '', en: l.en ?? '', vi: l.vi ?? '' })),
-      questions: next.questions.map((q) => ({ row: null, type: q.type ?? '', text: q.text ?? '', options: q.options ?? [], answer: q.answer ?? '', explanation: q.explanation ?? '' })),
+      questions: next.questions.map((q) => ({ row: null, type: q.type ?? '', text: q.text ?? '', options: q.options ?? [], answer: q.answer ?? '', explanation: q.explanation ?? '', evidenceLine: q.evidenceLine ?? null })),
     }
     const issues = validateListeningClip(draft, rules(), 0)
     if (issues.length > 0) return fail(422, 'LISTENING_CLIP_INVALID', 'LISTENING_CLIP_INVALID', { issues })
@@ -474,7 +476,7 @@ function toDraftDto(draft: ListeningClipDraft): Schemas['ListeningClipDraft'] {
     cefrLevel: draft.cefrLevel,
     voices: { ...draft.voices },
     lines: draft.lines.map((l) => ({ row: l.row, speaker: l.speaker, en: l.en, vi: l.vi })),
-    questions: draft.questions.map((q) => ({ row: q.row, type: q.type, text: q.text, options: [...q.options], answer: q.answer, explanation: q.explanation })),
+    questions: draft.questions.map((q) => ({ row: q.row, type: q.type, text: q.text, options: [...q.options], answer: q.answer, explanation: q.explanation, evidenceLine: q.evidenceLine ?? null })),
   }
 }
 
@@ -487,6 +489,6 @@ function fromDraftDto(dto: Schemas['ListeningClipDraft']): ListeningClipDraft {
     cefrLevel: dto.cefrLevel ?? '',
     voices: { ...(dto.voices ?? {}) },
     lines: (dto.lines ?? []).map((l) => ({ row: l.row ?? null, speaker: l.speaker ?? '', en: l.en ?? '', vi: l.vi ?? '' })),
-    questions: (dto.questions ?? []).map((q) => ({ row: q.row ?? null, type: q.type ?? '', text: q.text ?? '', options: [...(q.options ?? [])], answer: q.answer ?? '', explanation: q.explanation ?? '' })),
+    questions: (dto.questions ?? []).map((q) => ({ row: q.row ?? null, type: q.type ?? '', text: q.text ?? '', options: [...(q.options ?? [])], answer: q.answer ?? '', explanation: q.explanation ?? '', evidenceLine: q.evidenceLine ?? null })),
   }
 }

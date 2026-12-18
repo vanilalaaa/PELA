@@ -217,7 +217,7 @@ class ListeningIT extends PostgresIntegrationTest {
     @Test
     void invalidFilesAreRejectedWithRowErrors() throws Exception {
         // Thiếu cột → job failed, lỗi theo cột
-        String missingColumn = templateCsv().replaceFirst(",explanation\\r?\\n", "\n");
+        String missingColumn = templateCsv().replaceFirst(",explanation,", ",");
         UUID failed = uploadAndProcess(missingColumn);
         JsonNode job = getJob(failed);
         assertThat(job.path("status").asText()).isEqualTo("failed");
@@ -262,13 +262,15 @@ class ListeningIT extends PostgresIntegrationTest {
     }
 
     @Test
-    void learnerPracticeHidesAnswersAndReplayAddsOnlyTheImprovement() throws Exception {
+    void learnerPracticeReturnsAnswerKeyAndReplayAddsOnlyTheImprovement() throws Exception {
         List<UUID> clipIds = importTemplate();
         UUID clipId = clipIds.getFirst();
 
         mvc.perform(get("/v1/practice/listening/topics").param("level", "A1").with(as(learner)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.topic == '" + topic + "')].clipCount").value(2));
+                .andExpect(jsonPath("$[?(@.topic == '" + topic + "')].clipCount").value(2))
+                .andExpect(jsonPath("$[?(@.topic == '" + topic + "')].completedCount").value(0))
+                .andExpect(jsonPath("$[?(@.topic == '" + topic + "')].bestStars").value((Object) null));
         mvc.perform(get("/v1/practice/listening/clips").param("topic", topic).param("level", "A1").with(as(learner)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].clipId").value(clipId.toString()))
@@ -280,9 +282,16 @@ class ListeningIT extends PostgresIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.audioUrl").value(containsString("listening-audio/" + clipId)))
                 .andReturn().getResponse().getContentAsString();
-        // Trước khi nộp: không lộ đáp án, giải thích, transcript
-        assertThat(detail).doesNotContain("answer\"").doesNotContain("explanation").doesNotContain("transcript")
-                .doesNotContain("croissants, please");
+        // Listening.Answer.Explain: đáp án, giải thích, câu căn cứ và lời thoại có sẵn để giải thích ngay sau từng câu
+        assertThat(json(detail).at("/questions/0/correctAnswer").asText()).isEqualTo("B");
+        assertThat(json(detail).at("/questions/0/explanation").asText()).contains("tức là hai cái");
+        assertThat(json(detail).at("/questions/0/evidenceLine").asInt(-1)).isZero();
+        assertThat(json(detail).at("/questions/1/correctAnswer").asText()).isEqualTo("C");
+        assertThat(json(detail).at("/questions/1/evidenceLine").asInt(-1)).isEqualTo(1);
+        assertThat(json(detail).path("transcript")).hasSize(3);
+        assertThat(json(detail).at("/transcript/1/speaker").asText()).isEqualTo("Baker");
+        assertThat(json(detail).at("/transcript/1/en").asText()).isEqualTo("Sure. That's four dollars.");
+        assertThat(json(detail).at("/transcript/1/vi").asText()).startsWith("Được ạ");
         JsonNode questions = json(detail).path("questions");
         assertThat(questions).hasSize(2);
         UUID q1 = UUID.fromString(questions.get(0).path("questionId").asText());
@@ -330,6 +339,13 @@ class ListeningIT extends PostgresIntegrationTest {
 
         mvc.perform(get("/v1/practice/listening/clips").param("topic", topic).param("level", "A1").with(as(learner)))
                 .andExpect(jsonPath("$[0].bestStars").value(5));
+        // Làm 4 phiên của cùng một bài vẫn là 1 bài đã nghe; tiến độ riêng từng learner
+        mvc.perform(get("/v1/practice/listening/topics").param("level", "A1").with(as(learner)))
+                .andExpect(jsonPath("$[?(@.topic == '" + topic + "')].clipCount").value(2))
+                .andExpect(jsonPath("$[?(@.topic == '" + topic + "')].completedCount").value(1))
+                .andExpect(jsonPath("$[?(@.topic == '" + topic + "')].bestStars").value(5));
+        mvc.perform(get("/v1/practice/listening/topics").param("level", "A1").with(as(other)))
+                .andExpect(jsonPath("$[?(@.topic == '" + topic + "')].completedCount").value(0));
     }
 
     @Test
@@ -389,6 +405,43 @@ class ListeningIT extends PostgresIntegrationTest {
         // Gửi lại phiên cũ sau khi retire vẫn trả kết quả
         JsonNode replay = submit(sessionId, clipId, Map.of());
         assertThat(replay.path("stars").asInt()).isEqualTo(5);
+    }
+
+    @Test
+    void evidenceLineFollowsTranscriptEdits() throws Exception {
+        UUID clipId = importTemplate().getFirst();
+        JsonNode detail = json(mvc.perform(admin(get("/v1/admin/listening/clips/{id}", clipId)))
+                .andReturn().getResponse().getContentAsString());
+        assertThat(detail.at("/questions/1/evidenceLine").asInt(-1)).isEqualTo(1);
+
+        // Bỏ câu thoại đầu: câu 1 mất căn cứ, câu 2 trỏ theo vị trí mới
+        ArrayNode lines = (ArrayNode) detail.path("lines").deepCopy();
+        lines.remove(0);
+        ObjectNode change = JSON.createObjectNode();
+        change.set("lines", lines);
+        ObjectNode ttsRequest = JSON.createObjectNode();
+        ttsRequest.set("voices", detail.path("voices"));
+        ttsRequest.set("lines", lines);
+        JsonNode preview = json(mvc.perform(admin(post("/v1/admin/listening/clips/{id}/tts", clipId))
+                .contentType(MediaType.APPLICATION_JSON).content(ttsRequest.toString()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        change.put("audioToken", preview.path("audioToken").asText());
+        JsonNode updated = json(mvc.perform(admin(patch("/v1/admin/listening/clips/{id}", clipId))
+                .contentType(MediaType.APPLICATION_JSON).content(change.toString()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(updated.at("/questions/0/evidenceLine").isNumber()).isFalse();
+        assertThat(updated.at("/questions/1/evidenceLine").asInt(-1)).isZero();
+
+        // Admin chọn câu ngoài lời thoại → 422; chọn câu hợp lệ → lưu
+        String questionId = updated.at("/questions/0/questionId").asText();
+        mvc.perform(admin(patch("/v1/admin/listening/clips/{id}", clipId)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"questions\":[{\"questionId\":\"" + questionId + "\",\"evidenceLine\":2}]}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.details.issues[0].code").value("EVIDENCE_LINE_INVALID"));
+        mvc.perform(admin(patch("/v1/admin/listening/clips/{id}", clipId)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"questions\":[{\"questionId\":\"" + questionId + "\",\"evidenceLine\":1}]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.questions[0].evidenceLine").value(1));
     }
 
     private List<UUID> importTemplate() throws Exception {

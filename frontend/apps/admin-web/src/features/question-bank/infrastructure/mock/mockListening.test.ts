@@ -339,8 +339,9 @@ describe('mock Listening: danh sách, thứ tự và bài đã lưu', () => {
     expect(saved.audioUrl).toContain('data:audio/wav')
     // đổi tiêu đề và giải thích sau đó không cần tạo lại audio
     const q = saved.questions[0]!
-    const again = await m.import.updateClip(id, { title: 'Khác', questions: [{ questionId: q.questionId, text: q.text, options: q.options, answer: q.answer as 'A', explanation: 'Mới' }] })
+    const again = await m.import.updateClip(id, { title: 'Khác', questions: [{ questionId: q.questionId, text: q.text, options: q.options, answer: q.answer as 'A', explanation: 'Mới', evidenceLine: 1 }] })
     expect(again.questions[0]!.explanation).toBe('Mới')
+    expect(again.questions[0]!.evidenceLine).toBe(1)
     // đổi lời thoại thì phải tạo lại
     const newLines = saved.lines.map((l, i) => (i === 0 ? { ...l, en: l.en + ' Please.' } : l))
     expect((await failureOf(m.import.updateClip(id, { lines: newLines }))).failure).toEqual({ kind: 'regenerationRequired' })
