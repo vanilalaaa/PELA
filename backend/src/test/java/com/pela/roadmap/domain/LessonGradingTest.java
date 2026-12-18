@@ -33,6 +33,17 @@ class LessonGradingTest {
         assertThat(result.wrongItems()).extracting(LessonGrading.WrongItem::questionId)
                 .containsExactly(q2.questionId(), q3.questionId(), q4.questionId());
         assertThat(result.wrongItems().get(1).userAnswers()).containsExactly("x", "y", "z");
+        // Chỉ q4 chưa qua: q2 đúng ở lần 2, q3 sai đủ 3 lần (BR-21)
+        assertThat(result.unresolved()).isEqualTo(1);
+    }
+
+    @Test
+    void questionsWithoutCorrectAnswerOrEnoughWrongAttemptsAreUnresolved() {
+        var q1 = fill("apple");
+        var q2 = fill("banana");
+        assertThat(LessonGrading.grade(List.of(q1, q2), List.of(), 3).unresolved()).isEqualTo(2);
+        assertThat(LessonGrading.grade(List.of(q1, q2), List.of(new Attempt(q1.questionId(), "apple", 1),
+                new Attempt(q2.questionId(), "x", 1), new Attempt(q2.questionId(), "y", 2)), 3).unresolved()).isEqualTo(1);
     }
 
     @Test

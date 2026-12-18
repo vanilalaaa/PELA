@@ -1086,7 +1086,9 @@ paths:
       summary: Nộp đáp án Lesson theo lô; server chấm lại và tính Star (UC-06, BR-16, BR-21, BR-23, BR-36)
       description: |
         Gửi MỌI lần thử (kể cả sai) với `attemptNo`. Độ chính xác tính sao = câu đúng ngay lần đầu ÷ tổng câu hỏi
-        (không tính thẻ, câu không trả lời tính sai, không làm tròn). Sai `lesson.max_incorrect_attempts` lần liên tiếp
+        (không tính thẻ, không làm tròn). Mọi câu phải đã qua: có lần trả lời đúng, hoặc sai đủ
+        `lesson.max_incorrect_attempts` lần; còn câu chưa qua thì 422 `LESSON_INCOMPLETE` và không ghi gì.
+        Sai `lesson.max_incorrect_attempts` lần liên tiếp
         từ đầu thì tăng error_count của từ (BR-21). Làm lại chỉ cộng phần vượt kết quả tốt nhất (BR-36). `sessionId`
         do client sinh: gửi lại cùng id trả kết quả cũ với `duplicate = true`.
       operationId: completeLesson
@@ -1127,7 +1129,7 @@ paths:
           description: "LESSON_LOCKED; SESSION_ID_CONFLICT (sessionId đã dùng cho Lesson khác)"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422':
-          description: "VALIDATION_FAILED; OFFLINE_SESSION_EXPIRED (làm xong quá 3 ngày mới nộp, K36: không gửi lại)"
+          description: "VALIDATION_FAILED; LESSON_INCOMPLETE (còn câu chưa qua; details {total, unresolved}); OFFLINE_SESSION_EXPIRED (làm xong quá 3 ngày mới nộp, K36: không gửi lại)"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /lessons/{lessonId}/review:
     get:
