@@ -831,7 +831,8 @@ export interface paths {
         put?: never;
         /**
          * Nộp đáp án Challenge; cập nhật SM-2, Star và streak (UC-08, UC-09, BR-16, BR-17, BR-23, BR-26)
-         * @description Server chấm lại từ đáp án thô và câu đã phát; câu không gửi tính sai. Thẻ trong review pool được cập nhật SM-2
+         * @description Server chấm lại từ đáp án thô và câu đã phát. Mọi câu của phiên phải có đáp án; còn câu không gửi, `answer` null
+         *     hoặc rỗng thì 422 `CHALLENGE_INCOMPLETE` và không ghi gì (phiên vẫn làm tiếp được). Thẻ trong review pool được cập nhật SM-2
          *     (ApplyReviewAnswers); phiên được ghi nhận cho Star, streak, huy hiệu và bộ đếm mở khoá Final Test
          *     (RecordSessionCompleted). Daily 0–5 sao, Weekly thêm 1 sao khi đúng 100% (`weekly.bonus_star_on_perfect`).
          *     K10: nộp lại phiên đã hoàn thành (vd gửi lại từ outbox) → 200 với kết quả đã lưu, `alreadyCompleted = true`,
@@ -6503,7 +6504,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            422: components["responses"]["ValidationFailed"];
+            /** @description VALIDATION_FAILED; CHALLENGE_INCOMPLETE (còn câu chưa trả lời; details {total, unanswered}) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     getPracticeHub: {

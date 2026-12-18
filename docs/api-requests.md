@@ -181,6 +181,7 @@ Nguồn: trả lời của nhóm sau khi đối chiếu SRS 4.3. ADR ghi các đ
 | K35 | E | Leaderboard (chốt 16/12) | Chỉ xếp hạng learner `active`, lọc lúc job tính lại, Global và Friends, hạng liền mạch; không xoá `star_event`; chi tiết learner của Admin có `allTimeRank` thật | SAF-2, BR-33, BR-12 | backend xong; admin-web cần hiện `allTimeRank` |
 | K36 | sync | Challenge và Lesson offline nộp muộn (chốt 16/12) | Tối đa 3 ngày, tính streak cho ngày làm; gửi sau mốc đồng bộ cuối của thiết bị thì không nối streak; quá hạn → `OFFLINE_SESSION_EXPIRED`; Challenge trùng ngày → `duplicate` | UC-21 A1, BR-5, BR-23 · ADR 0014 | Lesson: hạn 3 ngày xong cả backend và mobile; mốc đồng bộ và Challenge: hợp đồng xong, backend P14A |
 | K37 | sync | Cấu hình sinh Challenge offline (chốt 16/12) | `GET /sync/pull` trả `config {version, values}` theo whitelist, chỉ khi version đổi | UC-21 A1, BR-23 · ADR 0014 | hợp đồng xong, backend P14A |
+| K38 | challenge | Nộp Challenge còn câu chưa trả lời (chốt 18/12) | Mọi câu phải có đáp án; thiếu thì 422 `CHALLENGE_INCOMPLETE` (details `{total, unanswered}`), không ghi sao, streak, SM-2; phiên vẫn làm tiếp được | UC-08, UC-09, BR-11 | backend xong |
 
 ## Giả định đang dùng (mobile U13a)
 

@@ -17,6 +17,7 @@ import com.pela.shared.domain.CefrLevel;
 import com.pela.shared.domain.assessment.AssessmentQuestion;
 import com.pela.shared.domain.exception.ConflictException;
 import com.pela.shared.domain.exception.NotFoundException;
+import com.pela.shared.domain.exception.ValidationFailedException;
 import com.pela.shared.domain.generator.ChallengeComposer;
 import com.pela.shared.domain.generator.ChallengeComposer.DueVocab;
 import com.pela.shared.domain.generator.ChallengeComposer.Target;
@@ -126,18 +127,24 @@ public class ChallengeService implements ChallengeUseCase {
         }
         Instant now = clock.now();
         Map<UUID, Answer> byItem = new HashMap<>();
-        answers.forEach(a -> byItem.put(a.itemId(), a));
+        answers.stream().filter(a -> a.answer() != null && !a.answer().isBlank())
+                .forEach(a -> byItem.put(a.itemId(), a));
+        long unanswered = session.items().stream().filter(i -> !byItem.containsKey(i.question().questionId())).count();
+        if (unanswered > 0) {
+            // Phiên chưa làm hết không phải phiên hoàn thành: không cộng sao, streak (BR-11) hay cập nhật SM-2
+            throw new ValidationFailedException("CHALLENGE_INCOMPLETE", "Every question must be answered before completing",
+                    Map.of("total", session.items().size(), "unanswered", unanswered));
+        }
         List<ChallengeItem> graded = new ArrayList<>();
         List<ReviewAnswer> reviewAnswers = new ArrayList<>();
         int correct = 0;
         for (ChallengeItem item : session.items()) {
             AssessmentQuestion q = item.question();
             Answer a = byItem.get(q.questionId());
-            // BR-23: chấm lại từ đáp án thô và câu đã phát; câu không trả lời tính sai
-            boolean ok = a != null && q.isCorrect(a.answer());
-            Instant at = a == null || a.answeredAt() == null || a.answeredAt().isAfter(now) ? now : a.answeredAt();
-            graded.add(new ChallengeItem(item.position(), item.source(), q, ok, a == null ? null : a.answer(),
-                    a == null ? null : at));
+            // BR-23: chấm lại từ đáp án thô và câu đã phát
+            boolean ok = q.isCorrect(a.answer());
+            Instant at = a.answeredAt() == null || a.answeredAt().isAfter(now) ? now : a.answeredAt();
+            graded.add(new ChallengeItem(item.position(), item.source(), q, ok, a.answer(), at));
             reviewAnswers.add(new ReviewAnswer(q.vocabId(), ok, at));
             if (ok) {
                 correct++;
