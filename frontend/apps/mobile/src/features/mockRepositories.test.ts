@@ -121,6 +121,12 @@ describe('Mock repositories', () => {
     await expect(run(repo.start('t'))).rejects.toMatchObject({ status: 423 });
   });
 
+  it('lesson: kịch bản lesson.incomplete → 422 LESSON_INCOMPLETE, không ghi sao', async () => {
+    const repo = createMockLessonRepository(createMemoryKeyValueStore(), undefined, () => true);
+    const input = { lessonId: 'l1', sessionId: 's1', startedAt: '2026-12-18T01:00:00Z', completedAt: null, answers: [] };
+    await expect(run(repo.submit(input))).rejects.toMatchObject({ status: 422, code: 'LESSON_INCOMPLETE' });
+  });
+
   it('profile: đổi tên trả hồ sơ mới', async () => {
     const p = await run(createMockProfileRepository().updateFullName('Lan'));
     expect(p.fullName).toBe('Lan');

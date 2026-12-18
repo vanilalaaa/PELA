@@ -33,6 +33,15 @@ describe('kịch bản challenge.expired', () => {
   });
 });
 
+describe('kịch bản challenge.incomplete', () => {
+  it('nộp phiên → 422 CHALLENGE_INCOMPLETE', async () => {
+    const { server, repo } = await setup();
+    const s = await repo.getSession('daily');
+    server.setScenario(CHALLENGE_SCENARIOS.incomplete, true);
+    await expect(repo.submit(s.sessionId, answers(s))).rejects.toMatchObject({ status: 422, code: 'CHALLENGE_INCOMPLETE' });
+  });
+});
+
 describe('server giả Challenge', () => {
   it('fixture đúng cột: nghĩa tiếng Việt, từ loại, IPA', () => {
     for (const v of CHALLENGE_FIXTURE.vocabulary) {

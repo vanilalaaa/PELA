@@ -29,6 +29,7 @@ export function useChallengeViewModel(type: ChallengeType) {
   const [outcome, setOutcome] = useState<SubmitOutcome | null>(null);
   const [submitFailed, setSubmitFailed] = useState(false);
   const [expired, setExpired] = useState(false);
+  const [incomplete, setIncomplete] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [audioError, setAudioError] = useState(false);
   const [rate, setRate] = useState(1);
@@ -44,6 +45,7 @@ export function useChallengeViewModel(type: ChallengeType) {
     setOutcome(null);
     setSubmitFailed(false);
     setExpired(false);
+    setIncomplete(false);
     try {
       const opened = await challenge.open(userId, type, onlineRef.current);
       setAnswers(opened.answers);
@@ -86,7 +88,10 @@ export function useChallengeViewModel(type: ChallengeType) {
           if (userId) setOutcome(await challenge.submit(userId, session.sessionId, all, onlineRef.current));
         } catch (e) {
           // 404: phiên không còn trên server, gửi lại cũng vô ích; mở phiên mới.
-          if ((e as { status?: number } | null)?.status === 404) setExpired(true);
+          const err = e as { status?: number; code?: string } | null;
+          if (err?.status === 404) setExpired(true);
+          // 422 CHALLENGE_INCOMPLETE: server thấy còn câu chưa trả lời; gửi lại cũng bị từ chối, nên làm lại phiên.
+          else if (err?.status === 422 && err.code === 'CHALLENGE_INCOMPLETE') setIncomplete(true);
           else setSubmitFailed(true);
         }
       }),
@@ -96,8 +101,8 @@ export function useChallengeViewModel(type: ChallengeType) {
   // Trả lời hết (kể cả mở lại phiên đã đủ câu nhưng chưa nộp) thì nộp một lần.
   const finished = session !== null && session.status !== 'completed' && !feedback && currentQuestion(session, answers) === null;
   useEffect(() => {
-    if (finished && !outcome && !submitFailed && !expired) void submit(answers);
-  }, [finished, outcome, submitFailed, expired, submit, answers]);
+    if (finished && !outcome && !submitFailed && !expired && !incomplete) void submit(answers);
+  }, [finished, outcome, submitFailed, expired, incomplete, submit, answers]);
 
   // Bài chờ được đồng bộ trong lúc đang xem kết quả: thay số tạm bằng số server.
   useEffect(
@@ -137,6 +142,7 @@ export function useChallengeViewModel(type: ChallengeType) {
     outcome,
     submitFailed,
     expired,
+    incomplete,
     playing,
     audioError,
     rate,

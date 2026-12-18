@@ -20,6 +20,13 @@ const isTransient = (e: unknown) => {
   return status === 0 || (typeof status === 'number' && status >= 500);
 };
 
+/** 422: còn câu chưa trả lời. Gửi lại cùng đáp án vẫn bị từ chối, nên là lỗi vĩnh viễn. */
+export const CHALLENGE_INCOMPLETE = 'CHALLENGE_INCOMPLETE';
+const isIncomplete = (e: unknown) => {
+  const err = e as { status?: unknown; code?: unknown } | null;
+  return err?.status === 422 && err.code === CHALLENGE_INCOMPLETE;
+};
+
 export class ChallengeOpenFailure extends Error {
   constructor(readonly kind: ChallengeOpenError) {
     super(`Challenge open failed: ${kind}`);
@@ -57,6 +64,11 @@ export function createChallengeUseCases(
 ): ChallengeUseCases {
   const listeners = new Set<(result: ChallengeResult) => void>();
   const sending = new Map<string, Promise<ChallengeResult>>();
+
+  const reject = async (userId: string, sessionId: string, code: string) => {
+    const all = await stores.outbox.list(userId);
+    await stores.outbox.replace(userId, all.map((s) => (s.sessionId === sessionId ? { ...s, rejectedCode: code } : s)));
+  };
 
   const remove = async (userId: string, sessionId: string) => {
     const rest = (await stores.outbox.list(userId)).filter((s) => s.sessionId !== sessionId);
@@ -118,25 +130,27 @@ export function createChallengeUseCases(
         return { kind: 'graded', result: await send(userId, sessionId, answers) };
       } catch (e) {
         if (isTransient(e)) return { kind: 'queued' };
-        await remove(userId, sessionId);
+        if (isIncomplete(e)) await reject(userId, sessionId, CHALLENGE_INCOMPLETE);
+        else await remove(userId, sessionId);
         throw e;
       }
     },
     async syncPending(userId) {
       let synced = 0;
-      for (const item of await stores.outbox.list(userId)) {
+      for (const item of (await stores.outbox.list(userId)).filter((s) => !s.rejectedCode)) {
         try {
           await send(userId, item.sessionId, item.answers);
           synced += 1;
         } catch (e) {
           // Phiên không còn hợp lệ trên server thì bỏ, lỗi khác giữ lại cho lần sau.
           const status = (e as { status?: number } | null)?.status;
-          if (status === 404 || status === 422) await remove(userId, item.sessionId);
+          if (isIncomplete(e)) await reject(userId, item.sessionId, CHALLENGE_INCOMPLETE);
+          else if (status === 404 || status === 422) await remove(userId, item.sessionId);
         }
       }
       return synced;
     },
-    pendingCount: async (userId) => (await stores.outbox.list(userId)).length,
+    pendingCount: async (userId) => (await stores.outbox.list(userId)).filter((s) => !s.rejectedCode).length,
     onSynced(listener) {
       listeners.add(listener);
       return () => void listeners.delete(listener);

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SnapshotStore } from '../../../core/application/snapshot';
-import { currentQuestion, judge, mcqDirection, provisionalScore, toOpenError, wordsToReview, type ChallengeProgress } from './challengeSession';
+import { currentQuestion, judge, mcqDirection, provisionalScore, toOpenError, wordsToReview, type ChallengeProgress, type ChallengeSubmission } from './challengeSession';
 import { ChallengeOpenFailure, createChallengeUseCases } from './challengeUseCases';
 import type { ChallengeQuestion, ChallengeSession } from './types';
 
@@ -38,10 +38,10 @@ function memory<T>(initial: T | null = null): SnapshotStore<T> {
 }
 
 function memoryOutbox() {
-  const byUser = new Map<string, { sessionId: string; answers: never[] }[]>();
+  const byUser = new Map<string, ChallengeSubmission[]>();
   return {
     list: async (u: string) => byUser.get(u) ?? [],
-    replace: async (u: string, items: never[]) => void byUser.set(u, items),
+    replace: async (u: string, items: ChallengeSubmission[]) => void byUser.set(u, items),
   };
 }
 
@@ -148,6 +148,30 @@ describe('nộp bài', () => {
     const { useCases } = make(async () => Promise.reject({ status: 404, code: 'CHALLENGE_NOT_FOUND' }));
     await expect(useCases.submit('u', 's1', [answer], true)).rejects.toMatchObject({ status: 404 });
     expect(await useCases.pendingCount('u')).toBe(0);
+  });
+
+  it('CHALLENGE_INCOMPLETE là lỗi vĩnh viễn: ném ra, giữ bản ghi rejected và không gửi lại', async () => {
+    const submit = vi.fn(async (): Promise<typeof graded> => Promise.reject({ status: 422, code: 'CHALLENGE_INCOMPLETE' }));
+    const { s, useCases } = make(submit);
+    await expect(useCases.submit('u', 's1', [answer], true)).rejects.toMatchObject({ status: 422, code: 'CHALLENGE_INCOMPLETE' });
+    expect(await s.outbox.list('u')).toEqual([{ sessionId: 's1', answers: [answer], rejectedCode: 'CHALLENGE_INCOMPLETE' }]);
+    expect(await useCases.pendingCount('u')).toBe(0);
+    await expect(useCases.syncPending('u')).resolves.toBe(0);
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  it('bài chờ bị 422 CHALLENGE_INCOMPLETE khi đồng bộ thì đánh dấu rejected, lần sau không gửi lại', async () => {
+    const submit = vi
+      .fn<() => Promise<typeof graded>>()
+      .mockRejectedValueOnce({ status: 503 })
+      .mockRejectedValueOnce({ status: 422, code: 'CHALLENGE_INCOMPLETE' });
+    const { s, useCases } = make(submit);
+    await expect(useCases.submit('u', 's1', [answer], true)).resolves.toEqual({ kind: 'queued' });
+    await expect(useCases.syncPending('u')).resolves.toBe(0);
+    expect((await s.outbox.list('u'))[0]?.rejectedCode).toBe('CHALLENGE_INCOMPLETE');
+    expect(await useCases.pendingCount('u')).toBe(0);
+    await expect(useCases.syncPending('u')).resolves.toBe(0);
+    expect(submit).toHaveBeenCalledTimes(2);
   });
 
   it('số câu đúng tạm và từ cần ôn', () => {

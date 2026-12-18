@@ -767,6 +767,7 @@
       "added": "+{{count}} sao vào tổng",
       "provisional": "Tạm tính · đang đồng bộ",
       "expired": "Không được tính vì nộp quá hạn",
+      "rejected": "Chưa tính vì bài chưa hoàn thành. Vui lòng làm hết các câu rồi nộp lại.",
       "correct": "Đúng lần đầu",
       "accuracy": "Độ chính xác",
       "kinds": "Các dạng bài đã luyện",
@@ -1565,6 +1566,7 @@
     },
     "submitFailed": "Không thể nộp bài. Câu trả lời vẫn được giữ, vui lòng thử lại.",
     "expired": "Phiên thử thách đã hết hạn nên không thể nộp. Vui lòng làm lại phiên mới.",
+    "incomplete": "Bài chưa hoàn thành nên chưa được tính. Vui lòng trả lời hết các câu rồi nộp lại.",
     "expiredAction": "Làm lại",
     "done": {
       "back": "Về Luyện tập"

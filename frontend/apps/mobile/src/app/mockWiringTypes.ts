@@ -67,6 +67,8 @@ export interface MockWiring {
   learnerStats(userId: () => string): LearnerStatsPort;
   /** Thử thách hôm nay của server giả cho thẻ Trang chủ; lỗi → null. */
   todayChallenge(): Promise<Pick<HomeSummary, 'challenge' | 'dueReviewCount'> | null>;
+  /** Kịch bản `lesson.incomplete` đang bật: mock Bài học trả 422 LESSON_INCOMPLETE khi nộp. */
+  lessonIncomplete(): boolean;
 }
 
 export type CreateMockWiring = (deps: MockWiringDeps) => MockWiring | null;

@@ -14,6 +14,8 @@ import type { LessonContent, LessonResult } from './types';
 
 /** Server từ chối hẳn bài nộp quá hạn (K36): báo người học, không gửi lại. */
 const OFFLINE_SESSION_EXPIRED = 'OFFLINE_SESSION_EXPIRED';
+/** 422: còn câu chưa qua. Gửi lại cùng đáp án vẫn bị từ chối, nên là lỗi vĩnh viễn. */
+const LESSON_INCOMPLETE = 'LESSON_INCOMPLETE';
 
 export type OpenError = 'offline' | 'network' | 'unknown';
 
@@ -44,6 +46,10 @@ export interface LessonUseCases {
   syncPending(userId: string): Promise<number>;
   /** Nghe bài bị bỏ vì nộp quá hạn; trả hàm huỷ. */
   onExpired(listener: (sessionId: string) => void): () => void;
+  /** Nghe bài bị server từ chối vì chưa làm đủ câu (LESSON_INCOMPLETE): không gửi lại nữa; trả hàm huỷ. */
+  onRejected(listener: (sessionId: string) => void): () => void;
+  /** Bài đã bị từ chối vì chưa làm đủ câu (đọc lại khi mở màn kết quả sau khi nộp). */
+  isRejected(userId: string, sessionId: string): Promise<boolean>;
   /** Số bài học còn trong outbox chưa đồng bộ (cảnh báo khi đăng xuất, BR-13). */
   pendingCount(userId: string): Promise<number>;
   result(userId: string, sessionId: string): Promise<LessonResult | null>;
@@ -78,8 +84,14 @@ export function createLessonUseCases(
     parseLessonContent(await stores.content.load(userId, lessonId).catch(() => null), lessonId);
 
   const expiredListeners = new Set<(sessionId: string) => void>();
+  const rejectedListeners = new Set<(sessionId: string) => void>();
   const submitFailed = async (userId: string, sessionId: string, e: unknown) => {
     const code = String((e as { code?: string } | null)?.code ?? 'ERROR');
+    if (code === LESSON_INCOMPLETE) {
+      await stores.outbox.markRejected(userId, sessionId, code).catch(() => undefined);
+      rejectedListeners.forEach((listener) => listener(sessionId));
+      return;
+    }
     if (code !== OFFLINE_SESSION_EXPIRED) {
       await stores.outbox.markFailed(userId, sessionId, code).catch(() => undefined);
       return;
@@ -155,6 +167,11 @@ export function createLessonUseCases(
         }
       }
       return synced;
+    },
+    isRejected: (userId, sessionId) => stores.outbox.isRejected(userId, sessionId).catch(() => false),
+    onRejected(listener) {
+      rejectedListeners.add(listener);
+      return () => void rejectedListeners.delete(listener);
     },
     onExpired(listener) {
       expiredListeners.add(listener);

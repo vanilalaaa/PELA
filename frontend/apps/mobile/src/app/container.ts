@@ -193,6 +193,7 @@ const legacyMocks = createLegacyMocks(mockStore, {
   newTokens: mockWiring ? () => mockWiring.issueSession() : undefined,
   stats: mockWiring?.learnerStats(() => useSession.getState().me?.userId ?? ''),
   todayChallenge: mockWiring ? () => mockWiring.todayChallenge() : undefined,
+  lessonIncomplete: mockWiring ? () => mockWiring.lessonIncomplete() : undefined,
 });
 
 /** Công cụ cho DevUiKit; null ở bản production. */

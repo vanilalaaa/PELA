@@ -1,6 +1,7 @@
 import lessonFixture from '@pela/fixtures/mock/lesson.json';
 import { starsForSession, starsToAward } from '@pela/domain';
 import { clone, fixture, mockCall } from '../../../core/infrastructure/mock';
+import { ApiRequestError } from '../../../core/infrastructure/http/ApiRequestError';
 import type { LearnerStatsPort } from '../../../core/application/learnerStatsPort';
 import type { KeyValueStore } from '../../../core/infrastructure/storage/keyValueStore';
 import type { LessonRepository } from '../application/LessonRepository';
@@ -13,7 +14,11 @@ const BEST_KEY = 'mock.lesson.best';
  * Mock Lesson: mọi bài dùng chung nội dung fixture. `submit` chấm lại từ đáp án thô như server (lần thử đầu của
  * từng câu, BR-16) và chỉ cộng phần tăng so với sao tốt nhất đã lưu (BR-36). Chỉ là mock.
  */
-export function createMockLessonRepository(store: KeyValueStore, stats?: LearnerStatsPort): LessonRepository {
+export function createMockLessonRepository(
+  store: KeyValueStore,
+  stats?: LearnerStatsPort,
+  incomplete: () => boolean = () => false,
+): LessonRepository {
   const readBest = async (): Promise<Record<string, number>> => {
     try {
       return JSON.parse((await store.get(BEST_KEY)) ?? '{}') as Record<string, number>;
@@ -30,6 +35,8 @@ export function createMockLessonRepository(store: KeyValueStore, stats?: Learner
       );
     },
     submit: async (input) => {
+      // Kịch bản dev: server thấy còn câu chưa qua (như backend thật), không ghi gì.
+      if (incomplete()) throw new ApiRequestError(422, 'LESSON_INCOMPLETE', 'LESSON_INCOMPLETE', { total: 6, unresolved: 1 });
       const best = await readBest();
       const result = await mockCall<LessonResult>(() => {
         const qs = data.lesson.items.filter((i): i is LessonQuestionItem => i.kind === 'question');

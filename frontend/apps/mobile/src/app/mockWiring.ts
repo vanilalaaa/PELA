@@ -36,6 +36,7 @@ import { readMockFriendIds, resetMockSocial } from '../features/social/infrastru
 import { resetSnapshotResources } from './hooks/useSnapshotResource';
 import type { CreateMockWiring, DevMockMode } from './mockWiringTypes';
 
+const LESSON_INCOMPLETE_SCENARIO = 'lesson.incomplete';
 const MOCK_MODES: readonly DevMockMode[] = ['normal', 'error', 'empty'];
 
 export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSessionExpired, getDatabase, getUseCases }) => {
@@ -43,6 +44,8 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
   registerAuthHandlers(server, { legacyAccountStore: mockStore, fullName: () => readMockProfileName(mockStore), username: () => readMockProfileUsername(mockStore) });
   registerListeningHandlers(server);
   registerChallengeHandlers(server);
+  // Bài học vẫn chạy mock kiểu cũ (không qua server giả); kịch bản này chỉ để thử luồng 422 ở outbox.
+  server.defineScenario({ id: LESSON_INCOMPLETE_SCENARIO, description: 'Bài học: nộp thiếu câu (422 LESSON_INCOMPLETE)' });
   registerLeaderboardHandlers(server, {
     friendIds: () => readMockFriendIds(mockStore),
     myName: async () => (await readMockProfileName(mockStore)) ?? AUTH_FIXTURE.me.fullName,
@@ -61,6 +64,7 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
   return {
     client,
     learnerStats: (userId) => learnerStatsPort(server, userId),
+    lessonIncomplete: () => server.isScenario(LESSON_INCOMPLETE_SCENARIO),
     async todayChallenge() {
       try {
         const { challenge, dueReviewCount } = await createApiChallengeRepository(client).getHub();

@@ -29,6 +29,8 @@ export interface LegacyMockSession {
   newTokens?: () => { accessToken: string; refreshToken: string };
   /** Tổng sao và streak dùng chung của server giả; bỏ trống = chỉ số mẫu. */
   stats?: LearnerStatsPort;
+  /** Kịch bản dev `lesson.incomplete` đang bật. */
+  lessonIncomplete?: () => boolean;
   /** Thử thách hôm nay của server giả, để thẻ ở Trang chủ khớp Practice Hub. */
   todayChallenge?: () => Promise<Pick<HomeSummary, 'challenge' | 'dueReviewCount'> | null>;
 }
@@ -39,7 +41,7 @@ export function createLegacyMocks(mockStore: KeyValueStore, session: LegacyMockS
     placement: () => createMockPlacementRepository(mockStore),
     home: () => createMockHomeRepository(mockStore, session.stats, session.todayChallenge),
     roadmap: () => createMockRoadmapRepository(mockStore),
-    lesson: () => createMockLessonRepository(mockStore, session.stats),
+    lesson: () => createMockLessonRepository(mockStore, session.stats, session.lessonIncomplete),
     finalTest: () => createMockFinalTestRepository(mockStore),
     profile: () => createMockProfileRepository(mockStore, session.fullName, session.stats, session.username),
     account: () => createMockAccountRepository(mockStore, session.email, session.newTokens),
