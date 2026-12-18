@@ -294,7 +294,7 @@ function StatTile({ icon, value, label, bg, fg }: { icon: React.ReactNode; value
       <Text style={[theme.typeScale.h3, styles.center, { color: fg }]} numberOfLines={1} adjustsFontSizeToFit>
         {shown}
       </Text>
-      <Text style={[theme.typeScale.captionBold, styles.center, { color: fg }]} numberOfLines={2}>
+      <Text style={[theme.typeScale.captionBold, styles.center, { color: fg }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
         {label}
       </Text>
     </View>
