@@ -28,6 +28,7 @@ export function useChallengeViewModel(type: ChallengeType) {
   const [feedback, setFeedback] = useState<ChallengeFeedback | null>(null);
   const [outcome, setOutcome] = useState<SubmitOutcome | null>(null);
   const [submitFailed, setSubmitFailed] = useState(false);
+  const [expired, setExpired] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [audioError, setAudioError] = useState(false);
   const [rate, setRate] = useState(1);
@@ -42,6 +43,7 @@ export function useChallengeViewModel(type: ChallengeType) {
     setFeedback(null);
     setOutcome(null);
     setSubmitFailed(false);
+    setExpired(false);
     try {
       const opened = await challenge.open(userId, type, onlineRef.current);
       setAnswers(opened.answers);
@@ -82,8 +84,10 @@ export function useChallengeViewModel(type: ChallengeType) {
         setSubmitFailed(false);
         try {
           if (userId) setOutcome(await challenge.submit(userId, session.sessionId, all, onlineRef.current));
-        } catch {
-          setSubmitFailed(true);
+        } catch (e) {
+          // 404: phiên không còn trên server, gửi lại cũng vô ích; mở phiên mới.
+          if ((e as { status?: number } | null)?.status === 404) setExpired(true);
+          else setSubmitFailed(true);
         }
       }),
     [challenge, session, singleFlight, userId],
@@ -92,8 +96,8 @@ export function useChallengeViewModel(type: ChallengeType) {
   // Trả lời hết (kể cả mở lại phiên đã đủ câu nhưng chưa nộp) thì nộp một lần.
   const finished = session !== null && session.status !== 'completed' && !feedback && currentQuestion(session, answers) === null;
   useEffect(() => {
-    if (finished && !outcome && !submitFailed) void submit(answers);
-  }, [finished, outcome, submitFailed, submit, answers]);
+    if (finished && !outcome && !submitFailed && !expired) void submit(answers);
+  }, [finished, outcome, submitFailed, expired, submit, answers]);
 
   // Bài chờ được đồng bộ trong lúc đang xem kết quả: thay số tạm bằng số server.
   useEffect(
@@ -132,6 +136,7 @@ export function useChallengeViewModel(type: ChallengeType) {
     answers,
     outcome,
     submitFailed,
+    expired,
     playing,
     audioError,
     rate,
@@ -140,6 +145,10 @@ export function useChallengeViewModel(type: ChallengeType) {
     canCheck: answerText() !== null,
     retry: () => void load(),
     retrySubmit: () => void submit(answers),
+    restartExpired: async () => {
+      await challenge.restart();
+      await load();
+    },
     syncNow: () => (userId ? void challenge.syncPending(userId).catch(() => undefined) : undefined),
     select: setSelection,
     setRate: (r: number) => {

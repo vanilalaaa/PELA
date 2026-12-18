@@ -1571,6 +1571,8 @@
       "example": "Example: {{sentence}}"
     },
     "submitFailed": "Could not submit. Your answers are kept, please try again.",
+    "expired": "This challenge session has expired and cannot be submitted. Please start a new one.",
+    "expiredAction": "Start again",
     "done": {
       "back": "Back to Practice"
     },

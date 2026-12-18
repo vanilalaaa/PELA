@@ -44,6 +44,8 @@ export interface ChallengeUseCases {
   pendingCount(userId: string): Promise<number>;
   /** Báo khi một bài chờ được server chấm; trả hàm huỷ theo dõi. */
   onSynced(listener: (result: ChallengeResult) => void): () => void;
+  /** Phiên không còn trên server (404 khi nộp): bỏ phiên và các câu đã trả lời đã lưu để mở lại phiên mới. */
+  restart(): Promise<void>;
   /** Xoá bản lưu khi đăng xuất. */
   clear(): Promise<void>;
 }
@@ -138,6 +140,9 @@ export function createChallengeUseCases(
     onSynced(listener) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
+    },
+    async restart() {
+      await Promise.all([stores.session.clear(), stores.progress.clear()]);
     },
     async clear() {
       await Promise.all([stores.hub.clear(), stores.session.clear()]);

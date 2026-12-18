@@ -37,6 +37,7 @@ export const CHALLENGE_SCENARIOS = {
   noAnswers: 'challenge.noAnswers',
   submitFailed: 'challenge.submitFailed',
   completed: 'challenge.completed',
+  expired: 'challenge.expired',
   weeklyToday: 'weekly.today',
   weeklyNotToday: 'weekly.notToday',
 } as const;
@@ -203,6 +204,7 @@ export function registerChallengeHandlers(server: FakeServer): void {
 
   server.on('POST /challenge/{sessionId}/complete', (req) => {
     if (server.isScenario(CHALLENGE_SCENARIOS.submitFailed)) return fail(503, 'SERVICE_UNAVAILABLE');
+    if (server.isScenario(CHALLENGE_SCENARIOS.expired)) return fail(404, 'CHALLENGE_NOT_FOUND');
     const userId = req.userId!;
     const found = Object.entries(state.get().sessions).find(
       ([, s]) => s.userId === userId && s.session.sessionId === req.params.sessionId,
@@ -257,6 +259,7 @@ export function registerChallengeHandlers(server: FakeServer): void {
     [CHALLENGE_SCENARIOS.noAnswers, 'Thử thách: server chưa trả đáp án (như openapi)'],
     [CHALLENGE_SCENARIOS.submitFailed, 'Thử thách: nộp bài lỗi 503'],
     [CHALLENGE_SCENARIOS.completed, 'Thử thách: hôm nay đã làm xong'],
+    [CHALLENGE_SCENARIOS.expired, 'Thử thách: phiên không còn trên server khi nộp (404 CHALLENGE_NOT_FOUND)'],
     [CHALLENGE_SCENARIOS.weeklyToday, 'Thử thách tuần: hôm nay là ngày Weekly'],
     [CHALLENGE_SCENARIOS.weeklyNotToday, 'Thử thách tuần: hôm nay không phải ngày Weekly'],
   ] as const) {

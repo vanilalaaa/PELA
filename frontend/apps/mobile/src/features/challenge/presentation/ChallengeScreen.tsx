@@ -106,7 +106,13 @@ export function ChallengeScreen() {
     return (
       <Screen testID="challenge-submitting">
         {closeButton}
-        {vm.submitFailed ? (
+        {vm.expired ? (
+          <View style={styles.message} testID="challenge-expired">
+            <Mascot pose="comfort" width={100} />
+            <Text style={[theme.typeScale.body, styles.center, { color: theme.colors.textSecondary }]}>{t('challenge.expired')}</Text>
+            <View style={styles.action}><Button label={t('challenge.expiredAction')} onPress={() => void vm.restartExpired()} testID="challenge-restart" /></View>
+          </View>
+        ) : vm.submitFailed ? (
           <View style={styles.message}>
             <Mascot pose="comfort" width={100} />
             <Text style={[theme.typeScale.body, styles.center, { color: theme.colors.textSecondary }]}>{t('challenge.submitFailed')}</Text>

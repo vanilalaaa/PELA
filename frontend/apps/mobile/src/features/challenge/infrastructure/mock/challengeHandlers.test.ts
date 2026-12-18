@@ -24,6 +24,15 @@ async function setup(now = FRIDAY) {
 const answers = (s: ChallengeSession, correct = s.items.length) =>
   s.items.map((i, n) => ({ itemId: i.itemId, answer: n < correct ? i.correctAnswer! : 'x', answeredAt: '2026-12-18T03:00:00Z' }));
 
+describe('kịch bản challenge.expired', () => {
+  it('nộp phiên → 404 CHALLENGE_NOT_FOUND', async () => {
+    const { server, repo } = await setup();
+    const s = await repo.getSession('daily');
+    server.setScenario(CHALLENGE_SCENARIOS.expired, true);
+    await expect(repo.submit(s.sessionId, answers(s))).rejects.toMatchObject({ status: 404, code: 'CHALLENGE_NOT_FOUND' });
+  });
+});
+
 describe('server giả Challenge', () => {
   it('fixture đúng cột: nghĩa tiếng Việt, từ loại, IPA', () => {
     for (const v of CHALLENGE_FIXTURE.vocabulary) {

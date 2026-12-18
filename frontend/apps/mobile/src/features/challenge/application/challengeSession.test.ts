@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SnapshotStore } from '../../../core/application/snapshot';
-import { currentQuestion, judge, mcqDirection, provisionalScore, toOpenError, wordsToReview } from './challengeSession';
+import { currentQuestion, judge, mcqDirection, provisionalScore, toOpenError, wordsToReview, type ChallengeProgress } from './challengeSession';
 import { ChallengeOpenFailure, createChallengeUseCases } from './challengeUseCases';
 import type { ChallengeQuestion, ChallengeSession } from './types';
 
@@ -45,7 +45,7 @@ function memoryOutbox() {
   };
 }
 
-const stores = () => ({ hub: memory<never>(), session: memory<ChallengeSession>(), progress: memory<never>(), outbox: memoryOutbox() });
+const stores = () => ({ hub: memory<never>(), session: memory<ChallengeSession>(), progress: memory<ChallengeProgress>(), outbox: memoryOutbox() });
 const graded = {
   sessionId: 's1',
   type: 'daily' as const,
@@ -104,6 +104,18 @@ describe('mở phiên', () => {
     await s.session.save('u', { ...session, challengeDate: '2026-12-17' });
     const useCases = createChallengeUseCases(repo(async () => Promise.reject({ status: 0 })), s, now);
     await expect(useCases.open('u', 'daily', false)).rejects.toEqual(new ChallengeOpenFailure('offline'));
+  });
+});
+
+describe('phiên hết hạn', () => {
+  it('restart bỏ phiên và câu đã trả lời đã lưu', async () => {
+    const s = stores();
+    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit: vi.fn() }, s, now);
+    await s.session.save('u', session);
+    await s.progress.save('u', { sessionId: 's1', answers: [answer] });
+    await useCases.restart();
+    expect(await s.session.load('u')).toBeNull();
+    expect(await s.progress.load('u')).toBeNull();
   });
 });
 

@@ -1564,6 +1564,8 @@
       "example": "Ví dụ: {{sentence}}"
     },
     "submitFailed": "Không thể nộp bài. Câu trả lời vẫn được giữ, vui lòng thử lại.",
+    "expired": "Phiên thử thách đã hết hạn nên không thể nộp. Vui lòng làm lại phiên mới.",
+    "expiredAction": "Làm lại",
     "done": {
       "back": "Về Luyện tập"
     },
