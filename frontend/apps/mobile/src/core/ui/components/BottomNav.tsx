@@ -60,7 +60,8 @@ export function BottomNav({ active, onChange, rankBadgeCount, bottomInset = 0, t
             accessibilityState={{ selected }}
             style={styles.item}
           >
-            <View style={[styles.pill, { borderRadius: theme.radii.full }, selected && { backgroundColor: c.pill }]}>
+            {/* key đổi theo trạng thái: dựng lại pill để Android vẽ nền bo tròn ngay từ đầu, không đổi màu nền trên view cũ (bị mất bo góc). */}
+            <View key={selected ? 'on' : 'off'} style={[styles.pill, selected && { backgroundColor: c.pill }]}>
               <PelaIcon name={icon} size={24} state={selected ? 'default' : 'inactive'} />
             </View>
             <Text style={[theme.typeScale.navLabel, { color: selected ? c.fgActive : c.fg }]} numberOfLines={1}>
@@ -81,7 +82,8 @@ export function BottomNav({ active, onChange, rankBadgeCount, bottomInset = 0, t
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', paddingTop: 6, paddingHorizontal: 8, borderTopWidth: 1, width: '100%' },
   item: { flex: 1, alignItems: 'center', gap: 3, minHeight: 44, justifyContent: 'center' },
-  pill: { width: 56, height: 32, alignItems: 'center', justifyContent: 'center' },
+  // Bo bằng nửa chiều cao (pill 56×32): khớp radius/full của pill.
+  pill: { width: 56, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   // Figma: badge 18, viền trắng 2, đặt lệch phải pill (left 54.75 trong mục rộng ~75), top -2.
   badge: { position: 'absolute', top: -2, left: '50%', marginLeft: 17, minWidth: 18, height: 18, paddingHorizontal: 4, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
 });

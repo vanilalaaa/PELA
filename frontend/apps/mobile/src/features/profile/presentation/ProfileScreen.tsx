@@ -111,7 +111,7 @@ export function ProfileScreen() {
         ) : null}
         <View style={styles.rankPill} accessible accessibilityLabel={t('home.tierA11y', { tier: tierName })}>
           <RankBadge tier={vm.tier as RankTier} width={24} />
-          <Text style={[theme.typeScale.buttonSm, { color: theme.colors.textBrand }]}>{tierName}</Text>
+          <Text style={[theme.typeScale.buttonSm, { color: theme.colors.textBrand }]} numberOfLines={1}>{tierName}</Text>
         </View>
         <View style={styles.editBtn}>
           <Button
@@ -294,7 +294,9 @@ function StatTile({ icon, value, label, bg, fg }: { icon: React.ReactNode; value
       <Text style={[theme.typeScale.h3, styles.center, { color: fg }]} numberOfLines={1} adjustsFontSizeToFit>
         {shown}
       </Text>
-      <Text style={[theme.typeScale.captionBold, styles.center, { color: fg }]}>{label}</Text>
+      <Text style={[theme.typeScale.captionBold, styles.center, { color: fg }]} numberOfLines={2}>
+        {label}
+      </Text>
     </View>
   );
 }
