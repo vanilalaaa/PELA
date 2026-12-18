@@ -16,8 +16,9 @@ import { createSecureKeyValueStore } from '../core/infrastructure/storage/secure
 import type { UseCases } from './UseCasesContext';
 import { createAuthUseCases } from '../features/auth/application';
 import { createApiAuthRepository } from '../features/auth/infrastructure/ApiAuthRepository';
-import { createWritingUseCases } from '../features/writing/application';
+import { createWritingDraftUseCases, createWritingUseCases } from '../features/writing/application';
 import { createApiWritingRepository } from '../features/writing/infrastructure/ApiWritingRepository';
+import { createWatermelonWritingDraftStore } from '../features/writing/infrastructure/WatermelonWritingDraftStore';
 import { createOnboardingUseCases } from '../features/onboarding/application/onboardingUseCases';
 import { createWatermelonSurveyDraftStore } from '../features/onboarding/infrastructure/WatermelonSurveyDraftStore';
 import { parseSessionSnapshot, type SessionSnapshotStore } from './session/sessionSnapshot';
@@ -41,6 +42,8 @@ import { createFinalTestUseCases } from '../features/finalTest/application/final
 import { createWatermelonFinalTestProgressStore } from '../features/finalTest/infrastructure/WatermelonFinalTestProgressStore';
 import { createChallengeUseCases } from '../features/challenge/application/challengeUseCases';
 import { createListeningUseCases } from '../features/listening/application/listeningUseCases';
+import { createApiListeningRepository } from '../features/listening/infrastructure/ApiListeningRepository';
+import { createWatermelonListeningContentCache, createWatermelonListeningOutbox } from '../features/listening/infrastructure/WatermelonListeningStores';
 import { createProfileUseCases, parseProfile } from '../features/profile/application/profileUseCases';
 import { createAccountUseCases } from '../features/profile/application/accountUseCases';
 import { resetSnapshotResources } from './hooks/useSnapshotResource';
@@ -181,6 +184,7 @@ const legacyMocks = createLegacyMocks(mockStore, {
   fullName: () => useSession.getState().me?.fullName ?? null,
   email: () => useSession.getState().me?.email ?? null,
   newTokens: mockWiring ? () => mockWiring.issueSession() : undefined,
+  earnedStars: mockWiring ? () => mockWiring.earnedStars(useSession.getState().me?.userId ?? '') : undefined,
 });
 
 /** Công cụ cho DevUiKit; null ở bản production. */
@@ -227,7 +231,15 @@ export const useCases: UseCases = {
   ),
   challenge: createChallengeUseCases(legacy('challenge', legacyMocks.challenge)),
   writing: createWritingUseCases(createApiWritingRepository(clientFor('writing'))),
-  listening: createListeningUseCases(legacy('listening', legacyMocks.listening)),
+  // Nháp Writing chỉ ở máy (Release 1.0); Bảng 6.8 có nháp trên server (API-4) chưa có trong openapi.
+  writingDrafts: createWritingDraftUseCases(createWatermelonWritingDraftStore(getDatabase), idGenerator, () => new Date()),
+  listening: createListeningUseCases(
+    createApiListeningRepository(clientFor('listening')),
+    { content: createWatermelonListeningContentCache(getDatabase), outbox: createWatermelonListeningOutbox(getDatabase) },
+    createExpoAudioPrefetch(),
+    idGenerator,
+    () => new Date(),
+  ),
   profile: createProfileUseCases(
     legacy('profile', legacyMocks.profile),
     createWatermelonSnapshotStore(getDatabase, 'profile.snapshot', parseProfile),

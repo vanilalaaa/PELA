@@ -80,6 +80,12 @@ export interface Rect {
 }
 
 /**
+ * Thẻ có đặt dưới node (rộng hết đường đi) không. Khiên Final Test luôn nằm giữa nên chỗ bên cạnh chỉ khoảng 120,
+ * không đủ cho nút; chữ lớn thì thẻ bài học cũng xuống dưới.
+ */
+export const popoverStacked = (kind: 'lesson' | 'final', fontScale: number): boolean => kind === 'final' || fontScale >= 1.3;
+
+/**
  * Thẻ nổi đặt phía có nhiều chỗ hơn (node lệch trái → thẻ bên phải), canh giữa theo node. Thỏ dẫn đường đứng phía
  * còn lại nếu đủ chỗ, không thì đứng dưới thẻ.
  */

@@ -11,7 +11,6 @@ import { createMockRoadmapRepository } from '../features/roadmap/infrastructure/
 import { createMockLessonRepository } from '../features/lesson/infrastructure/MockLessonRepository';
 import { createMockFinalTestRepository } from '../features/finalTest/infrastructure/MockFinalTestRepository';
 import { createMockChallengeRepository } from '../features/challenge/infrastructure/MockChallengeRepository';
-import { createMockListeningRepository } from '../features/listening/infrastructure/MockListeningRepository';
 import { createMockProfileRepository } from '../features/profile/infrastructure/MockProfileRepository';
 import { createMockAccountRepository } from '../features/profile/infrastructure/MockAccountRepository';
 import { createMockSocialRepository } from '../features/social/infrastructure/MockSocialRepository';
@@ -25,18 +24,19 @@ export interface LegacyMockSession {
   email(): string | null;
   /** Token sau khi đổi mật khẩu ở mock tài khoản; bỏ trống = token mẫu của mock. */
   newTokens?: () => { accessToken: string; refreshToken: string };
+  /** Sao server giả đã chấm; bỏ trống = chỉ số mẫu. */
+  earnedStars?: () => Promise<number>;
 }
 
 export function createLegacyMocks(mockStore: KeyValueStore, session: LegacyMockSession) {
   return {
     onboarding: () => createMockOnboardingRepository(mockStore),
     placement: () => createMockPlacementRepository(mockStore),
-    home: () => createMockHomeRepository(mockStore),
+    home: () => createMockHomeRepository(mockStore, session.earnedStars),
     roadmap: () => createMockRoadmapRepository(mockStore),
     lesson: () => createMockLessonRepository(mockStore),
     finalTest: () => createMockFinalTestRepository(mockStore),
     challenge: createMockChallengeRepository,
-    listening: createMockListeningRepository,
     profile: () => createMockProfileRepository(mockStore, session.fullName),
     account: () => createMockAccountRepository(mockStore, session.email, session.newTokens),
     social: () => createMockSocialRepository(mockStore),

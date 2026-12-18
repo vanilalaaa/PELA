@@ -17,7 +17,7 @@ import type { RoadmapUseCases } from '../features/roadmap/application/roadmapUse
 import type { SettingsUseCases } from '../features/settings/application/settingsUseCases';
 import type { SocialUseCases } from '../features/social/application/socialUseCases';
 import type { SyncUseCases } from '../features/sync/application/syncUseCases';
-import type { WritingUseCases } from '../features/writing/application';
+import type { WritingUseCases, WritingDraftUseCases } from '../features/writing/application';
 
 /**
  * Tập use case đã tiêm phụ thuộc, do container.ts dựng. Mỗi tính năng thêm khoá của mình ở bước (c),
@@ -33,6 +33,7 @@ export interface UseCases {
   finalTest: FinalTestUseCases;
   challenge: ChallengeUseCases;
   writing: WritingUseCases;
+  writingDrafts: WritingDraftUseCases;
   listening: ListeningUseCases;
   profile: ProfileUseCases;
   account: AccountUseCases;

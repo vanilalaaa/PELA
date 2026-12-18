@@ -5,6 +5,8 @@ import { useTheme } from '../theme';
 /** Phía đuôi chỉ về người nói: góc dưới trái/phải bo 6, hoặc mũi nhọn giữa đáy. */
 export type ChatBubbleTail = 'bottom-left' | 'bottom-right' | 'bottom';
 export type ChatBubbleSize = 'sm' | 'md';
+/** sky: nền sky-100 · white: nền trắng, bóng sm (sheet đúng/sai). */
+export type ChatBubbleTone = 'sky' | 'white';
 
 export interface ChatBubbleProps {
   message: string;
@@ -13,6 +15,7 @@ export interface ChatBubbleProps {
   tail?: ChatBubbleTail;
   /** md: padding 16/12, chữ body-bold · sm: padding 12/8, chữ caption-bold (09.1). */
   size?: ChatBubbleSize;
+  tone?: ChatBubbleTone;
   testID?: string;
 }
 
@@ -22,11 +25,13 @@ const POINTER = 14;
  * Bong bóng thoại của mascot (Figma ChatBubble 457:1684, tone Sky): nền sky-100, bo 20, góc phía đuôi 6
  * (hoặc mũi nhọn giữa đáy), rộng tối đa 280; chữ blue-800.
  */
-export function ChatBubble({ message, speaker, tail = 'bottom-left', size = 'md', testID }: ChatBubbleProps) {
+export function ChatBubble({ message, speaker, tail = 'bottom-left', size = 'md', tone = 'sky', testID }: ChatBubbleProps) {
   const theme = useTheme();
   const c = theme.componentColors.chatBubble;
   const r = theme.radii.bubble;
   const tailR = theme.radii.bubbleTail;
+  const white = tone === 'white';
+  const bg = white ? theme.colors.bgSurface : c.bg;
   return (
     <View
       testID={testID}
@@ -36,18 +41,19 @@ export function ChatBubble({ message, speaker, tail = 'bottom-left', size = 'md'
         styles.bubble,
         size === 'sm' ? styles.sm : styles.md,
         {
-          backgroundColor: c.bg,
+          backgroundColor: bg,
           borderTopLeftRadius: r,
           borderTopRightRadius: r,
           borderBottomLeftRadius: tail === 'bottom-left' ? tailR : r,
           borderBottomRightRadius: tail === 'bottom-right' ? tailR : r,
         },
+        white ? theme.elevation.sm : null,
       ]}
     >
       {speaker ? <Text style={[theme.typeScale.labelSpeaker, { color: c.speaker }]}>{speaker}</Text> : null}
-      <Text style={[size === 'sm' ? theme.typeScale.captionBold : theme.typeScale.bodyBold, { color: c.fg }]}>{message}</Text>
+      <Text style={[size === 'sm' ? theme.typeScale.captionBold : theme.typeScale.bodyBold, { color: white ? theme.colors.textPrimary : c.fg }]}>{message}</Text>
       {tail === 'bottom' ? (
-        <View pointerEvents="none" style={[styles.pointer, { backgroundColor: c.bg, borderRadius: 3 }]} />
+        <View pointerEvents="none" style={[styles.pointer, { backgroundColor: bg, borderRadius: 3 }]} />
       ) : null}
     </View>
   );

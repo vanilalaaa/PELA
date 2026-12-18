@@ -39,11 +39,19 @@ const EMPTY: HomeSummary = {
   continueLesson: null,
 };
 
-export function createMockHomeRepository(store?: KeyValueStore): HomeRepository {
+/** `earnedStars`: sao server giả đã chấm (chỉ Listening), cộng thêm vào tổng sao mẫu. */
+export function createMockHomeRepository(store?: KeyValueStore, earnedStars?: () => Promise<number>): HomeRepository {
   return {
     getSummary: async () => {
       const level = store ? await mockCurrentLevel(store) : data.cefrLevel;
-      return mockCall(() => ({ ...mockHomeSummary(useDevLearningVariant.getState().variant), cefrLevel: level }), { ...EMPTY, cefrLevel: level });
+      const earned = earnedStars ? await earnedStars() : 0;
+      return mockCall(
+        () => {
+          const summary = mockHomeSummary(useDevLearningVariant.getState().variant);
+          return { ...summary, starTotal: summary.starTotal + earned, cefrLevel: level };
+        },
+        { ...EMPTY, cefrLevel: level },
+      );
     },
   };
 }

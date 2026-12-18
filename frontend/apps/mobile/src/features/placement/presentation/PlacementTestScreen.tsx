@@ -150,5 +150,4 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, marginLeft: -12 },
   card: { padding: 20 },
-  italic: { fontStyle: 'italic' },
 });

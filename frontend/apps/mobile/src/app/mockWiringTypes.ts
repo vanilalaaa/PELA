@@ -61,6 +61,8 @@ export interface MockWiring {
   /** Cấp phiên mới của server giả cho người học mặc định (mock tài khoản kiểu cũ dùng sau khi đổi mật khẩu). */
   issueSession(): { accessToken: string; refreshToken: string };
   dev: DevMockTools;
+  /** Sao server giả đã chấm cho người học, để Trang chủ mock cũ cộng vào tổng. */
+  earnedStars(userId: string): Promise<number>;
 }
 
 export type CreateMockWiring = (deps: MockWiringDeps) => MockWiring | null;
