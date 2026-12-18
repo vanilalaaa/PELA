@@ -361,6 +361,8 @@ export const typeScale = {
   h1: { fontFamily: font.balooExtraBold, fontSize: 28, lineHeight: 34, letterSpacing: ls(-1, 28) },
   h2: { fontFamily: font.balooBold, fontSize: 22, lineHeight: 28, letterSpacing: ls(-1, 22) },
   h3: { fontFamily: font.balooBold, fontSize: 18, lineHeight: 24, letterSpacing: ls(-1, 18) },
+  // Nội dung chính của câu hỏi (từ/câu tiếng Anh cần làm), mọi dạng câu ở Bài học, Final Test, Thử thách. Figma 22/23/36 chưa có bậc chung (display 34, body-lg 17, body 15) → GAP-97.
+  questionMain: { fontFamily: font.balooExtraBold, fontSize: 24, lineHeight: 32, letterSpacing: ls(-1, 24) },
   numberLg: { fontFamily: font.balooExtraBold, fontSize: 40, lineHeight: 44, letterSpacing: 0 },
   buttonLg: { fontFamily: font.balooBold, fontSize: 18, lineHeight: 22, letterSpacing: ls(1, 18) },
   buttonMd: { fontFamily: font.balooBold, fontSize: 16, lineHeight: 20, letterSpacing: ls(1, 16) },

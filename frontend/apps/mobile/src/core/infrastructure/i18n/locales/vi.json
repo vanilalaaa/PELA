@@ -149,7 +149,8 @@
     },
     "statPill": {
       "streak": "Chuỗi {{value}} ngày",
-      "star": "{{value}} sao"
+      "star": "{{value}} sao",
+      "counter": "Câu {{value}}"
     },
     "starRating": "{{value}}/{{max}} sao",
     "answer": {

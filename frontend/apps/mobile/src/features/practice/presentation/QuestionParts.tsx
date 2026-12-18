@@ -34,15 +34,23 @@ export function LessonTopBar({ progress, counter, onClose }: { progress: number;
   );
 }
 
+/** Đề bài / hướng dẫn dạng câu: một token (h2) cho mọi dạng câu ở Bài học, Final Test và Thử thách. */
+export function QuestionTitle({ title }: { title: string }) {
+  const theme = useTheme();
+  return (
+    <Text style={[theme.typeScale.h2, { color: theme.colors.textPrimary }]} accessibilityRole="header">
+      {title}
+    </Text>
+  );
+}
+
 /** "CÂU n/N · DẠNG" + tiêu đề câu hỏi. */
 export function QuestionHeader({ eyebrow, title }: { eyebrow: string; title: string }) {
   const theme = useTheme();
   return (
     <View style={styles.gap16}>
       <Text style={[theme.typeScale.eyebrow, { color: theme.colors.textTertiary }]}>{eyebrow}</Text>
-      <Text style={[theme.typeScale.h2, { color: theme.colors.textPrimary }]} accessibilityRole="header">
-        {title}
-      </Text>
+      <QuestionTitle title={title} />
     </View>
   );
 }
@@ -72,7 +80,7 @@ export function WordCard({ word, vocab, playing, onPlay }: { word: string; vocab
   return (
     <View style={[styles.wordCard, { backgroundColor: theme.colors.bgSurface, borderColor: theme.colors.infoBg }]}>
       <View style={styles.flex}>
-        <Text style={[theme.typeScale.display, { color: theme.colors.textPrimary }]}>{capitalize(word)}</Text>
+        <Text style={[theme.typeScale.questionMain, { color: theme.colors.textPrimary }]}>{capitalize(word)}</Text>
         {meta ? <Text style={[theme.typeScale.caption, { color: theme.colors.textTertiary }]}>{meta}</Text> : null}
       </View>
       <SpeakerButton url={vocab?.audioUrl ?? null} playing={playing} onPlay={onPlay} />
@@ -80,15 +88,18 @@ export function WordCard({ word, vocab, playing, onPlay }: { word: string; vocab
   );
 }
 
-/** Đề là nghĩa tiếng Việt (ghép chữ, trắc nghiệm chiều nghĩa → từ). */
+/** Đề là nghĩa tiếng Việt (ghép chữ, trắc nghiệm chiều nghĩa → từ): nhỏ hơn nội dung chính một bậc, màu chữ phụ. */
 export function PromptCard({ text }: { text: string }) {
   const theme = useTheme();
   return (
     <View style={[styles.promptCard, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface }]}>
-      <Text style={[theme.typeScale.h1, styles.promptText, { color: theme.colors.textBrand }]}>{text}</Text>
+      <Text style={[MEANING_STYLE(theme), styles.promptText]}>{text}</Text>
     </View>
   );
 }
+
+/** Nghĩa tiếng Việt: h3 (một bậc dưới `questionMain`), màu chữ phụ. Dùng cho đề nghĩa và gợi ý. */
+const MEANING_STYLE = (theme: ReturnType<typeof useTheme>) => [theme.typeScale.h3, { color: theme.colors.textSecondary }];
 
 const RATES = [
   { value: 0.5, label: '0.5x', icon: turtleSlow },
@@ -202,7 +213,7 @@ export function LetterTiles({
                 },
               ]}
             >
-              {filled ? <Text style={[theme.typeScale.h3, { color: theme.colors.textPrimary }]}>{letter}</Text> : null}
+              {filled ? <Text style={[theme.typeScale.answerLabel, { color: theme.colors.textPrimary }]}>{letter}</Text> : null}
             </Pressable>
           );
         })}
@@ -221,30 +232,37 @@ export function LetterTiles({
               style={[styles.tile, isUsed ? { backgroundColor: theme.componentColors.tabs.track } : [{ backgroundColor: theme.colors.bgSurface }, theme.elevation.sm]]}
               testID={`lesson-tile-${i}`}
             >
-              {isUsed ? null : <Text style={[theme.typeScale.h3, { color: theme.colors.textPrimary }]}>{letter}</Text>}
+              {isUsed ? null : <Text style={[theme.typeScale.answerLabel, { color: theme.colors.textPrimary }]}>{letter}</Text>}
             </Pressable>
           );
         })}
       </View>
+      {/* "Hoàn tác" và "Xóa hết": cùng nút phụ (soft), cùng cỡ, cùng chiều cao, chia đều chiều rộng. */}
       <View style={styles.tileActions}>
-        <Button
-          size="sm"
-          variant="ghost"
-          label={t('lesson.spelling.undo')}
-          disabled={locked || picked.length === 0}
-          renderLeftIcon={(c, s) => <UIIcon name="Undo" size={s} color={c} />}
-          onPress={() => onChange(picked.slice(0, -1))}
-          testID="lesson-undo"
-        />
-        <Button
-          size="sm"
-          variant="ghost"
-          label={t('lesson.spelling.clear')}
-          disabled={locked || picked.length === 0}
-          renderLeftIcon={(c, s) => <UIIcon name="Trash" size={s} color={c} />}
-          onPress={() => onChange([])}
-          testID="lesson-clear"
-        />
+        <View style={styles.tileAction}>
+          <Button
+            size="md"
+            variant="soft"
+            fullWidth
+            label={t('lesson.spelling.undo')}
+            disabled={locked || picked.length === 0}
+            renderLeftIcon={(c, s) => <UIIcon name="Undo" size={s} color={c} />}
+            onPress={() => onChange(picked.slice(0, -1))}
+            testID="lesson-undo"
+          />
+        </View>
+        <View style={styles.tileAction}>
+          <Button
+            size="md"
+            variant="soft"
+            fullWidth
+            label={t('lesson.spelling.clear')}
+            disabled={locked || picked.length === 0}
+            renderLeftIcon={(c, s) => <UIIcon name="Trash" size={s} color={c} />}
+            onPress={() => onChange([])}
+            testID="lesson-clear"
+          />
+        </View>
       </View>
     </View>
   );
@@ -293,11 +311,11 @@ export function BlankSentence({
         <View style={styles.sentence}>
           {/* Từng từ là một mục xuống dòng độc lập; từ cuối giữ cùng ô trống và đuôi câu để ô trống luôn nằm cùng dòng với chữ. */}
           {leading.map((w, i) => (
-            <Text key={i} style={[theme.typeScale.body, { color: theme.colors.textSecondary }]}>{`${i === 0 ? '“' : ''}${w} `}</Text>
+            <Text key={i} style={[theme.typeScale.questionMain, { color: theme.colors.textPrimary }]}>{`${i === 0 ? '“' : ''}${w} `}</Text>
           ))}
           <View style={styles.blankRow}>
             {lastWord ? (
-              <Text style={[theme.typeScale.body, { color: theme.colors.textSecondary }]}>{`${leading.length === 0 ? '“' : ''}${lastWord}`}</Text>
+              <Text style={[theme.typeScale.questionMain, { color: theme.colors.textPrimary }]}>{`${leading.length === 0 ? '“' : ''}${lastWord}`}</Text>
             ) : null}
             <Pressable
               disabled={locked || !value}
@@ -315,16 +333,16 @@ export function BlankSentence({
             >
               {value ? <Text style={[theme.typeScale.answerLabel, { color: tone?.fg ?? theme.colors.textBrand }]}>{value}</Text> : null}
             </Pressable>
-            {stuck ? <Text style={[theme.typeScale.body, { color: theme.colors.textSecondary }]}>{stuck}</Text> : null}
+            {stuck ? <Text style={[theme.typeScale.questionMain, { color: theme.colors.textPrimary }]}>{stuck}</Text> : null}
           </View>
           {tailWords.map((w, i) => (
-            <Text key={i} style={[theme.typeScale.body, i === 0 && styles.tailGap, { color: theme.colors.textSecondary }]}>
+            <Text key={i} style={[theme.typeScale.questionMain, i === 0 && styles.tailGap, { color: theme.colors.textPrimary }]}>
               {i < tailWords.length - 1 ? `${w} ` : w}
             </Text>
           ))}
         </View>
         {item.hint ? (
-          <Text style={[theme.typeScale.body, { color: theme.colors.textTertiary }]}>{t('lesson.fill.hint', { hint: item.hint })}</Text>
+          <Text style={MEANING_STYLE(theme)}>{t('lesson.fill.hint', { hint: item.hint })}</Text>
         ) : null}
       </View>
       <View style={styles.chips}>
@@ -341,7 +359,7 @@ export function BlankSentence({
               style={[styles.chip, isUsed ? { backgroundColor: theme.componentColors.tabs.track } : [{ backgroundColor: theme.colors.bgSurface }, theme.elevation.sm]]}
               testID={`lesson-chip-${w}`}
             >
-              <Text style={[theme.typeScale.bodyStrong, { color: isUsed ? theme.colors.textDisabled : theme.colors.textPrimary }]}>{w}</Text>
+              <Text style={[theme.typeScale.answerLabel, { color: isUsed ? theme.colors.textDisabled : theme.colors.textPrimary }]}>{w}</Text>
             </Pressable>
           );
         })}
@@ -367,7 +385,8 @@ const styles = StyleSheet.create({
   slot: { flex: 1, maxWidth: 48, height: 56, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, paddingHorizontal: 24 },
   tile: { width: 48, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  tileActions: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
+  tileActions: { flexDirection: 'row', justifyContent: 'center', gap: 12 },
+  tileAction: { flex: 1, maxWidth: 160 },
   sentenceCard: { gap: 10, padding: 20, borderRadius: 20 },
   sentence: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', rowGap: 8 },
   tailGap: { marginLeft: 6 },

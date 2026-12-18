@@ -9,7 +9,6 @@ import {
   AnswerOption,
   AnswerSheet,
   Button,
-  Chip,
   ConfirmDialog,
   IconButton,
   InlineAlert,
@@ -19,9 +18,9 @@ import {
   StatPill,
   type AnswerOptionState,
 } from '../../../core/ui/components';
-import { PelaIcon, UIIcon } from '../../../core/ui/icons';
+import { UIIcon } from '../../../core/ui/icons';
 import { useTheme } from '../../../core/ui/theme';
-import { BlankSentence, LetterTiles, ListenPanel, PromptCard, WordCard } from '../../practice/presentation/QuestionParts';
+import { BlankSentence, LetterTiles, ListenPanel, PromptCard, QuestionTitle, WordCard } from '../../practice/presentation/QuestionParts';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
 import { hasNoDueCards, mcqDirection, provisionalScore, slotCount, wordsToReview, type ChallengeOpenError } from '../application/challengeSession';
 import type { ChallengeQuestion } from '../application/types';
@@ -151,18 +150,11 @@ export function ChallengeScreen() {
           <View style={styles.flex}>
             <ProgressBar progress={vm.progress} tone="amber" height={10} />
           </View>
-          {stats ? <StatPill kind="star" value={stats.starTotal} testID="challenge-stars" /> : null}
+          {/* Bộ đếm câu thay pill sao; loại thử thách chỉ hiện ở Hub và Kết quả, sao chỉ ở Kết quả (GAP-97). */}
+          <StatPill kind="counter" value={vm.position} text={`${vm.position}/${session.totalCount}`} testID="challenge-counter" />
         </View>
-        <Chip
-          tone="amber"
-          size="md"
-          label={t(`challenge.eyebrow.${session.type}`, { n: vm.position, total: session.totalCount })}
-          renderIcon={(_c, size) => <PelaIcon name="Bolt" size={size} />}
-        />
         {hasNoDueCards(session) && vm.position === 1 ? <InlineAlert tone="info" message={t('challenge.noDue')} testID="challenge-no-due" /> : null}
-        <Text style={[theme.typeScale.h2, { color: theme.colors.textPrimary }]} accessibilityRole="header">
-          {t(titleKey(item))}
-        </Text>
+        <QuestionTitle title={t(titleKey(item))} />
         <QuestionBody key={item.itemId} vm={vm} item={item} />
       </Screen>
       {vm.feedback ? <Feedback feedback={vm.feedback} onContinue={vm.continueAfterFeedback} /> : null}

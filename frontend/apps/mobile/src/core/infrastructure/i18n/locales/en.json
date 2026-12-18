@@ -149,7 +149,8 @@
     },
     "statPill": {
       "streak": "{{value}}-day streak",
-      "star": "{{value}} stars"
+      "star": "{{value}} stars",
+      "counter": "Question {{value}}"
     },
     "starRating": "{{value}} of {{max}} stars",
     "answer": {
