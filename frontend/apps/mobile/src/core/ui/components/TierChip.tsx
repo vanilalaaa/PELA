@@ -17,7 +17,7 @@ export function TierChip({ level, center = false, testID }: { level: CefrLevel; 
     <View style={[styles.chip, center ? styles.center : null]} testID={testID} accessible={false}>
       <RankBadge tier={CEFR_TIER[level] as RankTier} width={16} />
       <Text
-        style={[center ? theme.typeScale.micro : theme.typeScale.caption, styles.name, center ? styles.centerText : null, { color: theme.colors.textSecondary }]}
+        style={[center ? theme.typeScale.micro : theme.typeScale.caption, center ? styles.centerText : styles.fill, styles.name, { color: theme.colors.textSecondary }]}
         numberOfLines={2}
       >
         {t(`cefr.tier.${level}`)}
@@ -30,5 +30,7 @@ const styles = StyleSheet.create({
   chip: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'stretch' },
   center: { justifyContent: 'center', alignSelf: 'center', maxWidth: '100%' },
   name: { flexShrink: 1 },
+  // Dòng thường: chữ lấy hết phần rộng còn lại, tránh Android đo chữ quá hẹp rồi ngắt "Tập / sự".
+  fill: { flex: 1 },
   centerText: { textAlign: 'center' },
 });

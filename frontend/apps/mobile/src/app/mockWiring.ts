@@ -27,7 +27,7 @@ import { createWatermelonSurveyDraftStore } from '../features/onboarding/infrast
 import { createWatermelonPlacementProgressStore } from '../features/placement/infrastructure/WatermelonPlacementProgressStore';
 import { resetMockPlacement } from '../features/placement/infrastructure/MockPlacementRepository';
 import { resetMockFinalTest } from '../features/finalTest/infrastructure/MockFinalTestRepository';
-import { resetMockLevel } from '../features/level/infrastructure/MockLevelRepository';
+import { mockCurrentLevel, resetMockLevel } from '../features/level/infrastructure/MockLevelRepository';
 import { createWatermelonLevelProgressStore } from '../features/level/infrastructure/WatermelonLevelProgressStore';
 import { readMockGoogleAccount, resetMockProfile, setMockGoogleAccount } from '../features/profile/infrastructure/MockProfileRepository';
 import { resetMockAccount } from '../features/profile/infrastructure/MockAccountRepository';
@@ -49,7 +49,8 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
   registerLeaderboardHandlers(server, {
     friendIds: () => readMockFriendIds(mockStore),
     myName: async () => (await readMockProfileName(mockStore)) ?? AUTH_FIXTURE.me.fullName,
-    myCefrLevel: async () => AUTH_FIXTURE.me.cefrLevel ?? null,
+    // Cùng nguồn với Hồ sơ và Trang chủ (bậc hiện tại trong kho mock), để một người không hiện hai bậc khác nhau.
+    myCefrLevel: () => mockCurrentLevel(mockStore),
   });
   registerWritingHandlers(server, { learnerLevel: () => AUTH_FIXTURE.me.cefrLevel ?? null });
   // /roadmap tối thiểu: chỉ cho Writing chọn chủ đề (API-55); màn Lộ trình vẫn chạy mock cũ.
