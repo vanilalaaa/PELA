@@ -168,6 +168,16 @@ export function ListenPanel({
   );
 }
 
+const SLOT_W = 40;
+const SLOT_GAP = 6;
+const SLOTS_PER_ROW = 7;
+
+/** Ô chữ luôn rộng SLOT_W; từ dài xuống hàng, chia đều số ô mỗi hàng (12 chữ = 6 + 6, không 7 + 5). */
+function slotsWidth(slots: number): number {
+  const perRow = slots <= SLOTS_PER_ROW ? slots : Math.ceil(slots / Math.ceil(slots / SLOTS_PER_ROW));
+  return perRow * SLOT_W + (perRow - 1) * SLOT_GAP;
+}
+
 /** 22: ô chữ (LetterSlot) + chữ cái (LetterTile); chạm chữ để điền, chạm ô cuối để gỡ; nút hoàn tác, xoá hết. */
 export function LetterTiles({
   slots,
@@ -189,7 +199,7 @@ export function LetterTiles({
   const used = new Set(picked);
   return (
     <View style={styles.gap16}>
-      <View style={[styles.slots, slots > 9 ? styles.slotsTight : null]}>
+      <View style={[styles.slots, { width: slotsWidth(slots) }]}>
         {Array.from({ length: slots }, (_, i) => {
           const idx = picked[i];
           const letter = idx !== undefined ? item.options[idx] : undefined;
@@ -213,8 +223,7 @@ export function LetterTiles({
               ]}
             >
               {filled ? (
-                // Từ dài (12 chữ) làm ô hẹp ~33dp: giới hạn cỡ chữ lớn để chữ rộng như W, Q không chạm viền ô.
-                <Text style={[theme.typeScale.answerLabel, { color: theme.colors.textPrimary }]} maxFontSizeMultiplier={1.1}>
+                <Text style={[theme.typeScale.answerLabel, { color: theme.colors.textPrimary }]}>
                   {letter}
                 </Text>
               ) : null}
@@ -385,10 +394,9 @@ const styles = StyleSheet.create({
   speed: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 999 },
   speedOpt: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 14, borderRadius: 999 },
   // Ô co theo chiều rộng (tối đa 48 như Figma) để từ dài vẫn nằm một hàng.
-  slots: { flexDirection: 'row', justifyContent: 'center', gap: 8, paddingVertical: 10 },
+  slots: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignSelf: 'center', maxWidth: '100%', gap: SLOT_GAP, paddingVertical: 10 },
   // Từ dài (>9 chữ): khe hẹp lại để mỗi ô đủ rộng cho chữ ở cỡ chữ lớn.
-  slotsTight: { gap: 4 },
-  slot: { flex: 1, maxWidth: 48, height: 56, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  slot: { width: SLOT_W, height: 56, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, paddingHorizontal: 24 },
   tile: { width: 48, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   tileActions: { flexDirection: 'row', justifyContent: 'center', gap: 12 },
