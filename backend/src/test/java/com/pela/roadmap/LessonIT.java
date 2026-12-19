@@ -169,6 +169,84 @@ class LessonIT extends PostgresIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.duplicate").value(true));
     }
 
+    @Test
+    void lessonWithUnresolvedQuestionsIsNotCompleted() throws Exception {
+        JsonNode l = lesson(lesson1);
+        var node = (com.fasterxml.jackson.databind.node.ObjectNode) JSON.readTree(body(UUID.randomUUID(), l, 100));
+        var oneMissing = node.deepCopy();
+        ((com.fasterxml.jackson.databind.node.ArrayNode) oneMissing.get("answers")).remove(0);
+        for (String content : java.util.List.of("{\"sessionId\":\"" + UUID.randomUUID() + "\",\"answers\":[]}",
+                oneMissing.toString())) {
+            mvc.perform(as(post("/v1/lessons/" + lesson1 + "/complete")).contentType(MediaType.APPLICATION_JSON)
+                            .content(content))
+                    .andExpect(status().isUnprocessableEntity())
+                    .andExpect(jsonPath("$.error.code").value("LESSON_INCOMPLETE"));
+        }
+        // Không ghi gì: bài sau vẫn khoá, không có sao hay streak
+        assertThat(lesson(lesson2).get("status").asText()).isEqualTo("locked");
+        assertThat(jdbc.queryForObject("SELECT (SELECT count(*) FROM lesson_session WHERE user_id = ?)"
+                + " + (SELECT count(*) FROM star_event WHERE user_id = ?)"
+                + " + (SELECT count(*) FROM streak_day WHERE user_id = ?)", Integer.class, userId, userId, userId))
+                .isZero();
+    }
+
+    @Test
+    void resendAfterLessonContentChangedReturnsSavedResult() throws Exception {
+        JsonNode before = lesson(lesson1);
+        String sent = body(UUID.randomUUID(), before, 100);
+        mvc.perform(as(post("/v1/lessons/" + lesson1 + "/complete")).contentType(MediaType.APPLICATION_JSON)
+                .content(sent)).andExpect(status().isOk()).andExpect(jsonPath("$.starsAdded").value(5));
+        UUID vocab = UUID.randomUUID();
+        jdbc.update("INSERT INTO vocabulary (vocab_id, word, meaning, example_sentence, cefr_level) VALUES (?, ?, ?, ?, 'C2')",
+                vocab, "lateword", "nghia lateword", "We add the lateword later.");
+        jdbc.update("INSERT INTO lesson_vocab (lesson_id, vocab_id, is_new_word) VALUES (?, ?, true)", lesson1, vocab);
+        try {
+            // Bộ đáp án cũ không còn đủ cho nội dung mới...
+            mvc.perform(as(post("/v1/lessons/" + lesson1 + "/complete")).contentType(MediaType.APPLICATION_JSON)
+                            .content(body(UUID.randomUUID(), before, 100)))
+                    .andExpect(status().isUnprocessableEntity())
+                    .andExpect(jsonPath("$.error.code").value("LESSON_INCOMPLETE"));
+            // ...nhưng outbox gửi lại phiên đã nhận vẫn được kết quả đã lưu
+            mvc.perform(as(post("/v1/lessons/" + lesson1 + "/complete")).contentType(MediaType.APPLICATION_JSON)
+                            .content(sent))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.duplicate").value(true))
+                    .andExpect(jsonPath("$.starsEarned").value(5));
+        } finally {
+            jdbc.update("DELETE FROM lesson_vocab WHERE vocab_id = ?", vocab);
+            jdbc.update("DELETE FROM vocabulary WHERE vocab_id = ?", vocab);
+        }
+    }
+
+    @Test
+    void parallelSessionsOfOneLessonAddStarsOnlyOnce() throws Exception {
+        JsonNode l = lesson(lesson1);
+        int sessions = 6;
+        var start = new java.util.concurrent.CountDownLatch(1);
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(sessions)) {
+            var calls = new java.util.ArrayList<java.util.concurrent.Future<Integer>>();
+            for (int i = 0; i < sessions; i++) {
+                String content = body(UUID.randomUUID(), l, 100);
+                calls.add(pool.submit(() -> {
+                    start.await();
+                    return mvc.perform(as(post("/v1/lessons/" + lesson1 + "/complete"))
+                            .contentType(MediaType.APPLICATION_JSON).content(content)).andReturn().getResponse().getStatus();
+                }));
+            }
+            start.countDown();
+            for (var call : calls) {
+                assertThat(call.get()).isEqualTo(200);
+            }
+        }
+        // BR-36: mọi phiên đều 5 sao nhưng chỉ phiên đầu được cộng
+        assertThat(jdbc.queryForObject("SELECT star_total FROM user_stats WHERE user_id = ?", Integer.class, userId))
+                .isEqualTo(5);
+        assertThat(jdbc.queryForObject("SELECT sum(stars_added) FROM lesson_session WHERE user_id = ?", Integer.class,
+                userId)).isEqualTo(5);
+        assertThat(jdbc.queryForObject("SELECT sum(stars) FROM star_event WHERE user_id = ?", Integer.class, userId))
+                .isEqualTo(5);
+    }
+
     static String completedAt(String body, java.time.Instant at) {
         return body.replaceFirst("\\{", "{\"completedAt\":\"" + at + "\",");
     }

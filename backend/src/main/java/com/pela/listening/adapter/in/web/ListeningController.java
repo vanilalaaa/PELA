@@ -34,8 +34,8 @@ public class ListeningController {
     }
 
     @GetMapping("/topics")
-    public List<TopicItem> topics(@RequestParam String level) {
-        return practice.topics(level);
+    public List<TopicItem> topics(@CurrentUserId UUID userId, @RequestParam String level) {
+        return practice.topics(userId, level);
     }
 
     /** Sắp theo order_index do Admin đặt, không gợi ý (Listening.Select.Source). */
@@ -44,7 +44,7 @@ public class ListeningController {
         return practice.clips(userId, topic, level);
     }
 
-    /** URL audio ký tạm + câu hỏi; không có đáp án, giải thích, transcript. */
+    /** URL audio ký tạm, lời thoại và câu hỏi kèm đáp án, giải thích, câu căn cứ (Listening.Answer.Explain). */
     @GetMapping("/clips/{clipId}")
     public ClipView clip(@CurrentUserId UUID userId, @PathVariable UUID clipId) {
         return practice.clip(userId, clipId);

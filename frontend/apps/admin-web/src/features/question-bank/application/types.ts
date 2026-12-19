@@ -125,7 +125,7 @@ export interface ClipUpdate {
   title?: string
   voices?: Record<string, string>
   lines?: ListeningLineDraft[]
-  questions?: { questionId: string; text: string; options: string[]; answer: AnswerKey; explanation: string }[]
+  questions?: { questionId: string; text: string; options: string[]; answer: AnswerKey; explanation: string; evidenceLine: number | null }[]
   audioToken?: string
 }
 

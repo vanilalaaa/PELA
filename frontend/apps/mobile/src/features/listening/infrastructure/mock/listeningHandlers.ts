@@ -15,7 +15,7 @@ interface FixtureQuestion {
   type: Schemas['ListeningQuestionType'];
   text: string;
   options: string[];
-  answer: string;
+  answer: 'A' | 'B' | 'C' | 'D';
   explanation: string;
   evidenceLine?: number;
 }

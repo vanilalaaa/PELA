@@ -37,6 +37,12 @@ public class JdbcLessonSessionAdapter implements LessonSessionPort {
     }
 
     @Override
+    public void lockLesson(UUID userId, UUID lessonId) {
+        jdbc.query("SELECT pg_advisory_xact_lock(hashtext(?))", rs -> {
+        }, "lesson_session:" + userId + ":" + lessonId);
+    }
+
+    @Override
     public int bestStars(UUID userId, UUID lessonId) {
         Integer best = jdbc.queryForObject("SELECT max(stars) FROM lesson_session WHERE user_id = ? AND lesson_id = ?",
                 Integer.class, userId, lessonId);

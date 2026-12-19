@@ -4,6 +4,7 @@ import sampleCsv from '@pela/fixtures/mock/listening-import.csv?raw';
 import {
   analyzeListeningCsv,
   DEFAULT_LISTENING_RULES,
+  LISTENING_CSV_COLUMNS,
   mergeIssues,
   parseCsv,
   parseListeningCsv,
@@ -143,5 +144,26 @@ describe('chi tiết phân biệt lỗi cùng loại trong một bài', () => {
       ['EXPLANATION_REQUIRED', 4, undefined],
     ]);
     expect(mergeIssues(issues)).toHaveLength(4);
+  });
+});
+
+describe('evidence_line (không bắt buộc)', () => {
+  const header = LISTENING_CSV_COLUMNS.join(',');
+  const line = 'C1,T,Travel,A1,line,A,Kore,Hello there,Xin chào,,,,,,,';
+  const question = 'C1,,,,question,,,What?,,choose_heard,a,b,c,d,A,Vì thế';
+  const codes = (cell: string) =>
+    analyzeListeningCsv(`${header},evidence_line\n${line},\n${question},${cell}\n`, DEFAULT_LISTENING_RULES).issues.map((i) => i.code);
+
+  it('file theo mẫu cũ vẫn đọc được, không có câu căn cứ', () => {
+    const { clips, issues } = parseListeningCsv(`${header}\n${line}\n${question}\n`);
+    expect(issues).toEqual([]);
+    expect(clips[0]!.questions[0]!.evidenceLine).toBeNull();
+  });
+
+  it('đếm từ 1 trong CSV, từ 0 trong bản nháp; ngoài lời thoại hoặc không phải số thì báo lỗi', () => {
+    expect(parseListeningCsv(`${header},evidence_line\n${line},\n${question},1\n`).clips[0]!.questions[0]!.evidenceLine).toBe(0);
+    expect(codes('')).toEqual([]);
+    expect(codes('1')).toEqual([]);
+    for (const bad of ['0', '2', 'abc']) expect(codes(bad)).toEqual(['EVIDENCE_LINE_INVALID']);
   });
 });

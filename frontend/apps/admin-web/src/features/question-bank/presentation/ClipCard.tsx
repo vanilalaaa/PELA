@@ -192,6 +192,23 @@ export function ClipCard(p: ClipCardProps) {
                 onChange={(e) => set(setQuestion(draft, qi, { explanation: e.target.value }))}
                 className="w-full rounded-input border-2 border-gray-200 bg-white px-4 py-3 font-semibold text-gray-900 outline-none focus:border-blue-500"
               />
+              <label htmlFor={anchorId(index, 'evidence_line', q.row ?? qi + 1000)} className={label}>{t('listening.clip.evidenceLabel')}</label>
+              <select
+                id={anchorId(index, 'evidence_line', q.row ?? qi + 1000)}
+                aria-label={`${t('listening.clip.evidenceLabel')} ${qi + 1}`}
+                aria-invalid={invalid('evidence_line', q.row) || undefined}
+                className={selectClass}
+                value={q.evidenceLine ?? ''}
+                onChange={(e) => set(setQuestion(draft, qi, { evidenceLine: e.target.value === '' ? null : Number(e.target.value) }))}
+              >
+                <option value="">{t('listening.clip.evidenceNone')}</option>
+                {q.evidenceLine != null && !draft.lines[q.evidenceLine] ? <option value={q.evidenceLine}>{t('listening.clip.evidenceInvalid')}</option> : null}
+                {draft.lines.map((line, li) => (
+                  <option key={li} value={li}>
+                    {t('listening.clip.evidenceOption', { n: li + 1, speaker: line.speaker, text: line.en })}
+                  </option>
+                ))}
+              </select>
             </div>
           ))}
           {saved ? null : (

@@ -12,7 +12,8 @@ import java.util.UUID;
 /**
  * Chấm lại một phiên Lesson từ mọi lần trả lời (BR-23). Độ chính xác tính sao = câu đúng ngay lần đầu ÷ tổng câu hỏi
  * (BR-16; câu không trả lời tính sai). BR-21: sai liên tiếp {@code maxIncorrect} lần từ đầu thì câu tính là qua và
- * từ bị tăng error_count.
+ * từ bị tăng error_count. Câu chưa đúng lần nào và chưa đủ {@code maxIncorrect} lần sai là câu chưa qua
+ * ({@link Result#unresolved}): phiên còn câu như vậy chưa hoàn thành.
  */
 public final class LessonGrading {
 
@@ -30,7 +31,7 @@ public final class LessonGrading {
     }
 
     public record Result(int correctFirstTry, int total, Set<UUID> errorVocabIds, List<WrongItem> wrongItems,
-            List<GradedAttempt> graded) {
+            List<GradedAttempt> graded, int unresolved) {
     }
 
     public static Result grade(List<AssessmentQuestion> questions, List<Attempt> attempts, int maxIncorrect) {
@@ -39,6 +40,7 @@ public final class LessonGrading {
             byQuestion.computeIfAbsent(a.questionId(), k -> new ArrayList<>()).add(a);
         }
         int correct = 0;
+        int unresolved = 0;
         Set<UUID> errors = new LinkedHashSet<>();
         List<WrongItem> wrong = new ArrayList<>();
         List<GradedAttempt> graded = new ArrayList<>();
@@ -71,9 +73,11 @@ public final class LessonGrading {
             }
             if (leadingWrong >= maxIncorrect) {
                 errors.add(q.vocabId());
+            } else if (!seenCorrect) {
+                unresolved++;
             }
         }
-        return new Result(correct, questions.size(), errors, wrong, graded);
+        return new Result(correct, questions.size(), errors, wrong, graded, unresolved);
     }
 
     /** BR-16: bậc sao theo % đúng (không làm tròn). */

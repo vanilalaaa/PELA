@@ -7,7 +7,11 @@ import java.util.UUID;
 /** UC-11 Practice Listening: chọn topic → bài nghe (theo order_index, không gợi ý), nghe, nộp đáp án theo lô. */
 public interface ListeningPracticeUseCase {
 
-    record TopicItem(String topic, int clipCount) {
+    /**
+     * @param completedCount số bài của chủ đề learner đã làm ít nhất một lần
+     * @param bestStars      sao cao nhất đạt trong các bài của chủ đề; null = chưa làm bài nào
+     */
+    record TopicItem(String topic, int clipCount, int completedCount, Integer bestStars) {
     }
 
     /** @param bestStars sao cao nhất learner từng đạt ở bài này; null = chưa làm */
@@ -15,13 +19,20 @@ public interface ListeningPracticeUseCase {
             Integer bestStars) {
     }
 
-    /** Câu hỏi trước khi nộp: không có đáp án và giải thích. */
-    record QuestionView(UUID questionId, String type, String text, List<String> options) {
+    /**
+     * Câu hỏi kèm đáp án và giải thích để app hiện ngay sau từng câu, kể cả offline (Listening.Answer.Explain); điểm
+     * vẫn do server chấm lại khi nộp (BR-23).
+     *
+     * @param evidenceLine chỉ số từ 0 trong transcript của câu thoại làm căn cứ; null = không chỉ ra
+     */
+    record QuestionView(UUID questionId, String type, String text, List<String> options, String correctAnswer,
+            String explanation, Integer evidenceLine) {
     }
 
-    /** Chi tiết bài nghe trước khi nộp: URL audio ký tạm, câu hỏi; không có transcript (Listening.Answer.Explain). */
+    /** Chi tiết bài nghe để làm bài: URL audio ký tạm, câu hỏi kèm đáp án, lời thoại kèm bản dịch. */
     record ClipView(UUID clipId, String title, String topic, String cefrLevel, Integer durationSec, String audioUrl,
-            Instant audioUrlExpiresAt, List<QuestionView> questions, Integer bestStars) {
+            Instant audioUrlExpiresAt, List<QuestionView> questions, List<TranscriptLine> transcript,
+            Integer bestStars) {
     }
 
     record Answer(UUID questionId, String selectedAnswer) {
@@ -48,7 +59,7 @@ public interface ListeningPracticeUseCase {
             List<TranscriptLine> transcript) {
     }
 
-    List<TopicItem> topics(String level);
+    List<TopicItem> topics(UUID userId, String level);
 
     List<ClipItem> clips(UUID userId, String topic, String level);
 

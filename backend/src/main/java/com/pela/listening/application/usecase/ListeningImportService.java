@@ -90,7 +90,8 @@ public class ListeningImportService implements ListeningImportUseCase {
         List<NewQuestion> questions = clip.questions().stream()
                 .map(q -> new NewQuestion(ids.newId(), q.type().strip().toLowerCase(Locale.ROOT), q.text().strip(),
                         q.options().stream().map(String::strip).toList(),
-                        q.answer().strip().toUpperCase(Locale.ROOT), q.explanation().strip()))
+                        q.answer().strip().toUpperCase(Locale.ROOT), q.explanation().strip(),
+                        q.evidenceLine()))
                 .toList();
         List<Line> transcript = clip.lines().stream()
                 .map(l -> new Line(l.speaker().strip(), l.en().strip(), l.vi().strip()))

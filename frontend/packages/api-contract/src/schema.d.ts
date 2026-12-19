@@ -661,7 +661,9 @@ export interface paths {
         /**
          * Nộp đáp án Lesson theo lô; server chấm lại và tính Star (UC-06, BR-16, BR-21, BR-23, BR-36)
          * @description Gửi MỌI lần thử (kể cả sai) với `attemptNo`. Độ chính xác tính sao = câu đúng ngay lần đầu ÷ tổng câu hỏi
-         *     (không tính thẻ, câu không trả lời tính sai, không làm tròn). Sai `lesson.max_incorrect_attempts` lần liên tiếp
+         *     (không tính thẻ, không làm tròn). Mọi câu phải đã qua: có lần trả lời đúng, hoặc sai đủ
+         *     `lesson.max_incorrect_attempts` lần; còn câu chưa qua thì 422 `LESSON_INCOMPLETE` và không ghi gì.
+         *     Sai `lesson.max_incorrect_attempts` lần liên tiếp
          *     từ đầu thì tăng error_count của từ (BR-21). Làm lại chỉ cộng phần vượt kết quả tốt nhất (BR-36). `sessionId`
          *     do client sinh: gửi lại cùng id trả kết quả cũ với `duplicate = true`.
          */
@@ -829,7 +831,8 @@ export interface paths {
         put?: never;
         /**
          * Nộp đáp án Challenge; cập nhật SM-2, Star và streak (UC-08, UC-09, BR-16, BR-17, BR-23, BR-26)
-         * @description Server chấm lại từ đáp án thô và câu đã phát; câu không gửi tính sai. Thẻ trong review pool được cập nhật SM-2
+         * @description Server chấm lại từ đáp án thô và câu đã phát. Mọi câu của phiên phải có đáp án; còn câu không gửi, `answer` null
+         *     hoặc rỗng thì 422 `CHALLENGE_INCOMPLETE` và không ghi gì (phiên vẫn làm tiếp được). Thẻ trong review pool được cập nhật SM-2
          *     (ApplyReviewAnswers); phiên được ghi nhận cho Star, streak, huy hiệu và bộ đếm mở khoá Final Test
          *     (RecordSessionCompleted). Daily 0–5 sao, Weekly thêm 1 sao khi đúng 100% (`weekly.bonus_star_on_perfect`).
          *     K10: nộp lại phiên đã hoàn thành (vd gửi lại từ outbox) → 200 với kết quả đã lưu, `alreadyCompleted = true`,
@@ -1940,8 +1943,10 @@ export interface paths {
         };
         /**
          * Chi tiết bài nghe để làm bài (UC-11)
-         * @description URL audio ký tạm (hết hạn sau `listening.audio_url_ttl_sec`) và câu hỏi. Không trả đáp án, giải thích hay
-         *     transcript trước khi nộp; chúng nằm trong kết quả `POST /practice/listening/sessions`.
+         * @description URL audio ký tạm (hết hạn sau `listening.audio_url_ttl_sec`), câu hỏi và lời thoại. Mỗi câu hỏi kèm sẵn
+         *     `correctAnswer`, `explanation` và `evidenceLine` để hiện giải thích ngay sau khi learner trả lời từng câu,
+         *     kể cả khi offline (Listening.Answer.Explain). `POST /practice/listening/sessions` vẫn luôn chấm lại từ đáp
+         *     án thô mà client gửi (BR-23); các trường này chỉ phục vụ hiển thị, không được client tự tính điểm thay server.
          */
         get: operations["getListeningClip"];
         put?: never;
@@ -2522,7 +2527,9 @@ export interface paths {
         head?: never;
         /**
          * Sửa bài nghe đã lưu (UC-19, BR-35, BR-37)
-         * @description Trường bỏ trống giữ nguyên; câu hỏi nhận diện bằng `questionId`. Đổi `lines` hoặc `voices` thì phải gửi
+         * @description Trường bỏ trống giữ nguyên; câu hỏi nhận diện bằng `questionId`. **Ngoại lệ:** với câu hỏi có trong `questions`,
+         *     `evidenceLine` bỏ trống hoặc null sẽ **xoá** câu căn cứ, nên luôn gửi kèm giá trị hiện tại nếu không muốn xoá;
+         *     câu hỏi không gửi thì giữ câu căn cứ. Đổi `evidenceLine` không cần sinh lại audio. Đổi `lines` hoặc `voices` thì phải gửi
          *     `audioToken` lấy từ `POST /admin/listening/clips/{clipId}/tts` với đúng lời thoại + giọng mới. Ghi nhật ký
          *     trước/sau.
          */
@@ -4217,6 +4224,22 @@ export interface components {
                 text: string;
                 /** @description Lựa chọn A, B, C, D theo thứ tự */
                 options: string[];
+                /**
+                 * @description Đáp án đúng, để hiện giải thích ngay sau khi learner trả lời câu này, kể cả offline
+                 *     (Listening.Answer.Explain, API-57). `POST /sessions` vẫn chấm lại từ đáp án thô (BR-23).
+                 * @enum {string}
+                 */
+                correctAnswer: "A" | "B" | "C" | "D";
+                /** @description Giải thích tiếng Việt */
+                explanation: string;
+                /** @description Chỉ số từ 0 của dòng trong `transcript` làm căn cứ cho đáp án; null = không có căn cứ rõ ràng */
+                evidenceLine: number | null;
+            }[];
+            /** @description Lời thoại kèm bản dịch; mobile chỉ hiện sau khi learner đã trả lời câu tương ứng */
+            transcript: {
+                speaker: string;
+                en: string;
+                vi: string;
             }[];
         };
         /**
@@ -4295,6 +4318,8 @@ export interface components {
                 options?: string[];
                 answer?: string;
                 explanation?: string;
+                /** @description Chỉ số từ 0 trong `lines` của câu thoại làm căn cứ; null = không chỉ ra */
+                evidenceLine?: number | null;
             }[];
         };
         /** @description Lỗi theo dòng CSV + cột để admin-web tô đỏ (UC-19 E3) */
@@ -4360,6 +4385,8 @@ export interface components {
                 /** @enum {string} */
                 answer?: "A" | "B" | "C" | "D";
                 explanation?: string;
+                /** @description Chỉ số từ 0 trong `lines` của câu thoại làm căn cứ; null = không chỉ ra */
+                evidenceLine?: number | null;
                 /** @enum {string} */
                 status?: "active" | "retired";
             }[];
@@ -6079,7 +6106,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description VALIDATION_FAILED; OFFLINE_SESSION_EXPIRED (làm xong quá 3 ngày mới nộp, K36: không gửi lại) */
+            /** @description VALIDATION_FAILED; LESSON_INCOMPLETE (còn câu chưa qua; details {total, unresolved}); OFFLINE_SESSION_EXPIRED (làm xong quá 3 ngày mới nộp, K36: không gửi lại) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -6479,7 +6506,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            422: components["responses"]["ValidationFailed"];
+            /** @description VALIDATION_FAILED; CHALLENGE_INCOMPLETE (còn câu chưa trả lời; details {total, unanswered}) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     getPracticeHub: {
@@ -9176,6 +9211,10 @@ export interface operations {
                     "application/json": {
                         topic: string;
                         clipCount: number;
+                        /** @description Số bài nghe của chủ đề mà learner đã hoàn thành ít nhất một lần */
+                        completedCount: number;
+                        /** @description Sao cao nhất đạt được trong các bài của chủ đề; null = chưa làm bài nào */
+                        bestStars: number | null;
                     }[];
                 };
             };
@@ -10133,7 +10172,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Cột: clip_code, title, topic, cefr_level, row_type, speaker, voice, text_en, text_vi, question_type, option_a…option_d, answer, explanation */
+            /** @description Cột: clip_code, title, topic, cefr_level, row_type, speaker, voice, text_en, text_vi, question_type, option_a…option_d, answer, explanation, evidence_line. `evidence_line` không bắt buộc (file thiếu cột này vẫn nhập được): số thứ tự câu thoại làm căn cứ, từ 1 trong bài */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -10627,6 +10666,8 @@ export interface operations {
                         /** @enum {string} */
                         answer?: "A" | "B" | "C" | "D";
                         explanation?: string;
+                        /** @description Khác các trường còn lại: bỏ trống hoặc null = xoá câu căn cứ, không phải giữ nguyên */
+                        evidenceLine?: number | null;
                     }[];
                     audioToken?: string;
                 };

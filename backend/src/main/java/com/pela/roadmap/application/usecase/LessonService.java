@@ -111,15 +111,22 @@ public class LessonService implements LessonUseCase {
 
         List<AssessmentQuestion> questions = LessonContent.questions(content(located));
         var result = LessonGrading.grade(questions, command.answers(), settings.requiredInt(MAX_INCORRECT));
+        // Bài chỉ hoàn thành khi mọi câu đã qua (BR-21); thiếu câu thì không được mở bài sau, cộng sao hay streak
+        if (result.unresolved() > 0) {
+            throw new ValidationFailedException("LESSON_INCOMPLETE", "Every question must be passed before completing",
+                    Map.of("total", result.total(), "unresolved", result.unresolved()));
+        }
         int stars = LessonGrading.stars(result.correctFirstTry(), result.total(), starBands());
 
         return tx.inTransaction(() -> {
+            sessions.lockLesson(userId, lessonId);
             int previousBest = sessions.bestStars(userId, lessonId);
             int added = Math.max(0, stars - previousBest);
             StoredSession session = new StoredSession(command.sessionId(), userId, lessonId, result.correctFirstTry(),
                     result.total(), stars, previousBest, added, result.errorVocabIds().size(), completedAt);
             if (!sessions.insert(session, startedAt, result.wrongItems(), result.errorVocabIds())) {
-                return duplicate(sessions.find(userId, command.sessionId()).orElseThrow(), lessonId);
+                return duplicate(sessions.find(userId, command.sessionId()).orElseThrow(() -> new ConflictException(
+                        "SESSION_ID_CONFLICT", "sessionId is already used", null)), lessonId);
             }
             sessions.logAnswers(userId, lessonId, result.graded().stream()
                     .map(g -> new LoggedAnswer(answerId(command.sessionId(), g.attempt()), g.question().vocabId(),

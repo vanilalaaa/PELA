@@ -22,9 +22,13 @@ public record ClipSpec(String clipCode, Integer row, String title, String topic,
     public record Line(Integer row, String speaker, String en, String vi) {
     }
 
-    /** Câu hỏi: 4 lựa chọn A–D, đáp án là một chữ cái A–D, có giải thích. */
+    /**
+     * Câu hỏi: 4 lựa chọn A–D, đáp án là một chữ cái A–D, có giải thích.
+     *
+     * @param evidenceLine chỉ số từ 0 trong {@code lines} của câu thoại làm căn cứ; null = không chỉ ra
+     */
     public record Question(Integer row, String type, String text, List<String> options, String answer,
-            String explanation) {
+            String explanation, Integer evidenceLine) {
 
         public Question {
             options = options == null ? List.of() : List.copyOf(options);

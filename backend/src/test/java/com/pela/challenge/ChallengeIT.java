@@ -152,6 +152,46 @@ class ChallengeIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.correctCount").value(9));
     }
 
+    @Test
+    void challengeWithUnansweredQuestionsIsNotCompleted() throws Exception {
+        putInPool(4);
+        UUID sessionId = UUID.fromString(getJson("/v1/challenge/daily").get("sessionId").asText());
+        JsonNode full = JSON.readTree(answers(sessionId, true));
+        var missingOne = (com.fasterxml.jackson.databind.node.ObjectNode) full.deepCopy();
+        ((com.fasterxml.jackson.databind.node.ArrayNode) missingOne.get("answers")).remove(0);
+        var blankOne = (com.fasterxml.jackson.databind.node.ObjectNode) full.deepCopy();
+        ((com.fasterxml.jackson.databind.node.ObjectNode) blankOne.get("answers").get(0)).put("answer", " ");
+        var nullOne = (com.fasterxml.jackson.databind.node.ObjectNode) full.deepCopy();
+        ((com.fasterxml.jackson.databind.node.ObjectNode) nullOne.get("answers").get(0)).putNull("answer");
+
+        var bodies = new java.util.LinkedHashMap<String, Integer>();
+        bodies.put("{\"answers\":[]}", 10);
+        bodies.put(missingOne.toString(), 1);
+        bodies.put(blankOne.toString(), 1);
+        bodies.put(nullOne.toString(), 1);
+        for (var body : bodies.entrySet()) {
+            mvc.perform(as(post("/v1/challenge/" + sessionId + "/complete")).contentType(MediaType.APPLICATION_JSON)
+                            .content(body.getKey()))
+                    .andExpect(status().isUnprocessableEntity())
+                    .andExpect(jsonPath("$.error.code").value("CHALLENGE_INCOMPLETE"))
+                    .andExpect(jsonPath("$.error.details.total").value(10))
+                    .andExpect(jsonPath("$.error.details.unanswered").value(body.getValue()));
+        }
+        assertThat(jdbc.queryForObject("SELECT coalesce((SELECT star_total FROM user_stats WHERE user_id = ?), 0) "
+                + "+ coalesce((SELECT current_streak FROM streak WHERE user_id = ?), 0)", Integer.class, userId,
+                userId)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM review_card WHERE user_id = ? "
+                + "AND last_reviewed_at IS NOT NULL", Integer.class, userId)).isZero();
+
+        // Phiên vẫn mở: nộp đủ thì hoàn thành bình thường
+        mvc.perform(as(post("/v1/challenge/" + sessionId + "/complete")).contentType(MediaType.APPLICATION_JSON)
+                        .content(full.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.alreadyCompleted").value(false))
+                .andExpect(jsonPath("$.starsEarned").value(5))
+                .andExpect(jsonPath("$.currentStreak").value(1));
+    }
+
     void completeLessons() {
         jdbc.update("""
                 INSERT INTO lesson_progress (user_id, lesson_id, status, stars_earned, completed_at)

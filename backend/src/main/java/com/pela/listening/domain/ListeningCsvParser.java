@@ -21,6 +21,10 @@ public final class ListeningCsvParser {
     public static final List<String> COLUMNS = List.of("clip_code", "title", "topic", "cefr_level", "row_type",
             "speaker", "voice", "text_en", "text_vi", "question_type", "option_a", "option_b", "option_c", "option_d",
             "answer", "explanation");
+    /** Cột không bắt buộc (file theo mẫu cũ vẫn nhập được): số thứ tự câu thoại làm căn cứ, tính từ 1 trong bài. */
+    public static final String EVIDENCE_LINE = "evidence_line";
+    /** Giá trị không đọc được: {@link ListeningClipValidator} báo EVIDENCE_LINE_INVALID. */
+    private static final int INVALID_EVIDENCE = -1;
 
     private ListeningCsvParser() {
     }
@@ -54,15 +58,17 @@ public final class ListeningCsvParser {
         Map<String, ClipBuilder> builders = new LinkedHashMap<>();
         for (CsvReader.Record record : records.subList(1, records.size())) {
             int row = record.lineNumber();
-            if (record.cells().size() != COLUMNS.size()) {
+            if (record.cells().size() != header.cells().size()) {
                 issues.add(new ImportIssue(null, row, null, "COLUMN_COUNT_MISMATCH",
-                        "Row has " + record.cells().size() + " columns, expected " + COLUMNS.size()));
+                        "Row has " + record.cells().size() + " columns, expected " + header.cells().size()));
                 continue;
             }
             Map<String, String> cells = new HashMap<>();
             for (String column : COLUMNS) {
                 cells.put(column, record.cells().get(index.get(column)).strip());
             }
+            cells.put(EVIDENCE_LINE, index.containsKey(EVIDENCE_LINE)
+                    ? record.cells().get(index.get(EVIDENCE_LINE)).strip() : "");
             if (cells.values().stream().allMatch(String::isEmpty)) {
                 continue;
             }
@@ -90,7 +96,7 @@ public final class ListeningCsvParser {
         Map<String, Integer> index = new HashMap<>();
         for (int i = 0; i < header.cells().size(); i++) {
             String name = header.cells().get(i).strip().toLowerCase(Locale.ROOT);
-            if (!COLUMNS.contains(name)) {
+            if (!COLUMNS.contains(name) && !EVIDENCE_LINE.equals(name)) {
                 issues.add(new ImportIssue(null, header.lineNumber(), name, "UNKNOWN_COLUMN",
                         "Unknown column '" + name + "'"));
             } else if (index.putIfAbsent(name, i) != null) {
@@ -157,7 +163,20 @@ public final class ListeningCsvParser {
             questions.add(new ClipSpec.Question(row, cells.get("question_type").toLowerCase(Locale.ROOT),
                     cells.get("text_en"),
                     List.of(cells.get("option_a"), cells.get("option_b"), cells.get("option_c"), cells.get("option_d")),
-                    cells.get("answer").toUpperCase(Locale.ROOT), cells.get("explanation")));
+                    cells.get("answer").toUpperCase(Locale.ROOT), cells.get("explanation"),
+                    evidenceLine(cells.get(EVIDENCE_LINE))));
+        }
+
+        /** Số thứ tự từ 1 trong CSV → chỉ số từ 0. */
+        private static Integer evidenceLine(String cell) {
+            if (cell.isEmpty()) {
+                return null;
+            }
+            try {
+                return Math.max(INVALID_EVIDENCE, Integer.parseInt(cell) - 1);
+            } catch (NumberFormatException e) {
+                return INVALID_EVIDENCE;
+            }
         }
 
         ClipSpec build() {

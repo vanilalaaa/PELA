@@ -26,6 +26,13 @@ describe('clipDraft', () => {
     expect(d.voices.A).toBe('Zephyr')
   })
 
+  it('xóa dòng thoại: câu căn cứ trỏ theo dòng còn lại, xóa đúng dòng căn cứ thì bỏ', () => {
+    const base = addLine(draft())
+    const q = base.questions[0]!
+    const d = { ...base, questions: [0, 1, 2, null].map((evidenceLine) => ({ ...q, evidenceLine })) }
+    expect(removeLine(d, 1).questions.map((x) => x.evidenceLine)).toEqual([0, null, 1, null])
+  })
+
   it('xóa dòng cuối của một người nói bỏ giọng của người đó', () => {
     const d = removeLine(draft(), 1)
     expect(d.lines).toHaveLength(1)

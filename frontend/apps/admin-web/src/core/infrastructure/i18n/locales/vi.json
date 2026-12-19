@@ -614,7 +614,8 @@
       "question_type": "loại câu hỏi",
       "option_a": "lựa chọn",
       "answer": "đáp án",
-      "explanation": "giải thích"
+      "explanation": "giải thích",
+      "evidence_line": "câu căn cứ"
     },
     "issues": {
       "title": "Còn {{count}} lỗi cần sửa",
@@ -650,6 +651,7 @@
         "OPTIONS_NOT_DISTINCT": "4 lựa chọn phải khác nhau.",
         "ANSWER_INVALID": "Đáp án phải là A, B, C hoặc D.",
         "EXPLANATION_REQUIRED": "Thiếu giải thích đáp án.",
+        "EVIDENCE_LINE_INVALID": "Câu căn cứ phải là số thứ tự của một câu thoại trong bài.",
         "default": "Nội dung chưa hợp lệ.",
         "VOICE_REQUIRED_WITH": "Chưa chọn giọng cho người nói {{speaker}}.",
         "VOICE_UNKNOWN_WITH": "Giọng của người nói {{speaker}} không có trong danh sách giọng.",
@@ -681,6 +683,10 @@
       "answer": "Đáp án đúng",
       "answerKey": "Đáp án {{key}}",
       "explanation": "Giải thích đáp án",
+      "evidenceLabel": "Câu thoại làm căn cứ (không bắt buộc)",
+      "evidenceNone": "Không chỉ ra",
+      "evidenceInvalid": "Câu thoại không tồn tại",
+      "evidenceOption": "{{n}}. {{speaker}}: {{text}}",
       "addQuestion": "Thêm câu hỏi",
       "removeQuestion": "Xóa câu hỏi {{n}}",
       "delete": "Xóa",
