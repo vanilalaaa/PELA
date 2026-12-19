@@ -8,7 +8,7 @@ import { RankBadge, type RankTier } from './RankBadge';
 
 /**
  * Chip bậc học hiện tại, nhỏ và màu chữ phụ: huy chương bậc + tên bậc, cùng cách gọi với Hồ sơ (`cefr.tier.*`).
- * Dùng ở dòng Xếp hạng và bục top 3; không lấn tên và số sao nên tên bậc dài xuống tối đa 2 dòng.
+ * Dòng Xếp hạng: tên bậc dài xuống tối đa 2 dòng. Bục top 3 (`center`): một dòng, tự thu nhỏ chữ khi cột hẹp để huy hiệu luôn sát chữ.
  */
 export function TierChip({ level, center = false, testID }: { level: CefrLevel; center?: boolean; testID?: string }) {
   const { t } = useTranslation();
@@ -17,8 +17,10 @@ export function TierChip({ level, center = false, testID }: { level: CefrLevel; 
     <View style={[styles.chip, center ? styles.center : null]} testID={testID} accessible={false}>
       <RankBadge tier={CEFR_TIER[level] as RankTier} width={16} />
       <Text
-        style={[center ? theme.typeScale.micro : theme.typeScale.caption, styles.fill, center ? styles.centerText : null, styles.name, { color: theme.colors.textSecondary }]}
-        numberOfLines={2}
+        style={[center ? theme.typeScale.micro : theme.typeScale.caption, center ? styles.centerText : styles.fill, styles.name, { color: theme.colors.textSecondary }]}
+        numberOfLines={center ? 1 : 2}
+        adjustsFontSizeToFit={center}
+        minimumFontScale={0.7}
       >
         {t(`cefr.tier.${level}`)}
       </Text>
@@ -28,9 +30,9 @@ export function TierChip({ level, center = false, testID }: { level: CefrLevel; 
 
 const styles = StyleSheet.create({
   chip: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'stretch' },
-  center: { justifyContent: 'center' },
+  center: { justifyContent: 'center', alignSelf: 'center', maxWidth: '100%' },
   name: { flexShrink: 1 },
-  // Chữ lấy hết phần rộng còn lại, tránh Android đo chữ quá hẹp rồi ngắt "Tập / sự".
+  // Dòng thường: chữ lấy hết phần rộng còn lại, tránh Android đo chữ quá hẹp rồi ngắt "Tập / sự".
   fill: { flex: 1 },
   centerText: { textAlign: 'center' },
 });
