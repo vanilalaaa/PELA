@@ -1,0 +1,34 @@
+import React from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import type { CefrLevel } from '../../../domain/types';
+import { CEFR_TIER } from '../logic/cefrTier';
+import { useTheme } from '../theme';
+import { RankBadge, type RankTier } from './RankBadge';
+
+/**
+ * Chip bậc học hiện tại, nhỏ và màu chữ phụ: huy chương bậc + tên bậc, cùng cách gọi với Hồ sơ (`cefr.tier.*`).
+ * Dùng ở dòng Xếp hạng và bục top 3; không lấn tên và số sao nên tên bậc dài xuống tối đa 2 dòng.
+ */
+export function TierChip({ level, center = false, testID }: { level: CefrLevel; center?: boolean; testID?: string }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  return (
+    <View style={[styles.chip, center ? styles.center : null]} testID={testID} accessible={false}>
+      <RankBadge tier={CEFR_TIER[level] as RankTier} width={16} />
+      <Text
+        style={[theme.typeScale.caption, styles.name, center ? styles.centerText : null, { color: theme.colors.textSecondary }]}
+        numberOfLines={2}
+      >
+        {t(`cefr.tier.${level}`)}
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'stretch' },
+  center: { justifyContent: 'center' },
+  name: { flexShrink: 1 },
+  centerText: { textAlign: 'center' },
+});

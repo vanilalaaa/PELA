@@ -1,7 +1,7 @@
-import type { Schemas } from '@pela/api-contract';
 import leaderboardFixture from '@pela/fixtures/mock/leaderboard.json';
 import socialFixture from '@pela/fixtures/mock/social.json';
 import { fail, reply, type FakeServer } from '../../../../core/infrastructure/fakeServer';
+import type { LeaderboardDto, LeaderboardEntryDto } from '../../../../core/infrastructure/http/pendingContracts';
 import { dayNumber, learnerStats, weekStartDay } from '../../../../core/infrastructure/fakeServer/learnerStats';
 
 /**
@@ -15,29 +15,20 @@ export const LEADERBOARD_SCENARIOS = {
   outsideTop: 'leaderboard.outsideTop',
 } as const;
 
-type Entry = Schemas['LeaderboardEntry'];
-type Badges = Entry['featuredBadges'];
+type Entry = LeaderboardEntryDto;
 
 export interface LeaderboardSources {
   /** Id bạn bè hiện tại (đã bỏ người chặn). */
   friendIds(): Promise<string[]>;
   myName(): Promise<string>;
-  myBadges(): Promise<Badges>;
+  /** Bậc học hiện tại của mình (CEFR). */
+  myCefrLevel(): Promise<string | null>;
 }
 
 const TOP = 100;
 const directory = socialFixture.users;
 const hidden = new Set(socialFixture.initial.blockedMe.concat(socialFixture.initial.blocked));
 const stars = leaderboardFixture.stars as Record<string, { weekly: number; allTime: number }>;
-
-const badgesOf = (u: (typeof directory)[number]): Badges =>
-  u.displayedBadges.map((b) => ({
-    badgeId: b.badgeId,
-    name: b.description,
-    iconUrl: '',
-    category: b.category as Badges[number]['category'],
-    tier: b.tier,
-  }));
 
 /** Xếp theo sao giảm dần; bằng sao thì cùng hạng. */
 function ranked(rows: Omit<Entry, 'rank'>[]): Entry[] {
@@ -62,7 +53,8 @@ export function registerLeaderboardHandlers(server: FakeServer, sources: Leaderb
       fullName: await sources.myName(),
       avatarUrl: null,
       starTotal: mine,
-      featuredBadges: await sources.myBadges(),
+      featuredBadges: [],
+      cefrLevel: await sources.myCefrLevel(),
       isMe: true,
     };
     const person = (u: (typeof directory)[number]): Omit<Entry, 'rank'> => ({
@@ -71,7 +63,8 @@ export function registerLeaderboardHandlers(server: FakeServer, sources: Leaderb
       username: u.username,
       avatarUrl: u.avatarUrl,
       starTotal: stars[u.userId]?.[key] ?? 0,
-      featuredBadges: badgesOf(u),
+      featuredBadges: [],
+      cefrLevel: u.cefrLevel,
       isMe: false,
     });
     const active = directory.filter((u) => u.status === 'active' && u.userId !== socialFixture.selfUserId && !hidden.has(u.userId));
@@ -87,6 +80,7 @@ export function registerLeaderboardHandlers(server: FakeServer, sources: Leaderb
         avatarUrl: null,
         starTotal: o[key],
         featuredBadges: [],
+        cefrLevel: o.cefrLevel,
         isMe: false,
       }));
       rows = [...active.map(person), ...others, ...(mine > 0 ? [me] : [])];
@@ -105,7 +99,7 @@ export function registerLeaderboardHandlers(server: FakeServer, sources: Leaderb
       entries = [];
       myEntry = null;
     }
-    const body: Schemas['Leaderboard'] = {
+    const body: LeaderboardDto = {
       scope,
       period,
       periodStart: period === 'weekly' ? new Date(weekStartDay(dayNumber(server.now())) * 86_400_000).toISOString().slice(0, 10) : '1970-01-01',

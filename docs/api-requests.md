@@ -35,6 +35,7 @@ Trạng thái: `cần đặc tả` · `đang làm` · `một phần` · `đã c�
 | API-58 | Listening · nộp bài khi offline (outbox) | UC-11, BR-13, 4.5 outbox | Mobile đưa bài nghe làm offline vào outbox (`entity_table = listening_session`, `entity_id = sessionId` do client sinh) và gửi lại bằng `POST /practice/listening/sessions` với cùng `sessionId` (idempotent: gửi lại cùng nội dung trả kết quả cũ, khác nội dung 409 `SESSION_ID_CONFLICT`). Nhờ Văn xác nhận `/sync/push` có nhận loại này không; nếu có thì mobile chuyển sang đó | một phần (đối chiếu openapi 17/12): `POST /sync/push` nhận `kind: listening_answers` (ADR 0014), backend chưa làm (P14A); trong lúc chờ mobile gửi `POST /sessions` |
 | API-59 | Challenge · đáp án và thông tin từ trong phiên (`POST /challenge/{daily\|weekly}`) | UC-08, UC-09, BR-23 | Mỗi `items[]` thêm `correctAnswer` và `word {word, meaning, ipa?, partOfSpeech?, exampleSentence?, exampleMeaning?}` để báo đúng/sai và giải thích từng câu; server vẫn chấm lại khi `/complete` | cần đặc tả (openapi đang ghi `ChallengeSession` "Không trả đáp án") |
 | API-60 | Challenge · kết quả phiên | UC-08 | Kết quả `/complete` trả danh sách thẻ cần củng cố (từ, nghĩa). Hiện app tự lập "Từ cần ôn lại" từ câu sai trên máy (cần API-59) | đề xuất |
+| API-61 | Xếp hạng · bậc học hiện tại của từng người | UC-12, UC-04 (POST-2), BR-22 | `GET /leaderboard`: mỗi `LeaderboardEntry` (kể cả `me`) thêm `cefrLevel` (A1..C2, cùng giá trị với `UserCard.cefrLevel`). Bảng xếp hạng hiện bậc học thay cho huy hiệu nổi bật (quyết định thiết kế, GAP-95). Huy hiệu nổi bật vẫn có trong `featuredBadges` nhưng mobile không hiện ở Xếp hạng. DTO tạm: `pendingContracts.ts` (`PENDING API-61`) | đề xuất |
 
 ## Listening: chi tiết bài trả đáp án từng câu (API-57, xong 18/12)
 
@@ -50,7 +51,8 @@ Trạng thái: `cần đặc tả` · `đang làm` · `một phần` · `đã c�
 
 1. **API-59 · Đáp án trong `ChallengeSession`.** openapi ghi "Không trả đáp án", trái với Figma 36 (báo đúng/sai từng câu) và kiến trúc Hình 4.2 (chấm tạm trên máy, cần cho offline). Đề nghị trả `correctAnswer` và `word`; điểm, sao, streak, SM-2 vẫn do server tính lại từ đáp án thô (BR-23). Chưa trả thì app chỉ có nút Tiếp tục, không báo đúng/sai.
 2. **API-60 · Thẻ cần củng cố trong kết quả** (đề xuất).
-3. **API-17 · `/sync/push`, `/sync/pull`.** Cần cho sinh đề offline (U5b). Hiện app gửi lại `POST /challenge/{sessionId}/complete`.
+3. **API-61 · `cefrLevel` trong `LeaderboardEntry`.** Xếp hạng hiện bậc học hiện tại (chip tên bậc) thay cho huy hiệu nổi bật. Đề nghị thêm `cefrLevel` (A1..C2) vào mỗi dòng, kể cả `me`; thiếu thì app chỉ không hiện chip. Huy hiệu nổi bật không cần bỏ khỏi response.
+4. **API-17 · `/sync/push`, `/sync/pull`.** Cần cho sinh đề offline (U5b). Hiện app gửi lại `POST /challenge/{sessionId}/complete`.
 
 ## Gửi Văn (Writing, U6)
 

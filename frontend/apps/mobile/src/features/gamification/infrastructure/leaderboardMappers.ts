@@ -1,17 +1,18 @@
-import type { Schemas } from '@pela/api-contract';
+import type { LeaderboardDto, LeaderboardEntryDto } from '../../../core/infrastructure/http/pendingContracts';
+import { toCefrLevel } from '../../../core/infrastructure/http/cefrMapper';
 import type { Leaderboard, LeaderboardEntry } from '../application/types';
 
-const toEntry = (dto: Schemas['LeaderboardEntry']): LeaderboardEntry => ({
+const toEntry = (dto: LeaderboardEntryDto): LeaderboardEntry => ({
   userId: dto.userId,
   fullName: dto.fullName,
   avatarUrl: dto.avatarUrl ?? null,
   starTotal: dto.starTotal,
   rank: dto.rank,
   isMe: dto.isMe,
-  featuredBadges: dto.featuredBadges.slice(0, 3).map((b) => ({ badgeId: b.badgeId, name: b.name, category: b.category, tier: b.tier })),
+  cefrLevel: toCefrLevel(dto.cefrLevel),
 });
 
-export const toLeaderboard = (dto: Schemas['Leaderboard']): Leaderboard => ({
+export const toLeaderboard = (dto: LeaderboardDto): Leaderboard => ({
   scope: dto.scope,
   period: dto.period,
   periodStart: dto.periodStart,

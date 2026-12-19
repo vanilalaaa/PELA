@@ -9,7 +9,7 @@ const entry = (n: number, isMe = false): LeaderboardEntry => ({
   starTotal: 100 - n,
   rank: n,
   isMe,
-  featuredBadges: [],
+  cefrLevel: null,
 });
 const board = (entries: LeaderboardEntry[], me: LeaderboardEntry | null = null): Leaderboard => ({
   scope: 'friends',

@@ -1,4 +1,4 @@
-import type { IsoDateTime, LocalDate } from '../../../domain/types';
+import type { CefrLevel, IsoDateTime, LocalDate } from '../../../domain/types';
 
 /** UC-12 xếp hạng, UC-13 streak & huy hiệu (SRS 4.1.19–4.1.22, 4.1.31, 4.1.32). Mọi số do server tính (BR-23). */
 export interface Streak {
@@ -30,14 +30,6 @@ export interface Badge {
 export type LeaderboardPeriod = 'weekly' | 'all_time';
 export type LeaderboardScope = 'friends' | 'global';
 
-/** Huy hiệu đang hiển thị của một dòng xếp hạng (tối đa 3, BR-22). */
-export interface FeaturedBadge {
-  badgeId: string;
-  name: string;
-  category: string;
-  tier: number;
-}
-
 export interface LeaderboardEntry {
   userId: string;
   fullName: string;
@@ -45,7 +37,8 @@ export interface LeaderboardEntry {
   starTotal: number;
   rank: number;
   isMe: boolean;
-  featuredBadges: FeaturedBadge[];
+  /** Bậc học hiện tại (PENDING API-61); null = server chưa trả. */
+  cefrLevel: CefrLevel | null;
 }
 
 export interface Leaderboard {

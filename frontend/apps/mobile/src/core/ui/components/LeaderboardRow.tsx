@@ -5,7 +5,9 @@ import { useTheme } from '../theme';
 import { PelaIcon } from '../icons';
 import { avatarToneFor } from '../logic/avatarTone';
 import { formatNumber } from '../logic/display';
+import type { CefrLevel } from '../../../domain/types';
 import { Avatar } from './Avatar';
+import { TierChip } from './TierChip';
 
 export interface LeaderboardPerson {
   rank: number;
@@ -15,9 +17,8 @@ export interface LeaderboardPerson {
   isMe?: boolean;
   /** Kỳ của số sao: `weekly` thì nhãn cho trình đọc màn hình ghi "sao tuần này". */
   period?: 'weekly' | 'all_time';
-  /** Huy hiệu nổi bật (tối đa 3, BR-22) kèm nhãn cho trình đọc màn hình. */
-  badges?: React.ReactNode;
-  badgeLabel?: string;
+  /** Bậc học hiện tại (thay cho huy hiệu nổi bật, GAP-95); null/bỏ trống = không hiện chip. */
+  level?: CefrLevel | null;
   onPress?: () => void;
   testID?: string;
 }
@@ -37,7 +38,7 @@ export function LeaderboardStars({ value, small = false }: { value: number; smal
 }
 
 /** Dòng bảng xếp hạng (LeaderboardRow 481:5910): bo 20, đệm 10/14; dòng của mình nền blue-50 viền blue-300. */
-export function LeaderboardRow({ rank, name, avatarUrl, stars, isMe = false, period, badges, badgeLabel, onPress, testID }: LeaderboardPerson) {
+export function LeaderboardRow({ rank, name, avatarUrl, stars, isMe = false, period, level, onPress, testID }: LeaderboardPerson) {
   const theme = useTheme();
   const { t } = useTranslation();
   return (
@@ -46,7 +47,7 @@ export function LeaderboardRow({ rank, name, avatarUrl, stars, isMe = false, per
       onPress={onPress}
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={[t(period === 'weekly' ? 'ui.leaderboard.rowWeekly' : 'ui.leaderboard.row', { rank, name, stars }), isMe ? t('ui.leaderboard.you') : null, badgeLabel].filter(Boolean).join(', ')}
+      accessibilityLabel={[t(period === 'weekly' ? 'ui.leaderboard.rowWeekly' : 'ui.leaderboard.row', { rank, name, stars }), isMe ? t('ui.leaderboard.you') : null, level ? t('home.tierA11y', { tier: t(`cefr.tier.${level}`) }) : null].filter(Boolean).join(', ')}
       style={[
         styles.row,
         isMe
@@ -61,7 +62,7 @@ export function LeaderboardRow({ rank, name, avatarUrl, stars, isMe = false, per
           {name}
           {isMe ? <Text style={{ color: theme.colors.textBrand }}>{` ${t('ui.leaderboard.you')}`}</Text> : null}
         </Text>
-        {badges ? <View style={styles.badges}>{badges}</View> : null}
+        {level ? <TierChip level={level} /> : null}
       </View>
       <LeaderboardStars value={stars} />
     </Pressable>
@@ -72,6 +73,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20, borderWidth: 2 },
   rank: { minWidth: 30, textAlign: 'center' },
   info: { flex: 1, gap: 2 },
-  badges: { flexDirection: 'row', gap: 4 },
   points: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 });

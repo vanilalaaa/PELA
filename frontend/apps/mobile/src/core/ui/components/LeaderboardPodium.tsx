@@ -6,6 +6,7 @@ import { PelaIcon } from '../icons';
 import { avatarToneFor } from '../logic/avatarTone';
 import { Avatar } from './Avatar';
 import { LeaderboardStars, type LeaderboardPerson } from './LeaderboardRow';
+import { TierChip } from './TierChip';
 
 /** Chiều cao cả khối bục (gồm nắp) theo vị trí: giữa 150, trái 112, phải 92. */
 const PEDESTAL = [150, 112, 92];
@@ -32,7 +33,7 @@ export function LeaderboardPodium({ people, testID }: { people: LeaderboardPerso
             disabled={!p.onPress}
             testID={p.testID}
             accessibilityRole={p.onPress ? 'button' : undefined}
-            accessibilityLabel={[t(p.period === 'weekly' ? 'ui.leaderboard.rowWeekly' : 'ui.leaderboard.row', { rank: p.rank, name: p.name, stars: p.stars }), p.isMe ? t('ui.leaderboard.you') : null, p.badgeLabel]
+            accessibilityLabel={[t(p.period === 'weekly' ? 'ui.leaderboard.rowWeekly' : 'ui.leaderboard.row', { rank: p.rank, name: p.name, stars: p.stars }), p.isMe ? t('ui.leaderboard.you') : null, p.level ? t('home.tierA11y', { tier: t(`cefr.tier.${p.level}`) }) : null]
               .filter(Boolean)
               .join(', ')}
           >
@@ -47,7 +48,7 @@ export function LeaderboardPodium({ people, testID }: { people: LeaderboardPerso
               {p.name}
               {p.isMe ? <Text style={{ color: theme.colors.textBrand }}>{` ${t('ui.leaderboard.you')}`}</Text> : null}
             </Text>
-            {p.badges ? <View style={styles.badges}>{p.badges}</View> : null}
+            {p.level ? <TierChip level={p.level} center /> : null}
             <View style={[styles.block, { height: PEDESTAL[i] }]}>
               <View style={[styles.lid, { backgroundColor: m.fill }]}>
                 <View style={[StyleSheet.absoluteFill, styles.lidShine, { backgroundColor: theme.componentColors.progress.highlight }]} />
@@ -74,7 +75,6 @@ const styles = StyleSheet.create({
   place: { flex: 1, alignItems: 'center', gap: 4 },
   medal: { position: 'absolute', right: -4, bottom: -4, width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   name: { textAlign: 'center', alignSelf: 'stretch' },
-  badges: { flexDirection: 'row', gap: 2 },
   block: { alignSelf: 'stretch' },
   lid: { position: 'absolute', top: 0, left: -4, right: -4, height: LID, borderTopLeftRadius: 12, borderTopRightRadius: 12, borderBottomLeftRadius: 4, borderBottomRightRadius: 4, overflow: 'hidden', zIndex: 1 },
   lidShine: { opacity: 0.9 },

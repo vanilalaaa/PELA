@@ -51,6 +51,7 @@ export function LeaderboardScreen() {
     stars: e.starTotal,
     isMe: e.isMe,
     period,
+    level: e.cefrLevel,
     onPress: e.isMe ? undefined : () => nav.navigate('UserProfile', { userId: e.userId }),
     testID: `leaderboard-${e.userId}`,
   });

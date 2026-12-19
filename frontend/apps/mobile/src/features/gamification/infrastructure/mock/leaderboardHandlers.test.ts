@@ -12,7 +12,7 @@ const FRIEND = '6f1c2a3b-0000-4000-8000-000000000002';
 
 async function setup() {
   const server = createFakeServer({ now: () => Date.parse('2026-12-18T03:00:00Z') });
-  registerLeaderboardHandlers(server, { friendIds: async () => [FRIEND], myName: async () => 'Demo', myBadges: async () => [] });
+  registerLeaderboardHandlers(server, { friendIds: async () => [FRIEND], myName: async () => 'Demo', myCefrLevel: async () => 'A2' });
   const tokenStore = createMemoryTokenStore();
   const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: server.fetch });
   await tokenStore.set(server.sessions.issue(ME));
@@ -48,6 +48,13 @@ describe('server giả Leaderboard', () => {
     const others = body.entries.filter((e) => !e.isMe);
     expect(others.length).toBeGreaterThan(0);
     for (const e of others) expect(e.username).toBe(byId.get(e.userId));
+  });
+
+  it('mỗi dòng có bậc học hiện tại (API-61), kể cả mình', async () => {
+    const { repo } = await setup();
+    const board = await repo.get('global', 'all_time');
+    expect(board.me?.cefrLevel).toBe('A2');
+    expect(board.entries.every((e) => e.cefrLevel !== null)).toBe(true);
   });
 
   it('kịch bản ngoài Top: mình chỉ có ở me', async () => {

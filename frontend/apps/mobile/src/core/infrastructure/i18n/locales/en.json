@@ -1635,7 +1635,6 @@
       "weekly": "Stars earned this week",
       "all_time": "Total stars"
     },
-    "badges": "Badges: {{names}}",
     "noFriends": "Add friends to compare stars together.",
     "invite": "Invite friends",
     "empty": "No ranking data for this period yet.",

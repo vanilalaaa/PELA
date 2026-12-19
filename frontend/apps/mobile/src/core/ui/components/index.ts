@@ -70,6 +70,7 @@ export type { ConfirmDialogProps } from './ConfirmDialog';
 export { ChoiceCard } from './ChoiceCard';
 export type { ChoiceCardProps } from './ChoiceCard';
 export { RankBadge } from './RankBadge';
+export { TierChip } from './TierChip';
 export type { RankBadgeProps, RankTier } from './RankBadge';
 export { AchievementBadge } from './AchievementBadge';
 export type { AchievementBadgeProps } from './AchievementBadge';

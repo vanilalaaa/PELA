@@ -59,121 +59,141 @@
       "userId": "6f1c2a3b-0000-4000-8000-000000000100",
       "fullName": "An Nhiên",
       "weekly": 58,
-      "allTime": 2100
+      "allTime": 2100,
+      "cefrLevel": "B1"
     },
     {
       "userId": "6f1c2a3b-0000-4000-8000-000000000101",
       "fullName": "Bảo Ngọc",
       "weekly": 56,
-      "allTime": 2010
+      "allTime": 2010,
+      "cefrLevel": "A2"
     },
     {
       "userId": "6f1c2a3b-0000-4000-8000-000000000102",
       "fullName": "Chí Kiên",
       "weekly": 54,
-      "allTime": 1920
+      "allTime": 1920,
+      "cefrLevel": "B2"
     },
     {
       "userId": "6f1c2a3b-0000-4000-8000-000000000103",
       "fullName": "Diệu Linh",
       "weekly": 52,
-      "allTime": 1830
+      "allTime": 1830,
+      "cefrLevel": "A1"
     },
     {
       "userId": "6f1c2a3b-0000-4000-8000-000000000104",
       "fullName": "Gia Hân",
       "weekly": 50,
-      "allTime": 1740
+      "allTime": 1740,
+      "cefrLevel": "B1"
     },
     {
       "userId": "6f1c2a3b-0000-4000-8000-000000000105",
       "fullName": "Hải Nam",
       "weekly": 48,
-      "allTime": 1650
+      "allTime": 1650,
+      "cefrLevel": "C1"
     },
     {
       "userId": "6f1c2a3b-0000-4000-8000-000000000106",
       "fullName": "Khôi Nguyên",
       "weekly": 46,
-      "allTime": 1560
+      "allTime": 1560,
+      "cefrLevel": "A2"
     },
     {
       "userId": "6f1c2a3b-0000-4000-8000-000000000107",
       "fullName": "Lam Anh",
       "weekly": 44,
-      "allTime": 1470
+      "allTime": 1470,
+      "cefrLevel": "B2"
     },
     {
       "userId": "6f1c2a3b-0000-4000-8000-000000000108",
       "fullName": "Mai Phương",
       "weekly": 42,
-      "allTime": 1380
+      "allTime": 1380,
+      "cefrLevel": "A1"
     },
     {
       "userId": "6f1c2a3b-0000-4000-8000-000000000109",
       "fullName": "Ngọc Bích",
       "weekly": 40,
-      "allTime": 1290
+      "allTime": 1290,
+      "cefrLevel": "B1"
     },
     {
       "userId": "6f1c2a3b-0000-4000-8000-00000000010a",
       "fullName": "Phúc Thịnh",
       "weekly": 38,
-      "allTime": 1200
+      "allTime": 1200,
+      "cefrLevel": "C1"
     },
     {
       "userId": "6f1c2a3b-0000-4000-8000-00000000010b",
       "fullName": "Quang Huy",
       "weekly": 36,
-      "allTime": 1110
+      "allTime": 1110,
+      "cefrLevel": "A2"
     },
     {
       "userId": "6f1c2a3b-0000-4000-8000-00000000010c",
       "fullName": "Thanh Tâm",
       "weekly": 34,
-      "allTime": 1020
+      "allTime": 1020,
+      "cefrLevel": "B1"
     },
     {
       "userId": "6f1c2a3b-0000-4000-8000-00000000010d",
       "fullName": "Thu Trang",
       "weekly": 32,
-      "allTime": 930
+      "allTime": 930,
+      "cefrLevel": "A2"
     },
     {
       "userId": "6f1c2a3b-0000-4000-8000-00000000010e",
       "fullName": "Tuấn Kiệt",
       "weekly": 30,
-      "allTime": 840
+      "allTime": 840,
+      "cefrLevel": "B2"
     },
     {
       "userId": "6f1c2a3b-0000-4000-8000-00000000010f",
       "fullName": "Uyển Nhi",
       "weekly": 28,
-      "allTime": 750
+      "allTime": 750,
+      "cefrLevel": "A1"
     },
     {
       "userId": "6f1c2a3b-0000-4000-8000-000000000110",
       "fullName": "Việt Hoàng",
       "weekly": 26,
-      "allTime": 660
+      "allTime": 660,
+      "cefrLevel": "B1"
     },
     {
       "userId": "6f1c2a3b-0000-4000-8000-000000000111",
       "fullName": "Xuân Mai",
       "weekly": 24,
-      "allTime": 570
+      "allTime": 570,
+      "cefrLevel": "C1"
     },
     {
       "userId": "6f1c2a3b-0000-4000-8000-000000000112",
       "fullName": "Yến Nhi",
       "weekly": 22,
-      "allTime": 480
+      "allTime": 480,
+      "cefrLevel": "A2"
     },
     {
       "userId": "6f1c2a3b-0000-4000-8000-000000000113",
       "fullName": "Đức Minh",
       "weekly": 20,
-      "allTime": 390
+      "allTime": 390,
+      "cefrLevel": "B2"
     }
   ]
 }

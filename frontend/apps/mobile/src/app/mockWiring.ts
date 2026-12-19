@@ -31,7 +31,7 @@ import { resetMockLevel } from '../features/level/infrastructure/MockLevelReposi
 import { createWatermelonLevelProgressStore } from '../features/level/infrastructure/WatermelonLevelProgressStore';
 import { readMockGoogleAccount, resetMockProfile, setMockGoogleAccount } from '../features/profile/infrastructure/MockProfileRepository';
 import { resetMockAccount } from '../features/profile/infrastructure/MockAccountRepository';
-import { readMockBadges, resetMockBadges } from '../features/gamification/infrastructure/MockGamificationRepository';
+import { resetMockBadges } from '../features/gamification/infrastructure/MockGamificationRepository';
 import { readMockFriendIds, resetMockSocial } from '../features/social/infrastructure/MockSocialRepository';
 import { resetSnapshotResources } from './hooks/useSnapshotResource';
 import type { CreateMockWiring, DevMockMode } from './mockWiringTypes';
@@ -49,11 +49,7 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
   registerLeaderboardHandlers(server, {
     friendIds: () => readMockFriendIds(mockStore),
     myName: async () => (await readMockProfileName(mockStore)) ?? AUTH_FIXTURE.me.fullName,
-    myBadges: async () =>
-      (await readMockBadges(mockStore))
-        .filter((b) => b.isDisplayed)
-        .slice(0, 3)
-        .map((b) => ({ badgeId: b.badgeId, name: b.name, iconUrl: b.iconUrl, category: b.category as 'streak', tier: b.tier })),
+    myCefrLevel: async () => AUTH_FIXTURE.me.cefrLevel ?? null,
   });
   registerWritingHandlers(server, { learnerLevel: () => AUTH_FIXTURE.me.cefrLevel ?? null });
   // /roadmap tối thiểu: chỉ cho Writing chọn chủ đề (API-55); màn Lộ trình vẫn chạy mock cũ.
