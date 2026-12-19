@@ -8,7 +8,6 @@ import { useLearnerStats } from '../../../app/hooks/useLearnerStats';
 import { useSnapshotResource } from '../../../app/hooks/useSnapshotResource';
 import type { RootStackParamList } from '../../../app/navigation/types';
 import {
-  AchievementBadge,
   Button,
   LeaderboardPodium,
   LeaderboardRow,
@@ -18,6 +17,7 @@ import {
   Tabs,
   type LeaderboardPerson,
 } from '../../../core/ui/components';
+import { PressFade } from '../../../core/ui/components/PressFade';
 import { useTheme } from '../../../core/ui/theme';
 import { LearningStateView, StaleNotice } from '../../roadmap/presentation/LearningStates';
 import { hasNoFriends, leaderboardLayout } from '../application/leaderboardUseCases';
@@ -50,10 +50,6 @@ export function LeaderboardScreen() {
     avatarUrl: e.avatarUrl,
     stars: e.starTotal,
     isMe: e.isMe,
-    badges: e.featuredBadges.length
-      ? e.featuredBadges.map((b) => <AchievementBadge key={b.badgeId} category={b.category} tier={b.tier} width={22} />)
-      : undefined,
-    badgeLabel: e.featuredBadges.length ? t('leaderboard.badges', { names: e.featuredBadges.map((b) => b.name).join(', ') }) : undefined,
     onPress: e.isMe ? undefined : () => nav.navigate('UserProfile', { userId: e.userId }),
     testID: `leaderboard-${e.userId}`,
   });
@@ -90,15 +86,6 @@ export function LeaderboardScreen() {
       </View>
       <Tabs
         items={[
-          { key: 'friends', label: t('leaderboard.scope.friends') },
-          { key: 'global', label: t('leaderboard.scope.global') },
-        ]}
-        value={scope}
-        onChange={setScope}
-        testID="leaderboard-scope"
-      />
-      <Tabs
-        items={[
           { key: 'weekly', label: t('leaderboard.period.weekly') },
           { key: 'all_time', label: t('leaderboard.period.all_time') },
         ]}
@@ -106,6 +93,25 @@ export function LeaderboardScreen() {
         onChange={setPeriod}
         testID="leaderboard-period"
       />
+      <View style={styles.scopes} accessibilityRole="tablist" testID="leaderboard-scope">
+        {(['friends', 'global'] as const).map((key) => {
+          const active = key === scope;
+          return (
+            <PressFade
+              key={key}
+              onPress={() => setScope(key)}
+              accessibilityRole="tab"
+              accessibilityLabel={t(`leaderboard.scope.${key}`)}
+              accessibilityState={{ selected: active }}
+              style={[styles.scope, { borderBottomColor: active ? theme.colors.textBrand : 'transparent' }]}
+            >
+              <Text style={[theme.typeScale.tab, { color: active ? theme.colors.textBrand : theme.colors.textTertiary }]}>
+                {t(`leaderboard.scope.${key}`)}
+              </Text>
+            </PressFade>
+          );
+        })}
+      </View>
       {!data ? (
         <LearningStateView
           kind={board.error ?? 'loading'}
@@ -140,6 +146,8 @@ export function LeaderboardScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   screen: { flex: 1, gap: 12, paddingBottom: 8 },
+  scopes: { flexDirection: 'row', gap: 24, borderBottomWidth: StyleSheet.hairlineWidth * 2, borderBottomColor: 'transparent' },
+  scope: { minHeight: 44, justifyContent: 'center', borderBottomWidth: 3, marginBottom: -2 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 8 },
   head: { gap: 12, paddingBottom: 6 },
   list: { gap: 6, paddingBottom: 8 },
