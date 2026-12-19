@@ -17,9 +17,15 @@ public interface RecordSessionCompletedUseCase {
      * @param starsAdded Lesson/Listening: phần tăng so với kết quả tốt nhất (BR-36); nguồn khác bỏ qua, dùng rating
      * @param itemId     bắt buộc với Lesson (lessonId: Topic đang khoá BR-20, đếm Lesson khác nhau) và Listening
      *                   (clipId: đếm bài nghe khác nhau); null với nguồn khác (ADR 0007)
+     * @param countStreak false = giờ làm bài offline bất thường: vẫn cộng sao nhưng không nối streak (K36)
      */
     record Command(UUID userId, SessionSource source, UUID sourceId, int rating, int starsAdded, Instant completedAt,
-            UUID itemId) {
+            UUID itemId, boolean countStreak) {
+
+        public Command(UUID userId, SessionSource source, UUID sourceId, int rating, int starsAdded,
+                Instant completedAt, UUID itemId) {
+            this(userId, source, sourceId, rating, starsAdded, completedAt, itemId, true);
+        }
     }
 
     record Result(boolean duplicate, int starsAdded, int currentStreak, List<UUID> newBadgeIds,
