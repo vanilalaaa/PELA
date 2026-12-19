@@ -57,7 +57,7 @@ export function useProfileViewModel() {
   return {
     status,
     online: res.online,
-    stale: !res.loading && res.stale,
+    stale: res.stale,
     retry: res.refresh,
     profile: p,
     tier: p ? CEFR_TIER[p.cefrLevel] : 1,

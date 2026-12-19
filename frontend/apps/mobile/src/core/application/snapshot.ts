@@ -22,6 +22,12 @@ export interface SnapshotState<T> {
 
 export const INITIAL_SNAPSHOT_STATE: SnapshotState<never> = { data: null, stale: false, loading: true, error: null };
 
+/**
+ * Banner "đang dùng dữ liệu cũ" chỉ hiện khi đã tải xong mà vẫn phải dùng ảnh chụp (lỗi tải hoặc mất mạng).
+ * Đang tải lại thì ảnh chụp chỉ là dữ liệu tạm, chưa phải lỗi.
+ */
+export const showsStaleNotice = (state: Pick<SnapshotState<unknown>, 'stale' | 'loading'>): boolean => state.stale && !state.loading;
+
 function errorKind(e: unknown): LoadError {
   return (e as { status?: number } | null)?.status === 0 ? 'network' : 'unknown';
 }

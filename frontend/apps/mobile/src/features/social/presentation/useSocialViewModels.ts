@@ -181,7 +181,7 @@ export function useFriendsViewModel(initialTab: Tab = 'friends') {
   return {
     status,
     online,
-    stale: !res.loading && res.stale,
+    stale: res.stale,
     refresh: res.refresh,
     friends: data?.friends ?? [],
     incoming: data?.requests.incoming ?? [],

@@ -62,7 +62,7 @@ export function LeaderboardScreen() {
 
   const header = (
     <View style={styles.head}>
-      {data && board.stale && !board.loading ? <StaleNotice onRetry={() => void refresh()} online={board.online} /> : null}
+      {data && board.stale ? <StaleNotice onRetry={() => void refresh()} online={board.online} /> : null}
       {period === 'weekly' ? (
         <Text style={[theme.typeScale.captionBold, { color: theme.colors.textTertiary }]} testID="leaderboard-caption">
           {t('leaderboard.starsCaption.weekly')}
