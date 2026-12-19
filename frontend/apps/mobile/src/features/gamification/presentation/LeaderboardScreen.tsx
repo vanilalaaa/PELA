@@ -63,9 +63,11 @@ export function LeaderboardScreen() {
   const header = (
     <View style={styles.head}>
       {data && board.stale && !board.loading ? <StaleNotice onRetry={() => void refresh()} online={board.online} /> : null}
-      <Text style={[theme.typeScale.captionBold, { color: theme.colors.textTertiary }]} testID="leaderboard-caption">
-        {t(`leaderboard.starsCaption.${period}`)}
-      </Text>
+      {period === 'weekly' ? (
+        <Text style={[theme.typeScale.captionBold, { color: theme.colors.textTertiary }]} testID="leaderboard-caption">
+          {t('leaderboard.starsCaption.weekly')}
+        </Text>
+      ) : null}
       {layout && layout.podium.length > 0 ? <LeaderboardPodium people={layout.podium.map(person)} testID="leaderboard-podium" /> : null}
     </View>
   );
