@@ -441,7 +441,9 @@ class ListeningIT extends PostgresIntegrationTest {
         mvc.perform(admin(patch("/v1/admin/listening/clips/{id}", clipId)).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"questions\":[{\"questionId\":\"" + questionId + "\",\"evidenceLine\":1}]}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.questions[0].evidenceLine").value(1));
+                .andExpect(jsonPath("$.questions[0].evidenceLine").value(1))
+                // Câu căn cứ không được đọc thành audio: không cần audioToken, dấu vân tay giữ nguyên (BR-37)
+                .andExpect(jsonPath("$.audioFingerprint").value(updated.path("audioFingerprint").asText()));
     }
 
     private List<UUID> importTemplate() throws Exception {

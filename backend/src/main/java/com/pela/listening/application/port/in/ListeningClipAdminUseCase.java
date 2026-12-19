@@ -29,7 +29,7 @@ public interface ListeningClipAdminUseCase {
     }
 
     /**
-     * Trường null = giữ nguyên, riêng {@code evidenceLine} luôn ghi theo giá trị gửi lên (null = không có câu căn cứ).
+     * Trường null = giữ nguyên, riêng {@code evidenceLine} null = xoá câu căn cứ, vì null là giá trị hợp lệ của trường này.
      */
     record QuestionEdit(UUID questionId, String text, List<String> options, String answer, String explanation,
             Integer evidenceLine) {

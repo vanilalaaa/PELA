@@ -2527,7 +2527,9 @@ export interface paths {
         head?: never;
         /**
          * Sửa bài nghe đã lưu (UC-19, BR-35, BR-37)
-         * @description Trường bỏ trống giữ nguyên; câu hỏi nhận diện bằng `questionId`. Đổi `lines` hoặc `voices` thì phải gửi
+         * @description Trường bỏ trống giữ nguyên; câu hỏi nhận diện bằng `questionId`. **Ngoại lệ:** với câu hỏi có trong `questions`,
+         *     `evidenceLine` bỏ trống hoặc null sẽ **xoá** câu căn cứ, nên luôn gửi kèm giá trị hiện tại nếu không muốn xoá;
+         *     câu hỏi không gửi thì giữ câu căn cứ. Đổi `evidenceLine` không cần sinh lại audio. Đổi `lines` hoặc `voices` thì phải gửi
          *     `audioToken` lấy từ `POST /admin/listening/clips/{clipId}/tts` với đúng lời thoại + giọng mới. Ghi nhật ký
          *     trước/sau.
          */
@@ -10664,7 +10666,7 @@ export interface operations {
                         /** @enum {string} */
                         answer?: "A" | "B" | "C" | "D";
                         explanation?: string;
-                        /** @description Luôn ghi theo giá trị gửi; bỏ trống hoặc null = không có câu căn cứ */
+                        /** @description Khác các trường còn lại: bỏ trống hoặc null = xoá câu căn cứ, không phải giữ nguyên */
                         evidenceLine?: number | null;
                     }[];
                     audioToken?: string;
