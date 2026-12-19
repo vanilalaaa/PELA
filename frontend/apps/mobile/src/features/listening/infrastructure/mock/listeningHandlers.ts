@@ -1,7 +1,7 @@
 import type { Schemas } from '@pela/api-contract';
 import listeningFixture from '@pela/fixtures/mock/listening.json';
 import type { CefrLevel } from '../../../../domain/types';
-import type { ListeningClipViewDto, ListeningTopicDto } from '../../../../core/infrastructure/http/pendingContracts';
+import type { ListeningTopicsResponse } from '../listeningMappers';
 import { EMPTY_SCENARIO, fail, reply, type FakeServer } from '../../../../core/infrastructure/fakeServer';
 import { learnerStats } from '../../../../core/infrastructure/fakeServer/learnerStats';
 
@@ -84,16 +84,16 @@ export function registerListeningHandlers(server: FakeServer): void {
   server.on('GET /practice/listening/topics', (req) => {
     const level = req.query.get('level');
     if (!level || !LEVELS.includes(level)) return invalid('level', 'invalid');
-    if (server.isScenario(EMPTY_SCENARIO)) return reply<ListeningTopicDto[]>(200, []);
+    if (server.isScenario(EMPTY_SCENARIO)) return reply<ListeningTopicsResponse>(200, []);
     const byTopic = new Map<string, FixtureClip[]>();
     for (const c of clipsAt(level)) byTopic.set(c.topic, [...(byTopic.get(c.topic) ?? []), c]);
     const topics = [...byTopic.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
-      .map(([topic, clips]): ListeningTopicDto => {
+      .map(([topic, clips]): ListeningTopicsResponse[number] => {
         const bests = clips.map((c) => bestOf(req.userId!, c.clipId)).filter((v): v is number => v !== null);
         return { topic, clipCount: clips.length, completedCount: bests.length, bestStars: bests.length ? Math.max(...bests) : null };
       });
-    return reply<ListeningTopicDto[]>(200, topics);
+    return reply<ListeningTopicsResponse>(200, topics);
   });
 
   server.on('GET /practice/listening/clips', (req) => {
@@ -122,7 +122,7 @@ export function registerListeningHandlers(server: FakeServer): void {
     // Bài đã retire hoặc chưa có audio (API-52): 404. Danh sách vẫn hiện bài này để thử trạng thái "audio chưa sẵn sàng".
     if (!clip || server.isScenario(LISTENING_SCENARIOS.audioPending)) return fail(404, 'CLIP_NOT_FOUND');
     const audioUrl = server.isScenario(LISTENING_SCENARIOS.audioFailed) ? data.settings.audioFailedUrl : data.settings.audioUrl;
-    return reply<ListeningClipViewDto>(200, {
+    return reply<Schemas['ListeningClipView']>(200, {
       clipId: clip.clipId,
       title: clip.title,
       topic: clip.topic,

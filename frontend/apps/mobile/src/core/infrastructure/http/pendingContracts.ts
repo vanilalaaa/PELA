@@ -29,22 +29,6 @@ export type WritingBankPromptDto = Schemas['WritingBankPrompt'] & {
   dailyGradingLimit?: number | null;
 };
 
-// PENDING API-57 (Listening: tiến độ topic, đáp án và giải thích tiếng Việt trong chi tiết bài): endpoint có trong openapi,
-// chỉ thêm trường tạm, không bắt buộc (server cũ không trả thì app chạy như trước).
-// (1) `GET /practice/listening/topics` thêm `completedCount` (số bài đã làm xong) và `bestStars` (sao cao nhất của topic): tiến độ theo
-//     chủ đề (Bảng 6.7 "theo cấp độ và tiến độ").
-// (2) `GET /practice/listening/clips/{clipId}`: mỗi câu hỏi thêm `correctAnswer` (A-D) và `explanation` (tiếng Việt) để hiện giải thích
-//     ngay sau từng câu, kể cả offline (SRS Listening.Answer.Explain). Trái dòng "chưa trả đáp án trước khi nộp" của tài liệu kiến
-//     trúc (Bảng 6.7); Star vẫn do server chấm lại từ đáp án thô (BR-23).
-// (3) cùng endpoint thêm `transcript` [{speaker, en, vi}]: nút "Xem chi tiết đoạn hội thoại" sau mỗi câu đã trả lời (Figma 38b) và nhãn
-//     "{người nói} · n lượt lời" ở 38d. Mỗi câu hỏi thêm `evidenceLine` (chỉ số từ 0 trong transcript, có thể null) để tô câu làm căn cứ.
-//      Kết quả nộp bài vẫn trả `transcript` như openapi (BR-37).
-export type ListeningTopicDto = { topic: string; clipCount: number; completedCount?: number | null; bestStars?: number | null };
-export type ListeningClipViewDto = Omit<Schemas['ListeningClipView'], 'questions'> & {
-  transcript?: { speaker: string; en: string; vi: string }[] | null;
-  questions: (Schemas['ListeningClipView']['questions'][number] & { correctAnswer?: string | null; explanation?: string | null; evidenceLine?: number | null })[];
-};
-
 // PENDING API-59 (Challenge: đáp án và thông tin từ để chấm tạm trên máy): openapi ghi `ChallengeSession` "Không trả đáp
 // án", nhưng Figma 36 báo đúng/sai từng câu và kiến trúc (Hình 4.2) chấm tạm trên máy. Mỗi câu thêm `correctAnswer` và
 // `word` (nghĩa, IPA, từ loại, ví dụ) để giải thích. Không bắt buộc: server chưa trả thì app không báo đúng/sai từng câu.

@@ -1,8 +1,7 @@
 import type { CefrLevel } from '../../../domain/types';
 
 /**
- * UC-11 Listening (SRS 3.2.11, 3.10.2; BR-16, BR-36, BR-37). Hình dạng theo openapi `/practice/listening/*`;
- * trường chờ đặc tả đánh dấu PENDING API-57 (docs/api-requests.md).
+ * UC-11 Listening (SRS 3.2.11, 3.10.2; BR-16, BR-36, BR-37). Hình dạng theo openapi `/practice/listening/*`.
  */
 
 /** Dạng câu hỏi (Listening.Answer.Types): chọn từ nghe được, điền từ còn thiếu, hỏi về hội thoại. */
@@ -16,9 +15,9 @@ export const ANSWER_LETTERS: readonly AnswerLetter[] = ['A', 'B', 'C', 'D'];
 export interface ListeningTopic {
   topic: string;
   clipCount: number;
-  /** PENDING API-57: số bài đã làm xong ở topic; null = server chưa trả. */
+  /** Số bài đã làm xong ở topic (API-57); null = chưa có tiến độ (cache cũ). */
   completedCount: number | null;
-  /** PENDING API-57: sao tốt nhất của topic (cao nhất trong các bài); null = chưa làm hoặc server chưa trả. */
+  /** Sao tốt nhất của topic (cao nhất trong các bài); null = chưa làm bài nào. */
   bestStars: number | null;
 }
 
@@ -33,7 +32,7 @@ export interface ListeningClipSummary {
 }
 
 export interface ListeningQuestion {
-  /** PENDING API-57: chỉ số (từ 0) của câu trong `transcript` làm căn cứ cho đáp án; null = server không trả. */
+  /** Chỉ số (từ 0) của câu trong `transcript` làm căn cứ cho đáp án; null = không có căn cứ rõ ràng. */
   evidenceLine: number | null;
   questionId: string;
   type: ListeningQuestionType;
@@ -41,9 +40,9 @@ export interface ListeningQuestion {
   text: string;
   /** Bốn lựa chọn A, B, C, D theo thứ tự; tiếng Anh nguyên văn. */
   options: string[];
-  /** PENDING API-57: đáp án đúng, để hiện giải thích ngay sau từng câu (kể cả offline). Server vẫn chấm lại (BR-23). */
+  /** Đáp án đúng, để hiện giải thích ngay sau từng câu (kể cả offline). Server vẫn chấm lại (BR-23). */
   correctAnswer: AnswerLetter | null;
-  /** PENDING API-57: giải thích tiếng Việt, hiện dù đúng hay sai (Listening.Answer.Explain). */
+  /** Giải thích tiếng Việt, hiện dù đúng hay sai (Listening.Answer.Explain). */
   explanation: string | null;
 }
 
@@ -58,7 +57,7 @@ export interface ListeningClip {
   audioUrlExpiresAt: string;
   bestStars: number | null;
   questions: ListeningQuestion[];
-  /** PENDING API-57: lời thoại (EN + dịch VI) trong chi tiết bài, để xem lại sau mỗi câu đã trả lời; [] = server chưa trả. */
+  /** Lời thoại (EN + dịch VI) trong chi tiết bài, để xem lại sau mỗi câu đã trả lời. */
   transcript: ListeningTranscriptLine[];
 }
 
