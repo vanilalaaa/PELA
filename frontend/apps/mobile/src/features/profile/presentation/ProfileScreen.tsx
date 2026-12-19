@@ -37,7 +37,7 @@ export function ProfileScreen() {
       </Text>
       <View>
         <IconButton
-          variant="soft"
+          variant="ghost"
           accessibilityLabel={requests > 0 ? t('profile.friendsWithRequests', { count: requests }) : t('profile.friends')}
           renderIcon={(_, size) => <PelaIcon name="Friends" size={size} />}
           onPress={() => nav.navigate('Friends', requests > 0 ? { tab: 'requests' } : undefined)}
@@ -56,7 +56,7 @@ export function ProfileScreen() {
         ) : null}
       </View>
       <IconButton
-        variant="soft"
+        variant="ghost"
         accessibilityLabel={t('profile.settings')}
         renderIcon={(_, size) => <PelaIcon name="Settings" size={size} />}
         onPress={() => nav.navigate('Settings')}
