@@ -2,6 +2,7 @@ package com.pela.gamification.domain;
 
 import com.pela.shared.domain.exception.ConflictException;
 import java.time.LocalDate;
+import java.util.Map;
 
 /**
  * BR-11 tăng/ngắt streak theo ngày local của learner; BR-27 khôi phục: chỉ khi lỡ đúng 1 ngày, trước 23:59 ngày hôm
@@ -67,6 +68,27 @@ public final class StreakPolicy {
         }
         return new StreakState(current, Math.max(s.longest(), current), day, s.restoresUsed(), s.restoresMonth(),
                 brokenStreak, brokenOn);
+    }
+
+    /**
+     * BR-11 cho phiên thuộc một ngày trước {@code lastActiveDate} (làm offline, đồng bộ sau): đếm lại chuỗi ngày liền nhau
+     * kết thúc ở {@code lastActiveDate}. Ngày "restored" nối chuỗi nhưng không được đếm. Không bao giờ làm giảm streak.
+     *
+     * @param days ngày đã học (gồm ngày vừa ghi) → "active" hoặc "restored"
+     */
+    public static StreakState recordLateActivity(StreakState s, Map<LocalDate, String> days) {
+        int run = 0;
+        LocalDate day = s.lastActiveDate();
+        while (days.containsKey(day)) {
+            if (!"restored".equals(days.get(day))) {
+                run++;
+            }
+            day = day.minusDays(1);
+        }
+        int current = Math.max(s.current(), run);
+        boolean gapFilled = s.brokenOn() != null && days.containsKey(s.brokenOn());
+        return new StreakState(current, Math.max(s.longest(), current), s.lastActiveDate(), s.restoresUsed(),
+                s.restoresMonth(), gapFilled ? null : s.brokenStreak(), gapFilled ? null : s.brokenOn());
     }
 
     /** BR-27. Ném 409 STREAK_RESTORE_NOT_AVAILABLE / STREAK_RESTORE_LIMIT_REACHED. */

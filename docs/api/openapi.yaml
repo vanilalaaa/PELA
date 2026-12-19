@@ -4287,7 +4287,7 @@ paths:
     post:
       summary: Đẩy một lô bản ghi outbox (UC-14, Offline.Sync, BR-13, BR-23, PER-5)
       description: |
-        **Hợp đồng đã chốt, backend chưa làm (P14A).** Trong lúc chờ, mobile gửi từng loại vào endpoint riêng của nó. ADR 0014.
+        ADR 0014. Mobile chưa chuyển sang endpoint này, vẫn gửi từng loại vào endpoint riêng.
 
         Mỗi bản ghi đi qua đúng use case của endpoint tương ứng, nên cùng luật, cùng mã lỗi và cùng tính idempotent:
 
@@ -4353,11 +4353,11 @@ paths:
     get:
       summary: Kéo thay đổi từ lần đồng bộ trước (UC-14, Offline.Prefetch, Offline.Sync)
       description: |
-        **Hợp đồng đã chốt, backend chưa làm (P14A).** ADR 0014.
+        ADR 0014. Mobile chưa chuyển sang endpoint này.
 
         - Không gửi `since` = lần đầu: trả toàn bộ. `cursor` là chuỗi do server cấp, client lưu và gửi lại nguyên văn.
         - Áp dụng `changes` và lưu `cursor` trong cùng một transaction trên máy. `hasMore = true` thì gọi tiếp với `cursor` mới.
-        - `reset = true`: cursor quá cũ, không đọc được, hoặc của tài khoản khác. Client xoá các bảng có trong `changes` rồi áp
+        - `reset = true`: cursor quá cũ, không đọc được, của tài khoản khác, hoặc learner đã đổi cấp độ. Client xoá các bảng có trong `changes` rồi áp
           dụng (trang đầu của một lần kéo toàn bộ); không đụng tới `outbox`.
         - Server có thể trả bản ghi mới trong `updated`; client tạo mới nếu chưa có (`sendCreatedAsUpdated` của WatermelonDB).
           Một bản ghi có thể được trả lại ở lần kéo sau; áp dụng lại không đổi kết quả.

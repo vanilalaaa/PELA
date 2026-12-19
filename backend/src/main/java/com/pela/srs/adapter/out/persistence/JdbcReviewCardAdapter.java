@@ -36,6 +36,14 @@ public class JdbcReviewCardAdapter implements ReviewCardPort {
     }
 
     @Override
+    public List<UUID> cardVocabIds(UUID userId, String sinceXid) {
+        return jdbc.queryForList("""
+                SELECT vocab_id FROM review_card
+                WHERE user_id = ? AND (CAST(? AS text) IS NULL OR sync_xid >= CAST(CAST(? AS text) AS xid8))
+                """, UUID.class, userId, sinceXid, sinceXid);
+    }
+
+    @Override
     public void incrementErrorCounts(UUID userId, Collection<UUID> vocabIds) {
         for (UUID vocabId : vocabIds) {
             jdbc.update("""
