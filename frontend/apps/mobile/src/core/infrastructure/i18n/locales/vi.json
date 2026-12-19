@@ -173,6 +173,7 @@
     },
     "leaderboard": {
       "row": "Hạng {{rank}}, {{name}}, {{stars}} sao",
+      "rowWeekly": "Hạng {{rank}}, {{name}}, {{stars}} sao tuần này",
       "you": "(Bạn)"
     }
   },
@@ -1622,6 +1623,10 @@
     "period": {
       "weekly": "Tuần này",
       "all_time": "Mọi lúc"
+    },
+    "starsCaption": {
+      "weekly": "Sao kiếm được trong tuần này",
+      "all_time": "Tổng số sao"
     },
     "badges": "Huy hiệu: {{names}}",
     "noFriends": "Kết bạn để so sao cùng nhau.",

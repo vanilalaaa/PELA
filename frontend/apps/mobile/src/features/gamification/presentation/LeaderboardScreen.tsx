@@ -50,6 +50,7 @@ export function LeaderboardScreen() {
     avatarUrl: e.avatarUrl,
     stars: e.starTotal,
     isMe: e.isMe,
+    period,
     onPress: e.isMe ? undefined : () => nav.navigate('UserProfile', { userId: e.userId }),
     testID: `leaderboard-${e.userId}`,
   });
@@ -61,6 +62,9 @@ export function LeaderboardScreen() {
   const header = (
     <View style={styles.head}>
       {data && board.stale ? <StaleNotice onRetry={() => void refresh()} online={board.online} /> : null}
+      <Text style={[theme.typeScale.captionBold, { color: theme.colors.textTertiary }]} testID="leaderboard-caption">
+        {t(`leaderboard.starsCaption.${period}`)}
+      </Text>
       {layout && layout.podium.length > 0 ? <LeaderboardPodium people={layout.podium.map(person)} testID="leaderboard-podium" /> : null}
     </View>
   );

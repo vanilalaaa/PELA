@@ -13,6 +13,8 @@ export interface LeaderboardPerson {
   avatarUrl: string | null;
   stars: number;
   isMe?: boolean;
+  /** Kỳ của số sao: `weekly` thì nhãn cho trình đọc màn hình ghi "sao tuần này". */
+  period?: 'weekly' | 'all_time';
   /** Huy hiệu nổi bật (tối đa 3, BR-22) kèm nhãn cho trình đọc màn hình. */
   badges?: React.ReactNode;
   badgeLabel?: string;
@@ -35,7 +37,7 @@ export function LeaderboardStars({ value, small = false }: { value: number; smal
 }
 
 /** Dòng bảng xếp hạng (LeaderboardRow 481:5910): bo 20, đệm 10/14; dòng của mình nền blue-50 viền blue-300. */
-export function LeaderboardRow({ rank, name, avatarUrl, stars, isMe = false, badges, badgeLabel, onPress, testID }: LeaderboardPerson) {
+export function LeaderboardRow({ rank, name, avatarUrl, stars, isMe = false, period, badges, badgeLabel, onPress, testID }: LeaderboardPerson) {
   const theme = useTheme();
   const { t } = useTranslation();
   return (
@@ -44,7 +46,7 @@ export function LeaderboardRow({ rank, name, avatarUrl, stars, isMe = false, bad
       onPress={onPress}
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={[t('ui.leaderboard.row', { rank, name, stars }), isMe ? t('ui.leaderboard.you') : null, badgeLabel].filter(Boolean).join(', ')}
+      accessibilityLabel={[t(period === 'weekly' ? 'ui.leaderboard.rowWeekly' : 'ui.leaderboard.row', { rank, name, stars }), isMe ? t('ui.leaderboard.you') : null, badgeLabel].filter(Boolean).join(', ')}
       style={[
         styles.row,
         isMe

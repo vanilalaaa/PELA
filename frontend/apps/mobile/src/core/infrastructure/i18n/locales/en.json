@@ -173,6 +173,7 @@
     },
     "leaderboard": {
       "row": "Rank {{rank}}, {{name}}, {{stars}} stars",
+      "rowWeekly": "Rank {{rank}}, {{name}}, {{stars}} stars this week",
       "you": "(You)"
     }
   },
@@ -1629,6 +1630,10 @@
     "period": {
       "weekly": "This week",
       "all_time": "All time"
+    },
+    "starsCaption": {
+      "weekly": "Stars earned this week",
+      "all_time": "Total stars"
     },
     "badges": "Badges: {{names}}",
     "noFriends": "Add friends to compare stars together.",

@@ -32,7 +32,7 @@ export function LeaderboardPodium({ people, testID }: { people: LeaderboardPerso
             disabled={!p.onPress}
             testID={p.testID}
             accessibilityRole={p.onPress ? 'button' : undefined}
-            accessibilityLabel={[t('ui.leaderboard.row', { rank: p.rank, name: p.name, stars: p.stars }), p.isMe ? t('ui.leaderboard.you') : null, p.badgeLabel]
+            accessibilityLabel={[t(p.period === 'weekly' ? 'ui.leaderboard.rowWeekly' : 'ui.leaderboard.row', { rank: p.rank, name: p.name, stars: p.stars }), p.isMe ? t('ui.leaderboard.you') : null, p.badgeLabel]
               .filter(Boolean)
               .join(', ')}
           >
