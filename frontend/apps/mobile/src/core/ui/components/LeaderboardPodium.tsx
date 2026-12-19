@@ -8,8 +8,8 @@ import { Avatar } from './Avatar';
 import { LeaderboardStars, type LeaderboardPerson } from './LeaderboardRow';
 import { TierChip } from './TierChip';
 
-/** Chiều cao cả khối bục (gồm nắp) theo vị trí: giữa 150, trái 112, phải 92. */
-const PEDESTAL = [150, 112, 92];
+/** Chiều cao cả khối bục (gồm nắp) theo vị trí: giữa 168, trái 132, phải 112. */
+const PEDESTAL = [168, 132, 112];
 /** Nắp bục: mặt trên sáng hơn, rộng hơn thân mỗi bên 4dp để thành khối 3D. */
 const LID = 18;
 
@@ -78,7 +78,7 @@ const styles = StyleSheet.create({
   block: { alignSelf: 'stretch' },
   lid: { position: 'absolute', top: 0, left: -4, right: -4, height: LID, borderTopLeftRadius: 12, borderTopRightRadius: 12, borderBottomLeftRadius: 4, borderBottomRightRadius: 4, overflow: 'hidden', zIndex: 1 },
   lidShine: { opacity: 0.9 },
-  face: { flex: 1, marginTop: LID - 2, alignItems: 'center', justifyContent: 'center', gap: 6, overflow: 'hidden', borderBottomLeftRadius: 6, borderBottomRightRadius: 6 },
+  face: { flex: 1, marginTop: LID - 2, alignItems: 'center', justifyContent: 'flex-start', paddingTop: 12, gap: 6, overflow: 'hidden', borderBottomLeftRadius: 6, borderBottomRightRadius: 6 },
   underLid: { position: 'absolute', top: 0, left: 0, right: 0, height: 8, opacity: 0.12 },
   side: { position: 'absolute', top: 0, bottom: 0, right: 0, width: 14, opacity: 0.18 },
   starPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
