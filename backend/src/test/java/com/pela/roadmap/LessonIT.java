@@ -191,6 +191,34 @@ class LessonIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void resendAfterLessonContentChangedReturnsSavedResult() throws Exception {
+        JsonNode before = lesson(lesson1);
+        String sent = body(UUID.randomUUID(), before, 100);
+        mvc.perform(as(post("/v1/lessons/" + lesson1 + "/complete")).contentType(MediaType.APPLICATION_JSON)
+                .content(sent)).andExpect(status().isOk()).andExpect(jsonPath("$.starsAdded").value(5));
+        UUID vocab = UUID.randomUUID();
+        jdbc.update("INSERT INTO vocabulary (vocab_id, word, meaning, example_sentence, cefr_level) VALUES (?, ?, ?, ?, 'C2')",
+                vocab, "lateword", "nghia lateword", "We add the lateword later.");
+        jdbc.update("INSERT INTO lesson_vocab (lesson_id, vocab_id, is_new_word) VALUES (?, ?, true)", lesson1, vocab);
+        try {
+            // Bộ đáp án cũ không còn đủ cho nội dung mới...
+            mvc.perform(as(post("/v1/lessons/" + lesson1 + "/complete")).contentType(MediaType.APPLICATION_JSON)
+                            .content(body(UUID.randomUUID(), before, 100)))
+                    .andExpect(status().isUnprocessableEntity())
+                    .andExpect(jsonPath("$.error.code").value("LESSON_INCOMPLETE"));
+            // ...nhưng outbox gửi lại phiên đã nhận vẫn được kết quả đã lưu
+            mvc.perform(as(post("/v1/lessons/" + lesson1 + "/complete")).contentType(MediaType.APPLICATION_JSON)
+                            .content(sent))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.duplicate").value(true))
+                    .andExpect(jsonPath("$.starsEarned").value(5));
+        } finally {
+            jdbc.update("DELETE FROM lesson_vocab WHERE vocab_id = ?", vocab);
+            jdbc.update("DELETE FROM vocabulary WHERE vocab_id = ?", vocab);
+        }
+    }
+
+    @Test
     void parallelSessionsOfOneLessonAddStarsOnlyOnce() throws Exception {
         JsonNode l = lesson(lesson1);
         int sessions = 6;
