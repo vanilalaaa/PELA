@@ -148,6 +148,7 @@ export function LessonScreen() {
     return (
       <Screen
         contentStyle={styles.gap16}
+        footerDivider
         footer={<Button label={t('lesson.card.next')} size="lg" fullWidth onPress={vm.nextCard} testID="lesson-next-card" />}
       >
         <LessonTopBar progress={vm.progress} position={vm.number.n} total={vm.number.total} onClose={askExit} />
@@ -161,6 +162,7 @@ export function LessonScreen() {
     <View style={styles.flex}>
       <Screen
         contentStyle={styles.gap16}
+        footerDivider
         footer={
           vm.feedback ? null : (
             <Button label={t('lesson.check')} size="lg" fullWidth disabled={!vm.canCheck} onPress={vm.check} testID="lesson-check" />

@@ -144,6 +144,7 @@ export function ListeningSessionScreen() {
     <View style={styles.flex}>
       <Screen
         edges={['top', 'bottom']}
+        footerDivider
         contentStyle={[styles.content, q.type === 'fill_blank' ? styles.contentFill : null, feedback ? { paddingBottom: sheetHeight + 16 } : null]}
         header={
           // Header của Screen chỉ đệm xs phía trên, các màn làm bài khác đệm md: bù để thanh trên cùng một vị trí.

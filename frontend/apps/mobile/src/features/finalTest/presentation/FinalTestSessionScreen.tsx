@@ -118,6 +118,7 @@ export function FinalTestSessionScreen() {
   return (
     <Screen
       contentStyle={styles.gap16}
+      footerDivider
       footer={
         <>
           {vm.submitError ? (

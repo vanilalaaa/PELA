@@ -132,6 +132,7 @@ export function ChallengeScreen() {
     <View style={styles.flex}>
       <Screen
         contentStyle={styles.content}
+        footerDivider
         footer={
           vm.feedback ? null : (
             <Button
