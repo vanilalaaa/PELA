@@ -60,8 +60,8 @@ export function PracticeHubScreen() {
         </Text>
         {stats ? (
           <View style={styles.pills}>
-            <StatPill kind="star" value={stats.starTotal} testID="practice-stars" />
-            <StatPill kind="streak" value={stats.currentStreak} testID="practice-streak" />
+            <StatPill kind="star" value={stats.starTotal} bare testID="practice-stars" />
+            <StatPill kind="streak" value={stats.currentStreak} bare testID="practice-streak" />
           </View>
         ) : null}
       </View>

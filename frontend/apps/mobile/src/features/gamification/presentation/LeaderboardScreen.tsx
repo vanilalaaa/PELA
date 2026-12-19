@@ -86,7 +86,7 @@ export function LeaderboardScreen() {
         <Text style={[theme.typeScale.h1, styles.flex, { color: theme.colors.textPrimary }]} accessibilityRole="header">
           {t('leaderboard.title')}
         </Text>
-        {stats ? <StatPill kind="star" value={stats.starTotal} testID="leaderboard-stars" /> : null}
+        {stats ? <StatPill kind="star" value={stats.starTotal} bare testID="leaderboard-stars" /> : null}
       </View>
       <Tabs
         items={[
