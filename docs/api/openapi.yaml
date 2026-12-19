@@ -1086,7 +1086,9 @@ paths:
       summary: Nộp đáp án Lesson theo lô; server chấm lại và tính Star (UC-06, BR-16, BR-21, BR-23, BR-36)
       description: |
         Gửi MỌI lần thử (kể cả sai) với `attemptNo`. Độ chính xác tính sao = câu đúng ngay lần đầu ÷ tổng câu hỏi
-        (không tính thẻ, câu không trả lời tính sai, không làm tròn). Sai `lesson.max_incorrect_attempts` lần liên tiếp
+        (không tính thẻ, không làm tròn). Mọi câu phải đã qua: có lần trả lời đúng, hoặc sai đủ
+        `lesson.max_incorrect_attempts` lần; còn câu chưa qua thì 422 `LESSON_INCOMPLETE` và không ghi gì.
+        Sai `lesson.max_incorrect_attempts` lần liên tiếp
         từ đầu thì tăng error_count của từ (BR-21). Làm lại chỉ cộng phần vượt kết quả tốt nhất (BR-36). `sessionId`
         do client sinh: gửi lại cùng id trả kết quả cũ với `duplicate = true`.
       operationId: completeLesson
@@ -1127,7 +1129,7 @@ paths:
           description: "LESSON_LOCKED; SESSION_ID_CONFLICT (sessionId đã dùng cho Lesson khác)"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422':
-          description: "VALIDATION_FAILED; OFFLINE_SESSION_EXPIRED (làm xong quá 3 ngày mới nộp, K36: không gửi lại)"
+          description: "VALIDATION_FAILED; LESSON_INCOMPLETE (còn câu chưa qua; details {total, unresolved}); OFFLINE_SESSION_EXPIRED (làm xong quá 3 ngày mới nộp, K36: không gửi lại)"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /lessons/{lessonId}/review:
     get:
@@ -1358,7 +1360,8 @@ paths:
     post:
       summary: Nộp đáp án Challenge; cập nhật SM-2, Star và streak (UC-08, UC-09, BR-16, BR-17, BR-23, BR-26)
       description: |
-        Server chấm lại từ đáp án thô và câu đã phát; câu không gửi tính sai. Thẻ trong review pool được cập nhật SM-2
+        Server chấm lại từ đáp án thô và câu đã phát. Mọi câu của phiên phải có đáp án; còn câu không gửi, `answer` null
+        hoặc rỗng thì 422 `CHALLENGE_INCOMPLETE` và không ghi gì (phiên vẫn làm tiếp được). Thẻ trong review pool được cập nhật SM-2
         (ApplyReviewAnswers); phiên được ghi nhận cho Star, streak, huy hiệu và bộ đếm mở khoá Final Test
         (RecordSessionCompleted). Daily 0–5 sao, Weekly thêm 1 sao khi đúng 100% (`weekly.bonus_star_on_perfect`).
         K10: nộp lại phiên đã hoàn thành (vd gửi lại từ outbox) → 200 với kết quả đã lưu, `alreadyCompleted = true`,
@@ -1399,7 +1402,9 @@ paths:
         '409':
           description: "ALREADY_COMPLETED: cùng ngày đã có PHIÊN KHÁC hoàn thành (K10), details {starsEarned, correctCount, totalCount}"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
-        '422': {$ref: '#/components/responses/ValidationFailed'}
+        '422':
+          description: "VALIDATION_FAILED; CHALLENGE_INCOMPLETE (còn câu chưa trả lời; details {total, unanswered})"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /practice/hub:
     get:
       summary: Trung tâm luyện tập - trạng thái Daily/Weekly Challenge, số thẻ cần ôn (UC-08, UC-09)
@@ -3252,10 +3257,12 @@ paths:
                 type: array
                 items:
                   type: object
-                  required: [topic, clipCount]
+                  required: [topic, clipCount, completedCount, bestStars]
                   properties:
                     topic: {type: string}
                     clipCount: {type: integer}
+                    completedCount: {type: integer, description: Số bài nghe của chủ đề mà learner đã hoàn thành ít nhất một lần}
+                    bestStars: {type: [integer, 'null'], description: Sao cao nhất đạt được trong các bài của chủ đề; null = chưa làm bài nào}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/AccountBlocked'}
         '422': {$ref: '#/components/responses/ValidationFailed'}
@@ -3283,8 +3290,10 @@ paths:
     get:
       summary: Chi tiết bài nghe để làm bài (UC-11)
       description: |
-        URL audio ký tạm (hết hạn sau `listening.audio_url_ttl_sec`) và câu hỏi. Không trả đáp án, giải thích hay
-        transcript trước khi nộp; chúng nằm trong kết quả `POST /practice/listening/sessions`.
+        URL audio ký tạm (hết hạn sau `listening.audio_url_ttl_sec`), câu hỏi và lời thoại. Mỗi câu hỏi kèm sẵn
+        `correctAnswer`, `explanation` và `evidenceLine` để hiện giải thích ngay sau khi learner trả lời từng câu,
+        kể cả khi offline (Listening.Answer.Explain). `POST /practice/listening/sessions` vẫn luôn chấm lại từ đáp
+        án thô mà client gửi (BR-23); các trường này chỉ phục vụ hiển thị, không được client tự tính điểm thay server.
       operationId: getListeningClip
       tags: [listening]
       parameters:
@@ -3882,7 +3891,7 @@ paths:
       tags: [admin]
       responses:
         '200':
-          description: "Cột: clip_code, title, topic, cefr_level, row_type, speaker, voice, text_en, text_vi, question_type, option_a…option_d, answer, explanation"
+          description: "Cột: clip_code, title, topic, cefr_level, row_type, speaker, voice, text_en, text_vi, question_type, option_a…option_d, answer, explanation, evidence_line. `evidence_line` không bắt buộc (file thiếu cột này vẫn nhập được): số thứ tự câu thoại làm căn cứ, từ 1 trong bài"
           content:
             text/csv:
               schema: {type: string}
@@ -4157,7 +4166,9 @@ paths:
     patch:
       summary: Sửa bài nghe đã lưu (UC-19, BR-35, BR-37)
       description: |
-        Trường bỏ trống giữ nguyên; câu hỏi nhận diện bằng `questionId`. Đổi `lines` hoặc `voices` thì phải gửi
+        Trường bỏ trống giữ nguyên; câu hỏi nhận diện bằng `questionId`. **Ngoại lệ:** với câu hỏi có trong `questions`,
+        `evidenceLine` bỏ trống hoặc null sẽ **xoá** câu căn cứ, nên luôn gửi kèm giá trị hiện tại nếu không muốn xoá;
+        câu hỏi không gửi thì giữ câu căn cứ. Đổi `evidenceLine` không cần sinh lại audio. Đổi `lines` hoặc `voices` thì phải gửi
         `audioToken` lấy từ `POST /admin/listening/clips/{clipId}/tts` với đúng lời thoại + giọng mới. Ghi nhật ký
         trước/sau.
       operationId: updateAdminListeningClip
@@ -4187,6 +4198,7 @@ paths:
                       options: {type: array, minItems: 4, maxItems: 4, items: {type: string}}
                       answer: {type: string, enum: [A, B, C, D]}
                       explanation: {type: string}
+                      evidenceLine: {type: [integer, 'null'], description: 'Khác các trường còn lại: bỏ trống hoặc null = xoá câu căn cứ, không phải giữ nguyên'}
                 audioToken: {type: string}
       responses:
         '200':
@@ -5825,7 +5837,7 @@ components:
         bestStars: {type: [integer, 'null'], description: Sao cao nhất người gọi từng đạt; null = chưa làm}
     ListeningClipView:
       type: object
-      required: [clipId, title, topic, cefrLevel, audioUrl, audioUrlExpiresAt, questions]
+      required: [clipId, title, topic, cefrLevel, audioUrl, audioUrlExpiresAt, questions, transcript]
       properties:
         clipId: {type: string, format: uuid}
         title: {type: string}
@@ -5839,12 +5851,32 @@ components:
           type: array
           items:
             type: object
-            required: [questionId, type, text, options]
+            required: [questionId, type, text, options, correctAnswer, explanation, evidenceLine]
             properties:
               questionId: {type: string, format: uuid}
               type: {$ref: '#/components/schemas/ListeningQuestionType'}
               text: {type: string}
               options: {type: array, minItems: 4, maxItems: 4, items: {type: string}, description: 'Lựa chọn A, B, C, D theo thứ tự'}
+              correctAnswer:
+                type: string
+                enum: [A, B, C, D]
+                description: |
+                  Đáp án đúng, để hiện giải thích ngay sau khi learner trả lời câu này, kể cả offline
+                  (Listening.Answer.Explain, API-57). `POST /sessions` vẫn chấm lại từ đáp án thô (BR-23).
+              explanation: {type: string, description: Giải thích tiếng Việt, hiện dù đúng hay sai}
+              evidenceLine:
+                type: [integer, 'null']
+                description: Chỉ số từ 0 của dòng trong `transcript` làm căn cứ cho đáp án; null = không có căn cứ rõ ràng
+        transcript:
+          type: array
+          description: Lời thoại kèm bản dịch; mobile chỉ hiện sau khi learner đã trả lời câu tương ứng
+          items:
+            type: object
+            required: [speaker, en, vi]
+            properties:
+              speaker: {type: string}
+              en: {type: string}
+              vi: {type: string}
     ListeningQuestionType:
       type: string
       enum: [choose_heard, fill_blank, dialogue_question]
@@ -5928,6 +5960,7 @@ components:
               options: {type: array, items: {type: string}}
               answer: {type: string}
               explanation: {type: string}
+              evidenceLine: {type: [integer, 'null'], minimum: 0, description: Chỉ số từ 0 trong `lines` của câu thoại làm căn cứ; null = không chỉ ra}
     ImportIssue:
       type: object
       required: [code, message]
@@ -5995,6 +6028,7 @@ components:
               options: {type: array, items: {type: string}}
               answer: {type: string, enum: [A, B, C, D]}
               explanation: {type: string}
+              evidenceLine: {type: [integer, 'null'], description: Chỉ số từ 0 trong `lines` của câu thoại làm căn cứ; null = không chỉ ra}
               status: {type: string, enum: [active, retired]}
         audioUrl: {type: [string, 'null'], format: uri}
         audioFingerprint: {type: string}

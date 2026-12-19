@@ -9,7 +9,7 @@ Schema v1.3 thiết kế Listening theo luồng Admin upload file audio → STT 
 
 ## Quyết định
 
-- Admin import **file CSV theo mẫu**: lời thoại (theo người nói), câu hỏi và đáp án. `import_job.kind = 'listening_csv'`.
+- Admin import **file CSV theo mẫu**: lời thoại (theo người nói), câu hỏi, đáp án, giải thích tiếng Việt và câu thoại làm căn cứ (`evidence_line`, không bắt buộc). `import_job.kind = 'listening_csv'`.
 - Khi Admin lưu, backend gọi **Gemini TTS một lần** để sinh audio, lưu vào Supabase Storage và ghi `listening_clip.audio_url`. Không sinh lại mỗi lần learner nghe.
 - `listening_clip.voice_config` ghi giọng đã dùng cho từng người nói, `tts_model` và `audio_format` ghi model/định dạng để biết khi nào cần sinh lại.
 - Cấu hình nằm ở `system_setting`: `ai.model.tts` (`gemini-3.8-flash-tts` từ V5; `gemini-3.8-flash-lite-tts` là phương án dự phòng), `ai.tts.sample_rate`, `ai.tts.style_by_level`, `listening.max_speakers` (2), `listening.max_chars` (3000).

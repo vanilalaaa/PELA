@@ -73,13 +73,17 @@ public class JdbcListeningClipAdapter implements ListeningClipPort {
     }
 
     @Override
-    public Map<String, Integer> topics(String level) {
-        Map<String, Integer> topics = new LinkedHashMap<>();
-        jdbc.query("SELECT c.topic, count(*) FROM listening_clip c WHERE c.cefr_level = ? AND " + PLAYABLE
-                + " GROUP BY c.topic ORDER BY c.topic", rs -> {
-                    topics.put(rs.getString(1), rs.getInt(2));
-                }, level);
-        return topics;
+    public List<TopicProgress> topics(UUID userId, String level) {
+        return jdbc.query("""
+                SELECT c.topic, count(*), count(best.clip_id), max(best.stars)
+                FROM listening_clip c
+                LEFT JOIN (SELECT clip_id, max(COALESCE(stars_earned, 0)) AS stars FROM listening_session
+                           WHERE user_id = ? AND completed_at IS NOT NULL GROUP BY clip_id) best
+                       ON best.clip_id = c.clip_id
+                WHERE c.cefr_level = ? AND
+                """ + PLAYABLE + " GROUP BY c.topic ORDER BY c.topic",
+                (rs, i) -> new TopicProgress(rs.getString(1), rs.getInt(2), rs.getInt(3), (Integer) rs.getObject(4)),
+                userId, level);
     }
 
     @Override
@@ -107,6 +111,7 @@ public class JdbcListeningClipAdapter implements ListeningClipPort {
                     payload.path("options").forEach(o -> options.add(o.asText()));
                     return new StoredQuestion(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), options,
                             payload.path("answer").asText(null), payload.path("explanation").asText(null),
+                            payload.path("evidenceLine").isInt() ? payload.path("evidenceLine").asInt() : null,
                             rs.getString(5));
                 }, clipId);
         return jdbc.query("""
@@ -148,7 +153,7 @@ public class JdbcListeningClipAdapter implements ListeningClipPort {
                                                    created_at)
                         VALUES (?, ?, ?, ?, 'listening', ?::jsonb, ?, ?, 'active', ?, ?, ?)
                         """, q.questionId(), clip.clipId(), q.text(), q.type(), write(payload(q.options(), q.answer(),
-                        q.explanation())), clip.topic(), clip.cefrLevel(), clip.importJobId(), clip.createdBy(),
+                        q.explanation(), q.evidenceLine())), clip.topic(), clip.cefrLevel(), clip.importJobId(), clip.createdBy(),
                         Timestamp.from(clip.createdAt().plusMillis(i)));
             }
             return next;
@@ -170,7 +175,8 @@ public class JdbcListeningClipAdapter implements ListeningClipPort {
                 jdbc.update("""
                         UPDATE question_bank SET question_text = ?, payload = ?::jsonb
                         WHERE question_id = ? AND clip_id = ?
-                        """, q.text(), write(payload(q.options(), q.answer(), q.explanation())), q.questionId(), clipId);
+                        """, q.text(), write(payload(q.options(), q.answer(), q.explanation(), q.evidenceLine())),
+                        q.questionId(), clipId);
             }
         });
     }
@@ -185,11 +191,13 @@ public class JdbcListeningClipAdapter implements ListeningClipPort {
         });
     }
 
-    private static Map<String, Object> payload(List<String> options, String answer, String explanation) {
+    private static Map<String, Object> payload(List<String> options, String answer, String explanation,
+            Integer evidenceLine) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("options", options);
         payload.put("answer", answer);
         payload.put("explanation", explanation);
+        payload.put("evidenceLine", evidenceLine);
         return payload;
     }
 

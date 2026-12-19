@@ -20,6 +20,7 @@ public interface ChallengeUseCase {
      */
     ChallengeSession weekly(UUID userId);
 
+    /** Mọi câu phải có đáp án, nếu không → 422 CHALLENGE_INCOMPLETE và không ghi gì. Nộp lại trả kết quả đã lưu (K10). */
     CompletedChallenge complete(UUID userId, UUID sessionId, List<Answer> answers);
 
     record Answer(UUID itemId, String answer, Instant answeredAt) {

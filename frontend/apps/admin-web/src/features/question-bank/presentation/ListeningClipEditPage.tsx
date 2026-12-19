@@ -30,7 +30,7 @@ const toDraft = (clip: SavedClip): ListeningClipDraft => ({
   cefrLevel: clip.cefrLevel,
   voices: { ...clip.voices },
   lines: clip.lines.map((l) => ({ ...l })),
-  questions: clip.questions.map((q) => ({ row: null, type: q.type, text: q.text, options: [...q.options], answer: q.answer, explanation: q.explanation })),
+  questions: clip.questions.map((q) => ({ row: null, type: q.type, text: q.text, options: [...q.options], answer: q.answer, explanation: q.explanation, evidenceLine: q.evidenceLine ?? null })),
 })
 
 /** Phần của bản nháp quyết định audio: người nói, tiếng Anh và giọng (đổi thì phải tạo lại audio, BR-37). */
@@ -128,7 +128,7 @@ function EditForm({ clip, options, onSaved }: { clip: SavedClip; options: Listen
         title: draft.title,
         voices: draft.voices,
         lines: draft.lines,
-        questions: draft.questions.map((q, i) => ({ questionId: clip.questions[i]!.questionId, text: q.text, options: q.options, answer: q.answer as AnswerKey, explanation: q.explanation })),
+        questions: draft.questions.map((q, i) => ({ questionId: clip.questions[i]!.questionId, text: q.text, options: q.options, answer: q.answer as AnswerKey, explanation: q.explanation, evidenceLine: q.evidenceLine ?? null })),
         audioToken: needsToken ? token?.audioToken : undefined,
       }),
     onSuccess: () => {

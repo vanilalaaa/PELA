@@ -20,6 +20,12 @@ public interface LessonSessionPort {
 
     Optional<StoredSession> find(UUID userId, UUID sessionId);
 
+    /**
+     * Giữ khoá (learner, Lesson) tới hết transaction: hai phiên nộp song song phải lần lượt đọc kết quả tốt nhất
+     * rồi mới cộng sao (BR-36).
+     */
+    void lockLesson(UUID userId, UUID lessonId);
+
     /** Sao cao nhất của các phiên đã lưu (0 nếu chưa có). */
     int bestStars(UUID userId, UUID lessonId);
 

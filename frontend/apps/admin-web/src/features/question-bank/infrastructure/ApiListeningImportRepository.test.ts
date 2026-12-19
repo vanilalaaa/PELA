@@ -24,7 +24,7 @@ describe('ApiListeningImportRepository', () => {
       title: 'Mới',
       voices: { A: 'Kore' },
       lines: [{ row: null, speaker: 'A', en: 'hi', vi: 'chao' }],
-      questions: [{ questionId: 'q1', text: 'Q?', options: ['a', 'b', 'c', 'd'], answer: 'A', explanation: 'x' }],
+      questions: [{ questionId: 'q1', text: 'Q?', options: ['a', 'b', 'c', 'd'], answer: 'A', explanation: 'x', evidenceLine: 0 }],
       audioToken: 'tok',
     })
     expect(sent).toHaveLength(1)

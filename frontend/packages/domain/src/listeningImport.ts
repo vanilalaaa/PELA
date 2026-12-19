@@ -29,6 +29,9 @@ export const LISTENING_CSV_COLUMNS = [
   'explanation',
 ] as const;
 
+/** Cột cuối không bắt buộc (file theo mẫu cũ vẫn nhập được): số thứ tự câu thoại làm căn cứ, từ 1 trong bài. */
+export const LISTENING_EVIDENCE_COLUMN = 'evidence_line';
+
 /** Giới hạn mặc định phía client khi server chưa trả cấu hình (MNT-3: giá trị thật nằm ở system_setting). */
 export const LISTENING_LIMITS = {
   maxCsvBytes: 2 * 1024 * 1024,
@@ -52,6 +55,8 @@ export interface ListeningQuestionDraft {
   options: string[];
   answer: string;
   explanation: string;
+  /** Chỉ số từ 0 trong `lines` của câu thoại làm căn cứ; thiếu hoặc null = không chỉ ra. */
+  evidenceLine?: number | null;
 }
 
 export interface ListeningClipDraft {
@@ -166,6 +171,8 @@ export function validateListeningClip(clip: ListeningClipDraft, rules: Listening
 
     if (!(ANSWER_KEYS as readonly string[]).includes(q.answer.trim())) add('ANSWER_INVALID', 'answer', row, question);
     if (!q.explanation.trim()) add('EXPLANATION_REQUIRED', 'explanation', row, question);
+    const evidence = q.evidenceLine ?? null;
+    if (evidence !== null && !(Number.isInteger(evidence) && evidence >= 0 && evidence < clip.lines.length)) add('EVIDENCE_LINE_INVALID', LISTENING_EVIDENCE_COLUMN, row, question);
   }
   return issues;
 }
@@ -236,6 +243,13 @@ export function parseCsv(input: string): { row: number; cells: string[] }[] {
   return records;
 }
 
+/** Số thứ tự từ 1 trong CSV → chỉ số từ 0; ô trống → null; không đọc được → -1 để bộ kiểm báo EVIDENCE_LINE_INVALID. */
+function parseEvidenceLine(cell: string): number | null {
+  const text = cell.trim();
+  if (!text) return null;
+  return /^\d+$/.test(text) ? Number(text) - 1 : -1;
+}
+
 export interface ParsedListeningCsv {
   clips: ListeningClipDraft[];
   /** Lỗi của bước đọc (sai cột, dòng không hợp lệ, trường clip không thống nhất). */
@@ -246,8 +260,9 @@ export interface ParsedListeningCsv {
 export function parseListeningCsv(input: string): ParsedListeningCsv {
   const records = parseCsv(input);
   const header = records[0];
+  const hasEvidence = header?.cells.length === LISTENING_CSV_COLUMNS.length + 1 && header.cells.at(-1)?.trim() === LISTENING_EVIDENCE_COLUMN;
   const wrongColumns =
-    !header || header.cells.length !== LISTENING_CSV_COLUMNS.length || LISTENING_CSV_COLUMNS.some((c, i) => header.cells[i]?.trim() !== c);
+    !header || (header.cells.length !== LISTENING_CSV_COLUMNS.length && !hasEvidence) || LISTENING_CSV_COLUMNS.some((c, i) => header.cells[i]?.trim() !== c);
   if (wrongColumns) return { clips: [], issues: [{ clipIndex: null, row: 1, column: null, code: 'WRONG_COLUMNS' }] };
 
   const col = Object.fromEntries(LISTENING_CSV_COLUMNS.map((c, i) => [c, i])) as Record<(typeof LISTENING_CSV_COLUMNS)[number], number>;
@@ -299,6 +314,7 @@ export function parseListeningCsv(input: string): ParsedListeningCsv {
         options: [get('option_a'), get('option_b'), get('option_c'), get('option_d')],
         answer: get('answer').toUpperCase(),
         explanation: get('explanation'),
+        evidenceLine: hasEvidence ? parseEvidenceLine(rec.cells[LISTENING_CSV_COLUMNS.length] ?? '') : null,
       });
     } else {
       issues.push({ clipIndex: index, row, column: 'row_type', code: 'ROW_TYPE_INVALID' });

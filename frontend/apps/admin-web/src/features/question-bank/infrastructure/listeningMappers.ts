@@ -37,7 +37,7 @@ export function toClipDraft(dto: ClipDraftDto): ListeningClipDraft {
       text: q.text ?? '',
       options: [...(q.options ?? [])],
       answer: q.answer ?? '',
-      explanation: q.explanation ?? '',
+      explanation: q.explanation ?? '', evidenceLine: q.evidenceLine ?? null,
     })),
   }
 }
@@ -52,7 +52,7 @@ export function fromClipDraft(draft: ListeningClipDraft): ClipDraftDto {
     cefrLevel: draft.cefrLevel,
     voices: { ...draft.voices },
     lines: draft.lines.map((l) => ({ row: l.row, speaker: l.speaker, en: l.en, vi: l.vi })),
-    questions: draft.questions.map((q) => ({ row: q.row, type: q.type, text: q.text, options: [...q.options], answer: q.answer, explanation: q.explanation })),
+    questions: draft.questions.map((q) => ({ row: q.row, type: q.type, text: q.text, options: [...q.options], answer: q.answer, explanation: q.explanation, evidenceLine: q.evidenceLine ?? null })),
   }
 }
 
@@ -123,7 +123,7 @@ export function toSavedClip(dto: SavedClipDto): SavedClip {
       text: q.text ?? '',
       options: [...(q.options ?? [])],
       answer: q.answer ?? '',
-      explanation: q.explanation ?? '',
+      explanation: q.explanation ?? '', evidenceLine: q.evidenceLine ?? null,
       active: (q.status ?? 'active') === 'active',
     })),
     audioUrl: hasAudio ? dto.audioUrl! : null,

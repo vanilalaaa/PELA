@@ -157,8 +157,16 @@ class PlacementTestIT extends PostgresIntegrationTest {
 
     @Test
     void missingContentIs503() throws Exception {
-        oriented("A2"); // A1 không có Topic đã phát hành trong DB test (các IT khác dùng A2-C2)
-        mvc.perform(as(post("/v1/placement-test/start"))).andExpect(status().isServiceUnavailable())
-                .andExpect(jsonPath("$.error.code").value("PLACEMENT_UNAVAILABLE"));
+        oriented("A2");
+        // DB test dùng chung: IT khác có thể đã phát hành Topic A1, nên tạm gỡ rồi trả lại
+        var publishedA1 = jdbc.queryForList(
+                "SELECT topic_id FROM topic WHERE cefr_level = 'A1' AND status = 'published'", UUID.class);
+        publishedA1.forEach(t -> jdbc.update("UPDATE topic SET status = 'draft' WHERE topic_id = ?", t));
+        try {
+            mvc.perform(as(post("/v1/placement-test/start"))).andExpect(status().isServiceUnavailable())
+                    .andExpect(jsonPath("$.error.code").value("PLACEMENT_UNAVAILABLE"));
+        } finally {
+            publishedA1.forEach(t -> jdbc.update("UPDATE topic SET status = 'published' WHERE topic_id = ?", t));
+        }
     }
 }

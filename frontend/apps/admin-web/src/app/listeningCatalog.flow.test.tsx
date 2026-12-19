@@ -141,7 +141,7 @@ describe('Sửa bài nghe đã lưu', () => {
     expect(screen.getByTestId('audio-state-0')).toHaveTextContent(t('listening.audio.state.none'))
     // Tạo audio khi chưa chọn giọng: nút tắt vì còn lỗi thiếu giọng
     expect(screen.getByRole('button', { name: t('listening.audio.generate') })).toBeDisabled()
-    const voiceSelects = () => screen.getAllByRole('combobox').filter((el) => (el as HTMLSelectElement).options?.[0]?.value === '')
+    const voiceSelects = () => screen.getAllByRole('combobox').filter((el) => el.id.includes('-voice-') && (el as HTMLSelectElement).options?.[0]?.value === '')
     await waitFor(() => expect(voiceSelects()).toHaveLength(2))
     await user.selectOptions(voiceSelects()[0]!, 'Kore')
     await user.selectOptions(voiceSelects()[1]!, 'Puck')
