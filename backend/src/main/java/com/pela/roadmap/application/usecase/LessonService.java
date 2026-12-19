@@ -138,7 +138,7 @@ public class LessonService implements LessonUseCase {
             sessions.markLessonCompleted(userId, lessonId, stars, result.correctFirstTry(), result.total(), completedAt);
             sessions.markTopicStarted(userId, located.topic().topicId());
             var recorded = gamification.record(new RecordSessionCompletedUseCase.Command(userId, SessionSource.LESSON,
-                    command.sessionId(), stars, added, completedAt, lessonId));
+                    command.sessionId(), stars, added, completedAt, lessonId, command.countStreak()));
             return new CompletedLesson(command.sessionId(), lessonId, result.correctFirstTry(), result.total(), stars,
                     previousBest, added, result.errorVocabIds().size(), recorded.currentStreak(),
                     recorded.newBadgeIds(), recorded.unlockedTopicIds(), false);
