@@ -13,7 +13,7 @@ import java.util.UUID;
 public interface ListeningClipAdminUseCase {
 
     record QuestionDetail(UUID questionId, String type, String text, List<String> options, String answer,
-            String explanation, String status) {
+            String explanation, Integer evidenceLine, String status) {
     }
 
     record ClipDetail(UUID clipId, String title, String topic, String cefrLevel, int orderIndex, String status,
@@ -28,7 +28,11 @@ public interface ListeningClipAdminUseCase {
     record AudioRequest(Map<String, String> voices, List<LineDraft> lines) {
     }
 
-    record QuestionEdit(UUID questionId, String text, List<String> options, String answer, String explanation) {
+    /**
+     * Trường null = giữ nguyên, riêng {@code evidenceLine} null = xoá câu căn cứ, vì null là giá trị hợp lệ của trường này.
+     */
+    record QuestionEdit(UUID questionId, String text, List<String> options, String answer, String explanation,
+            Integer evidenceLine) {
     }
 
     /**
@@ -38,6 +42,19 @@ public interface ListeningClipAdminUseCase {
     record UpdateCommand(String title, Map<String, String> voices, List<LineDraft> lines, List<QuestionEdit> questions,
             String audioToken) {
     }
+
+    record ClipFilter(String status, String topic, String cefrLevel, String q, int page, int limit) {
+    }
+
+    record ClipSummary(UUID clipId, String title, String topic, String cefrLevel, int orderIndex, String status,
+            Integer durationSec, int questionCount, Instant createdAt, Instant retiredAt) {
+    }
+
+    record ClipPage(List<ClipSummary> items, int page, int limit, long total) {
+    }
+
+    /** Màn Kho đề (UC-19): bài nghe theo trạng thái (published | retired), topic, trình độ, tiêu đề. */
+    ClipPage list(ClipFilter filter);
 
     ClipDetail detail(UUID clipId);
 

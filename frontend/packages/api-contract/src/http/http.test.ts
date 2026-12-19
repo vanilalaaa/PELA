@@ -129,7 +129,7 @@ describe('authMiddleware', () => {
     expect((await runResponse(m, '/me', '4', req, 401)).status).toBe(401);
     expect(fetchFn).not.toHaveBeenCalled();
   });
-  it.each(['/auth/login', '/auth/register', '/auth/refresh', '/auth/password/forgot', '/auth/password/reset'])(
+  it.each(['/auth/login', '/auth/register', '/auth/refresh', '/auth/social-login', '/auth/resend-verification', '/auth/password/forgot', '/auth/password/reset'])(
     '%s công khai: không gắn Bearer, 401 không refresh',
     async (path) => {
       expect(isPublicAuthPath(path)).toBe(true);
@@ -141,6 +141,19 @@ describe('authMiddleware', () => {
       expect(refresh).not.toHaveBeenCalled();
     },
   );
+  it('social-login trả 401 INVALID_SOCIAL_TOKEN → trả nguyên lỗi, không refresh, không gửi lại', async () => {
+    const refresh = vi.fn();
+    const fetchFn = vi.fn();
+    const m = createAuthMiddleware({ tokenStore: createMemoryTokenStore(OLD), coordinator: { refresh }, fetchFn: fetchFn as unknown as typeof fetch });
+    const req = await runRequest(m, '/auth/social-login', 'social', 'http://api/v1/auth/social-login');
+    const body = JSON.stringify({ error: { code: 'INVALID_SOCIAL_TOKEN', message: 'Invalid token', details: null } });
+    const response = new Response(body, { status: 401 });
+    const res = ((await m.onResponse?.({ ...ctx('/auth/social-login', 'social', req), response } as Parameters<NonNullable<Middleware['onResponse']>>[0])) as Response | undefined) ?? response;
+    expect(res.status).toBe(401);
+    expect(await res.json()).toMatchObject({ error: { code: 'INVALID_SOCIAL_TOKEN' } });
+    expect(refresh).not.toHaveBeenCalled();
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
   it('/auth/logout cần token (không công khai)', () => {
     expect(isPublicAuthPath('/auth/logout')).toBe(false);
   });

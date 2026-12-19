@@ -1,19 +1,230 @@
 {
-  "clips": [
+ "_note": "Dữ liệu server giả cho /practice/listening/* (U7). Bài, lời thoại, câu hỏi và đáp án lấy từ seed listening-admin.json (clip c11…01 Travel A2, c11…02 Work B1); giải thích tiếng Việt do mobile viết (seed chỉ có tiếng Anh). Câu có _note 'ngoài seed' do mobile thêm: choose_heard, fill_blank để chạy đủ ba dạng câu (xin Văn thêm seed cho hai dạng này) và một câu có đáp án dài cả câu. `evidenceLine` là chỉ số (từ 0) câu làm căn cứ, seed chưa có (docs/api-requests.md).",
+ "settings": {
+  "audioUrl": "mock://audio/uncle",
+  "audioFailedUrl": "mock://audio/missing",
+  "audioUrlTtlSec": 3600,
+  "durationSec": 1,
+  "scenarioBestStars": 4,
+  "starBands": [
+   {
+    "minPercent": 100,
+    "stars": 5
+   },
+   {
+    "minPercent": 80,
+    "stars": 4
+   },
+   {
+    "minPercent": 60,
+    "stars": 3
+   },
+   {
+    "minPercent": 40,
+    "stars": 2
+   },
+   {
+    "minPercent": 20,
+    "stars": 1
+   }
+  ]
+ },
+ "clips": [
+  {
+   "clipId": "c1100000-0000-4000-8000-000000000001",
+   "title": "At the check-in desk",
+   "topic": "Travel",
+   "cefrLevel": "A2",
+   "orderIndex": 1,
+   "lines": [
     {
-      "clipId": "c7000000-0000-4000-8000-000000000001", "topic": "Daily routines", "title": "Ordering coffee", "cefrLevel": "A2", "orderIndex": 1, "durationSec": 42, "bestStars": 3,
-      "audioUrl": "https://example.com/mock/ordering-coffee.mp3",
-      "questions": [
-        { "questionId": "c8000000-0000-4000-8000-000000000001", "text": "What does the man order?", "options": ["A latte", "A tea", "A juice", "A cake"] }
-      ]
+     "speaker": "Agent",
+     "en": "Good morning. Can I see your passport, please?",
+     "vi": "Chào buổi sáng. Cho tôi xem hộ chiếu của anh được không?"
     },
     {
-      "clipId": "c7000000-0000-4000-8000-000000000002", "topic": "Travel", "title": "At the station", "cefrLevel": "A2", "orderIndex": 2, "durationSec": 55, "bestStars": null,
-      "audioUrl": "https://example.com/mock/at-the-station.mp3",
-      "questions": [
-        { "questionId": "c8000000-0000-4000-8000-000000000002", "text": "When does the train leave?", "options": ["8:15", "8:50", "9:15", "9:50"] }
-      ]
+     "speaker": "Traveller",
+     "en": "Sure, here you are.",
+     "vi": "Vâng, đây ạ."
+    },
+    {
+     "speaker": "Agent",
+     "en": "Do you have any luggage to check in?",
+     "vi": "Anh có hành lý ký gửi không?"
+    },
+    {
+     "speaker": "Traveller",
+     "en": "Just one bag. Is the flight on time?",
+     "vi": "Chỉ một túi thôi. Chuyến bay có đúng giờ không?"
+    },
+    {
+     "speaker": "Agent",
+     "en": "There is a thirty-minute delay. Boarding starts at gate 12.",
+     "vi": "Chuyến bay trễ ba mươi phút. Lên máy bay ở cổng 12."
     }
-  ],
-  "result": { "sessionId": "c9000000-0000-4000-8000-000000000001", "clipId": "c7000000-0000-4000-8000-000000000001", "correctCount": 1, "totalQuestions": 1, "starsEarned": 5, "starsAdded": 2, "transcript": "A: Hi, can I get a latte, please? B: Sure, that's three dollars." }
+   ],
+   "questions": [
+    {
+     "questionId": "9b000000-0000-4000-8000-000000000101",
+     "type": "dialogue_question",
+     "text": "What does the agent ask to see first?",
+     "options": [
+      "A ticket",
+      "A passport",
+      "A boarding pass",
+      "A credit card"
+     ],
+     "answer": "B",
+     "explanation": "Nhân viên mở đầu bằng câu xin xem hộ chiếu (passport).",
+     "evidenceLine": 0
+    },
+    {
+     "questionId": "9b000000-0000-4000-8000-000000000102",
+     "type": "dialogue_question",
+     "text": "How many bags does the traveller check in?",
+     "options": [
+      "None",
+      "One",
+      "Two",
+      "Three"
+     ],
+     "answer": "B",
+     "explanation": "Hành khách nói chỉ có một túi (just one bag).",
+     "evidenceLine": 3
+    },
+    {
+     "questionId": "9b000000-0000-4000-8000-000000000103",
+     "type": "dialogue_question",
+     "text": "How long is the delay?",
+     "options": [
+      "Ten minutes",
+      "Twenty minutes",
+      "Thirty minutes",
+      "One hour"
+     ],
+     "answer": "C",
+     "explanation": "Nhân viên báo chuyến bay trễ ba mươi phút (a thirty-minute delay).",
+     "evidenceLine": 4
+    },
+    {
+     "questionId": "9b000000-0000-4000-8000-000000000104",
+     "type": "choose_heard",
+     "text": "Which word do you hear in the agent's last sentence?",
+     "options": [
+      "delay",
+      "day",
+      "delight",
+      "decay"
+     ],
+     "answer": "A",
+     "explanation": "Nhân viên nói \"a thirty-minute delay\", nghĩa là chuyến bay bị trễ.",
+     "evidenceLine": 4,
+     "_note": "ngoài seed: dạng choose_heard, xin Văn thêm seed"
+    },
+    {
+     "questionId": "9b000000-0000-4000-8000-000000000105",
+     "type": "fill_blank",
+     "text": "Boarding starts at gate ____.",
+     "options": [
+      "10",
+      "12",
+      "20",
+      "22"
+     ],
+     "answer": "B",
+     "explanation": "Nhân viên nói \"Boarding starts at gate 12\".",
+     "evidenceLine": 4,
+     "_note": "ngoài seed: dạng fill_blank, xin Văn thêm seed"
+    },
+    {
+      "questionId": "9b000000-0000-4000-8000-000000000106",
+      "type": "dialogue_question",
+      "text": "What does the agent say about the flight?",
+      "options": [
+        "The flight will leave on time from gate 10.",
+        "There is a thirty-minute delay before the flight.",
+        "The flight has been cancelled for today.",
+        "The passengers have already started boarding."
+      ],
+      "answer": "B",
+      "explanation": "Nhân viên nói \"There is a thirty-minute delay\", nghĩa là chuyến bay trễ ba mươi phút.",
+      "evidenceLine": 4,
+      "_note": "ngoài seed: đáp án dài cả câu (Figma 38d), để thử chip đáp án đúng xuống dòng"
+    }
+   ]
+  },
+  {
+   "clipId": "c1100000-0000-4000-8000-000000000002",
+   "title": "Moving the team meeting",
+   "topic": "Work",
+   "cefrLevel": "B1",
+   "orderIndex": 1,
+   "lines": [
+    {
+     "speaker": "Manager",
+     "en": "Hi Linh, can we move tomorrow's meeting to Thursday?",
+     "vi": "Chào Linh, mình dời cuộc họp ngày mai sang thứ Năm được không?"
+    },
+    {
+     "speaker": "Linh",
+     "en": "Thursday works for me, but the report deadline is Wednesday.",
+     "vi": "Thứ Năm thì được, nhưng hạn nộp báo cáo là thứ Tư."
+    },
+    {
+     "speaker": "Manager",
+     "en": "Then please send me a draft on Wednesday afternoon.",
+     "vi": "Vậy chiều thứ Tư em gửi anh bản nháp nhé."
+    },
+    {
+     "speaker": "Linh",
+     "en": "No problem. I will share it with the whole department.",
+     "vi": "Không vấn đề gì. Em sẽ gửi cho cả phòng."
+    }
+   ],
+   "questions": [
+    {
+     "questionId": "9b000000-0000-4000-8000-000000000201",
+     "type": "dialogue_question",
+     "text": "When will the meeting take place now?",
+     "options": [
+      "Tomorrow",
+      "Wednesday",
+      "Thursday",
+      "Friday"
+     ],
+     "answer": "C",
+     "explanation": "Quản lý đề nghị dời cuộc họp sang thứ Năm và Linh đồng ý.",
+     "evidenceLine": 1
+    },
+    {
+     "questionId": "9b000000-0000-4000-8000-000000000202",
+     "type": "dialogue_question",
+     "text": "What is due on Wednesday?",
+     "options": [
+      "The report",
+      "The contract",
+      "The salary review",
+      "The schedule"
+     ],
+     "answer": "A",
+     "explanation": "Linh nói hạn nộp báo cáo là thứ Tư (the report deadline is Wednesday).",
+     "evidenceLine": 1
+    },
+    {
+     "questionId": "9b000000-0000-4000-8000-000000000203",
+     "type": "dialogue_question",
+     "text": "Who will Linh share the draft with?",
+     "options": [
+      "Only the manager",
+      "A client",
+      "The whole department",
+      "Nobody"
+     ],
+     "answer": "C",
+     "explanation": "Linh sẽ chia sẻ bản nháp với cả phòng (the whole department).",
+     "evidenceLine": 3
+    }
+   ]
+  }
+ ]
 }

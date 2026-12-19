@@ -60,7 +60,7 @@
     "answerSample": "grateful",
     "sectionDisplay": "Hiển thị",
     "mockTitle": "Dữ liệu giả (mock)",
-    "mockHint": "Áp cho mọi Mock repository. Chip: nguồn dữ liệu thực tế của từng tính năng.",
+    "mockHint": "Áp cho mọi mock: mock kiểu cũ và server giả (auth, writing). Chip: nguồn dữ liệu thực tế của từng tính năng.",
     "mockMode": {
       "normal": "Bình thường",
       "error": "Ép lỗi",
@@ -101,7 +101,14 @@
     "resetLevel": "Đặt lại đổi cấp",
     "resetSocial": "Đặt lại bạn bè",
     "resetAccount": "Đặt lại tài khoản",
-    "toggleGoogle": "Bật/tắt tài khoản Google (mock)"
+    "toggleGoogle": "Bật/tắt tài khoản Google (mock)",
+    "textAreaPlaceholder": "Viết bài của bạn tại đây",
+    "textAreaCounter": "{{n}}/{{max}} từ",
+    "textAreaOver": "Đoạn mẫu vượt giới hạn số từ.",
+    "scenariosHint": "Kịch bản server giả: bấm để bật/tắt (mất khi tải lại app). Đặt lại server giả xóa bài nộp, lượt chấm, phiên đăng nhập và tắt mọi kịch bản.",
+    "scenarioOn": "Bật",
+    "scenarioOff": "Tắt",
+    "resetFakeServer": "Đặt lại server giả"
   },
   "dbCheck": {
     "title": "Kiểm tra DB (dev)",
@@ -155,6 +162,13 @@
       "practice": "Luyện tập",
       "leaderboard": "Xếp hạng",
       "profile": "Hồ sơ"
+    },
+    "playButton": {
+      "play": "Phát âm thanh",
+      "pause": "Tạm dừng"
+    },
+    "speedToggle": {
+      "option": "Tốc độ {{speed}}"
     }
   },
   "nav": {
@@ -187,7 +201,6 @@
       "WritingCompose": "Soạn bài",
       "WritingGrading": "Đang chấm",
       "WritingResult": "Kết quả chấm",
-      "WritingHistory": "Lịch sử bài viết",
       "Streak": "Chuỗi ngày học",
       "Badges": "Huy hiệu",
       "ProgressReport": "Báo cáo tiến độ",
@@ -209,7 +222,9 @@
       "ReportProblem": "Báo lỗi ứng dụng",
       "DeleteAccountConfirm": "Xác nhận xóa tài khoản",
       "RecoverPasswordOtp": "Đổi mật khẩu",
-      "RecoverPasswordReset": "Đổi mật khẩu"
+      "RecoverPasswordReset": "Đổi mật khẩu",
+      "ListeningClips": "Bài nghe",
+      "ListeningResult": "Kết quả luyện nghe"
     },
     "action": {
       "toRegister": "Tạo tài khoản",
@@ -298,11 +313,11 @@
       "resendShort": "Gửi lại"
     },
     "error": {
-      "invalidCredentials": "Email hoặc mật khẩu không đúng.",
+      "invalidCredentials": "Email hoặc mật khẩu không đúng. Vui lòng kiểm tra lại.",
       "emailTaken": "Email này đã được đăng ký.",
       "locked": "Tạm khóa đăng nhập do nhập sai nhiều lần.",
       "lockedUntil": "Thử lại {{time}}.",
-      "lockedLater": "Hãy thử lại sau ít phút.",
+      "lockedLater": "Vui lòng thử lại sau ít phút.",
       "unverified": "Email chưa xác thực. Vui lòng mở liên kết trong email xác thực.",
       "resendUnavailable": "Chức năng gửi lại email xác thực sẽ có trong bản cập nhật sau.",
       "suspended": "Tài khoản đang bị đình chỉ.",
@@ -314,9 +329,9 @@
       "invalidInput": "Thông tin chưa hợp lệ. Hãy kiểm tra lại các ô được đánh dấu.",
       "network": "Không kết nối được máy chủ. Hãy kiểm tra kết nối mạng và thử lại.",
       "tooManyRequests": "Bạn đã thử quá nhiều lần. Hãy đợi một lát và thử lại.",
-      "providerUnavailable": "Dịch vụ đăng nhập đang tạm gián đoạn. Hãy thử lại sau ít phút.",
-      "unknown": "Đã có lỗi xảy ra. Hãy thử lại sau.",
-      "tooManyRequestsWait": "Bạn đã thử quá nhiều lần. Hãy thử lại sau {{seconds}} giây.",
+      "providerUnavailable": "Dịch vụ đăng nhập đang tạm gián đoạn. Vui lòng thử lại sau ít phút.",
+      "unknown": "Đã có lỗi xảy ra. Vui lòng thử lại sau.",
+      "tooManyRequestsWait": "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau {{seconds}} giây.",
       "invalidOtp": "Mã chưa đúng hoặc đã hết hạn. Hãy kiểm tra email hoặc gửi lại mã.",
       "resetExpired": "Phiên đặt lại mật khẩu đã hết hạn. Hãy gửi lại mã để tiếp tục."
     },
@@ -524,7 +539,7 @@
       "offlineBody": "Kết nối mạng để tải lộ trình lần đầu.",
       "errorTitle": "Không thể tải dữ liệu",
       "errorNetwork": "Kiểm tra kết nối mạng rồi thử lại.",
-      "errorUnknown": "Hệ thống đang bận. Thử lại sau ít phút.",
+      "errorUnknown": "Hệ thống đang bận. Vui lòng thử lại sau ít phút.",
       "emptyTitle": "Lộ trình đang được chuẩn bị",
       "emptyBody": "Nội dung cho bậc của bạn sẽ có sớm.",
       "loading": "Đang tải lộ trình",
@@ -747,6 +762,7 @@
       "starsProvisionalA11y": "Tạm tính {{count}}/{{max}} sao, đang đồng bộ",
       "added": "+{{count}} sao vào tổng",
       "provisional": "Tạm tính · đang đồng bộ",
+      "expired": "Không được tính vì nộp quá hạn",
       "correct": "Đúng lần đầu",
       "accuracy": "Độ chính xác",
       "kinds": "Các dạng bài đã luyện",
@@ -759,6 +775,8 @@
       },
       "continue": "Tiếp tục lộ trình"
     },
+    "expired_one": "{{count}} bài học offline đã quá hạn nộp nên không được tính. Hãy làm lại bài đó.",
+    "expired_other": "{{count}} bài học offline đã quá hạn nộp nên không được tính. Hãy làm lại các bài đó.",
     "offlineBody": "Kết nối mạng để tải bài học này lần đầu. Sau đó bạn học được cả khi không có mạng."
   },
   "finalTest": {
@@ -778,7 +796,7 @@
     },
     "error": {
       "network": "Không kết nối được. Kiểm tra mạng rồi thử lại.",
-      "unknown": "Hệ thống đang bận. Thử lại sau ít phút."
+      "unknown": "Hệ thống đang bận. Vui lòng thử lại sau ít phút."
     },
     "session": {
       "eyebrow": "Câu {{n}}/{{total}} · {{type}}",
@@ -843,7 +861,7 @@
     "offlineBody": "Kết nối mạng để đổi cấp.",
     "error": {
       "network": "Không kết nối được. Kiểm tra mạng rồi thử lại.",
-      "unknown": "Hệ thống đang bận. Thử lại sau ít phút."
+      "unknown": "Hệ thống đang bận. Vui lòng thử lại sau ít phút."
     },
     "change": {
       "current": "Cấp hiện tại",
@@ -1217,6 +1235,274 @@
     },
     "deleted": {
       "notice": "Tài khoản đã được xóa. Dữ liệu sẽ bị xóa vĩnh viễn vào {{date}}."
+    }
+  },
+  "writing": {
+    "wordRange": "{{min}}–{{max}} từ",
+    "assistant": {
+      "speaker": "Thỏ PELA",
+      "idle": "Bạn có muốn Thỏ PELA tạo một đề mới về chủ đề {{topic}} không?",
+      "noTopic": "Vui lòng chọn một chủ đề để Thỏ PELA tạo đề mới.",
+      "generating": "Thỏ PELA đang soạn đề cho bạn…",
+      "error": "Chưa tạo được đề. Vui lòng thử lại.",
+      "offline": "Vui lòng kết nối mạng để Thỏ PELA tạo đề mới.",
+      "create": "Tạo đề mới",
+      "retry": "Thử lại"
+    },
+    "source": {
+      "ai": "AI tạo",
+      "freeform": "Tự do"
+    },
+    "taskType": {
+      "email": "Email",
+      "paragraph": "Đoạn văn",
+      "essay": "Bài luận"
+    },
+    "status": {
+      "pending": "Đang chấm",
+      "retryQueued": "Chờ chấm lại",
+      "failed": "Chưa chấm được"
+    },
+    "hub": {
+      "quota": "Còn {{left}}/{{limit}} lượt chấm hôm nay",
+      "quotaLeft": "Còn {{left}} lượt chấm hôm nay",
+      "offline": "Không có kết nối mạng. Bạn vẫn mở được bài nháp; vui lòng kết nối mạng để lấy đề và nộp bài.",
+      "offlineBody": "Vui lòng kết nối mạng để xem đề gợi ý. Bài nháp đã lưu vẫn mở được.",
+      "levelRequired": "Vui lòng hoàn thành bài kiểm tra xếp lớp để luyện viết.",
+      "drafts": "Bài nháp",
+      "draftMeta_one": "{{count}} từ · Lưu {{date}}",
+      "draftMeta_other": "{{count}} từ · Lưu {{date}}",
+      "quotaHeld": "Chờ lượt chấm",
+      "freeformTitle": "Bài viết tự do",
+      "suggested": "Đề gợi ý",
+      "noPrompts": "Chủ đề này chưa có đề gợi ý. Vui lòng chọn chủ đề khác hoặc viết tự do.",
+      "noTopics": "Chưa có chủ đề để chọn đề gợi ý. Vui lòng viết tự do.",
+      "done": "Đã làm",
+      "submittedOn": "Nộp {{date}}",
+      "freeform": "Viết tự do",
+      "stale": "Chưa tải lại được dữ liệu mới. Đang hiện dữ liệu đã tải trước đó.",
+      "toast": {
+        "draftNotSaved": "Chưa lưu được bài nháp."
+      },
+      "tabs": {
+        "prompts": "Đề bài",
+        "submitted": "Bài đã nộp"
+      }
+    },
+    "compose": {
+      "saveDraft": "Lưu nháp",
+      "submit": "Nộp bài",
+      "backToHub": "Về Luyện viết",
+      "missing": "Không tìm thấy bài nháp này trên máy.",
+      "promptLabel": "Đề bài",
+      "freeformLabel": "Viết tự do",
+      "freeformBody": "Viết về chủ đề bạn muốn bằng tiếng Anh.",
+      "fallback": "Chưa tạo được đề mới bằng AI nên PELA chọn một đề có sẵn cùng chủ đề.",
+      "offline": "Vui lòng kết nối mạng để nộp bài. Bài của bạn vẫn được lưu nháp trên máy.",
+      "placeholder": "Viết bài của bạn tại đây",
+      "inputLabel": "Nội dung bài viết",
+      "titleLabel": "Tiêu đề (không bắt buộc)",
+      "titlePlaceholder": "Đặt tiêu đề cho bài viết",
+      "counter_one": "{{count}}/{{max}} từ",
+      "counter_other": "{{count}}/{{max}} từ",
+      "tooShort_one": "Cần thêm {{count}} từ (tối thiểu {{min}} từ).",
+      "tooShort_other": "Cần thêm {{count}} từ (tối thiểu {{min}} từ).",
+      "tooLong": "Bài dài hơn {{max}} từ. Vui lòng rút gọn.",
+      "toast": {
+        "saved": "Đã lưu nháp.",
+        "saveFailed": "Chưa lưu được nháp. Vui lòng thử lại."
+      },
+      "error": {
+        "offline": "Vui lòng kết nối mạng để nộp bài.",
+        "network": "Không kết nối được. Bài đã được lưu nháp; vui lòng thử lại.",
+        "unknown": "Chưa nộp được bài. Bài đã được lưu nháp; vui lòng thử lại sau ít phút.",
+        "levelRequired": "Vui lòng hoàn thành bài kiểm tra xếp lớp trước khi nộp bài.",
+        "wordCount_one": "Bài có {{count}} từ; đề yêu cầu {{min}}–{{max}} từ.",
+        "wordCount_other": "Bài có {{count}} từ; đề yêu cầu {{min}}–{{max}} từ.",
+        "wordCountPlain": "Số từ chưa đúng yêu cầu của đề.",
+        "promptNotFound": "Đề này không còn dùng được. Bài đã được lưu nháp; vui lòng chọn đề khác.",
+        "conflict": "Chưa nộp được bài này. Vui lòng thử lại."
+      }
+    },
+    "limit": {
+      "title": "Hết lượt chấm hôm nay",
+      "body": "Bạn đã dùng hết {{limit}} lượt chấm AI hôm nay.",
+      "bodyNoLimit": "Bạn đã dùng hết lượt chấm AI hôm nay.",
+      "saved": "Bài của bạn đã được lưu nháp",
+      "resetsAt": "Bạn có thể nộp lại từ {{at}}.",
+      "resetsLater": "Bạn có thể nộp lại khi có lượt mới."
+    },
+    "grading": {
+      "title": "PELA đang chấm bài của bạn",
+      "body": "Thường mất khoảng một phút. Bạn có thể xem kết quả trong mục Bài đã nộp.",
+      "later": "Để sau, làm bài khác",
+      "check": "Kiểm tra lại",
+      "retryTitle": "Bài đang chờ chấm lại",
+      "retryBody": "Hệ thống chấm đang bận. Bài của bạn đã được lưu và sẽ được chấm lại sau.",
+      "retryBodyAt": "Hệ thống chấm đang bận. Bài của bạn đã được lưu và sẽ được chấm lại vào {{at}}.",
+      "failedTitle": "Chưa chấm được bài này",
+      "failedBody": "Hệ thống chưa chấm được bài sau nhiều lần thử. Lượt chấm hôm nay không bị trừ; bạn có thể nộp bài khác.",
+      "failedBodyDraft": "Hệ thống chưa chấm được bài sau nhiều lần thử. Lượt chấm hôm nay không bị trừ. Bài của bạn đã được lưu nháp để nộp lại.",
+      "slowTitle": "Việc chấm đang lâu hơn bình thường",
+      "slowBody": "Bài của bạn vẫn đang được chấm. Vui lòng kiểm tra lại sau ít phút.",
+      "offlineBody": "Vui lòng kết nối mạng để xem tình trạng chấm bài."
+    },
+    "band": {
+      "needsWork": "Cần cải thiện",
+      "fair": "Khá",
+      "good": "Tốt"
+    },
+    "criteria": {
+      "task_achievement": "Hoàn thành yêu cầu",
+      "coherence": "Mạch lạc",
+      "vocabulary": "Từ vựng",
+      "grammar": "Ngữ pháp"
+    },
+    "category": {
+      "grammar": "Ngữ pháp",
+      "spelling": "Chính tả",
+      "word_choice": "Dùng từ",
+      "repetition": "Lặp từ",
+      "punctuation": "Dấu câu",
+      "style": "Văn phong"
+    },
+    "reason": {
+      "misspelled": "Bạn viết sai chính tả: \"{{form}}\"",
+      "misused": "Bạn dùng chưa đúng: \"{{form}}\"",
+      "wrong_form": "Bạn dùng sai dạng từ: \"{{form}}\"",
+      "better_alternative": "Thay cho \"{{form}}\""
+    },
+    "vocabStatus": {
+      "added": "Đã thêm vào ôn tập",
+      "auto_added": "Đã tự thêm vào ôn tập",
+      "dismissed": "Đã bỏ qua"
+    },
+    "result": {
+      "another": "Làm bài khác",
+      "offlineBody": "Vui lòng kết nối mạng để xem kết quả chấm.",
+      "stars_one": "{{count}} sao",
+      "stars_other": "{{count}} sao",
+      "starsA11y_one": "Đạt {{count}} trên 5 sao",
+      "starsA11y_other": "Đạt {{count}} trên 5 sao",
+      "criteria": "Điểm theo tiêu chí",
+      "yourText": "Bài viết của bạn",
+      "issues": "Lỗi cần sửa",
+      "rewrites": "Câu viết lại",
+      "comment": "Nhận xét",
+      "vocab": "Từ đáng học",
+      "suggestionOnly": "Gợi ý, không trừ điểm",
+      "remove": "(nên bỏ đoạn này)",
+      "add": "Thêm vào ôn tập",
+      "dismiss": "Bỏ qua",
+      "toast": {
+        "added": "Đã thêm từ vào danh sách ôn tập.",
+        "autoAdded": "Từ này đã được tự thêm vào ôn tập.",
+        "dismissed": "Đã bỏ qua từ này.",
+        "conflictAdded": "Từ này đã được thêm vào ôn tập trước đó.",
+        "conflictDismissed": "Từ này đã được bỏ qua trước đó.",
+        "notFound": "Từ gợi ý này không còn.",
+        "offline": "Vui lòng kết nối mạng để thực hiện.",
+        "failed": "Chưa thực hiện được. Vui lòng thử lại."
+      },
+      "backToHub": "Về Luyện viết"
+    },
+    "history": {
+      "trendTitle": "Xu hướng điểm",
+      "trendHint_one": "{{count}} bài chấm gần nhất, cũ đến mới",
+      "trendHint_other": "{{count}} bài chấm gần nhất, cũ đến mới",
+      "trendEmpty": "Chưa có bài nào được chấm.",
+      "trendA11y_one": "Điểm {{count}} bài chấm gần nhất, cũ đến mới: {{scores}}",
+      "trendA11y_other": "Điểm {{count}} bài chấm gần nhất, cũ đến mới: {{scores}}",
+      "issuesTitle": "Lỗi hay gặp",
+      "issuesEmpty": "Chưa có lỗi nào được ghi nhận.",
+      "issueCount_one": "{{count}} lần",
+      "issueCount_other": "{{count}} lần",
+      "listTitle": "Bài đã nộp",
+      "loadMoreFailed": "Chưa tải thêm được. Vui lòng thử lại.",
+      "emptyTitle": "Chưa có bài nộp",
+      "emptyBody": "Các bài bạn nộp sẽ hiện ở đây cùng điểm và nhận xét.",
+      "offlineBody": "Vui lòng kết nối mạng để xem lịch sử bài viết.",
+      "average_one": "Điểm trung bình {{count}} bài đã chấm",
+      "average_other": "Điểm trung bình {{count}} bài đã chấm",
+      "toPrompts": "Xem đề bài"
+    }
+  },
+  "listening": {
+    "topics": {
+      "title": "Luyện nghe",
+      "subtitle": "Chọn chủ đề để nghe hội thoại ngắn.",
+      "count_one": "{{count}} bài nghe",
+      "count_other": "{{count}} bài nghe",
+      "countProgress_one": "{{count}} bài nghe · {{done}}/{{count}} đã nghe",
+      "countProgress_other": "{{count}} bài nghe · {{done}}/{{count}} đã nghe",
+      "offlineBody": "Vui lòng kết nối mạng để tải danh sách chủ đề nghe lần đầu."
+    },
+    "clips": {
+      "subtitle": "Chọn một bài nghe để bắt đầu.",
+      "questions_one": "{{count}} câu hỏi",
+      "questions_other": "{{count}} câu hỏi",
+      "offlineBody": "Vui lòng kết nối mạng để tải danh sách bài nghe lần đầu."
+    },
+    "session": {
+      "eyebrow": "Luyện nghe · {{topic}} · Câu {{index}}/{{total}}",
+      "heading": {
+        "choose_heard": "Nghe và chọn cụm từ đúng",
+        "fill_blank": "Nghe và điền từ còn thiếu",
+        "dialogue_question": "Nghe hội thoại và trả lời"
+      },
+      "replaysLeft_one": "Còn {{count}} lần nghe lại",
+      "replaysLeft_other": "Còn {{count}} lần nghe lại",
+      "noReplays": "Đã hết lượt nghe lại ở câu này",
+      "audioError": "Không phát được âm thanh. Vui lòng bấm phát lần nữa.",
+      "check": "Kiểm tra",
+      "next": "Tiếp tục",
+      "finish": "Hoàn thành",
+      "correct": "Chính xác! Giỏi quá!",
+      "correctShort": "Chính xác!",
+      "wrong": "Không sao đâu, sai là để học mà.",
+      "answerIs": "Đáp án đúng:",
+      "explanation": "Giải thích:",
+      "sheetExpand": "Mở phần giải thích",
+      "sheetCollapse": "Thu gọn phần giải thích",
+      "exit": "Thoát bài nghe",
+      "exitTitle": "Thoát bài nghe này?",
+      "exitMessage": "Các câu trả lời trong bài chưa được lưu. Vui lòng xác nhận nếu bạn muốn thoát.",
+      "exitCancel": "Ở lại",
+      "exitConfirm": "Thoát",
+      "audioNotReadyTitle": "Bài nghe chưa sẵn sàng",
+      "audioNotReadyBody": "Âm thanh của bài này đang được chuẩn bị. Vui lòng chọn bài khác hoặc quay lại sau.",
+      "pickAnother": "Chọn bài khác",
+      "offlineBody": "Vui lòng kết nối mạng để tải bài nghe này lần đầu.",
+      "transcriptShow": "Xem chi tiết đoạn hội thoại",
+      "transcriptHide": "Ẩn đoạn hội thoại",
+      "dialogueLabel_one": "{{names}} · {{count}} lượt lời",
+      "dialogueLabel_other": "{{names}} · {{count}} lượt lời"
+    },
+    "result": {
+      "another": "Nghe bài khác",
+      "backToTopics": "Về danh sách chủ đề",
+      "correctLabel": "câu đúng",
+      "scoreA11y": "{{correct}} trên {{total}} câu đúng",
+      "starsA11y_one": "{{count}} sao",
+      "starsA11y_other": "{{count}} sao",
+      "starsAdded_one": "Cộng thêm {{count}} sao",
+      "starsAdded_other": "Cộng thêm {{count}} sao",
+      "noNewStars": "Chưa có sao mới so với kết quả tốt nhất",
+      "previousBest_one": "Kết quả tốt nhất trước đó: {{count}} sao",
+      "previousBest_other": "Kết quả tốt nhất trước đó: {{count}} sao",
+      "pendingChip": "Chờ đồng bộ",
+      "pendingBody": "Số câu đúng ở trên là tạm tính. Sao sẽ hiển thị sau khi bài được gửi lên máy chủ.",
+      "pendingBodyNoScore": "Bài đã được lưu. Sao sẽ hiển thị sau khi bài được gửi lên máy chủ.",
+      "retrySync": "Thử gửi lại",
+      "syncFailed": "Chưa gửi được bài. Vui lòng thử lại sau ít phút.",
+      "syncOffline": "Chưa có kết nối mạng. Vui lòng thử lại khi có mạng.",
+      "questionsTitle": "Kết quả từng câu",
+      "right": "Đúng",
+      "notRight": "Chưa đúng",
+      "questionLine": "Câu {{index}}: bạn chọn {{chosen}}, đáp án {{correct}}",
+      "transcriptTitle": "Lời thoại",
+      "showTranslation": "Xem bản dịch tiếng Việt",
+      "hideTranslation": "Ẩn bản dịch"
     }
   }
 }

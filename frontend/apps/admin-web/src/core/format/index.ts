@@ -58,3 +58,4 @@ export function formatNumber(value: number | null | undefined, fractionDigits = 
 
 export * from './dateRange'
 export * from './normalizeVi'
+export * from './duration'

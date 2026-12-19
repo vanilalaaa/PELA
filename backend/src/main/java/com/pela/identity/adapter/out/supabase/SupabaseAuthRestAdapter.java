@@ -56,6 +56,37 @@ public class SupabaseAuthRestAdapter implements SupabaseAuthPort {
     }
 
     @Override
+    public void resendSignupVerification(String email) {
+        call("resend", Reason.UNKNOWN, () -> publicPost("/resend")
+                .body(Map.of("type", "signup", "email", email))
+                .retrieve().onStatus(HttpStatusCode::isError, errors("resend", Reason.UNKNOWN))
+                .toBodilessEntity());
+    }
+
+    @Override
+    public SupabaseSession signInWithIdToken(String provider, String idToken, String nonce) {
+        Map<String, String> body = new java.util.HashMap<>();
+        body.put("provider", provider);
+        body.put("id_token", idToken);
+        if (nonce != null) {
+            body.put("nonce", nonce);
+        }
+        return session("signInIdToken", Reason.INVALID_CREDENTIALS, () -> publicPost("/token?grant_type=id_token")
+                .body(body));
+    }
+
+    @Override
+    public void updateEmail(String accessToken, String newEmail) {
+        call("updateEmail", Reason.INVALID_ACCESS_TOKEN, () -> client.put().uri("/user")
+                .header("apikey", properties.anonKey())
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("email", newEmail))
+                .retrieve().onStatus(HttpStatusCode::isError, errors("updateEmail", Reason.INVALID_ACCESS_TOKEN))
+                .toBodilessEntity());
+    }
+
+    @Override
     public SupabaseSession refresh(String refreshToken) {
         return session("refresh", Reason.INVALID_REFRESH_TOKEN, () -> publicPost("/token?grant_type=refresh_token")
                 .body(Map.of("refresh_token", refreshToken)));
@@ -103,6 +134,20 @@ public class SupabaseAuthRestAdapter implements SupabaseAuthPort {
         call("deleteUser", Reason.UNKNOWN, () -> client.delete().uri("/admin/users/{id}", userId)
                 .headers(h -> adminKeyHeaders(h, key))
                 .retrieve().onStatus(HttpStatusCode::isError, errors("deleteUser", Reason.UNKNOWN))
+                .toBodilessEntity());
+    }
+
+    @Override
+    public void setBan(UUID userId, String banDuration) {
+        if (properties.serviceRoleKey().isEmpty()) {
+            throw new SupabaseAuthException(Reason.UNAVAILABLE, "SUPABASE_SERVICE_ROLE_KEY is not configured");
+        }
+        String key = properties.serviceRoleKey();
+        call("setBan", Reason.UNKNOWN, () -> client.put().uri("/admin/users/{id}", userId)
+                .headers(h -> adminKeyHeaders(h, key))
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .body(java.util.Map.of("ban_duration", banDuration))
+                .retrieve().onStatus(HttpStatusCode::isError, errors("setBan", Reason.UNKNOWN))
                 .toBodilessEntity());
     }
 

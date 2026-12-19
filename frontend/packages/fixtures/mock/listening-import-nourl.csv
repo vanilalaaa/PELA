@@ -1,0 +1,7 @@
+clip_code,title,topic,cefr_level,row_type,speaker,voice,text_en,text_vi,question_type,option_a,option_b,option_c,option_d,answer,explanation
+A1-NOURL-01,Audio không có URL nghe thử,Daily Life,A1,line,A,Kore,Hello there.,Xin chào.,,,,,,,
+A1-NOURL-01,,,,line,B,Puck,"Hi, how are you?","Chào, bạn khỏe không?",,,,,,,
+A1-NOURL-01,,,,question,,,How does B greet A?,,choose_heard,Hi,Bye,No,Yes,A,B chào A.
+A1-OK-01,Bài nghe bình thường,Daily Life,A1,line,A,Kore,Good morning.,Chào buổi sáng.,,,,,,,
+A1-OK-01,,,,line,B,Puck,"Good morning, nice to see you.","Chào buổi sáng, rất vui được gặp bạn.",,,,,,,
+A1-OK-01,,,,question,,,What does B say?,,choose_heard,Nice to see you,Goodbye,No,Yes,A,B nói rất vui được gặp.

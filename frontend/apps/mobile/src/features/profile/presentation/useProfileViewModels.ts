@@ -7,7 +7,7 @@ import { useUseCases } from '../../../app/UseCasesContext';
 import { useSnapshotResource } from '../../../app/hooks/useSnapshotResource';
 import { useSessionActions } from '../../../app/session/useSessionActions';
 import { useSession } from '../../../app/session/sessionStore';
-import { prepareLogout, type LogoutCheck } from '../application/logoutFlow';
+import { combineOutboxes, prepareLogout, type LogoutCheck } from '../application/logoutFlow';
 import { createSingleFlight } from '../../../core/ui/logic/singleFlight';
 import { CEFR_ORDER, CEFR_TIER } from '../../../core/ui/logic/cefrTier';
 import {
@@ -29,7 +29,13 @@ function useProfileResource() {
 export function useProfileViewModel() {
   const res = useProfileResource();
   const { logout } = useSessionActions();
-  const { lesson } = useUseCases();
+  const { lesson, listening } = useUseCases();
+  /** Outbox cần rỗng trước khi đăng xuất: Lesson và Listening (BR-13). */
+  const outboxes = (userId: string) =>
+    combineOutboxes([
+      { pendingCount: () => lesson.pendingCount(userId), syncPending: () => lesson.syncPending(userId) },
+      { pendingCount: () => listening.pendingCount(userId), syncPending: () => listening.syncPending(userId) },
+    ]);
   const userId = useSession((s) => s.me?.userId ?? null);
   const p = res.data;
   // Hộp đăng xuất (50, BR-13): null = đóng; 'checking' = đang đồng bộ/đếm outbox.
@@ -38,7 +44,7 @@ export function useProfileViewModel() {
     setLogoutState('checking');
     setLogoutState(
       userId
-        ? await prepareLogout({ online: res.online, pendingCount: () => lesson.pendingCount(userId), syncPending: () => lesson.syncPending(userId) })
+        ? await prepareLogout({ online: res.online, ...outboxes(userId) })
         : { kind: 'clear' },
     );
   };

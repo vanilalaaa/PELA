@@ -19,23 +19,8 @@ UPDATE users SET role = 'admin', status = 'active'
 WHERE user_id = 'ad000000-0000-4000-8000-000000000001' AND (role <> 'admin' OR status <> 'active');
 
 -- ---------------------------------------------------------------------
--- 1. Khảo sát định hướng (UC-02) + luật map đáp án -> CEFR (AS-3)
+-- 1. Khảo sát định hướng (UC-02) và luật ánh xạ (AS-3): có sẵn trong V16 (5 câu theo learner_profile).
 -- ---------------------------------------------------------------------
-INSERT INTO survey_question (question_id, position, text, options) VALUES
- ('5e000000-0000-4000-8000-000000000001', 1, 'Bạn đã học tiếng Anh bao lâu?',
-  '[{"key":"a","text":"Mới bắt đầu"},{"key":"b","text":"1-3 năm"},{"key":"c","text":"Trên 3 năm"}]'),
- ('5e000000-0000-4000-8000-000000000002', 2, 'Bạn có thể giới thiệu bản thân bằng tiếng Anh không?',
-  '[{"key":"a","text":"Chưa"},{"key":"b","text":"Vài câu đơn giản"},{"key":"c","text":"Trôi chảy"}]'),
- ('5e000000-0000-4000-8000-000000000003', 3, 'Bạn đọc được email công việc bằng tiếng Anh không?',
-  '[{"key":"a","text":"Không"},{"key":"b","text":"Hiểu ý chính"},{"key":"c","text":"Hiểu gần hết"}]')
-ON CONFLICT DO NOTHING;
-
--- Khớp theo priority tăng dần, luật {} là mặc định
-INSERT INTO survey_level_rule (rule_id, answer_pattern, cefr_level, priority) VALUES
- ('5e100000-0000-4000-8000-000000000001', '{"5e000000-0000-4000-8000-000000000001":"a"}', 'A1', 1),
- ('5e100000-0000-4000-8000-000000000002', '{"5e000000-0000-4000-8000-000000000001":"c","5e000000-0000-4000-8000-000000000003":"c"}', 'B1', 2),
- ('5e100000-0000-4000-8000-000000000003', '{}', 'A2', 100)
-ON CONFLICT DO NOTHING;
 
 -- ---------------------------------------------------------------------
 -- 2. Lộ trình: A1 3 topic, A2 3 topic, B1 1 topic (Level-Up A2->B1, AS-12). Mỗi topic >= 24 từ
@@ -343,34 +328,54 @@ FROM (VALUES
 ) AS c(clip_id, topic, title, cefr_level, order_index, audio_url, transcript, status)
 ON CONFLICT DO NOTHING;
 
--- Câu hỏi MCQ của bài nghe (question_purpose = 'listening'; không cần embedding nên để active)
+-- Câu hỏi bài nghe, đủ ba loại của Listening.Answer.Types (question_purpose = 'listening'; không cần embedding nên để
+-- active). payload đúng dạng backend lưu khi nhập CSV: options là mảng 4 chuỗi, answer là A–D, evidenceLine là chỉ số
+-- từ 0 trong transcript. Bản seed cũ dùng loại 'mcq' với payload sai dạng nên được ghi đè; dòng Admin đã sửa thì giữ.
 INSERT INTO question_bank (question_id, clip_id, question_text, question_type, question_purpose, payload,
                            topic, cefr_level, status, created_by) VALUES
  ('9b000000-0000-4000-8000-000000000101', 'c1100000-0000-4000-8000-000000000001',
-  'What does the agent ask to see first?', 'mcq', 'listening',
-  '{"options":[{"key":"a","text":"A ticket"},{"key":"b","text":"A passport"},{"key":"c","text":"A boarding pass"},{"key":"d","text":"A credit card"}],"answer":"b","explanation":"The agent asks to see the passport."}',
+  'What does the agent ask to see first?', 'dialogue_question', 'listening',
+  '{"options": ["A ticket", "A passport", "A boarding pass", "A credit card"], "answer": "B", "explanation": "Nhân viên mở đầu bằng câu xin xem hộ chiếu (passport).", "evidenceLine": 0}',
   'Travel', 'A2', 'active', 'ad000000-0000-4000-8000-000000000001'),
  ('9b000000-0000-4000-8000-000000000102', 'c1100000-0000-4000-8000-000000000001',
-  'How many bags does the traveller check in?', 'mcq', 'listening',
-  '{"options":[{"key":"a","text":"None"},{"key":"b","text":"One"},{"key":"c","text":"Two"},{"key":"d","text":"Three"}],"answer":"b","explanation":"The traveller says: Just one bag."}',
+  'How many bags does the traveller check in?', 'dialogue_question', 'listening',
+  '{"options": ["None", "One", "Two", "Three"], "answer": "B", "explanation": "Hành khách nói \"Just one bag\", tức là chỉ một túi.", "evidenceLine": 3}',
   'Travel', 'A2', 'active', 'ad000000-0000-4000-8000-000000000001'),
  ('9b000000-0000-4000-8000-000000000103', 'c1100000-0000-4000-8000-000000000001',
-  'How long is the delay?', 'mcq', 'listening',
-  '{"options":[{"key":"a","text":"Ten minutes"},{"key":"b","text":"Twenty minutes"},{"key":"c","text":"Thirty minutes"},{"key":"d","text":"One hour"}],"answer":"c","explanation":"The agent says there is a thirty-minute delay."}',
+  'How long is the delay?', 'dialogue_question', 'listening',
+  '{"options": ["Ten minutes", "Twenty minutes", "Thirty minutes", "One hour"], "answer": "C", "explanation": "Nhân viên báo chuyến bay trễ ba mươi phút (a thirty-minute delay).", "evidenceLine": 4}',
+  'Travel', 'A2', 'active', 'ad000000-0000-4000-8000-000000000001'),
+ ('9b000000-0000-4000-8000-000000000104', 'c1100000-0000-4000-8000-000000000001',
+  'Which word do you hear in the question about check-in?', 'choose_heard', 'listening',
+  '{"options": ["language", "luggage", "package", "baggage"], "answer": "B", "explanation": "Nhân viên hỏi \"Do you have any luggage to check in?\"; từ nghe được là luggage (hành lý).", "evidenceLine": 2}',
+  'Travel', 'A2', 'active', 'ad000000-0000-4000-8000-000000000001'),
+ ('9b000000-0000-4000-8000-000000000105', 'c1100000-0000-4000-8000-000000000001',
+  'Boarding starts at ___ 12.', 'fill_blank', 'listening',
+  '{"options": ["gate", "date", "late", "game"], "answer": "A", "explanation": "Câu đầy đủ là \"Boarding starts at gate 12\"; gate là cổng lên máy bay.", "evidenceLine": 4}',
   'Travel', 'A2', 'active', 'ad000000-0000-4000-8000-000000000001'),
  ('9b000000-0000-4000-8000-000000000201', 'c1100000-0000-4000-8000-000000000002',
-  'When will the meeting take place now?', 'mcq', 'listening',
-  '{"options":[{"key":"a","text":"Tomorrow"},{"key":"b","text":"Wednesday"},{"key":"c","text":"Thursday"},{"key":"d","text":"Friday"}],"answer":"c","explanation":"The manager moves the meeting to Thursday."}',
+  'When will the meeting take place now?', 'dialogue_question', 'listening',
+  '{"options": ["Tomorrow", "Wednesday", "Thursday", "Friday"], "answer": "C", "explanation": "Quản lý đề nghị dời cuộc họp sang thứ Năm (Thursday).", "evidenceLine": 0}',
   'Work', 'B1', 'active', 'ad000000-0000-4000-8000-000000000001'),
  ('9b000000-0000-4000-8000-000000000202', 'c1100000-0000-4000-8000-000000000002',
-  'What is due on Wednesday?', 'mcq', 'listening',
-  '{"options":[{"key":"a","text":"The report"},{"key":"b","text":"The contract"},{"key":"c","text":"The salary review"},{"key":"d","text":"The schedule"}],"answer":"a","explanation":"Linh says the report deadline is Wednesday."}',
+  'What is due on Wednesday?', 'dialogue_question', 'listening',
+  '{"options": ["The report", "The contract", "The salary review", "The schedule"], "answer": "A", "explanation": "Linh nói hạn nộp báo cáo (the report deadline) là thứ Tư.", "evidenceLine": 1}',
   'Work', 'B1', 'active', 'ad000000-0000-4000-8000-000000000001'),
  ('9b000000-0000-4000-8000-000000000203', 'c1100000-0000-4000-8000-000000000002',
-  'Who will Linh share the draft with?', 'mcq', 'listening',
-  '{"options":[{"key":"a","text":"Only the manager"},{"key":"b","text":"A client"},{"key":"c","text":"The whole department"},{"key":"d","text":"Nobody"}],"answer":"c","explanation":"Linh will share it with the whole department."}',
+  'Who will Linh share the draft with?', 'dialogue_question', 'listening',
+  '{"options": ["Only the manager", "A client", "The whole department", "Nobody"], "answer": "C", "explanation": "Linh nói sẽ gửi bản nháp cho cả phòng (the whole department).", "evidenceLine": 3}',
+  'Work', 'B1', 'active', 'ad000000-0000-4000-8000-000000000001'),
+ ('9b000000-0000-4000-8000-000000000204', 'c1100000-0000-4000-8000-000000000002',
+  'Which phrase do you hear?', 'choose_heard', 'listening',
+  '{"options": ["on Wednesday evening", "on Wednesday morning", "on Tuesday afternoon", "on Wednesday afternoon"], "answer": "D", "explanation": "Quản lý nói \"please send me a draft on Wednesday afternoon\" (chiều thứ Tư).", "evidenceLine": 2}',
+  'Work', 'B1', 'active', 'ad000000-0000-4000-8000-000000000001'),
+ ('9b000000-0000-4000-8000-000000000205', 'c1100000-0000-4000-8000-000000000002',
+  'Thursday works for me, but the report ___ is Wednesday.', 'fill_blank', 'listening',
+  '{"options": ["headline", "deadline", "outline", "timeline"], "answer": "B", "explanation": "Câu đầy đủ là \"the report deadline is Wednesday\"; deadline là hạn nộp.", "evidenceLine": 1}',
   'Work', 'B1', 'active', 'ad000000-0000-4000-8000-000000000001')
-ON CONFLICT DO NOTHING;
+ON CONFLICT (question_id) DO UPDATE SET question_text = EXCLUDED.question_text,
+    question_type = EXCLUDED.question_type, payload = EXCLUDED.payload
+WHERE question_bank.question_type = 'mcq' AND question_bank.question_purpose = 'listening';
 
 -- ---------------------------------------------------------------------
 -- 4. Đề Writing: mỗi cặp topic + level 6 đề. embedding_vector NULL nên status = 'retired'

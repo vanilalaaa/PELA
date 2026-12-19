@@ -290,14 +290,14 @@ function FlashcardView({ item, playing, onPlay }: { item: LessonCardItem; playin
       {v.exampleSentence ? (
         <View style={[styles.exampleCard, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface }]}>
           <Text style={[theme.typeScale.eyebrow, { color: theme.colors.textTertiary }]}>{t('lesson.card.example')}</Text>
-          <Text style={[theme.typeScale.bodyLg, styles.italic, { color: theme.colors.textPrimary }]}>
+          <Text style={[theme.typeScale.body, { color: theme.colors.textSecondary }]}>
             {highlight(v.exampleSentence, v.word).map((part, i) => (
               <Text key={i} style={part.hit ? { color: theme.colors.textBrand } : null}>
                 {part.text}
               </Text>
             ))}
           </Text>
-          {v.exampleMeaning ? <Text style={[theme.typeScale.body, { color: theme.colors.textSecondary }]}>{v.exampleMeaning}</Text> : null}
+          {v.exampleMeaning ? <Text style={[theme.typeScale.caption, { color: theme.colors.textSecondary }]}>{v.exampleMeaning}</Text> : null}
         </View>
       ) : null}
     </>
@@ -334,7 +334,6 @@ const styles = StyleSheet.create({
   gap12: { gap: 12 },
   gap16: { gap: 16 },
   upper: { textTransform: 'uppercase' },
-  italic: { fontStyle: 'italic' },
   center: { alignItems: 'center' },
   centerText: { textAlign: 'center', alignSelf: 'stretch' },
   introBody: { flexGrow: 1, justifyContent: 'center', gap: 18 },

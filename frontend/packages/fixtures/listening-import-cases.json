@@ -1,0 +1,1239 @@
+{
+ "description": "Test vector kiểm một clip Listening (BR-37, UC-19 E3). Dùng chung vitest (packages/domain) và JUnit về sau. `expect` là danh sách lỗi (code, column, row) theo đúng thứ tự.",
+ "rules": {
+  "maxTranscriptChars": 3000,
+  "maxSpeakers": 2,
+  "voices": [
+   "Kore",
+   "Puck",
+   "Zephyr"
+  ]
+ },
+ "cases": [
+  {
+   "id": "valid",
+   "description": "clip hợp lệ",
+   "clip": {
+    "clipCode": "T-01",
+    "row": 2,
+    "title": "Ordering a Meal",
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "voices": {
+     "A": "Kore",
+     "B": "Puck"
+    },
+    "lines": [
+     {
+      "row": 2,
+      "speaker": "A",
+      "en": "Hi, are you ready to order?",
+      "vi": "Chào bạn."
+     },
+     {
+      "row": 3,
+      "speaker": "B",
+      "en": "Yes, a sandwich please.",
+      "vi": "Vâng."
+     }
+    ],
+    "questions": [
+     {
+      "row": 4,
+      "type": "choose_heard",
+      "text": "What does the customer order?",
+      "options": [
+       "Soup",
+       "A sandwich",
+       "Rice",
+       "Salad"
+      ],
+      "answer": "B",
+      "explanation": "Khách gọi sandwich."
+     }
+    ]
+   },
+   "expect": []
+  },
+  {
+   "id": "three-speakers",
+   "description": "3 người nói",
+   "clip": {
+    "clipCode": "T-01",
+    "row": 2,
+    "title": "Ordering a Meal",
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "voices": {
+     "A": "Kore",
+     "B": "Puck",
+     "C": "Zephyr"
+    },
+    "lines": [
+     {
+      "row": 2,
+      "speaker": "A",
+      "en": "Hi, are you ready to order?",
+      "vi": "Chào bạn."
+     },
+     {
+      "row": 3,
+      "speaker": "B",
+      "en": "Yes, a sandwich please.",
+      "vi": "Vâng."
+     },
+     {
+      "row": 5,
+      "speaker": "C",
+      "en": "Hello",
+      "vi": "Chào"
+     }
+    ],
+    "questions": [
+     {
+      "row": 4,
+      "type": "choose_heard",
+      "text": "What does the customer order?",
+      "options": [
+       "Soup",
+       "A sandwich",
+       "Rice",
+       "Salad"
+      ],
+      "answer": "B",
+      "explanation": "Khách gọi sandwich."
+     }
+    ]
+   },
+   "expect": [
+    {
+     "code": "TOO_MANY_SPEAKERS",
+     "column": "speaker",
+     "row": 2
+    }
+   ]
+  },
+  {
+   "id": "transcript-too-long",
+   "description": "lời thoại 3.001 ký tự",
+   "clip": {
+    "clipCode": "T-01",
+    "row": 2,
+    "title": "Ordering a Meal",
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "voices": {
+     "A": "Kore",
+     "B": "Puck"
+    },
+    "lines": [
+     {
+      "row": 2,
+      "speaker": "A",
+      "en": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "vi": "Chào bạn."
+     },
+     {
+      "row": 3,
+      "speaker": "B",
+      "en": "Yes, a sandwich please.",
+      "vi": "Vâng."
+     }
+    ],
+    "questions": [
+     {
+      "row": 4,
+      "type": "choose_heard",
+      "text": "What does the customer order?",
+      "options": [
+       "Soup",
+       "A sandwich",
+       "Rice",
+       "Salad"
+      ],
+      "answer": "B",
+      "explanation": "Khách gọi sandwich."
+     }
+    ]
+   },
+   "expect": [
+    {
+     "code": "TRANSCRIPT_TOO_LONG",
+     "column": "text_en",
+     "row": 2
+    }
+   ]
+  },
+  {
+   "id": "transcript-exactly-limit",
+   "description": "đúng 3.000 ký tự",
+   "clip": {
+    "clipCode": "T-01",
+    "row": 2,
+    "title": "Ordering a Meal",
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "voices": {
+     "A": "Kore",
+     "B": "Puck"
+    },
+    "lines": [
+     {
+      "row": 2,
+      "speaker": "A",
+      "en": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "vi": "Chào bạn."
+     },
+     {
+      "row": 3,
+      "speaker": "B",
+      "en": "yyyyyyyyyy",
+      "vi": "Vâng."
+     }
+    ],
+    "questions": [
+     {
+      "row": 4,
+      "type": "choose_heard",
+      "text": "What does the customer order?",
+      "options": [
+       "Soup",
+       "A sandwich",
+       "Rice",
+       "Salad"
+      ],
+      "answer": "B",
+      "explanation": "Khách gọi sandwich."
+     }
+    ]
+   },
+   "expect": []
+  },
+  {
+   "id": "no-lines",
+   "description": "không có dòng thoại",
+   "clip": {
+    "clipCode": "T-01",
+    "row": 2,
+    "title": "Ordering a Meal",
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "voices": {},
+    "lines": [],
+    "questions": [
+     {
+      "row": 4,
+      "type": "choose_heard",
+      "text": "What does the customer order?",
+      "options": [
+       "Soup",
+       "A sandwich",
+       "Rice",
+       "Salad"
+      ],
+      "answer": "B",
+      "explanation": "Khách gọi sandwich."
+     }
+    ]
+   },
+   "expect": [
+    {
+     "code": "NO_LINES",
+     "column": "row_type",
+     "row": 2
+    }
+   ]
+  },
+  {
+   "id": "no-questions",
+   "description": "không có câu hỏi",
+   "clip": {
+    "clipCode": "T-01",
+    "row": 2,
+    "title": "Ordering a Meal",
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "voices": {
+     "A": "Kore",
+     "B": "Puck"
+    },
+    "lines": [
+     {
+      "row": 2,
+      "speaker": "A",
+      "en": "Hi, are you ready to order?",
+      "vi": "Chào bạn."
+     },
+     {
+      "row": 3,
+      "speaker": "B",
+      "en": "Yes, a sandwich please.",
+      "vi": "Vâng."
+     }
+    ],
+    "questions": []
+   },
+   "expect": [
+    {
+     "code": "NO_QUESTIONS",
+     "column": "row_type",
+     "row": 2
+    }
+   ]
+  },
+  {
+   "id": "title-required",
+   "description": "thiếu title",
+   "clip": {
+    "clipCode": "T-01",
+    "row": 2,
+    "title": " ",
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "voices": {
+     "A": "Kore",
+     "B": "Puck"
+    },
+    "lines": [
+     {
+      "row": 2,
+      "speaker": "A",
+      "en": "Hi, are you ready to order?",
+      "vi": "Chào bạn."
+     },
+     {
+      "row": 3,
+      "speaker": "B",
+      "en": "Yes, a sandwich please.",
+      "vi": "Vâng."
+     }
+    ],
+    "questions": [
+     {
+      "row": 4,
+      "type": "choose_heard",
+      "text": "What does the customer order?",
+      "options": [
+       "Soup",
+       "A sandwich",
+       "Rice",
+       "Salad"
+      ],
+      "answer": "B",
+      "explanation": "Khách gọi sandwich."
+     }
+    ]
+   },
+   "expect": [
+    {
+     "code": "TITLE_REQUIRED",
+     "column": "title",
+     "row": 2
+    }
+   ]
+  },
+  {
+   "id": "topic-required",
+   "description": "thiếu topic",
+   "clip": {
+    "clipCode": "T-01",
+    "row": 2,
+    "title": "Ordering a Meal",
+    "topic": "",
+    "cefrLevel": "A1",
+    "voices": {
+     "A": "Kore",
+     "B": "Puck"
+    },
+    "lines": [
+     {
+      "row": 2,
+      "speaker": "A",
+      "en": "Hi, are you ready to order?",
+      "vi": "Chào bạn."
+     },
+     {
+      "row": 3,
+      "speaker": "B",
+      "en": "Yes, a sandwich please.",
+      "vi": "Vâng."
+     }
+    ],
+    "questions": [
+     {
+      "row": 4,
+      "type": "choose_heard",
+      "text": "What does the customer order?",
+      "options": [
+       "Soup",
+       "A sandwich",
+       "Rice",
+       "Salad"
+      ],
+      "answer": "B",
+      "explanation": "Khách gọi sandwich."
+     }
+    ]
+   },
+   "expect": [
+    {
+     "code": "TOPIC_REQUIRED",
+     "column": "topic",
+     "row": 2
+    }
+   ]
+  },
+  {
+   "id": "cefr-invalid",
+   "description": "cefr_level ngoài A1–C2",
+   "clip": {
+    "clipCode": "T-01",
+    "row": 2,
+    "title": "Ordering a Meal",
+    "topic": "Daily Life",
+    "cefrLevel": "D1",
+    "voices": {
+     "A": "Kore",
+     "B": "Puck"
+    },
+    "lines": [
+     {
+      "row": 2,
+      "speaker": "A",
+      "en": "Hi, are you ready to order?",
+      "vi": "Chào bạn."
+     },
+     {
+      "row": 3,
+      "speaker": "B",
+      "en": "Yes, a sandwich please.",
+      "vi": "Vâng."
+     }
+    ],
+    "questions": [
+     {
+      "row": 4,
+      "type": "choose_heard",
+      "text": "What does the customer order?",
+      "options": [
+       "Soup",
+       "A sandwich",
+       "Rice",
+       "Salad"
+      ],
+      "answer": "B",
+      "explanation": "Khách gọi sandwich."
+     }
+    ]
+   },
+   "expect": [
+    {
+     "code": "CEFR_INVALID",
+     "column": "cefr_level",
+     "row": 2
+    }
+   ]
+  },
+  {
+   "id": "voice-missing",
+   "description": "người nói B chưa có giọng",
+   "clip": {
+    "clipCode": "T-01",
+    "row": 2,
+    "title": "Ordering a Meal",
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "voices": {
+     "A": "Kore"
+    },
+    "lines": [
+     {
+      "row": 2,
+      "speaker": "A",
+      "en": "Hi, are you ready to order?",
+      "vi": "Chào bạn."
+     },
+     {
+      "row": 3,
+      "speaker": "B",
+      "en": "Yes, a sandwich please.",
+      "vi": "Vâng."
+     }
+    ],
+    "questions": [
+     {
+      "row": 4,
+      "type": "choose_heard",
+      "text": "What does the customer order?",
+      "options": [
+       "Soup",
+       "A sandwich",
+       "Rice",
+       "Salad"
+      ],
+      "answer": "B",
+      "explanation": "Khách gọi sandwich."
+     }
+    ]
+   },
+   "expect": [
+    {
+     "code": "VOICE_REQUIRED",
+     "column": "voice",
+     "row": 3
+    }
+   ]
+  },
+  {
+   "id": "voice-unknown",
+   "description": "giọng không thuộc danh sách",
+   "clip": {
+    "clipCode": "T-01",
+    "row": 2,
+    "title": "Ordering a Meal",
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "voices": {
+     "A": "Kore",
+     "B": "Nobody"
+    },
+    "lines": [
+     {
+      "row": 2,
+      "speaker": "A",
+      "en": "Hi, are you ready to order?",
+      "vi": "Chào bạn."
+     },
+     {
+      "row": 3,
+      "speaker": "B",
+      "en": "Yes, a sandwich please.",
+      "vi": "Vâng."
+     }
+    ],
+    "questions": [
+     {
+      "row": 4,
+      "type": "choose_heard",
+      "text": "What does the customer order?",
+      "options": [
+       "Soup",
+       "A sandwich",
+       "Rice",
+       "Salad"
+      ],
+      "answer": "B",
+      "explanation": "Khách gọi sandwich."
+     }
+    ]
+   },
+   "expect": [
+    {
+     "code": "VOICE_UNKNOWN",
+     "column": "voice",
+     "row": 3
+    }
+   ]
+  },
+  {
+   "id": "same-voice",
+   "description": "2 người nói cùng giọng",
+   "clip": {
+    "clipCode": "T-01",
+    "row": 2,
+    "title": "Ordering a Meal",
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "voices": {
+     "A": "Kore",
+     "B": "Kore"
+    },
+    "lines": [
+     {
+      "row": 2,
+      "speaker": "A",
+      "en": "Hi, are you ready to order?",
+      "vi": "Chào bạn."
+     },
+     {
+      "row": 3,
+      "speaker": "B",
+      "en": "Yes, a sandwich please.",
+      "vi": "Vâng."
+     }
+    ],
+    "questions": [
+     {
+      "row": 4,
+      "type": "choose_heard",
+      "text": "What does the customer order?",
+      "options": [
+       "Soup",
+       "A sandwich",
+       "Rice",
+       "Salad"
+      ],
+      "answer": "B",
+      "explanation": "Khách gọi sandwich."
+     }
+    ]
+   },
+   "expect": [
+    {
+     "code": "SAME_VOICE",
+     "column": "voice",
+     "row": 3
+    }
+   ]
+  },
+  {
+   "id": "monologue-one-voice",
+   "description": "độc thoại 1 giọng hợp lệ",
+   "clip": {
+    "clipCode": "T-01",
+    "row": 2,
+    "title": "Ordering a Meal",
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "voices": {
+     "A": "Kore"
+    },
+    "lines": [
+     {
+      "row": 2,
+      "speaker": "A",
+      "en": "Hi, are you ready to order?",
+      "vi": "Chào bạn."
+     }
+    ],
+    "questions": [
+     {
+      "row": 4,
+      "type": "choose_heard",
+      "text": "What does the customer order?",
+      "options": [
+       "Soup",
+       "A sandwich",
+       "Rice",
+       "Salad"
+      ],
+      "answer": "B",
+      "explanation": "Khách gọi sandwich."
+     }
+    ]
+   },
+   "expect": []
+  },
+  {
+   "id": "options-not-distinct",
+   "description": "lựa chọn trùng sau trim, không phân biệt hoa thường",
+   "clip": {
+    "clipCode": "T-01",
+    "row": 2,
+    "title": "Ordering a Meal",
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "voices": {
+     "A": "Kore",
+     "B": "Puck"
+    },
+    "lines": [
+     {
+      "row": 2,
+      "speaker": "A",
+      "en": "Hi, are you ready to order?",
+      "vi": "Chào bạn."
+     },
+     {
+      "row": 3,
+      "speaker": "B",
+      "en": "Yes, a sandwich please.",
+      "vi": "Vâng."
+     }
+    ],
+    "questions": [
+     {
+      "row": 4,
+      "type": "choose_heard",
+      "text": "What does the customer order?",
+      "options": [
+       "Soup",
+       "Fries",
+       "soup ",
+       " Rice"
+      ],
+      "answer": "B",
+      "explanation": "Khách gọi sandwich."
+     }
+    ]
+   },
+   "expect": [
+    {
+     "code": "OPTIONS_NOT_DISTINCT",
+     "column": "option_a",
+     "row": 4
+    }
+   ]
+  },
+  {
+   "id": "option-empty",
+   "description": "lựa chọn rỗng",
+   "clip": {
+    "clipCode": "T-01",
+    "row": 2,
+    "title": "Ordering a Meal",
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "voices": {
+     "A": "Kore",
+     "B": "Puck"
+    },
+    "lines": [
+     {
+      "row": 2,
+      "speaker": "A",
+      "en": "Hi, are you ready to order?",
+      "vi": "Chào bạn."
+     },
+     {
+      "row": 3,
+      "speaker": "B",
+      "en": "Yes, a sandwich please.",
+      "vi": "Vâng."
+     }
+    ],
+    "questions": [
+     {
+      "row": 4,
+      "type": "choose_heard",
+      "text": "What does the customer order?",
+      "options": [
+       "Soup",
+       "",
+       "Rice",
+       "Salad"
+      ],
+      "answer": "B",
+      "explanation": "Khách gọi sandwich."
+     }
+    ]
+   },
+   "expect": [
+    {
+     "code": "OPTION_EMPTY",
+     "column": "option_a",
+     "row": 4
+    }
+   ]
+  },
+  {
+   "id": "options-count",
+   "description": "chỉ 3 lựa chọn",
+   "clip": {
+    "clipCode": "T-01",
+    "row": 2,
+    "title": "Ordering a Meal",
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "voices": {
+     "A": "Kore",
+     "B": "Puck"
+    },
+    "lines": [
+     {
+      "row": 2,
+      "speaker": "A",
+      "en": "Hi, are you ready to order?",
+      "vi": "Chào bạn."
+     },
+     {
+      "row": 3,
+      "speaker": "B",
+      "en": "Yes, a sandwich please.",
+      "vi": "Vâng."
+     }
+    ],
+    "questions": [
+     {
+      "row": 4,
+      "type": "choose_heard",
+      "text": "What does the customer order?",
+      "options": [
+       "Soup",
+       "Rice",
+       "Salad"
+      ],
+      "answer": "B",
+      "explanation": "Khách gọi sandwich."
+     }
+    ]
+   },
+   "expect": [
+    {
+     "code": "OPTIONS_COUNT",
+     "column": "option_a",
+     "row": 4
+    }
+   ]
+  },
+  {
+   "id": "answer-invalid",
+   "description": "answer = E",
+   "clip": {
+    "clipCode": "T-01",
+    "row": 2,
+    "title": "Ordering a Meal",
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "voices": {
+     "A": "Kore",
+     "B": "Puck"
+    },
+    "lines": [
+     {
+      "row": 2,
+      "speaker": "A",
+      "en": "Hi, are you ready to order?",
+      "vi": "Chào bạn."
+     },
+     {
+      "row": 3,
+      "speaker": "B",
+      "en": "Yes, a sandwich please.",
+      "vi": "Vâng."
+     }
+    ],
+    "questions": [
+     {
+      "row": 4,
+      "type": "choose_heard",
+      "text": "What does the customer order?",
+      "options": [
+       "Soup",
+       "A sandwich",
+       "Rice",
+       "Salad"
+      ],
+      "answer": "E",
+      "explanation": "Khách gọi sandwich."
+     }
+    ]
+   },
+   "expect": [
+    {
+     "code": "ANSWER_INVALID",
+     "column": "answer",
+     "row": 4
+    }
+   ]
+  },
+  {
+   "id": "answer-empty",
+   "description": "answer rỗng",
+   "clip": {
+    "clipCode": "T-01",
+    "row": 2,
+    "title": "Ordering a Meal",
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "voices": {
+     "A": "Kore",
+     "B": "Puck"
+    },
+    "lines": [
+     {
+      "row": 2,
+      "speaker": "A",
+      "en": "Hi, are you ready to order?",
+      "vi": "Chào bạn."
+     },
+     {
+      "row": 3,
+      "speaker": "B",
+      "en": "Yes, a sandwich please.",
+      "vi": "Vâng."
+     }
+    ],
+    "questions": [
+     {
+      "row": 4,
+      "type": "choose_heard",
+      "text": "What does the customer order?",
+      "options": [
+       "Soup",
+       "A sandwich",
+       "Rice",
+       "Salad"
+      ],
+      "answer": "",
+      "explanation": "Khách gọi sandwich."
+     }
+    ]
+   },
+   "expect": [
+    {
+     "code": "ANSWER_INVALID",
+     "column": "answer",
+     "row": 4
+    }
+   ]
+  },
+  {
+   "id": "explanation-required",
+   "description": "thiếu giải thích",
+   "clip": {
+    "clipCode": "T-01",
+    "row": 2,
+    "title": "Ordering a Meal",
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "voices": {
+     "A": "Kore",
+     "B": "Puck"
+    },
+    "lines": [
+     {
+      "row": 2,
+      "speaker": "A",
+      "en": "Hi, are you ready to order?",
+      "vi": "Chào bạn."
+     },
+     {
+      "row": 3,
+      "speaker": "B",
+      "en": "Yes, a sandwich please.",
+      "vi": "Vâng."
+     }
+    ],
+    "questions": [
+     {
+      "row": 4,
+      "type": "choose_heard",
+      "text": "What does the customer order?",
+      "options": [
+       "Soup",
+       "A sandwich",
+       "Rice",
+       "Salad"
+      ],
+      "answer": "B",
+      "explanation": " "
+     }
+    ]
+   },
+   "expect": [
+    {
+     "code": "EXPLANATION_REQUIRED",
+     "column": "explanation",
+     "row": 4
+    }
+   ]
+  },
+  {
+   "id": "question-type-invalid",
+   "description": "question_type lạ",
+   "clip": {
+    "clipCode": "T-01",
+    "row": 2,
+    "title": "Ordering a Meal",
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "voices": {
+     "A": "Kore",
+     "B": "Puck"
+    },
+    "lines": [
+     {
+      "row": 2,
+      "speaker": "A",
+      "en": "Hi, are you ready to order?",
+      "vi": "Chào bạn."
+     },
+     {
+      "row": 3,
+      "speaker": "B",
+      "en": "Yes, a sandwich please.",
+      "vi": "Vâng."
+     }
+    ],
+    "questions": [
+     {
+      "row": 4,
+      "type": "essay",
+      "text": "What does the customer order?",
+      "options": [
+       "Soup",
+       "A sandwich",
+       "Rice",
+       "Salad"
+      ],
+      "answer": "B",
+      "explanation": "Khách gọi sandwich."
+     }
+    ]
+   },
+   "expect": [
+    {
+     "code": "QUESTION_TYPE_INVALID",
+     "column": "question_type",
+     "row": 4
+    }
+   ]
+  },
+  {
+   "id": "fill-blank-ok",
+   "description": "fill_blank có ___",
+   "clip": {
+    "clipCode": "T-01",
+    "row": 2,
+    "title": "Ordering a Meal",
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "voices": {
+     "A": "Kore",
+     "B": "Puck"
+    },
+    "lines": [
+     {
+      "row": 2,
+      "speaker": "A",
+      "en": "Hi, are you ready to order?",
+      "vi": "Chào bạn."
+     },
+     {
+      "row": 3,
+      "speaker": "B",
+      "en": "Yes, a sandwich please.",
+      "vi": "Vâng."
+     }
+    ],
+    "questions": [
+     {
+      "row": 4,
+      "type": "fill_blank",
+      "text": "I like ___ very much.",
+      "options": [
+       "Soup",
+       "A sandwich",
+       "Rice",
+       "Salad"
+      ],
+      "answer": "B",
+      "explanation": "Khách gọi sandwich."
+     }
+    ]
+   },
+   "expect": []
+  },
+  {
+   "id": "fill-blank-no-blank",
+   "description": "fill_blank thiếu ___",
+   "clip": {
+    "clipCode": "T-01",
+    "row": 2,
+    "title": "Ordering a Meal",
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "voices": {
+     "A": "Kore",
+     "B": "Puck"
+    },
+    "lines": [
+     {
+      "row": 2,
+      "speaker": "A",
+      "en": "Hi, are you ready to order?",
+      "vi": "Chào bạn."
+     },
+     {
+      "row": 3,
+      "speaker": "B",
+      "en": "Yes, a sandwich please.",
+      "vi": "Vâng."
+     }
+    ],
+    "questions": [
+     {
+      "row": 4,
+      "type": "fill_blank",
+      "text": "I like pizza.",
+      "options": [
+       "Soup",
+       "A sandwich",
+       "Rice",
+       "Salad"
+      ],
+      "answer": "B",
+      "explanation": "Khách gọi sandwich."
+     }
+    ]
+   },
+   "expect": [
+    {
+     "code": "FILL_BLANK_NO_BLANK",
+     "column": "text_en",
+     "row": 4
+    }
+   ]
+  },
+  {
+   "id": "question-text-required",
+   "description": "câu hỏi rỗng",
+   "clip": {
+    "clipCode": "T-01",
+    "row": 2,
+    "title": "Ordering a Meal",
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "voices": {
+     "A": "Kore",
+     "B": "Puck"
+    },
+    "lines": [
+     {
+      "row": 2,
+      "speaker": "A",
+      "en": "Hi, are you ready to order?",
+      "vi": "Chào bạn."
+     },
+     {
+      "row": 3,
+      "speaker": "B",
+      "en": "Yes, a sandwich please.",
+      "vi": "Vâng."
+     }
+    ],
+    "questions": [
+     {
+      "row": 4,
+      "type": "choose_heard",
+      "text": "",
+      "options": [
+       "Soup",
+       "A sandwich",
+       "Rice",
+       "Salad"
+      ],
+      "answer": "B",
+      "explanation": "Khách gọi sandwich."
+     }
+    ]
+   },
+   "expect": [
+    {
+     "code": "QUESTION_TEXT_REQUIRED",
+     "column": "text_en",
+     "row": 4
+    }
+   ]
+  },
+  {
+   "id": "line-text-required",
+   "description": "dòng thoại rỗng",
+   "clip": {
+    "clipCode": "T-01",
+    "row": 2,
+    "title": "Ordering a Meal",
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "voices": {
+     "A": "Kore",
+     "B": "Puck"
+    },
+    "lines": [
+     {
+      "row": 2,
+      "speaker": "A",
+      "en": "Hi, are you ready to order?",
+      "vi": "Chào bạn."
+     },
+     {
+      "row": 3,
+      "speaker": "B",
+      "en": " ",
+      "vi": "Vâng."
+     }
+    ],
+    "questions": [
+     {
+      "row": 4,
+      "type": "choose_heard",
+      "text": "What does the customer order?",
+      "options": [
+       "Soup",
+       "A sandwich",
+       "Rice",
+       "Salad"
+      ],
+      "answer": "B",
+      "explanation": "Khách gọi sandwich."
+     }
+    ]
+   },
+   "expect": [
+    {
+     "code": "LINE_TEXT_REQUIRED",
+     "column": "text_en",
+     "row": 3
+    }
+   ]
+  },
+  {
+   "id": "added-line-no-row",
+   "description": "dòng Admin thêm tay có row null",
+   "clip": {
+    "clipCode": "T-01",
+    "row": 2,
+    "title": "Ordering a Meal",
+    "topic": "Daily Life",
+    "cefrLevel": "A1",
+    "voices": {
+     "A": "Kore",
+     "B": "Puck"
+    },
+    "lines": [
+     {
+      "row": 2,
+      "speaker": "A",
+      "en": "Hi, are you ready to order?",
+      "vi": "Chào bạn."
+     },
+     {
+      "row": 3,
+      "speaker": "B",
+      "en": "Yes, a sandwich please.",
+      "vi": "Vâng."
+     },
+     {
+      "row": null,
+      "speaker": "A",
+      "en": "",
+      "vi": ""
+     }
+    ],
+    "questions": [
+     {
+      "row": 4,
+      "type": "choose_heard",
+      "text": "What does the customer order?",
+      "options": [
+       "Soup",
+       "A sandwich",
+       "Rice",
+       "Salad"
+      ],
+      "answer": "B",
+      "explanation": "Khách gọi sandwich."
+     }
+    ]
+   },
+   "expect": [
+    {
+     "code": "LINE_TEXT_REQUIRED",
+     "column": "text_en",
+     "row": null
+    }
+   ]
+  }
+ ]
+}

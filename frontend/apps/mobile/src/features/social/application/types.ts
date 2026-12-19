@@ -58,4 +58,4 @@ export interface ReportUserInput {
 export type SendRequestResult = { relation: 'outgoing' | 'friend'; requestId: string | null };
 
 export const REQUEST_PENDING = 'REQUEST_PENDING';
-export const REPORT_PENDING = 'REPORT_PENDING';
+export const REPORT_ALREADY_OPEN = 'REPORT_ALREADY_OPEN';

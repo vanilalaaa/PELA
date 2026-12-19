@@ -75,7 +75,7 @@ class DevProfileIT {
 
     @Test
     void devSeedHasMinimalLearningContent() {
-        assertThat(count("SELECT count(*) FROM survey_question")).isEqualTo(3);
+        assertThat(count("SELECT count(*) FROM survey_question WHERE is_active")).isEqualTo(5);
         assertThat(count("SELECT count(*) FROM survey_level_rule WHERE answer_pattern = '{}'")).isEqualTo(1);
 
         assertThat(jdbc.queryForList("SELECT cefr_level || ' ' || name FROM topic ORDER BY cefr_level, order_index",
@@ -110,14 +110,23 @@ class DevProfileIT {
         assertThat(count("""
                 SELECT count(*) FROM question_bank q JOIN listening_clip c USING (clip_id)
                 WHERE q.question_purpose = 'listening' AND q.status = 'active'
-                  AND jsonb_array_length(q.payload->'options') = 4 AND q.payload ? 'answer'
-                """)).isEqualTo(6);
+                  AND q.question_type IN ('choose_heard', 'fill_blank', 'dialogue_question')
+                  AND jsonb_array_length(q.payload->'options') = 4 AND jsonb_typeof(q.payload->'options'->0) = 'string'
+                  AND q.payload->>'answer' IN ('A', 'B', 'C', 'D') AND q.payload->>'explanation' <> ''
+                  AND (q.payload->>'evidenceLine')::int BETWEEN 0 AND jsonb_array_length(c.transcript) - 1
+                """)).isEqualTo(10);
+        assertThat(count("SELECT count(DISTINCT question_type) FROM question_bank WHERE question_purpose = 'listening'"
+                + " AND question_id::text LIKE '9b000000-%'")).isEqualTo(3);
         assertThat(count("SELECT count(*) FROM listening_clip WHERE created_by IS NOT NULL")).isEqualTo(2);
     }
 
     @Test
     void devSeedIsIdempotent() {
         String countsBefore = seedCounts();
+        // Câu hỏi nghe của bản seed cũ (loại 'mcq', payload sai dạng) phải được sửa khi chạy lại
+        String oldQuestion = "9b000000-0000-4000-8000-000000000101";
+        jdbc.update("UPDATE question_bank SET question_type = 'mcq', payload = '{\"answer\":\"b\"}' WHERE question_id = ?::uuid",
+                oldQuestion);
 
         // Chạy lại nguyên file trong một transaction như Flyway (temp table ON COMMIT DROP)
         for (String file : List.of("R__dev_seed.sql", "R__dev_seed_learners.sql")) {
@@ -126,6 +135,8 @@ class DevProfileIT {
         }
 
         assertThat(seedCounts()).isEqualTo(countsBefore);
+        assertThat(jdbc.queryForObject("SELECT question_type || (payload->>'answer') FROM question_bank"
+                + " WHERE question_id = ?::uuid", String.class, oldQuestion)).isEqualTo("dialogue_questionB");
     }
 
     @Test

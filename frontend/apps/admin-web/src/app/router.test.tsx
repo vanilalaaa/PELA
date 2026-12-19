@@ -30,8 +30,11 @@ const PAGES: [string, string][] = [
   ['/roadmap/topics/t-1', 'pages.topicDetail'],
   ['/roadmap/survey-mapping', 'pages.surveyMapping'],
   ['/question-bank', 'pages.questionBank'],
-  ['/question-bank/new/listening', 'pages.questionBankNew'],
-  ['/question-bank/listening/l-1', 'pages.questionBankItem'],
+  ['/question-bank/new/listening', 'listening.newTitle'],
+  ['/question-bank/listening/l-1', 'listening.edit.title'],
+  ['/question-bank/new/writing', 'writing.newTitle'],
+  ['/question-bank/new/writing/manual', 'writing.manual.title'],
+  ['/question-bank/writing/w-1', 'writing.edit.title'],
   ['/reports', 'pages.reports'],
   ['/activity-log', 'pages.activityLog'],
 ]
@@ -94,5 +97,18 @@ describe('router', () => {
     useSession.setState({ status: 'checking', me: null })
     renderAt('/learners')
     expect(screen.getByText(t('session.checking'))).toBeInTheDocument()
+  })
+
+  it.each([
+    ['/question-bank/new/listening', 'listening.newTitle'],
+    ['/question-bank/listening/c1', 'listening.edit.title'],
+    ['/question-bank/new/writing', 'writing.newTitle'],
+    ['/question-bank/writing/w1', 'writing.edit.title'],
+  ])('%s: Topbar ghi "Question Bank › tiêu đề trang"', (path, key) => {
+    renderAt(path)
+    const crumb = screen.getByRole('navigation', { name: t('topbar.breadcrumb') })
+    expect(crumb).toHaveTextContent(t(key))
+    expect(crumb).not.toHaveTextContent(t('pages.questionBankNew'))
+    expect(crumb).not.toHaveTextContent(t('pages.questionBankItem'))
   })
 })

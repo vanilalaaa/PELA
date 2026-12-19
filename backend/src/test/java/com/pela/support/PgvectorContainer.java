@@ -23,7 +23,9 @@ public final class PgvectorContainer {
 
     public static synchronized PostgreSQLContainer<?> instance() {
         if (container == null) {
-            container = new PostgreSQLContainer<>(IMAGE);
+            // Mỗi Spring context được cache giữ một pool Hikari riêng; mặc định 100 kết nối không đủ khi số
+            // tổ hợp @MockitoBean (số context) tăng
+            container = new PostgreSQLContainer<>(IMAGE).withCommand("postgres", "-c", "max_connections=300");
             container.start();
         }
         return container;

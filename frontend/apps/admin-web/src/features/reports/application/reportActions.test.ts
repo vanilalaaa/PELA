@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest'
+import { canBanReport, canIgnoreReport, canViewTargetAccount, relatedItemPath } from './reportActions'
+import type { TargetStatus, UserReport } from './types'
+
+const report = (status: UserReport['status'], target: TargetStatus): UserReport => ({
+  reportId: 'r1',
+  createdAt: '2026-12-01T00:00:00+07:00',
+  reason: 'spam',
+  note: null,
+  status,
+  reporter: { userId: 'a', fullName: 'A', avatarUrl: null },
+  target: { userId: 'b', fullName: target === 'deleted' ? null : 'B', avatarUrl: null, username: null, status: target, suspendedUntil: null },
+  openReportsAboutTarget: 1,
+  action: null,
+  banDays: null,
+  resolvedAt: null,
+})
+
+describe('luật thao tác Report theo trạng thái', () => {
+  it('Đình chỉ chỉ khi report còn mở và người bị report đang hoạt động', () => {
+    expect(canBanReport(report('open', 'active'))).toBe(true)
+    expect(canBanReport(report('open', 'suspended'))).toBe(false)
+    expect(canBanReport(report('open', 'pending_deletion'))).toBe(false)
+    expect(canBanReport(report('open', 'deleted'))).toBe(false)
+    expect(canBanReport(report('actioned', 'active'))).toBe(false)
+    expect(canBanReport(report('dismissed', 'active'))).toBe(false)
+  })
+
+  it('Bỏ qua khi report còn mở, kể cả người bị report đang bị đình chỉ hoặc chờ xóa', () => {
+    for (const s of ['active', 'suspended', 'pending_deletion'] as const) expect(canIgnoreReport(report('open', s))).toBe(true)
+    expect(canIgnoreReport(report('dismissed', 'active'))).toBe(false)
+    expect(canIgnoreReport(report('actioned', 'suspended'))).toBe(false)
+  })
+
+  it('Xem tài khoản khi tài khoản còn tồn tại (kể cả chờ xóa); đã xóa hẳn thì không', () => {
+    expect(canViewTargetAccount(report('open', 'pending_deletion'))).toBe(true)
+    expect(canViewTargetAccount(report('actioned', 'suspended'))).toBe(true)
+    expect(canViewTargetAccount(report('dismissed', 'deleted'))).toBe(false)
+  })
+
+  it('đường dẫn Question Bank chỉ có cho loại đã có trang; loại khác ẩn nút', () => {
+    expect(relatedItemPath({ kind: 'listening_clip', id: 'abc', title: null })).toBe('/question-bank/listening/abc')
+    expect(relatedItemPath({ kind: 'lesson_question', id: 'abc', title: null })).toBeNull()
+    expect(relatedItemPath({ kind: 'writing_prompt', id: 'abc', title: null })).toBeNull()
+    expect(relatedItemPath(null)).toBeNull()
+  })
+})

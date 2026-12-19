@@ -3,6 +3,7 @@ package com.pela.roadmap.application.usecase;
 import com.pela.roadmap.application.port.in.VocabularyCatalogUseCase;
 import com.pela.roadmap.application.port.out.VocabularyPort;
 import java.util.Collection;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -34,5 +35,25 @@ public class VocabularyCatalogService implements VocabularyCatalogUseCase {
             throw new IllegalArgumentException("Word and meaning are required");
         }
         return vocabulary.insertPrivateWordIfAbsent(ownerId, word.trim(), meaningVi.trim(), exampleSentence, cefrLevel);
+    }
+
+    @Override
+    public List<UUID> topicVocabularyIds(UUID topicId) {
+        return vocabulary.topicVocabularyIds(topicId);
+    }
+
+    @Override
+    public List<UUID> learnedLessonVocabIds(UUID userId) {
+        return vocabulary.learnedLessonVocabIds(userId);
+    }
+
+    @Override
+    public List<com.pela.shared.domain.generator.VocabEntry> levelVocabulary(String cefrLevel) {
+        return vocabulary.publishedLevelVocabulary(cefrLevel);
+    }
+
+    @Override
+    public List<com.pela.shared.domain.generator.VocabEntry> entries(java.util.Collection<UUID> vocabIds) {
+        return vocabulary.entries(vocabIds);
     }
 }

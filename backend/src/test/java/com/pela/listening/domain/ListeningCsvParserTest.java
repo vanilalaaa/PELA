@@ -34,7 +34,9 @@ class ListeningCsvParserTest {
         // Ô bọc nháy giữ nguyên dấu phẩy và dấu nháy kép
         assertThat(bakery.lines().getFirst().en()).isEqualTo("Good morning! Can I have two croissants, please?");
         assertThat(bakery.questions()).hasSize(2);
-        assertThat(bakery.questions().get(0).explanation()).isEqualTo("Linh says \"two croissants, please\".");
+        assertThat(bakery.questions().get(0).explanation())
+                .isEqualTo("Linh nói \"two croissants, please\", tức là hai cái.");
+        assertThat(bakery.questions()).extracting(ClipSpec.Question::evidenceLine).containsExactly(0, 1);
         assertThat(bakery.questions().get(1).text()).isEqualTo("Choose the word you hear: \"That's ___ dollars.\"");
         assertThat(bakery.questions().get(1).answer()).isEqualTo("C");
         assertThat(bakery.questions().get(1).row()).isEqualTo(6);
@@ -211,5 +213,30 @@ class ListeningCsvParserTest {
         try (InputStream in = ListeningCsvParserTest.class.getResourceAsStream("/templates/listening-import-template.csv")) {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
+    }
+
+    @Test
+    void evidenceLineColumnIsOptionalAndOneBased() {
+        String header = String.join(",", ListeningCsvParser.COLUMNS);
+        String line = "C1,T,Travel,A1,line,A,Kore,Hello there,Xin chao,,,,,,,";
+        String question = "C1,,,,question,,,What?,,choose_heard,a,b,c,d,A,Vi the";
+        var limits = new ListeningClipValidator.Limits(2, 3000);
+
+        // Mẫu cũ, không có cột
+        var old = ListeningCsvParser.parse(header + "\n" + line + "\n" + question + "\n");
+        assertThat(old.headerValid()).isTrue();
+        assertThat(old.clips().getFirst().questions().getFirst().evidenceLine()).isNull();
+
+        for (var expected : java.util.Map.of("", true, "1", true, "0", false, "2", false, "abc", false).entrySet()) {
+            var parsed = ListeningCsvParser.parse(header + ",evidence_line\n" + line + ",\n" + question + ","
+                    + expected.getKey() + "\n");
+            assertThat(parsed.issues()).isEmpty();
+            var codes = ListeningClipValidator.validate(0, parsed.clips().getFirst(), limits).stream()
+                    .map(ImportIssue::code).toList();
+            assertThat(codes).as("evidence_line = '%s'", expected.getKey())
+                    .isEqualTo(expected.getValue() ? java.util.List.of() : java.util.List.of("EVIDENCE_LINE_INVALID"));
+        }
+        var first = ListeningCsvParser.parse(header + ",evidence_line\n" + line + ",\n" + question + ",1\n");
+        assertThat(first.clips().getFirst().questions().getFirst().evidenceLine()).isZero();
     }
 }

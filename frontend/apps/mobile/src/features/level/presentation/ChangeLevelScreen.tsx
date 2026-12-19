@@ -7,6 +7,7 @@ import { Button, ConfirmDialog, InlineAlert, RankBadge, Screen, Select } from '.
 import { PelaIcon } from '../../../core/ui/icons';
 import { useTheme } from '../../../core/ui/theme';
 import { formatDateTime } from '../../../core/ui/logic/dateFormat';
+import { toMainTab } from '../../../app/navigation/crossTab';
 import type { RootStackParamList } from '../../../app/navigation/types';
 import type { CefrLevel } from '../../../domain/types';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
@@ -104,7 +105,7 @@ export function ChangeLevelScreen() {
         onCancel={() => setConfirmDown(false)}
         onConfirm={() => {
           setConfirmDown(false);
-          void vm.moveDown(() => nav.navigate('Main', { screen: 'Roadmap' }));
+          void vm.moveDown(() => nav.popTo(...toMainTab({ screen: 'Roadmap' })));
         }}
         renderIcon={() => (vm.target ? <RankBadge tier={TIER[vm.target]} width={30} /> : null)}
         testID="level-down-dialog"

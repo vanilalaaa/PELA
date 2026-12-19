@@ -5,17 +5,23 @@ import { useTheme } from '../../../core/ui/theme';
 import { PelaIcon, UIIcon } from '../../../core/ui/icons';
 import {
   AnswerOption,
+  AssistantPromptCard,
   Avatar,
   Badge,
   BottomNav,
   Card,
   Chip,
   IconCircle,
+  InlineBlank,
+  PlayButton,
   ProgressBar,
+  SpeedToggle,
   StarRating,
   StatPill,
   Tabs,
   Tag,
+  TranscriptToggle,
+  WordChip,
   type AnswerOptionState,
   type AvatarSize,
   type AvatarTone,
@@ -29,6 +35,7 @@ import {
   type TagTone,
   Screen,
 } from '../../../core/ui/components';
+import { AnswerSheetSection } from './AnswerSheetSection';
 import { Caption, Row, Section } from './Section';
 
 const TAG_TONES: TagTone[] = ['blue', 'amber', 'mint', 'coral'];
@@ -51,6 +58,8 @@ export function DisplayPage() {
   const [tab3, setTab3] = useState<'vocab' | 'grammar' | 'listening'>('grammar');
   const [nav, setNav] = useState<BottomNavTab>('home');
   const [answer, setAnswer] = useState<string | null>('B');
+  const [rate, setRate] = useState(1);
+  const [chip, setChip] = useState<string | null>('flight');
   const tabItems = [
     { key: 'vocab', label: t('uiKit.tabVocab') },
     { key: 'grammar', label: t('uiKit.tabGrammar') },
@@ -170,6 +179,79 @@ export function DisplayPage() {
           <AnswerOption key={s} keyLabel="A" label={`${t('uiKit.answerSample')} · ${s}`} state={s} />
         ))}
       </Section>
+
+      <Section title="PlayButton · SpeedToggle">
+        <Caption>96 idle · 84 playing · 56 disabled</Caption>
+        <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
+          <PlayButton size={96} />
+          <PlayButton size={84} state="playing" />
+          <PlayButton size={56} state="disabled" />
+          <PlayButton size={56} glyph="play" />
+        </View>
+        <SpeedToggle value={rate} onChange={setRate} />
+        <SpeedToggle value={1} onChange={() => undefined} disabled />
+      </Section>
+
+      <Section title="TranscriptToggle">
+        <Caption>đóng · mở</Caption>
+        <TranscriptToggle label="Xem chi tiết đoạn hội thoại" open={false} onPress={() => undefined} />
+        <TranscriptToggle label="Ẩn đoạn hội thoại" open onPress={() => undefined} />
+      </Section>
+
+      <Section title="InlineBlank · WordChip">
+        <Caption>empty · filled · correct · wrong</Caption>
+        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+          <InlineBlank />
+          <InlineBlank state="filled" value="flight" />
+          <InlineBlank state="correct" value="flight" />
+          <InlineBlank state="wrong" value="ticket" />
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+          {['flight', 'ticket', 'luggage'].map((w) => (
+            <WordChip key={w} label={w} selected={chip === w} onPress={() => setChip(w)} />
+          ))}
+          <WordChip label="gate" disabled />
+        </View>
+      </Section>
+
+      <Section title="AssistantPromptCard">
+        <Caption>idle (có liên kết phụ) · generating · error · offline · không mascot</Caption>
+        <AssistantPromptCard
+          pose="guide"
+          message={t('writing.assistant.idle', { topic: 'Travel' })}
+          speaker={t('writing.assistant.speaker')}
+          actionLabel={t('writing.assistant.create')}
+          onAction={() => undefined}
+          secondaryLabel={t('writing.hub.freeform')}
+          onSecondary={() => undefined}
+        />
+        <AssistantPromptCard
+          pose="analyze"
+          message={t('writing.assistant.generating')}
+          actionLabel={t('writing.assistant.create')}
+          onAction={() => undefined}
+          loading
+        />
+        <AssistantPromptCard pose="comfort" message={t('writing.assistant.error')} actionLabel={t('writing.assistant.retry')} onAction={() => undefined} />
+        <AssistantPromptCard
+          pose="comfort"
+          message={t('writing.assistant.offline')}
+          actionLabel={t('writing.assistant.create')}
+          onAction={() => undefined}
+          disabled
+        />
+        <AssistantPromptCard
+          pose="comfort"
+          showMascot={false}
+          speaker={t('writing.assistant.speaker')}
+          message={t('writing.assistant.offline')}
+          actionLabel={t('writing.assistant.create')}
+          onAction={() => undefined}
+          disabled
+        />
+      </Section>
+
+      <AnswerSheetSection />
 
       <Section title="BottomNav">
         <View style={{ marginHorizontal: -theme.spacing.screenGutter }}>

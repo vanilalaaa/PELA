@@ -23,9 +23,12 @@ public final class ListeningDrafts {
     public record LineDraft(Integer row, String speaker, String en, String vi) {
     }
 
-    /** @param answer chữ cái A–D của lựa chọn đúng */
+    /**
+     * @param answer       chữ cái A–D của lựa chọn đúng
+     * @param evidenceLine chỉ số từ 0 trong {@code lines} của câu thoại làm căn cứ; null = không chỉ ra
+     */
     public record QuestionDraft(Integer row, String type, String text, List<String> options, String answer,
-            String explanation) {
+            String explanation, Integer evidenceLine) {
 
         public QuestionDraft {
             options = options == null ? List.of() : options;

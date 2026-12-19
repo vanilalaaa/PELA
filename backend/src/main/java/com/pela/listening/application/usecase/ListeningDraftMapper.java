@@ -18,7 +18,7 @@ final class ListeningDraftMapper {
         return new ClipSpec(d.clipCode(), d.row(), d.title(), d.topic(), d.cefrLevel(), d.voices(),
                 lines(d.lines()),
                 d.questions().stream().map(q -> new ClipSpec.Question(q.row(), q.type(), q.text(), q.options(),
-                        q.answer(), q.explanation())).toList());
+                        q.answer(), q.explanation(), q.evidenceLine())).toList());
     }
 
     static List<ClipSpec.Line> lines(List<LineDraft> lines) {
@@ -29,7 +29,7 @@ final class ListeningDraftMapper {
         return new ClipDraft(s.clipCode(), s.row(), s.title(), s.topic(), s.cefrLevel(), s.voices(),
                 s.lines().stream().map(l -> new LineDraft(l.row(), l.speaker(), l.en(), l.vi())).toList(),
                 s.questions().stream().map(q -> new QuestionDraft(q.row(), q.type(), q.text(), q.options(),
-                        q.answer(), q.explanation())).toList());
+                        q.answer(), q.explanation(), q.evidenceLine())).toList());
     }
 
     static Issue toIssue(ImportIssue i) {

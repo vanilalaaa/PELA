@@ -1,0 +1,15 @@
+clip_code,title,topic,cefr_level,row_type,speaker,voice,text_en,text_vi,question_type,option_a,option_b,option_c,option_d,answer,explanation
+E-OK-01,Clip hợp lệ,Daily Life,A1,line,A,Kore,Hello there.,Xin chào.,,,,,,,
+E-OK-01,,,,line,B,Puck,"Hi, how are you?","Chào, bạn khỏe không?",,,,,,,
+E-OK-01,,,,question,,,How does B greet A?,,choose_heard,Hi,Bye,No,Yes,A,B chào A.
+E-3SP-01,Ba người nói,Travel,A2,line,A,Kore,One.,Một.,,,,,,,
+E-3SP-01,,,,line,B,Puck,Two.,Hai.,,,,,,,
+E-3SP-01,,,,line,C,Zephyr,Three.,Ba.,,,,,,,
+E-3SP-01,,,,question,,,Who speaks?,,choose_heard,A,B,C,D,A,Ví dụ.
+E-NOQ-01,Không có câu hỏi,Work,B1,line,A,Kore,Only lines.,Chỉ có thoại.,,,,,,,
+E-OPT-01,Lỗi câu hỏi,Technology,A1,line,A,Kore,I use a phone.,Tôi dùng điện thoại.,,,,,,,
+E-OPT-01,,,,question,,,What do I use?,,choose_heard,Phone,phone,Laptop,Tablet,A,Trùng lựa chọn.
+E-OPT-01,,,,question,,,What do I use?,,choose_heard,Phone,Laptop,Tablet,Radio,E,Đáp án sai.
+E-OPT-01,,,,question,,,I use a phone.,,fill_blank,a,b,c,d,A,Thiếu chỗ trống.
+E-CEFR-01,Sai cấp độ,Work,D9,line,A,,No voice.,Không có giọng.,,,,,,,
+E-CEFR-01,,,,question,,,Q?,,choose_heard,a,b,c,d,A,Giải thích.

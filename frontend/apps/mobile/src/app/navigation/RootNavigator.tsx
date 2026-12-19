@@ -3,6 +3,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { NavigationContainer, useNavigationContainerRef, type LinkingOptions } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
+import { Toast } from '../../core/ui/components';
 import { useTheme } from '../../core/ui/theme';
 import { UiKitScreen } from '../dev/UiKitScreen';
 import { ActionsInputsPage } from '../dev/uikit/ActionsInputsPage';
@@ -13,9 +14,11 @@ import { useSession } from '../session/sessionStore';
 import { selectRootBranch } from '../session/rootBranch';
 import { useSessionBootstrap } from '../session/useSessionActions';
 import { useLessonOutboxSync } from '../hooks/useLessonOutboxSync';
+import { useListeningOutboxSync } from '../hooks/useListeningOutboxSync';
 import { StaleSessionBanner } from '../session/StaleSessionBanner';
 import { AuthNavigator } from './AuthNavigator';
 import { MainTabs } from './MainTabs';
+import { PracticeNavigator } from './PracticeNavigator';
 import { OnboardingNavigator } from './OnboardingNavigator';
 import { SettingsScreen } from './screens/SettingsScreen';
 import * as P from './screens/placeholders';
@@ -38,6 +41,7 @@ import { LevelUpTestScreen } from '../../features/level/presentation/LevelUpTest
 import { LevelUpResultScreen } from '../../features/level/presentation/LevelUpResultScreen';
 import { LessonScreen } from '../../features/lesson/presentation/LessonScreen';
 import { LessonResultScreen } from '../../features/lesson/presentation/LessonResultScreen';
+import { practiceLinking } from './practiceLinking';
 import { createDevNavigationLog } from './devNavigationLog';
 import type { RootStackParamList } from './types';
 
@@ -53,11 +57,16 @@ const linking: LinkingOptions<RootStackParamList> = {
     screens: {
       Auth: { screens: { Welcome: 'welcome', Login: 'login', Register: 'register' } },
       Main: {
-        screens: { Home: 'home', Roadmap: 'roadmap', Practice: 'practice', Leaderboard: 'leaderboard', Profile: 'profile' },
+        screens: {
+          Home: 'home',
+          Roadmap: 'roadmap',
+          Practice: practiceLinking,
+          Leaderboard: 'leaderboard',
+          Profile: 'profile',
+        },
       },
       ChallengeSession: 'challenge/:type',
       FinalTestIntro: 'final-test/:topicId',
-      WritingResult: 'writing/result/:submissionId',
       Streak: 'streak',
       NotificationInbox: 'notifications',
       DevUiKit: 'dev/ui-kit',
@@ -86,7 +95,8 @@ export function RootNavigator() {
   const { t } = useTranslation();
   const theme = useTheme();
   useSessionBootstrap();
-  useLessonOutboxSync();
+  const { expiredCount, clearExpired } = useLessonOutboxSync();
+  useListeningOutboxSync();
   const navigationRef = useNavigationContainerRef<RootStackParamList>();
   const [navLog] = React.useState(createDevNavigationLog);
   const branch = selectRootBranch(
@@ -131,19 +141,13 @@ export function RootNavigator() {
         ) : (
           <Stack.Group>
             <Stack.Screen name="Main" component={MainTabs} options={{ headerShown: false }} />
+            <Stack.Screen name="PracticeDetour" component={PracticeNavigator} options={{ headerShown: false }} />
             <Stack.Screen name="LessonSession" component={LessonScreen} options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="LessonResult" component={LessonResultScreen} options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="FinalTestIntro" component={FinalTestIntroScreen} options={{ headerShown: false }} />
             <Stack.Screen name="FinalTestSession" component={FinalTestSessionScreen} options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="FinalTestResult" component={FinalTestResultScreen} options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="ChallengeSession" component={P.ChallengeSessionScreen} options={title('ChallengeSession')} />
-            <Stack.Screen name="ListeningTopics" component={P.ListeningTopicsScreen} options={title('ListeningTopics')} />
-            <Stack.Screen name="ListeningSession" component={P.ListeningSessionScreen} options={title('ListeningSession')} />
-            <Stack.Screen name="WritingHub" component={P.WritingHubScreen} options={title('WritingHub')} />
-            <Stack.Screen name="WritingCompose" component={P.WritingComposeScreen} options={title('WritingCompose')} />
-            <Stack.Screen name="WritingGrading" component={P.WritingGradingScreen} options={title('WritingGrading')} />
-            <Stack.Screen name="WritingResult" component={P.WritingResultScreen} options={title('WritingResult')} />
-            <Stack.Screen name="WritingHistory" component={P.WritingHistoryScreen} options={title('WritingHistory')} />
             <Stack.Screen name="Streak" component={P.StreakScreen} options={title('Streak')} />
             <Stack.Screen name="Badges" component={BadgesScreen} options={title('Badges')} />
             <Stack.Screen name="ProgressReport" component={P.ProgressReportScreen} options={title('ProgressReport')} />
@@ -183,6 +187,14 @@ export function RootNavigator() {
         ) : null}
       </Stack.Navigator>
     </NavigationContainer>
+    <Toast
+      message={expiredCount > 0 ? t('lesson.expired', { count: expiredCount }) : null}
+      tone="warn"
+      nonce={expiredCount}
+      durationMs={5000}
+      onHide={clearExpired}
+      testID="lesson-expired-toast"
+    />
     </StaleSessionBanner>
   );
 }

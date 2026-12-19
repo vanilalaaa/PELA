@@ -16,8 +16,13 @@ Quy tắc chung của repo nằm ở [`/AGENTS.md`](../../../AGENTS.md) và đư
 npx expo install <package>   # luôn dùng để thêm thư viện — chọn phiên bản tương thích SDK
 npx expo run:android         # tạo và chạy dev build (không dùng Expo Go)
 pnpm --filter mobile start   # Metro cho dev build
-pnpm --filter mobile typecheck
 npx expo-doctor
+```
+
+Kiểm tra trước mỗi commit, chạy từ `frontend/`, giống CI (lint gồm cả `react-hooks/rules-of-hooks` của oxlint):
+
+```bash
+pnpm typecheck && pnpm lint && pnpm --filter mobile test && pnpm depcruise
 ```
 
 ## Cấu trúc
@@ -39,6 +44,7 @@ npx expo-doctor
 - Không sửa tay `packages/api-contract/src/schema.d.ts`; đổi API thì sửa OpenAPI rồi `pnpm gen:api`.
 - Endpoint thiếu so với SRS: ghi vào [`docs/api-requests.md`](../../../docs/api-requests.md), không tự đoán; tính năng đó dùng mock.
 - Chọn mock hay API cho từng tính năng ở `src/app/config/dataSources.ts`; `EXPO_PUBLIC_DATA_SOURCE=mock` ép mọi tính năng dùng mock.
+- Ngoại lệ của luật outbox (AGENTS.md gốc, mục 5): **nộp bài Writing không xếp hàng offline**. Chấm bài cần server và AI, lượt chấm tính theo ngày (BR-29), nên khi offline app chặn nút Nộp, báo "Vui lòng kết nối mạng để nộp bài." và giữ nháp trên máy (`writing_draft`). Nháp chỉ lưu trên máy nên cũng không đi qua outbox (API-4). Ngoại lệ khác phải ghi vào đây.
 
 ## Quy tắc UI
 

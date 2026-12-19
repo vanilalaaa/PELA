@@ -8,7 +8,7 @@ import { useSession } from '../../../app/session/sessionStore';
 import { createSingleFlight } from '../../../core/ui/logic/singleFlight';
 import { canDelete, deletionSummary, mapAccountError, resendSecondsLeft, type AccountError } from '../application/accountRules';
 import type { PendingEmailChange } from '../application/AccountRepository';
-import { prepareLogout, type LogoutCheck } from '../application/logoutFlow';
+import { combineOutboxes, prepareLogout, type LogoutCheck } from '../application/logoutFlow';
 import {
   changeEmailSchema,
   changePasswordSchema,
@@ -239,7 +239,13 @@ export function useChangeEmailViewModel(onSent: (email: string) => void) {
 
 /** ViewModel 46 / 46b Xóa tài khoản (Account.Delete, BR-33): xem mất gì, kiểm outbox, nhập mật khẩu, xóa. */
 export function useDeleteAccountViewModel() {
-  const { account, profile, lesson } = useUseCases();
+  const { account, profile, lesson, listening } = useUseCases();
+  /** Outbox cần rỗng trước khi đăng xuất: Lesson và Listening (BR-13). */
+  const outboxes = (userId: string) =>
+    combineOutboxes([
+      { pendingCount: () => lesson.pendingCount(userId), syncPending: () => lesson.syncPending(userId) },
+      { pendingCount: () => listening.pendingCount(userId), syncPending: () => listening.syncPending(userId) },
+    ]);
   const online = useOnlineStatus();
   const userId = useSession((s) => s.me?.userId ?? null);
   const res = useSnapshotResource('profile', profile.snapshots, profile.getProfile);
@@ -264,7 +270,7 @@ export function useDeleteAccountViewModel() {
   /** Trước khi sang 46b: đồng bộ outbox, còn bài chưa đồng bộ thì cảnh báo mất kết quả (BR-13). */
   const checkOutbox = async (): Promise<LogoutCheck> => {
     if (!userId) return { kind: 'clear' };
-    return prepareLogout({ online, pendingCount: () => lesson.pendingCount(userId), syncPending: () => lesson.syncPending(userId) });
+    return prepareLogout({ online, ...outboxes(userId) });
   };
 
   const submit = form.handleSubmit((v) =>

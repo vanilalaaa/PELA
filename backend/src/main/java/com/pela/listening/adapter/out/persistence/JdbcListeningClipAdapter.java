@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.pela.listening.application.port.in.ListeningClipAdminUseCase.ClipSummary;
 import com.pela.listening.application.port.out.ListeningClipPort;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -35,14 +36,54 @@ public class JdbcListeningClipAdapter implements ListeningClipPort {
         this.tx = tx;
     }
 
+    private static final String ADMIN_FILTER = """
+             WHERE (CAST(? AS text) IS NULL OR c.status = ?)
+               AND (CAST(? AS text) IS NULL OR c.topic = ?)
+               AND (CAST(? AS text) IS NULL OR c.cefr_level = ?)
+               AND (CAST(? AS text) IS NULL OR position(lower(?) IN lower(c.title)) > 0)
+            """;
+
+    private static Object[] filterArgs(String status, String topic, String level, String q, Object... more) {
+        Object[] all = java.util.Arrays.copyOf(new Object[] {status, status, topic, topic, level, level, q, q},
+                8 + more.length);
+        System.arraycopy(more, 0, all, 8, more.length);
+        return all;
+    }
+
     @Override
-    public Map<String, Integer> topics(String level) {
-        Map<String, Integer> topics = new LinkedHashMap<>();
-        jdbc.query("SELECT c.topic, count(*) FROM listening_clip c WHERE c.cefr_level = ? AND " + PLAYABLE
-                + " GROUP BY c.topic ORDER BY c.topic", rs -> {
-                    topics.put(rs.getString(1), rs.getInt(2));
-                }, level);
-        return topics;
+    public List<ClipSummary> page(String status, String topic, String cefrLevel, String q, int offset, int limit) {
+        return jdbc.query("""
+                SELECT c.clip_id, c.title, c.topic, c.cefr_level, c.order_index, c.status, c.duration_sec,
+                       (SELECT count(*) FROM question_bank q WHERE q.clip_id = c.clip_id)::int,
+                       c.created_at, c.retired_at
+                FROM listening_clip c
+                """ + ADMIN_FILTER + " ORDER BY c.created_at DESC, c.clip_id LIMIT ? OFFSET ?",
+                (rs, i) -> new ClipSummary(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
+                        rs.getString(4), rs.getInt(5), rs.getString(6), (Integer) rs.getObject(7), rs.getInt(8),
+                        rs.getTimestamp(9).toInstant(),
+                        rs.getTimestamp(10) == null ? null : rs.getTimestamp(10).toInstant()),
+                filterArgs(status, topic, cefrLevel, q, limit, offset));
+    }
+
+    @Override
+    public long count(String status, String topic, String cefrLevel, String q) {
+        Long n = jdbc.queryForObject("SELECT count(*) FROM listening_clip c" + ADMIN_FILTER, Long.class,
+                filterArgs(status, topic, cefrLevel, q));
+        return n == null ? 0 : n;
+    }
+
+    @Override
+    public List<TopicProgress> topics(UUID userId, String level) {
+        return jdbc.query("""
+                SELECT c.topic, count(*), count(best.clip_id), max(best.stars)
+                FROM listening_clip c
+                LEFT JOIN (SELECT clip_id, max(COALESCE(stars_earned, 0)) AS stars FROM listening_session
+                           WHERE user_id = ? AND completed_at IS NOT NULL GROUP BY clip_id) best
+                       ON best.clip_id = c.clip_id
+                WHERE c.cefr_level = ? AND
+                """ + PLAYABLE + " GROUP BY c.topic ORDER BY c.topic",
+                (rs, i) -> new TopicProgress(rs.getString(1), rs.getInt(2), rs.getInt(3), (Integer) rs.getObject(4)),
+                userId, level);
     }
 
     @Override
@@ -70,6 +111,7 @@ public class JdbcListeningClipAdapter implements ListeningClipPort {
                     payload.path("options").forEach(o -> options.add(o.asText()));
                     return new StoredQuestion(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), options,
                             payload.path("answer").asText(null), payload.path("explanation").asText(null),
+                            payload.path("evidenceLine").isInt() ? payload.path("evidenceLine").asInt() : null,
                             rs.getString(5));
                 }, clipId);
         return jdbc.query("""
@@ -111,7 +153,7 @@ public class JdbcListeningClipAdapter implements ListeningClipPort {
                                                    created_at)
                         VALUES (?, ?, ?, ?, 'listening', ?::jsonb, ?, ?, 'active', ?, ?, ?)
                         """, q.questionId(), clip.clipId(), q.text(), q.type(), write(payload(q.options(), q.answer(),
-                        q.explanation())), clip.topic(), clip.cefrLevel(), clip.importJobId(), clip.createdBy(),
+                        q.explanation(), q.evidenceLine())), clip.topic(), clip.cefrLevel(), clip.importJobId(), clip.createdBy(),
                         Timestamp.from(clip.createdAt().plusMillis(i)));
             }
             return next;
@@ -133,7 +175,8 @@ public class JdbcListeningClipAdapter implements ListeningClipPort {
                 jdbc.update("""
                         UPDATE question_bank SET question_text = ?, payload = ?::jsonb
                         WHERE question_id = ? AND clip_id = ?
-                        """, q.text(), write(payload(q.options(), q.answer(), q.explanation())), q.questionId(), clipId);
+                        """, q.text(), write(payload(q.options(), q.answer(), q.explanation(), q.evidenceLine())),
+                        q.questionId(), clipId);
             }
         });
     }
@@ -148,11 +191,13 @@ public class JdbcListeningClipAdapter implements ListeningClipPort {
         });
     }
 
-    private static Map<String, Object> payload(List<String> options, String answer, String explanation) {
+    private static Map<String, Object> payload(List<String> options, String answer, String explanation,
+            Integer evidenceLine) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("options", options);
         payload.put("answer", answer);
         payload.put("explanation", explanation);
+        payload.put("evidenceLine", evidenceLine);
         return payload;
     }
 

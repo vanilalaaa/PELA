@@ -1,5 +1,7 @@
 package com.pela.listening.application.usecase;
 
+import com.pela.shared.application.usecase.AdminInputs;
+import com.pela.shared.domain.Paging;
 import com.pela.listening.application.port.in.ListeningClipAdminUseCase;
 import com.pela.listening.application.port.in.ListeningDrafts.GeneratedAudio;
 import com.pela.listening.application.port.in.ListeningDrafts.LineDraft;
@@ -23,11 +25,14 @@ import com.pela.shared.domain.exception.ConflictException;
 import com.pela.shared.domain.exception.NotFoundException;
 import com.pela.shared.domain.exception.ValidationFailedException;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -59,6 +64,17 @@ public class ListeningClipAdminService implements ListeningClipAdminUseCase {
         this.tx = tx;
         this.settings = settings;
         this.clock = clock;
+    }
+
+    @Override
+    public ClipPage list(ClipFilter f) {
+        AdminInputs.requirePaging(f.page(), f.limit());
+        if (f.status() != null && !f.status().equals("published") && !f.status().equals("retired")) {
+            throw AdminInputs.invalid("status", "status must be published or retired");
+        }
+        String q = f.q() == null || f.q().isBlank() ? null : f.q().strip();
+        return new ClipPage(clips.page(f.status(), f.topic(), f.cefrLevel(), q, Paging.offset(f.page(), f.limit()),
+                f.limit()), f.page(), f.limit(), clips.count(f.status(), f.topic(), f.cefrLevel(), q));
     }
 
     @Override
@@ -112,15 +128,22 @@ public class ListeningClipAdminService implements ListeningClipAdminUseCase {
                 voices, audioPath, duration, model, audioPath == null ? null : ListeningAudioSynthesizer.AUDIO_FORMAT);
         Map<UUID, StoredQuestion> storedById = stored.questions().stream()
                 .collect(Collectors.toMap(StoredQuestion::questionId, Function.identity()));
-        List<QuestionChange> questionChanges = command.questions() == null ? List.of()
-                : command.questions().stream().map(e -> {
+        List<QuestionChange> questionChanges = (command.questions() == null ? List.<QuestionEdit>of()
+                : command.questions()).stream().map(e -> {
                     StoredQuestion q = storedById.get(e.questionId());
                     return new QuestionChange(e.questionId(),
                             (e.text() != null ? e.text() : q.text()).strip(),
                             (e.options() != null ? e.options() : q.options()).stream().map(String::strip).toList(),
                             (e.answer() != null ? e.answer() : q.answer()).strip().toUpperCase(Locale.ROOT),
-                            (e.explanation() != null ? e.explanation() : q.explanation()).strip());
-                }).toList();
+                            (e.explanation() != null ? e.explanation() : q.explanation()).strip(), e.evidenceLine());
+                }).collect(Collectors.toCollection(ArrayList::new));
+        // Câu không sửa nhưng lời thoại đổi: câu căn cứ phải trỏ theo lời thoại mới
+        Set<UUID> edited = questionChanges.stream().map(QuestionChange::questionId).collect(Collectors.toSet());
+        stored.questions().stream()
+                .filter(q -> q.status().equals("active") && !edited.contains(q.questionId()))
+                .filter(q -> !Objects.equals(q.evidenceLine(), relocated(q.evidenceLine(), stored, command.lines())))
+                .forEach(q -> questionChanges.add(new QuestionChange(q.questionId(), q.text(), q.options(), q.answer(),
+                        q.explanation(), relocated(q.evidenceLine(), stored, command.lines()))));
 
         ClipDetail before = toDetail(stored);
         return tx.inTransaction(() -> {
@@ -169,7 +192,8 @@ public class ListeningClipAdminService implements ListeningClipAdminUseCase {
                             e != null && e.text() != null ? e.text() : q.text(),
                             e != null && e.options() != null ? e.options() : q.options(),
                             e != null && e.answer() != null ? e.answer() : q.answer(),
-                            e != null && e.explanation() != null ? e.explanation() : q.explanation());
+                            e != null && e.explanation() != null ? e.explanation() : q.explanation(),
+                            e != null ? e.evidenceLine() : relocated(q.evidenceLine(), stored, lines));
                 })
                 .toList();
         return new ClipSpec(null, null, title != null ? title : base.title(), base.topic(), base.cefrLevel(),
@@ -177,12 +201,31 @@ public class ListeningClipAdminService implements ListeningClipAdminUseCase {
                 lines != null ? ListeningDraftMapper.lines(lines) : base.lines(), questions);
     }
 
+    /** Thêm/bớt câu thoại thì tìm lại đúng câu căn cứ cũ; không còn câu đó thì bỏ. Số câu không đổi thì giữ chỉ số. */
+    private static Integer relocated(Integer evidence, StoredClip stored, List<LineDraft> lines) {
+        if (evidence == null || lines == null || lines.size() == stored.transcript().size()) {
+            return evidence;
+        }
+        if (evidence < 0 || evidence >= stored.transcript().size()) {
+            return null;
+        }
+        Line old = stored.transcript().get(evidence);
+        for (int i = 0; i < lines.size(); i++) {
+            LineDraft line = lines.get(i);
+            if (line.speaker() != null && line.en() != null && line.speaker().strip().equals(old.speaker())
+                    && line.en().strip().equals(old.en())) {
+                return i;
+            }
+        }
+        return null;
+    }
+
     private static ClipSpec spec(StoredClip stored) {
         return new ClipSpec(null, null, stored.title(), stored.topic(), stored.cefrLevel(), stored.voices(),
                 stored.transcript().stream().map(l -> new ClipSpec.Line(null, l.speaker(), l.en(), l.vi())).toList(),
                 stored.questions().stream()
                         .map(q -> new ClipSpec.Question(null, q.type(), q.text(), q.options(), q.answer(),
-                                q.explanation()))
+                                q.explanation(), q.evidenceLine()))
                         .toList());
     }
 
@@ -206,7 +249,7 @@ public class ListeningClipAdminService implements ListeningClipAdminUseCase {
                 c.durationSec(), c.ttsModel(), c.voices(),
                 c.transcript().stream().map(l -> new LineDraft(null, l.speaker(), l.en(), l.vi())).toList(),
                 c.questions().stream().map(q -> new QuestionDetail(q.questionId(), q.type(), q.text(), q.options(),
-                        q.answer(), q.explanation(), q.status())).toList(),
+                        q.answer(), q.explanation(), q.evidenceLine(), q.status())).toList(),
                 url, AudioFingerprint.of(spec(c)), c.retiredAt());
     }
 

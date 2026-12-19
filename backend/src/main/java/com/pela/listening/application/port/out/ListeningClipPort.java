@@ -1,5 +1,6 @@
 package com.pela.listening.application.port.out;
 
+import com.pela.listening.application.port.in.ListeningClipAdminUseCase.ClipSummary;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -13,7 +14,7 @@ public interface ListeningClipPort {
     }
 
     record StoredQuestion(UUID questionId, String type, String text, List<String> options, String answer,
-            String explanation, String status) {
+            String explanation, Integer evidenceLine, String status) {
     }
 
     /** @param audioPath đường dẫn trong bucket listening-audio; {@code pending://} = chưa có audio */
@@ -27,7 +28,7 @@ public interface ListeningClipPort {
     }
 
     record NewQuestion(UUID questionId, String type, String text, List<String> options, String answer,
-            String explanation) {
+            String explanation, Integer evidenceLine) {
     }
 
     record NewClip(UUID clipId, String title, String topic, String cefrLevel, String audioPath, int durationSec,
@@ -39,16 +40,26 @@ public interface ListeningClipPort {
             Integer durationSec, String ttsModel, String audioFormat) {
     }
 
-    record QuestionChange(UUID questionId, String text, List<String> options, String answer, String explanation) {
+    record QuestionChange(UUID questionId, String text, List<String> options, String answer, String explanation,
+            Integer evidenceLine) {
     }
 
-    /** Topic có bài nghe chơi được ở cấp này, kèm số bài. */
-    Map<String, Integer> topics(String level);
+    /** @param bestStars sao cao nhất learner đạt trong các bài của topic; null = chưa làm bài nào */
+    record TopicProgress(String topic, int clipCount, int completedCount, Integer bestStars) {
+    }
+
+    /** Topic có bài nghe chơi được ở cấp này, kèm số bài và tiến độ của learner (chỉ tính bài còn chơi được). */
+    List<TopicProgress> topics(UUID userId, String level);
 
     /** Sắp theo order_index (Listening.Select.Source). */
     List<PlayableClip> playableClips(String topic, String level);
 
     Optional<StoredClip> find(UUID clipId);
+
+    List<ClipSummary> page(String status,
+            String topic, String cefrLevel, String q, int offset, int limit);
+
+    long count(String status, String topic, String cefrLevel, String q);
 
     /** Thêm bài nghe + câu hỏi với order_index = max + 1 trong (cefr_level, topic); trả order_index. */
     int insert(NewClip clip);

@@ -1,11 +1,12 @@
 import { MagnifyingGlass } from '@phosphor-icons/react'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { formatDate, todayVn, validateDateRange, type DateRangeError } from '@/core/format'
+import { PERIODS, todayVn, validateDateRange, type DateRangeError } from '@/core/format'
 import type { TableUrl } from '@/core/hooks/useTableUrlState'
 import { Button } from '../button'
 import { Input } from '../input'
 import { errorId } from '../lib/ids'
+import { cn } from '../lib/cn'
 
 export const SEARCH_DEBOUNCE_MS = 300
 
@@ -28,12 +29,19 @@ export function DataTableToolbar({
   searchLabel,
   selects = [],
   dateRange = false,
+  periods = false,
+  dateLabels,
   children,
 }: {
   url: TableUrl
-  searchLabel: string
+  /** Nhãn ô tìm; bỏ trống thì không có ô tìm (trang không tìm theo chữ, vd. Report). */
+  searchLabel?: string
   selects?: SelectFilter[]
   dateRange?: boolean
+  /** Nút kỳ nhanh Ngày / Tuần / Tháng / Năm đặt khoảng ngày (cần `dateRange` và `period` ở schema của trang). */
+  periods?: boolean
+  /** Nhãn của hai ô ngày khi cần nói rõ ngày nào (vd. "Đăng ký từ ngày"); mặc định "Từ ngày" / "Đến ngày". */
+  dateLabels?: { from: string; to: string }
   children?: ReactNode
 }) {
   const { t } = useTranslation()
@@ -77,21 +85,14 @@ export function DataTableToolbar({
   }
 
   const rangeId = `${id}-range`
-  const summary =
-    state.from && state.to
-      ? t('table.rangeBoth', { from: formatDate(state.from), to: formatDate(state.to) })
-      : state.from
-        ? t('table.rangeFrom', { from: formatDate(state.from) })
-        : state.to
-          ? t('table.rangeTo', { to: formatDate(state.to) })
-          : null
-
   return (
     <search aria-label={t('table.filters')} className="mb-4 flex shrink-0 flex-wrap items-start gap-3">
-      <div className="relative w-80 max-w-full">
-        <MagnifyingGlass aria-hidden="true" size={20} weight="bold" className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-gray-400" />
-        <Input type="search" aria-label={searchLabel} placeholder={searchLabel} value={draft} onChange={(e) => setDraft(e.target.value)} className="pl-11" />
-      </div>
+      {searchLabel ? (
+        <div className="relative w-80 max-w-full">
+          <MagnifyingGlass aria-hidden="true" size={20} weight="bold" className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-gray-400" />
+          <Input type="search" aria-label={searchLabel} placeholder={searchLabel} value={draft} onChange={(e) => setDraft(e.target.value)} className="pl-11" />
+        </div>
+      ) : null}
       {selects.map((s) => (
         <select
           key={s.key}
@@ -108,12 +109,31 @@ export function DataTableToolbar({
           ))}
         </select>
       ))}
+      {dateRange && periods ? (
+        <div role="group" aria-label={t('table.period.label')} className="flex h-12 items-center gap-1 rounded-full bg-gray-100 p-1">
+          {PERIODS.map((p) => (
+            <button
+              key={p}
+              type="button"
+              aria-pressed={state.period === p}
+              title={t(`table.period.hint.${p}`)}
+              onClick={() => url.setPeriod(state.period === p ? null : p)}
+              className={cn(
+                'h-full cursor-pointer rounded-full px-4 font-display font-bold transition-colors',
+                state.period === p ? 'bg-white text-blue-700 shadow-sm' : 'text-gray-500 hover:text-gray-900',
+              )}
+            >
+              {t(`table.period.${p}`)}
+            </button>
+          ))}
+        </div>
+      ) : null}
       {dateRange ? (
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2">
             <Input
               type="date"
-              aria-label={t('table.dateFrom')}
+              aria-label={dateLabels?.from ?? t('table.dateFrom')}
               aria-describedby={rangeError ? errorId(rangeId) : undefined}
               invalid={rangeError !== null}
               max={todayVn()}
@@ -126,7 +146,7 @@ export function DataTableToolbar({
             </span>
             <Input
               type="date"
-              aria-label={t('table.dateTo')}
+              aria-label={dateLabels?.to ?? t('table.dateTo')}
               aria-describedby={rangeError ? errorId(rangeId) : undefined}
               invalid={rangeError !== null}
               max={todayVn()}
@@ -139,8 +159,6 @@ export function DataTableToolbar({
             <p id={errorId(rangeId)} role="alert" className="text-caption font-bold text-coral-700">
               {t(`table.rangeError.${rangeError}`)}
             </p>
-          ) : summary ? (
-            <p className="text-caption font-semibold text-gray-500">{summary}</p>
           ) : null}
         </div>
       ) : null}

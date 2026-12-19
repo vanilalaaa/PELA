@@ -1,0 +1,155 @@
+package com.pela.identity.application.usecase;
+
+import com.pela.identity.application.port.in.ReauthUseCase;
+import com.pela.identity.application.port.out.ReauthStorePort;
+import com.pela.identity.application.port.out.ReauthStorePort.PendingOtp;
+import com.pela.identity.application.port.out.SupabaseAuthPort.LogoutScope;
+import com.pela.identity.application.port.out.UserAccountPort;
+import com.pela.identity.domain.ReauthPurpose;
+import com.pela.identity.domain.SecretHash;
+import com.pela.identity.domain.UserAccount;
+import com.pela.shared.application.port.out.ClockPort;
+import com.pela.shared.application.port.out.EmailPort;
+import com.pela.shared.application.port.out.SecureTokenPort;
+import com.pela.shared.application.port.out.SettingsPort;
+import com.pela.shared.domain.exception.NotFoundException;
+import com.pela.shared.domain.exception.ServiceUnavailableException;
+import com.pela.shared.domain.exception.TooManyRequestsException;
+import com.pela.shared.domain.exception.ValidationFailedException;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+/**
+ * ADR 0013: mật khẩu sai tính chung bộ đếm khoá đăng nhập (SEC-5, qua {@link Reauthentication}); OTP sai
+ * {@code reauth.otp_max_attempts} lần thì bị huỷ. Token và OTP chỉ lưu dạng hash.
+ */
+@Service
+public class ReauthService implements ReauthUseCase {
+
+    private static final Logger log = LoggerFactory.getLogger(ReauthService.class);
+    static final String TOKEN_TTL = "reauth.token_ttl_minutes";
+    static final String OTP_TTL = "reauth.otp_ttl_minutes";
+    static final String OTP_MAX_ATTEMPTS = "reauth.otp_max_attempts";
+    static final String OTP_RESEND = "reauth.otp_resend_seconds";
+    static final int OTP_DIGITS = 6;
+
+    private final UserAccountPort accounts;
+    private final ReauthStorePort store;
+    private final ReauthGate gate;
+    private final Reauthentication passwords;
+    private final SecureTokenPort tokens;
+    private final EmailPort email;
+    private final SettingsPort settings;
+    private final ClockPort clock;
+
+    ReauthService(UserAccountPort accounts, ReauthStorePort store, ReauthGate gate, Reauthentication passwords,
+            SecureTokenPort tokens, EmailPort email, SettingsPort settings, ClockPort clock) {
+        this.accounts = accounts;
+        this.store = store;
+        this.gate = gate;
+        this.passwords = passwords;
+        this.tokens = tokens;
+        this.email = email;
+        this.settings = settings;
+        this.clock = clock;
+    }
+
+    @Override
+    public ReauthToken reauthenticate(UUID userId, String rawPurpose, String password, String otp) {
+        ReauthPurpose purpose = purpose(rawPurpose);
+        boolean hasPassword = password != null && !password.isEmpty();
+        boolean hasOtp = otp != null && !otp.isEmpty();
+        if (hasPassword == hasOtp) {
+            throw new ValidationFailedException("VALIDATION_FAILED", "Send exactly one of password or otp",
+                    List.of(Map.of("field", "password", "message", "send exactly one of password or otp")));
+        }
+        UserAccount account = load(userId);
+        if (!purpose.allowedWithoutPassword() || hasPassword) {
+            gate.requirePassword(userId);
+        }
+        if (hasPassword) {
+            passwords.release(passwords.verify(account, password, "password"), LogoutScope.LOCAL);
+        } else {
+            verifyOtp(userId, purpose, otp);
+        }
+        Instant now = clock.now();
+        Instant expiresAt = now.plus(Duration.ofMinutes(settings.requiredInt(TOKEN_TTL)));
+        String token = tokens.newToken();
+        store.saveToken(userId, purpose.code(), ReauthGate.hash(token), expiresAt, now);
+        return new ReauthToken(token, expiresAt);
+    }
+
+    @Override
+    public Instant requestOtp(UUID userId, String rawPurpose) {
+        ReauthPurpose purpose = purpose(rawPurpose);
+        UserAccount account = load(userId);
+        if (!purpose.allowedWithoutPassword()) {
+            gate.requirePassword(userId);
+        }
+        Instant now = clock.now();
+        long resendSeconds = settings.requiredInt(OTP_RESEND);
+        store.findOtp(userId, purpose.code()).ifPresent(previous -> {
+            long waited = Duration.between(previous.sentAt(), now).toSeconds();
+            if (waited < resendSeconds) {
+                throw new TooManyRequestsException("OTP_RESEND_TOO_SOON", "Please wait before requesting a new code",
+                        Map.of("retryAfterSeconds", resendSeconds - waited));
+            }
+        });
+        int ttlMinutes = settings.requiredInt(OTP_TTL);
+        Instant expiresAt = now.plus(Duration.ofMinutes(ttlMinutes));
+        String code = tokens.newNumericCode(OTP_DIGITS);
+        store.saveOtp(userId, purpose.code(), otpHash(userId, purpose, code), now, expiresAt);
+        try {
+            email.send(account.email(), "reauth-otp-" + purpose.code(),
+                    Map.of("code", code, "minutes", String.valueOf(ttlMinutes)));
+        } catch (EmailPort.EmailException ex) {
+            log.warn("Reauth OTP email failed: userId={}", userId);
+            store.deleteOtp(userId, purpose.code());
+            throw new ServiceUnavailableException("EMAIL_UNAVAILABLE", "Email could not be sent", null);
+        }
+        return expiresAt;
+    }
+
+    private void verifyOtp(UUID userId, ReauthPurpose purpose, String otp) {
+        PendingOtp pending = store.findOtp(userId, purpose.code()).orElseThrow(ReauthService::otpExpired);
+        if (!clock.now().isBefore(pending.expiresAt())) {
+            store.deleteOtp(userId, purpose.code());
+            throw otpExpired();
+        }
+        if (SecretHash.matches(pending.codeHash(), otpHash(userId, purpose, otp))) {
+            store.deleteOtp(userId, purpose.code());
+            return;
+        }
+        int attempts = store.incrementOtpAttempts(userId, purpose.code());
+        int max = settings.requiredInt(OTP_MAX_ATTEMPTS);
+        if (attempts >= max) {
+            store.deleteOtp(userId, purpose.code());
+        }
+        throw new ValidationFailedException("INVALID_OTP", "Code is incorrect",
+                Map.of("field", "otp", "attemptsLeft", Math.max(0, max - attempts)));
+    }
+
+    private static ValidationFailedException otpExpired() {
+        return new ValidationFailedException("OTP_EXPIRED", "No valid code; request a new one",
+                List.of(Map.of("field", "otp", "message", "expired")));
+    }
+
+    private static String otpHash(UUID userId, ReauthPurpose purpose, String code) {
+        return SecretHash.of(userId.toString(), purpose.code(), code);
+    }
+
+    private static ReauthPurpose purpose(String raw) {
+        return ReauthPurpose.fromCode(raw).orElseThrow(() -> new ValidationFailedException("VALIDATION_FAILED",
+                "Unknown purpose", List.of(Map.of("field", "purpose", "message", "is not supported"))));
+    }
+
+    private UserAccount load(UUID userId) {
+        return accounts.findById(userId).orElseThrow(() -> new NotFoundException("Account not found"));
+    }
+}

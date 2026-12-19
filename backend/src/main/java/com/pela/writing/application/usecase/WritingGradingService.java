@@ -3,6 +3,8 @@ package com.pela.writing.application.usecase;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.pela.identity.application.port.in.GetCurrentUserUseCase;
 import com.pela.identity.domain.UserAccount;
+import com.pela.notification.application.port.in.NotifyUseCase;
+import com.pela.notification.domain.NotificationType;
 import com.pela.roadmap.application.port.in.VocabularyCatalogUseCase;
 import com.pela.shared.application.port.out.AiCallException;
 import com.pela.shared.application.port.out.ClockPort;
@@ -11,6 +13,7 @@ import com.pela.shared.application.port.out.IdGeneratorPort;
 import com.pela.shared.application.port.out.LlmPort;
 import com.pela.shared.application.port.out.LlmPort.LlmResult;
 import com.pela.shared.application.port.out.SettingsPort;
+import com.pela.srs.application.port.in.PromoteMisusedWordsUseCase;
 import com.pela.srs.application.port.in.ReviewQueueUseCase;
 import com.pela.writing.application.port.in.GradeWritingUseCase;
 import com.pela.writing.application.port.out.WritingGradedEventPort;
@@ -34,8 +37,6 @@ import com.pela.writing.domain.WritingGrading.LocatedIssue;
 import com.pela.writing.domain.WritingGrading.StarBand;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -73,15 +74,17 @@ public class WritingGradingService implements GradeWritingUseCase {
     private final GetCurrentUserUseCase users;
     private final VocabularyCatalogUseCase vocabulary;
     private final ReviewQueueUseCase reviewQueue;
+    private final PromoteMisusedWordsUseCase promoteWords;
     private final SettingsPort settings;
     private final ClockPort clock;
     private final IdGeneratorPort ids;
     private final WritingGradedEventPort gradedEvents;
+    private final NotifyUseCase notifications;
 
     public WritingGradingService(WritingSubmissionPort submissions, WritingPromptPort prompts, LlmPort llm,
             ContentFilterPort contentFilter, GetCurrentUserUseCase users, VocabularyCatalogUseCase vocabulary,
-            ReviewQueueUseCase reviewQueue, SettingsPort settings, ClockPort clock, IdGeneratorPort ids,
-            WritingGradedEventPort gradedEvents) {
+            ReviewQueueUseCase reviewQueue, PromoteMisusedWordsUseCase promoteWords, SettingsPort settings, ClockPort clock, IdGeneratorPort ids,
+            WritingGradedEventPort gradedEvents, NotifyUseCase notifications) {
         this.submissions = submissions;
         this.prompts = prompts;
         this.llm = llm;
@@ -89,10 +92,12 @@ public class WritingGradingService implements GradeWritingUseCase {
         this.users = users;
         this.vocabulary = vocabulary;
         this.reviewQueue = reviewQueue;
+        this.promoteWords = promoteWords;
         this.settings = settings;
         this.clock = clock;
         this.ids = ids;
         this.gradedEvents = gradedEvents;
+        this.notifications = notifications;
     }
 
     @Override
@@ -223,11 +228,24 @@ public class WritingGradingService implements GradeWritingUseCase {
         if (!saved) {
             return;
         }
-        // Ngay sau commit: gamification (star_event, streak, Final Test, thông báo) — hiện là no-op
+        // Ngay sau commit: gamification (star_event, streak, Final Test)
         gradedEvents.writingGraded(new WritingGraded(claimed.submissionId(), claimed.userId(), stars, gradedAt));
+        notifyGraded(claimed);
         log.info("Writing graded: submission={}, score={}, stars={}, issues={}, words={}, template v{}, model={}",
                 claimed.submissionId(), score, stars, issues.size(), suggestions.size(), result.templateVersion(),
                 result.model());
+    }
+
+    /** K15: không đi qua {@link WritingGradedEventPort} vì job tạo bù gửi lại cả bài cũ. */
+    private void notifyGraded(Claimed claimed) {
+        try {
+            notifications.notify(claimed.userId(), NotificationType.WRITING_GRADED,
+                    Map.of("submissionId", claimed.submissionId().toString()),
+                    "writing_graded:" + claimed.submissionId());
+        } catch (RuntimeException e) {
+            log.warn("writing_graded notification failed: submission={}, {}", claimed.submissionId(),
+                    e.getClass().getSimpleName());
+        }
     }
 
     /** BR-30 chọn từ; từ có sẵn trong kho chung được đẩy vào hàng ôn hôm nay (BR-9), từ khác chờ learner bấm thêm. */
@@ -249,12 +267,11 @@ public class WritingGradingService implements GradeWritingUseCase {
                 new WorthLearningWords.Context(CefrLevel.parse(learner.cefrLevel()), repeatedWords, catalogue, inPool,
                         settings.requiredInt(VOCAB_MAX_SETTING)));
 
-        LocalDate today = LocalDate.ofInstant(clock.now(), zoneOf(learner));
         List<SuggestionToSave> result = new ArrayList<>();
         for (WorthLearningWords.Selected word : selected) {
             if (word.catalogueWord().isPresent()) {
                 UUID vocabId = word.catalogueWord().get().vocabId();
-                UUID cardId = reviewQueue.pushForReviewToday(userId, vocabId, today);
+                UUID cardId = promoteWords.promote(userId, vocabId);
                 result.add(new SuggestionToSave(ids.newId(), userId, word, "auto_added", vocabId, cardId));
             } else {
                 result.add(new SuggestionToSave(ids.newId(), userId, word, "suggested", null, null));
@@ -265,14 +282,6 @@ public class WritingGradingService implements GradeWritingUseCase {
 
     private boolean isClean(String text) {
         return text == null || text.isBlank() || contentFilter.check(text).allowed();
-    }
-
-    private static ZoneId zoneOf(UserAccount learner) {
-        try {
-            return ZoneId.of(learner.timezone());
-        } catch (Exception e) {
-            return ZoneId.of("Asia/Ho_Chi_Minh");
-        }
     }
 
     /** Một phần tử của setting star.writing_bands. */

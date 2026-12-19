@@ -36,8 +36,8 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 
 /**
- * UC-11: danh sách theo order_index (Listening.Select.Source), chi tiết bài không lộ đáp án/transcript, chấm lô đáp án
- * thô ở server (BR-23), sao theo BR-16 và chỉ cộng phần tăng khi làm lại (BR-36).
+ * UC-11: danh sách theo order_index (Listening.Select.Source), chi tiết bài kèm đáp án, giải thích và lời thoại để
+ * app giải thích ngay sau từng câu (Listening.Answer.Explain), chấm lại lô đáp án thô ở server (BR-23), sao theo BR-16 và chỉ cộng phần tăng khi làm lại (BR-36).
  */
 @Service
 public class ListeningPracticeService implements ListeningPracticeUseCase {
@@ -67,9 +67,9 @@ public class ListeningPracticeService implements ListeningPracticeUseCase {
     }
 
     @Override
-    public List<TopicItem> topics(String level) {
-        return clips.topics(requireLevel(level)).entrySet().stream()
-                .map(e -> new TopicItem(e.getKey(), e.getValue()))
+    public List<TopicItem> topics(UUID userId, String level) {
+        return clips.topics(userId, requireLevel(level)).stream()
+                .map(t -> new TopicItem(t.topic(), t.clipCount(), t.completedCount(), t.bestStars()))
                 .toList();
     }
 
@@ -93,11 +93,22 @@ public class ListeningPracticeService implements ListeningPracticeUseCase {
         Instant now = clock.now();
         String url = storage.signedUrl(StoragePort.LISTENING_AUDIO_BUCKET, clip.audioPath(), ttl);
         List<QuestionView> questions = activeQuestions(clip).stream()
-                .map(q -> new QuestionView(q.questionId(), q.type(), q.text(), q.options()))
+                .map(q -> new QuestionView(q.questionId(), q.type(), q.text(), q.options(), q.answer(), q.explanation(),
+                        evidenceLine(q, clip)))
                 .toList();
         Integer best = sessions.bestStars(userId, List.of(clipId)).get(clipId);
         return new ClipView(clip.clipId(), clip.title(), clip.topic(), clip.cefrLevel(), clip.durationSec(), url,
-                now.plus(ttl), questions, best);
+                now.plus(ttl), questions, transcript(clip), best);
+    }
+
+    /** Chỉ số ngoài lời thoại thì coi như không có căn cứ. */
+    private static Integer evidenceLine(StoredQuestion q, StoredClip clip) {
+        Integer line = q.evidenceLine();
+        return line == null || line < 0 || line >= clip.transcript().size() ? null : line;
+    }
+
+    private static List<TranscriptLine> transcript(StoredClip clip) {
+        return clip.transcript().stream().map(l -> new TranscriptLine(l.speaker(), l.en(), l.vi())).toList();
     }
 
     @Override
@@ -163,11 +174,8 @@ public class ListeningPracticeService implements ListeningPracticeUseCase {
                             a.correct(), q == null ? null : q.explanation());
                 })
                 .toList();
-        List<TranscriptLine> transcript = clip.transcript().stream()
-                .map(l -> new TranscriptLine(l.speaker(), l.en(), l.vi()))
-                .toList();
         return new SessionResult(sessionId, clip.clipId(), correct, total, stars, previousBest,
-                ListeningStars.added(stars, previousBest), completedAt, results, transcript);
+                ListeningStars.added(stars, previousBest), completedAt, results, transcript(clip));
     }
 
     private static Map<UUID, String> answersByQuestion(SubmitCommand command, List<StoredQuestion> questions) {

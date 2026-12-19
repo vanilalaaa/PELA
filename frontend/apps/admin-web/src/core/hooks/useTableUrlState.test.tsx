@@ -1,6 +1,6 @@
 import { act, render } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseTableState, useTableUrlState, type TableUrl, type TableUrlSchema } from './useTableUrlState'
 
 const schema: TableUrlSchema = {
@@ -27,7 +27,7 @@ const parse = (qs: string) => parseTableState(new URLSearchParams(qs), schema)
 
 describe('parseTableState', () => {
   it('URL rỗng → mặc định', () => {
-    expect(parse('')).toEqual({ q: '', selects: { status: null }, from: null, to: null, sort: { field: 'createdAt', dir: 'desc' }, page: 1, pageSize: 20 })
+    expect(parse('')).toEqual({ q: '', selects: { status: null }, from: null, to: null, period: null, sort: { field: 'createdAt', dir: 'desc' }, page: 1, pageSize: 20 })
   })
   it('đọc đủ giá trị hợp lệ', () => {
     const s = parse('q=ha&status=active&from=2026-11-01&to=2026-11-30&sort=name:asc&page=3&pageSize=50')
@@ -139,5 +139,81 @@ describe('useTableUrlState', () => {
     const { out } = setup('/?tab=info')
     act(() => out.url.setSelect('status', 'active'))
     expect(out.search).toContain('tab=info')
+  })
+})
+
+
+describe('kỳ nhanh (period)', () => {
+  const periodSchema: TableUrlSchema = { ...schema, period: true }
+  const parseP = (qs: string) => parseTableState(new URLSearchParams(qs), periodSchema)
+
+  beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-12-03T05:00:00Z') }))
+  afterEach(() => vi.useRealTimers())
+
+  function setupP(url: string) {
+    const out = {} as { url: TableUrl; search: string }
+    function Probe() {
+      const u = useTableUrlState(periodSchema)
+      Object.assign(out, { url: u, search: useLocation().search })
+      return null
+    }
+    const router = createMemoryRouter([{ path: '/', element: <Probe /> }], { initialEntries: [url] })
+    render(<RouterProvider router={router} />)
+    return { out, router }
+  }
+
+  it('kỳ chỉ đứng khi khoảng ngày khớp kỳ tính từ hôm nay; lệch thì bỏ kỳ nhưng giữ ngày', () => {
+    expect(parseP('period=week&from=2026-11-27&to=2026-12-03').period).toBe('week')
+    const stale = parseP('period=week&from=2026-11-20&to=2026-11-26')
+    expect(stale.period).toBeNull()
+    expect([stale.from, stale.to]).toEqual(['2026-11-20', '2026-11-26'])
+    expect(parseP('period=week').period).toBeNull()
+    expect(parseP('period=decade&from=2026-12-03&to=2026-12-03').period).toBeNull()
+  })
+
+  it('schema không bật period thì bỏ qua khóa period', () => {
+    expect(parse('period=day&from=2026-12-03&to=2026-12-03').period).toBeNull()
+  })
+
+  it('setPeriod đặt khoảng ngày theo giờ Việt Nam, ghi period lên URL, về trang 1', () => {
+    const { out } = setupP('/?page=3')
+    act(() => out.url.setPeriod('month'))
+    expect(out.search).toBe('?from=2026-11-04&to=2026-12-03&period=month')
+    expect(out.url.state.period).toBe('month')
+    act(() => out.url.setPeriod('day'))
+    expect(out.search).toBe('?from=2026-12-03&to=2026-12-03&period=day')
+  })
+
+  it('đổi bộ lọc khác không làm mất kỳ', () => {
+    const { out } = setupP('/?period=week&from=2026-11-27&to=2026-12-03')
+    act(() => out.url.setSelect('status', 'active'))
+    expect(out.url.state.period).toBe('week')
+    expect(out.search).toContain('period=week')
+  })
+
+  it('Admin sửa ngày bằng tay thì bỏ chọn kỳ; ngày vẫn là ngày vừa nhập', () => {
+    const { out } = setupP('/?period=week&from=2026-11-27&to=2026-12-03')
+    act(() => out.url.setRange('2026-11-27', '2026-12-02'))
+    expect(out.url.state.period).toBeNull()
+    expect(out.search).toBe('?from=2026-11-27&to=2026-12-02')
+  })
+
+  it('bấm lại kỳ đang chọn (setPeriod null) bỏ kỳ và xóa khoảng ngày; Xóa bộ lọc bỏ cả kỳ', () => {
+    const { out } = setupP('/?period=year&from=2025-12-04&to=2026-12-03&q=x')
+    act(() => out.url.setPeriod(null))
+    expect(out.search).toBe('?q=x')
+    act(() => out.url.setPeriod('week'))
+    act(() => out.url.clearFilters())
+    expect(out.search).toBe('')
+    expect(out.url.state.period).toBeNull()
+    expect(out.url.hasFilters).toBe(false)
+  })
+
+  it('kỳ nằm trên URL: Back khôi phục kỳ trước đó', async () => {
+    const { out, router } = setupP('/')
+    act(() => out.url.setPeriod('week'))
+    act(() => out.url.setPeriod('month'))
+    await act(() => router.navigate(-1))
+    expect(out.url.state.period).toBe('week')
   })
 })

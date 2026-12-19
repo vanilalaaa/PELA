@@ -4,4 +4,7 @@ package com.pela.shared.application.port.out;
 public interface SecureTokenPort {
 
     String newToken();
+
+    /** Mã số ngẫu nhiên an toàn gồm đúng {@code digits} chữ số (OTP). */
+    String newNumericCode(int digits);
 }

@@ -2,55 +2,145 @@
 
 Việc đã biết phải làm nhưng chưa tới lượt. Khi bắt đầu một mục, ghi mã UC/BR liên quan vào PR và xoá mục khỏi đây.
 
+## Đã chốt lô A–H (07/12/2026) - việc cần làm
+
+Kết luận từng điểm ở `docs/api-requests.md` (bảng "Quyết định đã chốt" K1–K37 và "Đối chiếu lô G" C1–C14), cách hiểu SRS ở
+ADR 0008–0012. K34–K37 chốt 16/12/2026.
+
+- **Buổi chạy thử Supabase dev (K2):** gom V20–V22, ban/unban, signed upload, Gemini thật vào MỘT buổi có người dùng tham
+  gia. Chuẩn bị trước: lệnh `pg_dump` backup, danh sách từng bước, số lượt Gemini dự kiến. Không chạy khi chưa được đồng ý.
+- **Còn chờ người dùng:** thông tin SMTP (K22/C11), email hỗ trợ (K19), cấu hình Firebase (K20), tạo bucket
+  `vocabulary-media` (K1).
+- **Đã chốt 10/12:** lọc `source` ở app-reports (C14, làm); API-17 tách `sync/push` + `sync/pull`, chốt openapi trước,
+  code sau lô A–H; API-25 thay bằng `/me/reauth` + `/me/reauth/otp` và quy tắc tài khoản chỉ Google (ADR 0013).
+- **Chưa chốt:** các điểm "Tự quyết, cần xác nhận" của lô 2.
+- **Mobile, ADR 0013 (backend xong 10/12):** `AccountRepository` đổi sang `/me/reauth` (+ `/me/reauth/otp`), gửi
+  `reauthToken` cho đổi email, đổi mật khẩu, xoá tài khoản; tài khoản Google (`hasPassword = false`) xoá bằng OTP email
+  thay cho gõ "XÓA"; ẩn đổi email/mật khẩu khi `hasPassword = false`. Cần màn nhập OTP (Figma).
+
 ## Roadmap / Final Test / Placement (P11–P15)
 
-- **P13 lô G — Topic phải có ≥ 20 từ mới được publish (BR-20):** Final Test rút ngẫu nhiên 20 câu từ từ vựng của
-  Topic (`final_test.question_count`); publish Topic ít hơn thì không sinh đủ đề. Kiểm tra ở use case publish lộ
-  trình, trả 422. `topic_final_test_pool` không dùng ở R1.0.
-- **Làm tiếp bài thi dở (BR-19, BR-20, AS-12):** V13 đã thêm `status`, `questions`, `deadline_at`, `submitted_at`
-  cho `final_test_attempt`, `placement_test_attempt`, `level_up_attempt`. Use case start phải: tính lượt ngay khi
-  start; nếu còn bài `in_progress` chưa quá `deadline_at` thì trả lại đúng bài đó (cùng `questions`, kèm đáp án đã lưu
-  trong `answer_log` với `context_id = attempt_id`) thay vì tạo mới — cần sửa OpenAPI (endpoint hoặc trường trả về bài
-  đang làm). Quá hạn: `expired`, chấm phần đã trả lời, câu trống tính sai; Placement vẫn xếp cấp theo bảng tỉ lệ BR-19.
-  Placement/Final Test không có giờ làm bài: `deadline_at = attempted_at + assessment.abandon_timeout_minutes` chỉ để
-  đóng bài bỏ dở, không hiển thị. Level-Up dùng `level_up.duration_minutes`, có hiển thị.
-- **Chấm lại từ đáp án thô (BR-23):** bản ghi `answer_log` mới phải có `question_type`, `question_payload`,
-  `user_answer`; `is_correct` do server tính từ `user_answer` + vocabulary / `questions` của attempt, kiểm tra vocab
-  thuộc Lesson/Topic và phương án đúng có trong các phương án đã phát.
+- **Lưu đáp án giữa chừng cho bài thi online (Placement, Level-Up, Final Test):** start đã trả lại lượt `in_progress`
+  còn hạn (`resumed = true`), quá hạn thì đóng `expired` và chấm. Chưa có endpoint lưu đáp án giữa chừng nên làm tiếp
+  chỉ trả lại bộ câu, không trả đáp án đã chọn; nếu cần thì thêm `PUT .../{attemptId}/answers` ghi vào `answer_log`.
+- **Lô 3 (11/12/2026) - backend xong K6, K7, K23, K24, K27:**
+  - K6: chỉ lên cấp khi mọi Topic đã phát hành của cấp đều completed; hết C2 chỉ đánh dấu completed; thông báo
+    `level_completed` (payload {level, nextLevel}). Mobile chưa hiển thị thông báo theo `type` - cần thêm chữ cho loại này.
+  - K7: đã đúng sẵn (`placeAt` chỉ đánh dấu completed các cấp thấp hơn, không thêm từ vào kho ôn).
+  - K23: dùng lại từ theo (lower(trim(word)), part_of_speech), xem dòng K23 ở `docs/api-requests.md`. Index
+    `uq_vocab_curated` dùng `coalesce(part_of_speech, '')` nên NULL không làm thủng khoá; `part_of_speech` so khớp không
+    phân biệt hoa thường ở tầng ứng dụng (index thì có). Sửa nội dung từ dùng chung áp dụng cho mọi Topic; đổi chữ/từ
+    loại của từ dùng chung → 409 `WORD_SHARED`.
+  - K24: Topic đã phát hành không sửa `partOfSpeech`; `DELETE /admin/topics/{id}` xoá hẳn Topic nháp (từ không còn ai
+    dùng cũng bị xoá).
+  - K27: `GET`/`PUT /admin/survey-mapping` thay cả bảng luật (luật cũ tắt, giữ dòng).
+  - Admin-web cần nối: severity `info` + `details` của issue nhập lộ trình, nút xoá Topic nháp, trang ánh xạ khảo sát.
+- **Tách từ theo nghĩa (sense) cho từ nhiều nghĩa cùng từ loại — sau R1.0.**
+- **Đồng bộ Challenge làm offline (UC-21 A1, BR-23):** app sinh phiên offline bằng `composeChallenge` + `generateItems`
+  với seed = fnv1a32("{userId}:{date}:{type}") và session_id = `deterministicQuestionId(seed, 0)`. Server hiện chỉ chấm
+  phiên do chính server sinh (`POST /challenge/{id}/complete`); nhận phiên sinh trên máy (kiểm tra payload bằng
+  `isPayloadConsistentWithVocab`) thuộc module sync (UC-14). Nhiễu của app offline phải lấy từ cùng kho từ cấp hiện tại
+  thì mới ra đúng bộ câu như server.
+- **Lô 4 (11/12/2026) - backend xong K8, K9, K10 (ADR 0008):**
+  - K8: `/practice/hub` trả `challenge.type` của hôm nay (Chủ nhật thiếu từ thì `daily`).
+  - K9: Weekly = thẻ đến hạn → thẻ khác trong pool → từ đã học trong Lesson chưa vào pool (nguồn `new_vocab`) → lặp
+    lại; dưới `challenge.weekly.min_words` (10, migration V25) từ khác nhau thì Chủ nhật đó phát Daily (cả
+    `/challenge/weekly` lẫn `/challenge/daily` trả phiên `type = daily`). Bỏ 409 `NO_REVIEW_VOCABULARY`.
+    `composeChallenge` (TS) và `ChallengeComposer` (Java) thêm `learnedVocab`, test vector chung có ca mới.
+  - K10: nộp lại phiên đã hoàn thành → 200 `alreadyCompleted = true` với kết quả đã lưu; 409 `ALREADY_COMPLETED` chỉ
+    khi cùng ngày có phiên khác đã hoàn thành.
+  - Mobile (khi làm Challenge offline): dựng phiên Chủ nhật theo cùng luật K9 (cần danh sách từ đã học và
+    `challenge.weekly.min_words`), xử lý `alreadyCompleted` thay cho 409 khi gửi lại từ outbox.
+- **Home summary chưa có tiến độ kỹ năng Listening/Writing (SRS 4.2.3, API-23):** đã có trạng thái Challenge (lô D);
+  công thức `skills` theo SRS 4.2.3 cần dữ liệu Listening/Writing theo cấp, chưa làm.
 - **Giới hạn 20–300 từ (Writing) và tối đa 3 huy hiệu hiển thị (BR-22):** giữ CHECK/trigger trong DB, không có
   setting; use case kiểm tra trước để trả 422 rõ ràng thay vì lỗi ràng buộc DB.
 
+## Gamification
+
+- **Leaderboard qua Supabase Realtime (UC-12 bước 3, Leaderboard.Refresh.Realtime):** hiện client đọc
+  `GET /v1/leaderboard` (bảng `leaderboard_entry` tính lại theo `leaderboard.recompute_minutes`). Cần bật publication
+  Realtime cho `leaderboard_entry` (RLS đã có policy đọc công khai) và cho mobile subscribe để cập nhật không cần kéo lại.
+- **Nối các nguồn còn thiếu vào gamification:** challenge (Daily/Weekly), Lesson, Final Test đạt
+  (`RecordAchievementUseCase.finalTestPassed`), social (`friendsCountChanged` khi chấp nhận/huỷ kết bạn, chặn) và srs
+  (`wordsMasteredChanged`, AS-14) phải gọi port/in của gamification khi các module đó được làm.
+- **Final Test theo chu kỳ mở khoá (BR-20, ADR 0007 mục 4):** khi làm Final Test: chu kỳ 1 tối đa 3 lượt, mỗi chu kỳ
+  sau đúng 1 lượt với `attempt_number = 1`; trượt lượt cuối của chu kỳ thì `status = 'locked'`, ghi lại `locked_at`.
+  API Topic / Final Test trả `remaining_attempts` và tiến độ `stars_earned_since_lock`/`final_test.unlock_stars` (x/30).
+  Phần mở lượt khi đủ sao đã có ở `AccumulateFinalTestUnlockStarsUseCase`.
+
 ## Identity / Account
 
-- **Account.Delete (UC-04) và Admin.Accounts.Delete (UC-16):** khi tạo yêu cầu xoá phải gọi logout scope global (BR-33).
-  Đặt `status = 'pending_deletion'` và `deletion_requested_at`, rồi gọi `SupabaseAuthPort.logout(..., LogoutScope.GLOBAL)`.
-  Bộ lọc trạng thái tài khoản đã chặn mọi request `/v1/**` của tài khoản `pending_deletion`, nhưng refresh token phía Supabase vẫn cần thu hồi.
+- **OTP xác thực lại, review PR 32 (mức vừa, cần access token mới khai thác được):** `ReauthService.verifyOtp` so mã trước khi
+  tăng `attempts`, nên nhiều request song song thử được hơn `reauth.otp_max_attempts`; nhập sai đủ số lần thì xoá dòng OTP, làm
+  mất luôn khoảng chờ `reauth.otp_resend_seconds`. Hướng sửa: tăng `attempts` có điều kiện trước khi so mã, và giữ dòng đã
+  huỷ tới hết thời gian chờ.
+- **Gọi Supabase/SMTP trong transaction, review PR 32:** cần danh sách chỗ cụ thể từ người review (tìm nhanh theo
+  `tx.inTransaction` chưa thấy lời gọi nào). Hướng sửa: chuyển lời gọi ra sau commit, có thử lại như `auth_ban_sync`.
+- **Ban Supabase khi khoá/xoá (lô G):** `SupabaseAuthPort.setBan` (`PUT /admin/users/{id}` với `ban_duration`)
+  mới test bằng mock; cần kiểm trên Supabase dev rằng ban thu hồi refresh token như mong đợi.
+- **Bucket `avatars` (riêng tư) chưa tạo trên Supabase:** tạo trên Dashboard như `imports` / `listening-audio`
+  trước khi chạy `POST /v1/account/avatar` ở dev (Flyway không quản lý schema storage).
+- **Google Sign-In thật chưa cấu hình:** bật provider Google trong Supabase Auth (Client ID web + Android/iOS) và kiểm
+  tra `POST /v1/auth/social-login` với ID token thật; hiện chỉ test bằng mock `SupabaseAuthPort`.
 
-## Writing
+## Social (lô E)
 
-- **Gamification nhận sự kiện chấm Writing:** cài adapter thật cho `WritingGradedEventPort` (hiện là
-  `NoOpWritingGradedEventAdapter`), gọi ngay sau khi lưu kết quả chấm:
-  - `star_event` với unique theo (source `writing`, `submission_id`), để gửi lại không cộng trùng (BR-36);
-  - streak (BR-11);
-  - bộ đếm sao mở khoá Final Test (BR-20);
-  - thông báo `writing_graded`.
-  Kèm job tạo bù cho các bài `graded` trước khi có adapter (đọc `writing_submission` có `graded_at`, `stars_earned`).
+- **Lô 5 - backend xong K11–K14:**
+  - K11: tài khoản khả dụng = learner `status = 'active'`. Bạn bị đình chỉ/chờ xoá ẩn khỏi danh sách bạn, tìm kiếm, số
+    bạn và bảng xếp hạng Bạn bè; quan hệ không bị xoá, mở khoá thì hiện lại. Huỷ kết bạn khi không phải bạn → 204.
+  - K12: sai vai trò khi `respond` → 403 `REQUEST_ACTION_NOT_ALLOWED` (trước là 422).
+  - K13: chặn luôn 204, kể cả người bị đình chỉ/chờ xoá (vẫn ghi chặn) và id không tồn tại (bỏ qua); chỉ chặn chính
+    mình → 422.
+  - K14: `REPORT_PENDING` đổi thành `REPORT_ALREADY_OPEN` (backend, openapi, mobile). Gửi lại cùng `reportId` → 200 với
+    báo cáo cũ; `reportId` của người khác → 409 `REPORT_ID_CONFLICT`.
+  - `/profile/me` chỉ trả số liệu hiển thị; sửa thông tin qua `/account`; `wordsLearned` lấy `user_stats.words_mastered`
+    (D-7, AS-14).
+- **K34, K35 (16/12/2026) - backend xong:** báo cáo nhận với mọi learner đang tồn tại, cùng một kết quả; leaderboard chỉ xếp
+  hạng learner `active`, hạng liền mạch. Admin-web cần hiện `allTimeRank` ở chi tiết learner. Xoá hẳn tài khoản thì báo cáo về
+  người đó bị xoá theo (`ON DELETE CASCADE`), không còn dòng để xem lại.
+- **Thông báo `friend_accepted`:** chưa tạo (lô F chỉ nối `friend_request`; cài đặt không có công tắc riêng).
+- **Tìm kiếm người dùng chưa có index:** so khớp bằng `translate()` + `position()` quét bảng `users`. Đủ cho quy mô đồ
+  án; nhiều người dùng thì thêm cột chuẩn hoá + index trigram (`pg_trgm`).
+- **Danh sách bạn và lời mời chưa phân trang:** trả toàn bộ. Cần khi có giới hạn số bạn hoặc danh sách dài.
+- **Bảng xếp hạng Global chưa ẩn người đã chặn nhau:** BR-31 chỉ ghi Friends; nếu muốn ẩn cả Global thì lọc ở
+  `LeaderboardService`. Leaderboard nay trả `avatarUrl` dạng URL ký tạm (qua `GetPublicProfilesUseCase`).
+
+## Notification / phản hồi (lô F)
+
+- **Adapter FCM/APNs thật (SI-4):** hiện `LoggingPushAdapter` chỉ ghi loại + số thiết bị. Cần bạn đồng ý cấu hình
+  Firebase (service account chỉ ở backend) trước khi làm. Khi làm cần thêm tiêu đề/nội dung push theo ngôn ngữ của
+  learner (hiện payload chỉ có `type`, `notificationId`) và xoá token FCM trả lỗi "unregistered".
+- **Lô 6 - backend xong K15–K18 (ADR 0009):**
+  - K15: công tắc chỉ quyết định push; thông báo sự kiện luôn vào hộp thư. Nhắc học và sắp mất streak chỉ là push,
+    chống trùng bằng bảng `reminder_sent` (V26, mỗi loại tối đa 1 lần/ngày local); chưa có thiết bị thì không giữ lượt.
+  - K16: nhắc học khi tới `remind_time` và hôm nay chưa học; sắp mất streak từ
+    `notification.streak_at_risk_local_time` khi streak > 0, hôm qua có học, hôm nay chưa. Job quét 15 phút một lần.
+  - K17: `badge_earned` {badgeId} tạo khi trao huy hiệu. Nối thêm `writing_graded` {submissionId} khi chấm xong.
+  - K18: hộp thư chỉ lưu id, trả `actor` (tên, avatar hiện tại); ẩn thông báo từ người chặn nhau, bị khoá, đã xoá
+    (không tính vào `total`, `unreadCount`). Push có `actorName` lúc gửi; client dựng câu theo ngôn ngữ của thiết bị.
+  - `/settings/help`, `/settings/about` đọc JSON trong `system_setting`; liên kết điều khoản, chính sách và email hỗ trợ
+    đang null, cần nội dung thật.
+- **RLS:** V26 bật RLS cho `rag_generation_log`, `reauth_token`, `reauth_otp`, `auth_ban_sync` (bị sót ở V10, V23, V24);
+  `FlywayMigrationIT` kiểm mọi bảng `public`.
+- **Chưa nối `friend_overtake` (SI-4):** cần so thứ hạng trước/sau mỗi lần tính lại bảng xếp hạng và chốt tần suất báo.
+- **Mobile - hộp thư:** kiểu `AppNotification` (mock) còn `title`/`body`; khi nối API thì dựng từ `type`, `payload`,
+  `actor`.
+- **Ảnh chụp trong báo cáo sự cố (UC-31, `app_report.screenshot_path`):** chưa hỗ trợ tải ảnh. Cần signed upload URL
+  vào bucket riêng tư và xoá khi đóng báo cáo (DI-7).
+- **Dọn thông báo cũ (giữ 90 ngày):** chưa có job xoá.
+- **Job nhắc học quét toàn bộ learner mỗi 15 phút:** theo lô 500; quy mô lớn thì lọc theo giờ local trong SQL.
 
 ## Listening
 
-- **Gamification nhận sự kiện hoàn thành phiên nghe:** cài adapter thật cho `ListeningCompletedEventPort` (hiện là
-  `NoOpListeningCompletedEventAdapter`): `star_event` source `listening` với `starsAdded` (chỉ khi > 0, BR-36; cột
-  `stars` của star_event phải 1–6), streak (BR-11), bộ đếm mở khoá Final Test theo phần tăng (BR-20, BR-36). Job tạo
-  bù tính lại `starsAdded` từ `listening_session` theo thứ tự `completed_at`.
+- **Câu căn cứ cho nội dung đã có:** `docs/content/listening/PELA-Listening-Import.csv` và các bài đã nhập chưa có `evidence_line`;
+  thêm cột rồi nhập lại, hoặc chọn ở màn sửa bài. Chưa có thì app không tô câu nào.
 - **Dọn WAV tạm trong Storage:** xoá WAV tạm trong `imports/jobs/*` và `imports/clips/*` sau khi lưu. Hai bucket riêng
   tư `imports` và `listening-audio` đã được tạo trên Supabase (17/11/2026; Flyway không quản lý schema storage).
 - **Đổi model TTS (ADR 0005):** job sinh lại audio cho clip có `tts_model` cũ.
 
 ## RAG
 
-- **Admin.QuestionBank.Retire phải hết hạn cache (BR-25):** khi Admin retire một đề Writing, gọi
-  `ExpireRagCacheUseCase.expireBySourceTemplate(questionId)` (module rag, `port/in`) để các entry `rag_question_cache` có
-  `source_template_id` đó chuyển sang `expired`. Hàm đã có và có test; module admin chưa gọi vì chưa có.
 - **Chạy đo UC-24 trên Supabase dev và chấm đề (PER-3, PER-9):** bài đo đã viết (`RagLatencyTest`,
   `RagGenerationSampleTest`), cần chạy `RagLatencyTest` và `RagGenerationSampleTest` bằng `externalTest` (tốn quota Gemini),
   cho 2 người chấm `generated.csv`, rồi chạy `RagRatingReportTest`. Xem `docs/evaluation/rag/README.md`.
@@ -75,7 +165,50 @@ Việc đã biết phải làm nhưng chưa tới lượt. Khi bắt đầu mộ
   backoff, giới hạn `retry_count`, và dọn dòng `synced`. Nội dung bài và phiên dở đang ở `database.localStorage`
   (`lesson.content.*`, `lesson.progress.*`, `lesson.result.*`); chuyển sang bảng WatermelonDB cùng lúc.
 
+## Admin (lô G)
+
+- **Đã có (backend):** `/admin/me` PATCH, `/admin/admins`, `/admin/users` (+ suspend/unsuspend/DELETE), `/admin/reports`
+  (+ ban/ignore), `/admin/app-reports` (+ resolve/dismiss), `/admin/app-ratings`, `/admin/dashboard`, `/admin/activity-log`,
+  `/admin/question-bank` (list/detail/PATCH/retire, retire và sửa nội dung hết hạn cache RAG - BR-25), `/admin/imports/{id}/reprocess`,
+  `/cancel`, `/admin/uploads`, nhập `roadmap_csv` (`/admin/imports/{id}/roadmap`, `/roadmap/save`), `/admin/topics` (+ PATCH, publish).
+  Migration V20, V21. Job tự mở khoá 15 phút.
+- **Lô 2 (10/12/2026) - backend xong C1b–C16, K21, K26, K29:** lọc `from`/`to` theo `admin.dashboard_timezone`, `sort`
+  whitelist, `include=counts`; khoá hàng loạt trả `{succeeded, skipped}` (một id thì trả lỗi rõ ràng); email khi khoá;
+  ban từ báo cáo trả `{report, user, closedReportIds, authSync}`; lỗi Supabase ban/unban vào `auth_ban_sync`, `AuthBanSyncJob`
+  thử lại (backoff tối đa 60 phút), dashboard `pendingAuthSync`; chi tiết learner có `reportsAbout`, `reportsBy`, `activity`
+  (20 mục từ `star_event`); app-report có `reporter`, `related`, `screenshot` (URL ký 5 phút), đóng báo cáo thì xoá ảnh,
+  `ScreenshotCleanupJob` dọn lại; `/admin/app-ratings` có `trend` 12 điểm; `/admin/uploads` ảnh vào `vocabulary-media`
+  (`topicId` bắt buộc, trả `publicUrl`, `expiresAt`); `POST /admin/question-bank` tạo đề Writing thủ công (luật chung
+  `WritingPromptRules` = writingImport.ts, test vector chung); embedding lỗi → 503 `EMBEDDING_UNAVAILABLE`. Migration V24.
+  - Tự quyết, cần xác nhận: (1) "khoá đơn lẻ" = gửi đúng một id; (2) `sort` learner không có `lessonsCompleted` (cần SQL
+    xuyên module); (3) ảnh báo lỗi nằm ở bucket `imports`, learner chưa tải ảnh lên được; (4) ban khi tài khoản đã xoá hẳn
+    → tự đóng báo cáo rồi 409 `REPORTED_USER_DELETED`.
+  - **Admin-web cần đổi theo:** tên tham số/response ở các dòng "admin-web cần đổi" trong `docs/api-requests.md`.
+  - **Cần nhóm làm:** tạo bucket `vocabulary-media` (ADR 0010).
+- **Lệch so với yêu cầu admin-web (API-34, 36, 41–49):** xem mục "Đối chiếu lô G" trong `docs/api-requests.md`.
+- **Ánh xạ khảo sát (UC-18 bước 4, API-32), job `writing_file` (P15):** chưa làm. Xoá ảnh báo lỗi (DI-7) đã làm ở lô 2.
+
+## Writing (lô H)
+
+- **Đã có:** `GET/POST /practice/writing/drafts`, `PUT /drafts/{id}`, `GET /history` (phân trang, không gồm nháp),
+  `POST /vocab-suggestions/{id}/dismiss`. Migration V22 (`writing_submission.updated_at`, `writing.max_drafts`,
+  `writing.draft_max_chars`). `GET /submissions` giữ, ghi legacy.
+- **Lô 7 (15/12/2026) - backend xong K31, K32, K33 (ADR 0011):**
+  - K31: `PUT /drafts/{id}` bắt buộc `baseUpdatedAt`; bản server mới hơn thì ghi đè, giữ bản cũ ở `sync_conflict`
+    (`sync.conflict_retention_days`), trả `conflict`. Cùng nội dung thì không ghi. Job dọn bản quá hạn chạy 03:45 mỗi ngày.
+  - K32: `DELETE /drafts/{id}`, gọi lại vẫn 204; nháp đã nộp → 409 `DRAFT_ALREADY_SUBMITTED`.
+  - K33: `GET /submissions` đánh dấu deprecated; xoá khi mobile chuyển sang `/history` (`ApiWritingRepository.getHistory`).
+    `/history` đã có `scoreTrend` và `topIssueCategories` (Writing.History.List).
+- **Xoá nháp không kiểm phiên bản:** máy A xoá thì bản máy B vừa sửa cũng mất, không lưu vào `sync_conflict`.
+- **Sync (UC-14, P14A):** hợp đồng đã đủ trong openapi (gồm K36, K37); backend, migration và mobile chưa làm, phần việc kéo theo
+  ở ADR 0014. Chưa có job dọn `sync_log` (DI-2). Lesson đã có hạn 3 ngày (V27) nhưng chưa có mốc đồng bộ cuối, nên vẫn chỉnh
+  lùi giờ trong 3 ngày được cho tới khi có `sync_log`.
+
 ## Admin web
+
+- **Tính embedding bù cho đề Writing (`POST /admin/question-bank/embeddings/backfill`):** endpoint đã có trong openapi nhưng
+  chưa nối ở admin-web (đợt 2 chỉ làm nhập, danh sách, sửa, ngừng sử dụng). Cần một nút "Tính lại embedding" cho đề chưa có
+  vector (lỗi `EMBEDDING_UNAVAILABLE` khi lưu, đề seed `retired` chờ `EmbedMissingPromptsJob`), hiện số đề đã xử lý.
 
 - **Select dùng chung (U8):** thay `<select>` mặc định của trình duyệt (bộ lọc trạng thái ở `DataTableToolbar`, cỡ trang ở
   `Pagination`) bằng một `Select` dùng chung trong `core/ui`, cùng hình thức với `Input` (viền 2, bo 16, màu focus, trạng thái
