@@ -17,7 +17,7 @@ export function TierChip({ level, center = false, testID }: { level: CefrLevel; 
     <View style={[styles.chip, center ? styles.center : null]} testID={testID} accessible={false}>
       <RankBadge tier={CEFR_TIER[level] as RankTier} width={16} />
       <Text
-        style={[theme.typeScale.caption, styles.name, center ? styles.centerText : null, { color: theme.colors.textSecondary }]}
+        style={[center ? theme.typeScale.micro : theme.typeScale.caption, styles.name, center ? styles.centerText : null, { color: theme.colors.textSecondary }]}
         numberOfLines={2}
       >
         {t(`cefr.tier.${level}`)}
@@ -28,7 +28,7 @@ export function TierChip({ level, center = false, testID }: { level: CefrLevel; 
 
 const styles = StyleSheet.create({
   chip: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'stretch' },
-  center: { justifyContent: 'center' },
+  center: { justifyContent: 'center', alignSelf: 'center', maxWidth: '100%' },
   name: { flexShrink: 1 },
   centerText: { textAlign: 'center' },
 });
