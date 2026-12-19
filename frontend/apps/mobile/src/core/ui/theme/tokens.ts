@@ -241,6 +241,8 @@ export const componentColors = {
   },
   // Avatar 478:5590: ring trắng 3px + blue-500 (tổng 6px).
   avatarRing: { inner: palette.white, outer: palette.blue[500] },
+  // Bục Xếp hạng (LeaderboardPodium): vàng/bạc/đồng theo hạng 1/2/3, cùng cặp fill + ink với huy chương hạng; fill của vàng cũng là màu vương miện.
+  podium: { gold: palette.tier[3], silver: palette.tier[2], bronze: palette.tier[1] },
   // ProgressBar 503:9449: track ink-100, vệt sáng trắng 45%.
   progress: { track: palette.ink[100], highlight: 'rgba(255, 255, 255, 0.45)' },
   // AnswerOption 481:5935.

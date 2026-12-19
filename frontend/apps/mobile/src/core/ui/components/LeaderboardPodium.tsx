@@ -1,15 +1,12 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { rankTiers } from '../theme/tokens';
 import { useTheme } from '../theme';
 import { PelaIcon } from '../icons';
 import { avatarToneFor } from '../logic/avatarTone';
 import { Avatar } from './Avatar';
 import { LeaderboardStars, type LeaderboardPerson } from './LeaderboardRow';
 
-/** Huy chương theo hạng: vàng tier 3, bạc tier 2, đồng tier 1. */
-const medal = (rank: number) => rankTiers[rank === 1 ? 3 : rank === 2 ? 2 : 1];
 /** Chiều cao cả khối bục (gồm nắp) theo vị trí: giữa 150, trái 112, phải 92. */
 const PEDESTAL = [150, 112, 92];
 /** Nắp bục: mặt trên sáng hơn, rộng hơn thân mỗi bên 4dp để thành khối 3D. */
@@ -26,7 +23,7 @@ export function LeaderboardPodium({ people, testID }: { people: LeaderboardPerso
         const p = people[i];
         if (!p) return <View key={i} style={styles.place} />;
         const first = i === 0;
-        const m = medal(p.rank);
+        const m = theme.componentColors.podium[p.rank === 1 ? 'gold' : p.rank === 2 ? 'silver' : 'bronze'];
         return (
           <Pressable
             key={i}
@@ -39,7 +36,7 @@ export function LeaderboardPodium({ people, testID }: { people: LeaderboardPerso
               .filter(Boolean)
               .join(', ')}
           >
-            {first ? <PelaIcon name="Crown" size={32} /> : null}
+            {first ? <PelaIcon name="Crown" size={32} color={theme.componentColors.podium.gold.fill} /> : null}
             <View>
               <Avatar name={p.name} size={first ? 76 : 56} tone={avatarToneFor(p.name)} source={p.avatarUrl ? { uri: p.avatarUrl } : undefined} />
               <View style={[styles.medal, { backgroundColor: m.fill, borderColor: theme.colors.bgSurface }]}>
