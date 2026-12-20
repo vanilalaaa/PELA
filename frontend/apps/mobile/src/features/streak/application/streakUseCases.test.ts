@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { firstOfNextMonth, localDate, streakMode, weekDays, weekMonths } from './streakUseCases';
+import { describe, expect, it, vi } from 'vitest';
+import { firstOfNextMonth, localDate, pendingStreakLength, streakMode, weekDays, weekMonths } from './streakUseCases';
 import type { StreakRestore, StreakStatus } from './types';
 
 const status = (over: Omit<Partial<StreakStatus>, 'restore'> & { restore?: Partial<StreakRestore> } = {}): StreakStatus => ({
@@ -55,5 +55,56 @@ describe('localDate / weekMonths', () => {
   it('tuần nằm giữa hai tháng cần cả hai tháng', () => {
     expect(weekMonths('2026-12-31')).toEqual(['2026-12', '2027-01']);
     expect(weekMonths('2026-12-16')).toEqual(['2026-12']);
+  });
+});
+
+describe('pendingStreakLength', () => {
+  const history = (byMonth: Record<string, Array<[string, 'active' | 'restored']>>) =>
+    vi.fn(async (month: string) => ({ month, days: (byMonth[month] ?? []).map(([date, kind]) => ({ date, kind })) }));
+
+  it('đếm các ngày học liền ngay trước ngày lỡ, dừng ở chỗ đứt', async () => {
+    // Lỡ 19/12; học 14 đến 18/12 (5 ngày), 12/12 học nhưng 13/12 trống.
+    const get = history({
+      '2026-12': [['2026-12-12', 'active'], ['2026-12-14', 'active'], ['2026-12-15', 'active'], ['2026-12-16', 'active'], ['2026-12-17', 'active'], ['2026-12-18', 'active']],
+    });
+    expect(await pendingStreakLength('2026-12-19', get)).toBe(5);
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it('ngày đã khôi phục nối chuỗi', async () => {
+    const get = history({ '2026-12': [['2026-12-16', 'active'], ['2026-12-17', 'restored'], ['2026-12-18', 'active']] });
+    expect(await pendingStreakLength('2026-12-19', get)).toBe(3);
+  });
+
+  it('không có ngày học liền trước thì 0', async () => {
+    expect(await pendingStreakLength('2026-12-19', history({ '2026-12': [['2026-12-10', 'active']] }))).toBe(0);
+  });
+
+  it('chuỗi qua đầu tháng thì tải thêm tháng trước', async () => {
+    const get = history({
+      '2026-12': [['2026-12-01', 'active'], ['2026-12-02', 'active']],
+      '2026-11': [['2026-11-29', 'active'], ['2026-11-30', 'active']],
+    });
+    expect(await pendingStreakLength('2026-12-03', get)).toBe(4);
+    expect(get).toHaveBeenCalledWith('2026-11');
+  });
+
+  it('chuỗi qua cả năm mới', async () => {
+    const get = history({
+      '2027-01': [['2027-01-01', 'active']],
+      '2026-12': [['2026-12-30', 'active'], ['2026-12-31', 'active']],
+    });
+    expect(await pendingStreakLength('2027-01-02', get)).toBe(3);
+  });
+
+  it('dừng sau 24 tháng, không tải vô hạn', async () => {
+    const get = vi.fn(async (month: string) => {
+      const [y, m] = month.split('-').map(Number) as [number, number];
+      const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      return { month, days: Array.from({ length: last }, (_, i) => ({ date: `${month}-${String(i + 1).padStart(2, '0')}`, kind: 'active' as const })) };
+    });
+    const n = await pendingStreakLength('2026-12-19', get);
+    expect(get).toHaveBeenCalledTimes(24);
+    expect(n).toBeGreaterThan(600);
   });
 });

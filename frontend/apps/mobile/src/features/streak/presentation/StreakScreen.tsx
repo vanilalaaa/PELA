@@ -45,7 +45,7 @@ export function StreakScreen() {
   const bubble: { tone: 'sky' | 'coral' | 'mint'; key: string } | null = vm.justRestored
     ? { tone: 'mint', key: 'restored' }
     : mode === 'restorable'
-      ? { tone: 'sky', key: 'restorable' }
+      ? { tone: 'sky', key: vm.pending !== null && vm.pending > 0 ? 'restorableCount' : 'restorable' }
       : mode === 'restoreExhausted'
         ? { tone: 'coral', key: 'restoreExhausted' }
         : mode === 'lost'
@@ -53,6 +53,8 @@ export function StreakScreen() {
           : mode === 'none'
             ? { tone: 'sky', key: 'none' }
             : null;
+  /** 33d: số streak đang chờ khôi phục thay cho số 0 của server (chuỗi đã đứt chưa được khôi phục). */
+  const shownNumber = mode === 'restorable' && vm.pending !== null ? vm.pending : s.currentStreak;
   const pose = vm.justRestored ? 'celebrate' : mode === 'active' ? null : offer && mode === 'restorable' ? 'guide' : 'comfort';
   const muted = mode !== 'active';
 
@@ -91,28 +93,30 @@ export function StreakScreen() {
           <View style={styles.bubble}>
             <ChatBubble
               tone={bubble.tone}
-              message={t(`streak.bubble.${bubble.key}`, { count: s.currentStreak })}
+              message={t(`streak.bubble.${bubble.key}`, { count: vm.pending ?? s.currentStreak })}
               tail="bottom-left"
               testID="streak-bubble"
             />
           </View>
         ) : null}
         {pose ? <Mascot pose={pose} width={mode === 'restorable' ? 116 : 124} /> : null}
-        {mode === 'restorable' ? (
+        {mode === 'restorable' && vm.pending === null ? (
           <Text style={[theme.typeScale.bodyStrong, { color: theme.colors.textDisabled }]}>{t('streak.pendingLabel')}</Text>
         ) : (
           <>
             <View style={styles.numberRow}>
-              {muted ? (
+              {muted && mode !== 'restorable' ? (
                 <View style={styles.fadedFlame}>
                   <PelaIcon name="Streak" size={44} />
                 </View>
               ) : null}
-              <Text style={[theme.typeScale.numberXl, { color: muted ? theme.colors.textDisabled : theme.tones.streak.fg }]} testID="streak-number" accessibilityLabel={t('streak.days', { count: s.currentStreak })}>
-                {s.currentStreak}
+              <Text style={[theme.typeScale.numberXl, { color: muted ? theme.colors.textDisabled : theme.tones.streak.fg }]} testID="streak-number" accessibilityLabel={t('streak.days', { count: shownNumber })}>
+                {shownNumber}
               </Text>
             </View>
-            {vm.justRestored ? null : (
+            {mode === 'restorable' ? (
+              <Text style={[theme.typeScale.bodyStrong, { color: theme.colors.textDisabled }]}>{t('streak.pendingDays')}</Text>
+            ) : vm.justRestored ? null : (
               <Text style={[theme.typeScale.bodyLg, { color: muted ? theme.colors.textTertiary : theme.tones.streak.fg }]}>{t('streak.consecutive')}</Text>
             )}
           </>

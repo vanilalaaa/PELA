@@ -1803,7 +1803,9 @@
       "restoreExhausted": "Hôm qua bạn đã lỡ một ngày, nhưng tháng này đã hết lượt khôi phục.",
       "lost": "Streak đã dừng. Hãy bắt đầu streak mới ngay hôm nay.",
       "none": "Hoàn thành một phiên học hôm nay để bắt đầu streak.",
-      "restored": "Đã khôi phục streak. Hãy học hôm nay để streak tăng thêm."
+      "restored": "Đã khôi phục streak. Hãy học hôm nay để streak tăng thêm.",
+      "restorableCount_one": "Hôm qua bạn đã lỡ một ngày. Bạn có muốn khôi phục chuỗi {{count}} ngày không?",
+      "restorableCount_other": "Hôm qua bạn đã lỡ một ngày. Bạn có muốn khôi phục chuỗi {{count}} ngày không?"
     },
     "cta": {
       "start": "Bắt đầu streak mới",
@@ -1824,6 +1826,7 @@
         "failed": "Không khôi phục được streak. Vui lòng thử lại."
       }
     },
-    "ruleTitle": "Giữ streak thế nào?"
+    "ruleTitle": "Giữ streak thế nào?",
+    "pendingDays": "ngày streak đang chờ khôi phục"
   }
 }

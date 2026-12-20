@@ -1,5 +1,5 @@
 import type { StreakRepository } from './StreakRepository';
-import type { StreakDay, StreakStatus } from './types';
+import type { StreakDay, StreakHistory, StreakStatus } from './types';
 
 /**
  * Trạng thái hiển thị của màn Streak (33, 33c, 33d), suy từ dữ liệu server (không tự tính streak, BR-23):
@@ -55,6 +55,36 @@ export function firstOfNextMonth(today: string): string {
   const d = new Date(`${today}T00:00:00Z`);
   const next = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1));
   return next.toISOString().slice(0, 10);
+}
+
+/** Số tháng lịch sử tối đa được tải khi đếm ngược, để một chuỗi rất dài không kéo vô hạn. */
+const MAX_HISTORY_MONTHS = 24;
+
+const previousDay = (date: string) => toDate(Date.parse(`${date}T00:00:00Z`) - DAY_MS);
+
+/**
+ * Số ngày học liên tiếp ngay trước `missedDate` (33d "Khôi phục chuỗi n ngày"): đếm ngược từ ngày hôm trước, ngày `active`
+ * hoặc `restored` đều nối chuỗi, dừng ở ngày đầu tiên không có trong lịch sử. Chỉ tải thêm tháng cũ khi chuỗi chạm đầu tháng
+ * đã tải; quá {@link MAX_HISTORY_MONTHS} tháng thì dừng ở đó. Chỉ để hiển thị: khôi phục vẫn do server quyết (BR-23).
+ */
+export async function pendingStreakLength(
+  missedDate: string,
+  getHistory: (month: string) => Promise<StreakHistory>,
+): Promise<number> {
+  const studied = new Set<string>();
+  const loaded = new Set<string>();
+  let count = 0;
+  for (let day = previousDay(missedDate); ; day = previousDay(day)) {
+    const month = day.slice(0, 7);
+    if (!loaded.has(month)) {
+      if (loaded.size >= MAX_HISTORY_MONTHS) break;
+      loaded.add(month);
+      (await getHistory(month)).days.forEach((d) => studied.add(d.date));
+    }
+    if (!studied.has(day)) break;
+    count += 1;
+  }
+  return count;
 }
 
 export type StreakUseCases = StreakRepository;

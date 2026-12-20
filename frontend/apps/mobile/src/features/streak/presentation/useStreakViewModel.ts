@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useRemoteContent } from '../../../app/hooks/useRemoteContent';
 import { useUseCases } from '../../../app/UseCasesContext';
-import { localDate, streakMode, weekDays, weekMonths, type StreakMode, type WeekDay } from '../application/streakUseCases';
+import { localDate, pendingStreakLength, streakMode, weekDays, weekMonths, type StreakMode, type WeekDay } from '../application/streakUseCases';
 import type { StreakStatus } from '../application/types';
 
 export type RestoreError = 'offline' | 'unavailable' | 'limit' | 'failed';
@@ -17,7 +17,12 @@ export function useStreakViewModel() {
   const [today] = useState(() => localDate(new Date()));
   const { state, retry } = useRemoteContent(async () => {
     const [status, ...histories] = await Promise.all([streak.getStreak(), ...weekMonths(today).map((m) => streak.getHistory(m))]);
-    return { status, days: histories.flatMap((h) => h.days) };
+    // Số streak đang chờ khôi phục (33d) chỉ để hiển thị: lỗi thì bỏ qua, màn vẫn dùng nhãn thay cho số.
+    const pending =
+      status.restore.available && status.restore.missedDate
+        ? await pendingStreakLength(status.restore.missedDate, (m) => streak.getHistory(m)).catch(() => null)
+        : null;
+    return { status, days: histories.flatMap((h) => h.days), pending };
   });
   const [declined, setDeclined] = useState(false);
   const [justRestored, setJustRestored] = useState(false);
@@ -61,6 +66,8 @@ export function useStreakViewModel() {
     status,
     mode,
     week,
+    /** Số ngày của chuỗi đang chờ khôi phục; null khi không áp dụng hoặc không đếm được. */
+    pending: data?.pending ?? null,
     today,
     justRestored: justRestored && mode === 'active',
     restoring,

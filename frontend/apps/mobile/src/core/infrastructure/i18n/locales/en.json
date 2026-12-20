@@ -1810,7 +1810,9 @@
       "restoreExhausted": "You missed yesterday, but you have used all restores this month.",
       "lost": "Your streak has ended. Start a new one today.",
       "none": "Complete a learning session today to start a streak.",
-      "restored": "Your streak is restored. Study today to make it grow."
+      "restored": "Your streak is restored. Study today to make it grow.",
+      "restorableCount_one": "You missed yesterday. Do you want to restore your {{count}}-day streak?",
+      "restorableCount_other": "You missed yesterday. Do you want to restore your {{count}}-day streak?"
     },
     "cta": {
       "start": "Start a new streak",
@@ -1831,6 +1833,7 @@
         "failed": "Could not restore the streak. Please try again."
       }
     },
-    "ruleTitle": "How to keep your streak"
+    "ruleTitle": "How to keep your streak",
+    "pendingDays": "day streak waiting to be restored"
   }
 }
