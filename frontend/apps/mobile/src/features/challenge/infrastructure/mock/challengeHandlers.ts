@@ -207,9 +207,6 @@ export function registerChallengeHandlers(server: FakeServer): void {
   server.on('POST /challenge/{sessionId}/complete', (req) => {
     if (server.isScenario(CHALLENGE_SCENARIOS.submitFailed)) return fail(503, 'SERVICE_UNAVAILABLE');
     if (server.isScenario(CHALLENGE_SCENARIOS.expired)) return fail(404, 'CHALLENGE_NOT_FOUND');
-    if (server.isScenario(CHALLENGE_SCENARIOS.alreadyCompleted)) {
-      return fail(409, 'ALREADY_COMPLETED', { details: { starsEarned: 4, correctCount: 10, totalCount: 12 } });
-    }
     if (server.isScenario(CHALLENGE_SCENARIOS.incomplete)) return fail(422, 'CHALLENGE_INCOMPLETE', { details: { total: 12, unanswered: 1 } });
     const userId = req.userId!;
     const found = Object.entries(state.get().sessions).find(
@@ -234,8 +231,13 @@ export function registerChallengeHandlers(server: FakeServer): void {
         unlockedTopicIds: [],
         alreadyCompleted,
       });
+    // Kịch bản `alreadyCompleted`: ngày này đã có kết quả (K10) nên phản hồi 409 kèm kết quả đã có.
+    const conflict = (dto: ChallengeResultLike) =>
+      fail(409, 'ALREADY_COMPLETED', { details: { starsEarned: dto.starsEarned, correctCount: dto.correctCount, totalCount: session.totalCount } });
+    const respond = (dto: ChallengeResultLike, alreadyCompleted: boolean) =>
+      server.isScenario(CHALLENGE_SCENARIOS.alreadyCompleted) ? conflict(dto) : answer(dto, alreadyCompleted);
     // K10: gửi lại phiên đã hoàn thành → kết quả đã lưu.
-    if (stored.result) return answer(stored.result, true);
+    if (stored.result) return respond(stored.result, true);
 
     const given = new Map(body.answers.map((a) => [a.itemId, a.answer ?? '']));
     const right = session.items.filter((item) => {
@@ -256,7 +258,8 @@ export function registerChallengeHandlers(server: FakeServer): void {
       reviewed: { ...state.get().reviewed, [reviewedKey]: [...(state.get().reviewed[reviewedKey] ?? []), ...reviewedIds] },
     });
     stats.record(userId, `${session.type}_challenge`, session.sessionId, starsEarned);
-    return answer(result, false);
+    // Với kịch bản `alreadyCompleted`, kết quả vẫn được ghi như khi nộp thành công; chỉ phản hồi là 409.
+    return respond(result, false);
   });
 
   for (const [id, description] of [

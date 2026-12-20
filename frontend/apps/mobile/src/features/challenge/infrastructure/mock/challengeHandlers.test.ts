@@ -25,15 +25,28 @@ const answers = (s: ChallengeSession, correct = s.items.length) =>
   s.items.map((i, n) => ({ itemId: i.itemId, answer: n < correct ? i.correctAnswer! : 'x', answeredAt: '2026-12-18T03:00:00Z' }));
 
 describe('kịch bản challenge.alreadyCompleted', () => {
-  it('nộp phiên → 409 ALREADY_COMPLETED kèm sao và số câu đã có', async () => {
+  it('nộp phiên → 409 ALREADY_COMPLETED kèm kết quả; kết quả được ghi như khi nộp thành công', async () => {
     const { server, repo } = await setup();
     const s = await repo.getSession('daily');
     server.setScenario(CHALLENGE_SCENARIOS.alreadyCompleted, true);
-    await expect(repo.submit(s.sessionId, answers(s))).rejects.toMatchObject({
+    await expect(repo.submit(s.sessionId, answers(s, s.items.length - 1))).rejects.toMatchObject({
       status: 409,
       code: 'ALREADY_COMPLETED',
-      details: { starsEarned: 4, correctCount: 10, totalCount: 12 },
+      details: { starsEarned: 4, correctCount: s.items.length - 1, totalCount: s.items.length },
     });
+    // Hub hiện "Đã xong" với số sao đã ghi; phiên và sổ sao cùng cập nhật một lần.
+    const hub = await repo.getHub();
+    expect(hub.challenge).toMatchObject({ status: 'completed', starsEarned: 4 });
+    expect(await repo.getSession('daily')).toMatchObject({ status: 'completed', starsEarned: 4, correctCount: s.items.length - 1 });
+    expect(learnerStats(server).totals(ME).starTotal).toBe(BASE_STAR_TOTAL + 4);
+
+    // Gửi lại vẫn 409 và không cộng thêm sao.
+    await expect(repo.submit(s.sessionId, answers(s))).rejects.toMatchObject({ status: 409, details: { starsEarned: 4 } });
+    expect(learnerStats(server).totals(ME).starTotal).toBe(BASE_STAR_TOTAL + 4);
+
+    // Tắt kịch bản: gửi lại trả kết quả đã lưu (K10).
+    server.setScenario(CHALLENGE_SCENARIOS.alreadyCompleted, false);
+    expect(await repo.submit(s.sessionId, answers(s))).toMatchObject({ starsEarned: 4, alreadyCompleted: true });
   });
 });
 
