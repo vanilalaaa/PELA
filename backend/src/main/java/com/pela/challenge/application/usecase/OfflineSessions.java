@@ -18,7 +18,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -58,10 +57,9 @@ final class OfflineSessions {
         Map<UUID, VocabEntry> words = vocabulary
                 .apply(offline.items().stream().map(OfflineItem::vocabId).collect(Collectors.toSet())).stream()
                 .collect(Collectors.toMap(VocabEntry::vocabId, Function.identity()));
-        Set<Integer> positions = new HashSet<>();
         List<ChallengeItem> items = new ArrayList<>();
         for (OfflineItem item : offline.items().stream().sorted(Comparator.comparingInt(OfflineItem::position)).toList()) {
-            if (!positions.add(item.position())
+            if (item.position() != items.size() + 1 // 1..n liên tục, như RuleBasedItemGenerator
                     || !Mulberry32.deterministicQuestionId(seed, item.position()).equals(item.itemId())
                     || !SOURCES.contains(item.source())) {
                 throw invalid("items");

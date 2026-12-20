@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,6 +59,8 @@ class SyncIT extends PostgresIntegrationTest {
     static final String PHONE = "phone";
     static UUID topic;
     static UUID lesson;
+    /** 12 từ để sinh Challenge đủ cỡ. */
+    static UUID challengeLesson;
 
     @TestConfiguration
     static class FixedClock {
@@ -88,6 +91,7 @@ class SyncIT extends PostgresIntegrationTest {
             if (topic == null) {
                 topic = LearningContentFixture.publishedTopic(jdbc, "C1", 8);
                 lesson = jdbc.queryForObject("SELECT lesson_id FROM lesson WHERE topic_id = ?", UUID.class, topic);
+                challengeLesson = LearningContentFixture.addLesson(jdbc, topic, 2, 12);
             }
         }
         clock.set(NOW);
@@ -170,16 +174,23 @@ class SyncIT extends PostgresIntegrationTest {
 
     /** Phiên Challenge do app tự sinh lúc offline, sinh bằng cùng bộ sinh câu. */
     private ObjectNode offlineChallenge(Instant completedAt, int wrong) {
-        LocalDate date = LocalDate.ofInstant(completedAt, ZoneId.of("Asia/Ho_Chi_Minh"));
-        ChallengeType type = ChallengePolicy.typeOn(date);
-        int seed = ChallengePolicy.seed(userId, date, type);
-        List<VocabEntry> words = jdbc.query("""
+        return offlineChallenge(completedAt, wrong, challengeWords().subList(0, 10));
+    }
+
+    private List<VocabEntry> challengeWords() {
+        return jdbc.query("""
                 SELECT v.vocab_id, v.word, v.meaning, v.example_sentence, v.audio_url, v.topic, v.cefr_level
                 FROM lesson_vocab lv JOIN vocabulary v USING (vocab_id) WHERE lv.lesson_id = ? ORDER BY v.vocab_id
                 """, (rs, i) -> new VocabEntry(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
-                rs.getString(4), rs.getString(5), rs.getString(6), rs.getString(7)), lesson);
+                rs.getString(4), rs.getString(5), rs.getString(6), rs.getString(7)), challengeLesson);
+    }
+
+    private ObjectNode offlineChallenge(Instant completedAt, int wrong, List<VocabEntry> targets) {
+        LocalDate date = LocalDate.ofInstant(completedAt, ZoneId.of("Asia/Ho_Chi_Minh"));
+        ChallengeType type = ChallengePolicy.typeOn(date);
+        int seed = ChallengePolicy.seed(userId, date, type);
         List<GeneratedItem> items = RuleBasedItemGenerator.generateItems(seed,
-                words.stream().limit(5).map(w -> new TargetVocab(w, "new_vocab")).toList(), words);
+                targets.stream().map(w -> new TargetVocab(w, "new_vocab")).toList(), challengeWords());
         ObjectNode payload = JSON.createObjectNode()
                 .put("sessionId", Mulberry32.deterministicQuestionId(seed, 0).toString())
                 .put("completedAt", completedAt.toString());
@@ -352,7 +363,7 @@ class SyncIT extends PostgresIntegrationTest {
 
     @Test
     void oneChallengePerDayAcrossDevices() throws Exception {
-        JsonNode first = push(offlineChallenge(NOW.minusSeconds(600), 5));
+        JsonNode first = push(offlineChallenge(NOW.minusSeconds(600), 10));
         assertThat(outcome(first, 0).get("starsEarned").asInt()).isZero();
         JsonNode second = pushFrom("tablet", false, offlineChallenge(NOW.minusSeconds(60), 0));
         assertResult(second, 0, "duplicate", null);
@@ -373,7 +384,10 @@ class SyncIT extends PostgresIntegrationTest {
 
         JsonNode r = push(offlineChallenge(NOW.minusSeconds(60), 0));
         assertResult(r, 0, "accepted", null);
-        assertThat(outcome(r, 0).get("totalCount").asInt()).isEqualTo(5);
+        assertThat(jdbc.queryForList("SELECT DISTINCT i.vocab_id FROM challenge_item i JOIN challenge_session s "
+                + "ON i.challenge_id = s.challenge_id WHERE s.user_id = ?", UUID.class, userId))
+                .containsExactlyInAnyOrderElementsOf(
+                        challengeWords().subList(0, 10).stream().map(VocabEntry::vocabId).toList());
         assertThat(count("SELECT count(*) FROM challenge_session WHERE user_id = ? AND status = 'completed'", userId))
                 .isEqualTo(1);
     }
@@ -401,6 +415,51 @@ class SyncIT extends PostgresIntegrationTest {
         }
         assertResult(r, 4, "rejected", "CHALLENGE_NOT_FOUND");
         assertThat(count("SELECT count(*) FROM challenge_session WHERE user_id = ?", userId)).isZero();
+    }
+
+    private void assertInvalidItems(ObjectNode challenge) throws Exception {
+        JsonNode r = push(challenge);
+        assertResult(r, 0, "rejected", "OFFLINE_SESSION_INVALID");
+        assertThat(r.at("/results/0/error/details/field").asText()).isEqualTo("items");
+        assertThat(r.at("/canonical/starTotal").asInt()).isZero();
+        assertThat(r.at("/canonical/currentStreak").asInt()).isZero();
+        assertThat(count("SELECT count(*) FROM challenge_session WHERE user_id = ?", userId)).isZero();
+    }
+
+    private static List<VocabEntry> twice(List<VocabEntry> words) {
+        return Stream.concat(words.stream(), words.stream()).toList();
+    }
+
+    @Test
+    void offlineDailyMustHaveTheRealSizeDistinctWordsAndContiguousPositions() throws Exception {
+        Instant at = NOW.minusSeconds(60);
+        List<VocabEntry> words = challengeWords();
+        assertInvalidItems(offlineChallenge(at, 0, words.subList(0, 1)));   // 1 câu dễ để lấy 5 sao
+        assertInvalidItems(offlineChallenge(at, 0, words.subList(0, 9)));   // dưới mức nhỏ nhất (10)
+        assertInvalidItems(offlineChallenge(at, 0, twice(words.subList(0, 8)))); // trên mức lớn nhất (15)
+        assertInvalidItems(offlineChallenge(at, 0, twice(words.subList(0, 5)))); // đủ 10 câu nhưng lặp từ
+
+        ObjectNode gap = offlineChallenge(at, 0, words.subList(0, 11));
+        ((ArrayNode) gap.at("/payload/offlineSession/items")).remove(4); // còn 10 câu, thiếu vị trí 5
+        assertInvalidItems(gap);
+
+        assertResult(push(offlineChallenge(at, 0, words)), 0, "accepted", null); // 12 câu: mức 10 phút
+    }
+
+    @Test
+    void offlineWeeklyMayRepeatWordsOnlyWhenThereAreTooFew() throws Exception {
+        clock.set(Instant.parse("2026-12-06T03:00:00Z")); // Chủ nhật
+        Instant at = clock.now().minusSeconds(60);
+        List<VocabEntry> words = challengeWords();
+        assertInvalidItems(offlineChallenge(at, 0, words.subList(0, 1)));
+        assertInvalidItems(offlineChallenge(at, 0, words));                        // 12 câu, chưa lặp đủ
+        assertInvalidItems(offlineChallenge(at, 0, twice(words.subList(0, 9))));   // dưới 10 từ khác nhau (K9)
+        assertInvalidItems(offlineChallenge(at, 0,
+                Stream.concat(twice(words).stream(), words.stream().limit(2)).toList())); // có từ lặp 3 lần
+
+        JsonNode r = push(offlineChallenge(at, 0, twice(words))); // 12 từ x 2 = 24 câu, như server sinh
+        assertResult(r, 0, "accepted", null);
+        assertThat(outcome(r, 0).get("starsEarned").asInt()).isEqualTo(6);
     }
 
     @Test

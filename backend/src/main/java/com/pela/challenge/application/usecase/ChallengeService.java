@@ -154,7 +154,19 @@ public class ChallengeService implements ChallengeUseCase {
         if (sameDay.isPresent() && sameDay.get().isCompleted()) {
             return replay(userId, sameDay.get()); // BR-5, K36: mỗi ngày một phiên
         }
+        if (generatedOffline && !selection.isPossible(session.type(),
+                session.items().stream().map(i -> i.question().vocabId()).toList(), availableForDaily(userId))) {
+            throw OfflineSessions.invalid("items");
+        }
         return finish(userId, session, c.answers(), completedAt, c.countStreak(), generatedOffline);
+    }
+
+    /** Số từ khác nhau có thể vào Daily: kho của cấp hiện tại và thẻ trong pool. */
+    private int availableForDaily(UUID userId) {
+        Set<UUID> ids = new HashSet<>(selection.inputs(userId).poolIds());
+        levels.currentLevel(userId).ifPresent(level -> vocabulary.levelVocabulary(level.name())
+                .forEach(v -> ids.add(v.vocabId())));
+        return ids.size();
     }
 
     /** Chấm và ghi một phiên; {@code replaceStored} = phiên do app sinh, thay phiên còn dở cùng ngày (nếu có). */
