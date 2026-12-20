@@ -65,6 +65,7 @@ export function NotificationSettingsScreen() {
             label={t('settings.notifications.remindTimeValue', { time: pref.remindTime })}
             icon={<UIIcon name="CaretRight" size={24} color={theme.colors.textSecondary} />}
             hideCaret
+            compact
             disabled={!pref.masterEnabled || !pref.dailyReminder}
             onPress={() => setPicker(true)}
             testID="notif-remind-time"
@@ -102,10 +103,10 @@ export function NotificationSettingsScreen() {
               </View>
               <Switch value={pref.masterEnabled} onChange={(v) => vm.update({ masterEnabled: v })} accessibilityLabel={t('settings.notifications.master.title')} testID="notif-master" />
             </View>
-            <SettingsGroup title={t('settings.notifications.group.learning')} testID="notif-group-learning">
+            <SettingsGroup title={t('settings.notifications.group.learning')} inset={14} testID="notif-group-learning">
               {rows(LEARNING)}
             </SettingsGroup>
-            <SettingsGroup title={t('settings.notifications.group.social')} testID="notif-group-social">
+            <SettingsGroup title={t('settings.notifications.group.social')} inset={14} testID="notif-group-social">
               {rows(SOCIAL)}
             </SettingsGroup>
             <Text style={[theme.typeScale.caption, { color: theme.colors.textTertiary }]}>
@@ -146,6 +147,6 @@ export function NotificationSettingsScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { gap: 16 },
+  content: { gap: 14 },
   master: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, borderWidth: 2 },
 });

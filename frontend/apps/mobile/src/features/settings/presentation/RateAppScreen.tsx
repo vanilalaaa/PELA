@@ -32,7 +32,7 @@ export function RateAppScreen() {
           testID="rate-dialog"
           style={[styles.card, theme.elevation.lg, { backgroundColor: theme.colors.bgSurface, borderRadius: theme.radii.dialog }]}
         >
-          <Mascot pose={sent ? 'celebrate' : 'wave'} width={sent ? 140 : 120} />
+          <Mascot pose={sent ? 'celebrate' : 'wave'} width={sent ? 140 : 104} />
           {sent ? (
             <>
               <Text style={[theme.typeScale.h2, styles.center, { color: theme.colors.textPrimary }]} accessibilityRole="header">

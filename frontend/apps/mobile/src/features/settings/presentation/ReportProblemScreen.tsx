@@ -66,7 +66,7 @@ export function ReportProblemScreen() {
       </View>
       {vm.offline ? <InlineAlert tone="info" message={t('settings.report.offline')} testID="report-problem-offline" /> : null}
       {vm.phase === 'failed' ? <InlineAlert message={t('settings.report.failed')} testID="report-problem-error" /> : null}
-      <SettingsGroup title={t('settings.report.categoryLabel')}>
+      <SettingsGroup title={t('settings.report.categoryLabel')} dividers>
         {REPORT_CATEGORIES.map((c) => (
           <Pressable
             key={c}
