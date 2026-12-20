@@ -97,5 +97,7 @@ export type { LeaderboardPerson } from './LeaderboardRow';
 export { LeaderboardPodium } from './LeaderboardPodium';
 export { SettingsGroup, SettingsRow, SettingsSwitchRow } from './SettingsRow';
 export type { SettingsGroupProps, SettingsRowProps, SettingsSwitchRowProps } from './SettingsRow';
+export { StarRatingInput } from './StarRatingInput';
+export type { StarRatingInputProps } from './StarRatingInput';
 export { TimePickerSheet } from './TimePickerSheet';
 export type { TimePickerSheetProps } from './TimePickerSheet';

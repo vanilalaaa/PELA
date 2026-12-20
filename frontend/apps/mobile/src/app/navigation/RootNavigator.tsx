@@ -25,6 +25,7 @@ import { SettingsScreen } from '../../features/settings/presentation/SettingsScr
 import { AboutScreen } from '../../features/settings/presentation/AboutScreen';
 import { HelpScreen } from '../../features/settings/presentation/HelpScreen';
 import { NotificationInboxScreen } from '../../features/settings/presentation/NotificationInboxScreen';
+import { RateAppScreen } from '../../features/settings/presentation/RateAppScreen';
 import { NotificationSettingsScreen } from '../../features/settings/presentation/NotificationSettingsScreen';
 import * as P from './screens/placeholders';
 import { FinalTestIntroScreen } from '../../features/finalTest/presentation/FinalTestIntroScreen';
@@ -179,7 +180,7 @@ export function RootNavigator() {
             <Stack.Screen name="LevelUpResult" component={LevelUpResultScreen} options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Group screenOptions={{ presentation: 'modal' }}>
               <Stack.Screen name="ReportUser" component={ReportUserScreen} options={{ headerShown: false }} />
-              <Stack.Screen name="RateApp" component={P.RateAppScreen} options={title('RateApp')} />
+              <Stack.Screen name="RateApp" component={RateAppScreen} options={{ headerShown: false, presentation: 'transparentModal', animation: 'fade' }} />
               <Stack.Screen name="ReportProblem" component={P.ReportProblemScreen} options={title('ReportProblem')} />
             </Stack.Group>
           </Stack.Group>

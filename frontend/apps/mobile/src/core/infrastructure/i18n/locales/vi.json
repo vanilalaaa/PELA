@@ -1720,6 +1720,26 @@
         "level_completed_nolevel": "Bạn đã hoàn thành một cấp độ",
         "generic": "Bạn có thông báo mới"
       }
+    },
+    "rating": {
+      "title": "Bạn thích PELA chứ?",
+      "hint": "Chạm để chọn số sao",
+      "starLabel": "{{value}} trên {{max}} sao",
+      "label": {
+        "1": "Chưa tốt",
+        "2": "Tạm được",
+        "3": "Khá ổn",
+        "4": "Tốt",
+        "5": "Tuyệt vời"
+      },
+      "commentLabel": "Góp ý",
+      "commentPlaceholder": "Bạn muốn PELA cải thiện điều gì? (không bắt buộc)",
+      "submit": "Gửi đánh giá",
+      "later": "Để sau",
+      "failed": "Không gửi được đánh giá. Vui lòng thử lại.",
+      "offline": "Cần có mạng để gửi đánh giá. Vui lòng kết nối rồi thử lại.",
+      "sentTitle": "Cảm ơn bạn đã đánh giá",
+      "sentBody": "Ý kiến của bạn giúp PELA tốt hơn mỗi ngày."
     }
   }
 }

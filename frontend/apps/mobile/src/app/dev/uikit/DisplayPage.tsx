@@ -21,6 +21,7 @@ import {
   SettingsGroup,
   SettingsRow,
   SettingsSwitchRow,
+  StarRatingInput,
   TimePickerSheet,
   SpeedToggle,
   StarRating,
@@ -308,6 +309,7 @@ export function DisplayPage() {
       </Section>
 
       <TimeAndSwitchSection />
+      <RatingInputSection />
       <AnswerSheetSection />
 
       <Section title="BottomNav">
@@ -344,6 +346,15 @@ function TimeAndSwitchSection() {
           setOpen(false);
         }}
       />
+    </Section>
+  );
+}
+
+function RatingInputSection() {
+  const [stars, setStars] = React.useState(3);
+  return (
+    <Section title="StarRatingInput">
+      <StarRatingInput value={stars} onChange={setStars} starLabel={(n, max) => `${n}/${max}`} />
     </Section>
   );
 }

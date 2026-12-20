@@ -1727,6 +1727,26 @@
         "level_completed_nolevel": "You completed a level",
         "generic": "You have a new notification"
       }
+    },
+    "rating": {
+      "title": "Do you like PELA?",
+      "hint": "Tap to choose a rating",
+      "starLabel": "{{value}} of {{max}} stars",
+      "label": {
+        "1": "Not good",
+        "2": "Fair",
+        "3": "Okay",
+        "4": "Good",
+        "5": "Excellent"
+      },
+      "commentLabel": "Feedback",
+      "commentPlaceholder": "What should PELA improve? (optional)",
+      "submit": "Send rating",
+      "later": "Maybe later",
+      "failed": "Could not send your rating. Please try again.",
+      "offline": "A connection is needed to send your rating. Please connect and try again.",
+      "sentTitle": "Thank you for your rating",
+      "sentBody": "Your feedback helps PELA get better every day."
     }
   }
 }
