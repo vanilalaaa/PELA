@@ -22,7 +22,7 @@ export function LogoutDialog({ flow, testID }: { flow: LogoutFlow; testID?: stri
       onCancel={pending ? flow.request : flow.cancel}
       onDismiss={flow.cancel}
       onConfirm={flow.confirm}
-      illustration={<Mascot pose={pending ? 'comfort' : 'wave'} width={72} />}
+      illustration={<Mascot pose={pending ? 'comfort' : 'wave'} width={104} />}
       testID={testID}
     />
   );

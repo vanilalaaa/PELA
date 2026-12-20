@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { combineOutboxes, prepareLogout } from './logoutFlow';
+import { combineOutboxes, learnerOutboxes, prepareLogout } from './logoutFlow';
 
 describe('prepareLogout (BR-13)', () => {
   it('có mạng: đồng bộ trước; outbox trống → clear', async () => {
@@ -66,5 +66,25 @@ describe('combineOutboxes (Lesson + Listening)', () => {
       { pendingCount: async () => Promise.reject(new Error('db')), syncPending: async () => undefined },
     ]);
     expect(await prepareLogout({ online: false, ...deps })).toEqual({ kind: 'pending', count: null });
+  });
+});
+
+describe('learnerOutboxes (BR-13)', () => {
+  const owner = (n: number) => ({ pendingCount: async () => n, syncPending: vi.fn(async () => undefined) });
+
+  it('một báo lỗi đang chờ vẫn làm hộp đăng xuất cảnh báo', async () => {
+    const reports = { pendingReportCount: async () => 1, syncPendingReports: vi.fn(async () => undefined) };
+    const deps = learnerOutboxes('u1', { lesson: owner(0), listening: owner(0), challenge: owner(0), settings: reports });
+    expect(await prepareLogout({ online: false, ...deps })).toEqual({ kind: 'pending', count: 1 });
+  });
+
+  it('có mạng: đồng bộ cả bốn nguồn, kể cả báo lỗi', async () => {
+    const o = { lesson: owner(0), listening: owner(0), challenge: owner(0) };
+    const reports = { pendingReportCount: async () => 0, syncPendingReports: vi.fn(async () => undefined) };
+    const deps = learnerOutboxes('u1', { ...o, settings: reports });
+    expect(await prepareLogout({ online: true, ...deps })).toEqual({ kind: 'clear' });
+    expect(reports.syncPendingReports).toHaveBeenCalledWith('u1');
+    expect(o.lesson.syncPending).toHaveBeenCalledWith('u1');
+    expect(o.challenge.syncPending).toHaveBeenCalledWith('u1');
   });
 });

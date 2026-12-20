@@ -41,3 +41,25 @@ export function combineOutboxes(sources: readonly OutboxSource[]): Pick<LogoutDe
     syncPending: () => Promise.all(sources.map((s) => s.syncPending().catch(() => undefined))),
   };
 }
+
+/** Chủ sở hữu outbox theo từng tính năng, tên hàm đúng như use case tương ứng. */
+export interface OutboxOwners {
+  lesson: { pendingCount(userId: string): Promise<number>; syncPending(userId: string): Promise<unknown> };
+  listening: { pendingCount(userId: string): Promise<number>; syncPending(userId: string): Promise<unknown> };
+  challenge: { pendingCount(userId: string): Promise<number>; syncPending(userId: string): Promise<unknown> };
+  /** Báo lỗi ứng dụng (`app_report`, UC-31). */
+  settings: { pendingReportCount(userId: string): Promise<number>; syncPendingReports(userId: string): Promise<unknown> };
+}
+
+/**
+ * Mọi outbox của learner phải rỗng trước khi đăng xuất hoặc xóa tài khoản (BR-13): Lesson, Listening, Challenge và báo lỗi
+ * ứng dụng. Một nơi duy nhất để thêm nguồn mới, dùng cho Cài đặt, Hồ sơ và Xóa tài khoản.
+ */
+export function learnerOutboxes(userId: string, o: OutboxOwners): Pick<LogoutDeps, 'pendingCount' | 'syncPending'> {
+  return combineOutboxes([
+    { pendingCount: () => o.lesson.pendingCount(userId), syncPending: () => o.lesson.syncPending(userId) },
+    { pendingCount: () => o.listening.pendingCount(userId), syncPending: () => o.listening.syncPending(userId) },
+    { pendingCount: () => o.challenge.pendingCount(userId), syncPending: () => o.challenge.syncPending(userId) },
+    { pendingCount: () => o.settings.pendingReportCount(userId), syncPending: () => o.settings.syncPendingReports(userId) },
+  ]);
+}

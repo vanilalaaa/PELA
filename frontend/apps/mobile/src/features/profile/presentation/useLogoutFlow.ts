@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useUseCases } from '../../../app/UseCasesContext';
 import { useSessionActions } from '../../../app/session/useSessionActions';
 import { useSession } from '../../../app/session/sessionStore';
-import { combineOutboxes, prepareLogout, type LogoutCheck } from '../application/logoutFlow';
+import { learnerOutboxes, prepareLogout, type LogoutCheck } from '../application/logoutFlow';
 
 /**
  * Luồng đăng xuất (50, BR-13) dùng chung cho Hồ sơ và Cài đặt: đồng bộ outbox (Lesson, Listening, Challenge, báo lỗi) trước khi
@@ -14,17 +14,9 @@ export function useLogoutFlow(online: boolean) {
   const userId = useSession((s) => s.me?.userId ?? null);
   const [state, setState] = useState<LogoutCheck | 'checking' | null>(null);
 
-  const outboxes = (id: string) =>
-    combineOutboxes([
-      { pendingCount: () => lesson.pendingCount(id), syncPending: () => lesson.syncPending(id) },
-      { pendingCount: () => listening.pendingCount(id), syncPending: () => listening.syncPending(id) },
-      { pendingCount: () => challenge.pendingCount(id), syncPending: () => challenge.syncPending(id) },
-      { pendingCount: () => settings.pendingReportCount(id), syncPending: () => settings.syncPendingReports(id) },
-    ]);
-
   const request = async () => {
     setState('checking');
-    setState(userId ? await prepareLogout({ online, ...outboxes(userId) }) : { kind: 'clear' });
+    setState(userId ? await prepareLogout({ online, ...learnerOutboxes(userId, { lesson, listening, challenge, settings }) }) : { kind: 'clear' });
   };
 
   return {
