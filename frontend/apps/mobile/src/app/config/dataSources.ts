@@ -53,7 +53,8 @@ export const dataSources: Record<FeatureName, DataSource> = {
   gamification: 'mock',
   // GET /leaderboard (openapi).
   leaderboard: 'api',
-  settings: 'mock',
+  // /settings/notifications, /notifications*, /app-rating, /app-reports, /settings/help|about (openapi).
+  settings: 'api',
   sync: 'mock',
   level: 'mock',
 };

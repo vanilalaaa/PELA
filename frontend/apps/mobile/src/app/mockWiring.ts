@@ -33,6 +33,7 @@ import { readMockGoogleAccount, resetMockProfile, setMockGoogleAccount } from '.
 import { resetMockAccount } from '../features/profile/infrastructure/MockAccountRepository';
 import { resetMockBadges } from '../features/gamification/infrastructure/MockGamificationRepository';
 import { readMockFriendIds, resetMockSocial } from '../features/social/infrastructure/MockSocialRepository';
+import { registerSettingsHandlers } from '../features/settings/infrastructure/mock/settingsHandlers';
 import { resetSnapshotResources } from './hooks/useSnapshotResource';
 import type { CreateMockWiring, DevMockMode } from './mockWiringTypes';
 
@@ -52,6 +53,7 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
     // Cùng nguồn với Hồ sơ và Trang chủ (bậc hiện tại trong kho mock), để một người không hiện hai bậc khác nhau.
     myCefrLevel: () => mockCurrentLevel(mockStore),
   });
+  registerSettingsHandlers(server);
   registerWritingHandlers(server, { learnerLevel: () => AUTH_FIXTURE.me.cefrLevel ?? null });
   // /roadmap tối thiểu: chỉ cho Writing chọn chủ đề (API-55); màn Lộ trình vẫn chạy mock cũ.
   registerRoadmapHandlers(server, { learnerLevel: () => AUTH_FIXTURE.me.cefrLevel ?? null });

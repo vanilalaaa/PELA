@@ -16,7 +16,6 @@ import { createMockProfileRepository } from '../features/profile/infrastructure/
 import { createMockAccountRepository } from '../features/profile/infrastructure/MockAccountRepository';
 import { createMockSocialRepository } from '../features/social/infrastructure/MockSocialRepository';
 import { createMockGamificationRepository } from '../features/gamification/infrastructure/MockGamificationRepository';
-import { createMockSettingsRepository } from '../features/settings/infrastructure/MockSettingsRepository';
 import { createMockSyncRepository } from '../features/sync/infrastructure/MockSyncRepository';
 import { createMockLevelRepository } from '../features/level/infrastructure/MockLevelRepository';
 
@@ -47,7 +46,6 @@ export function createLegacyMocks(mockStore: KeyValueStore, session: LegacyMockS
     account: () => createMockAccountRepository(mockStore, session.email, session.newTokens),
     social: () => createMockSocialRepository(mockStore),
     gamification: () => createMockGamificationRepository(mockStore),
-    settings: createMockSettingsRepository,
     sync: createMockSyncRepository,
     level: () => createMockLevelRepository(mockStore, session.email),
   };

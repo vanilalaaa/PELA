@@ -15,7 +15,6 @@ import placementFixture from '@pela/fixtures/mock/placement.json';
 import { createMockPlacementRepository, mockPlacedLevel } from './placement/infrastructure/MockPlacementRepository';
 import { createMockProfileRepository } from './profile/infrastructure/MockProfileRepository';
 import { createMockRoadmapRepository } from './roadmap/infrastructure/MockRoadmapRepository';
-import { createMockSettingsRepository } from './settings/infrastructure/MockSettingsRepository';
 import { createMockSocialRepository } from './social/infrastructure/MockSocialRepository';
 import { createMockSyncRepository } from './sync/infrastructure/MockSyncRepository';
 
@@ -149,9 +148,6 @@ describe('Mock repositories', () => {
     expect(badges.filter((b) => b.isDisplayed).length).toBeLessThanOrEqual(3);
   });
 
-  it('settings: nhắc học mặc định 20:00', async () => {
-    expect((await run(createMockSettingsRepository().getNotificationPreference())).remindTime).toBe('20:00');
-  });
 
   it('sync: số bản ghi đã đồng bộ = số bản ghi gửi', async () => {
     const r = await run(createMockSyncRepository().push('dev', [{ id: '1', kind: 'k', payload: {}, createdAt: 'x' }]));

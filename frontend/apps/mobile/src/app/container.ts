@@ -55,6 +55,7 @@ import { createExpoImagePicker, createExpoImageProcessor } from '../core/infrast
 import { createSocialUseCases, parseFriendsSnapshot } from '../features/social/application/socialUseCases';
 import { createGamificationUseCases } from '../features/gamification/application/gamificationUseCases';
 import { createLeaderboardUseCases, parseLeaderboard } from '../features/gamification/application/leaderboardUseCases';
+import { createApiSettingsRepository } from '../features/settings/infrastructure/ApiSettingsRepository';
 import { createApiLeaderboardRepository } from '../features/gamification/infrastructure/ApiLeaderboardRepository';
 import { createSettingsUseCases } from '../features/settings/application/settingsUseCases';
 import { createLevelUseCases } from '../features/level/application/levelUseCases';
@@ -294,7 +295,7 @@ export const useCases: UseCases = {
   leaderboard: createLeaderboardUseCases(createApiLeaderboardRepository(clientFor('leaderboard')), (key) =>
     createWatermelonSnapshotStore(getDatabase, `leaderboard.${key}`, parseLeaderboard),
   ),
-  settings: createSettingsUseCases(legacy('settings', legacyMocks.settings)),
+  settings: createSettingsUseCases(createApiSettingsRepository(clientFor('settings'))),
   sync: createSyncUseCases(legacy('sync', legacyMocks.sync)),
   level: createLevelUseCases(
     legacy('level', legacyMocks.level),
