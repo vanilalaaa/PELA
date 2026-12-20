@@ -1813,7 +1813,7 @@
       "restored": "Your streak is restored. Study today to make it grow."
     },
     "cta": {
-      "start": "Study now to start a new streak",
+      "start": "Start a new streak",
       "learn": "Study now"
     },
     "restore": {
@@ -1830,6 +1830,7 @@
         "limit": "You have used all restores this month.",
         "failed": "Could not restore the streak. Please try again."
       }
-    }
+    },
+    "ruleTitle": "How to keep your streak"
   }
 }

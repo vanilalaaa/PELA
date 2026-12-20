@@ -62,6 +62,7 @@ export function StreakScreen() {
       footer={
         offer ? (
           <View style={styles.footer}>
+            {vm.error ? <InlineAlert message={t(`streak.restore.error.${vm.error}`)} testID="streak-restore-error" /> : null}
             <Text style={[theme.typeScale.captionBold, styles.center, { color: theme.colors.textTertiary }]}>
               {mode === 'restorable' ? t('streak.restore.deadline') : t('streak.restore.exhaustedHint')}
             </Text>
@@ -135,7 +136,7 @@ export function StreakScreen() {
         }))}
         testID="streak-week"
       />
-      {offer ? (
+      {offer || vm.justRestored ? (
         <StreakRestoreCard
           title={t('streak.restore.cardTitle')}
           subtitle={left > 0 ? t('streak.restore.cardSub', { left, total: s.restore.restoresPerMonth, date: resetDate }) : t('streak.restore.cardSubNone', { total: s.restore.restoresPerMonth, date: resetDate })}
@@ -144,7 +145,6 @@ export function StreakScreen() {
           testID="streak-restore-card"
         />
       ) : null}
-      {vm.error ? <InlineAlert message={t(`streak.restore.error.${vm.error}`)} testID="streak-restore-error" /> : null}
     </Screen>
   );
 }

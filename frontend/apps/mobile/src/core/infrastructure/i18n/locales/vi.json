@@ -1806,7 +1806,7 @@
       "restored": "Đã khôi phục streak. Hãy học hôm nay để streak tăng thêm."
     },
     "cta": {
-      "start": "Học ngay để bắt đầu streak mới",
+      "start": "Bắt đầu streak mới",
       "learn": "Học ngay"
     },
     "restore": {
@@ -1823,6 +1823,7 @@
         "limit": "Bạn đã dùng hết lượt khôi phục trong tháng này.",
         "failed": "Không khôi phục được streak. Vui lòng thử lại."
       }
-    }
+    },
+    "ruleTitle": "Giữ streak thế nào?"
   }
 }

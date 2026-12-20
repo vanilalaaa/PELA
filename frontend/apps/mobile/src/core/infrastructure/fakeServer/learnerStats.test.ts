@@ -117,4 +117,11 @@ describe('fakeServer.learnerStats: streak, lịch, khôi phục (BR-11, BR-27)',
     expect(stats.streak('old').currentStreak).toBe(3);
     expect(stats.history('old', '2026-12').filter((d) => d.kind === 'active')).toHaveLength(3);
   });
+  it('lịch theo kịch bản: ngày sau lần học cuối giả định không còn là đã học', () => {
+    const { stats } = setup();
+    const days = stats.history('u1', '2026-12', { lastDay: -3 }).map((d) => d.date);
+    expect(days).toContain('2026-12-13');
+    expect(days).not.toContain('2026-12-14');
+    expect(stats.history('u1', '2026-12').map((d) => d.date)).toContain('2026-12-15');
+  });
 });

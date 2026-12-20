@@ -68,7 +68,7 @@ export interface FakeLearnerStats {
   /** POST /streak/restore: lỡ đúng 1 ngày và còn lượt trong tháng thì giữ lại chuỗi. */
   restore(userId: string, view?: StreakView): RestoreResult;
   /** GET /streak/history: ngày học và ngày đã khôi phục trong tháng `YYYY-MM`. */
-  history(userId: string, month: string): { date: string; kind: 'active' | 'restored' }[];
+  history(userId: string, month: string, view?: StreakView): { date: string; kind: 'active' | 'restored' }[];
 }
 
 export function learnerStats(server: FakeServer): FakeLearnerStats {
@@ -144,9 +144,11 @@ export function learnerStats(server: FakeServer): FakeLearnerStats {
       state.set(state.get());
       return { ok: true, snapshot: snapshot(learner) };
     },
-    history(userId, month) {
+    history(userId, month, view) {
       const learner = of(userId);
-      const inMonth = (day: number) => dayToDate(day).startsWith(month);
+      // Kịch bản đặt "lần học cuối" sớm hơn thật: ngày sau mốc đó coi như chưa học để lịch khớp trạng thái chuỗi.
+      const cutoff = view?.lastDay !== undefined ? dayNumber(server.now()) + view.lastDay : Number.POSITIVE_INFINITY;
+      const inMonth = (day: number) => day <= cutoff && dayToDate(day).startsWith(month);
       const byDate = new Map<string, 'active' | 'restored'>();
       for (const d of learner.activeDays.filter(inMonth)) byDate.set(dayToDate(d), 'active');
       for (const d of learner.restoredDays.filter(inMonth)) byDate.set(dayToDate(d), 'restored');

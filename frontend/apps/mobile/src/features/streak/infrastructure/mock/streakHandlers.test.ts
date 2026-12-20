@@ -45,6 +45,8 @@ describe('server giả Streak', () => {
     server.setScenario(STREAK_SCENARIOS.restoreAvailable, true);
     expect((await repo.getStreak()).restore).toMatchObject({ available: true, missedDate: '2026-12-15', restoresUsed: 1 });
     expect(await repo.restoreStreak()).toMatchObject({ currentStreak: 12 });
+    // Kịch bản còn bật: đã khôi phục thì trả trạng thái thật, không còn "lỡ một ngày" (màn không lặp lời mời).
+    expect(await repo.getStreak()).toMatchObject({ currentStreak: 12, restore: { available: false, missedDate: null, restoresUsed: 2 } });
     // Tắt kịch bản: trạng thái thật còn lại là chuỗi được giữ, đã dùng 2 lượt, ngày lỡ thành restored.
     server.setScenario(STREAK_SCENARIOS.restoreAvailable, false);
     expect(await repo.getStreak()).toMatchObject({ currentStreak: 12, restore: { available: false, restoresUsed: 2 } });
