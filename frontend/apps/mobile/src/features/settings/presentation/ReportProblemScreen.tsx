@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Button, IconButton, InlineAlert, Radio, Screen, SettingsGroup, TextArea } from '../../../core/ui/components';
-import { UIIcon } from '../../../core/ui/icons';
+import { PelaIcon, UIIcon } from '../../../core/ui/icons';
 import { useTheme } from '../../../core/ui/theme';
 import type { RootStackParamList } from '../../../app/navigation/types';
 import { REPORT_CATEGORIES } from '../application/reportForm';
@@ -30,9 +30,7 @@ export function ReportProblemScreen() {
         contentStyle={styles.sent}
         footer={<Button label={t('common.close')} variant="secondary" size="lg" fullWidth onPress={close} testID="report-problem-done" />}
       >
-        <View style={[styles.sentBadge, { backgroundColor: theme.componentColors.sentBadge.bg, borderRadius: theme.radii.full }]}>
-          <UIIcon name="Check" size={44} color={theme.componentColors.sentBadge.fg} />
-        </View>
+        <PelaIcon name="Success" size={96} />
         <Text style={[theme.typeScale.h2, styles.center, { color: theme.colors.textPrimary }]} accessibilityRole="header" testID="report-problem-sent-title">
           {t(vm.phase === 'sent' ? 'settings.report.sentTitle' : 'settings.report.queuedTitle')}
         </Text>
@@ -103,5 +101,4 @@ const styles = StyleSheet.create({
   category: { minHeight: 52, justifyContent: 'center', paddingHorizontal: 4 },
   sent: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
   center: { textAlign: 'center' },
-  sentBadge: { width: 80, height: 80, alignItems: 'center', justifyContent: 'center' },
 });
