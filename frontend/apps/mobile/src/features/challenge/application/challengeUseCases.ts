@@ -65,15 +65,8 @@ export function createChallengeUseCases(
   const listeners = new Set<(result: ChallengeResult) => void>();
   const sending = new Map<string, Promise<ChallengeResult>>();
 
-  const reject = async (userId: string, sessionId: string, code: string) => {
-    const all = await stores.outbox.list(userId);
-    await stores.outbox.replace(userId, all.map((s) => (s.sessionId === sessionId ? { ...s, rejectedCode: code } : s)));
-  };
-
-  const remove = async (userId: string, sessionId: string) => {
-    const rest = (await stores.outbox.list(userId)).filter((s) => s.sessionId !== sessionId);
-    await stores.outbox.replace(userId, rest);
-  };
+  const reject = (userId: string, sessionId: string, code: string) => stores.outbox.markRejected(userId, sessionId, code);
+  const remove = (userId: string, sessionId: string) => stores.outbox.remove(userId, sessionId);
 
   /** Server đã chấm: bỏ khỏi hàng chờ và ghi bản lưu là đã xong để offline không làm lại. */
   const settle = async (userId: string, result: ChallengeResult) => {
@@ -123,8 +116,7 @@ export function createChallengeUseCases(
     },
     saveProgress: (userId, sessionId, answers) => stores.progress.save(userId, { sessionId, answers }),
     async submit(userId, sessionId, answers, online) {
-      const others = (await stores.outbox.list(userId)).filter((s) => s.sessionId !== sessionId);
-      await stores.outbox.replace(userId, [...others, { sessionId, answers }]);
+      await stores.outbox.enqueue(userId, { sessionId, answers });
       if (!online) return { kind: 'queued' };
       try {
         return { kind: 'graded', result: await send(userId, sessionId, answers) };
@@ -137,7 +129,7 @@ export function createChallengeUseCases(
     },
     async syncPending(userId) {
       let synced = 0;
-      for (const item of (await stores.outbox.list(userId)).filter((s) => !s.rejectedCode)) {
+      for (const item of await stores.outbox.pending(userId)) {
         try {
           await send(userId, item.sessionId, item.answers);
           synced += 1;
@@ -150,7 +142,7 @@ export function createChallengeUseCases(
       }
       return synced;
     },
-    pendingCount: async (userId) => (await stores.outbox.list(userId)).filter((s) => !s.rejectedCode).length,
+    pendingCount: async (userId) => (await stores.outbox.pending(userId)).length,
     onSynced(listener) {
       listeners.add(listener);
       return () => void listeners.delete(listener);

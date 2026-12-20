@@ -74,8 +74,6 @@ export function parseChallengeProgress(raw: unknown): ChallengeProgress | null {
 export interface ChallengeSubmission {
   sessionId: string;
   answers: ChallengeAnswer[];
-  /** Server từ chối vĩnh viễn (vd. CHALLENGE_INCOMPLETE): giữ lại để người học thấy, không gửi lại nữa. */
-  rejectedCode?: string;
 }
 
 /** Số câu đúng tính tạm tại máy; null khi server không trả đáp án. */

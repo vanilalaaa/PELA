@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SnapshotStore } from '../../../core/application/snapshot';
+import type { ChallengeOutbox } from './ChallengeOutbox';
 import { currentQuestion, judge, mcqDirection, provisionalScore, toOpenError, wordsToReview, type ChallengeProgress, type ChallengeSubmission } from './challengeSession';
 import { ChallengeOpenFailure, createChallengeUseCases } from './challengeUseCases';
 import type { ChallengeQuestion, ChallengeSession } from './types';
@@ -37,11 +38,19 @@ function memory<T>(initial: T | null = null): SnapshotStore<T> {
   return { load: async () => value, save: async (_u, v) => void (value = v), clear: async () => void (value = null) };
 }
 
-function memoryOutbox() {
-  const byUser = new Map<string, ChallengeSubmission[]>();
+function memoryOutbox(): ChallengeOutbox & { rows(u: string): { sessionId: string; rejected: string | null }[] } {
+  const byUser = new Map<string, Map<string, { s: ChallengeSubmission; rejected: string | null }>>();
+  const of = (u: string) => byUser.get(u) ?? byUser.set(u, new Map()).get(u)!;
   return {
-    list: async (u: string) => byUser.get(u) ?? [],
-    replace: async (u: string, items: ChallengeSubmission[]) => void byUser.set(u, items),
+    enqueue: async (u, s) => void of(u).set(s.sessionId, { s, rejected: null }),
+    pending: async (u) => [...of(u).values()].filter((r) => !r.rejected).map((r) => r.s),
+    markRejected: async (u, id, code) => {
+      const row = of(u).get(id);
+      if (row) row.rejected = code;
+    },
+    rejectedCode: async (u, id) => of(u).get(id)?.rejected ?? null,
+    remove: async (u, id) => void of(u).delete(id),
+    rows: (u) => [...of(u).values()].map((r) => ({ sessionId: r.s.sessionId, rejected: r.rejected })),
   };
 }
 
@@ -154,7 +163,7 @@ describe('nộp bài', () => {
     const submit = vi.fn(async (): Promise<typeof graded> => Promise.reject({ status: 422, code: 'CHALLENGE_INCOMPLETE' }));
     const { s, useCases } = make(submit);
     await expect(useCases.submit('u', 's1', [answer], true)).rejects.toMatchObject({ status: 422, code: 'CHALLENGE_INCOMPLETE' });
-    expect(await s.outbox.list('u')).toEqual([{ sessionId: 's1', answers: [answer], rejectedCode: 'CHALLENGE_INCOMPLETE' }]);
+    expect(s.outbox.rows('u')).toEqual([{ sessionId: 's1', rejected: 'CHALLENGE_INCOMPLETE' }]);
     expect(await useCases.pendingCount('u')).toBe(0);
     await expect(useCases.syncPending('u')).resolves.toBe(0);
     expect(submit).toHaveBeenCalledTimes(1);
@@ -168,7 +177,7 @@ describe('nộp bài', () => {
     const { s, useCases } = make(submit);
     await expect(useCases.submit('u', 's1', [answer], true)).resolves.toEqual({ kind: 'queued' });
     await expect(useCases.syncPending('u')).resolves.toBe(0);
-    expect((await s.outbox.list('u'))[0]?.rejectedCode).toBe('CHALLENGE_INCOMPLETE');
+    expect(await s.outbox.rejectedCode('u', 's1')).toBe('CHALLENGE_INCOMPLETE');
     expect(await useCases.pendingCount('u')).toBe(0);
     await expect(useCases.syncPending('u')).resolves.toBe(0);
     expect(submit).toHaveBeenCalledTimes(2);
