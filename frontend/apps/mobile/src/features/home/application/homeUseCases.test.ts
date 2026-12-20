@@ -4,10 +4,10 @@ import { challengeCard, dayPart, parseHomeSummary, percent, visibleSkills } from
 import type { HomeSummary } from './types';
 
 const base = homeFixture as HomeSummary;
-const withChallenge = (c: Partial<HomeSummary['challenge']>, due = base.dueReviewCount): HomeSummary => ({
+const withChallenge = (c: Partial<NonNullable<HomeSummary['challenge']>>, due = base.dueReviewCount): HomeSummary => ({
   ...base,
   dueReviewCount: due,
-  challenge: { ...base.challenge, ...c },
+  challenge: { ...base.challenge!, ...c },
 });
 
 describe('home.percent', () => {

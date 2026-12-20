@@ -24,7 +24,6 @@ export interface ContinueLesson {
   topicName: string;
   topicOrder: number;
   lessonId: string;
-  lessonTitle: string;
   lessonOrder: number;
   lessonCount: number;
 }
@@ -52,5 +51,6 @@ export interface HomeSummary {
   /** Thẻ SM-2 đến hạn ôn hôm nay. */
   dueReviewCount: number;
   continueLesson: ContinueLesson | null;
-  challenge: TodayChallenge;
+  /** null khi hôm nay chưa có thử thách (openapi: `challenge` không bắt buộc). */
+  challenge: TodayChallenge | null;
 }

@@ -3,7 +3,6 @@ import type { IsoDateTime, QuestionType } from '../../../domain/types';
 /** Bài nên ôn sau khi trượt (UC-07 bước 4): bài chứa nhiều từ sai nhất trước. */
 export interface RecommendedLesson {
   lessonId: string;
-  title: string;
   order: number;
   missedCount: number;
 }

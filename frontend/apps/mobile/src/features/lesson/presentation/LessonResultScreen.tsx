@@ -70,7 +70,7 @@ export function LessonResultScreen() {
           <Text style={[theme.typeScale.h1, styles.centerText, { color: theme.colors.textPrimary }]} accessibilityRole="header">
             {t('lesson.result.title')}
           </Text>
-          <Text style={[theme.typeScale.body, styles.centerText, { color: theme.colors.textTertiary }]}>{p.lessonTitle}</Text>
+          <Text style={[theme.typeScale.body, styles.centerText, { color: theme.colors.textTertiary }]}>{t('lesson.result.lessonName', { order: p.lessonOrder })}</Text>
           <View
             style={[styles.starPill, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface }]}
             accessible

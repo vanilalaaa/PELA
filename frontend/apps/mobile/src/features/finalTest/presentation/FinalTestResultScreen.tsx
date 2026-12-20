@@ -148,13 +148,13 @@ function LessonList({ lessons, onOpen }: { lessons: RecommendedLesson[]; onOpen:
           key={l.lessonId}
           onPress={() => onOpen(l.lessonId)}
           accessibilityRole="button"
-          accessibilityLabel={t('finalTest.result.lessonA11y', { order: l.order, title: l.title, count: l.missedCount })}
+          accessibilityLabel={t('finalTest.result.lessonA11y', { order: l.order, count: l.missedCount })}
           style={styles.lessonRow}
           testID={`ft-lesson-${l.order}`}
         >
           <PelaIcon name="Lesson" size={22} />
           <Text style={[theme.typeScale.bodyBold, styles.flex, { color: theme.colors.textPrimary }]}>
-            {t('finalTest.result.lesson', { order: l.order, title: l.title })}
+            {t('finalTest.result.lesson', { order: l.order })}
           </Text>
           <UIIcon name="CaretRight" size={16} color={theme.colors.iconDefault} />
         </Pressable>
@@ -180,7 +180,7 @@ function Retry({ onRoadmap }: { onRoadmap: () => void }) {
         <>
           {first ? (
             <Button
-              label={t('finalTest.result.reviewLesson', { title: first.title })}
+              label={t('finalTest.result.reviewLesson', { order: first.order })}
               size="lg"
               fullWidth
               onPress={() => nav.navigate('LessonSession', { lessonId: first.lessonId, from: 'roadmap' })}
@@ -241,8 +241,8 @@ function Locked({ onRoadmap }: { onRoadmap: () => void }) {
   const missing = Math.max(s.starsRequiredToUnlock - s.starsEarnedSinceLock, 0);
   const { home } = useUseCases();
   const summary = useSnapshotResource('home', home.snapshots, home.getSummary);
-  const challengeDone = summary.data?.challenge.status === 'completed';
-  const challengeType = summary.data?.challenge.type ?? 'daily';
+  const challengeDone = summary.data?.challenge?.status === 'completed';
+  const challengeType = summary.data?.challenge?.type ?? 'daily';
   return (
     <Screen contentStyle={styles.gap14}>
       <IconButton variant="ghost" accessibilityLabel={t('common.close')} renderIcon={(c, sz) => <UIIcon name="Close" size={sz} color={c} />} onPress={onRoadmap} />
@@ -287,7 +287,7 @@ function Locked({ onRoadmap }: { onRoadmap: () => void }) {
           <Button
             variant="star"
             fullWidth
-            label={t('finalTest.result.reviewLesson', { title: first.title })}
+            label={t('finalTest.result.reviewLesson', { order: first.order })}
             renderLeftIcon={(_c, sz) => <PelaIcon name="Star" size={sz} />}
             onPress={() => nav.navigate('LessonSession', { lessonId: first.lessonId, from: 'roadmap' })}
             testID="ft-locked-review"

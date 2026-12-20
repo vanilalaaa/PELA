@@ -24,8 +24,9 @@ export type ChallengeCard =
   | { state: 'done'; type: TodayChallenge['type']; starsEarned: number; maxStars: number };
 
 /** Nội dung thẻ thử thách hôm nay (GAP-9 khi đã xong). Không tính sao, chỉ đọc số server trả. */
-export function challengeCard(summary: HomeSummary): ChallengeCard {
+export function challengeCard(summary: HomeSummary): ChallengeCard | null {
   const c = summary.challenge;
+  if (!c) return null;
   if (c.status === 'completed') return { state: 'done', type: c.type, starsEarned: c.starsEarned ?? 0, maxStars: c.maxStars };
   if (c.status === 'in_progress' && c.answeredCount > 0) {
     const total = Math.max(c.questionCount, 1);
@@ -59,7 +60,7 @@ export function dayPart(hour: number): DayPart {
 export function parseHomeSummary(raw: unknown): HomeSummary | null {
   if (!raw || typeof raw !== 'object') return null;
   const s = raw as Partial<HomeSummary>;
-  if (typeof s.cefrLevel !== 'string' || typeof s.starTotal !== 'number' || !s.skills?.overall || !s.challenge) return null;
+  if (typeof s.cefrLevel !== 'string' || typeof s.starTotal !== 'number' || !s.skills?.overall || s.challenge === undefined) return null;
   return s as HomeSummary;
 }
 

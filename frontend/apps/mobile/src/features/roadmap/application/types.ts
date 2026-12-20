@@ -8,13 +8,12 @@ export type LessonStatus = 'not_started' | 'in_progress' | 'completed' | 'locked
  * Lý do Topic khoá: `previous_topic` — chưa qua Final Test của Topic trước; `final_test_failed` — trượt lượt 3
  * (BR-20): Final Test khoá, Lesson vẫn học lại được.
  */
-export type TopicLockReason = 'previous_topic' | 'final_test_failed';
+export type TopicLockReason = 'previous_topic' | 'final_test_failed' | 'level_locked';
 
 export interface LessonSummary {
   lessonId: string;
   topicId: string;
   orderIndex: number;
-  title: string;
   newWordCount: number;
   /** Bài đang học dở: số câu đã qua / tổng số câu (cùng công thức thanh tiến độ trong bài, UC-06 A1). */
   progress: { passed: number; total: number } | null;

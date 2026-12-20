@@ -153,7 +153,6 @@ export function HomeScreen() {
                       {t('home.continue.lesson', {
                         order: vm.continueLesson.lessonOrder,
                         count: vm.continueLesson.lessonCount,
-                        title: vm.continueLesson.lessonTitle,
                       })}
                     </Text>
                   </View>

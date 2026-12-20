@@ -8,14 +8,11 @@ import { createFakeServer, followDevMockMode, learnerStatsPort } from '../core/i
 import {
   FINAL_TEST_OUTCOME_MODES,
   INITIAL_ONBOARDING,
-  LEARNING_VARIANTS,
   pickMockLatency,
   useDevFinalTestOutcome,
-  useDevLearningVariant,
   useDevMockSettings,
   writeMockOnboarding,
 } from '../core/infrastructure/mock';
-import { createApiChallengeRepository } from '../features/challenge/infrastructure/ApiChallengeRepository';
 import { registerLeaderboardHandlers } from '../features/gamification/infrastructure/mock/leaderboardHandlers';
 import { registerChallengeHandlers } from '../features/challenge/infrastructure/mock/challengeHandlers';
 import { readMockProfileName, readMockProfileUsername } from '../features/profile/infrastructure/MockProfileRepository';
@@ -30,7 +27,6 @@ import { defineLearningScenarios, learningModel } from '../core/infrastructure/f
 import { createWatermelonSurveyDraftStore } from '../features/onboarding/infrastructure/WatermelonSurveyDraftStore';
 import { createWatermelonPlacementProgressStore } from '../features/placement/infrastructure/WatermelonPlacementProgressStore';
 import { resetMockPlacement } from '../features/placement/infrastructure/MockPlacementRepository';
-import { resetMockFinalTest } from '../features/finalTest/infrastructure/MockFinalTestRepository';
 import { mockCurrentLevel, resetMockLevel } from '../features/level/infrastructure/MockLevelRepository';
 import { createWatermelonLevelProgressStore } from '../features/level/infrastructure/WatermelonLevelProgressStore';
 import { readMockGoogleAccount, resetMockProfile, setMockGoogleAccount } from '../features/profile/infrastructure/MockProfileRepository';
@@ -42,7 +38,6 @@ import { registerSettingsHandlers } from '../features/settings/infrastructure/mo
 import { resetSnapshotResources } from './hooks/useSnapshotResource';
 import type { CreateMockWiring, DevMockMode } from './mockWiringTypes';
 
-const LESSON_INCOMPLETE_SCENARIO = 'lesson.incomplete';
 const APP_REPORT_OFFLINE_SCENARIO = 'appReport.offline';
 const MOCK_MODES: readonly DevMockMode[] = ['normal', 'error', 'empty'];
 
@@ -81,16 +76,6 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
   return {
     client,
     learnerStats: (userId) => learnerStatsPort(server, userId),
-    lessonIncomplete: () => server.isScenario(LESSON_INCOMPLETE_SCENARIO),
-    async todayChallenge() {
-      try {
-        const { challenge, dueReviewCount } = await createApiChallengeRepository(client).getHub();
-        const { type, status, questionCount, answeredCount, starsEarned, maxStars } = challenge;
-        return { challenge: { type, status, questionCount, answeredCount, starsEarned, maxStars }, dueReviewCount };
-      } catch {
-        return null;
-      }
-    },
     issueSession() {
       const { accessToken, refreshToken } = server.sessions.issue(AUTH_FIXTURE.me.userId);
       void server.flush();
@@ -100,10 +85,6 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
       mockMode: {
         options: MOCK_MODES,
         useValue: () => [useDevMockSettings((s) => s.mode), useDevMockSettings((s) => s.setMode)],
-      },
-      learningVariant: {
-        options: LEARNING_VARIANTS,
-        useValue: () => [useDevLearningVariant((s) => s.variant), useDevLearningVariant((s) => s.setVariant) as (v: string) => void],
       },
       finalTestOutcome: {
         options: FINAL_TEST_OUTCOME_MODES,
@@ -116,7 +97,6 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
         await createWatermelonSurveyDraftStore(getDatabase).clear();
         await createWatermelonPlacementProgressStore(getDatabase).clear();
       },
-      resetFinalTest: () => resetMockFinalTest(mockStore),
       async resetLevel() {
         await resetMockLevel(mockStore);
         await createWatermelonLevelProgressStore(getDatabase).clear();

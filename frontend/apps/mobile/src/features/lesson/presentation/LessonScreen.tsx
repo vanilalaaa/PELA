@@ -33,7 +33,7 @@ export function LessonScreen() {
   const vm = useLessonViewModel(lessonId, (content, r) =>
     nav.replace('LessonResult', {
       lessonId,
-      lessonTitle: content.title,
+      lessonOrder: content.lessonOrder,
       sessionId: r.sessionId,
       from,
       correct: r.correct,
@@ -112,7 +112,7 @@ export function LessonScreen() {
               {t('lesson.intro.topic', { order: content.topicOrder, name: content.topicName })}
             </Text>
             <Text style={[theme.typeScale.display, styles.centerText, { color: theme.colors.textPrimary }]} accessibilityRole="header">
-              {t('lesson.intro.title', { order: content.lessonOrder, title: content.title })}
+              {t('lesson.intro.title', { order: content.lessonOrder })}
             </Text>
             <Text style={[theme.typeScale.body, styles.centerText, { color: theme.colors.textTertiary }]}>
               {t('lesson.intro.subtitle', { order: content.lessonOrder, count: content.lessonCount })}

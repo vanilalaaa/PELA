@@ -36,7 +36,6 @@ export interface LessonContent {
   topicId: Uuid;
   topicName: string;
   topicOrder: number;
-  title: string;
   /** Thứ tự bài trong Topic và tổng số bài (18 Intro). */
   lessonOrder: number;
   lessonCount: number;

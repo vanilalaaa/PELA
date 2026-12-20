@@ -36,10 +36,11 @@ export const dataSources: Record<FeatureName, DataSource> = {
   auth: 'api',
   onboarding: 'mock',
   placement: 'mock',
-  home: 'mock',
-  roadmap: 'mock',
-  lesson: 'mock',
-  finalTest: 'mock',
+  // GET /home/summary, /roadmap*, /lessons/*, /topics/{id}/final-test/* (Bảng 6.5, openapi); trường tạm API-50, API-62, API-63.
+  home: 'api',
+  roadmap: 'api',
+  lesson: 'api',
+  finalTest: 'api',
   // /practice/hub, /challenge/* (Bảng 6.6, openapi); trường tạm API-59.
   challenge: 'api',
   // /practice/writing/* (openapi); còn trường tạm API-54, API-56.

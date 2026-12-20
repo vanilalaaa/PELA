@@ -6,15 +6,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import authFixture from '@pela/fixtures/mock/auth.json';
 import { useDevMockSettings } from '../core/infrastructure/mock';
 import { createMemoryKeyValueStore } from '../core/infrastructure/storage/keyValueStore';
-import { createMockFinalTestRepository } from './finalTest/infrastructure/MockFinalTestRepository';
 import { createMockGamificationRepository } from './gamification/infrastructure/MockGamificationRepository';
-import { createMockLessonRepository } from './lesson/infrastructure/MockLessonRepository';
 import { createMockLevelRepository } from './level/infrastructure/MockLevelRepository';
 import { createMockOnboardingRepository } from './onboarding/infrastructure/MockOnboardingRepository';
 import placementFixture from '@pela/fixtures/mock/placement.json';
 import { createMockPlacementRepository, mockPlacedLevel } from './placement/infrastructure/MockPlacementRepository';
 import { createMockProfileRepository } from './profile/infrastructure/MockProfileRepository';
-import { createMockRoadmapRepository } from './roadmap/infrastructure/MockRoadmapRepository';
 import { createMockSocialRepository } from './social/infrastructure/MockSocialRepository';
 import { createMockSyncRepository } from './sync/infrastructure/MockSyncRepository';
 
@@ -81,49 +78,6 @@ describe('Mock repositories', () => {
     ['C1', 53, 'A2'], ['C1', 54, 'B1'], ['C2', 19, 'A1'], ['C2', 20, 'A2'], ['C2', 40, 'B1'], ['C2', 60, 'B2'], ['C2', 80, 'C2'],
   ] as const)('mock xếp bậc theo bảng BR-19: định hướng %s, %i%% → %s', (oriented, score, placed) => {
     expect(mockPlacedLevel(oriented, score)).toBe(placed);
-  });
-
-  it('roadmap: có chủ đề; chế độ rỗng trả danh sách trống', async () => {
-    const repo = createMockRoadmapRepository();
-    expect((await run(repo.getRoadmap())).topics.length).toBeGreaterThan(0);
-    useDevMockSettings.getState().setMode('empty');
-    expect((await run(repo.getRoadmap())).topics).toEqual([]);
-  });
-
-  it('lesson: sao 0–5 (BR-16)', async () => {
-    const r = await run(createMockLessonRepository(createMemoryKeyValueStore()).submit({ sessionId: 's', lessonId: 'l', startedAt: 'a', completedAt: 'b', answers: [] }));
-    expect(r.starsEarned).toBeGreaterThanOrEqual(0);
-    expect(r.starsEarned).toBeLessThanOrEqual(5);
-  });
-
-  it('finalTest: lượt mới trộn đủ câu, start lại trả cùng lượt; nộp lại lượt đã chấm → 409; đề không lộ đáp án', async () => {
-    const repo = createMockFinalTestRepository(createMemoryKeyValueStore());
-    expect(await run(repo.getStatus('t'))).toMatchObject({ topicId: 't', attemptsAllowed: 3, attemptsUsed: 0, starsRequiredToUnlock: 30 });
-    const a = await run(repo.start('t'));
-    expect(a.questions).toHaveLength(20);
-    expect(JSON.stringify(a)).not.toContain('correctAnswer');
-    expect((await run(repo.start('t'))).attemptId).toBe(a.attemptId);
-    const r = await run(repo.submit({ attemptId: a.attemptId, topicId: 't', answers: [] }));
-    expect(r).toMatchObject({ passed: false, attemptNumber: 1, status: { attemptsUsed: 1 } });
-    expect(r.recommendedLessons.length).toBeGreaterThan(0);
-    await expect(run(repo.submit({ attemptId: a.attemptId, topicId: 't', answers: [] }))).rejects.toMatchObject({ status: 409 });
-  });
-
-  it('finalTest: trượt lượt cuối thì khoá, start → 423', async () => {
-    const repo = createMockFinalTestRepository(createMemoryKeyValueStore());
-    let last;
-    for (let i = 0; i < 3; i++) {
-      const a = await run(repo.start('t'));
-      last = await run(repo.submit({ attemptId: a.attemptId, topicId: 't', answers: [] }));
-    }
-    expect(last).toMatchObject({ passed: false, status: { locked: true, starsEarnedSinceLock: 18 } });
-    await expect(run(repo.start('t'))).rejects.toMatchObject({ status: 423 });
-  });
-
-  it('lesson: kịch bản lesson.incomplete → 422 LESSON_INCOMPLETE, không ghi sao', async () => {
-    const repo = createMockLessonRepository(createMemoryKeyValueStore(), undefined, () => true);
-    const input = { lessonId: 'l1', sessionId: 's1', startedAt: '2026-12-18T01:00:00Z', completedAt: null, answers: [] };
-    await expect(run(repo.submit(input))).rejects.toMatchObject({ status: 422, code: 'LESSON_INCOMPLETE' });
   });
 
   it('profile: đổi tên trả hồ sơ mới', async () => {

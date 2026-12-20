@@ -91,7 +91,7 @@ export type PracticeStackParamList = {
 
 export type LessonResultParams = {
   lessonId: string;
-  lessonTitle: string;
+  lessonOrder: number;
   sessionId: string;
   from?: 'home' | 'roadmap';
   correct: number;

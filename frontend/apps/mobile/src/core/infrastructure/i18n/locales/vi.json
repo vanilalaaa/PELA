@@ -81,23 +81,13 @@
     "dialogTitle": "Xác nhận thao tác?",
     "dialogBody": "Hộp 2 nút ngang. Nút Back Android và chạm nền mờ đều đóng hộp.",
     "resetOnboarding": "Đặt lại onboarding (mock)",
-    "learningVariantHint": "Dữ liệu Home/Roadmap (mock): kéo xuống để làm mới sau khi đổi.",
-    "learningVariant": {
-      "dailyNew": "Daily chưa làm",
-      "dailyResume": "Daily làm dở",
-      "dailyDone": "Daily đã xong",
-      "weekly": "Chủ nhật (Weekly)",
-      "finalTestLocked": "Final Test khóa",
-      "finalTestReady": "Final Test sẵn sàng"
-    },
     "clearLearningSnapshots": "Xóa ảnh chụp Home/Roadmap",
     "finalTestOutcome": {
       "graded": "Chấm thật",
       "pass": "Ép đạt",
       "fail": "Ép trượt"
     },
-    "finalTestHint": "Final Test và Level-Up (mock): kết quả khi nộp",
-    "resetFinalTest": "Đặt lại Final Test",
+    "finalTestHint": "Test nâng cấp (mock): kết quả khi nộp",
     "resetLevel": "Đặt lại đổi cấp",
     "resetSocial": "Đặt lại bạn bè",
     "resetAccount": "Đặt lại tài khoản",
@@ -589,7 +579,7 @@
     "continue": {
       "eyebrow": "Tiếp tục học",
       "topic": "Topic {{order}} · {{name}}",
-      "lesson": "Bài {{order}}/{{count}} · {{title}}",
+      "lesson": "Bài {{order}}/{{count}}",
       "cta": "Học tiếp"
     },
     "challenge": {
@@ -643,7 +633,8 @@
       "learn": "Học",
       "resume": "Học tiếp",
       "review": "Ôn lại",
-      "a11y": "Bài {{order}}: {{title}}, {{state}}",
+      "name": "Bài {{order}}",
+      "a11y": "Bài {{order}}: {{state}}",
       "state": {
         "done": "đã xong, {{count}}/5 sao",
         "current": "bài tiếp theo, chưa học",
@@ -680,7 +671,7 @@
     },
     "guideA11y": "Thỏ PELA",
     "card": {
-      "meta": "Bài {{order}} · {{count}} từ mới",
+      "meta": "{{count}} từ mới",
       "locked": "Hoàn thành bài trước để mở khóa",
       "done": "Đã xong · học lại để nâng sao",
       "partial": "Đang học · {{passed}}/{{total}} câu",
@@ -699,7 +690,7 @@
     "check": "Kiểm tra",
     "intro": {
       "topic": "Topic {{order}} · {{name}}",
-      "title": "Lesson {{order}} · {{title}}",
+      "title": "Bài {{order}}",
       "subtitle": "Từ vựng · Bài {{order}}/{{count}}",
       "mix": "Xen kẽ từ mới và ôn lại từ đã học",
       "formats": "Nhiều dạng bài: thẻ từ, trắc nghiệm, nghe",
@@ -768,6 +759,7 @@
     },
     "result": {
       "title": "Hoàn thành bài học",
+      "lessonName": "Bài {{order}}",
       "starsA11y": "Đạt {{count}}/{{max}} sao",
       "starsProvisionalA11y": "Tạm tính {{count}}/{{max}} sao, đang đồng bộ",
       "added": "+{{count}} sao vào tổng",
@@ -839,9 +831,9 @@
       "missing": "Thiếu {{count}} câu",
       "yourScore": "Điểm của bạn",
       "reviewList": "Nên ôn lại",
-      "lesson": "Bài {{order}} · {{title}}",
-      "lessonA11y": "Bài {{order}}: {{title}}, sai {{count}} từ. Chạm để ôn",
-      "reviewLesson": "Ôn bài {{title}}",
+      "lesson": "Bài {{order}}",
+      "lessonA11y": "Bài {{order}}: sai {{count}} từ. Chạm để ôn",
+      "reviewLesson": "Ôn bài {{order}}",
       "retryNow": "Thi lại ngay (còn {{count}} lượt)",
       "retryBubble": "Ôn các bài bên dưới rồi thi lại.",
       "retryTitle": "Chưa đạt lần này"
