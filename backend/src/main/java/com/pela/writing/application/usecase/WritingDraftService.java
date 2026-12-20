@@ -110,12 +110,14 @@ public class WritingDraftService implements WritingDraftUseCase {
     }
 
     @Override
-    public void delete(UUID userId, UUID draftId) {
-        if (!drafts.delete(userId, draftId)) {
-            submissions.find(draftId).filter(e -> e.userId().equals(userId)).ifPresent(e -> {
-                throw alreadySubmitted(e.status());
-            });
+    public boolean delete(UUID userId, UUID draftId) {
+        if (drafts.delete(userId, draftId)) {
+            return true;
         }
+        submissions.find(draftId).filter(e -> e.userId().equals(userId)).ifPresent(e -> {
+            throw alreadySubmitted(e.status());
+        });
+        return false;
     }
 
     private PelaException missingDraft(UUID userId, UUID draftId) {

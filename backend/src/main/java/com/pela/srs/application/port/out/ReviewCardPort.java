@@ -19,6 +19,9 @@ public interface ReviewCardPort {
 
     List<UUID> poolVocabIds(UUID userId);
 
+    /** Mọi thẻ, hoặc chỉ thẻ đổi từ transaction {@code sinceXid} nếu khác null. */
+    List<UUID> cardVocabIds(UUID userId, String sinceXid);
+
     Set<String> wordsInPool(UUID userId, Collection<String> lowercaseWords);
 
     /** BR-9: thẻ mới (origin writing, EF {@code defaultEf}) hoặc đưa thẻ có sẵn vào pool, ngày ôn ≤ {@code today}. */

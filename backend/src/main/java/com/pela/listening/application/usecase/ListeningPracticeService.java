@@ -112,6 +112,11 @@ public class ListeningPracticeService implements ListeningPracticeUseCase {
     }
 
     @Override
+    public boolean submitted(UUID userId, UUID sessionId) {
+        return sessions.find(sessionId).filter(s -> s.userId().equals(userId)).isPresent();
+    }
+
+    @Override
     public SessionResult submit(UUID userId, SubmitCommand command) {
         if (command.sessionId() == null || command.clipId() == null) {
             throw new ValidationFailedException("VALIDATION_FAILED", "sessionId and clipId are required", null);

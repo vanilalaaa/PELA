@@ -60,6 +60,11 @@ public class AppFeedbackService implements AppFeedbackUseCase {
         return new AppReportReceipt(c.reportId(), "open", now);
     }
 
+    @Override
+    public boolean reported(UUID userId, UUID reportId) {
+        return port.findReport(reportId).filter(r -> userId.equals(r.userId())).isPresent();
+    }
+
     private static AppReportReceipt receipt(UUID userId, AppFeedbackPort.StoredReport r) {
         if (!userId.equals(r.userId())) {
             throw new ConflictException("REPORT_ID_CONFLICT", "reportId is already used", null);
