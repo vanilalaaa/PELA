@@ -36,6 +36,9 @@ Trạng thái: `cần đặc tả` · `đang làm` · `một phần` · `đã c�
 | API-59 | Challenge · đáp án và thông tin từ trong phiên (`POST /challenge/{daily\|weekly}`) | UC-08, UC-09, BR-23 | Mỗi `items[]` thêm `correctAnswer` và `word {word, meaning, ipa?, partOfSpeech?, exampleSentence?, exampleMeaning?}` để báo đúng/sai và giải thích từng câu; server vẫn chấm lại khi `/complete` | cần đặc tả (openapi đang ghi `ChallengeSession` "Không trả đáp án") |
 | API-60 | Challenge · kết quả phiên | UC-08 | Kết quả `/complete` trả danh sách thẻ cần củng cố (từ, nghĩa). Hiện app tự lập "Từ cần ôn lại" từ câu sai trên máy (cần API-59) | đề xuất |
 | API-61 | Xếp hạng · bậc học hiện tại của từng người | UC-12, UC-04 (POST-2), BR-22 | `GET /leaderboard`: mỗi `LeaderboardEntry` (kể cả `me`) thêm `cefrLevel` (A1..C2, cùng giá trị với `UserCard.cefrLevel`). Bảng xếp hạng hiện bậc học thay cho huy hiệu nổi bật (quyết định thiết kế, GAP-95). Huy hiệu nổi bật vẫn có trong `featuredBadges` nhưng mobile không hiện ở Xếp hạng. DTO tạm: `pendingContracts.ts` (`PENDING API-61`) | đề xuất |
+| API-62 | Lesson · giải thích câu hỏi (`GET /lessons/{lessonId}` → `items[].question`) | UC-06, Lesson.Practice, GAP-92 | Thêm `explanation` (tiếng Việt, được `null`) cho từng câu, như `explanation` của câu Listening (API-57). Figma 20–23 hiện dòng "Giải thích:" sau mỗi câu | Không có thì app không hiện dòng giải thích. Mobile dùng DTO tạm `// PENDING API-62` ở cả mock và API | đề xuất |
+| API-63 | Final Test · audio của câu nghe (`POST /topics/{topicId}/final-test/start` → `questions[]`) | UC-07, BR-20 | Thêm `audioUrl` (được `null`) cho câu loại `listen_choose`. Câu Final Test dùng lại dạng câu Lesson 20–23 (GAP-4) nên có câu nghe | Không có thì câu nghe không phát được. Mobile dùng DTO tạm `// PENDING API-63` | đề xuất |
+| API-64 | `POST /topics/{topicId}/final-test/{attemptId}/submit` | UC-07, FLOW-10 | Khai thêm 409 (mã `ATTEMPT_ALREADY_SUBMITTED`) khi lượt đã nộp; openapi mới khai 404 và 422. Mobile đang xử lý 409 này và lấy kết quả từ `GET …/{attemptId}/result` | cần đặc tả |
 
 ## Listening: chi tiết bài trả đáp án từng câu (API-57, xong 18/12)
 
@@ -46,6 +49,18 @@ Trạng thái: `cần đặc tả` · `đang làm` · `một phần` · `đã c�
 - **CSV:** `answer` và `explanation` vốn đã có trong mẫu; chỉ thêm cột cuối `evidence_line`, **không bắt buộc**, đếm từ 1. File theo mẫu cũ vẫn nhập được. Sai số thứ tự → `EVIDENCE_LINE_INVALID`.
 - **Admin-web:** chọn câu căn cứ ở màn xem trước và màn sửa bài. `PATCH /admin/listening/clips/{id}`: `questions[].evidenceLine` luôn ghi theo giá trị gửi (`null` = bỏ).
 - **Seed:** câu hỏi cũ dùng loại `mcq`, `options` dạng object và `answer` chữ thường nên backend đọc ra lựa chọn rỗng và chấm sai; đã sửa và thêm `choose_heard`, `fill_blank`. Seed vẫn là `pending://` nên learner chỉ thấy bài sau khi sinh audio.
+
+## Gửi Văn (Học chính, M1)
+
+Mobile chuyển Home, Lộ trình, Bài học, Final Test sang `Api*Repository` (server giả bám seed). Các chỗ khác biệt giữa app và openapi, app theo openapi:
+
+- **Tên bài:** SRS và openapi không có tên bài (`title`). App hiện "Bài {n}" theo `orderIndex`, bỏ `lessonTitle` ở Home và `title` ở `recommendedLessons`.
+- **Home `skills`:** openapi chỉ có `vocabulary{done,total}`. Nghe và Viết (API-23) chưa có nên app chỉ hiện phần có dữ liệu.
+- **API-62, API-63:** hai trường thiếu ở trên. **API-64:** 409 của submit Final Test. **API-50:** `passPercent`, app dùng DTO tạm.
+- **Final Test không cộng sao (BR-10).** Figma 26 ghi "+30" nên app không theo Figma ở chỗ này.
+- **Ngưỡng mở khóa Final Test là 30 sao** (`final_test.unlock_stars`); Figma 26c ghi 50. App đọc `starsRequiredToUnlock` từ server.
+- **API-24 (`PUT /lessons/{id}/progress`):** mobile giữ phiên dở trên máy, chưa gọi endpoint này. `GET /lessons/{id}/review` chưa có màn dùng.
+- **`GET /lessons/{id}`:** `starBands` là `[{minPercent, stars}]`; seed chưa có câu hỏi nên server giả của mobile sinh câu theo luật `generateItems`.
 
 ## Gửi Văn (Luyện tập, U5)
 
