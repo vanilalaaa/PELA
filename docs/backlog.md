@@ -50,6 +50,12 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
     khi cùng ngày có phiên khác đã hoàn thành.
   - Mobile (khi làm Challenge offline): dựng phiên Chủ nhật theo cùng luật K9 (cần danh sách từ đã học và
     `challenge.weekly.min_words`), xử lý `alreadyCompleted` thay cho 409 khi gửi lại từ outbox.
+- **Yêu cầu API từ PR mobile #37 (chốt 20/12/2026):**
+  - API-59 (trả đáp án trong `ChallengeSession`): không làm; phiên vẫn không kèm đáp án, app không báo đúng/sai từng câu.
+  - API-60: backend xong. `POST /challenge/{id}/complete` trả `reviewWords` (từ của câu sai), `GET /challenge/daily|weekly` cũng
+    trả khi phiên đã xong. App dùng danh sách này thay vì tự lập từ câu sai.
+  - API-61: backend xong. `LeaderboardEntry.cefrLevel`; `featuredBadges` giữ nguyên vì BR-22 và UC-04 POST-2 yêu cầu huy hiệu
+    đã chọn hiện trên Xếp hạng. Mobile đang bỏ huy hiệu (GAP-95), cần hiện lại hoặc sửa SRS.
 - **Home summary chưa có tiến độ kỹ năng Listening/Writing (SRS 4.2.3, API-23):** đã có trạng thái Challenge (lô D);
   công thức `skills` theo SRS 4.2.3 cần dữ liệu Listening/Writing theo cấp, chưa làm.
 - **Giới hạn 20–300 từ (Writing) và tối đa 3 huy hiệu hiển thị (BR-22):** giữ CHECK/trigger trong DB, không có

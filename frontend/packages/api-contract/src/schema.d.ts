@@ -2915,6 +2915,12 @@ export interface components {
             /** Format: date-time */
             submittedAt: string;
         };
+        ChallengeReviewWord: {
+            /** Format: uuid */
+            vocabId: string;
+            word: string;
+            meaning: string;
+        };
         ChallengeSession: {
             /** Format: uuid */
             sessionId: string;
@@ -2933,6 +2939,8 @@ export interface components {
             /** @description Chỉ có khi completed (UC-08 E1 - xem tóm tắt */
             correctCount?: number | null;
             totalCount: number;
+            /** @description Từ của các câu trả lời sai để xem lại bài đã xong (UC-08 E1); null khi chưa hoàn thành */
+            reviewWords?: components["schemas"]["ChallengeReviewWord"][] | null;
             items: {
                 /** Format: uuid */
                 itemId: string;
@@ -4129,6 +4137,11 @@ export interface components {
             fullName: string;
             username?: string | null;
             avatarUrl?: string | null;
+            /**
+             * @description Bậc học hiện tại (API-61); null khi chưa xếp lớp
+             * @enum {string|null}
+             */
+            cefrLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | null;
             starTotal: number;
             featuredBadges: components["schemas"]["FeaturedBadge"][];
             isMe: boolean;
@@ -6494,6 +6507,8 @@ export interface operations {
                         unlockedTopicIds: string[];
                         /** @description K10: true khi phiên đã nộp trước đó */
                         alreadyCompleted: boolean;
+                        /** @description Từ của các câu trả lời sai, mỗi từ một lần theo thứ tự câu ("Từ cần ôn lại", API-60); đúng hết thì rỗng */
+                        reviewWords: components["schemas"]["ChallengeReviewWord"][];
                     };
                 };
             };

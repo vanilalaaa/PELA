@@ -1382,7 +1382,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [sessionId, type, correctCount, totalCount, starsEarned, maxStars, currentStreak, reviewCardsUpdated, newBadgeIds, unlockedTopicIds, alreadyCompleted]
+                required: [sessionId, type, correctCount, totalCount, starsEarned, maxStars, currentStreak, reviewCardsUpdated, newBadgeIds, unlockedTopicIds, alreadyCompleted, reviewWords]
                 properties:
                   sessionId: {type: string, format: uuid}
                   type: {type: string, enum: [daily, weekly]}
@@ -1395,6 +1395,10 @@ paths:
                   newBadgeIds: {type: array, items: {type: string, format: uuid}}
                   unlockedTopicIds: {type: array, items: {type: string, format: uuid}}
                   alreadyCompleted: {type: boolean, description: "K10: true khi phiên đã nộp trước đó"}
+                  reviewWords:
+                    type: array
+                    description: Từ của các câu trả lời sai, mỗi từ một lần theo thứ tự câu ("Từ cần ôn lại", API-60); đúng hết thì rỗng
+                    items: {$ref: '#/components/schemas/ChallengeReviewWord'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404':
           description: "Mã: CHALLENGE_NOT_FOUND"
@@ -4649,6 +4653,13 @@ components:
         wordsAddedToReview: {type: integer, description: Số từ vào REVIEW_CARD khi đạt (BR-20)}
         newLevel: {type: [string, 'null'], enum: [A1, A2, B1, B2, C1, C2, null], description: "Cấp mới khi mọi Topic đã phát hành của cấp hiện tại đều completed (K6); null khi chưa đủ hoặc đã hoàn thành C2"}
         submittedAt: {type: string, format: date-time}
+    ChallengeReviewWord:
+      type: object
+      required: [vocabId, word, meaning]
+      properties:
+        vocabId: {type: string, format: uuid}
+        word: {type: string}
+        meaning: {type: string}
     ChallengeSession:
       type: object
       required: [sessionId, type, challengeDate, status, maxStars, totalCount, items]
@@ -4661,6 +4672,10 @@ components:
         maxStars: {type: integer, description: Daily 5, Weekly 6 (BR-17)}
         correctCount: {type: [integer, 'null'], description: Chỉ có khi completed (UC-08 E1 - xem tóm tắt, không chấm lại)}
         totalCount: {type: integer}
+        reviewWords:
+          type: [array, 'null']
+          description: Từ của các câu trả lời sai để xem lại bài đã xong (UC-08 E1); null khi chưa hoàn thành
+          items: {$ref: '#/components/schemas/ChallengeReviewWord'}
         items:
           type: array
           items:
@@ -5749,6 +5764,7 @@ components:
         fullName: {type: string}
         username: {type: [string, 'null']}
         avatarUrl: {type: [string, 'null']}
+        cefrLevel: {type: [string, 'null'], enum: [A1, A2, B1, B2, C1, C2, null], description: Bậc học hiện tại (API-61); null khi chưa xếp lớp}
         starTotal: {type: integer, minimum: 0}
         featuredBadges:
           type: array
