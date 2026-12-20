@@ -37,9 +37,8 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
   - Admin-web cần nối: severity `info` + `details` của issue nhập lộ trình, nút xoá Topic nháp, trang ánh xạ khảo sát.
 - **Tách từ theo nghĩa (sense) cho từ nhiều nghĩa cùng từ loại — sau R1.0.**
 - **Đồng bộ Challenge làm offline (UC-21 A1, BR-23):** app sinh phiên offline bằng `composeChallenge` + `generateItems`
-  với seed = fnv1a32("{userId}:{date}:{type}") và session_id = `deterministicQuestionId(seed, 0)`. Server hiện chỉ chấm
-  phiên do chính server sinh (`POST /challenge/{id}/complete`); nhận phiên sinh trên máy (kiểm tra payload bằng
-  `isPayloadConsistentWithVocab`) thuộc module sync (UC-14). Nhiễu của app offline phải lấy từ cùng kho từ cấp hiện tại
+  với seed = fnv1a32("{userId}:{date}:{type}") và session_id = `deterministicQuestionId(seed, 0)`. Backend nhận
+  phiên này qua `POST /sync/push` (`offlineSession`, 19/12/2026); mobile chưa gửi. Nhiễu của app offline phải lấy từ cùng kho từ cấp hiện tại
   thì mới ra đúng bộ câu như server.
 - **Lô 4 (11/12/2026) - backend xong K8, K9, K10 (ADR 0008):**
   - K8: `/practice/hub` trả `challenge.type` của hôm nay (Chủ nhật thiếu từ thì `daily`).
@@ -200,9 +199,13 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
   - K33: `GET /submissions` đánh dấu deprecated; xoá khi mobile chuyển sang `/history` (`ApiWritingRepository.getHistory`).
     `/history` đã có `scoreTrend` và `topIssueCategories` (Writing.History.List).
 - **Xoá nháp không kiểm phiên bản:** máy A xoá thì bản máy B vừa sửa cũng mất, không lưu vào `sync_conflict`.
-- **Sync (UC-14, P14A):** hợp đồng đã đủ trong openapi (gồm K36, K37); backend, migration và mobile chưa làm, phần việc kéo theo
-  ở ADR 0014. Chưa có job dọn `sync_log` (DI-2). Lesson đã có hạn 3 ngày (V27) nhưng chưa có mốc đồng bộ cuối, nên vẫn chỉnh
-  lùi giờ trong 3 ngày được cho tới khi có `sync_log`.
+- **Sync (UC-14, P14A):** backend xong 19/12/2026 (V28, ADR 0014). Còn lại:
+  - Mobile chuyển outbox sang `push`, kéo bằng `pull` (phần việc ở ADR 0014, mục Hệ quả).
+  - Sau khi mobile chuyển: `POST /lessons/{id}/complete` bỏ qua `completedAt`. Trước đó vẫn chỉnh lùi giờ trong 3 ngày được.
+  - Cài đặt của người dùng (giao diện, ngôn ngữ, nhắc học…) không có trong hợp đồng sync; đổi khi có mạng qua endpoint riêng.
+  - Phiên Challenge do app sinh: `source` (`due_review`, `weak`, `new_vocab`) chưa đối chiếu với thẻ thật đến hạn lúc làm bài.
+  - Mốc đồng bộ (K36) theo `deviceId` do client cấp: đổi `deviceId` thì né được, còn chặn 3 ngày (ADR 0014).
+  - V28 chưa chạy trên Supabase dev.
 
 ## Admin web
 

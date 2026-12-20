@@ -72,6 +72,12 @@ public class JdbcChallengeStoreAdapter implements ChallengeStorePort {
     }
 
     @Override
+    public void deleteInProgress(UUID userId, LocalDate date) {
+        jdbc.update("DELETE FROM challenge_session WHERE user_id = ? AND challenge_date = ? AND status = 'in_progress'",
+                userId, Date.valueOf(date));
+    }
+
+    @Override
     public boolean complete(UUID sessionId, int stars, Instant completedAt) {
         return jdbc.update("""
                 UPDATE challenge_session SET status = 'completed', stars_earned = ?, completed_at = ?

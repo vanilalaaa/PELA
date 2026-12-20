@@ -26,7 +26,13 @@ public interface LessonUseCase {
     record StarBand(double minPercent, int stars) {
     }
 
-    record CompleteCommand(UUID sessionId, Instant startedAt, Instant completedAt, List<Attempt> answers) {
+    /** @param countStreak false = giờ làm bài offline bất thường, không nối streak (K36) */
+    record CompleteCommand(UUID sessionId, Instant startedAt, Instant completedAt, List<Attempt> answers,
+            boolean countStreak) {
+
+        public CompleteCommand(UUID sessionId, Instant startedAt, Instant completedAt, List<Attempt> answers) {
+            this(sessionId, startedAt, completedAt, answers, true);
+        }
     }
 
     record CompletedLesson(UUID sessionId, UUID lessonId, int correctCount, int totalCount, int starsEarned,

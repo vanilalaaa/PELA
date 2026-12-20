@@ -53,8 +53,8 @@ public interface WritingDraftUseCase {
      */
     UpdateResult update(UUID userId, UUID draftId, String text, Instant baseUpdatedAt);
 
-    /** K32: idempotent; không có nháp thì không làm gì. Nháp đã nộp → 409. */
-    void delete(UUID userId, UUID draftId);
+    /** K32: idempotent; không có nháp thì không làm gì và trả false. Nháp đã nộp → 409. */
+    boolean delete(UUID userId, UUID draftId);
 
     List<DraftView> drafts(UUID userId);
 

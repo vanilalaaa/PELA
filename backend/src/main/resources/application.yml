@@ -64,6 +64,8 @@ pela:
     rag-cache-expiry-cron: "0 30 3 * * *"
     # DI-4: xoá bản thua của xung đột đồng bộ quá sync.conflict_retention_days ngày (mặc định 03:45 mỗi ngày)
     sync-conflict-purge-cron: "0 45 3 * * *"
+    # DI-2: xoá sync_log quá sync.log_retention_days và dấu xoá quá sync.tombstone_retention_days (mặc định 03:50)
+    sync-log-purge-cron: "0 50 3 * * *"
     # Nhận job nhập Listening còn queued (khoảng nghỉ giữa 2 lần chạy)
     import-queue-delay: PT1M
     # BR-12: kiểm tra mỗi phút; chỉ tính lại leaderboard_entry khi quá system_setting leaderboard.recompute_minutes

@@ -1,6 +1,6 @@
 # 0014 — Hợp đồng đồng bộ push/pull
 
-- Trạng thái: Đã chấp nhận hướng (10/12/2026, API-17); chi tiết hợp đồng viết ở lô 7, backend chưa làm (P14A)
+- Trạng thái: Đã chấp nhận hướng (10/12/2026, API-17); chi tiết hợp đồng viết ở lô 7, backend xong 19/12/2026 (P14A, V28), mobile chưa chuyển
 - Liên quan: UC-14, BR-13, BR-23, PER-5, ROB-3, DI-2, DI-4, ADR 0003, ADR 0011
 
 ## Bối cảnh
@@ -31,8 +31,8 @@ K36 - thời hạn và streak:
 - Nhận khi `received_at - 3 ngày ≤ completed_at ≤ received_at + 5 phút` (`sync.offline_max_age_days`,
   `sync.clock_skew_minutes`). Ngày của phiên tính theo `completed_at`, giờ địa phương của learner; được tính streak.
 - Mốc đồng bộ cuối của thiết bị: outbox luôn gửi hết bản ghi chờ, nên phiên có `completed_at` trước mốc mà giờ mới gửi là bất
-  thường. Vẫn chấm, cập nhật SM-2, cộng sao, nhưng không nối streak; lý do ghi vào `sync_log`. Đây là chặn chính cho việc
-  chỉnh lùi giờ để vá streak.
+  thường. Vẫn chấm, cập nhật SM-2, cộng sao, nhưng không nối streak; lý do ghi vào `sync_log`. Luật này chặn việc
+  chỉnh lùi giờ trên app bình thường, không chặn được client bị sửa (xem giới hạn bên dưới).
 - Quá 3 ngày → `OFFLINE_SESSION_EXPIRED`, app báo người học và xoá khỏi outbox.
 - Phiên thứ hai cùng ngày → `duplicate` (BR-5).
 - Sao đến muộn sang tuần mới: ADR 0007 mục 5.
@@ -43,7 +43,11 @@ Chi tiết thêm để luật mốc đồng bộ không phạt nhầm:
   push `success` với `hasMore = false` mới tạo mốc.
 - Push rỗng được phép và là bước đầu của mọi lần đồng bộ. Nếu không, thiết bị không có gì để gửi sẽ không bao giờ có mốc.
 - So với mốc cũng cho lệch 5 phút như khi so với `received_at`.
-- Giới hạn còn lại: thiết bị chưa từng đồng bộ (mới cài lại) không có mốc, chỉ còn chặn 3 ngày.
+- Giới hạn còn lại: mốc gắn với `deviceId` do client cấp. Thiết bị chưa từng đồng bộ (mới cài lại) hoặc client cố ý đổi
+  `deviceId` thì không có mốc, khi đó chỉnh lùi giờ trong 3 ngày vẫn nối được streak. Chấp nhận ở R1.0.
+- Phiên do app sinh: seed và id là công thức chung với client nên không chứng minh được phiên là thật. Server kiểm thêm cỡ bài,
+  từ lặp và vị trí câu theo luật của `composeChallenge`, để không gửi bài một câu lấy trọn sao. Dùng khoảng cỡ bài của setting
+  thay vì đúng cỡ hiện tại, vì learner có thể đổi mục tiêu phút học sau khi làm bài.
 
 K37 - cấu hình: `pull` trả `config { version, values }` theo whitelist (số câu Daily, Weekly và số từ tối thiểu của Weekly, tham
 số SM-2, bảng sao, `generatorVersion`), chỉ khi version đổi. App có sẵn giá trị mặc định. Cấu hình phía app chỉ để sinh đề và
@@ -61,11 +65,23 @@ Lesson cũng tính streak và nhận `completedAt` từ máy, nên theo cùng lu
   chạy, `POST /lessons/{lessonId}/complete` chỉ còn nhận bài làm online (bỏ qua `completedAt`), nếu không sẽ né được mốc.
 - Bài nghe dùng giờ server nên không bị, nhưng bài nghe làm offline sẽ tính vào ngày đồng bộ.
 
+## Cách làm ở backend (19/12/2026)
+
+- Mốc thay đổi: mỗi bảng offline có cột `sync_xid` (id transaction ghi lần cuối, do trigger đặt). Cursor giữ
+  `pg_snapshot_xmin` chụp ở trang đầu, lần sau lấy các dòng có `sync_xid` từ mốc đó, nên không sót transaction commit muộn.
+  Một dòng có thể được gửi lại; client ghi đè theo `id`.
+- Server không phân biệt mới với sửa: mọi dòng nằm trong `updated`, `created` luôn rỗng.
+- `deleted` gồm dòng ra khỏi phạm vi (ngừng phát hành, nháp đã nộp) và dòng xoá hẳn (bảng `sync_tombstone`, trigger ghi).
+- Đổi cấp độ cũng trả `reset = true` vì phạm vi nội dung đổi.
+- Mỗi module tự cung cấp bảng của mình qua `SyncTablePort`; module sync chỉ gộp, không đọc bảng của module khác.
+- Bài của ngày trước tới sau bài của ngày sau thì dựng lại chuỗi ngày học từ `streak_day`, không bao giờ làm giảm streak.
+- `POST /lessons/{lessonId}/complete` **vẫn nhận `completedAt`** cho tới khi mobile chuyển sang push; bỏ ngay thì bài làm offline
+  của bản mobile hiện tại sẽ tính sai ngày. Trong thời gian này vẫn né được mốc đồng bộ qua endpoint đó.
+- Job 03:50 mỗi ngày dọn `sync_log` (90 ngày) và `sync_tombstone`.
+
 ## Hệ quả
 
-- Migration của sync thêm setting `sync.clock_skew_minutes` = 5 (`sync.offline_max_age_days` đã có từ V27) và cột ở `sync_log`: đã gửi hết
-  outbox hay chưa, lý do không nối streak (id phiên, mốc so sánh).
-- Backend cần mốc thay đổi cho các bảng chưa có `updated_at` (`lesson`, `lesson_vocab`, `vocabulary`, `lesson_progress`,
-  `topic_progress`, `listening_clip`, `streak`) và tombstone cho dòng bị xoá hẳn (nháp, Topic nháp): một migration riêng.
+- V28 thêm setting `sync.clock_skew_minutes` = 5, `sync.tombstone_retention_days` = 90 và cột ở `sync_log`: đã gửi hết outbox
+  hay chưa, lý do không nối streak (id phiên, mốc so sánh).
 - Mobile: outbox có `entity_table` + `operation`, cần ánh xạ sang `kind`; `writing_draft` cần thêm `base_updated_at`,
   `prompt_source`, `rag_cache_id` (tăng version schema WatermelonDB).
