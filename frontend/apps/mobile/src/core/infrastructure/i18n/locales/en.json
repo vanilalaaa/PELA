@@ -1679,6 +1679,32 @@
     "help": {
       "empty": "There are no frequently asked questions yet."
     },
-    "offlineBody": "Please connect to the internet to view this content."
+    "offlineBody": "Please connect to the internet to view this content.",
+    "notifications": {
+      "master": {
+        "title": "Turn on notifications",
+        "body": "When off, PELA sends no push notifications"
+      },
+      "group": {
+        "learning": "Learning",
+        "social": "Social"
+      },
+      "toggle": {
+        "dailyReminder": "Daily study reminder",
+        "streakAtRisk": "Streak about to end",
+        "newContent": "New topic lessons",
+        "friendRequest": "Friend requests",
+        "friendOvertake": "Friend overtakes you",
+        "writingFeedback": "Writing feedback"
+      },
+      "remindTime": "Reminder time",
+      "openSystem": "Open system settings",
+      "saveFailed": "Could not save the change. Please check your connection and try again.",
+      "picker": {
+        "title": "Reminder time",
+        "hour": "Hour",
+        "minute": "Minute"
+      }
+    }
   }
 }

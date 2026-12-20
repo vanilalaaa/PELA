@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../theme';
 import { UIIcon } from '../icons';
+import { Switch } from './Switch';
 
 export interface SettingsGroupProps {
   /** Nhãn nhóm (hiện chữ hoa, Figma 42: PELA/caption-bold, text-tertiary). */
@@ -74,7 +75,42 @@ export function SettingsRow({ label, icon, value, danger = false, hideCaret = fa
   );
 }
 
+export interface SettingsSwitchRowProps {
+  label: string;
+  value: boolean;
+  onChange: (value: boolean) => void;
+  /** Dòng phụ dưới nhãn (caption, text-secondary). */
+  description?: string;
+  disabled?: boolean;
+  testID?: string;
+}
+
+/** Hàng bật/tắt (Figma 42b): nhãn bên trái, Switch bên phải; cả hàng chạm được. */
+export function SettingsSwitchRow({ label, value, onChange, description, disabled = false, testID }: SettingsSwitchRowProps) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={() => onChange(!value)}
+      disabled={disabled}
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: value, disabled }}
+      testID={testID}
+      style={({ pressed }) => [styles.row, disabled ? styles.dim : null, pressed ? { opacity: theme.motion.pressOpacity } : null]}
+    >
+      <View style={styles.label}>
+        <Text style={[theme.typeScale.bodyStrong, { color: theme.colors.textPrimary }]}>{label}</Text>
+        {description ? <Text style={[theme.typeScale.caption, { color: theme.colors.textSecondary }]}>{description}</Text> : null}
+      </View>
+      <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        <Switch value={value} disabled={disabled} accessibilityLabel={label} />
+      </View>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  dim: { opacity: 0.5 },
   group: { gap: 6, alignSelf: 'stretch' },
   card: { paddingHorizontal: 12 },
   divider: { borderTopWidth: StyleSheet.hairlineWidth },

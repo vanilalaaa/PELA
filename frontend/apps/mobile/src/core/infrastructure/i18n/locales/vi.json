@@ -1672,6 +1672,32 @@
     "help": {
       "empty": "Chưa có câu hỏi thường gặp."
     },
-    "offlineBody": "Vui lòng kết nối mạng để xem nội dung này."
+    "offlineBody": "Vui lòng kết nối mạng để xem nội dung này.",
+    "notifications": {
+      "master": {
+        "title": "Bật thông báo",
+        "body": "Tắt thì PELA không gửi thông báo đẩy nào"
+      },
+      "group": {
+        "learning": "Học tập",
+        "social": "Xã hội"
+      },
+      "toggle": {
+        "dailyReminder": "Nhắc học hằng ngày",
+        "streakAtRisk": "Streak sắp mất",
+        "newContent": "Bài học chủ đề mới",
+        "friendRequest": "Lời mời kết bạn",
+        "friendOvertake": "Bạn bè vượt hạng",
+        "writingFeedback": "Phản hồi bài viết"
+      },
+      "remindTime": "Giờ nhắc",
+      "openSystem": "Mở cài đặt hệ thống",
+      "saveFailed": "Không lưu được thay đổi. Vui lòng kiểm tra kết nối và thử lại.",
+      "picker": {
+        "title": "Giờ nhắc học",
+        "hour": "Giờ",
+        "minute": "Phút"
+      }
+    }
   }
 }

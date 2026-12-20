@@ -20,6 +20,8 @@ import {
   ProgressBar,
   SettingsGroup,
   SettingsRow,
+  SettingsSwitchRow,
+  TimePickerSheet,
   SpeedToggle,
   StarRating,
   StatPill,
@@ -305,6 +307,7 @@ export function DisplayPage() {
         </SettingsGroup>
       </Section>
 
+      <TimeAndSwitchSection />
       <AnswerSheetSection />
 
       <Section title="BottomNav">
@@ -313,5 +316,34 @@ export function DisplayPage() {
         </View>
       </Section>
     </Screen>
+  );
+}
+
+function TimeAndSwitchSection() {
+  const [on, setOn] = React.useState(true);
+  const [open, setOpen] = React.useState(false);
+  const [time, setTime] = React.useState('20:00');
+  return (
+    <Section title="SettingsSwitchRow / TimePickerSheet">
+      <SettingsGroup title="Học tập">
+        <SettingsSwitchRow label="Nhắc học hằng ngày" value={on} onChange={setOn} />
+        <SettingsRow label="Giờ nhắc" value={time} onPress={() => setOpen(true)} />
+        <SettingsSwitchRow label="Đang tắt" value={false} onChange={() => undefined} disabled />
+      </SettingsGroup>
+      <TimePickerSheet
+        visible={open}
+        title="Giờ nhắc học"
+        value={time}
+        hourLabel="Giờ"
+        minuteLabel="Phút"
+        confirmLabel="Lưu"
+        cancelLabel="Hủy"
+        onClose={() => setOpen(false)}
+        onConfirm={(v) => {
+          setTime(v);
+          setOpen(false);
+        }}
+      />
+    </Section>
   );
 }

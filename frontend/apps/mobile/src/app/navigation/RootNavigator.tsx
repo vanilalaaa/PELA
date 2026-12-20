@@ -24,6 +24,7 @@ import { OnboardingNavigator } from './OnboardingNavigator';
 import { SettingsScreen } from '../../features/settings/presentation/SettingsScreen';
 import { AboutScreen } from '../../features/settings/presentation/AboutScreen';
 import { HelpScreen } from '../../features/settings/presentation/HelpScreen';
+import { NotificationSettingsScreen } from '../../features/settings/presentation/NotificationSettingsScreen';
 import * as P from './screens/placeholders';
 import { FinalTestIntroScreen } from '../../features/finalTest/presentation/FinalTestIntroScreen';
 import { ChallengeScreen } from '../../features/challenge/presentation/ChallengeScreen';
@@ -161,7 +162,7 @@ export function RootNavigator() {
             <Stack.Screen name="Settings" component={SettingsScreen} options={{ headerShown: false }} />
             <Stack.Screen name="About" component={AboutScreen} options={{ headerShown: false }} />
             <Stack.Screen name="Help" component={HelpScreen} options={{ headerShown: false }} />
-            <Stack.Screen name="NotificationSettings" component={P.NotificationSettingsScreen} options={title('NotificationSettings')} />
+            <Stack.Screen name="NotificationSettings" component={NotificationSettingsScreen} options={{ headerShown: false }} />
             <Stack.Screen name="NotificationInbox" component={P.NotificationInboxScreen} options={title('NotificationInbox')} />
             <Stack.Screen name="BlockedUsers" component={BlockedUsersScreen} options={title('BlockedUsers')} />
             <Stack.Screen name="EditProfile" component={EditProfileScreen} options={title('EditProfile')} />
