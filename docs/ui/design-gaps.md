@@ -115,6 +115,7 @@ Nhật ký các chỗ Figma chưa khớp hoặc chưa đủ so với SRS (`docs/
 | GAP-105 | mobile | 33d Streak Restore | BR-27 | Hết lượt khôi phục | Figma chỉ vẽ còn lượt | Thẻ "Đã dùng hết 3 lượt · làm mới ngày …", nút Khôi phục tắt, bong bóng coral; ngày đã khôi phục trên lịch có ô riêng (viền đứt, mũi tên) | nhỏ | cần duyệt |
 | GAP-106 | mobile | 42 Settings, 28 Profile | UC-01, BR-13 | Đăng xuất | Figma 28 có nút Đăng xuất ở Hồ sơ; 42 không có hàng này | Thêm hàng "Đăng xuất" ở cuối Cài đặt (mở hộp 50, có biến thể cảnh báo BR-13 khi còn dữ liệu chưa đồng bộ, tính cả báo lỗi đang chờ). Hồ sơ giữ nút Đăng xuất vì Figma 28 có nút này; cả hai dùng chung hộp 50 và `prepareLogout` | nhỏ | cần duyệt |
 | GAP-107 | mobile | 42 Settings | UC-31 | Biểu tượng hàng Hộp thư thông báo, Báo lỗi, Trợ giúp, Giới thiệu | Figma 42 không có các hàng này và design system không có icon tương ứng | Dùng icon thay thế MailOpen, Warning, Chat, Info; các hàng có trong Figma 42 (Hồ sơ, Mật khẩu, Email, Xếp hạng, Thông báo, Chặn, Đánh giá, Xóa) dùng đúng icon Figma | nhỏ | cần duyệt |
+| GAP-108 | mobile | 18–23 | Lesson.Practice.Resume, BR-13 | Học dở trên thiết bị này rồi tiếp tục trên thiết bị khác | Phiên dở chỉ lưu trên máy (WatermelonDB); không gọi `PUT /lessons/{id}/progress`, không dùng `GET /lessons/{id}/review` | Đồng bộ tiến độ bài dở giữa các thiết bị để sau; hiện chỉ hỗ trợ một thiết bị | nhỏ | đã duyệt (M1) |
 
 ## Figma lệch SRS
 
@@ -140,5 +141,11 @@ Chỗ app cố ý khác Figma: Figma vẽ khác SRS (app làm theo SRS), hoặc 
 | 49 | Dialog đè lên màn Hồ sơ làm mờ | Dialog đè lên màn trước bằng lớp phủ tối (không làm mờ nền: React Native không có blur sẵn, không thêm thư viện); mở từ Cài đặt |
 | 30b | Màn "Đã gửi báo cáo" cho báo cáo người dùng (UC-26) | Báo cáo người dùng giữ toast kèm "Chặn người này" (đã duyệt ở U11); màn 30b dùng cho trạng thái đã gửi của báo lỗi ứng dụng |
 | 49 | Mascot tư thế cầm cờ; lời "Mình có thể làm gì tốt hơn?", "Tuyệt vời!" | `Mascot` chưa có tư thế cầm cờ nên dùng `wave`; lời theo giọng chuẩn mực |
-| 50 | Hai nút cạnh nhau | Màn 360dp xếp hai nút dọc khi nhãn không vừa (`ConfirmDialog.labelsFit`); bỏ công tắc "KHÁC / Huy hiệu" vì chưa có API-62 |
+| 50 | Hai nút cạnh nhau | Màn 360dp xếp hai nút dọc khi nhãn không vừa (`ConfirmDialog.labelsFit`); bỏ công tắc "KHÁC / Huy hiệu" vì chưa có thiết kế cho nó (GAP-99) |
 | 42 | Hàng Hộp thư, Báo lỗi, Trợ giúp, Giới thiệu, Đăng xuất | Thêm theo SRS (UC-27, UC-31, UC-01); icon thay thế ghi ở GAP-107 |
+| 26 | Viên "★ +30" và lời "Tuyệt vời, Linh!" | Final Test không cộng sao (BR-10); không hiện viên sao, bỏ dấu "!"; giữ banner hoàn thành, 18/20, 90%, thẻ mở khóa Topic (GAP-65) |
+| 26c | "32/50 sao", "ôn thêm… nhé!" | Ngưỡng lấy từ `starsRequiredToUnlock` của server (BR-20: 30 theo `system_setting`), số sao từ `starsEarnedSinceLock`; câu chuẩn mực (GAP-67) |
+| 25 | Hàng "Làm trong 15 phút", tên bài trong lời thoại, "rồi đó!" | Không có giới hạn thời gian ở SRS/`system_setting` nên ẩn hàng này (GAP-64); lời thoại chuẩn mực |
+| 16 | Tên bài "Relatives", ba thanh Từ vựng / Nghe / Viết, thưởng "+20 sao" | Chỉ có tên topic và "Bài n/N" (SRS không có tên bài); chỉ thanh Từ vựng (Home chỉ có tiến độ từ vựng); thưởng theo BR-16/17 |
+| 17 | Nút thu/mở trên thẻ Topic, tên bài | Bỏ theo GAP-75; bài hiện "Bài n", không tên |
+| 24 | "Hoàn thành bài học!", "+24", "Câu đúng", "Lesson 3 · Relatives" | Bỏ "!", sao 0–5 + "+n sao vào tổng", thẻ "Đúng lần đầu", "Bài n" (GAP-61) |

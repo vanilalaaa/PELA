@@ -50,8 +50,10 @@ export const lastFailedAttemptId = (attempts: FinalTestAttemptsPendingDto): stri
 export const toFinalTestPaper = (dto: FinalTestPaperDto, topicId: string): FinalTestPaper => ({
   attemptId: dto.attemptId,
   topicId,
+  // API-63: server chưa gửi audioUrl cho câu nghe thì không đưa câu đó vào bộ đề (không có âm thanh thì không làm được).
   questions: [...dto.questions]
     .sort((a, b) => a.position - b.position)
+    .filter((q) => q.type !== 'listen_choose' || Boolean(q.audioUrl))
     .map((q) => ({
       questionId: q.questionId,
       vocabId: q.vocabId,
