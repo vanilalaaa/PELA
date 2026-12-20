@@ -21,6 +21,7 @@ export const FEATURES = [
   'account',
   'social',
   'gamification',
+  'streak',
   'leaderboard',
   'settings',
   'sync',
@@ -51,6 +52,8 @@ export const dataSources: Record<FeatureName, DataSource> = {
   account: 'mock',
   social: 'mock',
   gamification: 'mock',
+  // GET /streak, POST /streak/restore, GET /streak/history (openapi).
+  streak: 'api',
   // GET /leaderboard (openapi).
   leaderboard: 'api',
   // /settings/notifications, /notifications*, /app-rating, /app-reports, /settings/help|about (openapi).

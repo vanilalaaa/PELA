@@ -33,6 +33,7 @@ import { readMockGoogleAccount, resetMockProfile, setMockGoogleAccount } from '.
 import { resetMockAccount } from '../features/profile/infrastructure/MockAccountRepository';
 import { resetMockBadges } from '../features/gamification/infrastructure/MockGamificationRepository';
 import { readMockFriendIds, resetMockSocial } from '../features/social/infrastructure/MockSocialRepository';
+import { registerStreakHandlers } from '../features/streak/infrastructure/mock/streakHandlers';
 import { registerSettingsHandlers } from '../features/settings/infrastructure/mock/settingsHandlers';
 import { resetSnapshotResources } from './hooks/useSnapshotResource';
 import type { CreateMockWiring, DevMockMode } from './mockWiringTypes';
@@ -55,6 +56,7 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
     myCefrLevel: () => mockCurrentLevel(mockStore),
   });
   registerSettingsHandlers(server);
+  registerStreakHandlers(server);
   // Handler không giả lập được mất mạng, nên kịch bản này chặn ở tầng fetch: báo lỗi ứng dụng bị từ chối như khi offline.
   server.defineScenario({ id: APP_REPORT_OFFLINE_SCENARIO, description: 'Báo lỗi ứng dụng: mất mạng khi gửi (xếp hàng chờ)' });
   const fetchFn: typeof server.fetch = (input, init) => {

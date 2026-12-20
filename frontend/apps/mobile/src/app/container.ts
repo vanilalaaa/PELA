@@ -54,6 +54,8 @@ import { resetSnapshotResources } from './hooks/useSnapshotResource';
 import { createExpoImagePicker, createExpoImageProcessor } from '../core/infrastructure/image/expoImage';
 import { createSocialUseCases, parseFriendsSnapshot } from '../features/social/application/socialUseCases';
 import { createGamificationUseCases } from '../features/gamification/application/gamificationUseCases';
+import { createStreakUseCases } from '../features/streak/application/streakUseCases';
+import { createApiStreakRepository } from '../features/streak/infrastructure/ApiStreakRepository';
 import { createLeaderboardUseCases, parseLeaderboard } from '../features/gamification/application/leaderboardUseCases';
 import { createWatermelonAppReportOutbox } from '../features/settings/infrastructure/WatermelonAppReportOutbox';
 import { createApiSettingsRepository } from '../features/settings/infrastructure/ApiSettingsRepository';
@@ -293,6 +295,7 @@ export const useCases: UseCases = {
     idGenerator,
   ),
   gamification: createGamificationUseCases(legacy('gamification', legacyMocks.gamification)),
+  streak: createStreakUseCases(createApiStreakRepository(clientFor('streak'))),
   leaderboard: createLeaderboardUseCases(createApiLeaderboardRepository(clientFor('leaderboard')), (key) =>
     createWatermelonSnapshotStore(getDatabase, `leaderboard.${key}`, parseLeaderboard),
   ),
