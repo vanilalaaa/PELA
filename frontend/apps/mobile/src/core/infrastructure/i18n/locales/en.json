@@ -977,7 +977,6 @@
       "message": "Your progress has been saved.",
       "pending_one": "{{count}} lesson has not been synced. Logging out now will lose this result.",
       "pending_other": "{{count}} lessons have not been synced. Logging out now will lose these results.",
-      "pendingUnknown": "Some learning results have not been synced. Logging out now will lose them.",
       "syncFirst": "Sync first",
       "anyway": "Log out anyway"
     }
@@ -1238,9 +1237,6 @@
       "keep": "Keep account",
       "outbox": {
         "title": "Unsynced learning results",
-        "pending_one": "{{count}} lesson is not synced. Deleting the account now loses this result.",
-        "pending_other": "{{count}} lessons are not synced. Deleting the account now loses these results.",
-        "pendingUnknown": "Some learning results are not synced. Deleting the account now loses these results.",
         "syncFirst": "Sync first",
         "anyway": "Delete anyway"
       },
@@ -1835,5 +1831,25 @@
     },
     "ruleTitle": "How to keep your streak",
     "pendingDays": "day streak waiting to be restored"
+  },
+  "pendingData": {
+    "kind": {
+      "lesson_one": "{{count}} lesson",
+      "lesson_other": "{{count}} lessons",
+      "listening_one": "{{count}} listening exercise",
+      "listening_other": "{{count}} listening exercises",
+      "challenge_one": "{{count}} challenge",
+      "challenge_other": "{{count}} challenges",
+      "report_one": "{{count}} report",
+      "report_other": "{{count}} reports"
+    },
+    "logout": {
+      "generic": "Some data has not been synced. If you log out now, this data will be lost.",
+      "listed": "Some data has not been synced: {{list}}. If you log out now, this data will be lost."
+    },
+    "delete": {
+      "generic": "Some data has not been synced. If you delete your account now, this data will be lost.",
+      "listed": "Some data has not been synced: {{list}}. If you delete your account now, this data will be lost."
+    }
   }
 }

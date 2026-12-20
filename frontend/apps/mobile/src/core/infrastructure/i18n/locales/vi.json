@@ -971,8 +971,6 @@
       "action": "Đăng xuất",
       "title": "Đăng xuất khỏi PELA?",
       "message": "Tiến độ của bạn đã được lưu.",
-      "pending": "Còn {{count}} bài học chưa đồng bộ. Đăng xuất bây giờ sẽ mất các kết quả này.",
-      "pendingUnknown": "Một số kết quả học chưa đồng bộ. Đăng xuất bây giờ sẽ mất các kết quả này.",
       "syncFirst": "Đồng bộ trước",
       "anyway": "Vẫn đăng xuất"
     }
@@ -1231,9 +1229,6 @@
       "keep": "Giữ tài khoản",
       "outbox": {
         "title": "Có kết quả học chưa đồng bộ",
-        "pending_one": "Còn {{count}} bài học chưa đồng bộ. Xóa tài khoản bây giờ sẽ mất kết quả này.",
-        "pending_other": "Còn {{count}} bài học chưa đồng bộ. Xóa tài khoản bây giờ sẽ mất các kết quả này.",
-        "pendingUnknown": "Một số kết quả học chưa đồng bộ. Xóa tài khoản bây giờ sẽ mất các kết quả này.",
         "syncFirst": "Đồng bộ trước",
         "anyway": "Vẫn xóa"
       },
@@ -1828,5 +1823,25 @@
     },
     "ruleTitle": "Giữ streak thế nào?",
     "pendingDays": "ngày streak đang chờ khôi phục"
+  },
+  "pendingData": {
+    "kind": {
+      "lesson_one": "{{count}} bài học",
+      "lesson_other": "{{count}} bài học",
+      "listening_one": "{{count}} bài nghe",
+      "listening_other": "{{count}} bài nghe",
+      "challenge_one": "{{count}} thử thách",
+      "challenge_other": "{{count}} thử thách",
+      "report_one": "{{count}} báo lỗi",
+      "report_other": "{{count}} báo lỗi"
+    },
+    "logout": {
+      "generic": "Còn dữ liệu chưa đồng bộ. Nếu đăng xuất bây giờ, dữ liệu này sẽ mất.",
+      "listed": "Còn dữ liệu chưa đồng bộ: {{list}}. Nếu đăng xuất bây giờ, dữ liệu này sẽ mất."
+    },
+    "delete": {
+      "generic": "Còn dữ liệu chưa đồng bộ. Nếu xóa tài khoản bây giờ, dữ liệu này sẽ mất.",
+      "listed": "Còn dữ liệu chưa đồng bộ: {{list}}. Nếu xóa tài khoản bây giờ, dữ liệu này sẽ mất."
+    }
   }
 }
