@@ -113,6 +113,19 @@ export function useChallengeViewModel(type: ChallengeType) {
     [challenge, session?.sessionId],
   );
 
+  // Đồng bộ nền bị từ chối (404 / 422): bỏ trạng thái "chờ đồng bộ" và hiện thông báo kèm nút làm lại phiên.
+  useEffect(
+    () =>
+      challenge.onRejected((id, reason) => {
+        if (id !== session?.sessionId) return;
+        setOutcome(null);
+        setSubmitFailed(false);
+        if (reason === 'gone') setExpired(true);
+        else setIncomplete(true);
+      }),
+    [challenge, session?.sessionId],
+  );
+
   const answerText = (): string | null => {
     if (!selection || !item) return null;
     if (selection.kind === 'option') return selection.value;

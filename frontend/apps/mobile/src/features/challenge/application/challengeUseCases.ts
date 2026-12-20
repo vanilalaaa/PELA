@@ -12,6 +12,9 @@ export interface ChallengeStores {
   outbox: ChallengeOutbox;
 }
 
+/** Lý do server từ chối bài chờ khi đồng bộ nền: còn câu chưa trả lời, hoặc phiên không còn trên server. */
+export type RejectReason = 'incomplete' | 'gone';
+
 export type SubmitOutcome = { kind: 'graded'; result: ChallengeResult } | { kind: 'queued' };
 
 /** 422: còn câu chưa trả lời. Gửi lại cùng đáp án vẫn bị từ chối, nên là lỗi vĩnh viễn. */
@@ -70,6 +73,8 @@ export interface ChallengeUseCases {
   pendingCount(userId: string): Promise<number>;
   /** Báo khi một bài chờ được server chấm; trả hàm huỷ theo dõi. */
   onSynced(listener: (result: ChallengeResult) => void): () => void;
+  /** Báo khi đồng bộ nền bị server từ chối vĩnh viễn (404, 422 CHALLENGE_INCOMPLETE); trả hàm huỷ theo dõi. */
+  onRejected(listener: (sessionId: string, reason: RejectReason) => void): () => void;
   /** Phiên không còn trên server (404 khi nộp): bỏ phiên và các câu đã trả lời đã lưu để mở lại phiên mới. */
   restart(): Promise<void>;
   /** Xoá bản lưu khi đăng xuất. */
@@ -82,6 +87,7 @@ export function createChallengeUseCases(
   now: () => Date = () => new Date(),
 ): ChallengeUseCases {
   const listeners = new Set<(result: ChallengeResult) => void>();
+  const rejectedListeners = new Set<(sessionId: string, reason: RejectReason) => void>();
   const sending = new Map<string, Promise<ChallengeResult>>();
   /** 429: không gửi lại trước mốc này (theo `Retry-After`). */
   let holdUntil = 0;
@@ -186,6 +192,8 @@ export function createChallengeUseCases(
           const fate = handleFailure(e);
           if (fate.kind === 'incomplete') await reject(userId, item.sessionId, CHALLENGE_INCOMPLETE);
           else if (fate.kind === 'gone') await remove(userId, item.sessionId);
+          else continue;
+          rejectedListeners.forEach((l) => l(item.sessionId, fate.kind as RejectReason));
         }
       }
       return synced;
@@ -194,6 +202,10 @@ export function createChallengeUseCases(
     onSynced(listener) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
+    },
+    onRejected(listener) {
+      rejectedListeners.add(listener);
+      return () => void rejectedListeners.delete(listener);
     },
     async restart() {
       await Promise.all([stores.session.clear(), stores.progress.clear()]);

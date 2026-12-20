@@ -182,6 +182,47 @@ describe('lỗi khi gửi bài chờ', () => {
   });
 });
 
+describe('đồng bộ nền bị từ chối (onRejected)', () => {
+  const run = async (error: unknown) => {
+    const s = stores();
+    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit: vi.fn().mockRejectedValue(error) }, s, now);
+    await s.outbox.enqueue('u', { sessionId: 's1', answers: [answer] });
+    const seen: [string, string][] = [];
+    useCases.onRejected((id, reason) => seen.push([id, reason]));
+    await useCases.syncPending('u');
+    return { s, useCases, seen };
+  };
+
+  it('404: bỏ khỏi hàng chờ và báo "gone"', async () => {
+    const { useCases, seen } = await run({ status: 404, code: 'CHALLENGE_NOT_FOUND' });
+    expect(seen).toEqual([['s1', 'gone']]);
+    expect(await useCases.pendingCount('u')).toBe(0);
+  });
+
+  it('422 CHALLENGE_INCOMPLETE: giữ bản ghi bị từ chối và báo "incomplete"', async () => {
+    const { s, useCases, seen } = await run({ status: 422, code: 'CHALLENGE_INCOMPLETE' });
+    expect(seen).toEqual([['s1', 'incomplete']]);
+    expect(await s.outbox.rejectedCode('u', 's1')).toBe('CHALLENGE_INCOMPLETE');
+    expect(await useCases.pendingCount('u')).toBe(0);
+  });
+
+  it.each([[401], [429], [503], [0]])('lỗi tạm %i: không báo từ chối, vẫn chờ gửi', async (status) => {
+    const { useCases, seen } = await run({ status });
+    expect(seen).toEqual([]);
+    expect(await useCases.pendingCount('u')).toBe(1);
+  });
+
+  it('huỷ theo dõi thì không nhận nữa', async () => {
+    const s = stores();
+    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit: vi.fn().mockRejectedValue({ status: 404 }) }, s, now);
+    await s.outbox.enqueue('u', { sessionId: 's1', answers: [answer] });
+    const listener = vi.fn();
+    useCases.onRejected(listener)();
+    await useCases.syncPending('u');
+    expect(listener).not.toHaveBeenCalled();
+  });
+});
+
 describe('đồng bộ không đụng tiến độ phiên khác', () => {
   const run = async (progressOf: string) => {
     const s = stores();
