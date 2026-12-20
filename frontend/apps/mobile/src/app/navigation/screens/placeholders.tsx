@@ -4,10 +4,6 @@
  */
 import { placeholderScreen } from '../PlaceholderScreen';
 
-const TAB = ['top'] as const;
-// Id mẫu để thử luồng; màn thật lấy id từ dữ liệu, id lượt do client sinh (UUID) khi có bộ sinh.
-const DEMO = 'demo';
-
 // ---- MainTabs (16 Home, 17 Roadmap đã có màn thật ở features/home, features/roadmap)
 // ---- Root: phiên học (18–24 Lesson, 25–26c Final Test đã có màn thật ở features/lesson, features/finalTest)
 // 39 Writing Hub, 40 Soạn bài, 40b Đang chấm, 41 Kết quả, Lịch sử (FLOW-20) đã có màn thật ở features/writing.

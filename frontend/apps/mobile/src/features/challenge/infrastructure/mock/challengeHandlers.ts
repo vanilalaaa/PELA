@@ -12,7 +12,10 @@ import {
 import challengeFixture from '@pela/fixtures/mock/challenge.json';
 import { fail, reply, type FakeServer } from '../../../../core/infrastructure/fakeServer';
 import { dayNumber, learnerStats } from '../../../../core/infrastructure/fakeServer/learnerStats';
-import type { ChallengeItemDto, ChallengeSessionDto, ChallengeWordDto } from '../../../../core/infrastructure/http/pendingContracts';
+type ChallengeItemDto = Schemas['ChallengeSession']['items'][number];
+type ChallengeSessionDto = Schemas['ChallengeSession'];
+type ChallengeWordDto = Schemas['ChallengeWord'];
+type ReviewWordDto = Schemas['ChallengeReviewWord'];
 
 /**
  * `/practice/hub` và `/challenge/*` của server giả: chọn từ bằng `composeChallenge`, sinh câu bằng `generateItems` với
@@ -34,11 +37,11 @@ export const CHALLENGE_FIXTURE = challengeFixture as unknown as ChallengeFixture
 export const CHALLENGE_SCENARIOS = {
   noDueCards: 'challenge.noDueCards',
   noContent: 'challenge.noContent',
-  noAnswers: 'challenge.noAnswers',
   submitFailed: 'challenge.submitFailed',
   completed: 'challenge.completed',
   expired: 'challenge.expired',
   incomplete: 'challenge.incomplete',
+  alreadyCompleted: 'challenge.alreadyCompleted',
   weeklyToday: 'weekly.today',
   weeklyNotToday: 'weekly.notToday',
 } as const;
@@ -48,7 +51,7 @@ type ChallengeType = 'daily' | 'weekly';
 interface Stored {
   userId: string;
   session: ChallengeSessionDto;
-  result: { correctCount: number; starsEarned: number; reviewCardsUpdated: number } | null;
+  result: { correctCount: number; starsEarned: number; reviewCardsUpdated: number; reviewWords: ReviewWordDto[] } | null;
 }
 
 interface ChallengeState {
@@ -162,12 +165,11 @@ export function registerChallengeHandlers(server: FakeServer): void {
   function view(stored: Stored): ChallengeSessionDto {
     const forced = server.isScenario(CHALLENGE_SCENARIOS.completed) && !stored.result;
     const total = stored.session.totalCount;
-    const result = stored.result ?? (forced ? { correctCount: Math.max(total - 2, 0), starsEarned: 4 } : null);
-    const session: ChallengeSessionDto = result
-      ? { ...stored.session, status: 'completed', correctCount: result.correctCount, starsEarned: result.starsEarned }
-      : stored.session;
-    if (!server.isScenario(CHALLENGE_SCENARIOS.noAnswers)) return session;
-    return { ...session, items: session.items.map(({ correctAnswer: _a, word: _w, ...item }) => item) };
+    const forcedReview = reviewWordsOf(stored.session.items.slice(-2));
+    const result = stored.result ?? (forced ? { correctCount: Math.max(total - 2, 0), starsEarned: 4, reviewWords: forcedReview } : null);
+    return result
+      ? { ...stored.session, status: 'completed', correctCount: result.correctCount, starsEarned: result.starsEarned, reviewWords: result.reviewWords }
+      : { ...stored.session, reviewWords: null };
   }
 
   server.on('GET /practice/hub', (req) => {
@@ -229,9 +231,15 @@ export function registerChallengeHandlers(server: FakeServer): void {
         newBadgeIds: [],
         unlockedTopicIds: [],
         alreadyCompleted,
+        reviewWords: dto.reviewWords,
       });
+    // Kịch bản `alreadyCompleted`: ngày này đã có kết quả (K10) nên phản hồi 409 kèm kết quả đã có.
+    const conflict = (dto: ChallengeResultLike) =>
+      fail(409, 'ALREADY_COMPLETED', { details: { starsEarned: dto.starsEarned, correctCount: dto.correctCount, totalCount: session.totalCount } });
+    const respond = (dto: ChallengeResultLike, alreadyCompleted: boolean) =>
+      server.isScenario(CHALLENGE_SCENARIOS.alreadyCompleted) ? conflict(dto) : answer(dto, alreadyCompleted);
     // K10: gửi lại phiên đã hoàn thành → kết quả đã lưu.
-    if (stored.result) return answer(stored.result, true);
+    if (stored.result) return respond(stored.result, true);
 
     const given = new Map(body.answers.map((a) => [a.itemId, a.answer ?? '']));
     const right = session.items.filter((item) => {
@@ -245,23 +253,30 @@ export function registerChallengeHandlers(server: FakeServer): void {
       data.settings.starBands,
     );
     const reviewedIds = session.items.filter((i) => i.source !== 'new_vocab').map((i) => i.vocabId);
-    const result = { correctCount: right.length, starsEarned, reviewCardsUpdated: new Set(reviewedIds).size };
+    const rightIds = new Set(right.map((i) => i.itemId));
+    const result = {
+      correctCount: right.length,
+      starsEarned,
+      reviewCardsUpdated: new Set(reviewedIds).size,
+      reviewWords: reviewWordsOf(session.items.filter((i) => !rightIds.has(i.itemId))),
+    };
     const reviewedKey = `${userId}:${session.challengeDate}`;
     state.set({
       sessions: { ...state.get().sessions, [key]: { ...stored, result } },
       reviewed: { ...state.get().reviewed, [reviewedKey]: [...(state.get().reviewed[reviewedKey] ?? []), ...reviewedIds] },
     });
     stats.record(userId, `${session.type}_challenge`, session.sessionId, starsEarned);
-    return answer(result, false);
+    // Với kịch bản `alreadyCompleted`, kết quả vẫn được ghi như khi nộp thành công; chỉ phản hồi là 409.
+    return respond(result, false);
   });
 
   for (const [id, description] of [
     [CHALLENGE_SCENARIOS.noDueCards, 'Thử thách: không có thẻ đến hạn (toàn từ mới)'],
     [CHALLENGE_SCENARIOS.noContent, 'Thử thách: không có nội dung (NO_CHALLENGE_CONTENT)'],
-    [CHALLENGE_SCENARIOS.noAnswers, 'Thử thách: server chưa trả đáp án (như openapi)'],
     [CHALLENGE_SCENARIOS.submitFailed, 'Thử thách: nộp bài lỗi 503'],
     [CHALLENGE_SCENARIOS.completed, 'Thử thách: hôm nay đã làm xong'],
     [CHALLENGE_SCENARIOS.expired, 'Thử thách: phiên không còn trên server khi nộp (404 CHALLENGE_NOT_FOUND)'],
+    [CHALLENGE_SCENARIOS.alreadyCompleted, 'Thử thách: ngày này đã có phiên khác hoàn thành khi nộp (409 ALREADY_COMPLETED)'],
     [CHALLENGE_SCENARIOS.incomplete, 'Thử thách: nộp thiếu câu (422 CHALLENGE_INCOMPLETE)'],
     [CHALLENGE_SCENARIOS.weeklyToday, 'Thử thách tuần: hôm nay là ngày Weekly'],
     [CHALLENGE_SCENARIOS.weeklyNotToday, 'Thử thách tuần: hôm nay không phải ngày Weekly'],
@@ -274,4 +289,12 @@ interface ChallengeResultLike {
   correctCount: number;
   starsEarned: number;
   reviewCardsUpdated: number;
+  reviewWords: ReviewWordDto[];
+}
+
+/** API-60: từ của các câu sai, mỗi từ một lần theo thứ tự câu. */
+function reviewWordsOf(items: ChallengeItemDto[]): ReviewWordDto[] {
+  const seen = new Map<string, ReviewWordDto>();
+  for (const i of items) if (!seen.has(i.vocabId)) seen.set(i.vocabId, { vocabId: i.vocabId, word: i.word.word, meaning: i.word.meaning });
+  return [...seen.values()];
 }

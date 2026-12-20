@@ -3,7 +3,10 @@ package com.pela.challenge.adapter.in.web;
 import com.pela.challenge.application.port.in.ChallengeUseCase;
 import com.pela.challenge.application.port.in.ChallengeUseCase.Answer;
 import com.pela.challenge.application.port.in.ChallengeUseCase.CompletedChallenge;
+import com.pela.challenge.application.port.in.ChallengeUseCase.OpenedChallenge;
+import com.pela.challenge.domain.ChallengeItem;
 import com.pela.challenge.domain.ChallengeSession;
+import com.pela.roadmap.application.port.in.VocabularyCatalogUseCase.WordDetail;
 import com.pela.shared.adapter.in.web.CurrentUserId;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -51,21 +54,37 @@ public class ChallengeController {
     public record CompleteRequest(@NotNull @Size(max = 100) List<@Valid AnswerDto> answers) {
     }
 
-    /** Câu hỏi không kèm đáp án. */
+    /** Kèm đáp án và thông tin từ để app báo đúng/sai từng câu (API-59); server vẫn chấm lại khi nộp (BR-23). */
     public record ItemDto(UUID itemId, int position, UUID vocabId, String type, String source, String prompt,
-            List<String> options, String hint, Integer answerLength, String audioUrl) {
+            List<String> options, String hint, Integer answerLength, String audioUrl, String correctAnswer, WordDto word) {
+
+        static ItemDto of(ChallengeItem i, WordDetail detail) {
+            var q = i.question();
+            // Từ và nghĩa lấy từ bản đã phát (bản dùng để chấm)
+            WordDto word = detail == null
+                    ? new WordDto(q.word(), q.meaning(), null, null, q.exampleSentence(), null)
+                    : new WordDto(q.word(), q.meaning(), detail.ipa(), detail.partOfSpeech(),
+                            detail.exampleSentence(), detail.exampleMeaning());
+            return new ItemDto(q.questionId(), i.position(), q.vocabId(), q.type(), i.source(), q.prompt(),
+                    q.options(), q.hint(), q.answerLength(), q.audioUrl(), q.correctAnswer(), word);
+        }
     }
 
-    public record SessionResponse(UUID sessionId, String type, LocalDate challengeDate, String status,
-            Integer starsEarned, int maxStars, Integer correctCount, int totalCount, List<ItemDto> items) {
+    public record WordDto(String word, String meaning, String ipa, String partOfSpeech, String exampleSentence,
+            String exampleMeaning) {
+    }
 
-        static SessionResponse of(ChallengeSession s) {
+    /** @param reviewWords null khi phiên chưa hoàn thành */
+    public record SessionResponse(UUID sessionId, String type, LocalDate challengeDate, String status,
+            Integer starsEarned, int maxStars, Integer correctCount, int totalCount, List<ItemDto> items,
+            List<ChallengeSession.ReviewWord> reviewWords) {
+
+        static SessionResponse of(OpenedChallenge opened) {
+            ChallengeSession s = opened.session();
             return new SessionResponse(s.sessionId(), s.type().db(), s.challengeDate(), s.status(), s.starsEarned(),
                     s.type().maxStars(), s.isCompleted() ? s.correctCount() : null, s.items().size(),
-                    s.items().stream().map(i -> new ItemDto(i.question().questionId(), i.position(),
-                            i.question().vocabId(), i.question().type(), i.source(), i.question().prompt(),
-                            i.question().options(), i.question().hint(), i.question().answerLength(),
-                            i.question().audioUrl())).toList());
+                    s.items().stream().map(i -> ItemDto.of(i, opened.words().get(i.question().vocabId()))).toList(),
+                    s.isCompleted() ? ChallengeSession.reviewWords(s.items()) : null);
         }
     }
 }

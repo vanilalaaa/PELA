@@ -1,7 +1,8 @@
 import leaderboardFixture from '@pela/fixtures/mock/leaderboard.json';
 import socialFixture from '@pela/fixtures/mock/social.json';
 import { fail, reply, type FakeServer } from '../../../../core/infrastructure/fakeServer';
-import type { LeaderboardDto, LeaderboardEntryDto } from '../../../../core/infrastructure/http/pendingContracts';
+import type { Schemas } from '@pela/api-contract';
+import { toCefrLevel } from '../../../../core/infrastructure/http/cefrMapper';
 import { dayNumber, learnerStats, weekStartDay } from '../../../../core/infrastructure/fakeServer/learnerStats';
 
 /**
@@ -15,7 +16,8 @@ export const LEADERBOARD_SCENARIOS = {
   outsideTop: 'leaderboard.outsideTop',
 } as const;
 
-type Entry = LeaderboardEntryDto;
+type Entry = Schemas['LeaderboardEntry'];
+type LeaderboardDto = Schemas['Leaderboard'];
 
 export interface LeaderboardSources {
   /** Id bạn bè hiện tại (đã bỏ người chặn). */
@@ -54,7 +56,7 @@ export function registerLeaderboardHandlers(server: FakeServer, sources: Leaderb
       avatarUrl: null,
       starTotal: mine,
       featuredBadges: [],
-      cefrLevel: await sources.myCefrLevel(),
+      cefrLevel: toCefrLevel(await sources.myCefrLevel()),
       isMe: true,
     };
     const person = (u: (typeof directory)[number]): Omit<Entry, 'rank'> => ({
@@ -64,7 +66,7 @@ export function registerLeaderboardHandlers(server: FakeServer, sources: Leaderb
       avatarUrl: u.avatarUrl,
       starTotal: stars[u.userId]?.[key] ?? 0,
       featuredBadges: [],
-      cefrLevel: u.cefrLevel,
+      cefrLevel: toCefrLevel(u.cefrLevel),
       isMe: false,
     });
     const active = directory.filter((u) => u.status === 'active' && u.userId !== socialFixture.selfUserId && !hidden.has(u.userId));
@@ -80,7 +82,7 @@ export function registerLeaderboardHandlers(server: FakeServer, sources: Leaderb
         avatarUrl: null,
         starTotal: o[key],
         featuredBadges: [],
-        cefrLevel: o.cefrLevel,
+        cefrLevel: toCefrLevel(o.cefrLevel),
         isMe: false,
       }));
       rows = [...active.map(person), ...others, ...(mine > 0 ? [me] : [])];

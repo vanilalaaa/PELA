@@ -311,7 +311,7 @@ export const useCases: UseCases = {
         useCases.roadmap.snapshots.clear(),
         useCases.profile.snapshots.clear(),
         useCases.challenge.clear(),
-    useCases.leaderboard.clear(),
+        useCases.leaderboard.clear(),
       ]);
     },
   ),

@@ -35,6 +35,12 @@ public interface VocabularyCatalogUseCase {
     /** Như {@link #entries} nhưng chỉ kho chung và từ riêng của chính learner (BR-30, SEC-4). */
     List<com.pela.shared.domain.generator.VocabEntry> entriesVisibleTo(UUID userId, Collection<UUID> vocabIds);
 
+    /** Thông tin giải thích của các từ {@code userId} được xem (kho chung và từ riêng); id không có thì bỏ qua. */
+    List<WordDetail> wordDetails(UUID userId, Collection<UUID> vocabIds);
+
+    record WordDetail(UUID vocabId, String ipa, String partOfSpeech, String exampleSentence, String exampleMeaning) {
+    }
+
     /** @param cefrLevel A1–C2 hoặc null */
     record CatalogEntry(UUID vocabId, String cefrLevel) {
     }

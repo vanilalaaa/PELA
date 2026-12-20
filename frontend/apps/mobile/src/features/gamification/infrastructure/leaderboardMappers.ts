@@ -1,8 +1,9 @@
-import type { LeaderboardDto, LeaderboardEntryDto } from '../../../core/infrastructure/http/pendingContracts';
+import type { Schemas } from '@pela/api-contract';
 import { toCefrLevel } from '../../../core/infrastructure/http/cefrMapper';
 import type { Leaderboard, LeaderboardEntry } from '../application/types';
 
-const toEntry = (dto: LeaderboardEntryDto): LeaderboardEntry => ({
+type LeaderboardDto = Schemas['Leaderboard'];
+const toEntry = (dto: Schemas['LeaderboardEntry']): LeaderboardEntry => ({
   userId: dto.userId,
   fullName: dto.fullName,
   avatarUrl: dto.avatarUrl ?? null,

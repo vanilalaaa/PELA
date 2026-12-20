@@ -785,8 +785,12 @@ export interface paths {
          * @description Sinh tối đa một lần mỗi ngày theo giờ local; gọi lại trả đúng phiên. Cỡ bài theo daily_goal_minutes
          *     (`challenge.daily.size_by_minutes`). Lấy thẻ đến hạn theo SM2.DueList (gồm từ dùng sai ở Writing, BR-9), thiếu thì bù
          *     từ mới của cấp hiện tại (UC-21 E1). Chọn từ bằng `composeChallenge` và sinh câu bằng `generateItems` (packages/domain)
-         *     với seed = fnv1a32("{userId}:{date}:daily"); không gọi AI. Không trả đáp án. Chủ nhật: nếu không đủ từ cho
+         *     với seed = fnv1a32("{userId}:{date}:daily"); không gọi AI. Chủ nhật: nếu không đủ từ cho
          *     Weekly (K9) thì trả Daily của hôm đó, không 409.
+         *
+         *     Mỗi câu kèm `correctAnswer` và `word` để app báo đúng/sai và giải thích ngay sau từng câu, kể cả offline (API-59);
+         *     server vẫn chấm lại khi nộp (BR-23). So đáp án: fill_blank/spelling bỏ khoảng trắng hai đầu, không phân biệt hoa
+         *     thường; mcq/listen_choose so nguyên văn.
          */
         get: operations["getDailyChallenge"];
         put?: never;
@@ -810,6 +814,7 @@ export interface paths {
          *     Lesson chưa vào pool (K9, `source = new_vocab`) → lặp lại từ đã chọn ở dạng câu khác (mỗi từ tối đa 2 lần); không
          *     bù từ chưa học. Seed = fnv1a32("{userId}:{date}:weekly"). K9 (ADR 0008): ít hơn `challenge.weekly.min_words` (10)
          *     từ khác nhau thì Chủ nhật đó phát Daily - endpoint này trả phiên `type = daily` (seed của daily), không 409.
+         *     Mỗi câu kèm `correctAnswer` và `word` như `GET /challenge/daily`.
          */
         get: operations["getWeeklyChallenge"];
         put?: never;
@@ -2915,6 +2920,12 @@ export interface components {
             /** Format: date-time */
             submittedAt: string;
         };
+        ChallengeReviewWord: {
+            /** Format: uuid */
+            vocabId: string;
+            word: string;
+            meaning: string;
+        };
         ChallengeSession: {
             /** Format: uuid */
             sessionId: string;
@@ -2933,6 +2944,8 @@ export interface components {
             /** @description Chỉ có khi completed (UC-08 E1 - xem tóm tắt */
             correctCount?: number | null;
             totalCount: number;
+            /** @description Từ của các câu trả lời sai để xem lại bài đã xong (UC-08 E1); null khi chưa hoàn thành */
+            reviewWords?: components["schemas"]["ChallengeReviewWord"][] | null;
             items: {
                 /** Format: uuid */
                 itemId: string;
@@ -2948,7 +2961,19 @@ export interface components {
                 hint?: string | null;
                 answerLength?: number | null;
                 audioUrl?: string | null;
+                /** @description Để app chấm tạm (API-59); server chấm lại khi nộp (BR-23) */
+                correctAnswer: string;
+                word: components["schemas"]["ChallengeWord"];
             }[];
+        };
+        /** @description Thông tin từ để giải thích sau khi trả lời (API-59) */
+        ChallengeWord: {
+            word: string;
+            meaning: string;
+            ipa?: string | null;
+            partOfSpeech?: string | null;
+            exampleSentence?: string | null;
+            exampleMeaning?: string | null;
         };
         TodayChallenge: {
             /** Format: date */
@@ -4129,6 +4154,11 @@ export interface components {
             fullName: string;
             username?: string | null;
             avatarUrl?: string | null;
+            /**
+             * @description Bậc học hiện tại (API-61); null khi chưa xếp lớp
+             * @enum {string|null}
+             */
+            cefrLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | null;
             starTotal: number;
             featuredBadges: components["schemas"]["FeaturedBadge"][];
             isMe: boolean;
@@ -6494,6 +6524,8 @@ export interface operations {
                         unlockedTopicIds: string[];
                         /** @description K10: true khi phiên đã nộp trước đó */
                         alreadyCompleted: boolean;
+                        /** @description Từ của các câu trả lời sai, mỗi từ một lần theo thứ tự câu ("Từ cần ôn lại", API-60); đúng hết thì rỗng */
+                        reviewWords: components["schemas"]["ChallengeReviewWord"][];
                     };
                 };
             };
