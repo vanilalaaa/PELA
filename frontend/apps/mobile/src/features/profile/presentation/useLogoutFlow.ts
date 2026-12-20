@@ -5,12 +5,12 @@ import { useSession } from '../../../app/session/sessionStore';
 import { combineOutboxes, prepareLogout, type LogoutCheck } from '../application/logoutFlow';
 
 /**
- * Luồng đăng xuất (50, BR-13) dùng chung cho Hồ sơ và Cài đặt: đồng bộ outbox (Lesson, Listening, Challenge) trước khi
+ * Luồng đăng xuất (50, BR-13) dùng chung cho Hồ sơ và Cài đặt: đồng bộ outbox (Lesson, Listening, Challenge, báo lỗi) trước khi
  * đăng xuất, còn bản ghi chưa gửi thì cảnh báo mất kết quả. `null` = hộp đóng; `'checking'` = đang đồng bộ và đếm.
  */
 export function useLogoutFlow(online: boolean) {
   const { logout } = useSessionActions();
-  const { lesson, listening, challenge } = useUseCases();
+  const { lesson, listening, challenge, settings } = useUseCases();
   const userId = useSession((s) => s.me?.userId ?? null);
   const [state, setState] = useState<LogoutCheck | 'checking' | null>(null);
 
@@ -19,6 +19,7 @@ export function useLogoutFlow(online: boolean) {
       { pendingCount: () => lesson.pendingCount(id), syncPending: () => lesson.syncPending(id) },
       { pendingCount: () => listening.pendingCount(id), syncPending: () => listening.syncPending(id) },
       { pendingCount: () => challenge.pendingCount(id), syncPending: () => challenge.syncPending(id) },
+      { pendingCount: () => settings.pendingReportCount(id), syncPending: () => settings.syncPendingReports(id) },
     ]);
 
   const request = async () => {

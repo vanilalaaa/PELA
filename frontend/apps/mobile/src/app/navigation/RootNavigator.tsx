@@ -15,6 +15,7 @@ import { selectRootBranch } from '../session/rootBranch';
 import { useSessionBootstrap } from '../session/useSessionActions';
 import { useLessonOutboxSync } from '../hooks/useLessonOutboxSync';
 import { useChallengeOutboxSync } from '../hooks/useChallengeOutboxSync';
+import { useAppReportOutboxSync } from '../hooks/useAppReportOutboxSync';
 import { useListeningOutboxSync } from '../hooks/useListeningOutboxSync';
 import { StaleSessionBanner } from '../session/StaleSessionBanner';
 import { AuthNavigator } from './AuthNavigator';
@@ -25,6 +26,7 @@ import { SettingsScreen } from '../../features/settings/presentation/SettingsScr
 import { AboutScreen } from '../../features/settings/presentation/AboutScreen';
 import { HelpScreen } from '../../features/settings/presentation/HelpScreen';
 import { NotificationInboxScreen } from '../../features/settings/presentation/NotificationInboxScreen';
+import { ReportProblemScreen } from '../../features/settings/presentation/ReportProblemScreen';
 import { RateAppScreen } from '../../features/settings/presentation/RateAppScreen';
 import { NotificationSettingsScreen } from '../../features/settings/presentation/NotificationSettingsScreen';
 import * as P from './screens/placeholders';
@@ -105,6 +107,7 @@ export function RootNavigator() {
   const { expiredCount, clearExpired } = useLessonOutboxSync();
   useListeningOutboxSync();
   useChallengeOutboxSync();
+  useAppReportOutboxSync();
   const navigationRef = useNavigationContainerRef<RootStackParamList>();
   const [navLog] = React.useState(createDevNavigationLog);
   const branch = selectRootBranch(
@@ -181,7 +184,7 @@ export function RootNavigator() {
             <Stack.Group screenOptions={{ presentation: 'modal' }}>
               <Stack.Screen name="ReportUser" component={ReportUserScreen} options={{ headerShown: false }} />
               <Stack.Screen name="RateApp" component={RateAppScreen} options={{ headerShown: false, presentation: 'transparentModal', animation: 'fade' }} />
-              <Stack.Screen name="ReportProblem" component={P.ReportProblemScreen} options={title('ReportProblem')} />
+              <Stack.Screen name="ReportProblem" component={ReportProblemScreen} options={{ headerShown: false }} />
             </Stack.Group>
           </Stack.Group>
         )}

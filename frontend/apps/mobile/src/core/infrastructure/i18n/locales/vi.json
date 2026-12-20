@@ -1740,6 +1740,26 @@
       "offline": "Cần có mạng để gửi đánh giá. Vui lòng kết nối rồi thử lại.",
       "sentTitle": "Cảm ơn bạn đã đánh giá",
       "sentBody": "Ý kiến của bạn giúp PELA tốt hơn mỗi ngày."
+    },
+    "report": {
+      "title": "Báo lỗi ứng dụng",
+      "subtitle": "Cho PELA biết bạn gặp vấn đề gì. Phiên bản và thiết bị sẽ được đính kèm tự động.",
+      "categoryLabel": "Loại báo cáo",
+      "category": {
+        "bug": "Lỗi ứng dụng",
+        "wrong_content": "Sai câu hỏi hoặc đáp án",
+        "suggestion": "Góp ý",
+        "other": "Khác"
+      },
+      "messageLabel": "Nội dung báo cáo",
+      "messagePlaceholder": "Mô tả vấn đề bạn gặp",
+      "submit": "Gửi báo cáo",
+      "offline": "Bạn đang ngoại tuyến. Báo cáo sẽ được lưu và gửi khi có mạng.",
+      "failed": "Không gửi được báo cáo. Vui lòng thử lại.",
+      "sentTitle": "Đã gửi báo cáo",
+      "sentBody": "Cảm ơn bạn, đội ngũ PELA sẽ xem xét báo cáo của bạn.",
+      "queuedTitle": "Đã lưu báo cáo",
+      "queuedBody": "Báo cáo sẽ được gửi tự động khi thiết bị có mạng."
     }
   }
 }

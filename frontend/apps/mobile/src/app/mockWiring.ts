@@ -38,6 +38,7 @@ import { resetSnapshotResources } from './hooks/useSnapshotResource';
 import type { CreateMockWiring, DevMockMode } from './mockWiringTypes';
 
 const LESSON_INCOMPLETE_SCENARIO = 'lesson.incomplete';
+const APP_REPORT_OFFLINE_SCENARIO = 'appReport.offline';
 const MOCK_MODES: readonly DevMockMode[] = ['normal', 'error', 'empty'];
 
 export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSessionExpired, getDatabase, getUseCases }) => {
@@ -54,11 +55,18 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
     myCefrLevel: () => mockCurrentLevel(mockStore),
   });
   registerSettingsHandlers(server);
+  // Handler không giả lập được mất mạng, nên kịch bản này chặn ở tầng fetch: báo lỗi ứng dụng bị từ chối như khi offline.
+  server.defineScenario({ id: APP_REPORT_OFFLINE_SCENARIO, description: 'Báo lỗi ứng dụng: mất mạng khi gửi (xếp hàng chờ)' });
+  const fetchFn: typeof server.fetch = (input, init) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (url.includes('/app-reports') && server.isScenario(APP_REPORT_OFFLINE_SCENARIO)) return Promise.reject(new TypeError('Network request failed'));
+    return server.fetch(input, init);
+  };
   registerWritingHandlers(server, { learnerLevel: () => AUTH_FIXTURE.me.cefrLevel ?? null });
   // /roadmap tối thiểu: chỉ cho Writing chọn chủ đề (API-55); màn Lộ trình vẫn chạy mock cũ.
   registerRoadmapHandlers(server, { learnerLevel: () => AUTH_FIXTURE.me.cefrLevel ?? null });
   followDevMockMode(server, () => useDevMockSettings.getState().mode, (listener) => useDevMockSettings.subscribe(listener));
-  const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired, fetchFn: server.fetch });
+  const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired, fetchFn });
 
   return {
     client,

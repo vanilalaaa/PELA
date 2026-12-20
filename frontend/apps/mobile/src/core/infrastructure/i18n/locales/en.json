@@ -1747,6 +1747,26 @@
       "offline": "A connection is needed to send your rating. Please connect and try again.",
       "sentTitle": "Thank you for your rating",
       "sentBody": "Your feedback helps PELA get better every day."
+    },
+    "report": {
+      "title": "Report a problem",
+      "subtitle": "Tell PELA what went wrong. The app version and device are attached automatically.",
+      "categoryLabel": "Report type",
+      "category": {
+        "bug": "App problem",
+        "wrong_content": "Wrong question or answer",
+        "suggestion": "Suggestion",
+        "other": "Other"
+      },
+      "messageLabel": "Report details",
+      "messagePlaceholder": "Describe the problem you ran into",
+      "submit": "Send report",
+      "offline": "You are offline. The report will be saved and sent when you are connected.",
+      "failed": "Could not send the report. Please try again.",
+      "sentTitle": "Report sent",
+      "sentBody": "Thank you. The PELA team will review your report.",
+      "queuedTitle": "Report saved",
+      "queuedBody": "The report will be sent automatically when the device is online."
     }
   }
 }

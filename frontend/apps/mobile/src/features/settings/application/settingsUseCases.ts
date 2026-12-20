@@ -1,3 +1,6 @@
+import type { IdGeneratorPort } from '../../../core/application/idGenerator';
+import type { AppReportOutbox } from './AppReportOutbox';
+import { flushReports, submitOrQueue, type ReportOutcome } from './reportOutbox';
 import type { SettingsRepository } from './SettingsRepository';
 import type { AppRatingInput, AppReportInput, NotificationPreference } from './types';
 
@@ -31,13 +34,23 @@ export function notificationsSummary(pref: Pick<NotificationPreference, 'masterE
 }
 
 export interface SettingsUseCases extends SettingsRepository {
+  /** Id báo lỗi do client sinh; giữ nguyên qua các lần bấm gửi lại (UC-31 A2). */
+  newReportId(): string;
+  /** Gửi báo lỗi; mất mạng thì xếp hàng gửi sau ('queued'). Server từ chối thì ném lỗi. */
+  submitReport(userId: string, input: AppReportInput): Promise<ReportOutcome>;
+  syncPendingReports(userId: string): Promise<number>;
+  pendingReportCount(userId: string): Promise<number>;
   isValidAppReport: typeof isValidAppReport;
   isValidRating: typeof isValidRating;
   isValidRemindTime: typeof isValidRemindTime;
 }
 
-export function createSettingsUseCases(repo: SettingsRepository): SettingsUseCases {
+export function createSettingsUseCases(repo: SettingsRepository, reportOutbox: AppReportOutbox, ids: IdGeneratorPort): SettingsUseCases {
   return {
+    newReportId: () => ids.newId(),
+    submitReport: (userId, input) => submitOrQueue(userId, input, (i) => repo.reportProblem(i), reportOutbox),
+    syncPendingReports: (userId) => flushReports(userId, (i) => repo.reportProblem(i), reportOutbox),
+    pendingReportCount: async (userId) => (await reportOutbox.list(userId)).length,
     getNotificationPreference: () => repo.getNotificationPreference(),
     updateNotificationPreference: (patch) => repo.updateNotificationPreference(patch),
     listNotifications: (page, limit) => repo.listNotifications(page, limit),
