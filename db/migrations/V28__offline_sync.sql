@@ -29,6 +29,7 @@ BEGIN
   FOREACH t IN ARRAY ARRAY['vocabulary','topic','lesson','lesson_vocab','lesson_progress','topic_progress',
         'review_card','listening_clip','writing_submission','streak','user_stats']
   LOOP
+    -- pg_current_xact_id() là STABLE nên PostgreSQL chỉ lưu một giá trị chung cho dòng cũ, không ghi lại bảng
     EXECUTE format('ALTER TABLE %I ADD COLUMN sync_xid xid8 NOT NULL DEFAULT pg_current_xact_id()', t);
     -- Tên bắt đầu bằng trg_z để chạy sau trigger updated_at
     EXECUTE format('CREATE TRIGGER trg_z_sync_touch BEFORE UPDATE ON %I FOR EACH ROW
