@@ -1,4 +1,4 @@
-import type { IsoDateTime, LocalDate } from '../../../domain/types';
+import type { CefrLevel, IsoDateTime, LocalDate } from '../../../domain/types';
 
 /** UC-12 xếp hạng, UC-13 streak & huy hiệu (SRS 4.1.19–4.1.22, 4.1.31, 4.1.32). Mọi số do server tính (BR-23). */
 export interface Streak {
@@ -28,6 +28,7 @@ export interface Badge {
 }
 
 export type LeaderboardPeriod = 'weekly' | 'all_time';
+export type LeaderboardScope = 'friends' | 'global';
 
 export interface LeaderboardEntry {
   userId: string;
@@ -36,14 +37,18 @@ export interface LeaderboardEntry {
   starTotal: number;
   rank: number;
   isMe: boolean;
+  /** Bậc học hiện tại (API-61); null khi chưa xếp lớp. */
+  cefrLevel: CefrLevel | null;
 }
 
 export interface Leaderboard {
+  scope: LeaderboardScope;
   period: LeaderboardPeriod;
-  periodStart: LocalDate | null;
+  periodStart: LocalDate;
   entries: LeaderboardEntry[];
+  /** Dòng của người gọi; null khi chưa có sao trong kỳ (chỉ ở global). */
   me: LeaderboardEntry | null;
-  computedAt: IsoDateTime;
+  computedAt: IsoDateTime | null;
 }
 
 export interface UserStats {

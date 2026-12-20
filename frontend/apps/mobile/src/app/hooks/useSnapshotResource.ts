@@ -5,6 +5,7 @@ import { create } from 'zustand';
 import {
   INITIAL_SNAPSHOT_STATE,
   refreshWithSnapshot,
+  showsStaleNotice,
   type SnapshotState,
   type SnapshotStore,
 } from '../../core/application/snapshot';
@@ -70,5 +71,5 @@ export function useSnapshotResource<T>(name: string, store: SnapshotStore<T>, fe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [online]);
 
-  return { ...state, online, refresh };
+  return { ...state, stale: showsStaleNotice(state), online, refresh };
 }

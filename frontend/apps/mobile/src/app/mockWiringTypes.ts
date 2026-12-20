@@ -1,6 +1,8 @@
 import type { Database } from '@nozbe/watermelondb';
 import type { PelaClient } from '@pela/api-contract';
 import type { TokenStore } from '../core/infrastructure/http/tokenStore';
+import type { LearnerStatsPort } from '../core/application/learnerStatsPort';
+import type { HomeSummary } from '../features/home/application/types';
 import type { KeyValueStore } from '../core/infrastructure/storage/keyValueStore';
 import type { UseCases } from './UseCasesContext';
 
@@ -61,8 +63,12 @@ export interface MockWiring {
   /** Cấp phiên mới của server giả cho người học mặc định (mock tài khoản kiểu cũ dùng sau khi đổi mật khẩu). */
   issueSession(): { accessToken: string; refreshToken: string };
   dev: DevMockTools;
-  /** Sao server giả đã chấm cho người học, để Trang chủ mock cũ cộng vào tổng. */
-  earnedStars(userId: string): Promise<number>;
+  /** Sao và streak dùng chung của server giả cho mock kiểu cũ (Trang chủ, Hồ sơ, Bài học). */
+  learnerStats(userId: () => string): LearnerStatsPort;
+  /** Thử thách hôm nay của server giả cho thẻ Trang chủ; lỗi → null. */
+  todayChallenge(): Promise<Pick<HomeSummary, 'challenge' | 'dueReviewCount'> | null>;
+  /** Kịch bản `lesson.incomplete` đang bật: mock Bài học trả 422 LESSON_INCOMPLETE khi nộp. */
+  lessonIncomplete(): boolean;
 }
 
 export type CreateMockWiring = (deps: MockWiringDeps) => MockWiring | null;

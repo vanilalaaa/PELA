@@ -88,6 +88,12 @@ export function useFinalTestSessionViewModel(topicId: string, onResult: (r: Fina
   const [rate, setRate] = useState(1);
   const [audioError, setAudioError] = useState(false);
   const [singleFlight] = useState(createSingleFlight);
+  const [topicName, setTopicName] = useState('');
+
+  // Tên Topic chỉ để làm nhãn ngữ cảnh: lỗi hoặc offline thì bỏ qua, nhãn rút gọn.
+  useEffect(() => {
+    void finalTest.getStatus(topicId).then((s) => setTopicName(s.topicName), () => undefined);
+  }, [finalTest, topicId]);
 
   useEffect(() => {
     if (!userId) return;
@@ -151,6 +157,7 @@ export function useFinalTestSessionViewModel(topicId: string, onResult: (r: Fina
 
   return {
     progress,
+    topicName,
     missing,
     question,
     selection,

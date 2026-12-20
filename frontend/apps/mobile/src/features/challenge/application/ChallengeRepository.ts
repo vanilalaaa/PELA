@@ -1,7 +1,8 @@
-import type { ChallengeResult, ChallengeSession, ChallengeSubmitInput, ChallengeType } from './types';
+import type { ChallengeAnswer, ChallengeResult, ChallengeSession, ChallengeType, PracticeHub } from './types';
 
 export interface ChallengeRepository {
-  /** Bộ thử thách hôm nay / tuần này; null nếu chưa mở (vd. weekly ngoài khung giờ). */
-  getCurrent(type: ChallengeType): Promise<ChallengeSession | null>;
-  submit(input: ChallengeSubmitInput): Promise<ChallengeResult>;
+  getHub(): Promise<PracticeHub>;
+  /** Lấy hoặc sinh phiên hôm nay (BR-5). Lỗi 409: WEEKLY_TODAY, WEEKLY_NOT_TODAY, NO_CHALLENGE_CONTENT. */
+  getSession(type: ChallengeType): Promise<ChallengeSession>;
+  submit(sessionId: string, answers: ChallengeAnswer[]): Promise<ChallengeResult>;
 }

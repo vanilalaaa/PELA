@@ -15,13 +15,16 @@ export function useLessonResultViewModel(sessionId: string) {
   const [server, setServer] = useState<LessonResult | null>(null);
   const [checked, setChecked] = useState(false);
   const [expired, setExpired] = useState(false);
+  const [rejected, setRejected] = useState(false);
 
   useEffect(() => lesson.onExpired((id) => id === sessionId && setExpired(true)), [lesson, sessionId]);
+  useEffect(() => lesson.onRejected((id) => id === sessionId && setRejected(true)), [lesson, sessionId]);
 
   useEffect(() => {
     if (!userId) return;
     let active = true;
     (async () => {
+      if (await lesson.isRejected(userId, sessionId)) setRejected(true);
       let r = await lesson.result(userId, sessionId);
       if (!r && online) {
         await lesson.syncPending(userId);
@@ -36,5 +39,5 @@ export function useLessonResultViewModel(sessionId: string) {
     };
   }, [lesson, userId, sessionId, online]);
 
-  return { server, syncing: checked && !server && !expired, expired, online };
+  return { server, syncing: checked && !server && !expired && !rejected, expired, rejected, online };
 }

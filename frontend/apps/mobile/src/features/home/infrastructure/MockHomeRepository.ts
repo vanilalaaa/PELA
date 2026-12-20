@@ -1,5 +1,6 @@
 import homeFixture from '@pela/fixtures/mock/home.json';
 import { clone, fixture, mockCall, useDevLearningVariant, type LearningVariant } from '../../../core/infrastructure/mock';
+import type { LearnerStatsPort } from '../../../core/application/learnerStatsPort';
 import type { KeyValueStore } from '../../../core/infrastructure/storage/keyValueStore';
 import { mockCurrentLevel } from '../../level/infrastructure/MockLevelRepository';
 import type { HomeRepository } from '../application/HomeRepository';
@@ -39,17 +40,22 @@ const EMPTY: HomeSummary = {
   continueLesson: null,
 };
 
-/** `earnedStars`: sao server giả đã chấm (chỉ Listening), cộng thêm vào tổng sao mẫu. */
-export function createMockHomeRepository(store?: KeyValueStore, earnedStars?: () => Promise<number>): HomeRepository {
+/** `stats`, `today`: sao/streak và thử thách hôm nay dùng chung của server giả; không có thì dùng số của fixture. */
+export function createMockHomeRepository(
+  store?: KeyValueStore,
+  stats?: LearnerStatsPort,
+  today?: () => Promise<Pick<HomeSummary, 'challenge' | 'dueReviewCount'> | null>,
+): HomeRepository {
   return {
     getSummary: async () => {
       const level = store ? await mockCurrentLevel(store) : data.cefrLevel;
-      const earned = earnedStars ? await earnedStars() : 0;
+      const totals = stats ? await stats.read() : null;
+      const variant = useDevLearningVariant.getState().variant;
+      // Biến thể dev ép trạng thái thử thách thì giữ mẫu; còn lại theo server giả để khớp Practice Hub.
+      const forced = variant === 'dailyResume' || variant === 'dailyDone' || variant === 'weekly';
+      const challenge = today && !forced ? await today() : null;
       return mockCall(
-        () => {
-          const summary = mockHomeSummary(useDevLearningVariant.getState().variant);
-          return { ...summary, starTotal: summary.starTotal + earned, cefrLevel: level };
-        },
+        () => ({ ...mockHomeSummary(variant), ...totals, ...challenge, cefrLevel: level }),
         { ...EMPTY, cefrLevel: level },
       );
     },

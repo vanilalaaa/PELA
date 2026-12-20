@@ -239,12 +239,13 @@ export function useChangeEmailViewModel(onSent: (email: string) => void) {
 
 /** ViewModel 46 / 46b Xóa tài khoản (Account.Delete, BR-33): xem mất gì, kiểm outbox, nhập mật khẩu, xóa. */
 export function useDeleteAccountViewModel() {
-  const { account, profile, lesson, listening } = useUseCases();
+  const { account, profile, lesson, listening, challenge } = useUseCases();
   /** Outbox cần rỗng trước khi đăng xuất: Lesson và Listening (BR-13). */
   const outboxes = (userId: string) =>
     combineOutboxes([
       { pendingCount: () => lesson.pendingCount(userId), syncPending: () => lesson.syncPending(userId) },
       { pendingCount: () => listening.pendingCount(userId), syncPending: () => listening.syncPending(userId) },
+      { pendingCount: () => challenge.pendingCount(userId), syncPending: () => challenge.syncPending(userId) },
     ]);
   const online = useOnlineStatus();
   const userId = useSession((s) => s.me?.userId ?? null);

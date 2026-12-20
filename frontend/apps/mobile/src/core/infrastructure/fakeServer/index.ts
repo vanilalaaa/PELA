@@ -20,3 +20,4 @@ export type { DevMockMode } from './devMode';
 export { fail, noContent, reply, stableStringify } from './http';
 export type { FakeQuery } from './http';
 export type { FakeRoute, HttpMethod } from './routes';
+export { BASE_STAR_TOTAL, BASE_STREAK, learnerStats, learnerStatsPort, type FakeLearnerStats } from './learnerStats';

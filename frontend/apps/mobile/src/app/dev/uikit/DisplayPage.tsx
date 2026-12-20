@@ -13,6 +13,9 @@ import {
   Chip,
   IconCircle,
   InlineBlank,
+  LeaderboardPodium,
+  LeaderboardRow,
+  ModeCard,
   PlayButton,
   ProgressBar,
   SpeedToggle,
@@ -68,6 +71,44 @@ export function DisplayPage() {
 
   return (
     <Screen edges={['bottom']} contentStyle={{ gap: theme.spacing.xl }}>
+      <Section title="LeaderboardPodium / Row">
+        <LeaderboardPodium
+          people={[
+            { rank: 1, name: 'Bảo Ngọc', avatarUrl: null, stars: 1980 },
+            { rank: 2, name: 'Hà An', avatarUrl: null, stars: 1640 },
+            { rank: 3, name: 'Minh Khoa', avatarUrl: null, stars: 1410 },
+          ]}
+        />
+        <LeaderboardRow rank={4} name="Linh" avatarUrl={null} stars={1250} isMe />
+        <LeaderboardRow rank={5} name="Quang Huy" avatarUrl={null} stars={1120} />
+      </Section>
+
+      <Section title="ModeCard">
+        <ModeCard
+          tone="amber"
+          icon={<PelaIcon name="Bolt" size={48} />}
+          title={t('practiceHub.challenge.title.daily')}
+          subtitle={t('practiceHub.challenge.maxStars', { count: 5 })}
+          detail={t('practiceHub.challenge.due', { count: 8 })}
+          chip={t('practiceHub.challenge.new')}
+          onPress={() => undefined}
+        />
+        <ModeCard
+          tone="sky"
+          icon={<PelaIcon name="Listening" size={48} />}
+          title={t('practiceHub.listening.title')}
+          subtitle={t('practiceHub.listening.subtitle')}
+          onPress={() => undefined}
+        />
+        <ModeCard
+          tone="mint"
+          icon={<PelaIcon name="Writing" size={48} />}
+          title={t('practiceHub.writing.title')}
+          subtitle={t('practiceHub.writing.subtitle')}
+          onPress={() => undefined}
+        />
+      </Section>
+
       <Section title="Tag">
         <Row>
           {TAG_TONES.map((tone) => (

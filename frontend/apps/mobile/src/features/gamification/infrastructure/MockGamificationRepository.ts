@@ -4,13 +4,12 @@ import { ApiRequestError } from '../../../core/infrastructure/http/ApiRequestErr
 import { createMemoryKeyValueStore, type KeyValueStore } from '../../../core/infrastructure/storage/keyValueStore';
 import type { GamificationRepository } from '../application/GamificationRepository';
 import { MAX_DISPLAYED_BADGES } from '../application/gamificationUseCases';
-import type { Badge, Leaderboard, Streak, UserStats } from '../application/types';
+import type { Badge, Streak, UserStats } from '../application/types';
 
 interface GamificationFixture {
   stats: UserStats;
   streak: Streak;
   badges: Badge[];
-  leaderboard: Leaderboard;
 }
 
 const data = fixture<GamificationFixture>(gamificationFixture);
@@ -54,7 +53,5 @@ export function createMockGamificationRepository(store: KeyValueStore = createMe
       await store.set(PINS_KEY, JSON.stringify(ids));
       return badges.map((b) => ({ ...b, isDisplayed: ids.includes(b.badgeId) }));
     },
-    getLeaderboard: (period) =>
-      mockCall(() => ({ ...clone(data.leaderboard), period }), { ...clone(data.leaderboard), period, entries: [], me: null }),
   };
 }

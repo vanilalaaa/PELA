@@ -149,7 +149,8 @@
     },
     "statPill": {
       "streak": "{{value}}-day streak",
-      "star": "{{value}} stars"
+      "star": "{{value}} stars",
+      "counter": "Question {{value}}"
     },
     "starRating": "{{value}} of {{max}} stars",
     "answer": {
@@ -169,6 +170,11 @@
     },
     "speedToggle": {
       "option": "Speed {{speed}}"
+    },
+    "leaderboard": {
+      "row": "Rank {{rank}}, {{name}}, {{stars}} stars",
+      "rowWeekly": "Rank {{rank}}, {{name}}, {{stars}} stars this week",
+      "you": "(You)"
     }
   },
   "nav": {
@@ -713,7 +719,7 @@
       "fill_blank": "Fill in the blank"
     },
     "question": {
-      "eyebrow": "Question {{n}}/{{total}} · {{type}}",
+      "eyebrow": "Lesson · {{topic}} · Lesson {{order}}",
       "title": {
         "mcq": "What does this word mean?",
         "listen_choose": "Which word do you hear?",
@@ -763,6 +769,7 @@
       "added": "+{{count}} stars to your total",
       "provisional": "Provisional · syncing",
       "expired": "Not counted: submitted too late",
+      "rejected": "Not counted because the lesson is incomplete. Please finish every question and submit again.",
       "correct": "First-try correct",
       "accuracy": "Accuracy",
       "kinds": "Formats practised",
@@ -799,7 +806,8 @@
       "unknown": "The service is busy. Try again in a few minutes."
     },
     "session": {
-      "eyebrow": "Question {{n}}/{{total}} · {{type}}",
+      "eyebrow": "Final Test · {{topic}}",
+      "eyebrowNoTopic": "Final Test",
       "next": "Next",
       "submit": "Submit",
       "submitTitle": "Submit the test?",
@@ -1451,7 +1459,7 @@
       "offlineBody": "Please connect to the internet to load the clips for the first time."
     },
     "session": {
-      "eyebrow": "Listening · {{topic}} · Question {{index}}/{{total}}",
+      "eyebrow": "Listening · {{topic}}",
       "heading": {
         "choose_heard": "Listen and choose the right phrase",
         "fill_blank": "Listen and fill in the missing word",
@@ -1511,5 +1519,124 @@
       "showTranslation": "Show Vietnamese translation",
       "hideTranslation": "Hide translation"
     }
+  },
+  "practiceHub": {
+    "title": "Practice",
+    "subtitle": "Choose how to practise today.",
+    "offlineBody": "Connect to the internet to load today’s challenge.",
+    "challenge": {
+      "title": {
+        "daily": "Today’s challenge",
+        "weekly": "Weekly challenge"
+      },
+      "new": "New",
+      "questions_one": "{{count}} question",
+      "questions_other": "{{count}} questions",
+      "maxStars_one": "Up to {{count}} star",
+      "maxStars_other": "Up to {{count}} stars",
+      "inProgress_one": "In progress · Up to {{count}} star",
+      "inProgress_other": "In progress · Up to {{count}} stars",
+      "done": "Completed · {{earned}}/{{max}} stars",
+      "due_one": "{{count}} card due for review",
+      "due_other": "{{count}} cards due for review",
+      "weeklyOpens": "Weekly challenge opens on {{date}}",
+      "pending": "Finished · Waiting to sync"
+    },
+    "listening": {
+      "title": "Listening",
+      "subtitle": "Short conversations by topic"
+    },
+    "writing": {
+      "title": "Writing",
+      "subtitle": "Write short sentences with grammar feedback"
+    }
+  },
+  "challenge": {
+    "exit": "Leave challenge",
+    "exitTitle": "Leave the challenge?",
+    "exitMessage": "Your answers are kept until the end of today.",
+    "exitCancel": "Keep going",
+    "exitConfirm": "Leave",
+    "next": "Continue",
+    "eyebrow": {
+      "daily": "Today’s challenge · Question {{n}}/{{total}}",
+      "weekly": "Weekly challenge · Question {{n}}/{{total}}"
+    },
+    "mcqTitle": {
+      "toWord": "Which word has this meaning?",
+      "generic": "Choose the correct answer"
+    },
+    "noDue": "No cards are due for review today.",
+    "feedback": {
+      "correct": "Correct. Well done.",
+      "wrong": "Not quite. This card will come back for review.",
+      "correctShort": "Correct",
+      "wrongShort": "Not quite",
+      "example": "Example: {{sentence}}"
+    },
+    "submitFailed": "Could not submit. Your answers are kept, please try again.",
+    "expired": "This challenge session has expired and cannot be submitted. Please start a new one.",
+    "incomplete": "This challenge is incomplete, so it was not counted. Please answer every question and submit again.",
+    "expiredAction": "Start again",
+    "done": {
+      "back": "Back to Practice"
+    },
+    "openError": {
+      "noContent": {
+        "title": "No content yet",
+        "body": "Challenges for your level are being prepared."
+      },
+      "onboarding": {
+        "title": "Setup not finished",
+        "body": "Please finish the survey and placement test before taking a challenge."
+      },
+      "weeklyToday": {
+        "title": "It is weekly challenge day",
+        "body": "The weekly challenge replaces today’s challenge.",
+        "action": "Take the weekly challenge"
+      },
+      "weeklyNotToday": {
+        "title": "The weekly challenge is not open yet",
+        "body": "You can take today’s challenge meanwhile.",
+        "action": "Take today’s challenge"
+      }
+    },
+    "result": {
+      "title": {
+        "daily": "Challenge complete",
+        "weekly": "Weekly challenge complete"
+      },
+      "streakLabel": "Day streak",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "streakNote": "Your streak counts for today.",
+      "correct": "Correct",
+      "correctProvisional": "Correct (provisional)",
+      "stars": "Stars earned",
+      "starsPending": "Stars pending sync",
+      "review_one": "Word to review",
+      "review_other": "{{count}} words to review",
+      "queuedOffline": "Saved on this device. It will be sent when you are online.",
+      "queuedOnline": "Could not send yet. It is saved on this device.",
+      "send": "Send again"
+    }
+  },
+  "leaderboard": {
+    "title": "Leaderboard",
+    "scope": {
+      "friends": "Friends",
+      "global": "Global"
+    },
+    "period": {
+      "weekly": "This week",
+      "all_time": "All time"
+    },
+    "starsCaption": {
+      "weekly": "Stars earned this week"
+    },
+    "noFriends": "Add friends to compare stars together.",
+    "invite": "Invite friends",
+    "empty": "No ranking data for this period yet.",
+    "offlineBody": "Connect to the internet to load the leaderboard."
   }
 }

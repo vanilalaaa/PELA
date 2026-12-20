@@ -3,9 +3,9 @@
  * mà UI cần, và 3 chế độ dev (bình thường / rỗng / lỗi) hoạt động. Dùng fake timer cho độ trễ 300–800 ms.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import authFixture from '@pela/fixtures/mock/auth.json';
 import { useDevMockSettings } from '../core/infrastructure/mock';
 import { createMemoryKeyValueStore } from '../core/infrastructure/storage/keyValueStore';
-import { createMockChallengeRepository } from './challenge/infrastructure/MockChallengeRepository';
 import { createMockFinalTestRepository } from './finalTest/infrastructure/MockFinalTestRepository';
 import { createMockGamificationRepository } from './gamification/infrastructure/MockGamificationRepository';
 import { createMockLessonRepository } from './lesson/infrastructure/MockLessonRepository';
@@ -121,17 +121,22 @@ describe('Mock repositories', () => {
     await expect(run(repo.start('t'))).rejects.toMatchObject({ status: 423 });
   });
 
-  it('challenge: daily 0–5 sao; chế độ lỗi ném MOCK_FORCED_ERROR', async () => {
-    const repo = createMockChallengeRepository();
-    expect((await run(repo.getCurrent('daily')))?.type).toBe('daily');
-    useDevMockSettings.getState().setMode('error');
-    const code = await run(repo.getCurrent('daily')).catch((e: { code: string }) => e.code);
-    expect(code).toBe('MOCK_FORCED_ERROR');
+  it('lesson: kịch bản lesson.incomplete → 422 LESSON_INCOMPLETE, không ghi sao', async () => {
+    const repo = createMockLessonRepository(createMemoryKeyValueStore(), undefined, () => true);
+    const input = { lessonId: 'l1', sessionId: 's1', startedAt: '2026-12-18T01:00:00Z', completedAt: null, answers: [] };
+    await expect(run(repo.submit(input))).rejects.toMatchObject({ status: 422, code: 'LESSON_INCOMPLETE' });
   });
 
   it('profile: đổi tên trả hồ sơ mới', async () => {
     const p = await run(createMockProfileRepository().updateFullName('Lan'));
     expect(p.fullName).toBe('Lan');
+  });
+
+  it('profile: username mặc định là username của phiên (/me), trùng fixture auth', async () => {
+    const p = await run(createMockProfileRepository(undefined, () => null, undefined, () => 'demo_minhanh').getProfile());
+    expect(p.username).toBe(authFixture.me.username);
+    const fallback = await run(createMockProfileRepository().getProfile());
+    expect(fallback.username).toBe(authFixture.me.username);
   });
 
   it('social: tìm bạn theo tên', async () => {

@@ -59,6 +59,12 @@ export async function readMockSocial(store: KeyValueStore): Promise<MockSocialSt
 }
 export const resetMockSocial = (store: KeyValueStore) => store.remove(KEY);
 
+/** Id bạn bè hiện tại, đã bỏ người chặn (bảng xếp hạng của server giả). */
+export async function readMockFriendIds(store: KeyValueStore): Promise<string[]> {
+  const s = await readMockSocial(store);
+  return s.friends.filter((id) => !s.blocked.includes(id));
+}
+
 /** Số bạn và số lời mời nhận được (hiện ở 28 Hồ sơ). */
 export async function mockSocialCounts(store: KeyValueStore): Promise<{ friendCount: number; pendingRequestCount: number }> {
   const s = await readMockSocial(store);

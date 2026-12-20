@@ -241,6 +241,8 @@ export const componentColors = {
   },
   // Avatar 478:5590: ring trắng 3px + blue-500 (tổng 6px).
   avatarRing: { inner: palette.white, outer: palette.blue[500] },
+  // Bục Xếp hạng (LeaderboardPodium): vàng/bạc/đồng theo hạng 1/2/3, cùng cặp fill + ink với huy chương hạng; fill của vàng cũng là màu vương miện.
+  podium: { gold: palette.tier[3], silver: palette.tier[2], bronze: palette.tier[1] },
   // ProgressBar 503:9449: track ink-100, vệt sáng trắng 45%.
   progress: { track: palette.ink[100], highlight: 'rgba(255, 255, 255, 0.45)' },
   // AnswerOption 481:5935.
@@ -361,6 +363,8 @@ export const typeScale = {
   h1: { fontFamily: font.balooExtraBold, fontSize: 28, lineHeight: 34, letterSpacing: ls(-1, 28) },
   h2: { fontFamily: font.balooBold, fontSize: 22, lineHeight: 28, letterSpacing: ls(-1, 22) },
   h3: { fontFamily: font.balooBold, fontSize: 18, lineHeight: 24, letterSpacing: ls(-1, 18) },
+  // Nội dung chính của câu hỏi (từ/câu tiếng Anh cần làm), mọi dạng câu ở Bài học, Final Test, Thử thách. Figma 22/23/36 chưa có bậc chung (display 34, body-lg 17, body 15) → GAP-97.
+  questionMain: { fontFamily: font.balooExtraBold, fontSize: 24, lineHeight: 32, letterSpacing: ls(-1, 24) },
   numberLg: { fontFamily: font.balooExtraBold, fontSize: 40, lineHeight: 44, letterSpacing: 0 },
   buttonLg: { fontFamily: font.balooBold, fontSize: 18, lineHeight: 22, letterSpacing: ls(1, 18) },
   buttonMd: { fontFamily: font.balooBold, fontSize: 16, lineHeight: 20, letterSpacing: ls(1, 16) },

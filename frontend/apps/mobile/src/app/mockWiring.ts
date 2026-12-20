@@ -4,7 +4,7 @@
  * `app/mockWiring` sang `mockWiring.stub.ts` (trả null), nên server giả và công cụ dev không vào bundle.
  */
 import { createApiClient } from '../core/infrastructure/http/createApiClient';
-import { createFakeServer, followDevMockMode } from '../core/infrastructure/fakeServer';
+import { createFakeServer, followDevMockMode, learnerStatsPort } from '../core/infrastructure/fakeServer';
 import {
   FINAL_TEST_OUTCOME_MODES,
   INITIAL_ONBOARDING,
@@ -15,29 +15,43 @@ import {
   useDevMockSettings,
   writeMockOnboarding,
 } from '../core/infrastructure/mock';
+import { createApiChallengeRepository } from '../features/challenge/infrastructure/ApiChallengeRepository';
+import { registerLeaderboardHandlers } from '../features/gamification/infrastructure/mock/leaderboardHandlers';
+import { registerChallengeHandlers } from '../features/challenge/infrastructure/mock/challengeHandlers';
+import { readMockProfileName, readMockProfileUsername } from '../features/profile/infrastructure/MockProfileRepository';
 import { AUTH_FIXTURE, registerAuthHandlers } from '../features/auth/infrastructure/mock/authHandlers';
-import { listeningStarsOf, registerListeningHandlers } from '../features/listening/infrastructure/mock/listeningHandlers';
+import { registerListeningHandlers } from '../features/listening/infrastructure/mock/listeningHandlers';
 import { registerWritingHandlers } from '../features/writing/infrastructure/mock/writingHandlers';
 import { registerRoadmapHandlers } from '../features/roadmap/infrastructure/mock/roadmapHandlers';
 import { createWatermelonSurveyDraftStore } from '../features/onboarding/infrastructure/WatermelonSurveyDraftStore';
 import { createWatermelonPlacementProgressStore } from '../features/placement/infrastructure/WatermelonPlacementProgressStore';
 import { resetMockPlacement } from '../features/placement/infrastructure/MockPlacementRepository';
 import { resetMockFinalTest } from '../features/finalTest/infrastructure/MockFinalTestRepository';
-import { resetMockLevel } from '../features/level/infrastructure/MockLevelRepository';
+import { mockCurrentLevel, resetMockLevel } from '../features/level/infrastructure/MockLevelRepository';
 import { createWatermelonLevelProgressStore } from '../features/level/infrastructure/WatermelonLevelProgressStore';
 import { readMockGoogleAccount, resetMockProfile, setMockGoogleAccount } from '../features/profile/infrastructure/MockProfileRepository';
 import { resetMockAccount } from '../features/profile/infrastructure/MockAccountRepository';
 import { resetMockBadges } from '../features/gamification/infrastructure/MockGamificationRepository';
-import { resetMockSocial } from '../features/social/infrastructure/MockSocialRepository';
+import { readMockFriendIds, resetMockSocial } from '../features/social/infrastructure/MockSocialRepository';
 import { resetSnapshotResources } from './hooks/useSnapshotResource';
 import type { CreateMockWiring, DevMockMode } from './mockWiringTypes';
 
+const LESSON_INCOMPLETE_SCENARIO = 'lesson.incomplete';
 const MOCK_MODES: readonly DevMockMode[] = ['normal', 'error', 'empty'];
 
 export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSessionExpired, getDatabase, getUseCases }) => {
   const server = createFakeServer({ store: mockStore, latencyMs: () => pickMockLatency(Math.random()) });
-  registerAuthHandlers(server, { legacyAccountStore: mockStore });
+  registerAuthHandlers(server, { legacyAccountStore: mockStore, fullName: () => readMockProfileName(mockStore), username: () => readMockProfileUsername(mockStore) });
   registerListeningHandlers(server);
+  registerChallengeHandlers(server);
+  // Bài học vẫn chạy mock kiểu cũ (không qua server giả); kịch bản này chỉ để thử luồng 422 ở outbox.
+  server.defineScenario({ id: LESSON_INCOMPLETE_SCENARIO, description: 'Bài học: nộp thiếu câu (422 LESSON_INCOMPLETE)' });
+  registerLeaderboardHandlers(server, {
+    friendIds: () => readMockFriendIds(mockStore),
+    myName: async () => (await readMockProfileName(mockStore)) ?? AUTH_FIXTURE.me.fullName,
+    // Cùng nguồn với Hồ sơ và Trang chủ (bậc hiện tại trong kho mock), để một người không hiện hai bậc khác nhau.
+    myCefrLevel: () => mockCurrentLevel(mockStore),
+  });
   registerWritingHandlers(server, { learnerLevel: () => AUTH_FIXTURE.me.cefrLevel ?? null });
   // /roadmap tối thiểu: chỉ cho Writing chọn chủ đề (API-55); màn Lộ trình vẫn chạy mock cũ.
   registerRoadmapHandlers(server, { learnerLevel: () => AUTH_FIXTURE.me.cefrLevel ?? null });
@@ -46,7 +60,17 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
 
   return {
     client,
-    earnedStars: (userId) => listeningStarsOf(server, userId),
+    learnerStats: (userId) => learnerStatsPort(server, userId),
+    lessonIncomplete: () => server.isScenario(LESSON_INCOMPLETE_SCENARIO),
+    async todayChallenge() {
+      try {
+        const { challenge, dueReviewCount } = await createApiChallengeRepository(client).getHub();
+        const { type, status, questionCount, answeredCount, starsEarned, maxStars } = challenge;
+        return { challenge: { type, status, questionCount, answeredCount, starsEarned, maxStars }, dueReviewCount };
+      } catch {
+        return null;
+      }
+    },
     issueSession() {
       const { accessToken, refreshToken } = server.sessions.issue(AUTH_FIXTURE.me.userId);
       void server.flush();
@@ -97,7 +121,11 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
       },
       scenarios: () => server.scenarios(),
       setScenario: (id, active) => server.setScenario(id, active),
-      resetFakeServer: () => server.reset(),
+      resetFakeServer: async () => {
+        server.reset();
+        // Họ tên đã sửa ở Hồ sơ là một phần trạng thái server giả (`/me` đọc nó), đặt lại cùng lúc.
+        await Promise.all([resetMockProfile(mockStore), getUseCases().profile.snapshots.clear()]);
+      },
     },
   };
 };

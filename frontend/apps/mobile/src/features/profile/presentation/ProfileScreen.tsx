@@ -37,7 +37,7 @@ export function ProfileScreen() {
       </Text>
       <View>
         <IconButton
-          variant="soft"
+          variant="ghost"
           accessibilityLabel={requests > 0 ? t('profile.friendsWithRequests', { count: requests }) : t('profile.friends')}
           renderIcon={(_, size) => <PelaIcon name="Friends" size={size} />}
           onPress={() => nav.navigate('Friends', requests > 0 ? { tab: 'requests' } : undefined)}
@@ -56,7 +56,7 @@ export function ProfileScreen() {
         ) : null}
       </View>
       <IconButton
-        variant="soft"
+        variant="ghost"
         accessibilityLabel={t('profile.settings')}
         renderIcon={(_, size) => <PelaIcon name="Settings" size={size} />}
         onPress={() => nav.navigate('Settings')}
@@ -111,7 +111,7 @@ export function ProfileScreen() {
         ) : null}
         <View style={styles.rankPill} accessible accessibilityLabel={t('home.tierA11y', { tier: tierName })}>
           <RankBadge tier={vm.tier as RankTier} width={24} />
-          <Text style={[theme.typeScale.buttonSm, { color: theme.colors.textBrand }]}>{tierName}</Text>
+          <Text style={[theme.typeScale.buttonSm, { color: theme.colors.textBrand }]} numberOfLines={1}>{tierName}</Text>
         </View>
         <View style={styles.editBtn}>
           <Button
@@ -161,7 +161,7 @@ export function ProfileScreen() {
           </Pressable>
         </View>
         {p.displayedBadges.length > 0 ? (
-          <View style={[styles.featured, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface }]}>
+          <View style={styles.featured}>
             {p.displayedBadges.map((b) => (
               <FeaturedBadge key={b.badgeId} badge={b} />
             ))}
@@ -294,7 +294,9 @@ function StatTile({ icon, value, label, bg, fg }: { icon: React.ReactNode; value
       <Text style={[theme.typeScale.h3, styles.center, { color: fg }]} numberOfLines={1} adjustsFontSizeToFit>
         {shown}
       </Text>
-      <Text style={[theme.typeScale.captionBold, styles.center, { color: fg }]}>{label}</Text>
+      <Text style={[theme.typeScale.captionBold, styles.center, { color: fg }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+        {label}
+      </Text>
     </View>
   );
 }
@@ -336,7 +338,7 @@ const styles = StyleSheet.create({
   card: { borderRadius: 20, paddingHorizontal: 16, paddingVertical: 12, gap: 6 },
   rowHead: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 30 },
   link: { minHeight: 44, justifyContent: 'center' },
-  featured: { flexDirection: 'row', justifyContent: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 24 },
+  featured: { flexDirection: 'row', justifyContent: 'center', gap: 12, paddingVertical: 4 },
   featuredItem: { flex: 1, maxWidth: 92, alignItems: 'center', gap: 4 },
   emptyPins: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 24, padding: 16, gap: 12, alignItems: 'center' },
   report: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16, minHeight: 72 },

@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, RefreshControl, ScrollView, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Keyboard, KeyboardAvoidingView, RefreshControl, ScrollView, StyleSheet, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { KeyboardRevealContext } from './keyboardReveal';
@@ -49,6 +49,8 @@ export interface ScreenProps {
   footer?: React.ReactNode;
   /** Giữ footer khi bàn phím mở (màn chỉ có ô ngắn như OTP, không sợ che). Mặc định ẩn. */
   footerWithKeyboard?: boolean;
+  /** Kẻ đường mảnh trên footer khi vùng cuộn còn nội dung bên dưới (màn làm bài, cỡ chữ lớn): báo rõ là còn nội dung. */
+  footerDivider?: boolean;
   /** Nền trong suốt để thấy nền vẽ phía sau (vd. gradient ở 13). Mặc định bgCanvas. */
   transparent?: boolean;
   /** Vùng cố định phía trên vùng cuộn (vd. lời chào ở 16 Home, thanh bậc ở 17 Roadmap). */
@@ -64,13 +66,20 @@ export interface ScreenProps {
  * Khung màn chung: nền bgCanvas, chừa safe area trên/dưới (tai thỏ, thanh điều hướng Android),
  * tuỳ chọn cuộn. Mọi màn dùng khung này thay vì tự xử lý inset.
  */
-export function Screen({ children, scroll = true, edges = ['top', 'bottom'], padded = true, contentStyle, transparent = false, footer, footerWithKeyboard = false, header, refreshControl, onScrollView, testID }: ScreenProps) {
+export function Screen({ children, scroll = true, edges = ['top', 'bottom'], padded = true, contentStyle, transparent = false, footer, footerWithKeyboard = false, footerDivider = false, header, refreshControl, onScrollView, testID }: ScreenProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const topInset = edges.includes('top') ? insets.top : 0;
   const [scrollView, setScrollView] = useState<React.ComponentRef<typeof ScrollView> | null>(null);
   // Vị trí cuộn hiện tại, giữ trong object ổn định (không gây render lại).
   const [scrollY] = useState(createOffsetTracker);
+
+  // Còn nội dung dưới vùng nhìn thấy (chỉ dùng cho footerDivider).
+  const [moreBelow, setMoreBelow] = useState(false);
+  const metrics = useRef({ view: 0, content: 0, y: 0 });
+  const syncMore = () => {
+    if (footerDivider) setMoreBelow(metrics.current.content - metrics.current.view - metrics.current.y > 4);
+  };
 
   const [keyboard] = useState(createKeyboardTracker);
   // Bàn phím mở thì ẩn footer để không che ô đang nhập (nút hiện lại khi đóng bàn phím).
@@ -129,6 +138,8 @@ export function Screen({ children, scroll = true, edges = ['top', 'bottom'], pad
         paddingTop: theme.spacing.sm,
         paddingBottom: (edges.includes('bottom') ? insets.bottom : 0) + theme.spacing.md,
         gap: theme.spacing.sm,
+        borderTopWidth: footerDivider && moreBelow ? StyleSheet.hairlineWidth * 2 : 0,
+        borderTopColor: theme.colors.borderStrong,
       }}
     >
       {footer}
@@ -156,7 +167,19 @@ export function Screen({ children, scroll = true, edges = ['top', 'bottom'], pad
             setScrollView(v);
             onScrollView?.(v);
           }}
-          onScroll={(e) => scrollY.set(e.nativeEvent.contentOffset.y)}
+          onScroll={(e) => {
+            scrollY.set(e.nativeEvent.contentOffset.y);
+            metrics.current.y = e.nativeEvent.contentOffset.y;
+            syncMore();
+          }}
+          onLayout={(e) => {
+            metrics.current.view = e.nativeEvent.layout.height;
+            syncMore();
+          }}
+          onContentSizeChange={(_w, h) => {
+            metrics.current.content = h;
+            syncMore();
+          }}
           scrollEventThrottle={16}
           style={{ flex: 1 }}
           contentContainerStyle={[{ flexGrow: 1 }, inner]}

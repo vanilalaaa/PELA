@@ -29,12 +29,13 @@ function useProfileResource() {
 export function useProfileViewModel() {
   const res = useProfileResource();
   const { logout } = useSessionActions();
-  const { lesson, listening } = useUseCases();
+  const { lesson, listening, challenge } = useUseCases();
   /** Outbox cần rỗng trước khi đăng xuất: Lesson và Listening (BR-13). */
   const outboxes = (userId: string) =>
     combineOutboxes([
       { pendingCount: () => lesson.pendingCount(userId), syncPending: () => lesson.syncPending(userId) },
       { pendingCount: () => listening.pendingCount(userId), syncPending: () => listening.syncPending(userId) },
+      { pendingCount: () => challenge.pendingCount(userId), syncPending: () => challenge.syncPending(userId) },
     ]);
   const userId = useSession((s) => s.me?.userId ?? null);
   const p = res.data;
@@ -56,7 +57,7 @@ export function useProfileViewModel() {
   return {
     status,
     online: res.online,
-    stale: !res.loading && res.stale,
+    stale: res.stale,
     retry: res.refresh,
     profile: p,
     tier: p ? CEFR_TIER[p.cefrLevel] : 1,

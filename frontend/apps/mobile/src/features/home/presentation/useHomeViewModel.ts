@@ -25,8 +25,8 @@ export function useHomeViewModel() {
   // Tải sẵn bài "Tiếp tục học" (nội dung + audio) khi có mạng, để học được offline.
   const continueId = data?.continueLesson?.lessonId ?? null;
   useEffect(() => {
-    if (userId && continueId && summary.online && !summary.stale) void lesson.prefetch(userId, continueId);
-  }, [lesson, userId, continueId, summary.online, summary.stale]);
+    if (userId && continueId && summary.online && !summary.loading && !summary.stale) void lesson.prefetch(userId, continueId);
+  }, [lesson, userId, continueId, summary.online, summary.loading, summary.stale]);
   const topics = road.data ? orderedTopics(road.data).map((t) => topicView(t)) : null;
   const [refreshing, setRefreshing] = useState(false);
   const refresh = async () => {

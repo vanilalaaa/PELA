@@ -1,6 +1,7 @@
 import profileFixture from '@pela/fixtures/mock/profile.json';
 import { clone, fixture, mockCall } from '../../../core/infrastructure/mock';
 import { ApiRequestError } from '../../../core/infrastructure/http/ApiRequestError';
+import type { LearnerStatsPort } from '../../../core/application/learnerStatsPort';
 import { createMemoryKeyValueStore, type KeyValueStore } from '../../../core/infrastructure/storage/keyValueStore';
 import { mockCurrentLevel } from '../../level/infrastructure/MockLevelRepository';
 import { mockSocialCounts } from '../../social/infrastructure/MockSocialRepository';
@@ -32,6 +33,16 @@ const GOOGLE_KEY = 'mock.account.google';
 export const setMockGoogleAccount = (store: KeyValueStore, on: boolean) => (on ? store.set(GOOGLE_KEY, '1') : store.remove(GOOGLE_KEY));
 export const readMockGoogleAccount = async (store: KeyValueStore) => (await store.get(GOOGLE_KEY)) === '1';
 
+/** Họ tên đã sửa ở Hồ sơ (UC-04); null = chưa sửa. `/me`, Xếp hạng đọc cùng giá trị này để một tên duy nhất. */
+export async function readMockProfileName(store: KeyValueStore): Promise<string | null> {
+  return (await readOverrides(store)).fullName ?? null;
+}
+
+/** Username đã sửa ở Hồ sơ; null = chưa sửa. `/me` đọc cùng giá trị này. */
+export async function readMockProfileUsername(store: KeyValueStore): Promise<string | null> {
+  return (await readOverrides(store)).username ?? null;
+}
+
 export const resetMockProfile = (store: KeyValueStore) => store.remove(KEY);
 
 /**
@@ -42,15 +53,20 @@ export const resetMockProfile = (store: KeyValueStore) => store.remove(KEY);
 export function createMockProfileRepository(
   store: KeyValueStore = createMemoryKeyValueStore(),
   getFullName: () => string | null = () => null,
+  stats?: LearnerStatsPort,
+  getUsername: () => string | null = () => null,
 ): ProfileRepository {
   const current = async (): Promise<Profile> => {
     const o = await readOverrides(store);
     const badges = await readMockBadges(store);
     const social = await mockSocialCounts(store);
+    const totals = stats ? await stats.read() : null;
     const base = clone(data);
     return {
       ...base,
+      ...totals,
       fullName: getFullName() ?? base.fullName,
+      username: getUsername() ?? base.username,
       hasPassword: !(await readMockGoogleAccount(store)),
       ...o,
       cefrLevel: await mockCurrentLevel(store),

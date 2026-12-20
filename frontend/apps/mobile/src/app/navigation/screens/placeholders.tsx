@@ -4,30 +4,8 @@
  */
 import { placeholderScreen } from '../PlaceholderScreen';
 
-const TAB = ['top'] as const;
-// Id mẫu để thử luồng; màn thật lấy id từ dữ liệu, id lượt do client sinh (UUID) khi có bộ sinh.
-const DEMO = 'demo';
-
 // ---- MainTabs (16 Home, 17 Roadmap đã có màn thật ở features/home, features/roadmap)
-export const PracticeScreen = placeholderScreen({
-  title: 'Practice',
-  figma: '35 · GAP-1',
-  edges: TAB,
-  actions: [
-    { label: 'dailyChallenge', variant: 'star', run: (n) => n.navigate('ChallengeSession', { type: 'daily' }) },
-    { label: 'weeklyChallenge', run: (n) => n.navigate('ChallengeSession', { type: 'weekly' }) },
-    { label: 'listening', run: (n) => n.navigate('Main', { screen: 'Practice', params: { screen: 'ListeningTopics' } }) },
-    { label: 'writing', run: (n) => n.navigate('Main', { screen: 'Practice', params: { screen: 'WritingHub' } }) },
-  ],
-});
-export const LeaderboardScreen = placeholderScreen({
-  title: 'Leaderboard',
-  figma: '27 · FLOW-11',
-  edges: TAB,
-  actions: [{ label: 'userProfile', run: (n) => n.navigate('UserProfile', { userId: DEMO }) }],
-});
 // ---- Root: phiên học (18–24 Lesson, 25–26c Final Test đã có màn thật ở features/lesson, features/finalTest)
-export const ChallengeSessionScreen = placeholderScreen({ title: 'ChallengeSession', figma: '36, 36b · FLOW-2, FLOW-14' });
 // 39 Writing Hub, 40 Soạn bài, 40b Đang chấm, 41 Kết quả, Lịch sử (FLOW-20) đã có màn thật ở features/writing.
 
 // ---- Root: hồ sơ, xã hội

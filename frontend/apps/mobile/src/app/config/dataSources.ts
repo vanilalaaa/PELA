@@ -21,6 +21,7 @@ export const FEATURES = [
   'account',
   'social',
   'gamification',
+  'leaderboard',
   'settings',
   'sync',
   'level',
@@ -38,7 +39,8 @@ export const dataSources: Record<FeatureName, DataSource> = {
   roadmap: 'mock',
   lesson: 'mock',
   finalTest: 'mock',
-  challenge: 'mock',
+  // /practice/hub, /challenge/* (Bảng 6.6, openapi; API-59, 60 đã có).
+  challenge: 'api',
   // /practice/writing/* (openapi); còn trường tạm API-54, API-56.
   writing: 'api',
   // /practice/listening/* (Bảng 6.7, openapi); trường tạm API-57: tiến độ topic, đáp án và giải thích trong chi tiết bài.
@@ -49,6 +51,8 @@ export const dataSources: Record<FeatureName, DataSource> = {
   account: 'mock',
   social: 'mock',
   gamification: 'mock',
+  // GET /leaderboard (openapi).
+  leaderboard: 'api',
   settings: 'mock',
   sync: 'mock',
   level: 'mock',

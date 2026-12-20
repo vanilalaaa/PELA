@@ -4,7 +4,7 @@ import { date, field, json } from '@nozbe/watermelondb/decorators';
 const passthroughSanitizer = (raw: unknown) => (raw && typeof raw === 'object' ? raw : {});
 
 export type OutboxOperation = 'create' | 'update' | 'delete';
-export type OutboxStatus = 'pending' | 'syncing' | 'synced' | 'failed';
+export type OutboxStatus = 'pending' | 'syncing' | 'synced' | 'failed' | 'rejected';
 
 /**
  * Hàng đợi ghi offline chung (AGENTS.md mục 5). Mỗi thao tác ghi offline tạo kèm 1 dòng

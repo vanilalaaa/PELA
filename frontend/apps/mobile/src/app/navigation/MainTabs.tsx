@@ -3,7 +3,7 @@ import { createBottomTabNavigator, type BottomTabBarProps } from '@react-navigat
 import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomNav, type BottomNavTab } from '../../core/ui/components';
-import { LeaderboardScreen } from './screens/placeholders';
+import { LeaderboardScreen } from '../../features/gamification/presentation/LeaderboardScreen';
 import { ProfileScreen } from '../../features/profile/presentation/ProfileScreen';
 import { HomeScreen } from '../../features/home/presentation/HomeScreen';
 import { RoadmapScreen } from '../../features/roadmap/presentation/RoadmapScreen';

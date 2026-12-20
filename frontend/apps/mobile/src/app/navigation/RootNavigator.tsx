@@ -14,6 +14,7 @@ import { useSession } from '../session/sessionStore';
 import { selectRootBranch } from '../session/rootBranch';
 import { useSessionBootstrap } from '../session/useSessionActions';
 import { useLessonOutboxSync } from '../hooks/useLessonOutboxSync';
+import { useChallengeOutboxSync } from '../hooks/useChallengeOutboxSync';
 import { useListeningOutboxSync } from '../hooks/useListeningOutboxSync';
 import { StaleSessionBanner } from '../session/StaleSessionBanner';
 import { AuthNavigator } from './AuthNavigator';
@@ -23,6 +24,7 @@ import { OnboardingNavigator } from './OnboardingNavigator';
 import { SettingsScreen } from './screens/SettingsScreen';
 import * as P from './screens/placeholders';
 import { FinalTestIntroScreen } from '../../features/finalTest/presentation/FinalTestIntroScreen';
+import { ChallengeScreen } from '../../features/challenge/presentation/ChallengeScreen';
 import { FinalTestSessionScreen } from '../../features/finalTest/presentation/FinalTestSessionScreen';
 import { FinalTestResultScreen } from '../../features/finalTest/presentation/FinalTestResultScreen';
 import { FriendsScreen } from '../../features/social/presentation/FriendsScreen';
@@ -97,6 +99,7 @@ export function RootNavigator() {
   useSessionBootstrap();
   const { expiredCount, clearExpired } = useLessonOutboxSync();
   useListeningOutboxSync();
+  useChallengeOutboxSync();
   const navigationRef = useNavigationContainerRef<RootStackParamList>();
   const [navLog] = React.useState(createDevNavigationLog);
   const branch = selectRootBranch(
@@ -147,7 +150,7 @@ export function RootNavigator() {
             <Stack.Screen name="FinalTestIntro" component={FinalTestIntroScreen} options={{ headerShown: false }} />
             <Stack.Screen name="FinalTestSession" component={FinalTestSessionScreen} options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="FinalTestResult" component={FinalTestResultScreen} options={{ headerShown: false, gestureEnabled: false }} />
-            <Stack.Screen name="ChallengeSession" component={P.ChallengeSessionScreen} options={title('ChallengeSession')} />
+            <Stack.Screen name="ChallengeSession" component={ChallengeScreen} options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="Streak" component={P.StreakScreen} options={title('Streak')} />
             <Stack.Screen name="Badges" component={BadgesScreen} options={title('Badges')} />
             <Stack.Screen name="ProgressReport" component={P.ProgressReportScreen} options={title('ProgressReport')} />

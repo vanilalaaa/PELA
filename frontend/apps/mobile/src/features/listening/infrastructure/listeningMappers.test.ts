@@ -1,17 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { toListeningClip, toListeningClipSummaries, toListeningTopics } from './listeningMappers';
-import type { ListeningClipViewDto } from '../../../core/infrastructure/http/pendingContracts';
+import type { Schemas } from '@pela/api-contract';
 
 const clipDto = (q: Record<string, unknown>) =>
   ({
-    clipId: 'c1', title: 'T', topic: 'Travel', cefrLevel: 'A2', audioUrl: 'https://x/a.mp3', audioUrlExpiresAt: '2026-01-01T00:00:00Z',
+    clipId: 'c1', title: 'T', topic: 'Travel', cefrLevel: 'A2', audioUrl: 'https://x/a.mp3', audioUrlExpiresAt: '2026-01-01T00:00:00Z', transcript: [],
     questions: [{ questionId: 'q1', type: 'choose_heard', text: 'x', options: ['a', 'b', 'c', 'd'], ...q }],
-  }) as unknown as ListeningClipViewDto;
+  }) as unknown as Schemas['ListeningClipView'];
 
 describe('listeningMappers', () => {
-  it('topic: tiến độ tạm (API-57) thiếu thì null', () => {
-    expect(toListeningTopics([{ topic: 'Travel', clipCount: 2 }, { topic: 'Work', clipCount: 1, completedCount: 1, bestStars: 4 }])).toEqual([
-      { topic: 'Travel', clipCount: 2, completedCount: null, bestStars: null },
+  it('topic: giữ tiến độ do server trả (API-57); chưa làm bài nào thì bestStars null', () => {
+    expect(
+      toListeningTopics([
+        { topic: 'Travel', clipCount: 2, completedCount: 0, bestStars: null },
+        { topic: 'Work', clipCount: 1, completedCount: 1, bestStars: 4 },
+      ]),
+    ).toEqual([
+      { topic: 'Travel', clipCount: 2, completedCount: 0, bestStars: null },
       { topic: 'Work', clipCount: 1, completedCount: 1, bestStars: 4 },
     ]);
   });
@@ -26,7 +31,7 @@ describe('listeningMappers', () => {
     expect(out[1]).toMatchObject({ durationSec: 40, bestStars: 5 });
   });
 
-  it('chi tiết bài: đáp án và giải thích tạm hợp lệ thì giữ, thiếu hoặc sai thì null', () => {
+  it('chi tiết bài: đáp án và giải thích hợp lệ thì giữ, thiếu hoặc sai (dữ liệu cache cũ) thì null', () => {
     expect(toListeningClip(clipDto({ correctAnswer: 'C', explanation: 'Vì sao' })).questions[0]).toMatchObject({ correctAnswer: 'C', explanation: 'Vì sao' });
     expect(toListeningClip(clipDto({})).questions[0]).toMatchObject({ correctAnswer: null, explanation: null });
     expect(toListeningClip(clipDto({ correctAnswer: 'E', explanation: '  ' })).questions[0]).toMatchObject({ correctAnswer: null, explanation: null });

@@ -41,6 +41,10 @@ import { clearDownloadedAudio, createExpoAudioPlayer, createExpoAudioPrefetch } 
 import { createFinalTestUseCases } from '../features/finalTest/application/finalTestUseCases';
 import { createWatermelonFinalTestProgressStore } from '../features/finalTest/infrastructure/WatermelonFinalTestProgressStore';
 import { createChallengeUseCases } from '../features/challenge/application/challengeUseCases';
+import { parseChallengeProgress, parseChallengeSession } from '../features/challenge/application/challengeSession';
+import { createWatermelonChallengeOutbox } from '../features/challenge/infrastructure/WatermelonChallengeOutbox';
+import { parsePracticeHub } from '../features/challenge/application/practiceHub';
+import { createApiChallengeRepository } from '../features/challenge/infrastructure/ApiChallengeRepository';
 import { createListeningUseCases } from '../features/listening/application/listeningUseCases';
 import { createApiListeningRepository } from '../features/listening/infrastructure/ApiListeningRepository';
 import { createWatermelonListeningContentCache, createWatermelonListeningOutbox } from '../features/listening/infrastructure/WatermelonListeningStores';
@@ -50,6 +54,8 @@ import { resetSnapshotResources } from './hooks/useSnapshotResource';
 import { createExpoImagePicker, createExpoImageProcessor } from '../core/infrastructure/image/expoImage';
 import { createSocialUseCases, parseFriendsSnapshot } from '../features/social/application/socialUseCases';
 import { createGamificationUseCases } from '../features/gamification/application/gamificationUseCases';
+import { createLeaderboardUseCases, parseLeaderboard } from '../features/gamification/application/leaderboardUseCases';
+import { createApiLeaderboardRepository } from '../features/gamification/infrastructure/ApiLeaderboardRepository';
 import { createSettingsUseCases } from '../features/settings/application/settingsUseCases';
 import { createLevelUseCases } from '../features/level/application/levelUseCases';
 import { createWatermelonLevelProgressStore } from '../features/level/infrastructure/WatermelonLevelProgressStore';
@@ -182,9 +188,12 @@ const mockWiring = createMockWiring({
 /** Mock kiểu cũ (tạm, xem legacyMocks.ts). */
 const legacyMocks = createLegacyMocks(mockStore, {
   fullName: () => useSession.getState().me?.fullName ?? null,
+  username: () => useSession.getState().me?.username ?? null,
   email: () => useSession.getState().me?.email ?? null,
   newTokens: mockWiring ? () => mockWiring.issueSession() : undefined,
-  earnedStars: mockWiring ? () => mockWiring.earnedStars(useSession.getState().me?.userId ?? '') : undefined,
+  stats: mockWiring?.learnerStats(() => useSession.getState().me?.userId ?? ''),
+  todayChallenge: mockWiring ? () => mockWiring.todayChallenge() : undefined,
+  lessonIncomplete: mockWiring ? () => mockWiring.lessonIncomplete() : undefined,
 });
 
 /** Công cụ cho DevUiKit; null ở bản production. */
@@ -193,7 +202,12 @@ export const devMock: DevMockTools | null = __DEV__ ? (mockWiring?.dev ?? null) 
 /** Chỉ dùng ở DevUiKit (__DEV__): xoá ảnh chụp Home/Roadmap để thử trạng thái chưa có dữ liệu. */
 export async function clearLearningSnapshotsForDev(): Promise<void> {
   if (!__DEV__) return;
-  await Promise.all([useCases.home.snapshots.clear(), useCases.roadmap.snapshots.clear()]);
+  await Promise.all([
+    useCases.home.snapshots.clear(),
+    useCases.roadmap.snapshots.clear(),
+    useCases.challenge.clear(),
+    useCases.leaderboard.clear(),
+  ]);
 }
 
 /** Use case của mọi tính năng, đã tiêm repository (mock hoặc API). */
@@ -229,7 +243,15 @@ export const useCases: UseCases = {
     legacy('finalTest', legacyMocks.finalTest),
     createWatermelonFinalTestProgressStore(getDatabase),
   ),
-  challenge: createChallengeUseCases(legacy('challenge', legacyMocks.challenge)),
+  challenge: createChallengeUseCases(
+    createApiChallengeRepository(clientFor('challenge')),
+    {
+      hub: createWatermelonSnapshotStore(getDatabase, 'practiceHub.snapshot', parsePracticeHub),
+      session: createWatermelonSnapshotStore(getDatabase, 'challenge.session', parseChallengeSession),
+      progress: createWatermelonSnapshotStore(getDatabase, 'challenge.progress', parseChallengeProgress),
+      outbox: createWatermelonChallengeOutbox(getDatabase),
+    },
+  ),
   writing: createWritingUseCases(createApiWritingRepository(clientFor('writing'))),
   // Nháp Writing chỉ ở máy (Release 1.0); Bảng 6.8 có nháp trên server (API-4) chưa có trong openapi.
   writingDrafts: createWritingDraftUseCases(createWatermelonWritingDraftStore(getDatabase), idGenerator, () => new Date()),
@@ -269,6 +291,9 @@ export const useCases: UseCases = {
     idGenerator,
   ),
   gamification: createGamificationUseCases(legacy('gamification', legacyMocks.gamification)),
+  leaderboard: createLeaderboardUseCases(createApiLeaderboardRepository(clientFor('leaderboard')), (key) =>
+    createWatermelonSnapshotStore(getDatabase, `leaderboard.${key}`, parseLeaderboard),
+  ),
   settings: createSettingsUseCases(legacy('settings', legacyMocks.settings)),
   sync: createSyncUseCases(legacy('sync', legacyMocks.sync)),
   level: createLevelUseCases(
@@ -276,7 +301,13 @@ export const useCases: UseCases = {
     createWatermelonLevelProgressStore(getDatabase),
     () => Date.now(),
     async () => {
-      await Promise.all([useCases.home.snapshots.clear(), useCases.roadmap.snapshots.clear(), useCases.profile.snapshots.clear()]);
+      await Promise.all([
+        useCases.home.snapshots.clear(),
+        useCases.roadmap.snapshots.clear(),
+        useCases.profile.snapshots.clear(),
+        useCases.challenge.clear(),
+        useCases.leaderboard.clear(),
+      ]);
     },
   ),
 };
