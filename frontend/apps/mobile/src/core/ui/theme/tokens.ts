@@ -180,6 +180,17 @@ export const componentColors = {
     optionSelectedBg: palette.blue[50],
   },
   otp: { borderFilled: palette.blue[300] },
+  /** Vòng dấu tích màn gửi xong (Figma 30b): mint-300 + dấu tích mint-500. */
+  sentBadge: { bg: palette.mint[300], fg: palette.mint[500] },
+  /** MasterSwitchCard (Figma 578:11956): bật = blue-50 + viền blue-300, chữ blue-700/600; tắt = trắng + viền ink-200. */
+  masterSwitch: {
+    bgOn: palette.blue[50],
+    borderOn: palette.blue[300],
+    titleOn: palette.blue[700],
+    subOn: palette.blue[600],
+    bgOff: palette.white,
+    borderOff: palette.ink[200],
+  },
   control: {
     on: palette.blue[500],
     offBorder: palette.ink[300],

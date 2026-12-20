@@ -8,6 +8,10 @@ export type InlineAlertTone = 'warn' | 'info';
 export interface InlineAlertProps {
   tone?: InlineAlertTone;
   message: string;
+  /** Tiêu đề đậm phía trên `message` (vd. 33 "Giữ streak thế nào?"); chỉ dùng với tone info. */
+  title?: string;
+  /** Khung lớn (Figma 667:25313): bo 24, padding 16/14, icon 24, gap 12. */
+  large?: boolean;
   /** Dòng phụ (vd. giờ mở khoá, lý do đình chỉ). */
   detail?: string;
   /** Nút nhỏ bên phải (vd. "Đăng nhập" ở 03 Register Error). */
@@ -20,7 +24,7 @@ export interface InlineAlertProps {
  * warn: nền warnBg, viền 2px borderError, chữ bodyStrong warnFg, icon Warning.
  * info: nền infoBg, chữ bodyBold textBrand, icon Info. Lỗi được đọc ngay khi hiện (live region).
  */
-export function InlineAlert({ tone = 'warn', message, detail, action, testID }: InlineAlertProps) {
+export function InlineAlert({ tone = 'warn', message, title, large = false, detail, action, testID }: InlineAlertProps) {
   const theme = useTheme();
   const warn = tone === 'warn';
   const fg = warn ? theme.colors.warnFg : theme.colors.textBrand;
@@ -30,17 +34,19 @@ export function InlineAlert({ tone = 'warn', message, detail, action, testID }: 
       accessible={!action}
       accessibilityRole={warn ? 'alert' : 'text'}
       accessibilityLiveRegion={warn ? 'assertive' : 'polite'}
-      accessibilityLabel={detail ? `${message} ${detail}` : message}
+      accessibilityLabel={[title, message, detail].filter(Boolean).join('. ')}
       style={[
         styles.box,
-        { borderRadius: theme.radii.xl },
+        large ? styles.boxLarge : null,
+        { borderRadius: large ? theme.radii.card : theme.radii.xl },
         warn
           ? { backgroundColor: theme.colors.warnBg, borderWidth: 2, borderColor: theme.colors.borderError }
           : { backgroundColor: theme.colors.infoBg },
       ]}
     >
-      <PelaIcon name={warn ? 'Warning' : 'Info'} size={22} />
+      <PelaIcon name={warn ? 'Warning' : 'Info'} size={large ? 24 : 22} />
       <View style={styles.texts}>
+        {title ? <Text style={[theme.typeScale.bodyStrong, { color: fg }]}>{title}</Text> : null}
         <Text style={[warn ? theme.typeScale.bodyStrong : theme.typeScale.bodyBold, { color: fg }]}>{message}</Text>
         {detail ? <Text style={[theme.typeScale.caption, { color: fg }]}>{detail}</Text> : null}
       </View>
@@ -51,5 +57,6 @@ export function InlineAlert({ tone = 'warn', message, detail, action, testID }: 
 
 const styles = StyleSheet.create({
   box: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingLeft: 14, paddingRight: 10, width: '100%' },
+  boxLarge: { alignItems: 'flex-start', gap: 12, paddingVertical: 14, paddingLeft: 16, paddingRight: 16 },
   texts: { flex: 1, gap: 2 },
 });

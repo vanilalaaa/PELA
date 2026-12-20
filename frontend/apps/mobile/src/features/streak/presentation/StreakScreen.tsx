@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Button, ChatBubble, InlineAlert, Mascot, Screen, ScreenHeader, StreakRestoreCard, StreakWeek, Tag } from '../../../core/ui/components';
+import { Button, ChatBubble, InlineAlert, Mascot, Screen, ScreenHeader, StreakRestoreCard, StreakWeek, TonePill } from '../../../core/ui/components';
 import { PelaIcon, UIIcon } from '../../../core/ui/icons';
 import { formatDayMonth } from '../../../core/ui/logic/dateFormat';
 import { useTheme } from '../../../core/ui/theme';
@@ -77,7 +77,9 @@ export function StreakScreen() {
             />
             <Button label={t('streak.restore.decline')} variant="ghost" size="lg" fullWidth onPress={vm.decline} testID="streak-decline" />
           </View>
-        ) : mode === 'active' && !vm.justRestored ? null : (
+        ) : mode === 'active' && !vm.justRestored ? (
+          <InlineAlert tone="info" large title={t('streak.ruleTitle')} message={t('streak.rule')} testID="streak-rule" />
+        ) : (
           <Button label={t(vm.justRestored ? 'streak.cta.learn' : 'streak.cta.start')} size="lg" fullWidth onPress={goLearn} testID="streak-cta" />
         )
       }
@@ -100,21 +102,35 @@ export function StreakScreen() {
         ) : (
           <>
             <View style={styles.numberRow}>
-              <PelaIcon name="Streak" size={44} />
+              {muted ? (
+                <View style={styles.fadedFlame}>
+                  <PelaIcon name="Streak" size={44} />
+                </View>
+              ) : null}
               <Text style={[theme.typeScale.numberXl, { color: muted ? theme.colors.textDisabled : theme.tones.streak.fg }]} testID="streak-number" accessibilityLabel={t('streak.days', { count: s.currentStreak })}>
                 {s.currentStreak}
               </Text>
             </View>
-            <Text style={[theme.typeScale.bodyStrong, { color: theme.colors.textTertiary }]}>{t('streak.consecutive')}</Text>
+            {vm.justRestored ? null : (
+              <Text style={[theme.typeScale.bodyLg, { color: muted ? theme.colors.textTertiary : theme.tones.streak.fg }]}>{t('streak.consecutive')}</Text>
+            )}
           </>
         )}
-        {mode === 'active' && s.longestStreak > 0 ? <Tag label={t('streak.record', { count: s.longestStreak })} tone="amber" selected /> : null}
+        {mode === 'active' && !vm.justRestored && s.longestStreak > 0 ? (
+          <TonePill
+            label={t('streak.record', { count: s.longestStreak })}
+            backgroundColor={theme.tones.streak.bg}
+            color={theme.tones.streak.fg}
+            renderIcon={(c) => <UIIcon name="Trophy" size={16} color={c} />}
+            testID="streak-record"
+          />
+        ) : null}
       </View>
       <StreakWeek
         title={t('streak.week')}
         days={vm.week.map((d) => ({
           label: weekdays[d.weekday] ?? '',
-          state: d.state,
+          state: d.state === 'restored' ? 'done' : d.state,
           accessibilityLabel: `${weekdays[d.weekday] ?? ''}, ${t(`streak.dayState.${d.state}`)}`,
         }))}
         testID="streak-week"
@@ -127,8 +143,6 @@ export function StreakScreen() {
           total={s.restore.restoresPerMonth}
           testID="streak-restore-card"
         />
-      ) : mode === 'active' ? (
-        <InlineAlert tone="info" message={t('streak.rule')} testID="streak-rule" />
       ) : null}
       {vm.error ? <InlineAlert message={t(`streak.restore.error.${vm.error}`)} testID="streak-restore-error" /> : null}
     </Screen>
@@ -140,6 +154,7 @@ const styles = StyleSheet.create({
   hero: { alignItems: 'center', gap: 6 },
   bubble: { alignSelf: 'stretch', alignItems: 'flex-end', paddingRight: 28 },
   numberRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  fadedFlame: { opacity: 0.35 },
   footer: { gap: 6, alignSelf: 'stretch' },
   center: { textAlign: 'center' },
 });

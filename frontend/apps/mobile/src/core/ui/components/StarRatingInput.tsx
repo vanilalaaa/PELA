@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTheme } from '../theme';
-import { PelaIcon } from '../icons';
+import { PelaIcon, UIIcon } from '../icons';
 
 export interface StarRatingInputProps {
   /** 0 = chưa chọn. */
@@ -16,13 +16,13 @@ export interface StarRatingInputProps {
 }
 
 /**
- * Chọn số sao đánh giá ứng dụng (Figma 49): 5 sao amber/xám, mỗi sao vùng chạm ≥ 44. Khác StarRating (chỉ hiển thị
+ * Chọn số sao đánh giá ứng dụng (Figma 49): 5 sao: đã chọn amber, chưa chọn chỉ viền ink-200, mỗi sao vùng chạm ≥ 44. Khác StarRating (chỉ hiển thị
  * Sao học do server tính), đây là ô nhập của người dùng.
  */
-export function StarRatingInput({ value, max = 5, onChange, size = 36, disabled = false, starLabel, testID }: StarRatingInputProps) {
+export function StarRatingInput({ value, max = 5, onChange, size = 40, disabled = false, starLabel, testID }: StarRatingInputProps) {
   const theme = useTheme();
   return (
-    <View testID={testID} style={[styles.row, { gap: theme.spacing.xs }]} accessibilityRole="radiogroup">
+    <View testID={testID} style={[styles.row, { gap: theme.spacing.sm }]} accessibilityRole="radiogroup">
       {Array.from({ length: max }, (_, i) => {
         const n = i + 1;
         return (
@@ -36,7 +36,7 @@ export function StarRatingInput({ value, max = 5, onChange, size = 36, disabled 
             testID={testID ? `${testID}-${n}` : undefined}
             style={styles.star}
           >
-            <PelaIcon name="Star" size={size} state={n <= value ? 'default' : 'inactive'} />
+            {n <= value ? <PelaIcon name="Star" size={size} /> : <UIIcon name="StarOutline" size={size} color={theme.colors.borderDefault} />}
           </Pressable>
         );
       })}
@@ -46,5 +46,5 @@ export function StarRatingInput({ value, max = 5, onChange, size = 36, disabled 
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-  star: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  star: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
 });

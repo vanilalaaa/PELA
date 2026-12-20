@@ -1677,8 +1677,8 @@
     "offlineBody": "Vui lòng kết nối mạng để xem nội dung này.",
     "notifications": {
       "master": {
-        "title": "Bật thông báo",
-        "body": "Tắt thì PELA không gửi thông báo đẩy nào"
+        "title": "Bật tất cả thông báo",
+        "body": "Chọn chi tiết từng loại bên dưới"
       },
       "group": {
         "learning": "Học tập",
@@ -1687,7 +1687,7 @@
       "toggle": {
         "dailyReminder": "Nhắc học hằng ngày",
         "streakAtRisk": "Streak sắp mất",
-        "newContent": "Bài học chủ đề mới",
+        "newContent": "Bài học, chủ đề mới",
         "friendRequest": "Lời mời kết bạn",
         "friendOvertake": "Bạn bè vượt hạng",
         "writingFeedback": "Phản hồi bài viết"
@@ -1699,7 +1699,16 @@
         "title": "Giờ nhắc học",
         "hour": "Giờ",
         "minute": "Phút"
-      }
+      },
+      "desc": {
+        "dailyReminder": "Nhắc nếu hôm nay bạn chưa học",
+        "streakAtRisk": "Báo vài tiếng trước 24:00 nếu chưa học",
+        "newContent": "Khi lộ trình mở thêm nội dung",
+        "friendOvertake": "Khi bạn bè vượt bạn trên bảng xếp hạng",
+        "writingFeedback": "Kết quả chấm luyện viết, báo cáo đã xử lý"
+      },
+      "remindTimeValue": "Giờ nhắc {{time}}",
+      "systemHint": "Bạn có thể tắt hẳn thông báo đẩy trong Cài đặt của điện thoại."
     },
     "inbox": {
       "markAll": "Đọc tất cả",

@@ -25,6 +25,7 @@ import {
   StreakRestoreCard,
   StreakWeek,
   TimePickerSheet,
+  TonePill,
   SpeedToggle,
   StarRating,
   StatPill,
@@ -363,8 +364,9 @@ function RatingInputSection() {
 }
 
 function StreakSection() {
+  const theme = useTheme();
   return (
-    <Section title="StreakWeek / StreakRestoreCard">
+    <Section title="StreakWeek / StreakRestoreCard / TonePill">
       <StreakWeek
         title="Tuần này"
         days={[
@@ -377,6 +379,17 @@ function StreakSection() {
           { label: 'CN', state: 'future' },
         ]}
       />
+      <Row>
+        <TonePill
+          label="Kỷ lục: 14 ngày"
+          backgroundColor={theme.tones.streak.bg}
+          color={theme.tones.streak.fg}
+          renderIcon={(c) => <UIIcon name="Trophy" size={16} color={c} />}
+        />
+        <UIIcon name="Flame" size={24} color={theme.tones.streak.accent} />
+        <UIIcon name="Alarm" size={24} color={theme.colors.textBrand} />
+        <UIIcon name="StarOutline" size={40} color={theme.colors.borderDefault} />
+      </Row>
       <StreakRestoreCard title="Lượt khôi phục tháng này" subtitle="Còn 2/3 lượt · làm mới ngày 01/10" remaining={2} total={3} />
     </Section>
   );

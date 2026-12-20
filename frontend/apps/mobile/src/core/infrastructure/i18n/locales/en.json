@@ -1684,8 +1684,8 @@
     "offlineBody": "Please connect to the internet to view this content.",
     "notifications": {
       "master": {
-        "title": "Turn on notifications",
-        "body": "When off, PELA sends no push notifications"
+        "title": "Turn on all notifications",
+        "body": "Choose each type below"
       },
       "group": {
         "learning": "Learning",
@@ -1694,7 +1694,7 @@
       "toggle": {
         "dailyReminder": "Daily study reminder",
         "streakAtRisk": "Streak about to end",
-        "newContent": "New topic lessons",
+        "newContent": "New lessons and topics",
         "friendRequest": "Friend requests",
         "friendOvertake": "Friend overtakes you",
         "writingFeedback": "Writing feedback"
@@ -1706,7 +1706,16 @@
         "title": "Reminder time",
         "hour": "Hour",
         "minute": "Minute"
-      }
+      },
+      "desc": {
+        "dailyReminder": "Remind me if I have not studied today",
+        "streakAtRisk": "A few hours before midnight if I have not studied",
+        "newContent": "When your roadmap unlocks more content",
+        "friendOvertake": "When a friend passes you on the leaderboard",
+        "writingFeedback": "Writing results and processed reports"
+      },
+      "remindTimeValue": "Reminder at {{time}}",
+      "systemHint": "You can turn push notifications off completely in your phone settings."
     },
     "inbox": {
       "markAll": "Mark all read",

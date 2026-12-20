@@ -1,10 +1,10 @@
 import React, { useCallback, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { IconCircle, Screen, ScreenHeader, SettingsGroup, SettingsRow, SettingsSwitchRow, Switch, TimePickerSheet, Toast } from '../../../core/ui/components';
-import { PelaIcon } from '../../../core/ui/icons';
+import { Screen, ScreenHeader, SettingsGroup, SettingsRow, SettingsSwitchRow, Switch, TimePickerSheet, Toast } from '../../../core/ui/components';
+import { PelaIcon, UIIcon } from '../../../core/ui/icons';
 import { useTheme } from '../../../core/ui/theme';
 import type { RootStackParamList } from '../../../app/navigation/types';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
@@ -13,6 +13,8 @@ import { useNotificationSettingsViewModel } from './useNotificationSettingsViewM
 
 const LEARNING: NotificationToggle[] = ['dailyReminder', 'streakAtRisk', 'newContent'];
 const SOCIAL: NotificationToggle[] = ['friendRequest', 'friendOvertake', 'writingFeedback'];
+/** Loại thông báo có dòng mô tả trong Figma 42b (Lời mời kết bạn không có). */
+const HAS_DESCRIPTION: ReadonlySet<NotificationToggle> = new Set(['dailyReminder', 'streakAtRisk', 'newContent', 'friendOvertake', 'writingFeedback']);
 
 /** 42b Thông báo (Figma 668:27448; UC-27). Tắt công tắc chính thì các loại bên dưới mờ và không bấm được (A1). */
 export function NotificationSettingsScreen() {
@@ -29,11 +31,30 @@ export function NotificationSettingsScreen() {
   const vm = useNotificationSettingsViewModel(onSaveFailed);
 
   const pref = vm.pref;
+  const toggleIcon = (id: NotificationToggle): React.ReactNode => {
+    switch (id) {
+      case 'dailyReminder':
+        return <UIIcon name="Alarm" size={24} color={theme.colors.textBrand} />;
+      case 'streakAtRisk':
+        return <PelaIcon name="Streak" />;
+      case 'newContent':
+        return <PelaIcon name="Lesson" />;
+      case 'friendRequest':
+        return <PelaIcon name="AddFriend" />;
+      case 'friendOvertake':
+        return <PelaIcon name="Leaderboard" />;
+      case 'writingFeedback':
+        return <PelaIcon name="Chat" />;
+    }
+  };
+  const master = theme.componentColors.masterSwitch;
   const rows = (ids: NotificationToggle[]) =>
     ids.map((id) => (
       <React.Fragment key={id}>
         <SettingsSwitchRow
           label={t(`settings.notifications.toggle.${id}`)}
+          icon={toggleIcon(id)}
+          description={HAS_DESCRIPTION.has(id) ? t(`settings.notifications.desc.${id}`) : undefined}
           value={pref ? pref[id] : false}
           disabled={!pref || !pref.masterEnabled}
           onChange={(v) => vm.update({ [id]: v })}
@@ -41,8 +62,9 @@ export function NotificationSettingsScreen() {
         />
         {id === 'dailyReminder' && pref ? (
           <SettingsRow
-            label={t('settings.notifications.remindTime')}
-            value={pref.remindTime}
+            label={t('settings.notifications.remindTimeValue', { time: pref.remindTime })}
+            icon={<UIIcon name="CaretRight" size={24} color={theme.colors.textSecondary} />}
+            hideCaret
             disabled={!pref.masterEnabled || !pref.dailyReminder}
             onPress={() => setPicker(true)}
             testID="notif-remind-time"
@@ -63,11 +85,20 @@ export function NotificationSettingsScreen() {
           />
         ) : (
           <>
-            <View style={[styles.master, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface, borderRadius: theme.radii.card }]}>
-              <IconCircle size="md" tone="blue" renderIcon={() => <PelaIcon name="Bell" />} />
+            <View
+              style={[
+                styles.master,
+                {
+                  backgroundColor: pref.masterEnabled ? master.bgOn : master.bgOff,
+                  borderColor: pref.masterEnabled ? master.borderOn : master.borderOff,
+                  borderRadius: theme.radii.answer,
+                },
+              ]}
+            >
+              <PelaIcon name="Bell" state={pref.masterEnabled ? 'default' : 'inactive'} />
               <View style={styles.flex}>
-                <Text style={[theme.typeScale.bodyStrong, { color: theme.colors.textPrimary }]}>{t('settings.notifications.master.title')}</Text>
-                <Text style={[theme.typeScale.caption, { color: theme.colors.textSecondary }]}>{t('settings.notifications.master.body')}</Text>
+                <Text style={[theme.typeScale.bodyStrong, { color: pref.masterEnabled ? master.titleOn : theme.colors.textPrimary }]}>{t('settings.notifications.master.title')}</Text>
+                <Text style={[theme.typeScale.caption, { color: pref.masterEnabled ? master.subOn : theme.colors.textSecondary }]}>{t('settings.notifications.master.body')}</Text>
               </View>
               <Switch value={pref.masterEnabled} onChange={(v) => vm.update({ masterEnabled: v })} accessibilityLabel={t('settings.notifications.master.title')} testID="notif-master" />
             </View>
@@ -77,9 +108,17 @@ export function NotificationSettingsScreen() {
             <SettingsGroup title={t('settings.notifications.group.social')} testID="notif-group-social">
               {rows(SOCIAL)}
             </SettingsGroup>
-            <Pressable onPress={() => void Linking.openSettings()} accessibilityRole="link" style={styles.system} testID="notif-open-system">
-              <Text style={[theme.typeScale.bodyStrong, { color: theme.colors.textBrand }]}>{t('settings.notifications.openSystem')}</Text>
-            </Pressable>
+            <Text style={[theme.typeScale.caption, { color: theme.colors.textTertiary }]}>
+              {t('settings.notifications.systemHint')}{' '}
+              <Text
+                onPress={() => void Linking.openSettings()}
+                accessibilityRole="link"
+                style={[theme.typeScale.captionBold, { color: theme.colors.textBrand }]}
+                testID="notif-open-system"
+              >
+                {t('settings.notifications.openSystem')}
+              </Text>
+            </Text>
           </>
         )}
       </Screen>
@@ -108,6 +147,5 @@ export function NotificationSettingsScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { gap: 16 },
-  master: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
-  system: { alignSelf: 'center', minHeight: 44, justifyContent: 'center' },
+  master: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, borderWidth: 2 },
 });

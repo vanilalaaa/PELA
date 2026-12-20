@@ -54,7 +54,7 @@ export function RateAppScreen() {
                 testID="rate-stars"
               />
               <Text
-                style={[theme.typeScale.bodyStrong, styles.center, { color: labelKey ? theme.colors.textBrand : theme.colors.textSecondary }]}
+                style={[theme.typeScale.bodyBold, styles.center, { color: theme.colors.textTertiary }]}
                 accessibilityLiveRegion="polite"
                 numberOfLines={1}
                 testID="rate-label"
@@ -70,7 +70,7 @@ export function RateAppScreen() {
                     accessibilityLabel={t('settings.rating.commentLabel')}
                     maxLength={RATING_COMMENT_MAX}
                     counter={`${vm.comment.length}/${RATING_COMMENT_MAX}`}
-                    minHeight={96}
+                    minHeight={88}
                     disabled={vm.phase === 'sending'}
                   />
                 </View>
@@ -103,7 +103,7 @@ export function RateAppScreen() {
 const styles = StyleSheet.create({
   backdrop: { flex: 1 },
   scroll: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
-  card: { width: '100%', maxWidth: 342, alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 16 },
+  card: { width: '100%', maxWidth: 342, alignItems: 'center', gap: 10, paddingHorizontal: 20, paddingTop: 24, paddingBottom: 20 },
   full: { alignSelf: 'stretch', gap: 8 },
   center: { textAlign: 'center' },
 });

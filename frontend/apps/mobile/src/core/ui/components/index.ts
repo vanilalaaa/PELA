@@ -43,6 +43,8 @@ export type { AvatarProps, AvatarSize, AvatarTone } from './Avatar';
 export { IconCircle } from './IconCircle';
 export type { IconCircleProps, IconCircleSize, IconCircleTone } from './IconCircle';
 export { StatPill } from './StatPill';
+export { TonePill } from './TonePill';
+export type { TonePillProps } from './TonePill';
 export type { StatPillKind, StatPillProps } from './StatPill';
 export { Tabs } from './Tabs';
 export type { TabItem, TabsProps } from './Tabs';

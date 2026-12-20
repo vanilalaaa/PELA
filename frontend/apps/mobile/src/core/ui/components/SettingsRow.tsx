@@ -79,6 +79,8 @@ export interface SettingsSwitchRowProps {
   label: string;
   value: boolean;
   onChange: (value: boolean) => void;
+  /** Icon 24 bên trái (PelaIcon / UIIcon). */
+  icon?: React.ReactNode;
   /** Dòng phụ dưới nhãn (caption, text-secondary). */
   description?: string;
   disabled?: boolean;
@@ -86,7 +88,7 @@ export interface SettingsSwitchRowProps {
 }
 
 /** Hàng bật/tắt (Figma 42b): nhãn bên trái, Switch bên phải; cả hàng chạm được. */
-export function SettingsSwitchRow({ label, value, onChange, description, disabled = false, testID }: SettingsSwitchRowProps) {
+export function SettingsSwitchRow({ label, value, onChange, icon, description, disabled = false, testID }: SettingsSwitchRowProps) {
   const theme = useTheme();
   return (
     <Pressable
@@ -98,6 +100,7 @@ export function SettingsSwitchRow({ label, value, onChange, description, disable
       testID={testID}
       style={({ pressed }) => [styles.row, disabled ? styles.dim : null, pressed ? { opacity: theme.motion.pressOpacity } : null]}
     >
+      {icon ? <View style={styles.icon}>{icon}</View> : null}
       <View style={styles.label}>
         <Text style={[theme.typeScale.bodyStrong, { color: theme.colors.textPrimary }]}>{label}</Text>
         {description ? <Text style={[theme.typeScale.caption, { color: theme.colors.textSecondary }]}>{description}</Text> : null}

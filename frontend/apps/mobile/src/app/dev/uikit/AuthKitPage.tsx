@@ -59,6 +59,8 @@ export function AuthKitPage() {
         <InlineAlert message={t('auth.error.locked')} detail={t('auth.error.lockedUntil', { time: '21:45' })} />
         <Caption>info</Caption>
         <InlineAlert tone="info" message={t('auth.verify.spamHint')} />
+        <Caption>info · large + title (Streak 33)</Caption>
+        <InlineAlert tone="info" large title="Giữ streak thế nào?" message="Hoàn thành ít nhất một phiên học mỗi ngày trước 24:00." />
       </Section>
 
       <Section title="Button · warn">

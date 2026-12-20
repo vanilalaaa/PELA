@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../theme';
-import { PelaIcon, UIIcon } from '../icons';
+import { UIIcon } from '../icons';
 
 /** done: đã học · today: hôm nay chưa học (chuỗi đã đứt/chưa có) · pending: hôm nay chưa học, chuỗi còn · missed: lỡ · restored: đã khôi phục · future: chưa tới. */
 export type StreakDayState = 'done' | 'today' | 'pending' | 'missed' | 'restored' | 'future';
@@ -17,8 +17,7 @@ export interface StreakDayProps {
 const SIZE = 38;
 
 /**
- * StreakDay (Figma 584:13724): ô tròn 38 + nhãn thứ. Done streak-500 + dấu tích trắng (Figma: lửa trắng, app chưa có glyph
- * đó) · Today streak-bg + viền streak-500 + bé lửa · Missed warn-bg + X · Future viền đứt · Pending trắng + viền streak-500
+ * StreakDay (Figma 584:13724): ô tròn 38 + nhãn thứ. Done streak-500 + lửa trắng · Today streak-bg + viền streak-500 + lửa streak-500 · Missed warn-bg + X · Future viền đứt · Pending trắng + viền streak-500
  * · Restored (tự dựng) streak-bg + viền đứt streak-500 + mũi tên khôi phục.
  */
 export function StreakDay({ label, state, accessibilityLabel, testID }: StreakDayProps) {
@@ -36,8 +35,8 @@ export function StreakDay({ label, state, accessibilityLabel, testID }: StreakDa
   return (
     <View style={styles.day} accessible accessibilityLabel={accessibilityLabel ?? label} testID={testID}>
       <View style={[styles.circle, { borderRadius: theme.radii.full }, circle]}>
-        {state === 'done' ? <UIIcon name="Check" size={20} color={theme.colors.textOnPrimary} /> : null}
-        {state === 'today' ? <PelaIcon name="Streak" size={20} /> : null}
+        {state === 'done' ? <UIIcon name="Flame" size={20} color={theme.colors.textOnPrimary} /> : null}
+        {state === 'today' ? <UIIcon name="Flame" size={20} color={streak.accent} /> : null}
         {state === 'missed' ? <UIIcon name="Close" size={16} color={theme.colors.warnAccent} /> : null}
         {state === 'restored' ? <UIIcon name="Restart" size={18} color={streak.accent} /> : null}
       </View>
