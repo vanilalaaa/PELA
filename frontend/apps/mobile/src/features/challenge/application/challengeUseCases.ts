@@ -77,6 +77,8 @@ export interface ChallengeUseCases {
   onSynced(listener: (result: ChallengeResult) => void): () => void;
   /** Báo khi đồng bộ nền bị server từ chối vĩnh viễn (404, 422 CHALLENGE_INCOMPLETE); trả hàm huỷ theo dõi. */
   onRejected(listener: (sessionId: string, reason: RejectReason) => void): () => void;
+  /** Báo khi một bài chờ có kết quả cuối, dù được chấm hay bị từ chối: nơi chỉ cần bỏ nhãn "Chờ đồng bộ" nghe cái này. */
+  onSettled(listener: () => void): () => void;
   /** Phiên không còn trên server (404 khi nộp): bỏ phiên và các câu đã trả lời đã lưu để mở lại phiên mới. */
   restart(): Promise<void>;
   /** Xoá bản lưu khi đăng xuất. */
@@ -112,7 +114,8 @@ export function createChallengeUseCases(
     const cached = await stores.session.load(userId).catch(() => null);
     if (cached?.sessionId === result.sessionId) {
       const { correctCount, starsEarned } = result;
-      const reviewWords = wordsToReview(cached, answers);
+      // Danh sách của server (API-60) trước; không có (409 đã nộp, phiên cũ) thì tính tạm từ đáp án đã trả lời.
+      const reviewWords = result.reviewWords ?? wordsToReview(cached, answers);
       await stores.session.save(userId, { ...cached, status: 'completed', correctCount, starsEarned, reviewWords }).catch(() => undefined);
     }
     listeners.forEach((l) => l(result));
@@ -140,6 +143,7 @@ export function createChallengeUseCases(
           currentStreak: null,
           reviewCardsUpdated: 0,
           alreadyCompleted: true,
+          reviewWords: null,
         };
       })
       .then(async (result) => {
@@ -159,8 +163,8 @@ export function createChallengeUseCases(
       const previous = await stores.session.load(userId).catch(() => null);
       try {
         session = await repo.getSession(type);
-        // Giữ danh sách từ cần ôn của chính phiên này (server chưa trả, API-60).
-        const reviewWords = previous?.sessionId === session.sessionId ? previous.reviewWords : undefined;
+        // Server trả danh sách khi phiên đã xong (API-60); chưa có thì giữ bản đã lưu của chính phiên này (tính tạm trên máy).
+        const reviewWords = session.reviewWords ?? (previous?.sessionId === session.sessionId ? previous.reviewWords : undefined);
         if (reviewWords) session = { ...session, reviewWords };
         await stores.session.save(userId, session).catch(() => undefined);
       } catch (e) {
@@ -213,6 +217,16 @@ export function createChallengeUseCases(
     onRejected(listener) {
       rejectedListeners.add(listener);
       return () => void rejectedListeners.delete(listener);
+    },
+    onSettled(listener) {
+      const onSynced = () => listener();
+      const onRejected = () => listener();
+      listeners.add(onSynced);
+      rejectedListeners.add(onRejected);
+      return () => {
+        listeners.delete(onSynced);
+        rejectedListeners.delete(onRejected);
+      };
     },
     async restart() {
       await Promise.all([stores.session.clear(), stores.progress.clear()]);

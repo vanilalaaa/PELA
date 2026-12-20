@@ -27,12 +27,12 @@ export interface ChallengeQuestion {
   hint: string | null;
   answerLength: number | null;
   audioUrl: string | null;
-  /** API-59; null = server không trả, app không báo đúng/sai từng câu. */
+  /** API-59: server luôn trả; null chỉ có ở bản lưu cũ (trước API-59), khi đó app không báo đúng/sai từng câu. */
   correctAnswer: string | null;
   word: ChallengeWord | null;
 }
 
-/** Từ làm sai trong phiên (tính tạm tại máy, API-60). */
+/** Từ cần ôn lại của phiên: server trả (API-60); phiên cũ hoặc chưa đồng bộ thì tính tạm tại máy. */
 export interface ReviewWord {
   word: string;
   meaning: string;
@@ -49,7 +49,7 @@ export interface ChallengeSession {
   correctCount: number | null;
   totalCount: number;
   items: ChallengeQuestion[];
-  /** Chỉ có ở bản lưu trên máy: từ cần ôn lại của phiên đã xong, giữ đến khi có API-60. */
+  /** Từ cần ôn lại của phiên đã xong: server trả (API-60); bản lưu cũ giữ bản tính tạm. */
   reviewWords?: ReviewWord[];
 }
 
@@ -73,6 +73,8 @@ export interface ChallengeResult {
   reviewCardsUpdated: number;
   /** Phiên này đã nộp trước đó: số liệu là kết quả đã lưu, không chấm lại. */
   alreadyCompleted: boolean;
+  /** API-60; null khi kết quả không đến từ server (409 ALREADY_COMPLETED): màn hình dùng bản tính tạm hoặc bản đã lưu. */
+  reviewWords: ReviewWord[] | null;
 }
 
 /** Thử thách của hôm nay (server quyết định Daily hay Weekly và ngày Weekly kế tiếp). */

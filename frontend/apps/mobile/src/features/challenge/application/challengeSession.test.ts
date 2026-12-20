@@ -67,6 +67,7 @@ const graded = {
   currentStreak: 3,
   reviewCardsUpdated: 2,
   alreadyCompleted: false,
+  reviewWords: null,
 };
 const answer = { itemId: 'i1', answer: 'chú', answeredAt: '2026-12-18T01:00:00Z' };
 const now = () => new Date(2026, 11, 18, 9);
@@ -410,5 +411,70 @@ describe('nộp bài', () => {
     const wrong = { ...answer, itemId: 'i2', answer: 'cô' };
     expect(provisionalScore(session, [answer, wrong])).toEqual({ correct: 1, total: 2 });
     expect(wordsToReview(session, [answer, wrong])).toEqual([{ word: 'uncle', meaning: 'chú' }]);
+  });
+});
+
+describe('từ cần ôn lại từ server (API-60)', () => {
+  const serverWords = [{ word: 'server-word', meaning: 'nghĩa server' }];
+
+  it('đồng bộ: dùng danh sách của server và lưu cùng bản phiên đã xong', async () => {
+    const s = stores();
+    await s.session.save('u', session);
+    const useCases = createChallengeUseCases(
+      { getSession: vi.fn(), getHub: vi.fn(), submit: vi.fn(async () => ({ ...graded, reviewWords: serverWords })) },
+      s,
+      now,
+    );
+    await s.outbox.enqueue('u', { sessionId: 's1', answers: [answer] });
+    await useCases.syncPending('u');
+    expect((await s.session.load('u'))?.reviewWords).toEqual(serverWords);
+  });
+
+  it('server không trả (409 đã nộp): giữ bản tính tạm từ đáp án đã trả lời', async () => {
+    const s = stores();
+    await s.session.save('u', session);
+    const conflict = { status: 409, code: 'ALREADY_COMPLETED', details: { starsEarned: 4, correctCount: 10, totalCount: 12 } };
+    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit: vi.fn().mockRejectedValue(conflict) }, s, now);
+    await s.outbox.enqueue('u', { sessionId: 's1', answers: [answer] });
+    await useCases.syncPending('u');
+    expect((await s.session.load('u'))?.reviewWords).toEqual(wordsToReview(session, [answer]));
+  });
+
+  it('mở lại phiên đã xong: danh sách của server thắng bản đã lưu', async () => {
+    const s = stores();
+    await s.session.save('u', { ...session, reviewWords: [{ word: 'cũ', meaning: 'cũ' }] });
+    const done = { ...session, status: 'completed' as const, reviewWords: serverWords };
+    const useCases = createChallengeUseCases({ getSession: vi.fn(async () => done), getHub: vi.fn(), submit: vi.fn() }, s, now);
+    expect((await useCases.open('u', 'daily', true)).review).toEqual(serverWords);
+  });
+});
+
+describe('onSettled (Hub bỏ nhãn "Chờ đồng bộ")', () => {
+  const settle = async (submit: () => Promise<typeof graded>) => {
+    const s = stores();
+    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit: vi.fn(submit) }, s, now);
+    const listener = vi.fn();
+    const off = useCases.onSettled(listener);
+    await s.outbox.enqueue('u', { sessionId: 's1', answers: [answer] });
+    await useCases.syncPending('u');
+    return { listener, off, useCases };
+  };
+
+  it('báo khi bài được chấm', async () => {
+    const { listener } = await settle(async () => graded);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('báo khi bài bị từ chối (422 CHALLENGE_INCOMPLETE)', async () => {
+    const { listener } = await settle(() => Promise.reject({ status: 422, code: 'CHALLENGE_INCOMPLETE' }));
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('không báo khi giữ lại để gửi lại (5xx) và sau khi hủy theo dõi', async () => {
+    const { listener, off, useCases } = await settle(() => Promise.reject({ status: 503 }));
+    expect(listener).not.toHaveBeenCalled();
+    off();
+    await useCases.syncPending('u');
+    expect(listener).not.toHaveBeenCalled();
   });
 });

@@ -95,7 +95,7 @@ export function ChallengeScreen() {
           score={done ? { correct: done.correctCount ?? 0, total: done.totalCount } : provisionalScore(session, vm.answers)}
           stars={done ? { earned: done.starsEarned ?? 0, max: done.maxStars } : null}
           streak={graded?.currentStreak ?? stats?.currentStreak ?? null}
-          review={vm.answers.length > 0 ? wordsToReview(session, vm.answers) : vm.savedReview}
+          review={graded?.reviewWords ?? (vm.answers.length > 0 ? wordsToReview(session, vm.answers) : vm.savedReview)}
           online={vm.online}
           onSyncNow={vm.syncNow}
           onDone={() => nav.goBack()}

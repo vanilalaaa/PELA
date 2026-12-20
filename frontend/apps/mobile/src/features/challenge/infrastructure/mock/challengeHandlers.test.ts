@@ -94,6 +94,12 @@ describe('server giả Challenge', () => {
     expect(r).toMatchObject({ correctCount: s.items.length - 1, starsEarned: 4, maxStars: 5, alreadyCompleted: false, currentStreak: BASE_STREAK + 1 });
     const again = await repo.submit(s.sessionId, answers(s));
     expect(again).toMatchObject({ correctCount: s.items.length - 1, starsEarned: 4, alreadyCompleted: true });
+    // API-60: từ cần ôn lại là từ của câu sai (câu cuối), cả khi nộp lại và khi mở lại phiên đã xong.
+    const wrong = s.items[s.items.length - 1]!;
+    const expected = [{ word: wrong.word!.word, meaning: wrong.word!.meaning }];
+    expect(r.reviewWords).toEqual(expected);
+    expect(again.reviewWords).toEqual(expected);
+    expect((await repo.getSession('daily')).reviewWords).toEqual(expected);
     expect(learnerStats(server).totals(ME).starTotal).toBe(BASE_STAR_TOTAL + 4);
     const hub = await repo.getHub();
     expect(hub.challenge).toMatchObject({ status: 'completed', starsEarned: 4 });
@@ -113,15 +119,21 @@ describe('server giả Challenge', () => {
     expect(await sunday.repo.submit(weekly.sessionId, answers(weekly))).toMatchObject({ starsEarned: 6, maxStars: 6 });
   });
 
-  it('kịch bản: không nội dung, server không trả đáp án, không có thẻ đến hạn', async () => {
+  it('kịch bản: không nội dung, không có thẻ đến hạn', async () => {
     const { repo, server } = await setup();
     server.setScenario(CHALLENGE_SCENARIOS.noContent, true);
     await expect(repo.getSession('daily')).rejects.toMatchObject({ code: 'NO_CHALLENGE_CONTENT' });
     server.setScenario(CHALLENGE_SCENARIOS.noContent, false);
     server.setScenario(CHALLENGE_SCENARIOS.noDueCards, true);
-    server.setScenario(CHALLENGE_SCENARIOS.noAnswers, true);
     const s = await repo.getSession('daily');
-    expect(s.items.every((i) => i.source === 'new_vocab' && i.correctAnswer === null && i.word === null)).toBe(true);
+    expect(s.items.every((i) => i.source === 'new_vocab')).toBe(true);
+  });
+
+  it('đúng hết: reviewWords rỗng; phiên chưa xong không có reviewWords', async () => {
+    const { repo } = await setup();
+    const s = await repo.getSession('daily');
+    expect(s.reviewWords).toBeUndefined();
+    expect((await repo.submit(s.sessionId, answers(s))).reviewWords).toEqual([]);
   });
 
   it('số câu trên Hub trước khi mở bằng số câu của phiên', async () => {
