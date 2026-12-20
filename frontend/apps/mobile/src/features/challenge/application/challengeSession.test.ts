@@ -182,6 +182,45 @@ describe('lỗi khi gửi bài chờ', () => {
   });
 });
 
+describe('409 ALREADY_COMPLETED', () => {
+  const conflict = { status: 409, code: 'ALREADY_COMPLETED', details: { starsEarned: 4, correctCount: 10, totalCount: 12 } };
+  const make = async (error: unknown = conflict) => {
+    const s = stores();
+    const submit = vi.fn<() => Promise<typeof graded>>().mockRejectedValue(error);
+    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit }, s, now);
+    await s.session.save('u', { ...session, maxStars: 5 });
+    return { s, submit, useCases };
+  };
+
+  it('nộp trực tiếp: bỏ khỏi hàng chờ và trả kết quả đã có (nút Thử lại chuyển sang kết quả)', async () => {
+    const { s, useCases } = await make();
+    const out = await useCases.submit('u', 's1', [answer], true);
+    expect(out).toMatchObject({ kind: 'graded', result: { sessionId: 's1', starsEarned: 4, correctCount: 10, totalCount: 12, alreadyCompleted: true, currentStreak: null } });
+    expect(await useCases.pendingCount('u')).toBe(0);
+    expect(s.outbox.rows('u')).toEqual([]);
+    expect((await s.session.load('u'))?.status).toBe('completed');
+  });
+
+  it('đồng bộ nền: bỏ khỏi hàng chờ, tính là đã đồng bộ và báo cho màn hình', async () => {
+    const { useCases } = await make();
+    await useCases.submit('u', 's1', [answer], false);
+    expect(await useCases.pendingCount('u')).toBe(1);
+    const seen: number[] = [];
+    useCases.onSynced((r) => seen.push(r.starsEarned));
+    await expect(useCases.syncPending('u')).resolves.toBe(1);
+    expect(seen).toEqual([4]);
+    expect(await useCases.pendingCount('u')).toBe(0);
+  });
+
+  it('409 mã khác hoặc thiếu details thì không coi là đã xong: giữ lại', async () => {
+    for (const error of [{ status: 409, code: 'WEEKLY_TODAY' }, { status: 409, code: 'ALREADY_COMPLETED' }]) {
+      const { useCases } = await make(error);
+      await expect(useCases.submit('u', 's1', [answer], true)).resolves.toEqual({ kind: 'queued' });
+      expect(await useCases.pendingCount('u')).toBe(1);
+    }
+  });
+});
+
 describe('nộp bài', () => {
   const make = (submit: () => Promise<typeof graded>) => {
     const s = stores();

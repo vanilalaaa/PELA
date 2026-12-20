@@ -16,6 +16,8 @@ export type SubmitOutcome = { kind: 'graded'; result: ChallengeResult } | { kind
 
 /** 422: còn câu chưa trả lời. Gửi lại cùng đáp án vẫn bị từ chối, nên là lỗi vĩnh viễn. */
 export const CHALLENGE_INCOMPLETE = 'CHALLENGE_INCOMPLETE';
+/** 409: cùng ngày đã có phiên khác hoàn thành (K10); `details` = {starsEarned, correctCount, totalCount}. */
+export const ALREADY_COMPLETED = 'ALREADY_COMPLETED';
 
 /** Số giây giữ lại khi 429 mà server không gửi `Retry-After`. */
 const DEFAULT_RETRY_AFTER_SEC = 60;
@@ -23,14 +25,21 @@ const DEFAULT_RETRY_AFTER_SEC = 60;
 /**
  * Lỗi khi nộp bài chờ. Chỉ lỗi chắc chắn vĩnh viễn mới được bỏ khỏi hàng chờ:
  * - `incomplete` (422 CHALLENGE_INCOMPLETE): giữ bản ghi kèm mã lỗi, không gửi lại;
+ * - `completed` (409 ALREADY_COMPLETED): ngày này đã có kết quả: bỏ khỏi hàng chờ và dùng kết quả đã có;
  * - `gone` (404): phiên không còn trên server, gửi lại vô ích: bỏ;
  * - còn lại (401 sau khi đã làm mới token, 429, mạng, 5xx, mã lạ): giữ để gửi lại; 429 tôn trọng `Retry-After`.
  */
-type Fate = { kind: 'incomplete' } | { kind: 'gone' } | { kind: 'keep'; holdSec: number | null };
+type Fate = { kind: 'incomplete' } | { kind: 'completed'; stars: number; correct: number; total: number } | { kind: 'gone' } | { kind: 'keep'; holdSec: number | null };
 export function classifySubmitError(e: unknown): Fate {
-  const err = (e ?? {}) as { status?: unknown; code?: unknown; retryAfterSec?: unknown };
+  const err = (e ?? {}) as { status?: unknown; code?: unknown; details?: unknown; retryAfterSec?: unknown };
   if (err.status === 422 && err.code === CHALLENGE_INCOMPLETE) return { kind: 'incomplete' };
   if (err.status === 404) return { kind: 'gone' };
+  if (err.status === 409 && err.code === ALREADY_COMPLETED) {
+    const d = (err.details ?? {}) as { starsEarned?: unknown; correctCount?: unknown; totalCount?: unknown };
+    if (typeof d.starsEarned === 'number' && typeof d.correctCount === 'number' && typeof d.totalCount === 'number') {
+      return { kind: 'completed', stars: d.starsEarned, correct: d.correctCount, total: d.totalCount };
+    }
+  }
   if (err.status === 429) {
     return { kind: 'keep', holdSec: typeof err.retryAfterSec === 'number' && err.retryAfterSec > 0 ? err.retryAfterSec : DEFAULT_RETRY_AFTER_SEC };
   }
@@ -104,6 +113,24 @@ export function createChallengeUseCases(
     if (running) return running;
     const request = repo
       .submit(sessionId, answers)
+      .catch(async (e): Promise<ChallengeResult> => {
+        // 409 ALREADY_COMPLETED: không còn gì để gửi; dùng kết quả đã có của ngày đó.
+        const fate = classifySubmitError(e);
+        if (fate.kind !== 'completed') throw e;
+        const cached = await stores.session.load(userId).catch(() => null);
+        const known = cached?.sessionId === sessionId ? cached : null;
+        return {
+          sessionId,
+          type: known?.type ?? 'daily',
+          correctCount: fate.correct,
+          totalCount: fate.total,
+          starsEarned: fate.stars,
+          maxStars: Math.max(known?.maxStars ?? 5, fate.stars),
+          currentStreak: null,
+          reviewCardsUpdated: 0,
+          alreadyCompleted: true,
+        };
+      })
       .then(async (result) => {
         await settle(userId, result);
         return result;

@@ -24,6 +24,19 @@ async function setup(now = FRIDAY) {
 const answers = (s: ChallengeSession, correct = s.items.length) =>
   s.items.map((i, n) => ({ itemId: i.itemId, answer: n < correct ? i.correctAnswer! : 'x', answeredAt: '2026-12-18T03:00:00Z' }));
 
+describe('kịch bản challenge.alreadyCompleted', () => {
+  it('nộp phiên → 409 ALREADY_COMPLETED kèm sao và số câu đã có', async () => {
+    const { server, repo } = await setup();
+    const s = await repo.getSession('daily');
+    server.setScenario(CHALLENGE_SCENARIOS.alreadyCompleted, true);
+    await expect(repo.submit(s.sessionId, answers(s))).rejects.toMatchObject({
+      status: 409,
+      code: 'ALREADY_COMPLETED',
+      details: { starsEarned: 4, correctCount: 10, totalCount: 12 },
+    });
+  });
+});
+
 describe('kịch bản challenge.expired', () => {
   it('nộp phiên → 404 CHALLENGE_NOT_FOUND', async () => {
     const { server, repo } = await setup();

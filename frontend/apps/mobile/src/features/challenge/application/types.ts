@@ -60,7 +60,8 @@ export interface ChallengeResult {
   totalCount: number;
   starsEarned: number;
   maxStars: number;
-  currentStreak: number;
+  /** null khi server không trả (409 ALREADY_COMPLETED): màn hình dùng số liệu streak chung. */
+  currentStreak: number | null;
   reviewCardsUpdated: number;
   /** Phiên này đã nộp trước đó: số liệu là kết quả đã lưu, không chấm lại. */
   alreadyCompleted: boolean;

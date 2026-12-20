@@ -39,6 +39,7 @@ export const CHALLENGE_SCENARIOS = {
   completed: 'challenge.completed',
   expired: 'challenge.expired',
   incomplete: 'challenge.incomplete',
+  alreadyCompleted: 'challenge.alreadyCompleted',
   weeklyToday: 'weekly.today',
   weeklyNotToday: 'weekly.notToday',
 } as const;
@@ -206,6 +207,9 @@ export function registerChallengeHandlers(server: FakeServer): void {
   server.on('POST /challenge/{sessionId}/complete', (req) => {
     if (server.isScenario(CHALLENGE_SCENARIOS.submitFailed)) return fail(503, 'SERVICE_UNAVAILABLE');
     if (server.isScenario(CHALLENGE_SCENARIOS.expired)) return fail(404, 'CHALLENGE_NOT_FOUND');
+    if (server.isScenario(CHALLENGE_SCENARIOS.alreadyCompleted)) {
+      return fail(409, 'ALREADY_COMPLETED', { details: { starsEarned: 4, correctCount: 10, totalCount: 12 } });
+    }
     if (server.isScenario(CHALLENGE_SCENARIOS.incomplete)) return fail(422, 'CHALLENGE_INCOMPLETE', { details: { total: 12, unanswered: 1 } });
     const userId = req.userId!;
     const found = Object.entries(state.get().sessions).find(
@@ -262,6 +266,7 @@ export function registerChallengeHandlers(server: FakeServer): void {
     [CHALLENGE_SCENARIOS.submitFailed, 'Thử thách: nộp bài lỗi 503'],
     [CHALLENGE_SCENARIOS.completed, 'Thử thách: hôm nay đã làm xong'],
     [CHALLENGE_SCENARIOS.expired, 'Thử thách: phiên không còn trên server khi nộp (404 CHALLENGE_NOT_FOUND)'],
+    [CHALLENGE_SCENARIOS.alreadyCompleted, 'Thử thách: ngày này đã có phiên khác hoàn thành khi nộp (409 ALREADY_COMPLETED)'],
     [CHALLENGE_SCENARIOS.incomplete, 'Thử thách: nộp thiếu câu (422 CHALLENGE_INCOMPLETE)'],
     [CHALLENGE_SCENARIOS.weeklyToday, 'Thử thách tuần: hôm nay là ngày Weekly'],
     [CHALLENGE_SCENARIOS.weeklyNotToday, 'Thử thách tuần: hôm nay không phải ngày Weekly'],
