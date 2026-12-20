@@ -3,7 +3,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindo
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Avatar, Button, IconButton, ProgressBar, RankBadge, Screen, StarRating, StatPill } from '../../../core/ui/components';
+import { Avatar, Badge, Button, IconButton, ProgressBar, RankBadge, Screen, StarRating, StatPill } from '../../../core/ui/components';
 import { PelaIcon, UIIcon } from '../../../core/ui/icons';
 import { useTheme } from '../../../core/ui/theme';
 import { formatDayMonth } from '../../../core/ui/logic/dateFormat';
@@ -46,13 +46,20 @@ export function HomeScreen() {
           {t('home.date', { weekday: weekdays[vm.now.getDay()] ?? '', date: formatDayMonth(vm.now, i18n.language) })}
         </Text>
       </View>
-      <IconButton
-        variant="ghost"
-        accessibilityLabel={t('home.notifications')}
-        renderIcon={(_c, size) => <PelaIcon name="Bell" size={size} />}
-        onPress={() => nav.navigate('NotificationInbox')}
-        testID="home-inbox"
-      />
+      <View>
+        <IconButton
+          variant="ghost"
+          accessibilityLabel={vm.unread > 0 ? t('home.notificationsUnread', { count: vm.unread }) : t('home.notifications')}
+          renderIcon={(_c, size) => <PelaIcon name="Bell" size={size} />}
+          onPress={() => nav.navigate('NotificationInbox')}
+          testID="home-inbox"
+        />
+        {vm.unread > 0 ? (
+          <View style={styles.bellBadge} pointerEvents="none">
+            <Badge count={vm.unread} ring testID="home-inbox-badge" />
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 
@@ -285,6 +292,7 @@ function TopicCard({ topic, onPress }: { topic: TopicView; onPress: () => void }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  bellBadge: { position: 'absolute', top: 2, right: 0 },
   row: { flexDirection: 'row', alignItems: 'center' },
   gap2: { gap: 2 },
   gap8: { gap: 8 },

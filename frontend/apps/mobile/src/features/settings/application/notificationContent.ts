@@ -1,0 +1,55 @@
+import type { AppNotification } from './types';
+
+/** Đích khi chạm một thông báo; tên route khớp RootStackParamList (lớp application không import navigation). */
+export type NotificationTarget =
+  | { route: 'Friends'; params: { tab: 'requests' } }
+  | { route: 'Main'; params: { screen: 'Leaderboard' | 'Roadmap'; params?: { topicId: string } } }
+  | { route: 'WritingResult'; params: { submissionId: string } }
+  | { route: 'Badges'; params: undefined };
+
+export interface NotificationContent {
+  /** Khóa i18n `settings.inbox.type.<kind>`; loại lạ dùng `generic`. */
+  kind: 'friend_request' | 'friend_overtake' | 'writing_graded' | 'badge_earned' | 'new_content' | 'level_completed' | 'generic';
+  /** Tham số nội suy cho bản dịch; `name` null thì màn dùng chữ "một người bạn". */
+  params: { name: string | null; level: string | null; nextLevel: string | null };
+  target: NotificationTarget | null;
+  /** Có avatar người gửi hay không (loại xã hội). */
+  hasActor: boolean;
+}
+
+const str = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 ? v : null);
+
+/**
+ * Dựng nội dung hiển thị từ `type`, `payload` (chỉ id) và `actor` (API-51); văn bản do client dịch theo ngôn ngữ.
+ * Loại chưa biết hiện nội dung chung, không có đích.
+ */
+export function describeNotification(n: Pick<AppNotification, 'type' | 'payload' | 'actor'>): NotificationContent {
+  const name = n.actor?.fullName ?? n.actor?.username ?? null;
+  const params = { name, level: str(n.payload.level) ?? str(n.payload.cefrLevel), nextLevel: str(n.payload.nextLevel) };
+  switch (n.type) {
+    case 'friend_request':
+      return { kind: 'friend_request', params, target: { route: 'Friends', params: { tab: 'requests' } }, hasActor: true };
+    case 'friend_overtake':
+      return { kind: 'friend_overtake', params, target: { route: 'Main', params: { screen: 'Leaderboard' } }, hasActor: true };
+    case 'writing_graded': {
+      const submissionId = str(n.payload.submissionId);
+      return { kind: 'writing_graded', params, target: submissionId ? { route: 'WritingResult', params: { submissionId } } : null, hasActor: false };
+    }
+    case 'badge_earned':
+      return { kind: 'badge_earned', params, target: { route: 'Badges', params: undefined }, hasActor: false };
+    case 'new_content': {
+      const topicId = str(n.payload.topicId);
+      return { kind: 'new_content', params, target: { route: 'Main', params: { screen: 'Roadmap', params: topicId ? { topicId } : undefined } }, hasActor: false };
+    }
+    case 'level_completed':
+      return { kind: 'level_completed', params, target: { route: 'Main', params: { screen: 'Roadmap' } }, hasActor: false };
+    default:
+      return { kind: 'generic', params, target: null, hasActor: false };
+  }
+}
+
+/** Gộp trang mới vào danh sách đã có, bỏ trùng theo id (tải lại trang không nhân đôi). */
+export function mergeNotificationPages(current: AppNotification[], next: AppNotification[]): AppNotification[] {
+  const seen = new Set(current.map((n) => n.notificationId));
+  return [...current, ...next.filter((n) => !seen.has(n.notificationId))];
+}

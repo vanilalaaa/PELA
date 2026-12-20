@@ -17,6 +17,5 @@ export const StreakScreen = placeholderScreen({ title: 'Streak', figma: '33, 33c
 export const ProgressReportScreen = placeholderScreen({ title: 'ProgressReport', figma: 'FLOW-19 · PELA-RPT-1' });
 
 // ---- Root: cài đặt
-export const NotificationInboxScreen = placeholderScreen({ title: 'NotificationInbox', figma: 'GAP-14 · FLOW-12' });
 export const RateAppScreen = placeholderScreen({ title: 'RateApp', figma: '49' });
 export const ReportProblemScreen = placeholderScreen({ title: 'ReportProblem', figma: 'GAP-3' });

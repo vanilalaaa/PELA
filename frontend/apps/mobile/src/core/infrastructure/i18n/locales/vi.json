@@ -619,7 +619,9 @@
       "lessons": "{{done}}/{{count}} bài",
       "notOpen": "Chưa mở",
       "a11y": "Topic {{order}}: {{name}}, {{status}}"
-    }
+    },
+    "notificationsUnread_one": "Thông báo, {{count}} chưa đọc",
+    "notificationsUnread_other": "Thông báo, {{count}} chưa đọc"
   },
   "roadmap": {
     "header": {
@@ -1697,6 +1699,26 @@
         "title": "Giờ nhắc học",
         "hour": "Giờ",
         "minute": "Phút"
+      }
+    },
+    "inbox": {
+      "markAll": "Đọc tất cả",
+      "loadMore": "Xem thêm",
+      "unread": "Chưa đọc",
+      "someone": "Một người bạn",
+      "emptyTitle": "Chưa có thông báo",
+      "emptyBody": "Thông báo về bạn bè, bài viết và bài học mới sẽ hiện ở đây.",
+      "actionFailed": "Không thực hiện được. Vui lòng kiểm tra kết nối và thử lại.",
+      "type": {
+        "friend_request": "{{name}} đã gửi lời mời kết bạn",
+        "friend_overtake": "{{name}} đã vượt hạng của bạn",
+        "writing_graded": "Bài viết của bạn đã được chấm xong",
+        "badge_earned": "Bạn đã đạt huy hiệu mới",
+        "new_content": "Có bài học chủ đề mới ở cấp {{level}}",
+        "new_content_nolevel": "Có bài học chủ đề mới",
+        "level_completed": "Bạn đã hoàn thành cấp {{level}}",
+        "level_completed_nolevel": "Bạn đã hoàn thành một cấp độ",
+        "generic": "Bạn có thông báo mới"
       }
     }
   }

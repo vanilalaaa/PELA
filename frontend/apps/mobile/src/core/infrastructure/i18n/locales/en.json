@@ -619,7 +619,9 @@
       "lessons": "{{done}}/{{count}} lessons",
       "notOpen": "Locked",
       "a11y": "Topic {{order}}: {{name}}, {{status}}"
-    }
+    },
+    "notificationsUnread_one": "Notifications, {{count}} unread",
+    "notificationsUnread_other": "Notifications, {{count}} unread"
   },
   "roadmap": {
     "header": {
@@ -1704,6 +1706,26 @@
         "title": "Reminder time",
         "hour": "Hour",
         "minute": "Minute"
+      }
+    },
+    "inbox": {
+      "markAll": "Mark all read",
+      "loadMore": "Load more",
+      "unread": "Unread",
+      "someone": "A friend",
+      "emptyTitle": "No notifications yet",
+      "emptyBody": "Notifications about friends, writing and new lessons will show up here.",
+      "actionFailed": "Could not complete that. Please check your connection and try again.",
+      "type": {
+        "friend_request": "{{name}} sent you a friend request",
+        "friend_overtake": "{{name}} passed you on the leaderboard",
+        "writing_graded": "Your writing has been graded",
+        "badge_earned": "You earned a new badge",
+        "new_content": "New topic lessons at level {{level}}",
+        "new_content_nolevel": "New topic lessons",
+        "level_completed": "You completed level {{level}}",
+        "level_completed_nolevel": "You completed a level",
+        "generic": "You have a new notification"
       }
     }
   }
