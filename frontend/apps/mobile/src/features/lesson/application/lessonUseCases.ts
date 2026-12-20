@@ -14,7 +14,7 @@ import type { LessonContent, LessonResult } from './types';
 
 /** Server từ chối hẳn bài nộp quá hạn (K36): báo người học, không gửi lại. */
 const OFFLINE_SESSION_EXPIRED = 'OFFLINE_SESSION_EXPIRED';
-/** 422: còn câu chưa qua. Gửi lại cùng đáp án vẫn bị từ chối, nên là lỗi vĩnh viễn. */
+/** 422 `LESSON_INCOMPLETE`: còn câu chưa qua. Mọi 422 khác cũng là lỗi vĩnh viễn (gửi lại cùng đáp án vẫn bị từ chối). */
 const LESSON_INCOMPLETE = 'LESSON_INCOMPLETE';
 
 export type OpenError = 'offline' | 'network' | 'unknown';
@@ -87,7 +87,8 @@ export function createLessonUseCases(
   const rejectedListeners = new Set<(sessionId: string) => void>();
   const submitFailed = async (userId: string, sessionId: string, e: unknown) => {
     const code = String((e as { code?: string } | null)?.code ?? 'ERROR');
-    if (code === LESSON_INCOMPLETE) {
+    const status = (e as { status?: number } | null)?.status;
+    if (code !== OFFLINE_SESSION_EXPIRED && (code === LESSON_INCOMPLETE || status === 422)) {
       await stores.outbox.markRejected(userId, sessionId, code).catch(() => undefined);
       rejectedListeners.forEach((listener) => listener(sessionId));
       return;

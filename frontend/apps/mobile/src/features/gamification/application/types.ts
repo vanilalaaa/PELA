@@ -37,7 +37,7 @@ export interface LeaderboardEntry {
   starTotal: number;
   rank: number;
   isMe: boolean;
-  /** Bậc học hiện tại (PENDING API-61); null = server chưa trả. */
+  /** Bậc học hiện tại (API-61); null khi chưa xếp lớp. */
   cefrLevel: CefrLevel | null;
 }
 

@@ -160,7 +160,6 @@ describe('lỗi khi gửi bài chờ', () => {
     ['mất mạng', { status: 0, code: 'NETWORK_ERROR' }],
     ['5xx', { status: 503, code: 'SERVICE_UNAVAILABLE' }],
     ['mã lạ', { status: 400, code: 'SOMETHING_ELSE' }],
-    ['422 mã khác', { status: 422, code: 'VALIDATION_FAILED' }],
   ])('%s: giữ trong hàng chờ để gửi lại', async (_name, error) => {
     const { useCases } = await queued(error);
     await expect(useCases.syncPending('u')).resolves.toBe(0);
@@ -262,6 +261,21 @@ describe('đồng bộ nền bị từ chối (onRejected)', () => {
     const { s, useCases, seen } = await run({ status: 422, code: 'CHALLENGE_INCOMPLETE' });
     expect(seen).toEqual([['s1', 'incomplete']]);
     expect(await s.outbox.rejectedCode('u', 's1')).toBe('CHALLENGE_INCOMPLETE');
+    expect(await useCases.pendingCount('u')).toBe(0);
+  });
+
+  it('422 VALIDATION_FAILED (mã khác): vẫn là lỗi vĩnh viễn, báo "incomplete", Hub hết chờ đồng bộ', async () => {
+    const { s, useCases, seen } = await run({ status: 422, code: 'VALIDATION_FAILED' });
+    expect(seen).toEqual([['s1', 'incomplete']]);
+    expect(await s.outbox.rejectedCode('u', 's1')).toBe('VALIDATION_FAILED');
+    expect(await useCases.pendingCount('u')).toBe(0);
+  });
+
+  it('422 khi nộp trực tiếp: đánh dấu rejected và ném lỗi cho màn hình', async () => {
+    const s = stores();
+    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit: vi.fn().mockRejectedValue({ status: 422, code: 'VALIDATION_FAILED' }) }, s, now);
+    await expect(useCases.submit('u', 's1', [answer], true)).rejects.toMatchObject({ status: 422 });
+    expect(await s.outbox.rejectedCode('u', 's1')).toBe('VALIDATION_FAILED');
     expect(await useCases.pendingCount('u')).toBe(0);
   });
 

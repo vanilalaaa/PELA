@@ -25,28 +25,24 @@ export function useChallengeViewModel(type: ChallengeType) {
   const [answers, setAnswers] = useState<ChallengeAnswer[]>([]);
   const [savedReview, setSavedReview] = useState<ReviewWord[]>([]);
   const [error, setError] = useState<ChallengeOpenError | null>(null);
-  const [selection, setSelection] = useState<Selection | null>(null);
+  // Lựa chọn và lỗi audio gắn với câu đã chọn: sang câu khác thì tự mất, không cần đặt lại trong effect.
+  const [chosen, setChosen] = useState<{ itemId: string; value: Selection | null } | null>(null);
   const [feedback, setFeedback] = useState<ChallengeFeedback | null>(null);
   const [outcome, setOutcome] = useState<SubmitOutcome | null>(null);
   const [submitFailed, setSubmitFailed] = useState(false);
   const [expired, setExpired] = useState(false);
   const [incomplete, setIncomplete] = useState(false);
   const [playing, setPlaying] = useState(false);
-  const [audioError, setAudioError] = useState(false);
+  const [audioErrorFor, setAudioErrorFor] = useState<string | null>(null);
   const [rate, setRate] = useState(1);
   const [singleFlight] = useState(createSingleFlight);
   const onlineRef = useRef(online);
-  onlineRef.current = online;
+  useEffect(() => {
+    onlineRef.current = online;
+  }, [online]);
 
-  const load = useCallback(async () => {
+  const fetchSession = useCallback(async () => {
     if (!userId) return;
-    setError(null);
-    setSession(null);
-    setFeedback(null);
-    setOutcome(null);
-    setSubmitFailed(false);
-    setExpired(false);
-    setIncomplete(false);
     try {
       const opened = await challenge.open(userId, type, onlineRef.current);
       setAnswers(opened.answers);
@@ -57,9 +53,21 @@ export function useChallengeViewModel(type: ChallengeType) {
     }
   }, [challenge, type, userId]);
 
+  // Mở lại từ đầu (Thử lại, Làm lại): đặt lại trạng thái rồi tải; lần tải đầu state còn nguyên giá trị khởi tạo.
+  const load = useCallback(async () => {
+    setError(null);
+    setSession(null);
+    setFeedback(null);
+    setOutcome(null);
+    setSubmitFailed(false);
+    setExpired(false);
+    setIncomplete(false);
+    await fetchSession();
+  }, [fetchSession]);
+
   useEffect(() => {
-    void load();
-  }, [load]);
+    void fetchSession();
+  }, [fetchSession]);
 
   useEffect(() => audio.subscribe(setPlaying), [audio]);
   useEffect(() => {
@@ -75,10 +83,10 @@ export function useChallengeViewModel(type: ChallengeType) {
   // Đang xem bảng đúng/sai thì giữ nguyên câu vừa trả lời.
   const item = feedback?.item ?? (session && session.status !== 'completed' ? currentQuestion(session, answers) : null);
   const itemId = item?.itemId ?? null;
+  const selection = chosen && chosen.itemId === itemId ? chosen.value : null;
+  const audioError = audioErrorFor !== null && audioErrorFor === itemId;
   useEffect(() => {
     audio.stop();
-    setAudioError(false);
-    setSelection(null);
   }, [audio, itemId]);
 
   const submit = useCallback(
@@ -92,8 +100,8 @@ export function useChallengeViewModel(type: ChallengeType) {
           // 404: phiên không còn trên server, gửi lại cũng vô ích; mở phiên mới.
           const err = e as { status?: number; code?: string } | null;
           if (err?.status === 404) setExpired(true);
-          // 422 CHALLENGE_INCOMPLETE: server thấy còn câu chưa trả lời; gửi lại cũng bị từ chối, nên làm lại phiên.
-          else if (err?.status === 422 && err.code === 'CHALLENGE_INCOMPLETE') setIncomplete(true);
+          // Mọi 422 (CHALLENGE_INCOMPLETE, VALIDATION_FAILED…): gửi lại cùng đáp án cũng bị từ chối, nên làm lại phiên.
+          else if (err?.status === 422) setIncomplete(true);
           else setSubmitFailed(true);
         }
       }),
@@ -136,11 +144,11 @@ export function useChallengeViewModel(type: ChallengeType) {
 
   const play = async (url: string | null, r = rate) => {
     if (!url) return;
-    setAudioError(false);
+    setAudioErrorFor(null);
     try {
       await audio.play(url, r);
     } catch {
-      setAudioError(true);
+      setAudioErrorFor(itemId);
     }
   };
 
@@ -172,7 +180,9 @@ export function useChallengeViewModel(type: ChallengeType) {
       await load();
     },
     syncNow: () => (userId ? void challenge.syncPending(userId).catch(() => undefined) : undefined),
-    select: setSelection,
+    select: (value: Selection | null) => {
+      if (itemId) setChosen({ itemId, value });
+    },
     setRate: (r: number) => {
       setRate(r);
       if (item?.audioUrl) void play(item.audioUrl, r);

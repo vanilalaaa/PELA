@@ -17,7 +17,7 @@ export type RejectReason = 'incomplete' | 'gone';
 
 export type SubmitOutcome = { kind: 'graded'; result: ChallengeResult } | { kind: 'queued' };
 
-/** 422: còn câu chưa trả lời. Gửi lại cùng đáp án vẫn bị từ chối, nên là lỗi vĩnh viễn. */
+/** 422 `CHALLENGE_INCOMPLETE`: còn câu chưa trả lời. Mọi 422 đều là lỗi vĩnh viễn (gửi lại cùng đáp án vẫn bị từ chối). */
 export const CHALLENGE_INCOMPLETE = 'CHALLENGE_INCOMPLETE';
 /** 409: cùng ngày đã có phiên khác hoàn thành (K10); `details` = {starsEarned, correctCount, totalCount}. */
 export const ALREADY_COMPLETED = 'ALREADY_COMPLETED';
@@ -27,15 +27,15 @@ const DEFAULT_RETRY_AFTER_SEC = 60;
 
 /**
  * Lỗi khi nộp bài chờ. Chỉ lỗi chắc chắn vĩnh viễn mới được bỏ khỏi hàng chờ:
- * - `incomplete` (422 CHALLENGE_INCOMPLETE): giữ bản ghi kèm mã lỗi, không gửi lại;
+ * - `incomplete` (mọi 422, vd. CHALLENGE_INCOMPLETE, VALIDATION_FAILED): giữ bản ghi kèm mã lỗi, không gửi lại;
  * - `completed` (409 ALREADY_COMPLETED): ngày này đã có kết quả: bỏ khỏi hàng chờ và dùng kết quả đã có;
  * - `gone` (404): phiên không còn trên server, gửi lại vô ích: bỏ;
  * - còn lại (401 sau khi đã làm mới token, 429, mạng, 5xx, mã lạ): giữ để gửi lại; 429 tôn trọng `Retry-After`.
  */
-type Fate = { kind: 'incomplete' } | { kind: 'completed'; stars: number; correct: number; total: number } | { kind: 'gone' } | { kind: 'keep'; holdSec: number | null };
+type Fate = { kind: 'incomplete'; code: string } | { kind: 'completed'; stars: number; correct: number; total: number } | { kind: 'gone' } | { kind: 'keep'; holdSec: number | null };
 export function classifySubmitError(e: unknown): Fate {
   const err = (e ?? {}) as { status?: unknown; code?: unknown; details?: unknown; retryAfterSec?: unknown };
-  if (err.status === 422 && err.code === CHALLENGE_INCOMPLETE) return { kind: 'incomplete' };
+  if (err.status === 422) return { kind: 'incomplete', code: typeof err.code === 'string' && err.code ? err.code : CHALLENGE_INCOMPLETE };
   if (err.status === 404) return { kind: 'gone' };
   if (err.status === 409 && err.code === ALREADY_COMPLETED) {
     const d = (err.details ?? {}) as { starsEarned?: unknown; correctCount?: unknown; totalCount?: unknown };
@@ -75,7 +75,7 @@ export interface ChallengeUseCases {
   pendingCount(userId: string): Promise<number>;
   /** Báo khi một bài chờ được server chấm; trả hàm huỷ theo dõi. */
   onSynced(listener: (result: ChallengeResult) => void): () => void;
-  /** Báo khi đồng bộ nền bị server từ chối vĩnh viễn (404, 422 CHALLENGE_INCOMPLETE); trả hàm huỷ theo dõi. */
+  /** Báo khi đồng bộ nền bị server từ chối vĩnh viễn (404, mọi 422); trả hàm huỷ theo dõi. */
   onRejected(listener: (sessionId: string, reason: RejectReason) => void): () => void;
   /** Báo khi một bài chờ có kết quả cuối, dù được chấm hay bị từ chối: nơi chỉ cần bỏ nhãn "Chờ đồng bộ" nghe cái này. */
   onSettled(listener: () => void): () => void;
@@ -187,7 +187,7 @@ export function createChallengeUseCases(
       } catch (e) {
         const fate = handleFailure(e);
         if (fate.kind === 'keep') return { kind: 'queued' };
-        if (fate.kind === 'incomplete') await reject(userId, sessionId, CHALLENGE_INCOMPLETE);
+        if (fate.kind === 'incomplete') await reject(userId, sessionId, fate.code);
         else await remove(userId, sessionId);
         throw e;
       }
@@ -201,7 +201,7 @@ export function createChallengeUseCases(
           synced += 1;
         } catch (e) {
           const fate = handleFailure(e);
-          if (fate.kind === 'incomplete') await reject(userId, item.sessionId, CHALLENGE_INCOMPLETE);
+          if (fate.kind === 'incomplete') await reject(userId, item.sessionId, fate.code);
           else if (fate.kind === 'gone') await remove(userId, item.sessionId);
           else continue;
           rejectedListeners.forEach((l) => l(item.sessionId, fate.kind as RejectReason));
