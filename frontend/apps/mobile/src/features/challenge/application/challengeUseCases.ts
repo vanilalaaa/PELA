@@ -14,18 +14,28 @@ export interface ChallengeStores {
 
 export type SubmitOutcome = { kind: 'graded'; result: ChallengeResult } | { kind: 'queued' };
 
-/** Mất mạng hoặc server lỗi (5xx): giữ lại để gửi sau. Lỗi khác là do yêu cầu, gửi lại cũng không được. */
-const isTransient = (e: unknown) => {
-  const status = (e as { status?: unknown } | null)?.status;
-  return status === 0 || (typeof status === 'number' && status >= 500);
-};
-
 /** 422: còn câu chưa trả lời. Gửi lại cùng đáp án vẫn bị từ chối, nên là lỗi vĩnh viễn. */
 export const CHALLENGE_INCOMPLETE = 'CHALLENGE_INCOMPLETE';
-const isIncomplete = (e: unknown) => {
-  const err = e as { status?: unknown; code?: unknown } | null;
-  return err?.status === 422 && err.code === CHALLENGE_INCOMPLETE;
-};
+
+/** Số giây giữ lại khi 429 mà server không gửi `Retry-After`. */
+const DEFAULT_RETRY_AFTER_SEC = 60;
+
+/**
+ * Lỗi khi nộp bài chờ. Chỉ lỗi chắc chắn vĩnh viễn mới được bỏ khỏi hàng chờ:
+ * - `incomplete` (422 CHALLENGE_INCOMPLETE): giữ bản ghi kèm mã lỗi, không gửi lại;
+ * - `gone` (404): phiên không còn trên server, gửi lại vô ích: bỏ;
+ * - còn lại (401 sau khi đã làm mới token, 429, mạng, 5xx, mã lạ): giữ để gửi lại; 429 tôn trọng `Retry-After`.
+ */
+type Fate = { kind: 'incomplete' } | { kind: 'gone' } | { kind: 'keep'; holdSec: number | null };
+export function classifySubmitError(e: unknown): Fate {
+  const err = (e ?? {}) as { status?: unknown; code?: unknown; retryAfterSec?: unknown };
+  if (err.status === 422 && err.code === CHALLENGE_INCOMPLETE) return { kind: 'incomplete' };
+  if (err.status === 404) return { kind: 'gone' };
+  if (err.status === 429) {
+    return { kind: 'keep', holdSec: typeof err.retryAfterSec === 'number' && err.retryAfterSec > 0 ? err.retryAfterSec : DEFAULT_RETRY_AFTER_SEC };
+  }
+  return { kind: 'keep', holdSec: null };
+}
 
 export class ChallengeOpenFailure extends Error {
   constructor(readonly kind: ChallengeOpenError) {
@@ -64,6 +74,14 @@ export function createChallengeUseCases(
 ): ChallengeUseCases {
   const listeners = new Set<(result: ChallengeResult) => void>();
   const sending = new Map<string, Promise<ChallengeResult>>();
+  /** 429: không gửi lại trước mốc này (theo `Retry-After`). */
+  let holdUntil = 0;
+  const held = () => now().getTime() < holdUntil;
+  const handleFailure = (e: unknown) => {
+    const fate = classifySubmitError(e);
+    if (fate.kind === 'keep' && fate.holdSec !== null) holdUntil = Math.max(holdUntil, now().getTime() + fate.holdSec * 1000);
+    return fate;
+  };
 
   const reject = (userId: string, sessionId: string, code: string) => stores.outbox.markRejected(userId, sessionId, code);
   const remove = (userId: string, sessionId: string) => stores.outbox.remove(userId, sessionId);
@@ -117,12 +135,13 @@ export function createChallengeUseCases(
     saveProgress: (userId, sessionId, answers) => stores.progress.save(userId, { sessionId, answers }),
     async submit(userId, sessionId, answers, online) {
       await stores.outbox.enqueue(userId, { sessionId, answers });
-      if (!online) return { kind: 'queued' };
+      if (!online || held()) return { kind: 'queued' };
       try {
         return { kind: 'graded', result: await send(userId, sessionId, answers) };
       } catch (e) {
-        if (isTransient(e)) return { kind: 'queued' };
-        if (isIncomplete(e)) await reject(userId, sessionId, CHALLENGE_INCOMPLETE);
+        const fate = handleFailure(e);
+        if (fate.kind === 'keep') return { kind: 'queued' };
+        if (fate.kind === 'incomplete') await reject(userId, sessionId, CHALLENGE_INCOMPLETE);
         else await remove(userId, sessionId);
         throw e;
       }
@@ -130,14 +149,14 @@ export function createChallengeUseCases(
     async syncPending(userId) {
       let synced = 0;
       for (const item of await stores.outbox.pending(userId)) {
+        if (held()) break;
         try {
           await send(userId, item.sessionId, item.answers);
           synced += 1;
         } catch (e) {
-          // Phiên không còn hợp lệ trên server thì bỏ, lỗi khác giữ lại cho lần sau.
-          const status = (e as { status?: number } | null)?.status;
-          if (isIncomplete(e)) await reject(userId, item.sessionId, CHALLENGE_INCOMPLETE);
-          else if (status === 404 || status === 422) await remove(userId, item.sessionId);
+          const fate = handleFailure(e);
+          if (fate.kind === 'incomplete') await reject(userId, item.sessionId, CHALLENGE_INCOMPLETE);
+          else if (fate.kind === 'gone') await remove(userId, item.sessionId);
         }
       }
       return synced;

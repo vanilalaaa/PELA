@@ -128,6 +128,60 @@ describe('phiên hết hạn', () => {
   });
 });
 
+describe('lỗi khi gửi bài chờ', () => {
+  const queued = async (error: unknown, clock = now) => {
+    const s = stores();
+    const submit = vi.fn<() => Promise<typeof graded>>().mockRejectedValue(error);
+    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit }, s, clock);
+    await s.outbox.enqueue('u', { sessionId: 's1', answers: [answer] });
+    return { s, submit, useCases };
+  };
+
+  it.each([
+    ['401 (đã làm mới token mà vẫn bị từ chối)', { status: 401, code: 'UNAUTHORIZED' }],
+    ['429', { status: 429, code: 'TOO_MANY_REQUESTS' }],
+    ['mất mạng', { status: 0, code: 'NETWORK_ERROR' }],
+    ['5xx', { status: 503, code: 'SERVICE_UNAVAILABLE' }],
+    ['mã lạ', { status: 400, code: 'SOMETHING_ELSE' }],
+    ['422 mã khác', { status: 422, code: 'VALIDATION_FAILED' }],
+  ])('%s: giữ trong hàng chờ để gửi lại', async (_name, error) => {
+    const { useCases } = await queued(error);
+    await expect(useCases.syncPending('u')).resolves.toBe(0);
+    expect(await useCases.pendingCount('u')).toBe(1);
+    await expect(useCases.submit('u', 's1', [answer], true)).resolves.toEqual({ kind: 'queued' });
+    expect(await useCases.pendingCount('u')).toBe(1);
+  });
+
+  it('404: bỏ khỏi hàng chờ khi đồng bộ nền', async () => {
+    const { useCases } = await queued({ status: 404, code: 'CHALLENGE_NOT_FOUND' });
+    await expect(useCases.syncPending('u')).resolves.toBe(0);
+    expect(await useCases.pendingCount('u')).toBe(0);
+  });
+
+  it('429: tôn trọng Retry-After, hết hạn mới gửi lại', async () => {
+    let t = new Date(2026, 11, 18, 9).getTime();
+    const { useCases, submit } = await queued({ status: 429, code: 'TOO_MANY_REQUESTS', retryAfterSec: 30 }, () => new Date(t));
+    await useCases.syncPending('u');
+    expect(submit).toHaveBeenCalledTimes(1);
+    t += 29_000;
+    await useCases.syncPending('u');
+    await expect(useCases.submit('u', 's1', [answer], true)).resolves.toEqual({ kind: 'queued' });
+    expect(submit).toHaveBeenCalledTimes(1);
+    t += 2_000;
+    await useCases.syncPending('u');
+    expect(submit).toHaveBeenCalledTimes(2);
+  });
+
+  it('429 không có Retry-After: giữ một khoảng mặc định', async () => {
+    let t = new Date(2026, 11, 18, 9).getTime();
+    const { useCases, submit } = await queued({ status: 429 }, () => new Date(t));
+    await useCases.syncPending('u');
+    t += 59_000;
+    await useCases.syncPending('u');
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('nộp bài', () => {
   const make = (submit: () => Promise<typeof graded>) => {
     const s = stores();
