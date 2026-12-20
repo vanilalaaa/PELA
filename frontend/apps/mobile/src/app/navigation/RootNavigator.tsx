@@ -27,6 +27,7 @@ import { AboutScreen } from '../../features/settings/presentation/AboutScreen';
 import { HelpScreen } from '../../features/settings/presentation/HelpScreen';
 import { NotificationInboxScreen } from '../../features/settings/presentation/NotificationInboxScreen';
 import { ReportProblemScreen } from '../../features/settings/presentation/ReportProblemScreen';
+import { StreakScreen } from '../../features/streak/presentation/StreakScreen';
 import { RateAppScreen } from '../../features/settings/presentation/RateAppScreen';
 import { NotificationSettingsScreen } from '../../features/settings/presentation/NotificationSettingsScreen';
 import * as P from './screens/placeholders';
@@ -159,7 +160,7 @@ export function RootNavigator() {
             <Stack.Screen name="FinalTestSession" component={FinalTestSessionScreen} options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="FinalTestResult" component={FinalTestResultScreen} options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="ChallengeSession" component={ChallengeScreen} options={{ headerShown: false, gestureEnabled: false }} />
-            <Stack.Screen name="Streak" component={P.StreakScreen} options={title('Streak')} />
+            <Stack.Screen name="Streak" component={StreakScreen} options={{ headerShown: false }} />
             <Stack.Screen name="Badges" component={BadgesScreen} options={title('Badges')} />
             <Stack.Screen name="ProgressReport" component={P.ProgressReportScreen} options={title('ProgressReport')} />
             <Stack.Screen name="Friends" component={FriendsScreen} options={title('Friends')} />

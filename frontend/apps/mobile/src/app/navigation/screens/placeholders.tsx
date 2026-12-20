@@ -13,7 +13,6 @@ const DEMO = 'demo';
 // 39 Writing Hub, 40 Soạn bài, 40b Đang chấm, 41 Kết quả, Lịch sử (FLOW-20) đã có màn thật ở features/writing.
 
 // ---- Root: hồ sơ, xã hội
-export const StreakScreen = placeholderScreen({ title: 'Streak', figma: '33, 33c, 33d · FLOW-17' });
 export const ProgressReportScreen = placeholderScreen({ title: 'ProgressReport', figma: 'FLOW-19 · PELA-RPT-1' });
 
 // ---- Root: cài đặt

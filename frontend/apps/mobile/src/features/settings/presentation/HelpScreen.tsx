@@ -9,7 +9,7 @@ import { useTheme } from '../../../core/ui/theme';
 import { useUseCases } from '../../../app/UseCasesContext';
 import type { RootStackParamList } from '../../../app/navigation/types';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
-import { useRemoteContent } from './useRemoteContent';
+import { useRemoteContent } from '../../../app/hooks/useRemoteContent';
 
 /** Trợ giúp (Settings.Help, openapi `/settings/help`): câu hỏi thường gặp, chạm để mở câu trả lời. */
 export function HelpScreen() {

@@ -1761,5 +1761,59 @@
       "queuedTitle": "Đã lưu báo cáo",
       "queuedBody": "Báo cáo sẽ được gửi tự động khi thiết bị có mạng."
     }
+  },
+  "streak": {
+    "offlineBody": "Cần có mạng để xem streak. Vui lòng kết nối rồi thử lại.",
+    "week": "Tuần này",
+    "weekdays": [
+      "T2",
+      "T3",
+      "T4",
+      "T5",
+      "T6",
+      "T7",
+      "CN"
+    ],
+    "consecutive": "ngày liên tiếp",
+    "pendingLabel": "Streak đang chờ khôi phục",
+    "days_one": "{{count}} ngày",
+    "days_other": "{{count}} ngày",
+    "record_one": "Kỷ lục: {{count}} ngày",
+    "record_other": "Kỷ lục: {{count}} ngày",
+    "rule": "Hoàn thành ít nhất một phiên học mỗi ngày trước 24:00 theo giờ của bạn để giữ streak.",
+    "dayState": {
+      "done": "đã học",
+      "today": "hôm nay",
+      "pending": "hôm nay, chưa học",
+      "missed": "đã lỡ",
+      "restored": "đã khôi phục",
+      "future": "chưa tới"
+    },
+    "bubble": {
+      "restorable": "Hôm qua bạn đã lỡ một ngày. Bạn có muốn khôi phục streak không?",
+      "restoreExhausted": "Hôm qua bạn đã lỡ một ngày, nhưng tháng này đã hết lượt khôi phục.",
+      "lost": "Streak đã dừng. Hãy bắt đầu streak mới ngay hôm nay.",
+      "none": "Hoàn thành một phiên học hôm nay để bắt đầu streak.",
+      "restored": "Đã khôi phục streak. Hãy học hôm nay để streak tăng thêm."
+    },
+    "cta": {
+      "start": "Học ngay để bắt đầu streak mới",
+      "learn": "Học ngay"
+    },
+    "restore": {
+      "cardTitle": "Lượt khôi phục tháng này",
+      "cardSub": "Còn {{left}}/{{total}} lượt · làm mới ngày {{date}}",
+      "cardSubNone": "Đã dùng hết {{total}} lượt · làm mới ngày {{date}}",
+      "deadline": "Khôi phục trước 23:59 hôm nay",
+      "exhaustedHint": "Bạn có thể bắt đầu lại streak từ 0",
+      "action": "Khôi phục streak",
+      "decline": "Bắt đầu lại từ 0",
+      "error": {
+        "offline": "Cần có mạng để khôi phục streak. Vui lòng kết nối rồi thử lại.",
+        "unavailable": "Streak này không còn khôi phục được.",
+        "limit": "Bạn đã dùng hết lượt khôi phục trong tháng này.",
+        "failed": "Không khôi phục được streak. Vui lòng thử lại."
+      }
+    }
   }
 }

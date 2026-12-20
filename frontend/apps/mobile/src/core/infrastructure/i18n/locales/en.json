@@ -1768,5 +1768,59 @@
       "queuedTitle": "Report saved",
       "queuedBody": "The report will be sent automatically when the device is online."
     }
+  },
+  "streak": {
+    "offlineBody": "A connection is needed to see your streak. Please connect and try again.",
+    "week": "This week",
+    "weekdays": [
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri",
+      "Sat",
+      "Sun"
+    ],
+    "consecutive": "days in a row",
+    "pendingLabel": "Streak waiting to be restored",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "record_one": "Record: {{count}} day",
+    "record_other": "Record: {{count}} days",
+    "rule": "Complete at least one learning session every day before midnight your time to keep your streak.",
+    "dayState": {
+      "done": "studied",
+      "today": "today",
+      "pending": "today, not studied yet",
+      "missed": "missed",
+      "restored": "restored",
+      "future": "upcoming"
+    },
+    "bubble": {
+      "restorable": "You missed yesterday. Do you want to restore your streak?",
+      "restoreExhausted": "You missed yesterday, but you have used all restores this month.",
+      "lost": "Your streak has ended. Start a new one today.",
+      "none": "Complete a learning session today to start a streak.",
+      "restored": "Your streak is restored. Study today to make it grow."
+    },
+    "cta": {
+      "start": "Study now to start a new streak",
+      "learn": "Study now"
+    },
+    "restore": {
+      "cardTitle": "Restores this month",
+      "cardSub": "{{left}}/{{total}} left · resets on {{date}}",
+      "cardSubNone": "All {{total}} used · resets on {{date}}",
+      "deadline": "Restore before 23:59 today",
+      "exhaustedHint": "You can start your streak again from 0",
+      "action": "Restore streak",
+      "decline": "Start over from 0",
+      "error": {
+        "offline": "A connection is needed to restore your streak. Please connect and try again.",
+        "unavailable": "This streak can no longer be restored.",
+        "limit": "You have used all restores this month.",
+        "failed": "Could not restore the streak. Please try again."
+      }
+    }
   }
 }

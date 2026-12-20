@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
-import type { LoadError } from '../../../core/application/snapshot';
+import { useOnlineStatus } from './useOnlineStatus';
+import type { LoadError } from '../../core/application/snapshot';
 
 type State<T> = { status: 'loading' } | { status: 'ready'; data: T } | { status: 'error'; kind: LoadError };
 

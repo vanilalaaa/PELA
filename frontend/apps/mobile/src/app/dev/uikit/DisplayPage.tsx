@@ -22,6 +22,8 @@ import {
   SettingsRow,
   SettingsSwitchRow,
   StarRatingInput,
+  StreakRestoreCard,
+  StreakWeek,
   TimePickerSheet,
   SpeedToggle,
   StarRating,
@@ -310,6 +312,7 @@ export function DisplayPage() {
 
       <TimeAndSwitchSection />
       <RatingInputSection />
+      <StreakSection />
       <AnswerSheetSection />
 
       <Section title="BottomNav">
@@ -355,6 +358,26 @@ function RatingInputSection() {
   return (
     <Section title="StarRatingInput">
       <StarRatingInput value={stars} onChange={setStars} starLabel={(n, max) => `${n}/${max}`} />
+    </Section>
+  );
+}
+
+function StreakSection() {
+  return (
+    <Section title="StreakWeek / StreakRestoreCard">
+      <StreakWeek
+        title="Tuần này"
+        days={[
+          { label: 'T2', state: 'done' },
+          { label: 'T3', state: 'done' },
+          { label: 'T4', state: 'restored' },
+          { label: 'T5', state: 'missed' },
+          { label: 'T6', state: 'pending' },
+          { label: 'T7', state: 'future' },
+          { label: 'CN', state: 'future' },
+        ]}
+      />
+      <StreakRestoreCard title="Lượt khôi phục tháng này" subtitle="Còn 2/3 lượt · làm mới ngày 01/10" remaining={2} total={3} />
     </Section>
   );
 }

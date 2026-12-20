@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { useUseCases } from '../../../app/UseCasesContext';
 import type { NotificationPreference, NotificationPreferencePatch } from '../application/types';
 import { normalizeRemindTime } from '../application/remindTime';
-import { useRemoteContent } from './useRemoteContent';
+import { useRemoteContent } from '../../../app/hooks/useRemoteContent';
 
 /**
  * ViewModel 42b Thông báo (UC-27): công tắc đổi ngay trên màn (lạc quan), lưu lên server từng thay đổi;

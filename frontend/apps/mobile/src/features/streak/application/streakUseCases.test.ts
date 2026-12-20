@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstOfNextMonth, streakMode, weekDays } from './streakUseCases';
+import { firstOfNextMonth, localDate, streakMode, weekDays, weekMonths } from './streakUseCases';
 import type { StreakRestore, StreakStatus } from './types';
 
 const status = (over: Omit<Partial<StreakStatus>, 'restore'> & { restore?: Partial<StreakRestore> } = {}): StreakStatus => ({
@@ -45,5 +45,15 @@ describe('firstOfNextMonth', () => {
   it('ngày 1 tháng sau, qua năm mới', () => {
     expect(firstOfNextMonth('2026-12-16')).toBe('2027-01-01');
     expect(firstOfNextMonth('2026-09-30')).toBe('2026-10-01');
+  });
+});
+
+describe('localDate / weekMonths', () => {
+  it('ngày theo giờ máy, có số 0 đứng đầu', () => {
+    expect(localDate(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05');
+  });
+  it('tuần nằm giữa hai tháng cần cả hai tháng', () => {
+    expect(weekMonths('2026-12-31')).toEqual(['2026-12', '2027-01']);
+    expect(weekMonths('2026-12-16')).toEqual(['2026-12']);
   });
 });

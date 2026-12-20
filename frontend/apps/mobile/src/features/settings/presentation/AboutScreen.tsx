@@ -9,7 +9,7 @@ import { APP_VERSION } from '../../../app/appInfo';
 import { useUseCases } from '../../../app/UseCasesContext';
 import type { RootStackParamList } from '../../../app/navigation/types';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
-import { useRemoteContent } from './useRemoteContent';
+import { useRemoteContent } from '../../../app/hooks/useRemoteContent';
 
 /** Giới thiệu (Settings.About, openapi `/settings/about`): mô tả, điều khoản, chính sách, hỗ trợ; liên kết null thì ẩn. */
 export function AboutScreen() {

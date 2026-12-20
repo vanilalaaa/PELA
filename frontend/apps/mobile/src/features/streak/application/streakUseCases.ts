@@ -66,3 +66,16 @@ export function createStreakUseCases(repo: StreakRepository): StreakUseCases {
     getHistory: (month) => repo.getHistory(month),
   };
 }
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** Ngày theo giờ máy, dạng YYYY-MM-DD. */
+export function localDate(now: Date): string {
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/** Các tháng (YYYY-MM) mà tuần chứa `today` chạm tới, để tải lịch đủ bảy ngày khi tuần nằm giữa hai tháng. */
+export function weekMonths(today: string): string[] {
+  const days = weekDays(today, [], false);
+  return [...new Set(days.map((d) => d.date.slice(0, 7)))];
+}
