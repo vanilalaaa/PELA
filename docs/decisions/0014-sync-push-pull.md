@@ -31,8 +31,8 @@ K36 - thời hạn và streak:
 - Nhận khi `received_at - 3 ngày ≤ completed_at ≤ received_at + 5 phút` (`sync.offline_max_age_days`,
   `sync.clock_skew_minutes`). Ngày của phiên tính theo `completed_at`, giờ địa phương của learner; được tính streak.
 - Mốc đồng bộ cuối của thiết bị: outbox luôn gửi hết bản ghi chờ, nên phiên có `completed_at` trước mốc mà giờ mới gửi là bất
-  thường. Vẫn chấm, cập nhật SM-2, cộng sao, nhưng không nối streak; lý do ghi vào `sync_log`. Đây là chặn chính cho việc
-  chỉnh lùi giờ để vá streak.
+  thường. Vẫn chấm, cập nhật SM-2, cộng sao, nhưng không nối streak; lý do ghi vào `sync_log`. Luật này chặn việc
+  chỉnh lùi giờ trên app bình thường, không chặn được client bị sửa (xem giới hạn bên dưới).
 - Quá 3 ngày → `OFFLINE_SESSION_EXPIRED`, app báo người học và xoá khỏi outbox.
 - Phiên thứ hai cùng ngày → `duplicate` (BR-5).
 - Sao đến muộn sang tuần mới: ADR 0007 mục 5.
@@ -43,7 +43,11 @@ Chi tiết thêm để luật mốc đồng bộ không phạt nhầm:
   push `success` với `hasMore = false` mới tạo mốc.
 - Push rỗng được phép và là bước đầu của mọi lần đồng bộ. Nếu không, thiết bị không có gì để gửi sẽ không bao giờ có mốc.
 - So với mốc cũng cho lệch 5 phút như khi so với `received_at`.
-- Giới hạn còn lại: thiết bị chưa từng đồng bộ (mới cài lại) không có mốc, chỉ còn chặn 3 ngày.
+- Giới hạn còn lại: mốc gắn với `deviceId` do client cấp. Thiết bị chưa từng đồng bộ (mới cài lại) hoặc client cố ý đổi
+  `deviceId` thì không có mốc, khi đó chỉnh lùi giờ trong 3 ngày vẫn nối được streak. Chấp nhận ở R1.0.
+- Phiên do app sinh: seed và id là công thức chung với client nên không chứng minh được phiên là thật. Server kiểm thêm cỡ bài,
+  từ lặp và vị trí câu theo luật của `composeChallenge`, để không gửi bài một câu lấy trọn sao. Dùng khoảng cỡ bài của setting
+  thay vì đúng cỡ hiện tại, vì learner có thể đổi mục tiêu phút học sau khi làm bài.
 
 K37 - cấu hình: `pull` trả `config { version, values }` theo whitelist (số câu Daily, Weekly và số từ tối thiểu của Weekly, tham
 số SM-2, bảng sao, `generatorVersion`), chỉ khi version đổi. App có sẵn giá trị mặc định. Cấu hình phía app chỉ để sinh đề và

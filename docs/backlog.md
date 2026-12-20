@@ -203,6 +203,8 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
   - Mobile chuyển outbox sang `push`, kéo bằng `pull` (phần việc ở ADR 0014, mục Hệ quả).
   - Sau khi mobile chuyển: `POST /lessons/{id}/complete` bỏ qua `completedAt`. Trước đó vẫn chỉnh lùi giờ trong 3 ngày được.
   - Cài đặt của người dùng (giao diện, ngôn ngữ, nhắc học…) không có trong hợp đồng sync; đổi khi có mạng qua endpoint riêng.
+  - Phiên Challenge do app sinh: `source` (`due_review`, `weak`, `new_vocab`) chưa đối chiếu với thẻ thật đến hạn lúc làm bài.
+  - Mốc đồng bộ (K36) theo `deviceId` do client cấp: đổi `deviceId` thì né được, còn chặn 3 ngày (ADR 0014).
   - V28 chưa chạy trên Supabase dev.
 
 ## Admin web

@@ -2612,7 +2612,8 @@ export interface paths {
          *     - **Chống chỉnh lùi giờ (K36):** mốc là `sync_started_at` của lần push gần nhất từ cùng `deviceId` có
          *       `status = success` và `hasMore = false`. Challenge hoặc Lesson có `completedAt` trước mốc quá `sync.clock_skew_minutes` mà giờ mới
          *       gửi là bất thường: vẫn chấm, cập nhật SM-2 và cộng sao, nhưng không nối streak (`outcome.streakCounted = false`),
-         *       lý do ghi ở `sync_log`. Thiết bị chưa có mốc thì không áp dụng.
+         *       lý do ghi ở `sync_log`. Thiết bị chưa có mốc thì không áp dụng; `deviceId`
+         *       do client cấp, nên luật này không chặn được client cố ý đổi `deviceId`.
          *     - Đẩy xong, client gọi `GET /sync/pull` để nhận SM-2 và tiến độ mới.
          *     - Final Test, Placement, Level-up, nộp Writing để chấm và tạo đề AI cần mạng (Offline.OnlineOnly), không đi qua đây.
          *     - Mỗi lần gọi ghi một dòng `sync_log` (giữ `sync.log_retention_days` ngày, DI-2).
@@ -3283,7 +3284,16 @@ export interface components {
                  *     `composeChallenge` và `generateItems` với seed = fnv1a32("{userId}:{date}:{type}"), `sessionId` =
                  *     `deterministicQuestionId(seed, 0)`. Server kiểm `sessionId`, câu có khớp từ vựng
                  *     (`isPayloadConsistentWithVocab`) và learner có quyền với từ đó; sai → `rejected`
-                 *     `OFFLINE_SESSION_INVALID`. Đáp án đúng luôn do server suy từ kho từ. `challengeDate` phải là
+                 *     `OFFLINE_SESSION_INVALID`. Cỡ bài và bộ từ phải đúng luật của `composeChallenge`, sai → `rejected`
+                 *     `OFFLINE_SESSION_INVALID` với `details.field = items`:
+                 *     - `position` chạy liên tục từ 1 tới số câu.
+                 *     - Daily: số câu trong khoảng nhỏ nhất đến lớn nhất của `dailySizeByMinutes` (hiện 10-15), mỗi từ một
+                 *       câu. Chỉ được ít câu hơn khi kho từ của cấp và thẻ trong pool không đủ.
+                 *     - Weekly: số câu tối đa là mức lớn nhất của `weeklySizeByMinutes` (hiện 40), ít nhất `weeklyMinWords`
+                 *       từ khác nhau, mỗi từ tối đa 2 câu. Chỉ được ít hơn mức nhỏ nhất (hiện 25) khi mọi từ đã lặp 2 lần.
+                 *
+                 *     App lấy cỡ bài theo mục tiêu phút học của learner từ `config` của `GET /sync/pull`.
+                 *     Đáp án đúng luôn do server suy từ kho từ. `challengeDate` phải là
                  *     ngày của `completedAt` theo giờ learner, sai → `OFFLINE_SESSION_INVALID`. Ngày đó đã có phiên khác hoàn
                  *     thành → `duplicate` (BR-5, K36): không chấm phiên này, `outcome` là kết quả của phiên đã có. Phiên khác
                  *     còn dở thì bị phiên này thay.
