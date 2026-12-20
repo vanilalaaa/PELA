@@ -64,7 +64,12 @@ export function BottomNav({ active, onChange, rankBadgeCount, bottomInset = 0, t
             <View key={selected ? 'on' : 'off'} style={[styles.pill, selected && { backgroundColor: c.pill }]}>
               <PelaIcon name={icon} size={24} state={selected ? 'default' : 'inactive'} />
             </View>
-            <Text style={[theme.typeScale.navLabel, { color: selected ? c.fgActive : c.fg }]} numberOfLines={1}>
+            <Text
+              style={[theme.typeScale.navLabel, styles.label, { color: selected ? c.fgActive : c.fg }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+            >
               {label}
             </Text>
             {key === 'leaderboard' && showBadge ? (
@@ -81,7 +86,9 @@ export function BottomNav({ active, onChange, rankBadgeCount, bottomInset = 0, t
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', paddingTop: 6, paddingHorizontal: 8, borderTopWidth: 1, width: '100%' },
-  item: { flex: 1, alignItems: 'center', gap: 3, minHeight: 44, justifyContent: 'center' },
+  item: { flex: 1, alignItems: 'center', gap: 3, minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
+  // Cỡ chữ hệ thống lớn: nhãn một dòng, tự co để không dính nhau.
+  label: { alignSelf: 'stretch', textAlign: 'center' },
   // Bo bằng nửa chiều cao (pill 56×32): khớp radius/full của pill.
   pill: { width: 56, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   // Figma: badge 18, viền trắng 2, đặt lệch phải pill (left 54.75 trong mục rộng ~75), top -2.
