@@ -110,7 +110,6 @@ Nhật ký các chỗ Figma chưa khớp hoặc chưa đủ so với SRS (`docs/
 | GAP-99 | mobile | 42b Notifications | UC-27, UC-13 | Công tắc "Huy hiệu mới đạt được" | Figma có 9 công tắc; openapi `NotificationSettings` có 8 | Bỏ công tắc này (không tạo API-62): UC-13 hiện thông báo huy hiệu trong app ngay, luôn bật | nhỏ | đã duyệt |
 | GAP-100 | mobile | 33 Streak | UC-13, BR-11 | Lịch tháng của Streak | Figma 33 chỉ có StreakWeek; lịch tháng chưa có frame | Không dựng lịch tháng; chỉ StreakWeek dựng từ `/streak/history` (endpoint đã hỗ trợ tháng, để việc sau) | nhỏ | đã duyệt |
 | GAP-101 | mobile | 42 Settings | UC-31 | "Lắc máy để báo cáo" (`source = shake`) | Cần `expo-sensors` (thư viện native mới) | **Việc sau:** chưa có công tắc, chưa thêm thư viện; báo lỗi chỉ dùng `source = settings` | nhỏ | chờ xác nhận thư viện |
-| GAP-102 | mobile | 33d Streak Restore | UC-13, BR-27 | Số ngày streak đang chờ khôi phục | Figma 33d hiện số "5" đang chờ; `GET /streak` trả `currentStreak` = 0 khi streak đã đứt | Chỉ phần số bị thiếu: app hiện chữ "Streak đang chờ khôi phục" thay cho số "5". Phần còn lại của 33d đã đủ: chấm lượt ●●○ lấy từ `restore.restoresUsed` / `restoresPerMonth`, bong bóng, nút Khôi phục và Bỏ qua. Cần Văn xác nhận có trả số streak đang chờ không (xem docs/api-requests.md, mục U12) | nhỏ | cần duyệt |
 | GAP-103 | mobile | 49 Rate App | UC-28 | Nhãn 1, 3, 4 sao; trạng thái đã gửi; lỗi gửi | Figma chỉ vẽ 2 sao ("Tạm được") và 5 sao ("Tuyệt vời") | Tự dựng nhãn "Chưa tốt", "Khá ổn", "Tốt"; trạng thái đã gửi (mascot mừng + lời cảm ơn + Đóng); lỗi/offline bằng InlineAlert, giữ số sao và góp ý để gửi lại | nhỏ | cần duyệt |
 | GAP-104 | mobile | 42b Notifications | UC-27 | Chọn giờ nhắc | Figma chỉ có dòng "Giờ nhắc 20:00", không có bộ chọn | BottomSheet hai cột giờ/phút, phút bước 5, không thêm thư viện native | nhỏ | cần duyệt |
 | GAP-105 | mobile | 33d Streak Restore | BR-27 | Hết lượt khôi phục | Figma chỉ vẽ còn lượt | Thẻ "Đã dùng hết 3 lượt · làm mới ngày …", nút Khôi phục tắt, bong bóng coral; ngày đã khôi phục trên lịch có ô riêng (viền đứt, mũi tên) | nhỏ | cần duyệt |
@@ -134,9 +133,8 @@ Chỗ app cố ý khác Figma: Figma vẽ khác SRS (app làm theo SRS), hoặc 
 | 19–23, 26, 36, 38 | Header làm bài không thống nhất giữa các frame: pill sao ở Thử thách và Luyện nghe, không pill ở Bài học và Final Test (số câu chỉ nằm trong dòng nhãn "Câu n/N") | Mọi màn làm bài dùng pill đếm "n/N" thay pill sao; dòng nhãn chỉ giữ ngữ cảnh (quyết định thiết kế, GAP-97) |
 | 20–23, 36 | Từ Anh 34 (display), câu điền 17 nghiêng, nghĩa Việt (22 ghép chữ) 28 màu xanh, chữ cái ô 18 | Từ/câu Anh `questionMain` 24; nghĩa Việt `h3` 18 màu chữ phụ; chip, ô chữ, nhãn đáp án chung `answerLabel` 16 (GAP-97) |
 | 42b | 9 công tắc, có "Huy hiệu mới đạt được" | 8 công tắc theo openapi; thông báo huy hiệu luôn hiện trong app (UC-13), GAP-99 |
-| 33, 33c, 33d | "Hoàn thành ít nhất 1 bài học", lời thoại "mình", "nha", "nhé!" | "Phiên học" (BR-11 tính mọi loại phiên), câu chuẩn mực, không chấm than |
+| 33, 33c, 33d | "Hoàn thành ít nhất 1 bài học", lời thoại "mình", "nha", "nhé!" (33d: "Khôi phục chuỗi 5 ngày nha?") | "Phiên học" (BR-11 tính mọi loại phiên), câu chuẩn mực, không chấm than |
 | 33 | Ô khôi phục (không có trong Figma) | StreakDay thêm trạng thái Restored (GAP-105); trên StreakScreen ô khôi phục hiện như ô Done |
-| 33d | Số streak đang chờ khôi phục | Không hiện số (GAP-102) |
 | 33 | Chỉ StreakWeek | Giữ nguyên, không dựng lịch tháng (GAP-100) |
 | 49, 50, 33d, 30b | "Huỷ", "Xoá", "Khôi phục"… viết "Huỷ/Xoá" | Chính tả "Hủy/Xóa/hòa/khóa" |
 | 49 | Dialog đè lên màn Hồ sơ làm mờ | Dialog đè lên màn trước bằng lớp phủ tối (không làm mờ nền: React Native không có blur sẵn, không thêm thư viện); mở từ Cài đặt |
