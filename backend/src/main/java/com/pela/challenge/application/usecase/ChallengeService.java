@@ -11,6 +11,7 @@ import com.pela.gamification.domain.SessionSource;
 import com.pela.identity.application.port.in.LearnerLevelUseCase;
 import com.pela.onboarding.application.port.in.LearnerPreferencesUseCase;
 import com.pela.roadmap.application.port.in.VocabularyCatalogUseCase;
+import com.pela.roadmap.application.port.in.VocabularyCatalogUseCase.WordDetail;
 import com.pela.shared.application.port.out.SettingsPort;
 import com.pela.shared.application.port.out.TransactionPort;
 import com.pela.shared.domain.CefrLevel;
@@ -41,6 +42,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -78,7 +81,22 @@ public class ChallengeService implements ChallengeUseCase {
     }
 
     @Override
-    public ChallengeSession daily(UUID userId) {
+    public OpenedChallenge daily(UUID userId) {
+        return withWords(userId, openDaily(userId));
+    }
+
+    @Override
+    public OpenedChallenge weekly(UUID userId) {
+        return withWords(userId, openWeekly(userId));
+    }
+
+    private OpenedChallenge withWords(UUID userId, ChallengeSession session) {
+        Set<UUID> ids = session.items().stream().map(i -> i.question().vocabId()).collect(Collectors.toSet());
+        return new OpenedChallenge(session, vocabulary.wordDetails(userId, ids).stream()
+                .collect(Collectors.toMap(WordDetail::vocabId, Function.identity())));
+    }
+
+    private ChallengeSession openDaily(UUID userId) {
         LocalDate today = clock.today(userId);
         var existing = store.findByDate(userId, today);
         if (existing.isPresent()) {
@@ -95,8 +113,7 @@ public class ChallengeService implements ChallengeUseCase {
         return create(userId, today, plan, in);
     }
 
-    @Override
-    public ChallengeSession weekly(UUID userId) {
+    private ChallengeSession openWeekly(UUID userId) {
         LocalDate today = clock.today(userId);
         if (ChallengePolicy.typeOn(today) != ChallengeType.WEEKLY) {
             throw new ConflictException("WEEKLY_NOT_TODAY", "The Weekly Challenge is available on Sundays",

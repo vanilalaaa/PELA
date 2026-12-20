@@ -112,7 +112,6 @@ class ChallengeIT extends PostgresIntegrationTest {
         assertThat(first.get("totalCount").asInt()).isEqualTo(10);
         assertThat(first.get("items").get(0).get("source").asText()).isEqualTo("due_review");
         assertThat(first.get("items").get(9).get("source").asText()).isEqualTo("new_vocab");
-        assertThat(first.get("items").get(0).has("correctAnswer")).isFalse();
         // BR-5: gọi lại cùng ngày trả đúng phiên
         assertThat(getJson("/v1/challenge/daily").get("sessionId")).isEqualTo(first.get("sessionId"));
         mvc.perform(as(get("/v1/challenge/weekly"))).andExpect(status().isConflict())
@@ -200,6 +199,39 @@ class ChallengeIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.alreadyCompleted").value(false))
                 .andExpect(jsonPath("$.starsEarned").value(5))
                 .andExpect(jsonPath("$.currentStreak").value(1));
+    }
+
+    @Test
+    void itemsCarryAnswerAndWordButServerStillGrades() throws Exception {
+        putInPool(4);
+        JsonNode opened = getJson("/v1/challenge/daily");
+        UUID sessionId = UUID.fromString(opened.get("sessionId").asText());
+        JsonNode first = opened.at("/items/0");
+        UUID vocabId = UUID.fromString(first.get("vocabId").asText());
+        jdbc.update("UPDATE vocabulary SET ipa = '/test/', part_of_speech = 'noun', example_meaning = 'Nghĩa câu' "
+                + "WHERE vocab_id = ?", vocabId);
+        JsonNode word = getJson("/v1/challenge/daily").at("/items/0/word");
+        var row = jdbc.queryForMap("SELECT word, meaning, example_sentence FROM vocabulary WHERE vocab_id = ?", vocabId);
+        assertThat(word.get("word").asText()).isEqualTo(row.get("word"));
+        assertThat(word.get("meaning").asText()).isEqualTo(row.get("meaning"));
+        assertThat(word.get("exampleSentence").asText(null)).isEqualTo(row.get("example_sentence"));
+        assertThat(word.get("ipa").asText()).isEqualTo("/test/");
+        assertThat(word.get("partOfSpeech").asText()).isEqualTo("noun");
+        assertThat(word.get("exampleMeaning").asText()).isEqualTo("Nghĩa câu");
+
+        // Đáp án trả về khớp cách server chấm; câu cố ý sai vẫn bị tính sai (BR-23)
+        var body = JSON.createObjectNode();
+        var answers = body.putArray("answers");
+        for (JsonNode item : opened.get("items")) {
+            boolean wrong = item.get("position").asInt() == 1;
+            answers.addObject().put("itemId", item.get("itemId").asText())
+                    .put("answer", wrong ? "nope" : item.get("correctAnswer").asText());
+        }
+        mvc.perform(as(post("/v1/challenge/" + sessionId + "/complete")).contentType(MediaType.APPLICATION_JSON)
+                        .content(body.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.correctCount").value(9))
+                .andExpect(jsonPath("$.starsEarned").value(4));
     }
 
     void completeLessons() {

@@ -51,7 +51,8 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
   - Mobile (khi làm Challenge offline): dựng phiên Chủ nhật theo cùng luật K9 (cần danh sách từ đã học và
     `challenge.weekly.min_words`), xử lý `alreadyCompleted` thay cho 409 khi gửi lại từ outbox.
 - **Yêu cầu API từ PR mobile #37 (chốt 20/12/2026):**
-  - API-59 (trả đáp án trong `ChallengeSession`): không làm; phiên vẫn không kèm đáp án, app không báo đúng/sai từng câu.
+  - API-59: backend xong. `GET /challenge/daily|weekly` trả `correctAnswer` và `word` cho từng câu để app báo đúng/sai ngay
+    như Lesson và Listening; server vẫn chấm lại khi nộp (BR-23). Mobile: bỏ DTO tạm `PENDING API-59`.
   - API-60: backend xong. `POST /challenge/{id}/complete` trả `reviewWords` (từ của câu sai), `GET /challenge/daily|weekly` cũng
     trả khi phiên đã xong. App dùng danh sách này thay vì tự lập từ câu sai.
   - API-61: backend xong. `LeaderboardEntry.cefrLevel`; `featuredBadges` giữ nguyên vì BR-22 và UC-04 POST-2 yêu cầu huy hiệu
