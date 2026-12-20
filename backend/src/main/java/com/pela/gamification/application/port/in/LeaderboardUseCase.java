@@ -15,8 +15,9 @@ public interface LeaderboardUseCase {
     record FeaturedBadge(UUID badgeId, String name, String iconUrl, String category, int tier) {
     }
 
-    record Entry(int rank, UUID userId, String fullName, String username, String avatarUrl, int starTotal,
-            List<FeaturedBadge> featuredBadges, boolean isMe) {
+    /** @param cefrLevel bậc học hiện tại (API-61); null khi chưa xếp lớp */
+    record Entry(int rank, UUID userId, String fullName, String username, String avatarUrl, String cefrLevel,
+            int starTotal, List<FeaturedBadge> featuredBadges, boolean isMe) {
     }
 
     /**
