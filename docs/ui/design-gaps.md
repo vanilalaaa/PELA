@@ -110,11 +110,12 @@ Nhật ký các chỗ Figma chưa khớp hoặc chưa đủ so với SRS (`docs/
 | GAP-99 | mobile | 42b Notifications | UC-27, UC-13 | Công tắc "Huy hiệu mới đạt được" | Figma có 9 công tắc; openapi `NotificationSettings` có 8 | Bỏ công tắc này (không tạo API-62): UC-13 hiện thông báo huy hiệu trong app ngay, luôn bật | nhỏ | đã duyệt |
 | GAP-100 | mobile | 33 Streak | UC-13, BR-11 | Lịch tháng của Streak | Figma 33 chỉ có StreakWeek; lịch tháng chưa có frame | Không dựng lịch tháng; chỉ StreakWeek dựng từ `/streak/history` (endpoint đã hỗ trợ tháng, để việc sau) | nhỏ | đã duyệt |
 | GAP-101 | mobile | 42 Settings | UC-31 | "Lắc máy để báo cáo" (`source = shake`) | Cần `expo-sensors` (thư viện native mới) | **Việc sau:** chưa có công tắc, chưa thêm thư viện; báo lỗi chỉ dùng `source = settings` | nhỏ | chờ xác nhận thư viện |
-| GAP-102 | mobile | 33d Streak Restore | UC-13, BR-27 | Số ngày streak đang chờ khôi phục | Figma 33d hiện số "5" đang chờ; `GET /streak` trả `currentStreak` = 0 khi streak đã đứt | App không hiện số khi chờ khôi phục (chỉ chữ "Streak đang chờ khôi phục"); cần Văn xác nhận có trả số này không (xem docs/api-requests.md, mục U12) | nhỏ | cần duyệt |
+| GAP-102 | mobile | 33d Streak Restore | UC-13, BR-27 | Số ngày streak đang chờ khôi phục | Figma 33d hiện số "5" đang chờ; `GET /streak` trả `currentStreak` = 0 khi streak đã đứt | Chỉ phần số bị thiếu: app hiện chữ "Streak đang chờ khôi phục" thay cho số "5". Phần còn lại của 33d đã đủ: chấm lượt ●●○ lấy từ `restore.restoresUsed` / `restoresPerMonth`, bong bóng, nút Khôi phục và Bỏ qua. Cần Văn xác nhận có trả số streak đang chờ không (xem docs/api-requests.md, mục U12) | nhỏ | cần duyệt |
 | GAP-103 | mobile | 49 Rate App | UC-28 | Nhãn 1, 3, 4 sao; trạng thái đã gửi; lỗi gửi | Figma chỉ vẽ 2 sao ("Tạm được") và 5 sao ("Tuyệt vời") | Tự dựng nhãn "Chưa tốt", "Khá ổn", "Tốt"; trạng thái đã gửi (mascot mừng + lời cảm ơn + Đóng); lỗi/offline bằng InlineAlert, giữ số sao và góp ý để gửi lại | nhỏ | cần duyệt |
 | GAP-104 | mobile | 42b Notifications | UC-27 | Chọn giờ nhắc | Figma chỉ có dòng "Giờ nhắc 20:00", không có bộ chọn | BottomSheet hai cột giờ/phút, phút bước 5, không thêm thư viện native | nhỏ | cần duyệt |
 | GAP-105 | mobile | 33d Streak Restore | BR-27 | Hết lượt khôi phục | Figma chỉ vẽ còn lượt | Thẻ "Đã dùng hết 3 lượt · làm mới ngày …", nút Khôi phục tắt, bong bóng coral; ngày đã khôi phục trên lịch có ô riêng (viền đứt, mũi tên) | nhỏ | cần duyệt |
-| GAP-106 | mobile | 42 Settings, 28 Profile | UC-01, BR-13 | Đăng xuất | Figma 28 có nút Đăng xuất ở Hồ sơ; 42 không có hàng này | Thêm hàng "Đăng xuất" ở cuối Cài đặt (mở hộp 50, có biến thể cảnh báo BR-13 khi còn dữ liệu chưa đồng bộ, tính cả báo lỗi đang chờ). Hồ sơ vẫn giữ nút cũ, chờ quyết định bỏ trùng | nhỏ | cần duyệt |
+| GAP-106 | mobile | 42 Settings, 28 Profile | UC-01, BR-13 | Đăng xuất | Figma 28 có nút Đăng xuất ở Hồ sơ; 42 không có hàng này | Thêm hàng "Đăng xuất" ở cuối Cài đặt (mở hộp 50, có biến thể cảnh báo BR-13 khi còn dữ liệu chưa đồng bộ, tính cả báo lỗi đang chờ). Hồ sơ giữ nút Đăng xuất vì Figma 28 có nút này; cả hai dùng chung hộp 50 và `prepareLogout` | nhỏ | cần duyệt |
+| GAP-107 | mobile | 42 Settings | UC-31 | Biểu tượng hàng Hộp thư thông báo, Báo lỗi, Trợ giúp, Giới thiệu | Figma 42 không có các hàng này và design system không có icon tương ứng | Dùng icon thay thế MailOpen, Warning, Chat, Info; các hàng có trong Figma 42 (Hồ sơ, Mật khẩu, Email, Xếp hạng, Thông báo, Chặn, Đánh giá, Xóa) dùng đúng icon Figma | nhỏ | cần duyệt |
 
 ## Figma lệch SRS
 
@@ -134,10 +135,12 @@ Chỗ app cố ý khác Figma: Figma vẽ khác SRS (app làm theo SRS), hoặc 
 | 20–23, 36 | Từ Anh 34 (display), câu điền 17 nghiêng, nghĩa Việt (22 ghép chữ) 28 màu xanh, chữ cái ô 18 | Từ/câu Anh `questionMain` 24; nghĩa Việt `h3` 18 màu chữ phụ; chip, ô chữ, nhãn đáp án chung `answerLabel` 16 (GAP-97) |
 | 42b | 9 công tắc, có "Huy hiệu mới đạt được" | 8 công tắc theo openapi; thông báo huy hiệu luôn hiện trong app (UC-13), GAP-99 |
 | 33, 33c, 33d | "Hoàn thành ít nhất 1 bài học", lời thoại "mình", "nha", "nhé!" | "Phiên học" (BR-11 tính mọi loại phiên), câu chuẩn mực, không chấm than |
-| 33 | Ô Done có lửa trắng | Dấu tích trắng (app chưa có glyph lửa trắng); StreakDay thêm trạng thái Restored (GAP-105) |
+| 33 | Ô khôi phục (không có trong Figma) | StreakDay thêm trạng thái Restored (GAP-105); trên StreakScreen ô khôi phục hiện như ô Done |
 | 33d | Số streak đang chờ khôi phục | Không hiện số (GAP-102) |
 | 33 | Chỉ StreakWeek | Giữ nguyên, không dựng lịch tháng (GAP-100) |
 | 49, 50, 33d, 30b | "Huỷ", "Xoá", "Khôi phục"… viết "Huỷ/Xoá" | Chính tả "Hủy/Xóa/hòa/khóa" |
 | 49 | Dialog đè lên màn Hồ sơ làm mờ | Dialog đè lên màn trước bằng lớp phủ tối (không làm mờ nền: React Native không có blur sẵn, không thêm thư viện); mở từ Cài đặt |
 | 30b | Màn "Đã gửi báo cáo" cho báo cáo người dùng (UC-26) | Báo cáo người dùng giữ toast kèm "Chặn người này" (đã duyệt ở U11); màn 30b dùng cho trạng thái đã gửi của báo lỗi ứng dụng |
-| 42 | Biểu tượng hàng Báo lỗi, Trợ giúp, Hộp thư | Warning, Chat, MailOpen (không có icon riêng trong Figma) |
+| 49 | Mascot tư thế cầm cờ; lời "Mình có thể làm gì tốt hơn?", "Tuyệt vời!" | `Mascot` chưa có tư thế cầm cờ nên dùng `wave`; lời theo giọng chuẩn mực |
+| 50 | Hai nút cạnh nhau | Màn 360dp xếp hai nút dọc khi nhãn không vừa (`ConfirmDialog.labelsFit`); bỏ công tắc "KHÁC / Huy hiệu" vì chưa có API-62 |
+| 42 | Hàng Hộp thư, Báo lỗi, Trợ giúp, Giới thiệu, Đăng xuất | Thêm theo SRS (UC-27, UC-31, UC-01); icon thay thế ghi ở GAP-107 |
