@@ -16,6 +16,7 @@ import com.pela.shared.domain.exception.ValidationFailedException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -25,6 +26,7 @@ import org.springframework.stereotype.Service;
 public class RecordSessionCompletedService implements RecordSessionCompletedUseCase {
 
     static final String STREAK_MILESTONES_SETTING = "streak.milestones";
+    private static final int STREAK_LOOKBACK_DAYS = 3660;
 
     private final GamificationStorePort store;
     private final AccumulateFinalTestUnlockStarsUseCase unlock;
@@ -76,9 +78,7 @@ public class RecordSessionCompletedService implements RecordSessionCompletedUseC
                     || !store.completedBefore(c.userId(), source.code(), c.itemId(), c.sourceId());
             store.incrementStats(c.userId(), countSession ? counterOf(source) : null, starsAdded);
 
-            StreakState after = StreakPolicy.recordActivity(before, day);
-            store.saveStreak(c.userId(), after);
-            store.markStreakDay(c.userId(), day, "active");
+            StreakState after = c.countStreak() ? recordStreak(c.userId(), before, day) : before;
             streakMilestone(c.userId(), before, after, now);
 
             // BR-20 (ADR 0007): Listening chỉ phần tăng (BR-36); Daily/Weekly/Writing/Lesson đủ rating. Roadmap quyết
@@ -93,6 +93,20 @@ public class RecordSessionCompletedService implements RecordSessionCompletedUseC
         });
         notifier.earned(c.userId(), result.newBadgeIds());
         return result;
+    }
+
+    private StreakState recordStreak(UUID userId, StreakState before, LocalDate day) {
+        store.markStreakDay(userId, day, "active");
+        StreakState after = StreakPolicy.recordActivity(before, day);
+        if (before.lastActiveDate() != null && day.isBefore(before.lastActiveDate())) {
+            // Bài offline đồng bộ sau một ngày đã ghi: dựng lại chuỗi theo ngày học thật (BR-11, UC-14)
+            Map<LocalDate, String> days = new HashMap<>();
+            store.streakDays(userId, before.lastActiveDate().minusDays(STREAK_LOOKBACK_DAYS), before.lastActiveDate())
+                    .forEach(e -> days.put(e.getKey(), e.getValue()));
+            after = StreakPolicy.recordLateActivity(before, days);
+        }
+        store.saveStreak(userId, after);
+        return after;
     }
 
     private void streakMilestone(UUID userId, StreakState before, StreakState after, Instant at) {

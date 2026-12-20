@@ -2,6 +2,7 @@ package com.pela.challenge.application.port.in;
 
 import com.pela.challenge.domain.ChallengeSession;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -22,6 +23,29 @@ public interface ChallengeUseCase {
 
     /** Mọi câu phải có đáp án, nếu không → 422 CHALLENGE_INCOMPLETE và không ghi gì. Nộp lại trả kết quả đã lưu (K10). */
     CompletedChallenge complete(UUID userId, UUID sessionId, List<Answer> answers);
+
+    /**
+     * K36 (ADR 0014): nộp phiên làm offline, cùng cách chấm với {@link #complete}. {@code completedAt} quá
+     * {@code sync.offline_max_age_days} → 422 OFFLINE_SESSION_EXPIRED; ở tương lai hoặc phiên do app sinh không hợp lệ →
+     * 422 OFFLINE_SESSION_INVALID. Phiên đã nộp, hoặc ngày đó đã có phiên khác hoàn thành (BR-5) → kết quả của phiên đã
+     * có với {@code alreadyCompleted = true}.
+     */
+    CompletedChallenge completeOffline(UUID userId, OfflineCommand command);
+
+    /**
+     * @param offlineSession phiên do app sinh lúc offline; null khi phiên lấy từ server
+     * @param countStreak    false = giờ làm bài bất thường, không nối streak
+     */
+    record OfflineCommand(UUID sessionId, Instant completedAt, List<Answer> answers, OfflineSession offlineSession,
+            boolean countStreak) {
+    }
+
+    record OfflineSession(String type, LocalDate challengeDate, List<OfflineItem> items) {
+    }
+
+    record OfflineItem(UUID itemId, int position, UUID vocabId, String type, String direction, String source,
+            String prompt, List<String> options) {
+    }
 
     record Answer(UUID itemId, String answer, Instant answeredAt) {
     }

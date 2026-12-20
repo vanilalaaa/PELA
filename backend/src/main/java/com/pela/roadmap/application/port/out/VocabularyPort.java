@@ -19,6 +19,9 @@ public interface VocabularyPort {
 
     List<com.pela.shared.domain.generator.VocabEntry> entries(Collection<UUID> vocabIds);
 
+    /** Chỉ kho chung và từ riêng của {@code userId}. */
+    List<com.pela.shared.domain.generator.VocabEntry> entriesVisibleTo(UUID userId, Collection<UUID> vocabIds);
+
     List<com.pela.shared.domain.generator.VocabEntry> publishedLevelVocabulary(String cefrLevel);
 
     /** Từ của Lesson, sắp theo vocab_id. */

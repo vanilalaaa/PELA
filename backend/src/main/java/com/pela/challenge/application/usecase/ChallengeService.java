@@ -30,6 +30,7 @@ import com.pela.srs.application.port.in.ApplyReviewAnswersUseCase.ReviewAnswer;
 import com.pela.srs.application.port.in.GetDueReviewCardsUseCase;
 import com.pela.srs.application.port.in.ReviewPoolQueryUseCase;
 import com.pela.gamification.application.port.in.StreakUseCase;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -45,6 +46,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class ChallengeService implements ChallengeUseCase {
 
+    static final String CLOCK_SKEW_MINUTES = "sync.clock_skew_minutes";
+    static final String OFFLINE_MAX_AGE_DAYS = "sync.offline_max_age_days";
     static final String STAR_BANDS = "star.bands";
     static final String WEEKLY_BONUS = "weekly.bonus_star_on_perfect";
 
@@ -125,7 +128,51 @@ public class ChallengeService implements ChallengeUseCase {
         if (sameDay.isPresent() && !sameDay.get().sessionId().equals(sessionId) && sameDay.get().isCompleted()) {
             throw alreadyCompleted(sameDay.get());
         }
+        return finish(userId, session, answers, clock.now(), true, false);
+    }
+
+    @Override
+    public CompletedChallenge completeOffline(UUID userId, OfflineCommand c) {
+        var stored = store.findById(userId, c.sessionId());
+        if (stored.isPresent() && stored.get().isCompleted()) {
+            return replay(userId, stored.get());
+        }
         Instant now = clock.now();
+        if (c.completedAt().isAfter(now.plus(Duration.ofMinutes(settings.requiredInt(CLOCK_SKEW_MINUTES))))) {
+            throw OfflineSessions.invalid("completedAt");
+        }
+        Instant completedAt = c.completedAt().isAfter(now) ? now : c.completedAt();
+        if (completedAt.isBefore(now.minus(Duration.ofDays(settings.requiredInt(OFFLINE_MAX_AGE_DAYS))))) {
+            throw new ValidationFailedException("OFFLINE_SESSION_EXPIRED", "Session was completed too long ago", null);
+        }
+        boolean generatedOffline = c.offlineSession() != null;
+        ChallengeSession session = generatedOffline
+                ? OfflineSessions.build(userId, c.sessionId(), c.offlineSession(), clock.dateOf(userId, completedAt),
+                        ids -> vocabulary.entriesVisibleTo(userId, ids), now)
+                : stored.orElseThrow(() -> new NotFoundException("CHALLENGE_NOT_FOUND", "Challenge not found", null));
+        var sameDay = store.findByDate(userId, session.challengeDate());
+        if (sameDay.isPresent() && sameDay.get().isCompleted()) {
+            return replay(userId, sameDay.get()); // BR-5, K36: mỗi ngày một phiên
+        }
+        if (generatedOffline && !selection.isPossible(session.type(),
+                session.items().stream().map(i -> i.question().vocabId()).toList(), availableForDaily(userId))) {
+            throw OfflineSessions.invalid("items");
+        }
+        return finish(userId, session, c.answers(), completedAt, c.countStreak(), generatedOffline);
+    }
+
+    /** Số từ khác nhau có thể vào Daily: kho của cấp hiện tại và thẻ trong pool. */
+    private int availableForDaily(UUID userId) {
+        Set<UUID> ids = new HashSet<>(selection.inputs(userId).poolIds());
+        levels.currentLevel(userId).ifPresent(level -> vocabulary.levelVocabulary(level.name())
+                .forEach(v -> ids.add(v.vocabId())));
+        return ids.size();
+    }
+
+    /** Chấm và ghi một phiên; {@code replaceStored} = phiên do app sinh, thay phiên còn dở cùng ngày (nếu có). */
+    private CompletedChallenge finish(UUID userId, ChallengeSession session, List<Answer> answers, Instant completedAt,
+            boolean countStreak, boolean replaceStored) {
+        UUID sessionId = session.sessionId();
         Map<UUID, Answer> byItem = new HashMap<>();
         answers.stream().filter(a -> a.answer() != null && !a.answer().isBlank())
                 .forEach(a -> byItem.put(a.itemId(), a));
@@ -143,7 +190,7 @@ public class ChallengeService implements ChallengeUseCase {
             Answer a = byItem.get(q.questionId());
             // BR-23: chấm lại từ đáp án thô và câu đã phát
             boolean ok = q.isCorrect(a.answer());
-            Instant at = a.answeredAt() == null || a.answeredAt().isAfter(now) ? now : a.answeredAt();
+            Instant at = a.answeredAt() == null || a.answeredAt().isAfter(completedAt) ? completedAt : a.answeredAt();
             graded.add(new ChallengeItem(item.position(), item.source(), q, ok, a.answer(), at));
             reviewAnswers.add(new ReviewAnswer(q.vocabId(), ok, at));
             if (ok) {
@@ -155,7 +202,16 @@ public class ChallengeService implements ChallengeUseCase {
                 Boolean.parseBoolean(settings.string(WEEKLY_BONUS).orElse("true")));
         int correctCount = correct;
         return tx.inTransaction(() -> {
-            if (!store.complete(sessionId, stars, now)) {
+            if (replaceStored) {
+                store.deleteInProgress(userId, session.challengeDate());
+                if (!store.insert(session)) {
+                    return replay(userId, store.findByDate(userId, session.challengeDate())
+                            .filter(ChallengeSession::isCompleted)
+                            .orElseThrow(() -> new ConflictException("SESSION_ID_CONFLICT", "sessionId is already used",
+                                    null)));
+                }
+            }
+            if (!store.complete(sessionId, stars, completedAt)) {
                 // Gửi trùng đồng thời: trả kết quả của lần đã ghi
                 return replay(userId, store.findById(userId, sessionId).orElseThrow());
             }
@@ -163,7 +219,7 @@ public class ChallengeService implements ChallengeUseCase {
             var applied = reviews.apply(userId, sessionId, reviewAnswers);
             var recorded = sessions.record(new RecordSessionCompletedUseCase.Command(userId,
                     session.type() == ChallengeType.WEEKLY ? SessionSource.WEEKLY : SessionSource.DAILY, sessionId,
-                    stars, stars, now, null));
+                    stars, stars, completedAt, null, countStreak));
             return new CompletedChallenge(sessionId, session.type().db(), correctCount, total, stars,
                     session.type().maxStars(), recorded.currentStreak(), applied.applied(), recorded.newBadgeIds(),
                     recorded.unlockedTopicIds(), false);

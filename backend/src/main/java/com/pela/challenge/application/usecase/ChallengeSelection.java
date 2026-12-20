@@ -68,6 +68,13 @@ class ChallengeSelection {
                 preferences.dailyGoalMinutes(userId).stream().boxed().findFirst().orElse(null));
     }
 
+    /** Phiên do app sinh có đúng luật chọn từ và cỡ bài không (BR-23). */
+    boolean isPossible(ChallengeType type, List<UUID> vocabIds, int availableDaily) {
+        return ChallengePolicy.isPossibleSelection(type, vocabIds,
+                sizes(type == ChallengeType.WEEKLY ? WEEKLY_SIZE : DAILY_SIZE), settings.requiredInt(WEEKLY_MIN_WORDS),
+                availableDaily);
+    }
+
     /** K9: Chủ nhật đủ từ → Weekly (kèm bộ từ đã chọn); thiếu hoặc ngày thường → Daily. */
     Plan plan(UUID userId, LocalDate date, Inputs in) {
         if (ChallengePolicy.typeOn(date) != ChallengeType.WEEKLY) {

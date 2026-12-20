@@ -56,4 +56,9 @@ public class VocabularyCatalogService implements VocabularyCatalogUseCase {
     public List<com.pela.shared.domain.generator.VocabEntry> entries(java.util.Collection<UUID> vocabIds) {
         return vocabulary.entries(vocabIds);
     }
+
+    @Override
+    public List<com.pela.shared.domain.generator.VocabEntry> entriesVisibleTo(UUID userId, Collection<UUID> vocabIds) {
+        return vocabulary.entriesVisibleTo(userId, vocabIds);
+    }
 }

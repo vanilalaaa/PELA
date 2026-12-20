@@ -70,6 +70,11 @@ final class SrsFakes {
         }
 
         @Override
+        public List<UUID> cardVocabIds(UUID userId, String sinceXid) {
+            return List.copyOf(poolByVocab.keySet());
+        }
+
+        @Override
         public void incrementErrorCounts(UUID userId, java.util.Collection<UUID> vocabIds) {
             errorIncrements.addAll(vocabIds);
         }
