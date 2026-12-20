@@ -1,0 +1,1893 @@
+{
+ "_note": "Bài học và từ vựng của server giả, trích từ db/seed/R__dev_seed.sql (lesson, seed_vocab). vocabId do server giả đặt (seed thật để DB sinh id).",
+ "lessons": [
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000011",
+   "topicId": "70000000-0000-4000-8000-000000000001",
+   "orderIndex": 1,
+   "newWordCount": 10
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000012",
+   "topicId": "70000000-0000-4000-8000-000000000001",
+   "orderIndex": 2,
+   "newWordCount": 10
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000013",
+   "topicId": "70000000-0000-4000-8000-000000000001",
+   "orderIndex": 3,
+   "newWordCount": 8
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000021",
+   "topicId": "70000000-0000-4000-8000-000000000002",
+   "orderIndex": 1,
+   "newWordCount": 10
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000022",
+   "topicId": "70000000-0000-4000-8000-000000000002",
+   "orderIndex": 2,
+   "newWordCount": 10
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000023",
+   "topicId": "70000000-0000-4000-8000-000000000002",
+   "orderIndex": 3,
+   "newWordCount": 8
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000031",
+   "topicId": "70000000-0000-4000-8000-000000000003",
+   "orderIndex": 1,
+   "newWordCount": 8
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000032",
+   "topicId": "70000000-0000-4000-8000-000000000003",
+   "orderIndex": 2,
+   "newWordCount": 8
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000033",
+   "topicId": "70000000-0000-4000-8000-000000000003",
+   "orderIndex": 3,
+   "newWordCount": 8
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000041",
+   "topicId": "70000000-0000-4000-8000-000000000004",
+   "orderIndex": 1,
+   "newWordCount": 8
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000042",
+   "topicId": "70000000-0000-4000-8000-000000000004",
+   "orderIndex": 2,
+   "newWordCount": 8
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000043",
+   "topicId": "70000000-0000-4000-8000-000000000004",
+   "orderIndex": 3,
+   "newWordCount": 8
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000051",
+   "topicId": "70000000-0000-4000-8000-000000000005",
+   "orderIndex": 1,
+   "newWordCount": 8
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000052",
+   "topicId": "70000000-0000-4000-8000-000000000005",
+   "orderIndex": 2,
+   "newWordCount": 8
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000053",
+   "topicId": "70000000-0000-4000-8000-000000000005",
+   "orderIndex": 3,
+   "newWordCount": 8
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000061",
+   "topicId": "70000000-0000-4000-8000-000000000006",
+   "orderIndex": 1,
+   "newWordCount": 8
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000062",
+   "topicId": "70000000-0000-4000-8000-000000000006",
+   "orderIndex": 2,
+   "newWordCount": 8
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000063",
+   "topicId": "70000000-0000-4000-8000-000000000006",
+   "orderIndex": 3,
+   "newWordCount": 8
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000071",
+   "topicId": "70000000-0000-4000-8000-000000000007",
+   "orderIndex": 1,
+   "newWordCount": 8
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000072",
+   "topicId": "70000000-0000-4000-8000-000000000007",
+   "orderIndex": 2,
+   "newWordCount": 8
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000073",
+   "topicId": "70000000-0000-4000-8000-000000000007",
+   "orderIndex": 3,
+   "newWordCount": 8
+  }
+ ],
+ "vocabulary": [
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000011",
+   "word": "passport",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈpɑːspɔːt/",
+   "meaning": "hộ chiếu",
+   "exampleSentence": "Please show your passport at the gate.",
+   "exampleMeaning": "Vui lòng xuất trình hộ chiếu ở cổng.",
+   "vocabId": "c6000000-0000-4000-8000-000000001101"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000011",
+   "word": "ticket",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈtɪkɪt/",
+   "meaning": "vé",
+   "exampleSentence": "I bought a train ticket online.",
+   "exampleMeaning": "Tôi đã mua vé tàu trên mạng.",
+   "vocabId": "c6000000-0000-4000-8000-000000001102"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000011",
+   "word": "luggage",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈlʌɡɪdʒ/",
+   "meaning": "hành lý",
+   "exampleSentence": "My luggage is too heavy.",
+   "exampleMeaning": "Hành lý của tôi quá nặng.",
+   "vocabId": "c6000000-0000-4000-8000-000000001103"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000011",
+   "word": "hotel",
+   "partOfSpeech": "noun",
+   "ipa": "/həʊˈtel/",
+   "meaning": "khách sạn",
+   "exampleSentence": "We stayed at a small hotel near the beach.",
+   "exampleMeaning": "Chúng tôi ở một khách sạn nhỏ gần bãi biển.",
+   "vocabId": "c6000000-0000-4000-8000-000000001104"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000011",
+   "word": "airport",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈeəpɔːt/",
+   "meaning": "sân bay",
+   "exampleSentence": "The airport is far from the city centre.",
+   "exampleMeaning": "Sân bay ở xa trung tâm thành phố.",
+   "vocabId": "c6000000-0000-4000-8000-000000001105"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000011",
+   "word": "map",
+   "partOfSpeech": "noun",
+   "ipa": "/mæp/",
+   "meaning": "bản đồ",
+   "exampleSentence": "Can you show me on the map?",
+   "exampleMeaning": "Bạn chỉ cho tôi trên bản đồ được không?",
+   "vocabId": "c6000000-0000-4000-8000-000000001106"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000011",
+   "word": "tourist",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈtʊərɪst/",
+   "meaning": "khách du lịch",
+   "exampleSentence": "The museum is full of tourists in summer.",
+   "exampleMeaning": "Bảo tàng đông khách du lịch vào mùa hè.",
+   "vocabId": "c6000000-0000-4000-8000-000000001107"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000011",
+   "word": "journey",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈdʒɜːni/",
+   "meaning": "chuyến đi",
+   "exampleSentence": "The journey takes three hours.",
+   "exampleMeaning": "Chuyến đi mất ba tiếng.",
+   "vocabId": "c6000000-0000-4000-8000-000000001108"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000011",
+   "word": "reservation",
+   "partOfSpeech": "noun",
+   "ipa": "/ˌrezəˈveɪʃn/",
+   "meaning": "sự đặt chỗ",
+   "exampleSentence": "I have a reservation for two nights.",
+   "exampleMeaning": "Tôi đã đặt phòng hai đêm.",
+   "vocabId": "c6000000-0000-4000-8000-000000001109"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000011",
+   "word": "platform",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈplætfɔːm/",
+   "meaning": "sân ga",
+   "exampleSentence": "The train leaves from platform 4.",
+   "exampleMeaning": "Tàu khởi hành từ sân ga số 4.",
+   "vocabId": "c6000000-0000-4000-8000-000000001110"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000012",
+   "word": "departure",
+   "partOfSpeech": "noun",
+   "ipa": "/dɪˈpɑːtʃə(r)/",
+   "meaning": "sự khởi hành",
+   "exampleSentence": "Check the departure time on the board.",
+   "exampleMeaning": "Hãy xem giờ khởi hành trên bảng.",
+   "vocabId": "c6000000-0000-4000-8000-000000001201"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000012",
+   "word": "arrival",
+   "partOfSpeech": "noun",
+   "ipa": "/əˈraɪvl/",
+   "meaning": "sự đến nơi",
+   "exampleSentence": "Our arrival was delayed by the rain.",
+   "exampleMeaning": "Việc chúng tôi đến nơi bị trễ vì mưa.",
+   "vocabId": "c6000000-0000-4000-8000-000000001202"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000012",
+   "word": "souvenir",
+   "partOfSpeech": "noun",
+   "ipa": "/ˌsuːvəˈnɪə(r)/",
+   "meaning": "quà lưu niệm",
+   "exampleSentence": "She bought a souvenir for her mother.",
+   "exampleMeaning": "Cô ấy mua quà lưu niệm cho mẹ.",
+   "vocabId": "c6000000-0000-4000-8000-000000001203"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000012",
+   "word": "guide",
+   "partOfSpeech": "noun",
+   "ipa": "/ɡaɪd/",
+   "meaning": "hướng dẫn viên",
+   "exampleSentence": "Our guide speaks three languages.",
+   "exampleMeaning": "Hướng dẫn viên của chúng tôi nói ba thứ tiếng.",
+   "vocabId": "c6000000-0000-4000-8000-000000001204"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000012",
+   "word": "delay",
+   "partOfSpeech": "noun",
+   "ipa": "/dɪˈleɪ/",
+   "meaning": "sự chậm trễ",
+   "exampleSentence": "There is a two-hour delay.",
+   "exampleMeaning": "Có sự chậm trễ hai tiếng.",
+   "vocabId": "c6000000-0000-4000-8000-000000001205"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000012",
+   "word": "customs",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈkʌstəmz/",
+   "meaning": "hải quan",
+   "exampleSentence": "We went through customs quickly.",
+   "exampleMeaning": "Chúng tôi qua hải quan rất nhanh.",
+   "vocabId": "c6000000-0000-4000-8000-000000001206"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000012",
+   "word": "backpack",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈbækpæk/",
+   "meaning": "ba lô",
+   "exampleSentence": "I carry everything in my backpack.",
+   "exampleMeaning": "Tôi mang mọi thứ trong ba lô.",
+   "vocabId": "c6000000-0000-4000-8000-000000001207"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000012",
+   "word": "sightseeing",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈsaɪtsiːɪŋ/",
+   "meaning": "tham quan",
+   "exampleSentence": "We went sightseeing in the old town.",
+   "exampleMeaning": "Chúng tôi đi tham quan phố cổ.",
+   "vocabId": "c6000000-0000-4000-8000-000000001208"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000012",
+   "word": "destination",
+   "partOfSpeech": "noun",
+   "ipa": "/ˌdestɪˈneɪʃn/",
+   "meaning": "điểm đến",
+   "exampleSentence": "Paris is a popular destination.",
+   "exampleMeaning": "Paris là điểm đến được ưa chuộng.",
+   "vocabId": "c6000000-0000-4000-8000-000000001209"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000012",
+   "word": "boarding pass",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈbɔːdɪŋ pɑːs/",
+   "meaning": "thẻ lên máy bay",
+   "exampleSentence": "Keep your boarding pass ready.",
+   "exampleMeaning": "Hãy chuẩn bị sẵn thẻ lên máy bay.",
+   "vocabId": "c6000000-0000-4000-8000-000000001210"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000021",
+   "word": "colleague",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈkɒliːɡ/",
+   "meaning": "đồng nghiệp",
+   "exampleSentence": "My colleague helped me finish the report.",
+   "exampleMeaning": "Đồng nghiệp đã giúp tôi hoàn thành báo cáo.",
+   "vocabId": "c6000000-0000-4000-8000-000000002101"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000021",
+   "word": "deadline",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈdedlaɪn/",
+   "meaning": "hạn chót",
+   "exampleSentence": "The deadline for this project is Friday.",
+   "exampleMeaning": "Hạn chót của dự án này là thứ Sáu.",
+   "vocabId": "c6000000-0000-4000-8000-000000002102"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000021",
+   "word": "meeting",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈmiːtɪŋ/",
+   "meaning": "cuộc họp",
+   "exampleSentence": "We have a team meeting every Monday.",
+   "exampleMeaning": "Nhóm chúng tôi họp vào mỗi thứ Hai.",
+   "vocabId": "c6000000-0000-4000-8000-000000002103"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000021",
+   "word": "salary",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈsæləri/",
+   "meaning": "tiền lương",
+   "exampleSentence": "She asked for a higher salary.",
+   "exampleMeaning": "Cô ấy đề nghị mức lương cao hơn.",
+   "vocabId": "c6000000-0000-4000-8000-000000002104"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000021",
+   "word": "promotion",
+   "partOfSpeech": "noun",
+   "ipa": "/prəˈməʊʃn/",
+   "meaning": "sự thăng chức",
+   "exampleSentence": "He got a promotion last year.",
+   "exampleMeaning": "Anh ấy được thăng chức năm ngoái.",
+   "vocabId": "c6000000-0000-4000-8000-000000002105"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000021",
+   "word": "interview",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈɪntəvjuː/",
+   "meaning": "buổi phỏng vấn",
+   "exampleSentence": "I have a job interview tomorrow.",
+   "exampleMeaning": "Ngày mai tôi có buổi phỏng vấn xin việc.",
+   "vocabId": "c6000000-0000-4000-8000-000000002106"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000021",
+   "word": "schedule",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈʃedjuːl/",
+   "meaning": "lịch trình",
+   "exampleSentence": "My schedule is very busy this week.",
+   "exampleMeaning": "Lịch trình tuần này của tôi rất bận.",
+   "vocabId": "c6000000-0000-4000-8000-000000002107"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000021",
+   "word": "task",
+   "partOfSpeech": "noun",
+   "ipa": "/tɑːsk/",
+   "meaning": "nhiệm vụ",
+   "exampleSentence": "This task should take one hour.",
+   "exampleMeaning": "Nhiệm vụ này mất khoảng một giờ.",
+   "vocabId": "c6000000-0000-4000-8000-000000002108"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000021",
+   "word": "manager",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈmænɪdʒə(r)/",
+   "meaning": "quản lý",
+   "exampleSentence": "Please send the file to your manager.",
+   "exampleMeaning": "Hãy gửi tệp cho quản lý của bạn.",
+   "vocabId": "c6000000-0000-4000-8000-000000002109"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000021",
+   "word": "experience",
+   "partOfSpeech": "noun",
+   "ipa": "/ɪkˈspɪəriəns/",
+   "meaning": "kinh nghiệm",
+   "exampleSentence": "She has five years of experience in sales.",
+   "exampleMeaning": "Cô ấy có năm năm kinh nghiệm bán hàng.",
+   "vocabId": "c6000000-0000-4000-8000-000000002110"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000022",
+   "word": "responsibility",
+   "partOfSpeech": "noun",
+   "ipa": "/rɪˌspɒnsəˈbɪləti/",
+   "meaning": "trách nhiệm",
+   "exampleSentence": "Training new staff is my responsibility.",
+   "exampleMeaning": "Đào tạo nhân viên mới là trách nhiệm của tôi.",
+   "vocabId": "c6000000-0000-4000-8000-000000002201"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000022",
+   "word": "contract",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈkɒntrækt/",
+   "meaning": "hợp đồng",
+   "exampleSentence": "Read the contract before you sign it.",
+   "exampleMeaning": "Hãy đọc hợp đồng trước khi ký.",
+   "vocabId": "c6000000-0000-4000-8000-000000002202"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000022",
+   "word": "overtime",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈəʊvətaɪm/",
+   "meaning": "làm thêm giờ",
+   "exampleSentence": "We worked overtime to finish on time.",
+   "exampleMeaning": "Chúng tôi làm thêm giờ để kịp tiến độ.",
+   "vocabId": "c6000000-0000-4000-8000-000000002203"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000022",
+   "word": "department",
+   "partOfSpeech": "noun",
+   "ipa": "/dɪˈpɑːtmənt/",
+   "meaning": "phòng ban",
+   "exampleSentence": "He works in the marketing department.",
+   "exampleMeaning": "Anh ấy làm ở phòng marketing.",
+   "vocabId": "c6000000-0000-4000-8000-000000002204"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000022",
+   "word": "report",
+   "partOfSpeech": "noun",
+   "ipa": "/rɪˈpɔːt/",
+   "meaning": "báo cáo",
+   "exampleSentence": "The monthly report is ready.",
+   "exampleMeaning": "Báo cáo tháng đã sẵn sàng.",
+   "vocabId": "c6000000-0000-4000-8000-000000002205"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000022",
+   "word": "apply",
+   "partOfSpeech": "verb",
+   "ipa": "/əˈplaɪ/",
+   "meaning": "nộp đơn",
+   "exampleSentence": "I want to apply for this position.",
+   "exampleMeaning": "Tôi muốn nộp đơn vào vị trí này.",
+   "vocabId": "c6000000-0000-4000-8000-000000002206"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000022",
+   "word": "resign",
+   "partOfSpeech": "verb",
+   "ipa": "/rɪˈzaɪn/",
+   "meaning": "từ chức",
+   "exampleSentence": "She decided to resign from her job.",
+   "exampleMeaning": "Cô ấy quyết định nghỉ việc.",
+   "vocabId": "c6000000-0000-4000-8000-000000002207"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000022",
+   "word": "skill",
+   "partOfSpeech": "noun",
+   "ipa": "/skɪl/",
+   "meaning": "kỹ năng",
+   "exampleSentence": "Communication is an important skill.",
+   "exampleMeaning": "Giao tiếp là một kỹ năng quan trọng.",
+   "vocabId": "c6000000-0000-4000-8000-000000002208"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000022",
+   "word": "career",
+   "partOfSpeech": "noun",
+   "ipa": "/kəˈrɪə(r)/",
+   "meaning": "sự nghiệp",
+   "exampleSentence": "He started his career as a teacher.",
+   "exampleMeaning": "Anh ấy bắt đầu sự nghiệp là giáo viên.",
+   "vocabId": "c6000000-0000-4000-8000-000000002209"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000022",
+   "word": "achievement",
+   "partOfSpeech": "noun",
+   "ipa": "/əˈtʃiːvmənt/",
+   "meaning": "thành tựu",
+   "exampleSentence": "Winning the award was a great achievement.",
+   "exampleMeaning": "Giành giải thưởng là một thành tựu lớn.",
+   "vocabId": "c6000000-0000-4000-8000-000000002210"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000013",
+   "word": "suitcase",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈsuːtkeɪs/",
+   "meaning": "va li",
+   "exampleSentence": "My suitcase is blue.",
+   "exampleMeaning": "Va li của tôi màu xanh.",
+   "vocabId": "c6000000-0000-4000-8000-000000001301"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000013",
+   "word": "passenger",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈpæsɪndʒə(r)/",
+   "meaning": "hành khách",
+   "exampleSentence": "All passengers must wear a seat belt.",
+   "exampleMeaning": "Mọi hành khách phải thắt dây an toàn.",
+   "vocabId": "c6000000-0000-4000-8000-000000001302"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000013",
+   "word": "flight",
+   "partOfSpeech": "noun",
+   "ipa": "/flaɪt/",
+   "meaning": "chuyến bay",
+   "exampleSentence": "Our flight leaves at nine.",
+   "exampleMeaning": "Chuyến bay của chúng tôi cất cánh lúc chín giờ.",
+   "vocabId": "c6000000-0000-4000-8000-000000001303"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000013",
+   "word": "visa",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈviːzə/",
+   "meaning": "thị thực",
+   "exampleSentence": "You need a visa to visit that country.",
+   "exampleMeaning": "Bạn cần thị thực để đến nước đó.",
+   "vocabId": "c6000000-0000-4000-8000-000000001304"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000013",
+   "word": "currency",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈkʌrənsi/",
+   "meaning": "tiền tệ",
+   "exampleSentence": "What is the local currency?",
+   "exampleMeaning": "Tiền tệ ở đây là gì?",
+   "vocabId": "c6000000-0000-4000-8000-000000001305"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000013",
+   "word": "trip",
+   "partOfSpeech": "noun",
+   "ipa": "/trɪp/",
+   "meaning": "chuyến đi ngắn",
+   "exampleSentence": "We had a great trip to Da Lat.",
+   "exampleMeaning": "Chúng tôi có chuyến đi Đà Lạt rất vui.",
+   "vocabId": "c6000000-0000-4000-8000-000000001306"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000013",
+   "word": "abroad",
+   "partOfSpeech": "adverb",
+   "ipa": "/əˈbrɔːd/",
+   "meaning": "ở nước ngoài",
+   "exampleSentence": "She wants to study abroad.",
+   "exampleMeaning": "Cô ấy muốn du học nước ngoài.",
+   "vocabId": "c6000000-0000-4000-8000-000000001307"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000013",
+   "word": "return",
+   "partOfSpeech": "verb",
+   "ipa": "/rɪˈtɜːn/",
+   "meaning": "trở về",
+   "exampleSentence": "We will return home on Sunday.",
+   "exampleMeaning": "Chúng tôi sẽ về nhà vào Chủ nhật.",
+   "vocabId": "c6000000-0000-4000-8000-000000001308"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000023",
+   "word": "employee",
+   "partOfSpeech": "noun",
+   "ipa": "/ɪmˈplɔɪiː/",
+   "meaning": "nhân viên",
+   "exampleSentence": "The company has fifty employees.",
+   "exampleMeaning": "Công ty có năm mươi nhân viên.",
+   "vocabId": "c6000000-0000-4000-8000-000000002301"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000023",
+   "word": "employer",
+   "partOfSpeech": "noun",
+   "ipa": "/ɪmˈplɔɪə(r)/",
+   "meaning": "người sử dụng lao động",
+   "exampleSentence": "My employer pays for my training.",
+   "exampleMeaning": "Công ty trả tiền đào tạo cho tôi.",
+   "vocabId": "c6000000-0000-4000-8000-000000002302"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000023",
+   "word": "client",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈklaɪənt/",
+   "meaning": "khách hàng",
+   "exampleSentence": "We are meeting a new client today.",
+   "exampleMeaning": "Hôm nay chúng tôi gặp một khách hàng mới.",
+   "vocabId": "c6000000-0000-4000-8000-000000002303"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000023",
+   "word": "project",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈprɒdʒekt/",
+   "meaning": "dự án",
+   "exampleSentence": "The project will finish in May.",
+   "exampleMeaning": "Dự án sẽ kết thúc vào tháng Năm.",
+   "vocabId": "c6000000-0000-4000-8000-000000002304"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000023",
+   "word": "negotiate",
+   "partOfSpeech": "verb",
+   "ipa": "/nɪˈɡəʊʃieɪt/",
+   "meaning": "đàm phán",
+   "exampleSentence": "They negotiated a better price.",
+   "exampleMeaning": "Họ đã đàm phán được giá tốt hơn.",
+   "vocabId": "c6000000-0000-4000-8000-000000002305"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000023",
+   "word": "candidate",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈkændɪdət/",
+   "meaning": "ứng viên",
+   "exampleSentence": "There are ten candidates for the job.",
+   "exampleMeaning": "Có mười ứng viên cho công việc này.",
+   "vocabId": "c6000000-0000-4000-8000-000000002306"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000023",
+   "word": "qualification",
+   "partOfSpeech": "noun",
+   "ipa": "/ˌkwɒlɪfɪˈkeɪʃn/",
+   "meaning": "bằng cấp",
+   "exampleSentence": "What qualifications do you have?",
+   "exampleMeaning": "Bạn có những bằng cấp gì?",
+   "vocabId": "c6000000-0000-4000-8000-000000002307"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000023",
+   "word": "feedback",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈfiːdbæk/",
+   "meaning": "phản hồi",
+   "exampleSentence": "My manager gave me useful feedback.",
+   "exampleMeaning": "Quản lý đã cho tôi phản hồi hữu ích.",
+   "vocabId": "c6000000-0000-4000-8000-000000002308"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000031",
+   "word": "mother",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈmʌðə(r)/",
+   "meaning": "mẹ",
+   "exampleSentence": "My mother is a teacher.",
+   "exampleMeaning": "Mẹ tôi là giáo viên.",
+   "vocabId": "c6000000-0000-4000-8000-000000003101"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000031",
+   "word": "father",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈfɑːðə(r)/",
+   "meaning": "bố",
+   "exampleSentence": "My father cooks dinner.",
+   "exampleMeaning": "Bố tôi nấu bữa tối.",
+   "vocabId": "c6000000-0000-4000-8000-000000003102"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000031",
+   "word": "brother",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈbrʌðə(r)/",
+   "meaning": "anh/em trai",
+   "exampleSentence": "I have one brother.",
+   "exampleMeaning": "Tôi có một anh trai.",
+   "vocabId": "c6000000-0000-4000-8000-000000003103"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000031",
+   "word": "sister",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈsɪstə(r)/",
+   "meaning": "chị/em gái",
+   "exampleSentence": "My sister is ten years old.",
+   "exampleMeaning": "Em gái tôi mười tuổi.",
+   "vocabId": "c6000000-0000-4000-8000-000000003104"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000031",
+   "word": "house",
+   "partOfSpeech": "noun",
+   "ipa": "/haʊs/",
+   "meaning": "ngôi nhà",
+   "exampleSentence": "Our house is small.",
+   "exampleMeaning": "Nhà chúng tôi nhỏ.",
+   "vocabId": "c6000000-0000-4000-8000-000000003105"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000031",
+   "word": "kitchen",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈkɪtʃɪn/",
+   "meaning": "nhà bếp",
+   "exampleSentence": "The kitchen is clean.",
+   "exampleMeaning": "Nhà bếp sạch sẽ.",
+   "vocabId": "c6000000-0000-4000-8000-000000003106"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000031",
+   "word": "bedroom",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈbedruːm/",
+   "meaning": "phòng ngủ",
+   "exampleSentence": "My bedroom has a big window.",
+   "exampleMeaning": "Phòng ngủ của tôi có cửa sổ lớn.",
+   "vocabId": "c6000000-0000-4000-8000-000000003107"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000031",
+   "word": "breakfast",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈbrekfəst/",
+   "meaning": "bữa sáng",
+   "exampleSentence": "I eat breakfast at seven.",
+   "exampleMeaning": "Tôi ăn sáng lúc bảy giờ.",
+   "vocabId": "c6000000-0000-4000-8000-000000003108"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000032",
+   "word": "lunch",
+   "partOfSpeech": "noun",
+   "ipa": "/lʌntʃ/",
+   "meaning": "bữa trưa",
+   "exampleSentence": "We have lunch at school.",
+   "exampleMeaning": "Chúng tôi ăn trưa ở trường.",
+   "vocabId": "c6000000-0000-4000-8000-000000003201"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000032",
+   "word": "dinner",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈdɪnə(r)/",
+   "meaning": "bữa tối",
+   "exampleSentence": "Dinner is ready.",
+   "exampleMeaning": "Bữa tối đã xong.",
+   "vocabId": "c6000000-0000-4000-8000-000000003202"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000032",
+   "word": "water",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈwɔːtə(r)/",
+   "meaning": "nước",
+   "exampleSentence": "Can I have some water?",
+   "exampleMeaning": "Cho tôi xin ít nước được không?",
+   "vocabId": "c6000000-0000-4000-8000-000000003203"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000032",
+   "word": "bread",
+   "partOfSpeech": "noun",
+   "ipa": "/bred/",
+   "meaning": "bánh mì",
+   "exampleSentence": "I buy bread every morning.",
+   "exampleMeaning": "Sáng nào tôi cũng mua bánh mì.",
+   "vocabId": "c6000000-0000-4000-8000-000000003204"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000032",
+   "word": "rice",
+   "partOfSpeech": "noun",
+   "ipa": "/raɪs/",
+   "meaning": "cơm, gạo",
+   "exampleSentence": "We eat rice every day.",
+   "exampleMeaning": "Chúng tôi ăn cơm mỗi ngày.",
+   "vocabId": "c6000000-0000-4000-8000-000000003205"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000032",
+   "word": "apple",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈæpl/",
+   "meaning": "quả táo",
+   "exampleSentence": "This apple is sweet.",
+   "exampleMeaning": "Quả táo này ngọt.",
+   "vocabId": "c6000000-0000-4000-8000-000000003206"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000032",
+   "word": "milk",
+   "partOfSpeech": "noun",
+   "ipa": "/mɪlk/",
+   "meaning": "sữa",
+   "exampleSentence": "The baby drinks milk.",
+   "exampleMeaning": "Em bé uống sữa.",
+   "vocabId": "c6000000-0000-4000-8000-000000003207"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000032",
+   "word": "coffee",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈkɒfi/",
+   "meaning": "cà phê",
+   "exampleSentence": "My father drinks coffee.",
+   "exampleMeaning": "Bố tôi uống cà phê.",
+   "vocabId": "c6000000-0000-4000-8000-000000003208"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000033",
+   "word": "wake up",
+   "partOfSpeech": "verb",
+   "ipa": "/weɪk ʌp/",
+   "meaning": "thức dậy",
+   "exampleSentence": "I wake up at six.",
+   "exampleMeaning": "Tôi thức dậy lúc sáu giờ.",
+   "vocabId": "c6000000-0000-4000-8000-000000003301"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000033",
+   "word": "sleep",
+   "partOfSpeech": "verb",
+   "ipa": "/sliːp/",
+   "meaning": "ngủ",
+   "exampleSentence": "I sleep eight hours a night.",
+   "exampleMeaning": "Tôi ngủ tám tiếng mỗi đêm.",
+   "vocabId": "c6000000-0000-4000-8000-000000003302"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000033",
+   "word": "wash",
+   "partOfSpeech": "verb",
+   "ipa": "/wɒʃ/",
+   "meaning": "rửa, giặt",
+   "exampleSentence": "Wash your hands before dinner.",
+   "exampleMeaning": "Rửa tay trước bữa tối.",
+   "vocabId": "c6000000-0000-4000-8000-000000003303"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000033",
+   "word": "cook",
+   "partOfSpeech": "verb",
+   "ipa": "/kʊk/",
+   "meaning": "nấu ăn",
+   "exampleSentence": "My mother cooks very well.",
+   "exampleMeaning": "Mẹ tôi nấu ăn rất ngon.",
+   "vocabId": "c6000000-0000-4000-8000-000000003304"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000033",
+   "word": "clean",
+   "partOfSpeech": "verb",
+   "ipa": "/kliːn/",
+   "meaning": "dọn dẹp",
+   "exampleSentence": "I clean my room on Sunday.",
+   "exampleMeaning": "Tôi dọn phòng vào Chủ nhật.",
+   "vocabId": "c6000000-0000-4000-8000-000000003305"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000033",
+   "word": "shower",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈʃaʊə(r)/",
+   "meaning": "vòi sen, tắm vòi sen",
+   "exampleSentence": "I take a shower every evening.",
+   "exampleMeaning": "Tối nào tôi cũng tắm.",
+   "vocabId": "c6000000-0000-4000-8000-000000003306"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000033",
+   "word": "morning",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈmɔːnɪŋ/",
+   "meaning": "buổi sáng",
+   "exampleSentence": "I go to school in the morning.",
+   "exampleMeaning": "Tôi đi học vào buổi sáng.",
+   "vocabId": "c6000000-0000-4000-8000-000000003307"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000033",
+   "word": "evening",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈiːvnɪŋ/",
+   "meaning": "buổi tối",
+   "exampleSentence": "We watch TV in the evening.",
+   "exampleMeaning": "Chúng tôi xem TV vào buổi tối.",
+   "vocabId": "c6000000-0000-4000-8000-000000003308"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000041",
+   "word": "teacher",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈtiːtʃə(r)/",
+   "meaning": "giáo viên",
+   "exampleSentence": "Our teacher is very kind.",
+   "exampleMeaning": "Cô giáo của chúng tôi rất hiền.",
+   "vocabId": "c6000000-0000-4000-8000-000000004101"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000041",
+   "word": "student",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈstjuːdnt/",
+   "meaning": "học sinh, sinh viên",
+   "exampleSentence": "He is a good student.",
+   "exampleMeaning": "Cậu ấy là học sinh giỏi.",
+   "vocabId": "c6000000-0000-4000-8000-000000004102"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000041",
+   "word": "school",
+   "partOfSpeech": "noun",
+   "ipa": "/skuːl/",
+   "meaning": "trường học",
+   "exampleSentence": "My school is near my house.",
+   "exampleMeaning": "Trường tôi gần nhà.",
+   "vocabId": "c6000000-0000-4000-8000-000000004103"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000041",
+   "word": "class",
+   "partOfSpeech": "noun",
+   "ipa": "/klɑːs/",
+   "meaning": "lớp học",
+   "exampleSentence": "There are thirty students in my class.",
+   "exampleMeaning": "Lớp tôi có ba mươi học sinh.",
+   "vocabId": "c6000000-0000-4000-8000-000000004104"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000041",
+   "word": "book",
+   "partOfSpeech": "noun",
+   "ipa": "/bʊk/",
+   "meaning": "quyển sách",
+   "exampleSentence": "Open your book, please.",
+   "exampleMeaning": "Mời các em mở sách.",
+   "vocabId": "c6000000-0000-4000-8000-000000004105"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000041",
+   "word": "pen",
+   "partOfSpeech": "noun",
+   "ipa": "/pen/",
+   "meaning": "bút mực",
+   "exampleSentence": "Can I borrow your pen?",
+   "exampleMeaning": "Cho tôi mượn bút được không?",
+   "vocabId": "c6000000-0000-4000-8000-000000004106"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000041",
+   "word": "desk",
+   "partOfSpeech": "noun",
+   "ipa": "/desk/",
+   "meaning": "bàn học, bàn làm việc",
+   "exampleSentence": "My desk is next to the window.",
+   "exampleMeaning": "Bàn của tôi cạnh cửa sổ.",
+   "vocabId": "c6000000-0000-4000-8000-000000004107"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000041",
+   "word": "homework",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈhəʊmwɜːk/",
+   "meaning": "bài tập về nhà",
+   "exampleSentence": "I do my homework after dinner.",
+   "exampleMeaning": "Tôi làm bài tập sau bữa tối.",
+   "vocabId": "c6000000-0000-4000-8000-000000004108"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000042",
+   "word": "office",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈɒfɪs/",
+   "meaning": "văn phòng",
+   "exampleSentence": "She works in an office.",
+   "exampleMeaning": "Cô ấy làm việc ở văn phòng.",
+   "vocabId": "c6000000-0000-4000-8000-000000004201"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000042",
+   "word": "job",
+   "partOfSpeech": "noun",
+   "ipa": "/dʒɒb/",
+   "meaning": "công việc",
+   "exampleSentence": "I like my job.",
+   "exampleMeaning": "Tôi thích công việc của mình.",
+   "vocabId": "c6000000-0000-4000-8000-000000004202"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000042",
+   "word": "worker",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈwɜːkə(r)/",
+   "meaning": "công nhân, người lao động",
+   "exampleSentence": "The workers start at eight.",
+   "exampleMeaning": "Công nhân bắt đầu làm lúc tám giờ.",
+   "vocabId": "c6000000-0000-4000-8000-000000004203"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000042",
+   "word": "doctor",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈdɒktə(r)/",
+   "meaning": "bác sĩ",
+   "exampleSentence": "The doctor is in the hospital.",
+   "exampleMeaning": "Bác sĩ đang ở bệnh viện.",
+   "vocabId": "c6000000-0000-4000-8000-000000004204"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000042",
+   "word": "nurse",
+   "partOfSpeech": "noun",
+   "ipa": "/nɜːs/",
+   "meaning": "y tá",
+   "exampleSentence": "My aunt is a nurse.",
+   "exampleMeaning": "Dì tôi là y tá.",
+   "vocabId": "c6000000-0000-4000-8000-000000004205"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000042",
+   "word": "farmer",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈfɑːmə(r)/",
+   "meaning": "nông dân",
+   "exampleSentence": "The farmer grows rice.",
+   "exampleMeaning": "Người nông dân trồng lúa.",
+   "vocabId": "c6000000-0000-4000-8000-000000004206"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000042",
+   "word": "driver",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈdraɪvə(r)/",
+   "meaning": "tài xế",
+   "exampleSentence": "The bus driver is friendly.",
+   "exampleMeaning": "Bác tài xế xe buýt rất thân thiện.",
+   "vocabId": "c6000000-0000-4000-8000-000000004207"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000042",
+   "word": "police officer",
+   "partOfSpeech": "noun",
+   "ipa": "/pəˈliːs ˌɒfɪsə(r)/",
+   "meaning": "cảnh sát",
+   "exampleSentence": "The police officer helped me.",
+   "exampleMeaning": "Chú cảnh sát đã giúp tôi.",
+   "vocabId": "c6000000-0000-4000-8000-000000004208"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000043",
+   "word": "work",
+   "partOfSpeech": "verb",
+   "ipa": "/wɜːk/",
+   "meaning": "làm việc",
+   "exampleSentence": "I work from Monday to Friday.",
+   "exampleMeaning": "Tôi làm việc từ thứ Hai đến thứ Sáu.",
+   "vocabId": "c6000000-0000-4000-8000-000000004301"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000043",
+   "word": "study",
+   "partOfSpeech": "verb",
+   "ipa": "/ˈstʌdi/",
+   "meaning": "học",
+   "exampleSentence": "I study English every day.",
+   "exampleMeaning": "Tôi học tiếng Anh mỗi ngày.",
+   "vocabId": "c6000000-0000-4000-8000-000000004302"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000043",
+   "word": "write",
+   "partOfSpeech": "verb",
+   "ipa": "/raɪt/",
+   "meaning": "viết",
+   "exampleSentence": "Please write your name here.",
+   "exampleMeaning": "Vui lòng viết tên ở đây.",
+   "vocabId": "c6000000-0000-4000-8000-000000004303"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000043",
+   "word": "read",
+   "partOfSpeech": "verb",
+   "ipa": "/riːd/",
+   "meaning": "đọc",
+   "exampleSentence": "I read a book before bed.",
+   "exampleMeaning": "Tôi đọc sách trước khi ngủ.",
+   "vocabId": "c6000000-0000-4000-8000-000000004304"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000043",
+   "word": "listen",
+   "partOfSpeech": "verb",
+   "ipa": "/ˈlɪsn/",
+   "meaning": "nghe",
+   "exampleSentence": "Listen to the teacher.",
+   "exampleMeaning": "Hãy nghe cô giáo.",
+   "vocabId": "c6000000-0000-4000-8000-000000004305"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000043",
+   "word": "speak",
+   "partOfSpeech": "verb",
+   "ipa": "/spiːk/",
+   "meaning": "nói",
+   "exampleSentence": "Can you speak English?",
+   "exampleMeaning": "Bạn nói được tiếng Anh không?",
+   "vocabId": "c6000000-0000-4000-8000-000000004306"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000043",
+   "word": "learn",
+   "partOfSpeech": "verb",
+   "ipa": "/lɜːn/",
+   "meaning": "học, học hỏi",
+   "exampleSentence": "We learn new words every week.",
+   "exampleMeaning": "Chúng tôi học từ mới mỗi tuần.",
+   "vocabId": "c6000000-0000-4000-8000-000000004307"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000043",
+   "word": "help",
+   "partOfSpeech": "verb",
+   "ipa": "/help/",
+   "meaning": "giúp đỡ",
+   "exampleSentence": "Can you help me, please?",
+   "exampleMeaning": "Bạn giúp tôi được không?",
+   "vocabId": "c6000000-0000-4000-8000-000000004308"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000051",
+   "word": "phone",
+   "partOfSpeech": "noun",
+   "ipa": "/fəʊn/",
+   "meaning": "điện thoại",
+   "exampleSentence": "My phone is new.",
+   "exampleMeaning": "Điện thoại của tôi mới.",
+   "vocabId": "c6000000-0000-4000-8000-000000005101"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000051",
+   "word": "computer",
+   "partOfSpeech": "noun",
+   "ipa": "/kəmˈpjuːtə(r)/",
+   "meaning": "máy tính",
+   "exampleSentence": "I use a computer at work.",
+   "exampleMeaning": "Tôi dùng máy tính ở chỗ làm.",
+   "vocabId": "c6000000-0000-4000-8000-000000005102"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000051",
+   "word": "internet",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈɪntənet/",
+   "meaning": "mạng internet",
+   "exampleSentence": "The internet is slow today.",
+   "exampleMeaning": "Hôm nay mạng chậm.",
+   "vocabId": "c6000000-0000-4000-8000-000000005103"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000051",
+   "word": "email",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈiːmeɪl/",
+   "meaning": "thư điện tử",
+   "exampleSentence": "I got an email from my friend.",
+   "exampleMeaning": "Tôi nhận được email của bạn.",
+   "vocabId": "c6000000-0000-4000-8000-000000005104"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000051",
+   "word": "message",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈmesɪdʒ/",
+   "meaning": "tin nhắn",
+   "exampleSentence": "Send me a message later.",
+   "exampleMeaning": "Lát nữa nhắn tin cho tôi nhé.",
+   "vocabId": "c6000000-0000-4000-8000-000000005105"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000051",
+   "word": "camera",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈkæmərə/",
+   "meaning": "máy ảnh",
+   "exampleSentence": "This camera takes good photos.",
+   "exampleMeaning": "Máy ảnh này chụp đẹp.",
+   "vocabId": "c6000000-0000-4000-8000-000000005106"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000051",
+   "word": "screen",
+   "partOfSpeech": "noun",
+   "ipa": "/skriːn/",
+   "meaning": "màn hình",
+   "exampleSentence": "The screen is too small.",
+   "exampleMeaning": "Màn hình nhỏ quá.",
+   "vocabId": "c6000000-0000-4000-8000-000000005107"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000051",
+   "word": "keyboard",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈkiːbɔːd/",
+   "meaning": "bàn phím",
+   "exampleSentence": "My keyboard is black.",
+   "exampleMeaning": "Bàn phím của tôi màu đen.",
+   "vocabId": "c6000000-0000-4000-8000-000000005108"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000052",
+   "word": "password",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈpɑːswɜːd/",
+   "meaning": "mật khẩu",
+   "exampleSentence": "Do not share your password.",
+   "exampleMeaning": "Đừng chia sẻ mật khẩu của bạn.",
+   "vocabId": "c6000000-0000-4000-8000-000000005201"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000052",
+   "word": "website",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈwebsaɪt/",
+   "meaning": "trang web",
+   "exampleSentence": "This website is useful.",
+   "exampleMeaning": "Trang web này hữu ích.",
+   "vocabId": "c6000000-0000-4000-8000-000000005202"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000052",
+   "word": "video",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈvɪdiəʊ/",
+   "meaning": "video",
+   "exampleSentence": "We watched a funny video.",
+   "exampleMeaning": "Chúng tôi xem một video vui.",
+   "vocabId": "c6000000-0000-4000-8000-000000005203"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000052",
+   "word": "game",
+   "partOfSpeech": "noun",
+   "ipa": "/ɡeɪm/",
+   "meaning": "trò chơi",
+   "exampleSentence": "He plays a game on his phone.",
+   "exampleMeaning": "Cậu ấy chơi trò chơi trên điện thoại.",
+   "vocabId": "c6000000-0000-4000-8000-000000005204"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000052",
+   "word": "music",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈmjuːzɪk/",
+   "meaning": "âm nhạc",
+   "exampleSentence": "I listen to music on the bus.",
+   "exampleMeaning": "Tôi nghe nhạc trên xe buýt.",
+   "vocabId": "c6000000-0000-4000-8000-000000005205"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000052",
+   "word": "photo",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈfəʊtəʊ/",
+   "meaning": "bức ảnh",
+   "exampleSentence": "Can I take a photo?",
+   "exampleMeaning": "Tôi chụp ảnh được không?",
+   "vocabId": "c6000000-0000-4000-8000-000000005206"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000052",
+   "word": "battery",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈbætri/",
+   "meaning": "pin",
+   "exampleSentence": "My battery is low.",
+   "exampleMeaning": "Pin của tôi sắp hết.",
+   "vocabId": "c6000000-0000-4000-8000-000000005207"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000052",
+   "word": "charger",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈtʃɑːdʒə(r)/",
+   "meaning": "bộ sạc",
+   "exampleSentence": "I forgot my charger at home.",
+   "exampleMeaning": "Tôi để quên bộ sạc ở nhà.",
+   "vocabId": "c6000000-0000-4000-8000-000000005208"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000053",
+   "word": "click",
+   "partOfSpeech": "verb",
+   "ipa": "/klɪk/",
+   "meaning": "nhấp chuột",
+   "exampleSentence": "Click the blue button.",
+   "exampleMeaning": "Hãy nhấp vào nút màu xanh.",
+   "vocabId": "c6000000-0000-4000-8000-000000005301"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000053",
+   "word": "call",
+   "partOfSpeech": "verb",
+   "ipa": "/kɔːl/",
+   "meaning": "gọi điện",
+   "exampleSentence": "I will call you tonight.",
+   "exampleMeaning": "Tối nay tôi sẽ gọi cho bạn.",
+   "vocabId": "c6000000-0000-4000-8000-000000005302"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000053",
+   "word": "download",
+   "partOfSpeech": "verb",
+   "ipa": "/ˌdaʊnˈləʊd/",
+   "meaning": "tải xuống",
+   "exampleSentence": "Download the app for free.",
+   "exampleMeaning": "Tải ứng dụng miễn phí.",
+   "vocabId": "c6000000-0000-4000-8000-000000005303"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000053",
+   "word": "type",
+   "partOfSpeech": "verb",
+   "ipa": "/taɪp/",
+   "meaning": "gõ phím",
+   "exampleSentence": "Type your name in the box.",
+   "exampleMeaning": "Gõ tên bạn vào ô.",
+   "vocabId": "c6000000-0000-4000-8000-000000005304"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000053",
+   "word": "search",
+   "partOfSpeech": "verb",
+   "ipa": "/sɜːtʃ/",
+   "meaning": "tìm kiếm",
+   "exampleSentence": "Search for the word online.",
+   "exampleMeaning": "Tìm từ đó trên mạng.",
+   "vocabId": "c6000000-0000-4000-8000-000000005305"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000053",
+   "word": "send",
+   "partOfSpeech": "verb",
+   "ipa": "/send/",
+   "meaning": "gửi",
+   "exampleSentence": "Send the photo to me.",
+   "exampleMeaning": "Gửi ảnh cho tôi nhé.",
+   "vocabId": "c6000000-0000-4000-8000-000000005306"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000053",
+   "word": "open",
+   "partOfSpeech": "verb",
+   "ipa": "/ˈəʊpən/",
+   "meaning": "mở",
+   "exampleSentence": "Open the file, please.",
+   "exampleMeaning": "Vui lòng mở tệp.",
+   "vocabId": "c6000000-0000-4000-8000-000000005307"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000053",
+   "word": "close",
+   "partOfSpeech": "verb",
+   "ipa": "/kləʊz/",
+   "meaning": "đóng",
+   "exampleSentence": "Close the window when you finish.",
+   "exampleMeaning": "Đóng cửa sổ khi bạn xong.",
+   "vocabId": "c6000000-0000-4000-8000-000000005308"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000061",
+   "word": "neighbour",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈneɪbə(r)/",
+   "meaning": "hàng xóm",
+   "exampleSentence": "Our neighbour has a big dog.",
+   "exampleMeaning": "Hàng xóm của chúng tôi có con chó to.",
+   "vocabId": "c6000000-0000-4000-8000-000000006101"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000061",
+   "word": "apartment",
+   "partOfSpeech": "noun",
+   "ipa": "/əˈpɑːtmənt/",
+   "meaning": "căn hộ",
+   "exampleSentence": "They live in an apartment downtown.",
+   "exampleMeaning": "Họ sống ở một căn hộ trong trung tâm.",
+   "vocabId": "c6000000-0000-4000-8000-000000006102"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000061",
+   "word": "furniture",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈfɜːnɪtʃə(r)/",
+   "meaning": "đồ nội thất",
+   "exampleSentence": "We bought new furniture.",
+   "exampleMeaning": "Chúng tôi mua đồ nội thất mới.",
+   "vocabId": "c6000000-0000-4000-8000-000000006103"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000061",
+   "word": "laundry",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈlɔːndri/",
+   "meaning": "đồ giặt",
+   "exampleSentence": "I do the laundry on Saturday.",
+   "exampleMeaning": "Tôi giặt đồ vào thứ Bảy.",
+   "vocabId": "c6000000-0000-4000-8000-000000006104"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000061",
+   "word": "grocery",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈɡrəʊsəri/",
+   "meaning": "cửa hàng tạp hoá",
+   "exampleSentence": "There is a grocery near my home.",
+   "exampleMeaning": "Gần nhà tôi có cửa hàng tạp hoá.",
+   "vocabId": "c6000000-0000-4000-8000-000000006105"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000061",
+   "word": "recipe",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈresəpi/",
+   "meaning": "công thức nấu ăn",
+   "exampleSentence": "This recipe is easy.",
+   "exampleMeaning": "Công thức này dễ.",
+   "vocabId": "c6000000-0000-4000-8000-000000006106"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000061",
+   "word": "appointment",
+   "partOfSpeech": "noun",
+   "ipa": "/əˈpɔɪntmənt/",
+   "meaning": "cuộc hẹn",
+   "exampleSentence": "I have a dentist appointment at three.",
+   "exampleMeaning": "Tôi có hẹn nha sĩ lúc ba giờ.",
+   "vocabId": "c6000000-0000-4000-8000-000000006107"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000061",
+   "word": "routine",
+   "partOfSpeech": "noun",
+   "ipa": "/ruːˈtiːn/",
+   "meaning": "thói quen hằng ngày",
+   "exampleSentence": "Exercise is part of my routine.",
+   "exampleMeaning": "Tập thể dục là một phần thói quen của tôi.",
+   "vocabId": "c6000000-0000-4000-8000-000000006108"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000062",
+   "word": "healthy",
+   "partOfSpeech": "adjective",
+   "ipa": "/ˈhelθi/",
+   "meaning": "khoẻ mạnh, lành mạnh",
+   "exampleSentence": "Vegetables are healthy.",
+   "exampleMeaning": "Rau củ tốt cho sức khoẻ.",
+   "vocabId": "c6000000-0000-4000-8000-000000006201"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000062",
+   "word": "exercise",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈeksəsaɪz/",
+   "meaning": "sự tập thể dục",
+   "exampleSentence": "Exercise makes me feel good.",
+   "exampleMeaning": "Tập thể dục giúp tôi thấy dễ chịu.",
+   "vocabId": "c6000000-0000-4000-8000-000000006202"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000062",
+   "word": "habit",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈhæbɪt/",
+   "meaning": "thói quen",
+   "exampleSentence": "Reading is a good habit.",
+   "exampleMeaning": "Đọc sách là thói quen tốt.",
+   "vocabId": "c6000000-0000-4000-8000-000000006203"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000062",
+   "word": "hobby",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈhɒbi/",
+   "meaning": "sở thích",
+   "exampleSentence": "My hobby is painting.",
+   "exampleMeaning": "Sở thích của tôi là vẽ tranh.",
+   "vocabId": "c6000000-0000-4000-8000-000000006204"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000062",
+   "word": "weekend",
+   "partOfSpeech": "noun",
+   "ipa": "/ˌwiːkˈend/",
+   "meaning": "cuối tuần",
+   "exampleSentence": "What do you do at the weekend?",
+   "exampleMeaning": "Cuối tuần bạn làm gì?",
+   "vocabId": "c6000000-0000-4000-8000-000000006205"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000062",
+   "word": "invitation",
+   "partOfSpeech": "noun",
+   "ipa": "/ˌɪnvɪˈteɪʃn/",
+   "meaning": "lời mời",
+   "exampleSentence": "Thank you for the invitation.",
+   "exampleMeaning": "Cảm ơn lời mời của bạn.",
+   "vocabId": "c6000000-0000-4000-8000-000000006206"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000062",
+   "word": "celebrate",
+   "partOfSpeech": "verb",
+   "ipa": "/ˈselɪbreɪt/",
+   "meaning": "ăn mừng",
+   "exampleSentence": "We celebrate Tet with our family.",
+   "exampleMeaning": "Chúng tôi đón Tết cùng gia đình.",
+   "vocabId": "c6000000-0000-4000-8000-000000006207"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000062",
+   "word": "relax",
+   "partOfSpeech": "verb",
+   "ipa": "/rɪˈlæks/",
+   "meaning": "thư giãn",
+   "exampleSentence": "I relax by listening to music.",
+   "exampleMeaning": "Tôi thư giãn bằng cách nghe nhạc.",
+   "vocabId": "c6000000-0000-4000-8000-000000006208"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000063",
+   "word": "borrow",
+   "partOfSpeech": "verb",
+   "ipa": "/ˈbɒrəʊ/",
+   "meaning": "mượn",
+   "exampleSentence": "Can I borrow your umbrella?",
+   "exampleMeaning": "Cho tôi mượn ô được không?",
+   "vocabId": "c6000000-0000-4000-8000-000000006301"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000063",
+   "word": "lend",
+   "partOfSpeech": "verb",
+   "ipa": "/lend/",
+   "meaning": "cho mượn",
+   "exampleSentence": "She lent me her bike.",
+   "exampleMeaning": "Cô ấy cho tôi mượn xe đạp.",
+   "vocabId": "c6000000-0000-4000-8000-000000006302"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000063",
+   "word": "repair",
+   "partOfSpeech": "verb",
+   "ipa": "/rɪˈpeə(r)/",
+   "meaning": "sửa chữa",
+   "exampleSentence": "He repaired the broken chair.",
+   "exampleMeaning": "Anh ấy sửa cái ghế bị gãy.",
+   "vocabId": "c6000000-0000-4000-8000-000000006303"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000063",
+   "word": "tidy",
+   "partOfSpeech": "verb",
+   "ipa": "/ˈtaɪdi/",
+   "meaning": "dọn gọn",
+   "exampleSentence": "Please tidy your desk.",
+   "exampleMeaning": "Hãy dọn gọn bàn của bạn.",
+   "vocabId": "c6000000-0000-4000-8000-000000006304"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000063",
+   "word": "arrange",
+   "partOfSpeech": "verb",
+   "ipa": "/əˈreɪndʒ/",
+   "meaning": "sắp xếp",
+   "exampleSentence": "We arranged a meeting for Friday.",
+   "exampleMeaning": "Chúng tôi sắp xếp một buổi gặp vào thứ Sáu.",
+   "vocabId": "c6000000-0000-4000-8000-000000006305"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000063",
+   "word": "prefer",
+   "partOfSpeech": "verb",
+   "ipa": "/prɪˈfɜː(r)/",
+   "meaning": "thích hơn",
+   "exampleSentence": "I prefer tea to coffee.",
+   "exampleMeaning": "Tôi thích trà hơn cà phê.",
+   "vocabId": "c6000000-0000-4000-8000-000000006306"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000063",
+   "word": "forget",
+   "partOfSpeech": "verb",
+   "ipa": "/fəˈɡet/",
+   "meaning": "quên",
+   "exampleSentence": "Do not forget your keys.",
+   "exampleMeaning": "Đừng quên chìa khoá.",
+   "vocabId": "c6000000-0000-4000-8000-000000006307"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000063",
+   "word": "remember",
+   "partOfSpeech": "verb",
+   "ipa": "/rɪˈmembə(r)/",
+   "meaning": "nhớ",
+   "exampleSentence": "I remember his name.",
+   "exampleMeaning": "Tôi nhớ tên anh ấy.",
+   "vocabId": "c6000000-0000-4000-8000-000000006308"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000071",
+   "word": "laptop",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈlæptɒp/",
+   "meaning": "máy tính xách tay",
+   "exampleSentence": "I take my laptop to class.",
+   "exampleMeaning": "Tôi mang máy tính xách tay đến lớp.",
+   "vocabId": "c6000000-0000-4000-8000-000000007101"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000071",
+   "word": "tablet",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈtæblət/",
+   "meaning": "máy tính bảng",
+   "exampleSentence": "My son reads books on a tablet.",
+   "exampleMeaning": "Con trai tôi đọc sách trên máy tính bảng.",
+   "vocabId": "c6000000-0000-4000-8000-000000007102"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000071",
+   "word": "app",
+   "partOfSpeech": "noun",
+   "ipa": "/æp/",
+   "meaning": "ứng dụng",
+   "exampleSentence": "This app helps me learn English.",
+   "exampleMeaning": "Ứng dụng này giúp tôi học tiếng Anh.",
+   "vocabId": "c6000000-0000-4000-8000-000000007103"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000071",
+   "word": "account",
+   "partOfSpeech": "noun",
+   "ipa": "/əˈkaʊnt/",
+   "meaning": "tài khoản",
+   "exampleSentence": "Create an account to start.",
+   "exampleMeaning": "Tạo tài khoản để bắt đầu.",
+   "vocabId": "c6000000-0000-4000-8000-000000007104"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000071",
+   "word": "update",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈʌpdeɪt/",
+   "meaning": "bản cập nhật",
+   "exampleSentence": "A new update is available.",
+   "exampleMeaning": "Đã có bản cập nhật mới.",
+   "vocabId": "c6000000-0000-4000-8000-000000007105"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000071",
+   "word": "Wi-Fi",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈwaɪ faɪ/",
+   "meaning": "mạng không dây",
+   "exampleSentence": "Is there free Wi-Fi here?",
+   "exampleMeaning": "Ở đây có Wi-Fi miễn phí không?",
+   "vocabId": "c6000000-0000-4000-8000-000000007106"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000071",
+   "word": "printer",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈprɪntə(r)/",
+   "meaning": "máy in",
+   "exampleSentence": "The printer is out of paper.",
+   "exampleMeaning": "Máy in hết giấy.",
+   "vocabId": "c6000000-0000-4000-8000-000000007107"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000071",
+   "word": "headphones",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈhedfəʊnz/",
+   "meaning": "tai nghe",
+   "exampleSentence": "I wear headphones on the train.",
+   "exampleMeaning": "Tôi đeo tai nghe trên tàu.",
+   "vocabId": "c6000000-0000-4000-8000-000000007108"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000072",
+   "word": "online",
+   "partOfSpeech": "adverb",
+   "ipa": "/ˌɒnˈlaɪn/",
+   "meaning": "trực tuyến",
+   "exampleSentence": "I buy clothes online.",
+   "exampleMeaning": "Tôi mua quần áo trên mạng.",
+   "vocabId": "c6000000-0000-4000-8000-000000007201"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000072",
+   "word": "offline",
+   "partOfSpeech": "adverb",
+   "ipa": "/ˌɒfˈlaɪn/",
+   "meaning": "ngoại tuyến",
+   "exampleSentence": "You can study offline.",
+   "exampleMeaning": "Bạn có thể học khi không có mạng.",
+   "vocabId": "c6000000-0000-4000-8000-000000007202"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000072",
+   "word": "upload",
+   "partOfSpeech": "verb",
+   "ipa": "/ˌʌpˈləʊd/",
+   "meaning": "tải lên",
+   "exampleSentence": "Upload your photo here.",
+   "exampleMeaning": "Tải ảnh của bạn lên đây.",
+   "vocabId": "c6000000-0000-4000-8000-000000007203"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000072",
+   "word": "delete",
+   "partOfSpeech": "verb",
+   "ipa": "/dɪˈliːt/",
+   "meaning": "xoá",
+   "exampleSentence": "I deleted the old messages.",
+   "exampleMeaning": "Tôi đã xoá tin nhắn cũ.",
+   "vocabId": "c6000000-0000-4000-8000-000000007204"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000072",
+   "word": "save",
+   "partOfSpeech": "verb",
+   "ipa": "/seɪv/",
+   "meaning": "lưu",
+   "exampleSentence": "Save the file before you close it.",
+   "exampleMeaning": "Lưu tệp trước khi đóng.",
+   "vocabId": "c6000000-0000-4000-8000-000000007205"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000072",
+   "word": "install",
+   "partOfSpeech": "verb",
+   "ipa": "/ɪnˈstɔːl/",
+   "meaning": "cài đặt",
+   "exampleSentence": "Install the app on your phone.",
+   "exampleMeaning": "Cài ứng dụng lên điện thoại của bạn.",
+   "vocabId": "c6000000-0000-4000-8000-000000007206"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000072",
+   "word": "share",
+   "partOfSpeech": "verb",
+   "ipa": "/ʃeə(r)/",
+   "meaning": "chia sẻ",
+   "exampleSentence": "Share the link with your friends.",
+   "exampleMeaning": "Chia sẻ đường dẫn với bạn bè.",
+   "vocabId": "c6000000-0000-4000-8000-000000007207"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000072",
+   "word": "connect",
+   "partOfSpeech": "verb",
+   "ipa": "/kəˈnekt/",
+   "meaning": "kết nối",
+   "exampleSentence": "Connect your phone to the Wi-Fi.",
+   "exampleMeaning": "Kết nối điện thoại với Wi-Fi.",
+   "vocabId": "c6000000-0000-4000-8000-000000007208"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000073",
+   "word": "social media",
+   "partOfSpeech": "noun",
+   "ipa": "/ˌsəʊʃl ˈmiːdiə/",
+   "meaning": "mạng xã hội",
+   "exampleSentence": "She spends an hour on social media.",
+   "exampleMeaning": "Cô ấy dành một tiếng cho mạng xã hội.",
+   "vocabId": "c6000000-0000-4000-8000-000000007301"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000073",
+   "word": "notification",
+   "partOfSpeech": "noun",
+   "ipa": "/ˌnəʊtɪfɪˈkeɪʃn/",
+   "meaning": "thông báo",
+   "exampleSentence": "Turn off the notifications at night.",
+   "exampleMeaning": "Tắt thông báo vào ban đêm.",
+   "vocabId": "c6000000-0000-4000-8000-000000007302"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000073",
+   "word": "profile",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈprəʊfaɪl/",
+   "meaning": "hồ sơ",
+   "exampleSentence": "Add a photo to your profile.",
+   "exampleMeaning": "Thêm ảnh vào hồ sơ của bạn.",
+   "vocabId": "c6000000-0000-4000-8000-000000007303"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000073",
+   "word": "settings",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈsetɪŋz/",
+   "meaning": "phần cài đặt",
+   "exampleSentence": "Change the language in settings.",
+   "exampleMeaning": "Đổi ngôn ngữ trong phần cài đặt.",
+   "vocabId": "c6000000-0000-4000-8000-000000007304"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000073",
+   "word": "storage",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈstɔːrɪdʒ/",
+   "meaning": "bộ nhớ lưu trữ",
+   "exampleSentence": "My phone has no storage left.",
+   "exampleMeaning": "Điện thoại tôi hết bộ nhớ.",
+   "vocabId": "c6000000-0000-4000-8000-000000007305"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000073",
+   "word": "device",
+   "partOfSpeech": "noun",
+   "ipa": "/dɪˈvaɪs/",
+   "meaning": "thiết bị",
+   "exampleSentence": "You can log in on two devices.",
+   "exampleMeaning": "Bạn có thể đăng nhập trên hai thiết bị.",
+   "vocabId": "c6000000-0000-4000-8000-000000007306"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000073",
+   "word": "screenshot",
+   "partOfSpeech": "noun",
+   "ipa": "/ˈskriːnʃɒt/",
+   "meaning": "ảnh chụp màn hình",
+   "exampleSentence": "Send me a screenshot of the error.",
+   "exampleMeaning": "Gửi tôi ảnh chụp màn hình lỗi.",
+   "vocabId": "c6000000-0000-4000-8000-000000007307"
+  },
+  {
+   "lessonId": "1e550000-0000-4000-8000-000000000073",
+   "word": "link",
+   "partOfSpeech": "noun",
+   "ipa": "/lɪŋk/",
+   "meaning": "đường dẫn",
+   "exampleSentence": "Click the link in the email.",
+   "exampleMeaning": "Nhấp vào đường dẫn trong email.",
+   "vocabId": "c6000000-0000-4000-8000-000000007308"
+  }
+ ]
+}

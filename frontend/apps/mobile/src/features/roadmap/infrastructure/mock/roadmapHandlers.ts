@@ -1,56 +1,64 @@
 import type { Schemas } from '@pela/api-contract';
-import roadmapTopics from '@pela/fixtures/mock/roadmap-topics.json';
 import type { CefrLevel } from '../../../../domain/types';
 import { fail, reply, type FakeServer } from '../../../../core/infrastructure/fakeServer';
+import {
+  LEARNING_SCENARIOS,
+  LEVELS,
+  type LearningModel,
+  type TopicView,
+} from '../../../../core/infrastructure/fakeServer/learningModel';
+import type { RoadmapTopicDto } from '../../../../core/infrastructure/http/pendingContracts';
 
 /**
- * `GET /roadmap` TỐI THIỂU của server giả: chỉ đủ để Writing chọn chủ đề ở cấp hiện tại (API-55). Topic theo seed
- * (`roadmap-topics.json`); không có Lesson, Final Test luôn khoá. Màn Lộ trình vẫn dùng mock cũ, không đọc handler này.
+ * `GET /roadmap` và `GET /roadmap/{topicId}` của server giả (UC-06, BR-20): topic và bài theo seed của backend, trạng thái
+ * từ tiến độ người học trong `learningModel` (cùng nguồn với Home, Bài học và Final Test). `passPercent` là trường tạm API-50.
  */
-
-interface SeedTopic {
-  topicId: string;
-  level: CefrLevel;
-  name: string;
-  orderIndex: number;
-}
-
-const TOPICS = (roadmapTopics as { topics: SeedTopic[] }).topics;
-const LEVELS: readonly CefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 
 export interface RoadmapHandlerDeps {
   /** Cấp hiện tại của người học; null = chưa xếp lớp. */
-  learnerLevel: () => CefrLevel | null;
+  learnerLevel: () => CefrLevel | null | Promise<CefrLevel | null>;
+  model: LearningModel;
 }
 
-const lockedFinalTest: Schemas['RoadmapTopic']['finalTest'] = {
-  status: 'locked',
-  lockReason: 'lessons_incomplete',
-  unlockCycle: 1,
-  attemptsUsed: 0,
-  attemptsAllowed: 3,
-  questionCount: 20,
-  starsEarnedSinceLock: 0,
-  starsRequiredToUnlock: 30,
-};
+export function roadmapTopicDto(view: TopicView): RoadmapTopicDto {
+  return {
+    topicId: view.topic.topicId,
+    level: view.topic.level,
+    name: view.topic.name,
+    orderIndex: view.topic.orderIndex,
+    status: view.status,
+    lockReason: view.lockReason,
+    lessons: view.lessons.map(({ lesson, status, progress }) => ({
+      lessonId: lesson.lessonId,
+      orderIndex: lesson.orderIndex,
+      newWordCount: lesson.newWordCount,
+      status,
+      starsEarned: progress?.stars ?? null,
+      progressPassed: null,
+      progressTotal: null,
+    })),
+    finalTest: view.finalTest,
+  } satisfies RoadmapTopicDto;
+}
 
 export function registerRoadmapHandlers(server: FakeServer, deps: RoadmapHandlerDeps): void {
-  server.on('GET /roadmap', (req) => {
-    const current = deps.learnerLevel();
+  const empty = () => server.isScenario(LEARNING_SCENARIOS.roadmapEmpty) || server.isScenario('empty');
+
+  server.on('GET /roadmap', async (req) => {
+    const current = await deps.learnerLevel();
     if (!current) return fail(409, 'ONBOARDING_INCOMPLETE');
     const asked = req.query.get('level');
     if (asked && !LEVELS.includes(asked as CefrLevel)) return fail(422, 'VALIDATION_FAILED', { details: [{ field: 'level', message: 'invalid' }] });
     const level = (asked as CefrLevel | null) ?? current;
-    const topics: Schemas['RoadmapTopic'][] = TOPICS.filter((t) => t.level === level).map((t) => ({
-      topicId: t.topicId,
-      level: t.level,
-      name: t.name,
-      orderIndex: t.orderIndex,
-      status: t.orderIndex === 1 ? 'in_progress' : 'locked',
-      lockReason: t.orderIndex === 1 ? null : 'previous_topic',
-      lessons: [],
-      finalTest: lockedFinalTest,
-    }));
-    return reply(200, { level, currentLevel: current, topics });
+    const topics = empty() ? [] : deps.model.levelView(req.userId!, level, current).map(roadmapTopicDto);
+    return reply(200, { level, currentLevel: current, topics } satisfies { level: CefrLevel; currentLevel: CefrLevel; topics: Schemas['RoadmapTopic'][] });
+  });
+
+  server.on('GET /roadmap/{topicId}', async (req) => {
+    const current = await deps.learnerLevel();
+    if (!current) return fail(409, 'ONBOARDING_INCOMPLETE');
+    const topic = deps.model.topicById(req.params.topicId!);
+    if (!topic || empty()) return fail(404, 'TOPIC_NOT_FOUND');
+    return reply(200, roadmapTopicDto(deps.model.topicView(req.userId!, topic.topicId, current)));
   });
 }

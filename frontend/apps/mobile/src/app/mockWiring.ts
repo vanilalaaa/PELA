@@ -23,6 +23,10 @@ import { AUTH_FIXTURE, registerAuthHandlers } from '../features/auth/infrastruct
 import { registerListeningHandlers } from '../features/listening/infrastructure/mock/listeningHandlers';
 import { registerWritingHandlers } from '../features/writing/infrastructure/mock/writingHandlers';
 import { registerRoadmapHandlers } from '../features/roadmap/infrastructure/mock/roadmapHandlers';
+import { registerHomeHandlers } from '../features/home/infrastructure/mock/homeHandlers';
+import { registerLessonHandlers } from '../features/lesson/infrastructure/mock/lessonHandlers';
+import { registerFinalTestHandlers } from '../features/finalTest/infrastructure/mock/finalTestHandlers';
+import { defineLearningScenarios, learningModel } from '../core/infrastructure/fakeServer/learningModel';
 import { createWatermelonSurveyDraftStore } from '../features/onboarding/infrastructure/WatermelonSurveyDraftStore';
 import { createWatermelonPlacementProgressStore } from '../features/placement/infrastructure/WatermelonPlacementProgressStore';
 import { resetMockPlacement } from '../features/placement/infrastructure/MockPlacementRepository';
@@ -47,8 +51,7 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
   registerAuthHandlers(server, { legacyAccountStore: mockStore, fullName: () => readMockProfileName(mockStore), username: () => readMockProfileUsername(mockStore) });
   registerListeningHandlers(server);
   registerChallengeHandlers(server);
-  // Bài học vẫn chạy mock kiểu cũ (không qua server giả); kịch bản này chỉ để thử luồng 422 ở outbox.
-  server.defineScenario({ id: LESSON_INCOMPLETE_SCENARIO, description: 'Bài học: nộp thiếu câu (422 LESSON_INCOMPLETE)' });
+  defineLearningScenarios(server);
   registerLeaderboardHandlers(server, {
     friendIds: () => readMockFriendIds(mockStore),
     myName: async () => (await readMockProfileName(mockStore)) ?? AUTH_FIXTURE.me.fullName,
@@ -65,8 +68,13 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
     return server.fetch(input, init);
   };
   registerWritingHandlers(server, { learnerLevel: () => AUTH_FIXTURE.me.cefrLevel ?? null });
-  // /roadmap tối thiểu: chỉ cho Writing chọn chủ đề (API-55); màn Lộ trình vẫn chạy mock cũ.
-  registerRoadmapHandlers(server, { learnerLevel: () => AUTH_FIXTURE.me.cefrLevel ?? null });
+  // Học chính (UC-06, UC-07): một mô hình tiến độ chung cho Home, Lộ trình, Bài học và Final Test; cấp theo kho mock cấp độ.
+  const learning = learningModel(server);
+  const learnerLevel = () => mockCurrentLevel(mockStore);
+  registerRoadmapHandlers(server, { learnerLevel, model: learning });
+  registerHomeHandlers(server, { learnerLevel, model: learning });
+  registerLessonHandlers(server, { learnerLevel, model: learning });
+  registerFinalTestHandlers(server, { learnerLevel, model: learning });
   followDevMockMode(server, () => useDevMockSettings.getState().mode, (listener) => useDevMockSettings.subscribe(listener));
   const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired, fetchFn });
 
