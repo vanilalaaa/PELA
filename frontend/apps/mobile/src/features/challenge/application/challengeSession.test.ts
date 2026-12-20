@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import generatorCases from '@pela/fixtures/item-generator-cases.json';
+import { expectedAnswerForVocab, type GeneratedQuestionType, type McqDirection } from '@pela/domain';
 import type { SnapshotStore } from '../../../core/application/snapshot';
 import type { ChallengeOutbox } from './ChallengeOutbox';
 import { currentQuestion, judge, mcqDirection, provisionalScore, toOpenError, wordsToReview, type ChallengeProgress, type ChallengeSubmission } from './challengeSession';
@@ -80,6 +82,20 @@ describe('challengeSession', () => {
     expect(judge(item({ type: 'spelling', correctAnswer: 'uncle' }), ' Uncle ')).toBe(true);
     expect(judge(item(), 'cô')).toBe(false);
     expect(judge(item({ correctAnswer: null }), 'chú')).toBeNull();
+  });
+
+  it('chấm tạm khớp vector chấm của @pela/domain (cùng fixture với server)', () => {
+    for (const c of generatorCases.grading_cases) {
+      const v = generatorCases.catalogue.find((x) => x.vocab_id === c.vocab_id)!;
+      const vocab = { vocabId: v.vocab_id, word: v.word, meaning: v.meaning, exampleSentence: null, audioUrl: null, topic: null, cefrLevel: null };
+      const direction = (c.direction as McqDirection | null) ?? null;
+      const spec = { type: c.type as GeneratedQuestionType, direction, options: c.options };
+      const word = { word: v.word, meaning: v.meaning, ipa: null, partOfSpeech: null, exampleSentence: null, exampleMeaning: null };
+      // Đề mcq: prompt là từ (word_to_meaning) hoặc nghĩa (meaning_to_word); mcqDirection đọc lại chiều hỏi từ đó.
+      const prompt = direction === 'meaning_to_word' ? v.meaning : v.word;
+      const q = item({ type: spec.type, options: c.options, prompt, word, correctAnswer: expectedAnswerForVocab(spec, vocab) });
+      expect(judge(q, c.user_answer ?? ''), c.id).toBe(c.expected_correct);
+    }
   });
 
   it('chiều hỏi trắc nghiệm', () => {

@@ -1,3 +1,4 @@
+import { gradeItemAnswer } from '@pela/domain';
 import type { ChallengeAnswer, ChallengeQuestion, ChallengeSession, ChallengeType } from './types';
 
 /** Tiến độ đang làm, lưu trên máy để thoát giữa chừng rồi làm tiếp. */
@@ -14,14 +15,15 @@ export function currentQuestion(session: ChallengeSession, answers: readonly Cha
 
 /**
  * Chấm tạm trên máy để hiện đúng/sai (API-59); server vẫn chấm lại từ đáp án thô (BR-23).
- * null = server không trả đáp án.
+ * Luật chấm là `gradeItemAnswer` của @pela/domain (dùng chung với server): app chỉ đưa đáp án chuẩn do server trả vào
+ * đúng chỗ luật đọc. null = server không trả đáp án.
  */
 export function judge(item: ChallengeQuestion, answer: string): boolean | null {
-  if (item.correctAnswer === null) return null;
-  if (item.type === 'spelling' || item.type === 'fill_blank') {
-    return answer.trim().toLowerCase() === item.correctAnswer.toLowerCase();
-  }
-  return answer === item.correctAnswer;
+  const expected = item.correctAnswer;
+  if (expected === null) return null;
+  const vocab = { vocabId: item.vocabId, word: expected, meaning: expected, exampleSentence: null, audioUrl: null, topic: null, cefrLevel: null };
+  const direction = item.type === 'mcq' ? (mcqDirection(item) === 'toWord' ? 'meaning_to_word' : 'word_to_meaning') : null;
+  return gradeItemAnswer({ type: item.type, direction, options: item.options }, vocab, answer);
 }
 
 /** Số ô của câu ghép chữ. */
