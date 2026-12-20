@@ -40,7 +40,7 @@ export function NotificationSettingsScreen() {
       case 'newContent':
         return <PelaIcon name="Lesson" />;
       case 'friendRequest':
-        return <PelaIcon name="AddFriend" />;
+        return <UIIcon name="AddFriend" size={24} color={theme.colors.textBrand} />;
       case 'friendOvertake':
         return <PelaIcon name="Leaderboard" />;
       case 'writingFeedback':
