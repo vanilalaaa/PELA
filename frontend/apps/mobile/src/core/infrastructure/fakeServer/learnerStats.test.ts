@@ -107,4 +107,14 @@ describe('fakeServer.learnerStats: streak, lịch, khôi phục (BR-11, BR-27)',
     expect(stats.restore('u1', { lastDay: -2, restoresUsed: 3 })).toEqual({ ok: false, code: 'STREAK_RESTORE_LIMIT_REACHED' });
     expect(stats.streak('u1', { lastDay: -2, restoresUsed: 3 }).restore).toMatchObject({ available: false, missedDate: '2026-12-15' });
   });
+  it('dữ liệu lưu từ bản cũ (chưa có trường streak) vẫn đọc được', () => {
+    const { server, stats } = setup();
+    const yesterday = dayNumber(WED) - 1;
+    (server.slice('learnerStats', () => ({ learners: {} })).get() as { learners: Record<string, unknown> }).learners.old = {
+      events: {},
+      streak: { count: 3, lastDay: yesterday },
+    };
+    expect(stats.streak('old').currentStreak).toBe(3);
+    expect(stats.history('old', '2026-12').filter((d) => d.kind === 'active')).toHaveLength(3);
+  });
 });

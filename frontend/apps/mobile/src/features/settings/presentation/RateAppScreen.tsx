@@ -56,6 +56,7 @@ export function RateAppScreen() {
               <Text
                 style={[theme.typeScale.bodyStrong, styles.center, { color: labelKey ? theme.colors.textBrand : theme.colors.textSecondary }]}
                 accessibilityLiveRegion="polite"
+                numberOfLines={1}
                 testID="rate-label"
               >
                 {labelKey ? t(labelKey) : t('settings.rating.hint')}

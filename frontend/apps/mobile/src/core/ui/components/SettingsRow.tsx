@@ -66,7 +66,7 @@ export function SettingsRow({ label, icon, value, danger = false, hideCaret = fa
       {icon ? <View style={styles.icon}>{icon}</View> : null}
       <Text style={[theme.typeScale.bodyStrong, styles.label, { color: danger ? theme.colors.warnFg : theme.colors.textPrimary }]}>{label}</Text>
       {value ? (
-        <Text style={[theme.typeScale.caption, styles.value, { color: theme.colors.textSecondary }]} numberOfLines={2}>
+        <Text style={[theme.typeScale.caption, styles.value, { color: theme.colors.textSecondary }]} numberOfLines={1}>
           {value}
         </Text>
       ) : null}
@@ -116,6 +116,7 @@ const styles = StyleSheet.create({
   divider: { borderTopWidth: StyleSheet.hairlineWidth },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56, paddingHorizontal: 16, paddingVertical: 8 },
   icon: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
-  label: { flex: 1 },
-  value: { flexShrink: 1, maxWidth: '45%', textAlign: 'right' },
+  // Nhãn co lại nhường chỗ cho giá trị phụ (basis auto), không để giá trị bị bóp xuống một từ mỗi dòng.
+  label: { flexGrow: 1, flexShrink: 1 },
+  value: { flexShrink: 0, maxWidth: 160, textAlign: 'right' },
 });

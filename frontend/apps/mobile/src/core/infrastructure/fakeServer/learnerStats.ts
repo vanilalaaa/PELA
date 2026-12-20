@@ -87,7 +87,14 @@ export function learnerStats(server: FakeServer): FakeLearnerStats {
         restoresByMonth: {},
       };
     }
-    return all[userId]!;
+    const learner = all[userId]!;
+    // Dữ liệu đã lưu từ bản cũ chưa có các trường streak: bổ sung để đọc không lỗi.
+    const lastDay = learner.streak.lastDay;
+    learner.longest ??= Math.max(BASE_LONGEST_STREAK, learner.streak.count);
+    learner.activeDays ??= Array.from({ length: learner.streak.count }, (_, i) => lastDay - i);
+    learner.restoredDays ??= [];
+    learner.restoresByMonth ??= {};
+    return learner;
   };
   const snapshot = (learner: LearnerState, view: StreakView = {}): StreakSnapshot => {
     const today = dayNumber(server.now());

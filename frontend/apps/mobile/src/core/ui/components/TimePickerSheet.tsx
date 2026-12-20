@@ -124,11 +124,13 @@ function TimePickerBody({
       </View>
       <Button
         label={confirmLabel}
+        fullWidth
         onPress={() => onConfirm(`${pad2(hour)}:${pad2(minute)}`)}
         testID="time-confirm"
       />
       <Button
         label={cancelLabel}
+        fullWidth
         variant="ghost"
         onPress={onClose}
         testID="time-cancel"
@@ -138,7 +140,7 @@ function TimePickerBody({
 }
 
 const styles = StyleSheet.create({
-  body: { gap: 16, paddingTop: 8 },
+  body: { gap: 16, paddingTop: 8, paddingBottom: 16 },
   title: { textAlign: "center" },
   row: {
     flexDirection: "row",
