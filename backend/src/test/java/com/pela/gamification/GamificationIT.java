@@ -239,6 +239,7 @@ class GamificationIT extends PostgresIntegrationTest {
         when(clock.now()).thenReturn(Instant.parse("2026-12-06T17:30:00Z"));
         UUID friend = createUser("Asia/Ho_Chi_Minh");
         befriend(learner, friend);
+        jdbc.update("UPDATE users SET cefr_level = 'B1' WHERE user_id = ?", friend);
         record(learner, SessionSource.DAILY, UUID.randomUUID(), 4, 0, Instant.parse("2026-12-06T16:59:00Z"), null);
         record(learner, SessionSource.DAILY, UUID.randomUUID(), 2, 0, Instant.parse("2026-12-06T17:00:00Z"), null);
         record(friend, SessionSource.DAILY, UUID.randomUUID(), 5, 0, Instant.parse("2026-12-06T17:10:00Z"), null);
@@ -250,6 +251,10 @@ class GamificationIT extends PostgresIntegrationTest {
         assertThat(weekly.path("periodStart").asText()).isEqualTo("2026-12-07");
         assertThat(weekly.path("entries")).hasSize(2);
         assertThat(weekly.at("/entries/0/userId").asText()).isEqualTo(friend.toString());
+        // API-61: bậc học hiện tại; chưa xếp lớp thì null
+        assertThat(weekly.at("/entries/0/cefrLevel").asText()).isEqualTo("B1");
+        assertThat(weekly.at("/me").has("cefrLevel")).isTrue();
+        assertThat(weekly.at("/me/cefrLevel").isNull()).isTrue();
         assertThat(weekly.at("/me/starTotal").asInt()).isEqualTo(2);
         assertThat(weekly.at("/me/rank").asInt()).isEqualTo(2);
 

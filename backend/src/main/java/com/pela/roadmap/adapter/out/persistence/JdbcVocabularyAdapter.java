@@ -1,6 +1,7 @@
 package com.pela.roadmap.adapter.out.persistence;
 
 import com.pela.roadmap.application.port.in.VocabularyCatalogUseCase.CatalogEntry;
+import com.pela.roadmap.application.port.in.VocabularyCatalogUseCase.WordDetail;
 import com.pela.roadmap.application.port.out.VocabularyPort;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -124,6 +125,18 @@ public class JdbcVocabularyAdapter implements VocabularyPort {
                 }, (rs, i) -> new com.pela.shared.domain.generator.VocabEntry(rs.getObject(1, UUID.class),
                         rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6),
                         rs.getString(7)));
+    }
+
+    @Override
+    public List<WordDetail> wordDetails(UUID userId, Collection<UUID> vocabIds) {
+        return jdbc.query("""
+                SELECT vocab_id, ipa, part_of_speech, example_sentence, example_meaning FROM vocabulary
+                WHERE vocab_id = ANY (?) AND (owner_user_id IS NULL OR owner_user_id = ?)
+                """, ps -> {
+                    ps.setArray(1, ps.getConnection().createArrayOf("uuid", vocabIds.toArray()));
+                    ps.setObject(2, userId);
+                }, (rs, i) -> new WordDetail(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
+                        rs.getString(4), rs.getString(5)));
     }
 
     @Override
