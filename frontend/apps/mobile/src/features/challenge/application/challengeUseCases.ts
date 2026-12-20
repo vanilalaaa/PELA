@@ -98,7 +98,9 @@ export function createChallengeUseCases(
   /** Server đã chấm: bỏ khỏi hàng chờ và ghi bản lưu là đã xong để offline không làm lại. */
   const settle = async (userId: string, result: ChallengeResult) => {
     await remove(userId, result.sessionId);
-    await stores.progress.clear().catch(() => undefined);
+    // Chỉ xoá tiến độ của đúng phiên vừa đồng bộ; phiên hôm nay đang làm dở phải giữ nguyên.
+    const progress = await stores.progress.load(userId).catch(() => null);
+    if (progress?.sessionId === result.sessionId) await stores.progress.clear().catch(() => undefined);
     const cached = await stores.session.load(userId).catch(() => null);
     if (cached?.sessionId === result.sessionId) {
       const { correctCount, starsEarned } = result;

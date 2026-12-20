@@ -182,6 +182,37 @@ describe('lỗi khi gửi bài chờ', () => {
   });
 });
 
+describe('đồng bộ không đụng tiến độ phiên khác', () => {
+  const run = async (progressOf: string) => {
+    const s = stores();
+    const submit = vi.fn(async () => graded);
+    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit }, s, now);
+    await s.outbox.enqueue('u', { sessionId: 's1', answers: [answer] });
+    await s.progress.save('u', { sessionId: progressOf, answers: [answer] });
+    await useCases.syncPending('u');
+    return s;
+  };
+
+  it('bài hôm trước đồng bộ xong thì tiến độ dở của phiên hôm nay còn nguyên', async () => {
+    const s = await run('today-session');
+    expect(await s.progress.load('u')).toEqual({ sessionId: 'today-session', answers: [answer] });
+  });
+
+  it('tiến độ của chính phiên vừa đồng bộ thì được xoá', async () => {
+    const s = await run('s1');
+    expect(await s.progress.load('u')).toBeNull();
+  });
+
+  it('bản lưu phiên hôm nay cũng không bị đánh dấu xong nhầm', async () => {
+    const s = stores();
+    await s.session.save('u', { ...session, sessionId: 'today-session' });
+    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit: vi.fn(async () => graded) }, s, now);
+    await s.outbox.enqueue('u', { sessionId: 's1', answers: [answer] });
+    await useCases.syncPending('u');
+    expect((await s.session.load('u'))?.status).toBe('in_progress');
+  });
+});
+
 describe('409 ALREADY_COMPLETED', () => {
   const conflict = { status: 409, code: 'ALREADY_COMPLETED', details: { starsEarned: 4, correctCount: 10, totalCount: 12 } };
   const make = async (error: unknown = conflict) => {
