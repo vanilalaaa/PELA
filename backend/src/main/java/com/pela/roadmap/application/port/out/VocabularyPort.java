@@ -1,6 +1,7 @@
 package com.pela.roadmap.application.port.out;
 
 import com.pela.roadmap.application.port.in.VocabularyCatalogUseCase.CatalogEntry;
+import com.pela.roadmap.application.port.in.VocabularyCatalogUseCase.WordDetail;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +22,9 @@ public interface VocabularyPort {
 
     /** Chỉ kho chung và từ riêng của {@code userId}. */
     List<com.pela.shared.domain.generator.VocabEntry> entriesVisibleTo(UUID userId, Collection<UUID> vocabIds);
+
+    /** Chỉ kho chung và từ riêng của {@code userId}. */
+    List<WordDetail> wordDetails(UUID userId, Collection<UUID> vocabIds);
 
     List<com.pela.shared.domain.generator.VocabEntry> publishedLevelVocabulary(String cefrLevel);
 

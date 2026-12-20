@@ -1322,8 +1322,12 @@ paths:
         Sinh tối đa một lần mỗi ngày theo giờ local; gọi lại trả đúng phiên. Cỡ bài theo daily_goal_minutes
         (`challenge.daily.size_by_minutes`). Lấy thẻ đến hạn theo SM2.DueList (gồm từ dùng sai ở Writing, BR-9), thiếu thì bù
         từ mới của cấp hiện tại (UC-21 E1). Chọn từ bằng `composeChallenge` và sinh câu bằng `generateItems` (packages/domain)
-        với seed = fnv1a32("{userId}:{date}:daily"); không gọi AI. Không trả đáp án. Chủ nhật: nếu không đủ từ cho
+        với seed = fnv1a32("{userId}:{date}:daily"); không gọi AI. Chủ nhật: nếu không đủ từ cho
         Weekly (K9) thì trả Daily của hôm đó, không 409.
+
+        Mỗi câu kèm `correctAnswer` và `word` để app báo đúng/sai và giải thích ngay sau từng câu, kể cả offline (API-59);
+        server vẫn chấm lại khi nộp (BR-23). So đáp án: fill_blank/spelling bỏ khoảng trắng hai đầu, không phân biệt hoa
+        thường; mcq/listen_choose so nguyên văn.
       operationId: getDailyChallenge
       tags: [challenge]
       responses:
@@ -1344,6 +1348,7 @@ paths:
         Lesson chưa vào pool (K9, `source = new_vocab`) → lặp lại từ đã chọn ở dạng câu khác (mỗi từ tối đa 2 lần); không
         bù từ chưa học. Seed = fnv1a32("{userId}:{date}:weekly"). K9 (ADR 0008): ít hơn `challenge.weekly.min_words` (10)
         từ khác nhau thì Chủ nhật đó phát Daily - endpoint này trả phiên `type = daily` (seed của daily), không 409.
+        Mỗi câu kèm `correctAnswer` và `word` như `GET /challenge/daily`.
       operationId: getWeeklyChallenge
       tags: [challenge]
       responses:
@@ -1382,7 +1387,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [sessionId, type, correctCount, totalCount, starsEarned, maxStars, currentStreak, reviewCardsUpdated, newBadgeIds, unlockedTopicIds, alreadyCompleted]
+                required: [sessionId, type, correctCount, totalCount, starsEarned, maxStars, currentStreak, reviewCardsUpdated, newBadgeIds, unlockedTopicIds, alreadyCompleted, reviewWords]
                 properties:
                   sessionId: {type: string, format: uuid}
                   type: {type: string, enum: [daily, weekly]}
@@ -1395,6 +1400,10 @@ paths:
                   newBadgeIds: {type: array, items: {type: string, format: uuid}}
                   unlockedTopicIds: {type: array, items: {type: string, format: uuid}}
                   alreadyCompleted: {type: boolean, description: "K10: true khi phiên đã nộp trước đó"}
+                  reviewWords:
+                    type: array
+                    description: Từ của các câu trả lời sai, mỗi từ một lần theo thứ tự câu ("Từ cần ôn lại", API-60); đúng hết thì rỗng
+                    items: {$ref: '#/components/schemas/ChallengeReviewWord'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404':
           description: "Mã: CHALLENGE_NOT_FOUND"
@@ -4649,6 +4658,13 @@ components:
         wordsAddedToReview: {type: integer, description: Số từ vào REVIEW_CARD khi đạt (BR-20)}
         newLevel: {type: [string, 'null'], enum: [A1, A2, B1, B2, C1, C2, null], description: "Cấp mới khi mọi Topic đã phát hành của cấp hiện tại đều completed (K6); null khi chưa đủ hoặc đã hoàn thành C2"}
         submittedAt: {type: string, format: date-time}
+    ChallengeReviewWord:
+      type: object
+      required: [vocabId, word, meaning]
+      properties:
+        vocabId: {type: string, format: uuid}
+        word: {type: string}
+        meaning: {type: string}
     ChallengeSession:
       type: object
       required: [sessionId, type, challengeDate, status, maxStars, totalCount, items]
@@ -4661,11 +4677,15 @@ components:
         maxStars: {type: integer, description: Daily 5, Weekly 6 (BR-17)}
         correctCount: {type: [integer, 'null'], description: Chỉ có khi completed (UC-08 E1 - xem tóm tắt, không chấm lại)}
         totalCount: {type: integer}
+        reviewWords:
+          type: [array, 'null']
+          description: Từ của các câu trả lời sai để xem lại bài đã xong (UC-08 E1); null khi chưa hoàn thành
+          items: {$ref: '#/components/schemas/ChallengeReviewWord'}
         items:
           type: array
           items:
             type: object
-            required: [itemId, position, vocabId, type, source, prompt, options]
+            required: [itemId, position, vocabId, type, source, prompt, options, correctAnswer, word]
             properties:
               itemId: {type: string, format: uuid}
               position: {type: integer}
@@ -4677,6 +4697,19 @@ components:
               hint: {type: [string, 'null']}
               answerLength: {type: [integer, 'null']}
               audioUrl: {type: [string, 'null']}
+              correctAnswer: {type: string, description: Để app chấm tạm (API-59); server chấm lại khi nộp (BR-23)}
+              word: {$ref: '#/components/schemas/ChallengeWord'}
+    ChallengeWord:
+      type: object
+      description: Thông tin từ để giải thích sau khi trả lời (API-59)
+      required: [word, meaning]
+      properties:
+        word: {type: string}
+        meaning: {type: string}
+        ipa: {type: [string, 'null']}
+        partOfSpeech: {type: [string, 'null']}
+        exampleSentence: {type: [string, 'null']}
+        exampleMeaning: {type: [string, 'null']}
     TodayChallenge:
       type: object
       required: [date, type, status, questionCount, answeredCount, maxStars, nextWeeklyDate]
@@ -5749,6 +5782,7 @@ components:
         fullName: {type: string}
         username: {type: [string, 'null']}
         avatarUrl: {type: [string, 'null']}
+        cefrLevel: {type: [string, 'null'], enum: [A1, A2, B1, B2, C1, C2, null], description: Bậc học hiện tại (API-61); null khi chưa xếp lớp}
         starTotal: {type: integer, minimum: 0}
         featuredBadges:
           type: array

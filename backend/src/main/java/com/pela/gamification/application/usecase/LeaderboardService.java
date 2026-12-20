@@ -124,7 +124,7 @@ public class LeaderboardService implements LeaderboardUseCase, RecomputeLeaderbo
             Map<UUID, List<FeaturedBadge>> featured) {
         PublicProfile p = people.get(e.userId());
         return new Entry(e.rank(), e.userId(), p == null ? null : p.fullName(), p == null ? null : p.username(),
-                p == null ? null : p.avatarUrl(), e.starTotal(), featured.getOrDefault(e.userId(), List.of()),
+                p == null ? null : p.avatarUrl(), p == null ? null : p.cefrLevel(), e.starTotal(), featured.getOrDefault(e.userId(), List.of()),
                 e.userId().equals(me));
     }
 }
