@@ -230,7 +230,9 @@
       "RecoverPasswordOtp": "Đổi mật khẩu",
       "RecoverPasswordReset": "Đổi mật khẩu",
       "ListeningClips": "Bài nghe",
-      "ListeningResult": "Kết quả luyện nghe"
+      "ListeningResult": "Kết quả luyện nghe",
+      "About": "Giới thiệu",
+      "Help": "Trợ giúp"
     },
     "action": {
       "toRegister": "Tạo tài khoản",
@@ -1631,5 +1633,45 @@
     "invite": "Mời bạn bè",
     "empty": "Chưa có dữ liệu xếp hạng cho kỳ này.",
     "offlineBody": "Kết nối mạng để tải bảng xếp hạng."
+  },
+  "settings": {
+    "title": "Cài đặt",
+    "group": {
+      "profile": "Hồ sơ",
+      "level": "Cấp bậc",
+      "notifications": "Thông báo",
+      "privacy": "Quyền riêng tư",
+      "support": "Hỗ trợ"
+    },
+    "row": {
+      "editProfile": "Chỉnh sửa hồ sơ",
+      "changePassword": "Đổi mật khẩu",
+      "changeEmail": "Đổi email",
+      "changeLevel": "Đổi cấp bậc",
+      "notifications": "Thông báo",
+      "inbox": "Hộp thư thông báo",
+      "blocked": "Danh sách chặn",
+      "rateApp": "Đánh giá PELA",
+      "reportProblem": "Báo lỗi ứng dụng",
+      "help": "Trợ giúp",
+      "about": "Giới thiệu",
+      "deleteAccount": "Xóa tài khoản",
+      "logout": "Đăng xuất"
+    },
+    "value": {
+      "on": "Đang bật",
+      "off": "Đang tắt"
+    },
+    "version": "PELA {{version}}",
+    "about": {
+      "terms": "Điều khoản sử dụng",
+      "privacy": "Chính sách quyền riêng tư",
+      "support": "Liên hệ hỗ trợ",
+      "empty": "Chưa có nội dung giới thiệu."
+    },
+    "help": {
+      "empty": "Chưa có câu hỏi thường gặp."
+    },
+    "offlineBody": "Vui lòng kết nối mạng để xem nội dung này."
   }
 }

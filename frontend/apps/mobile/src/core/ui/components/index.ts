@@ -95,3 +95,5 @@ export type { ModeCardProps, ModeCardTone } from './ModeCard';
 export { LeaderboardRow, LeaderboardStars } from './LeaderboardRow';
 export type { LeaderboardPerson } from './LeaderboardRow';
 export { LeaderboardPodium } from './LeaderboardPodium';
+export { SettingsGroup, SettingsRow } from './SettingsRow';
+export type { SettingsGroupProps, SettingsRowProps } from './SettingsRow';

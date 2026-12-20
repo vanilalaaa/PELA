@@ -405,6 +405,14 @@ export const pelaIconData = {
 </g>
 </svg>` },
   },
+  Block: {
+    default: { x: 2, y: 2, w: 20, h: 20, xml: `<svg preserveAspectRatio="none" overflow="visible" width="19.9999" height="19.9999" viewBox="0 0 19.9999 19.9999" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Group">
+<path id="Vector" opacity="0.5" d="M2.92893 2.92893C-0.97631 6.83418 -0.97631 13.1658 2.92893 17.0711C6.83418 20.9763 13.1656 20.9761 17.0708 17.0708C20.9761 13.1656 20.9763 6.83418 17.0711 2.92893C13.1658 -0.97631 6.83418 -0.97631 2.92893 2.92893Z" fill="#0072DF"/>
+<path id="Vector_2" d="M16.5211 2.41846L2.41797 16.5213C2.58006 16.7094 2.75031 16.8928 2.9287 17.0712C3.1071 17.2496 3.29057 17.4199 3.47863 17.582L17.5817 3.47914C17.4196 3.29103 17.2493 3.10752 17.0708 2.92908C16.8925 2.75073 16.7091 2.58052 16.5211 2.41846Z" fill="#0072DF"/>
+</g>
+</svg>` },
+  },
 } as const satisfies Record<string, PelaIconVariants>;
 
 export type PelaIconName = keyof typeof pelaIconData;

@@ -230,7 +230,9 @@
       "RecoverPasswordOtp": "Change password",
       "RecoverPasswordReset": "Change password",
       "ListeningClips": "Clips",
-      "ListeningResult": "Listening result"
+      "ListeningResult": "Listening result",
+      "About": "About",
+      "Help": "Help"
     },
     "action": {
       "toRegister": "Create account",
@@ -1638,5 +1640,45 @@
     "invite": "Invite friends",
     "empty": "No ranking data for this period yet.",
     "offlineBody": "Connect to the internet to load the leaderboard."
+  },
+  "settings": {
+    "title": "Settings",
+    "group": {
+      "profile": "Profile",
+      "level": "Level",
+      "notifications": "Notifications",
+      "privacy": "Privacy",
+      "support": "Support"
+    },
+    "row": {
+      "editProfile": "Edit profile",
+      "changePassword": "Change password",
+      "changeEmail": "Change email",
+      "changeLevel": "Change level",
+      "notifications": "Notifications",
+      "inbox": "Notification inbox",
+      "blocked": "Blocked users",
+      "rateApp": "Rate PELA",
+      "reportProblem": "Report a problem",
+      "help": "Help",
+      "about": "About",
+      "deleteAccount": "Delete account",
+      "logout": "Log out"
+    },
+    "value": {
+      "on": "On",
+      "off": "Off"
+    },
+    "version": "PELA {{version}}",
+    "about": {
+      "terms": "Terms of use",
+      "privacy": "Privacy policy",
+      "support": "Contact support",
+      "empty": "There is no about content yet."
+    },
+    "help": {
+      "empty": "There are no frequently asked questions yet."
+    },
+    "offlineBody": "Please connect to the internet to view this content."
   }
 }

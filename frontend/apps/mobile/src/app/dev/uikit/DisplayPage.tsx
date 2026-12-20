@@ -18,6 +18,8 @@ import {
   ModeCard,
   PlayButton,
   ProgressBar,
+  SettingsGroup,
+  SettingsRow,
   SpeedToggle,
   StarRating,
   StatPill,
@@ -290,6 +292,17 @@ export function DisplayPage() {
           onAction={() => undefined}
           disabled
         />
+      </Section>
+
+      <Section title="SettingsGroup / SettingsRow">
+        <SettingsGroup title="Hồ sơ">
+          <SettingsRow label="Chỉnh sửa hồ sơ" icon={<PelaIcon name="Profile" />} onPress={() => undefined} />
+          <SettingsRow label="Đổi cấp bậc" icon={<PelaIcon name="Leaderboard" />} value="Thợ học nghề" onPress={() => undefined} />
+          <SettingsRow label="Danh sách chặn" icon={<PelaIcon name="Block" />} value="2" onPress={() => undefined} />
+        </SettingsGroup>
+        <SettingsGroup>
+          <SettingsRow label="Xóa tài khoản" icon={<UIIcon name="Trash" size={24} color={theme.colors.warnAccent} />} danger onPress={() => undefined} />
+        </SettingsGroup>
       </Section>
 
       <AnswerSheetSection />

@@ -5,9 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useUseCases } from '../../../app/UseCasesContext';
 import { useSnapshotResource } from '../../../app/hooks/useSnapshotResource';
-import { useSessionActions } from '../../../app/session/useSessionActions';
-import { useSession } from '../../../app/session/sessionStore';
-import { combineOutboxes, prepareLogout, type LogoutCheck } from '../application/logoutFlow';
+import { useLogoutFlow } from './useLogoutFlow';
 import { createSingleFlight } from '../../../core/ui/logic/singleFlight';
 import { CEFR_ORDER, CEFR_TIER } from '../../../core/ui/logic/cefrTier';
 import {
@@ -28,27 +26,9 @@ function useProfileResource() {
 /** ViewModel 28 Hồ sơ của mình (UC-04 Profile.View.Own). Mọi số do server tính. */
 export function useProfileViewModel() {
   const res = useProfileResource();
-  const { logout } = useSessionActions();
-  const { lesson, listening, challenge } = useUseCases();
-  /** Outbox cần rỗng trước khi đăng xuất: Lesson và Listening (BR-13). */
-  const outboxes = (userId: string) =>
-    combineOutboxes([
-      { pendingCount: () => lesson.pendingCount(userId), syncPending: () => lesson.syncPending(userId) },
-      { pendingCount: () => listening.pendingCount(userId), syncPending: () => listening.syncPending(userId) },
-      { pendingCount: () => challenge.pendingCount(userId), syncPending: () => challenge.syncPending(userId) },
-    ]);
-  const userId = useSession((s) => s.me?.userId ?? null);
   const p = res.data;
-  // Hộp đăng xuất (50, BR-13): null = đóng; 'checking' = đang đồng bộ/đếm outbox.
-  const [logoutState, setLogoutState] = useState<LogoutCheck | 'checking' | null>(null);
-  const checkLogout = async () => {
-    setLogoutState('checking');
-    setLogoutState(
-      userId
-        ? await prepareLogout({ online: res.online, ...outboxes(userId) })
-        : { kind: 'clear' },
-    );
-  };
+  // Hộp đăng xuất (50, BR-13) dùng chung với Cài đặt.
+  const logout = useLogoutFlow(res.online);
   const status: 'loading' | 'ready' | 'offline' | 'network' | 'unknown' = p
     ? 'ready'
     : res.loading
@@ -67,14 +47,7 @@ export function useProfileViewModel() {
       const cur = p ? CEFR_ORDER.indexOf(p.cefrLevel) : 0;
       return { level, tier: CEFR_TIER[level], state: i < cur ? 'achieved' : i === cur ? 'current' : 'locked' } as const;
     }),
-    logoutState,
-    /** Mở hộp đăng xuất: đồng bộ outbox trước (có mạng) rồi đếm lại. "Đồng bộ trước" cũng gọi hàm này. */
-    requestLogout: () => void checkLogout(),
-    cancelLogout: () => setLogoutState(null),
-    confirmLogout: () => {
-      setLogoutState(null);
-      void logout();
-    },
+    logout,
   };
 }
 
