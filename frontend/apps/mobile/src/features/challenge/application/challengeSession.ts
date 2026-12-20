@@ -1,5 +1,5 @@
 import { gradeItemAnswer } from '@pela/domain';
-import type { ChallengeAnswer, ChallengeQuestion, ChallengeSession, ChallengeType } from './types';
+import type { ChallengeAnswer, ChallengeQuestion, ChallengeSession, ChallengeType, ReviewWord } from './types';
 
 /** Tiến độ đang làm, lưu trên máy để thoát giữa chừng rồi làm tiếp. */
 export interface ChallengeProgress {
@@ -86,9 +86,9 @@ export function provisionalScore(session: ChallengeSession, answers: readonly Ch
 }
 
 /** Từ cần ôn lại: các câu đã trả lời sai (tính tạm), mỗi từ một lần. */
-export function wordsToReview(session: ChallengeSession, answers: readonly ChallengeAnswer[]) {
+export function wordsToReview(session: ChallengeSession, answers: readonly ChallengeAnswer[]): ReviewWord[] {
   const given = new Map(answers.map((a) => [a.itemId, a.answer]));
-  const words = new Map<string, { word: string; meaning: string }>();
+  const words = new Map<string, ReviewWord>();
   for (const item of session.items) {
     const answer = given.get(item.itemId);
     if (answer === undefined || !item.word || judge(item, answer) !== false) continue;

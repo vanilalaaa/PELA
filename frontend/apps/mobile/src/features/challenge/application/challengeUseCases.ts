@@ -1,8 +1,8 @@
 import type { SnapshotStore } from '../../../core/application/snapshot';
 import type { ChallengeOutbox } from './ChallengeOutbox';
 import type { ChallengeRepository } from './ChallengeRepository';
-import { isResumable, localDay, toOpenError, type ChallengeOpenError, type ChallengeProgress } from './challengeSession';
-import type { ChallengeAnswer, ChallengeResult, ChallengeSession, ChallengeType, PracticeHub } from './types';
+import { isResumable, localDay, wordsToReview, toOpenError, type ChallengeOpenError, type ChallengeProgress } from './challengeSession';
+import type { ChallengeAnswer, ChallengeResult, ChallengeSession, ChallengeType, PracticeHub, ReviewWord } from './types';
 
 export interface ChallengeStores {
   /** Ảnh chụp Practice Hub để mở được khi mất mạng. */
@@ -58,6 +58,8 @@ export class ChallengeOpenFailure extends Error {
 export interface OpenedChallenge {
   session: ChallengeSession;
   answers: ChallengeAnswer[];
+  /** Từ cần ôn lại đã lưu khi phiên xong (mở lại sau khi tiến độ đã xoá); rỗng nếu không có. */
+  review: ReviewWord[];
 }
 
 export interface ChallengeUseCases {
@@ -102,7 +104,7 @@ export function createChallengeUseCases(
   const remove = (userId: string, sessionId: string) => stores.outbox.remove(userId, sessionId);
 
   /** Server đã chấm: bỏ khỏi hàng chờ và ghi bản lưu là đã xong để offline không làm lại. */
-  const settle = async (userId: string, result: ChallengeResult) => {
+  const settle = async (userId: string, result: ChallengeResult, answers: ChallengeAnswer[]) => {
     await remove(userId, result.sessionId);
     // Chỉ xoá tiến độ của đúng phiên vừa đồng bộ; phiên hôm nay đang làm dở phải giữ nguyên.
     const progress = await stores.progress.load(userId).catch(() => null);
@@ -110,7 +112,8 @@ export function createChallengeUseCases(
     const cached = await stores.session.load(userId).catch(() => null);
     if (cached?.sessionId === result.sessionId) {
       const { correctCount, starsEarned } = result;
-      await stores.session.save(userId, { ...cached, status: 'completed', correctCount, starsEarned }).catch(() => undefined);
+      const reviewWords = wordsToReview(cached, answers);
+      await stores.session.save(userId, { ...cached, status: 'completed', correctCount, starsEarned, reviewWords }).catch(() => undefined);
     }
     listeners.forEach((l) => l(result));
   };
@@ -140,7 +143,7 @@ export function createChallengeUseCases(
         };
       })
       .then(async (result) => {
-        await settle(userId, result);
+        await settle(userId, result, answers);
         return result;
       })
       .finally(() => sending.delete(sessionId));
@@ -153,19 +156,23 @@ export function createChallengeUseCases(
     hubSnapshots: stores.hub,
     async open(userId, type, online) {
       let session: ChallengeSession;
+      const previous = await stores.session.load(userId).catch(() => null);
       try {
         session = await repo.getSession(type);
+        // Giữ danh sách từ cần ôn của chính phiên này (server chưa trả, API-60).
+        const reviewWords = previous?.sessionId === session.sessionId ? previous.reviewWords : undefined;
+        if (reviewWords) session = { ...session, reviewWords };
         await stores.session.save(userId, session).catch(() => undefined);
       } catch (e) {
         const kind = toOpenError(e, online);
-        const cached = await stores.session.load(userId).catch(() => null);
+        const cached = previous;
         if ((kind !== 'offline' && kind !== 'network') || !isResumable(cached, type, localDay(now()))) {
           throw new ChallengeOpenFailure(kind);
         }
         session = cached;
       }
       const progress = await stores.progress.load(userId).catch(() => null);
-      return { session, answers: progress?.sessionId === session.sessionId ? progress.answers : [] };
+      return { session, answers: progress?.sessionId === session.sessionId ? progress.answers : [], review: session.reviewWords ?? [] };
     },
     saveProgress: (userId, sessionId, answers) => stores.progress.save(userId, { sessionId, answers }),
     async submit(userId, sessionId, answers, online) {

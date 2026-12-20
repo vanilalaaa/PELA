@@ -6,7 +6,7 @@ import { useSession } from '../../../app/session/sessionStore';
 import { createSingleFlight } from '../../../core/ui/logic/singleFlight';
 import { currentQuestion, judge, slotCount, type ChallengeOpenError } from '../application/challengeSession';
 import { ChallengeOpenFailure, type SubmitOutcome } from '../application/challengeUseCases';
-import type { ChallengeAnswer, ChallengeQuestion, ChallengeSession, ChallengeType } from '../application/types';
+import type { ChallengeAnswer, ChallengeQuestion, ChallengeSession, ChallengeType, ReviewWord } from '../application/types';
 
 export type Selection = { kind: 'option'; value: string } | { kind: 'letters'; picked: number[] };
 
@@ -23,6 +23,7 @@ export function useChallengeViewModel(type: ChallengeType) {
   const online = useOnlineStatus();
   const [session, setSession] = useState<ChallengeSession | null>(null);
   const [answers, setAnswers] = useState<ChallengeAnswer[]>([]);
+  const [savedReview, setSavedReview] = useState<ReviewWord[]>([]);
   const [error, setError] = useState<ChallengeOpenError | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [feedback, setFeedback] = useState<ChallengeFeedback | null>(null);
@@ -49,6 +50,7 @@ export function useChallengeViewModel(type: ChallengeType) {
     try {
       const opened = await challenge.open(userId, type, onlineRef.current);
       setAnswers(opened.answers);
+      setSavedReview(opened.review);
       setSession(opened.session);
     } catch (e) {
       setError(e instanceof ChallengeOpenFailure ? e.kind : 'unknown');
@@ -152,6 +154,7 @@ export function useChallengeViewModel(type: ChallengeType) {
     feedback,
     selection,
     answers,
+    savedReview,
     outcome,
     submitFailed,
     expired,

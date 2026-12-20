@@ -121,7 +121,7 @@ describe('mở phiên', () => {
     await useCases.open('u', 'daily', true);
     await useCases.saveProgress('u', 's1', [answer]);
     getSession.mockRejectedValue({ status: 0 });
-    await expect(useCases.open('u', 'daily', false)).resolves.toEqual({ session, answers: [answer] });
+    await expect(useCases.open('u', 'daily', false)).resolves.toEqual({ session, answers: [answer], review: [] });
   });
 
   it('bản lưu của ngày khác không dùng lại', async () => {
@@ -195,6 +195,48 @@ describe('lỗi khi gửi bài chờ', () => {
     t += 59_000;
     await useCases.syncPending('u');
     expect(submit).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('từ cần ôn lại của phiên đã xong', () => {
+  const wrong = { ...answer, itemId: 'i2', answer: 'cô' };
+  const done = { ...session, status: 'completed' as const, starsEarned: 2, correctCount: 1 };
+
+  it('lưu cùng kết quả, mở lại bài đã xong (online hoặc offline) vẫn có danh sách', async () => {
+    const s = stores();
+    const getSession = vi.fn(async () => session);
+    const useCases = createChallengeUseCases({ getSession, getHub: vi.fn(), submit: vi.fn(async () => graded) }, s, now);
+    await useCases.open('u', 'daily', true);
+    await expect(useCases.submit('u', 's1', [answer, wrong], true)).resolves.toMatchObject({ kind: 'graded' });
+    expect((await s.session.load('u'))?.reviewWords).toEqual([{ word: 'uncle', meaning: 'chú' }]);
+
+    // Tiến độ đã xoá khi đồng bộ; mở lại khi offline đọc từ bản lưu.
+    getSession.mockRejectedValue({ status: 0 });
+    const offline = await useCases.open('u', 'daily', false);
+    expect(offline.answers).toEqual([]);
+    expect(offline.review).toEqual([{ word: 'uncle', meaning: 'chú' }]);
+
+    // Online: server trả phiên đã xong nhưng chưa có danh sách; app giữ danh sách của chính phiên đó.
+    getSession.mockResolvedValue(done);
+    const online = await useCases.open('u', 'daily', true);
+    expect(online.review).toEqual([{ word: 'uncle', meaning: 'chú' }]);
+  });
+
+  it('phiên khác thì không mượn danh sách của phiên trước', async () => {
+    const s = stores();
+    await s.session.save('u', { ...done, reviewWords: [{ word: 'old', meaning: 'cũ' }] });
+    const next = { ...session, sessionId: 's2' };
+    const useCases = createChallengeUseCases({ getSession: vi.fn(async () => next), getHub: vi.fn(), submit: vi.fn() }, s, now);
+    expect((await useCases.open('u', 'daily', true)).review).toEqual([]);
+  });
+
+  it('đồng bộ nền cũng lưu danh sách', async () => {
+    const s = stores();
+    await s.session.save('u', session);
+    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit: vi.fn(async () => graded) }, s, now);
+    await useCases.submit('u', 's1', [answer, wrong], false);
+    await useCases.syncPending('u');
+    expect((await s.session.load('u'))?.reviewWords).toEqual([{ word: 'uncle', meaning: 'chú' }]);
   });
 });
 

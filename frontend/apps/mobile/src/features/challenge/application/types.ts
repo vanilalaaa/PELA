@@ -32,6 +32,12 @@ export interface ChallengeQuestion {
   word: ChallengeWord | null;
 }
 
+/** Từ làm sai trong phiên (tính tạm tại máy, API-60). */
+export interface ReviewWord {
+  word: string;
+  meaning: string;
+}
+
 export interface ChallengeSession {
   sessionId: Uuid;
   type: ChallengeType;
@@ -43,6 +49,8 @@ export interface ChallengeSession {
   correctCount: number | null;
   totalCount: number;
   items: ChallengeQuestion[];
+  /** Chỉ có ở bản lưu trên máy: từ cần ôn lại của phiên đã xong, giữ đến khi có API-60. */
+  reviewWords?: ReviewWord[];
 }
 
 /** Đáp án thô gửi theo lô (BR-23); câu không gửi tính sai. */
