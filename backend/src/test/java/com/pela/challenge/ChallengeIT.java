@@ -123,7 +123,10 @@ class ChallengeIT extends PostgresIntegrationTest {
     @Test
     void completeRegradesUpdatesSm2AndRecordsStars() throws Exception {
         putInPool(4);
-        UUID sessionId = UUID.fromString(getJson("/v1/challenge/daily").get("sessionId").asText());
+        JsonNode opened = getJson("/v1/challenge/daily");
+        assertThat(opened.get("reviewWords").isNull()).isTrue();
+        String wrongVocab = opened.at("/items/0/vocabId").asText();
+        UUID sessionId = UUID.fromString(opened.get("sessionId").asText());
         mvc.perform(as(post("/v1/challenge/" + sessionId + "/complete")).contentType(MediaType.APPLICATION_JSON)
                         .content(answers(sessionId, false)))
                 .andExpect(status().isOk())
@@ -131,6 +134,10 @@ class ChallengeIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.totalCount").value(10))
                 .andExpect(jsonPath("$.starsEarned").value(4))
                 .andExpect(jsonPath("$.reviewCardsUpdated").value(4))
+                .andExpect(jsonPath("$.reviewWords.length()").value(1))
+                .andExpect(jsonPath("$.reviewWords[0].vocabId").value(wrongVocab))
+                .andExpect(jsonPath("$.reviewWords[0].word").isNotEmpty())
+                .andExpect(jsonPath("$.reviewWords[0].meaning").isNotEmpty())
                 .andExpect(jsonPath("$.currentStreak").value(1));
         assertThat(jdbc.queryForObject("SELECT star_total FROM user_stats WHERE user_id = ?", Integer.class, userId))
                 .isEqualTo(4);
@@ -144,12 +151,15 @@ class ChallengeIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.starsEarned").value(4))
                 .andExpect(jsonPath("$.correctCount").value(9))
                 .andExpect(jsonPath("$.reviewCardsUpdated").value(0))
+                .andExpect(jsonPath("$.reviewWords[0].vocabId").value(wrongVocab))
                 .andExpect(jsonPath("$.currentStreak").value(1));
         assertThat(jdbc.queryForObject("SELECT star_total FROM user_stats WHERE user_id = ?", Integer.class, userId))
                 .isEqualTo(4);
         mvc.perform(as(get("/v1/challenge/daily")))
                 .andExpect(jsonPath("$.status").value("completed"))
-                .andExpect(jsonPath("$.correctCount").value(9));
+                .andExpect(jsonPath("$.correctCount").value(9))
+                .andExpect(jsonPath("$.reviewWords.length()").value(1))
+                .andExpect(jsonPath("$.reviewWords[0].vocabId").value(wrongVocab));
     }
 
     @Test
@@ -231,6 +241,7 @@ class ChallengeIT extends PostgresIntegrationTest {
         mvc.perform(as(post("/v1/challenge/" + sessionId + "/complete")).contentType(MediaType.APPLICATION_JSON)
                         .content(answers(sessionId, true)))
                 .andExpect(jsonPath("$.starsEarned").value(6))
+                .andExpect(jsonPath("$.reviewWords").isEmpty())
                 .andExpect(jsonPath("$.type").value("weekly"))
                 .andExpect(jsonPath("$.alreadyCompleted").value(false));
     }

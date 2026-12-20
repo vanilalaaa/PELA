@@ -222,14 +222,15 @@ public class ChallengeService implements ChallengeUseCase {
                     stars, stars, completedAt, null, countStreak));
             return new CompletedChallenge(sessionId, session.type().db(), correctCount, total, stars,
                     session.type().maxStars(), recorded.currentStreak(), applied.applied(), recorded.newBadgeIds(),
-                    recorded.unlockedTopicIds(), false);
+                    recorded.unlockedTopicIds(), false, ChallengeSession.reviewWords(graded));
         });
     }
 
     private CompletedChallenge replay(UUID userId, ChallengeSession s) {
         return new CompletedChallenge(s.sessionId(), s.type().db(), s.correctCount(), s.items().size(),
                 s.starsEarned() == null ? 0 : s.starsEarned(), s.type().maxStars(),
-                streaks.streak(userId).currentStreak(), 0, List.of(), List.of(), true);
+                streaks.streak(userId).currentStreak(), 0, List.of(), List.of(), true,
+                ChallengeSession.reviewWords(s.items()));
     }
 
     private ChallengeSession create(UUID userId, LocalDate date, ChallengeSelection.Plan plan,

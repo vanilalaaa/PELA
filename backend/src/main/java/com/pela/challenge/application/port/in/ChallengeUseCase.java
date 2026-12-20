@@ -50,8 +50,9 @@ public interface ChallengeUseCase {
     record Answer(UUID itemId, String answer, Instant answeredAt) {
     }
 
+    /** @param reviewWords từ của các câu trả lời sai (API-60) */
     record CompletedChallenge(UUID sessionId, String type, int correctCount, int totalCount, int starsEarned,
             int maxStars, int currentStreak, int reviewCardsUpdated, List<UUID> newBadgeIds,
-            List<UUID> unlockedTopicIds, boolean alreadyCompleted) {
+            List<UUID> unlockedTopicIds, boolean alreadyCompleted, List<ChallengeSession.ReviewWord> reviewWords) {
     }
 }

@@ -56,8 +56,10 @@ public class ChallengeController {
             List<String> options, String hint, Integer answerLength, String audioUrl) {
     }
 
+    /** @param reviewWords null khi phiên chưa hoàn thành */
     public record SessionResponse(UUID sessionId, String type, LocalDate challengeDate, String status,
-            Integer starsEarned, int maxStars, Integer correctCount, int totalCount, List<ItemDto> items) {
+            Integer starsEarned, int maxStars, Integer correctCount, int totalCount, List<ItemDto> items,
+            List<ChallengeSession.ReviewWord> reviewWords) {
 
         static SessionResponse of(ChallengeSession s) {
             return new SessionResponse(s.sessionId(), s.type().db(), s.challengeDate(), s.status(), s.starsEarned(),
@@ -65,7 +67,8 @@ public class ChallengeController {
                     s.items().stream().map(i -> new ItemDto(i.question().questionId(), i.position(),
                             i.question().vocabId(), i.question().type(), i.source(), i.question().prompt(),
                             i.question().options(), i.question().hint(), i.question().answerLength(),
-                            i.question().audioUrl())).toList());
+                            i.question().audioUrl())).toList(),
+                    s.isCompleted() ? ChallengeSession.reviewWords(s.items()) : null);
         }
     }
 }
