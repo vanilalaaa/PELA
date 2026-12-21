@@ -748,6 +748,7 @@
       "chipUsed": "{{word}}, đã điền"
     },
     "feedback": {
+      "correctShort": "Chính xác",
       "correct": "Chính xác. Bạn làm tốt lắm.",
       "wrong": "Chưa đúng. Câu này sẽ quay lại cuối bài.",
       "revealed": "Sai 3 lần liên tiếp. Xem đáp án rồi học tiếp, câu này được tính là đã qua.",

@@ -748,6 +748,7 @@
       "chipUsed": "{{word}}, placed"
     },
     "feedback": {
+      "correctShort": "Correct",
       "correct": "Correct. Well done.",
       "wrong": "Not quite. This question will come back at the end.",
       "revealed": "Three wrong answers in a row. Review the answer and continue; this question counts as passed.",
