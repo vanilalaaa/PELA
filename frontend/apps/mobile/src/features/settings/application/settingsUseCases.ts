@@ -50,7 +50,7 @@ export function createSettingsUseCases(repo: SettingsRepository, reportOutbox: A
     newReportId: () => ids.newId(),
     submitReport: (userId, input) => submitOrQueue(userId, input, (i) => repo.reportProblem(i), reportOutbox),
     syncPendingReports: (userId) => flushReports(userId, (i) => repo.reportProblem(i), reportOutbox),
-    pendingReportCount: async (userId) => (await reportOutbox.list(userId)).length,
+    pendingReportCount: async (userId) => (await reportOutbox.pending(userId)).length,
     getNotificationPreference: () => repo.getNotificationPreference(),
     updateNotificationPreference: (patch) => repo.updateNotificationPreference(patch),
     listNotifications: (page, limit) => repo.listNotifications(page, limit),

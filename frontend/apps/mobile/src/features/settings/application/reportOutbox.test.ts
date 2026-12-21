@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flushReports, isTransientFailure, submitOrQueue } from './reportOutbox';
+import { flushReports, isPermanentRejection, isTransientFailure, submitOrQueue } from './reportOutbox';
 import type { AppReportOutbox } from './AppReportOutbox';
 import type { AppReportInput } from './types';
 
@@ -9,13 +9,25 @@ const err = (status: number, code = 'X') => Object.assign(new Error(code), { sta
 
 function memoryOutbox(): AppReportOutbox & { items: Record<string, AppReportInput[]> } {
   const items: Record<string, AppReportInput[]> = {};
-  return { items, list: async (u) => items[u] ?? [], replace: async (u, v) => void (items[u] = v) };
+  return {
+    items,
+    enqueue: async (u, r) => void ((items[u] ??= []).some((x) => x.reportId === r.reportId) || items[u]!.push(r)),
+    pending: async (u) => [...(items[u] ?? [])],
+    remove: async (u, id) => void (items[u] &&= items[u]!.filter((x) => x.reportId !== id)),
+  };
 }
 
 describe('isTransientFailure', () => {
   it('mất mạng, hết giờ, 429, 5xx là tạm thời; 4xx khác thì không', () => {
     expect([err(0, 'NETWORK_ERROR'), err(0, 'TIMEOUT'), err(429), err(500), err(503)].every(isTransientFailure)).toBe(true);
     expect([err(422), err(409), err(404), err(401)].some(isTransientFailure)).toBe(false);
+  });
+});
+
+describe('isPermanentRejection', () => {
+  it('409 và mọi 422 là bị từ chối; 200 gửi lại là đã gửi nên không phải lỗi', () => {
+    expect([err(409, 'REPORT_ID_CONFLICT'), err(422), err(422, 'ANY_OTHER_CODE')].every(isPermanentRejection)).toBe(true);
+    expect([err(0, 'NETWORK_ERROR'), err(429), err(503), err(401)].some(isPermanentRejection)).toBe(false);
   });
 });
 
@@ -56,6 +68,25 @@ describe('flushReports', () => {
     };
     expect(await flushReports('u', send, box)).toBe(1);
     expect(box.items.u?.map((r) => r.reportId)).toEqual(['later']);
+  });
+  it('409 REPORT_ID_CONFLICT bị từ chối nên bỏ; 401 giữ lại', async () => {
+    const box = memoryOutbox();
+    box.items.u = [report('dup'), report('auth')];
+    const send = async (r: AppReportInput) => {
+      throw r.reportId === 'dup' ? err(409, 'REPORT_ID_CONFLICT') : err(401);
+    };
+    expect(await flushReports('u', send, box)).toBe(0);
+    expect(box.items.u?.map((r) => r.reportId)).toEqual(['auth']);
+  });
+  it('báo cáo xếp hàng khi đang gửi lại không bị mất', async () => {
+    const box = memoryOutbox();
+    box.items.u = [report('a')];
+    const send = async () => {
+      await box.enqueue('u', report('new')); // màn Báo lỗi xếp hàng giữa lúc đồng bộ nền đang chạy
+      return receipt;
+    };
+    await flushReports('u', send, box);
+    expect(box.items.u?.map((r) => r.reportId)).toEqual(['new']);
   });
   it('mỗi người dùng một hàng chờ riêng', async () => {
     const box = memoryOutbox();
