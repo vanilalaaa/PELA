@@ -12,6 +12,8 @@ export function toStreakStatus(dto: Schemas['Streak']): StreakStatus {
       missedDate: dto.restore.missedDate ?? null,
       restoresUsed: dto.restore.restoresUsed,
       restoresPerMonth: dto.restore.restoresPerMonth,
+      // Trường đề xuất, openapi chưa có: nhận nếu server đã trả, thiếu thì null.
+      streakToRestore: (dto.restore as { streakToRestore?: number | null }).streakToRestore ?? null,
     },
   };
 }

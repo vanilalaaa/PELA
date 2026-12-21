@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { firstOfNextMonth, localDate, pendingStreakLength, streakMode, weekDays, weekMonths } from './streakUseCases';
+import { MAX_HISTORY_MONTHS, firstOfNextMonth, localDate, pendingStreakLength, resolvePendingStreak, streakMode, weekDays, weekMonths } from './streakUseCases';
 import type { StreakRestore, StreakStatus } from './types';
 
 const status = (over: Omit<Partial<StreakStatus>, 'restore'> & { restore?: Partial<StreakRestore> } = {}): StreakStatus => ({
@@ -97,14 +97,39 @@ describe('pendingStreakLength', () => {
     expect(await pendingStreakLength('2027-01-02', get)).toBe(3);
   });
 
-  it('dừng sau 24 tháng, không tải vô hạn', async () => {
+  it('chạm giới hạn 6 tháng mà chuỗi chưa đứt thì null, không trả số bị cắt và chỉ gọi 6 lần', async () => {
     const get = vi.fn(async (month: string) => {
       const [y, m] = month.split('-').map(Number) as [number, number];
       const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
       return { month, days: Array.from({ length: last }, (_, i) => ({ date: `${month}-${String(i + 1).padStart(2, '0')}`, kind: 'active' as const })) };
     });
-    const n = await pendingStreakLength('2026-12-19', get);
-    expect(get).toHaveBeenCalledTimes(24);
-    expect(n).toBeGreaterThan(600);
+    expect(await pendingStreakLength('2026-12-19', get)).toBeNull();
+    expect(get).toHaveBeenCalledTimes(MAX_HISTORY_MONTHS);
+  });
+});
+
+describe('resolvePendingStreak', () => {
+  const never = vi.fn(async (month: string) => ({ month, days: [] }));
+  const restore = (over: Partial<StreakRestore> = {}): StreakRestore => ({ available: true, missedDate: '2026-12-19', restoresUsed: 0, restoresPerMonth: 3, ...over });
+
+  it('có restore.streakToRestore thì dùng, không gọi lịch sử', async () => {
+    const get = vi.fn(never);
+    expect(await resolvePendingStreak(restore({ streakToRestore: 33 }), get)).toBe(33);
+    expect(get).not.toHaveBeenCalled();
+  });
+  it('streakToRestore = 0 vẫn là số server trả', async () => {
+    expect(await resolvePendingStreak(restore({ streakToRestore: 0 }), vi.fn(never))).toBe(0);
+  });
+  it('thiếu streakToRestore thì tự đếm từ lịch sử', async () => {
+    const get = vi.fn(async (month: string) => ({ month, days: [{ date: '2026-12-18', kind: 'active' as const }] }));
+    expect(await resolvePendingStreak(restore(), get)).toBe(1);
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+  it('không khôi phục được thì null và không gọi lịch sử; lịch sử lỗi thì null', async () => {
+    const get = vi.fn(never);
+    expect(await resolvePendingStreak(restore({ available: false }), get)).toBeNull();
+    expect(await resolvePendingStreak(restore({ missedDate: null }), get)).toBeNull();
+    expect(get).not.toHaveBeenCalled();
+    expect(await resolvePendingStreak(restore(), async () => Promise.reject(new Error('x')))).toBeNull();
   });
 });

@@ -64,11 +64,8 @@ API-4 (nháp), API-5 (bỏ qua từ gợi ý) và API-53 (lịch sử) đã có 
 
 Mobile đã chuyển Cài đặt, Thông báo, Đánh giá, Báo lỗi và Streak sang `Api*Repository` (server giả theo hợp đồng). Không cần API-62: công tắc "Huy hiệu mới đạt được" bị bỏ (GAP-99). Cần Văn xác nhận:
 
-- **`GET /streak` khi streak đã đứt nhưng còn khôi phục được:** Figma 33d hiện số ngày đang chờ khôi phục. Mobile tự đếm các ngày học (kể cả ngày đã khôi phục) liền ngay trước `restore.missedDate` từ `GET /streak/history`, lùi tối đa 24 tháng (`pendingStreakLength`), chỉ để hiển thị; khôi phục vẫn do server quyết. Không chặn. Nếu muốn tránh gọi lịch sử nhiều tháng, đề xuất thêm một trường server tính (vd. `restore.streakToRestore`). Trạng thái: đề xuất.
-- **`POST /app-reports`:** mobile xếp hàng offline theo `reportId` do client sinh, gửi lại khi có mạng. Mobile coi 422/409/4xx khác là bị từ chối và bỏ khỏi hàng chờ; 429, 5xx, mất mạng thì giữ lại. Xin xác nhận 200 khi gửi lại cùng `reportId` (đã ghi ở openapi).
+- **`GET /streak` khi streak đã đứt nhưng còn khôi phục được:** Figma 33d hiện số ngày đang chờ khôi phục. Đề xuất thêm trường server tính `restore.streakToRestore` (số ngày học liền ngay trước `restore.missedDate`, kể cả ngày đã khôi phục). Mobile đã sẵn sàng đọc trường này (tùy chọn); khi thiếu thì tự đếm từ `GET /streak/history`, tối đa 6 tháng, quá thì hiện nhãn thay cho số (`pendingStreakLength`). Không chặn. Trạng thái: đề xuất.
 - **Ảnh chụp màn hình trong báo lỗi:** openapi chưa hỗ trợ; mobile chưa làm.
-- **`GET /notifications`:** mobile dựng nội dung từ `type`, `payload`, `actor` (API-51); `payload` cần có `submissionId` (writing_graded), `topicId` (new_content), `level`/`nextLevel` (level_completed), `requestId`/`fromUserId` (friend_request). Loại lạ hiện nội dung chung.
-- **`PATCH /settings/notifications`:** mobile gửi từng thay đổi ngay khi bật/tắt, lỗi thì trả công tắc về giá trị cũ.
 
 ## Tính năng chưa có endpoint (mobile đang chạy mock)
 
