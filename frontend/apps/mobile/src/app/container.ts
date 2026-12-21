@@ -57,6 +57,7 @@ import { createProfileUseCases, parseProfile } from '../features/profile/applica
 import { createApiAccountRepository } from '../features/profile/infrastructure/ApiAccountRepository';
 import { createApiSocialRepository } from '../features/social/infrastructure/ApiSocialRepository';
 import { createApiOnboardingRepository } from '../features/onboarding/infrastructure/ApiOnboardingRepository';
+import { createApiPlacementRepository } from '../features/placement/infrastructure/ApiPlacementRepository';
 import { createAccountUseCases } from '../features/profile/application/accountUseCases';
 import { resetSnapshotResources } from './hooks/useSnapshotResource';
 import { createExpoImagePicker, createExpoImageProcessor } from '../core/infrastructure/image/expoImage';
@@ -226,7 +227,7 @@ export const useCases: UseCases = {
   auth: createAuthUseCases(createApiAuthRepository(clientFor('auth')), tokenStore),
   onboarding: createOnboardingUseCases(createApiOnboardingRepository(clientFor('onboarding')), surveyDrafts),
   placement: createPlacementUseCases(
-    legacy('placement', legacyMocks.placement),
+    createApiPlacementRepository(clientFor('placement')),
     createWatermelonPlacementProgressStore(getDatabase),
     () => Date.now(),
   ),

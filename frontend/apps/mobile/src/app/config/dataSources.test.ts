@@ -15,8 +15,8 @@ describe('resolveDataSource', () => {
   it('chưa có base URL → mock', () => {
     expect(resolveDataSource('writing', { forced: undefined, apiBaseUrl: null })).toBe('mock');
   });
-  it('chỉ account, auth, challenge, finalTest, gamification, home, leaderboard, lesson, listening, onboarding, profile, roadmap, settings, social, streak và writing là api (đã có Api repository; endpoint trong openapi hoặc Bảng 6.x)', () => {
-    expect(FEATURES.filter((f) => dataSources[f] === 'api').sort()).toEqual(['account', 'auth', 'challenge', 'finalTest', 'gamification', 'home', 'leaderboard', 'lesson', 'listening', 'onboarding', 'profile', 'roadmap', 'settings', 'social', 'streak', 'writing']);
+  it('chỉ account, auth, challenge, finalTest, gamification, home, leaderboard, lesson, listening, onboarding, placement, profile, roadmap, settings, social, streak và writing là api (đã có Api repository; endpoint trong openapi hoặc Bảng 6.x)', () => {
+    expect(FEATURES.filter((f) => dataSources[f] === 'api').sort()).toEqual(['account', 'auth', 'challenge', 'finalTest', 'gamification', 'home', 'leaderboard', 'lesson', 'listening', 'onboarding', 'placement', 'profile', 'roadmap', 'settings', 'social', 'streak', 'writing']);
     expect(FEATURES).toHaveLength(19);
   });
   it('account chạy api khi có backend, mock khi không', () => {

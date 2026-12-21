@@ -7,11 +7,9 @@ import { createApiClient } from '../core/infrastructure/http/createApiClient';
 import { createFakeServer, followDevMockMode, learnerStatsPort } from '../core/infrastructure/fakeServer';
 import {
   FINAL_TEST_OUTCOME_MODES,
-  INITIAL_ONBOARDING,
   pickMockLatency,
   useDevFinalTestOutcome,
   useDevMockSettings,
-  writeMockOnboarding,
 } from '../core/infrastructure/mock';
 import { registerLeaderboardHandlers } from '../features/gamification/infrastructure/mock/leaderboardHandlers';
 import { registerChallengeHandlers } from '../features/challenge/infrastructure/mock/challengeHandlers';
@@ -29,7 +27,7 @@ import { registerOnboardingHandlers } from '../features/onboarding/infrastructur
 import { defineLearningScenarios, learningModel } from '../core/infrastructure/fakeServer/learningModel';
 import { createWatermelonSurveyDraftStore } from '../features/onboarding/infrastructure/WatermelonSurveyDraftStore';
 import { createWatermelonPlacementProgressStore } from '../features/placement/infrastructure/WatermelonPlacementProgressStore';
-import { resetMockPlacement } from '../features/placement/infrastructure/MockPlacementRepository';
+import { registerPlacementHandlers } from '../features/placement/infrastructure/mock/placementHandlers';
 import { mockCurrentLevel, resetMockLevel } from '../features/level/infrastructure/MockLevelRepository';
 import { createWatermelonLevelProgressStore } from '../features/level/infrastructure/WatermelonLevelProgressStore';
 import { registerAccountHandlers } from '../features/profile/infrastructure/mock/accountHandlers';
@@ -53,6 +51,7 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
   registerAccountHandlers(server);
   registerProfileHandlers(server, { learnerLevel: async () => levels.currentLevel() });
   registerOnboardingHandlers(server, levels);
+  registerPlacementHandlers(server, levels);
   defineLevelScenarios(server);
   registerSocialHandlers(server);
   registerBadgeHandlers(server);
@@ -104,7 +103,7 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
       // Về surveyPending và xoá nháp khảo sát, giữ phiên; caller tự chuyển session sang nhánh Onboarding.
       async resetOnboarding() {
         levels.resetOnboarding();
-        await Promise.all([server.flush(), writeMockOnboarding(mockStore, INITIAL_ONBOARDING), resetMockPlacement(mockStore)]);
+        await server.flush();
         await createWatermelonSurveyDraftStore(getDatabase).clear();
         await createWatermelonPlacementProgressStore(getDatabase).clear();
       },
