@@ -55,27 +55,6 @@ export type WritingBankPromptDto = Schemas['WritingBankPrompt'] & {
   dailyGradingLimit?: number | null;
 };
 
-// PENDING API-61 (Xếp hạng: bậc học hiện tại của từng người): `LeaderboardEntry` trong openapi chưa có cấp CEFR. Bảng xếp hạng
-// hiện bậc học hiện tại (tên bậc như Hồ sơ) thay cho huy hiệu nổi bật, nên mỗi dòng cần `cefrLevel` (A1..C2, cùng giá trị với
-// `UserCard.cefrLevel`). Không bắt buộc: thiếu thì dòng đó không hiện chip bậc.
-export type LeaderboardEntryDto = Schemas['LeaderboardEntry'] & { cefrLevel?: string | null };
-export type LeaderboardDto = Omit<Schemas['Leaderboard'], 'entries' | 'me'> & { entries: LeaderboardEntryDto[]; me?: LeaderboardEntryDto | null };
-
-// PENDING API-59 (Challenge: đáp án và thông tin từ để chấm tạm trên máy): openapi ghi `ChallengeSession` "Không trả đáp
-// án", nhưng Figma 36 báo đúng/sai từng câu và kiến trúc (Hình 4.2) chấm tạm trên máy. Mỗi câu thêm `correctAnswer` và
-// `word` (nghĩa, IPA, từ loại, ví dụ) để giải thích. Không bắt buộc: server chưa trả thì app không báo đúng/sai từng câu.
-// Server vẫn chấm lại từ đáp án thô (BR-23).
-export type ChallengeWordDto = {
-  word: string;
-  meaning: string;
-  ipa?: string | null;
-  partOfSpeech?: string | null;
-  exampleSentence?: string | null;
-  exampleMeaning?: string | null;
-};
-export type ChallengeItemDto = Schemas['ChallengeSession']['items'][number] & { correctAnswer?: string | null; word?: ChallengeWordDto | null };
-export type ChallengeSessionDto = Omit<Schemas['ChallengeSession'], 'items'> & { items: ChallengeItemDto[] };
-
 /** Các endpoint chờ đặc tả; thêm theo từng feature (hiện không có: mọi đường dẫn mobile gọi đều đã có trong openapi). */
 export type PendingPaths = Record<never, never>;
 

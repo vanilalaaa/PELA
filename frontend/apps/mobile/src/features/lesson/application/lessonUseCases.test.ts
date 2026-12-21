@@ -9,11 +9,12 @@ import type { LessonContent, LessonResult, LessonSubmitInput } from './types';
 const content = lessonFixture.lesson as unknown as LessonContent;
 const RESULT: LessonResult = { lessonId: content.lessonId, correctCount: 6, totalCount: 6, starsEarned: 5, starsAdded: 5 };
 
-function setup(opts: { fail?: boolean } = {}) {
+function setup(opts: { fail?: boolean; submitError?: unknown } = {}) {
   const calls = { get: 0, submit: [] as LessonSubmitInput[] };
   let fail = opts.fail ?? false;
   let expired = false;
   let incomplete = false;
+  const submitError = opts.submitError;
   const repo: LessonRepository = {
     getLesson: async () => {
       calls.get += 1;
@@ -24,6 +25,7 @@ function setup(opts: { fail?: boolean } = {}) {
       if (fail) throw { status: 0, code: 'NETWORK_ERROR' };
       if (expired) throw { status: 422, code: 'OFFLINE_SESSION_EXPIRED' };
       if (incomplete) throw { status: 422, code: 'LESSON_INCOMPLETE' };
+      if (submitError) throw submitError;
       calls.submit.push(input);
       return RESULT;
     },
@@ -160,6 +162,18 @@ describe('lessonUseCases', () => {
     off();
     expect(seen).toEqual([f.sessionId]);
     expect(out.has(f.sessionId)).toBe(true); // giữ lại để người học thấy
+  });
+
+  it('422 mã khác (VALIDATION_FAILED) cũng là lỗi vĩnh viễn: rejected, báo, không gửi lại', async () => {
+    const { uc, out, calls } = setup({ submitError: { status: 422, code: 'VALIDATION_FAILED' } });
+    const o = await uc.open('u1', content.lessonId, true);
+    const seen: string[] = [];
+    uc.onRejected((id) => seen.push(id));
+    const f = await uc.finish('u1', o.content, finishAll(o.session), true);
+    expect(out.get(f.sessionId)?.status).toBe('rejected');
+    expect(seen).toEqual([f.sessionId]);
+    expect(await uc.syncPending('u1')).toBe(0);
+    expect(calls.submit).toHaveLength(0);
   });
 
   it('localProgress: chỉ bài có phiên dở, câu đã qua / tổng câu', async () => {

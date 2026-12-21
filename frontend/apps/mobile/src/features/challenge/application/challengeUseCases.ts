@@ -1,8 +1,8 @@
 import type { SnapshotStore } from '../../../core/application/snapshot';
 import type { ChallengeOutbox } from './ChallengeOutbox';
 import type { ChallengeRepository } from './ChallengeRepository';
-import { isResumable, localDay, toOpenError, type ChallengeOpenError, type ChallengeProgress } from './challengeSession';
-import type { ChallengeAnswer, ChallengeResult, ChallengeSession, ChallengeType, PracticeHub } from './types';
+import { isResumable, localDay, wordsToReview, toOpenError, type ChallengeOpenError, type ChallengeProgress } from './challengeSession';
+import type { ChallengeAnswer, ChallengeResult, ChallengeSession, ChallengeType, PracticeHub, ReviewWord } from './types';
 
 export interface ChallengeStores {
   /** Ảnh chụp Practice Hub để mở được khi mất mạng. */
@@ -12,20 +12,42 @@ export interface ChallengeStores {
   outbox: ChallengeOutbox;
 }
 
+/** Lý do server từ chối bài chờ khi đồng bộ nền: còn câu chưa trả lời, hoặc phiên không còn trên server. */
+export type RejectReason = 'incomplete' | 'gone';
+
 export type SubmitOutcome = { kind: 'graded'; result: ChallengeResult } | { kind: 'queued' };
 
-/** Mất mạng hoặc server lỗi (5xx): giữ lại để gửi sau. Lỗi khác là do yêu cầu, gửi lại cũng không được. */
-const isTransient = (e: unknown) => {
-  const status = (e as { status?: unknown } | null)?.status;
-  return status === 0 || (typeof status === 'number' && status >= 500);
-};
-
-/** 422: còn câu chưa trả lời. Gửi lại cùng đáp án vẫn bị từ chối, nên là lỗi vĩnh viễn. */
+/** 422 `CHALLENGE_INCOMPLETE`: còn câu chưa trả lời. Mọi 422 đều là lỗi vĩnh viễn (gửi lại cùng đáp án vẫn bị từ chối). */
 export const CHALLENGE_INCOMPLETE = 'CHALLENGE_INCOMPLETE';
-const isIncomplete = (e: unknown) => {
-  const err = e as { status?: unknown; code?: unknown } | null;
-  return err?.status === 422 && err.code === CHALLENGE_INCOMPLETE;
-};
+/** 409: cùng ngày đã có phiên khác hoàn thành (K10); `details` = {starsEarned, correctCount, totalCount}. */
+export const ALREADY_COMPLETED = 'ALREADY_COMPLETED';
+
+/** Số giây giữ lại khi 429 mà server không gửi `Retry-After`. */
+const DEFAULT_RETRY_AFTER_SEC = 60;
+
+/**
+ * Lỗi khi nộp bài chờ. Chỉ lỗi chắc chắn vĩnh viễn mới được bỏ khỏi hàng chờ:
+ * - `incomplete` (mọi 422, vd. CHALLENGE_INCOMPLETE, VALIDATION_FAILED): giữ bản ghi kèm mã lỗi, không gửi lại;
+ * - `completed` (409 ALREADY_COMPLETED): ngày này đã có kết quả: bỏ khỏi hàng chờ và dùng kết quả đã có;
+ * - `gone` (404): phiên không còn trên server, gửi lại vô ích: bỏ;
+ * - còn lại (401 sau khi đã làm mới token, 429, mạng, 5xx, mã lạ): giữ để gửi lại; 429 tôn trọng `Retry-After`.
+ */
+type Fate = { kind: 'incomplete'; code: string } | { kind: 'completed'; stars: number; correct: number; total: number } | { kind: 'gone' } | { kind: 'keep'; holdSec: number | null };
+export function classifySubmitError(e: unknown): Fate {
+  const err = (e ?? {}) as { status?: unknown; code?: unknown; details?: unknown; retryAfterSec?: unknown };
+  if (err.status === 422) return { kind: 'incomplete', code: typeof err.code === 'string' && err.code ? err.code : CHALLENGE_INCOMPLETE };
+  if (err.status === 404) return { kind: 'gone' };
+  if (err.status === 409 && err.code === ALREADY_COMPLETED) {
+    const d = (err.details ?? {}) as { starsEarned?: unknown; correctCount?: unknown; totalCount?: unknown };
+    if (typeof d.starsEarned === 'number' && typeof d.correctCount === 'number' && typeof d.totalCount === 'number') {
+      return { kind: 'completed', stars: d.starsEarned, correct: d.correctCount, total: d.totalCount };
+    }
+  }
+  if (err.status === 429) {
+    return { kind: 'keep', holdSec: typeof err.retryAfterSec === 'number' && err.retryAfterSec > 0 ? err.retryAfterSec : DEFAULT_RETRY_AFTER_SEC };
+  }
+  return { kind: 'keep', holdSec: null };
+}
 
 export class ChallengeOpenFailure extends Error {
   constructor(readonly kind: ChallengeOpenError) {
@@ -36,6 +58,8 @@ export class ChallengeOpenFailure extends Error {
 export interface OpenedChallenge {
   session: ChallengeSession;
   answers: ChallengeAnswer[];
+  /** Từ cần ôn lại đã lưu khi phiên xong (mở lại sau khi tiến độ đã xoá); rỗng nếu không có. */
+  review: ReviewWord[];
 }
 
 export interface ChallengeUseCases {
@@ -51,6 +75,10 @@ export interface ChallengeUseCases {
   pendingCount(userId: string): Promise<number>;
   /** Báo khi một bài chờ được server chấm; trả hàm huỷ theo dõi. */
   onSynced(listener: (result: ChallengeResult) => void): () => void;
+  /** Báo khi đồng bộ nền bị server từ chối vĩnh viễn (404, mọi 422); trả hàm huỷ theo dõi. */
+  onRejected(listener: (sessionId: string, reason: RejectReason) => void): () => void;
+  /** Báo khi một bài chờ có kết quả cuối, dù được chấm hay bị từ chối: nơi chỉ cần bỏ nhãn "Chờ đồng bộ" nghe cái này. */
+  onSettled(listener: () => void): () => void;
   /** Phiên không còn trên server (404 khi nộp): bỏ phiên và các câu đã trả lời đã lưu để mở lại phiên mới. */
   restart(): Promise<void>;
   /** Xoá bản lưu khi đăng xuất. */
@@ -63,26 +91,32 @@ export function createChallengeUseCases(
   now: () => Date = () => new Date(),
 ): ChallengeUseCases {
   const listeners = new Set<(result: ChallengeResult) => void>();
+  const rejectedListeners = new Set<(sessionId: string, reason: RejectReason) => void>();
   const sending = new Map<string, Promise<ChallengeResult>>();
-
-  const reject = async (userId: string, sessionId: string, code: string) => {
-    const all = await stores.outbox.list(userId);
-    await stores.outbox.replace(userId, all.map((s) => (s.sessionId === sessionId ? { ...s, rejectedCode: code } : s)));
+  /** 429: không gửi lại trước mốc này (theo `Retry-After`). */
+  let holdUntil = 0;
+  const held = () => now().getTime() < holdUntil;
+  const handleFailure = (e: unknown) => {
+    const fate = classifySubmitError(e);
+    if (fate.kind === 'keep' && fate.holdSec !== null) holdUntil = Math.max(holdUntil, now().getTime() + fate.holdSec * 1000);
+    return fate;
   };
 
-  const remove = async (userId: string, sessionId: string) => {
-    const rest = (await stores.outbox.list(userId)).filter((s) => s.sessionId !== sessionId);
-    await stores.outbox.replace(userId, rest);
-  };
+  const reject = (userId: string, sessionId: string, code: string) => stores.outbox.markRejected(userId, sessionId, code);
+  const remove = (userId: string, sessionId: string) => stores.outbox.remove(userId, sessionId);
 
   /** Server đã chấm: bỏ khỏi hàng chờ và ghi bản lưu là đã xong để offline không làm lại. */
-  const settle = async (userId: string, result: ChallengeResult) => {
+  const settle = async (userId: string, result: ChallengeResult, answers: ChallengeAnswer[]) => {
     await remove(userId, result.sessionId);
-    await stores.progress.clear().catch(() => undefined);
+    // Chỉ xoá tiến độ của đúng phiên vừa đồng bộ; phiên hôm nay đang làm dở phải giữ nguyên.
+    const progress = await stores.progress.load(userId).catch(() => null);
+    if (progress?.sessionId === result.sessionId) await stores.progress.clear().catch(() => undefined);
     const cached = await stores.session.load(userId).catch(() => null);
     if (cached?.sessionId === result.sessionId) {
       const { correctCount, starsEarned } = result;
-      await stores.session.save(userId, { ...cached, status: 'completed', correctCount, starsEarned }).catch(() => undefined);
+      // Danh sách của server (API-60) trước; không có (409 đã nộp, phiên cũ) thì tính tạm từ đáp án đã trả lời.
+      const reviewWords = result.reviewWords ?? wordsToReview(cached, answers);
+      await stores.session.save(userId, { ...cached, status: 'completed', correctCount, starsEarned, reviewWords }).catch(() => undefined);
     }
     listeners.forEach((l) => l(result));
   };
@@ -93,8 +127,27 @@ export function createChallengeUseCases(
     if (running) return running;
     const request = repo
       .submit(sessionId, answers)
+      .catch(async (e): Promise<ChallengeResult> => {
+        // 409 ALREADY_COMPLETED: không còn gì để gửi; dùng kết quả đã có của ngày đó.
+        const fate = classifySubmitError(e);
+        if (fate.kind !== 'completed') throw e;
+        const cached = await stores.session.load(userId).catch(() => null);
+        const known = cached?.sessionId === sessionId ? cached : null;
+        return {
+          sessionId,
+          type: known?.type ?? 'daily',
+          correctCount: fate.correct,
+          totalCount: fate.total,
+          starsEarned: fate.stars,
+          maxStars: Math.max(known?.maxStars ?? 5, fate.stars),
+          currentStreak: null,
+          reviewCardsUpdated: 0,
+          alreadyCompleted: true,
+          reviewWords: null,
+        };
+      })
       .then(async (result) => {
-        await settle(userId, result);
+        await settle(userId, result, answers);
         return result;
       })
       .finally(() => sending.delete(sessionId));
@@ -107,53 +160,73 @@ export function createChallengeUseCases(
     hubSnapshots: stores.hub,
     async open(userId, type, online) {
       let session: ChallengeSession;
+      const previous = await stores.session.load(userId).catch(() => null);
       try {
         session = await repo.getSession(type);
+        // Server trả danh sách khi phiên đã xong (API-60); chưa có thì giữ bản đã lưu của chính phiên này (tính tạm trên máy).
+        const reviewWords = session.reviewWords ?? (previous?.sessionId === session.sessionId ? previous.reviewWords : undefined);
+        if (reviewWords) session = { ...session, reviewWords };
         await stores.session.save(userId, session).catch(() => undefined);
       } catch (e) {
         const kind = toOpenError(e, online);
-        const cached = await stores.session.load(userId).catch(() => null);
+        const cached = previous;
         if ((kind !== 'offline' && kind !== 'network') || !isResumable(cached, type, localDay(now()))) {
           throw new ChallengeOpenFailure(kind);
         }
         session = cached;
       }
       const progress = await stores.progress.load(userId).catch(() => null);
-      return { session, answers: progress?.sessionId === session.sessionId ? progress.answers : [] };
+      return { session, answers: progress?.sessionId === session.sessionId ? progress.answers : [], review: session.reviewWords ?? [] };
     },
     saveProgress: (userId, sessionId, answers) => stores.progress.save(userId, { sessionId, answers }),
     async submit(userId, sessionId, answers, online) {
-      const others = (await stores.outbox.list(userId)).filter((s) => s.sessionId !== sessionId);
-      await stores.outbox.replace(userId, [...others, { sessionId, answers }]);
-      if (!online) return { kind: 'queued' };
+      await stores.outbox.enqueue(userId, { sessionId, answers });
+      if (!online || held()) return { kind: 'queued' };
       try {
         return { kind: 'graded', result: await send(userId, sessionId, answers) };
       } catch (e) {
-        if (isTransient(e)) return { kind: 'queued' };
-        if (isIncomplete(e)) await reject(userId, sessionId, CHALLENGE_INCOMPLETE);
+        const fate = handleFailure(e);
+        if (fate.kind === 'keep') return { kind: 'queued' };
+        if (fate.kind === 'incomplete') await reject(userId, sessionId, fate.code);
         else await remove(userId, sessionId);
         throw e;
       }
     },
     async syncPending(userId) {
       let synced = 0;
-      for (const item of (await stores.outbox.list(userId)).filter((s) => !s.rejectedCode)) {
+      for (const item of await stores.outbox.pending(userId)) {
+        if (held()) break;
         try {
           await send(userId, item.sessionId, item.answers);
           synced += 1;
         } catch (e) {
-          // Phiên không còn hợp lệ trên server thì bỏ, lỗi khác giữ lại cho lần sau.
-          const status = (e as { status?: number } | null)?.status;
-          if (isIncomplete(e)) await reject(userId, item.sessionId, CHALLENGE_INCOMPLETE);
-          else if (status === 404 || status === 422) await remove(userId, item.sessionId);
+          const fate = handleFailure(e);
+          if (fate.kind === 'incomplete') await reject(userId, item.sessionId, fate.code);
+          else if (fate.kind === 'gone') await remove(userId, item.sessionId);
+          else continue;
+          rejectedListeners.forEach((l) => l(item.sessionId, fate.kind as RejectReason));
         }
       }
       return synced;
     },
-    pendingCount: async (userId) => (await stores.outbox.list(userId)).filter((s) => !s.rejectedCode).length,
+    pendingCount: async (userId) => (await stores.outbox.pending(userId)).length,
     onSynced(listener) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
+    },
+    onRejected(listener) {
+      rejectedListeners.add(listener);
+      return () => void rejectedListeners.delete(listener);
+    },
+    onSettled(listener) {
+      const onSynced = () => listener();
+      const onRejected = () => listener();
+      listeners.add(onSynced);
+      rejectedListeners.add(onRejected);
+      return () => {
+        listeners.delete(onSynced);
+        rejectedListeners.delete(onRejected);
+      };
     },
     async restart() {
       await Promise.all([stores.session.clear(), stores.progress.clear()]);

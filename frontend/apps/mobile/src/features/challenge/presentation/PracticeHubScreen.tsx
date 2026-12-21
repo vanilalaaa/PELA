@@ -45,7 +45,7 @@ export function PracticeHubScreen() {
   );
   useEffect(
     () =>
-      challenge.onSynced(() => {
+      challenge.onSettled(() => {
         setPending(false);
         void refresh();
       }),
