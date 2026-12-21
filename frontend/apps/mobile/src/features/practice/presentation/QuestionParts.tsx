@@ -114,6 +114,7 @@ export function ListenPanel({
   error,
   onPlay,
   onRate,
+  unavailableLabel,
 }: {
   url: string | null;
   playing: boolean;
@@ -121,6 +122,8 @@ export function ListenPanel({
   error: boolean;
   onPlay: () => void;
   onRate: (r: number) => void;
+  /** Dòng báo khi không có âm thanh (mặc định: câu chưa có âm thanh). */
+  unavailableLabel?: string;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -162,7 +165,7 @@ export function ListenPanel({
         })}
       </View>
       <Text style={[theme.typeScale.bodyBold, { color: error ? theme.colors.warnFg : theme.colors.textTertiary }]}>
-        {disabled ? t('lesson.audio.unavailable') : error ? t('lesson.audio.error') : t('lesson.audio.replay')}
+        {disabled ? (unavailableLabel ?? t('lesson.audio.unavailable')) : error ? t('lesson.audio.error') : t('lesson.audio.replay')}
       </Text>
     </View>
   );

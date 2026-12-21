@@ -1,12 +1,23 @@
 import type { FinalTestRepository } from './FinalTestRepository';
 import type { FinalTestProgressStore } from './FinalTestProgressStore';
 import { mergeWithServer, parseFinalTestProgress, toSubmitAnswers, type FinalTestProgress } from './finalTestProgress';
-import { FINAL_TEST_CONFLICT, type FinalTestResult, type FinalTestStatus } from './types';
+import { FINAL_TEST_CONFLICT, type FinalTestQuestion, type FinalTestResult, type FinalTestStatus } from './types';
 
 /** Số lượt còn lại (hiển thị); quyết định khoá/mở vẫn do server (BR-20). */
 export function attemptsLeft(status: FinalTestStatus): number {
   return status.locked ? 0 : Math.max(0, status.attemptsAllowed - status.attemptsUsed);
 }
+
+/** Khóa do trượt hết lượt (BR-20): chỉ khi đó có tiến độ sao mở khóa; lý do khác chỉ báo đang khóa. */
+export const FINAL_TEST_FAILED_LOCK = 'final_test_failed';
+export const isFailedLock = (status: Pick<FinalTestStatus, 'lockReason'>): boolean => status.lockReason === FINAL_TEST_FAILED_LOCK;
+
+/** Chưa học xong các bài của Topic: Final Test chưa mở (không phải khóa). */
+export const LESSONS_INCOMPLETE_LOCK = 'lessons_incomplete';
+export const isNotOpen = (status: Pick<FinalTestStatus, 'lockReason'>): boolean => status.lockReason === LESSONS_INCOMPLETE_LOCK;
+
+/** Câu nghe mà server không gửi audioUrl (API-63): vẫn hiện và chấm, chỉ không phát được. */
+export const audioMissing = (q: Pick<FinalTestQuestion, 'type' | 'audioUrl'>): boolean => q.type === 'listen_choose' && !q.audioUrl;
 
 export type FinalTestOutcome = 'passed' | 'retry' | 'locked';
 

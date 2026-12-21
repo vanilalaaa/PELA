@@ -8,6 +8,7 @@ import { PelaIcon, UIIcon } from '../../../core/ui/icons';
 import type { RootStackParamList } from '../../../app/navigation/types';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
 import { BlankSentence, LessonTopBar, LetterTiles, ListenPanel, QuestionHeader, WordCard } from '../../practice/presentation/QuestionParts';
+import { audioMissing } from '../application/finalTestUseCases';
 import { useFinalTestSessionViewModel } from './useFinalTestViewModels';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -79,6 +80,7 @@ export function FinalTestSessionScreen() {
             playing={vm.playing}
             rate={vm.rate}
             error={vm.audioError}
+            unavailableLabel={audioMissing(q) ? t('finalTest.session.audioMissing') : undefined}
             onPlay={() => void vm.play(q.audioUrl)}
             onRate={(r) => {
               vm.setRate(r);

@@ -213,6 +213,24 @@ Không còn. Đã chốt: 16 Home và 35 Practice Hub là màn điều hướng 
 | UC-27 A1 (hộp thư thông báo) | Danh sách từ component sẵn có | GAP-14 |
 | UC-21, UC-22, UC-24 | UC hệ thống, không có màn riêng; UC-24 có điểm vào ở 39 Writing Hub | GAP-11 |
 
+## Đối chiếu M1 (Học chính) trên máy thật
+
+Chụp app (Android 720×1600, cỡ chữ 1.0) cạnh Figma. "Sửa" ghi việc đã làm hoặc GAP giữ nguyên.
+
+| Frame | Phần tử | Figma | App | Sửa |
+|---|---|---|---|---|
+| 16 Home | Hàng bậc, sao, streak | Chip bậc, sao, lửa | Giống | — |
+| 16 | Tiến độ lộ trình | Ba thanh Từ vựng, Nghe, Viết | Chỉ Từ vựng | Theo SRS 4.2.3, ghi "Figma lệch SRS" |
+| 16 | Thẻ Tiếp tục học | "Topic · tên", "Bài n/N · tên bài" | "Topic n · tên", "Bài n/N" | Bỏ tên bài (SRS không có) |
+| 17 Roadmap | Đầu màn, đường đi, thẻ Topic | Bậc, % lộ trình, sao, streak, đường nối | Giống; thêm banner khóa khi Final Test khóa | Bỏ nút thu/mở (GAP-75) |
+| 18–23 | Intro, thẻ từ, 4 dạng câu hỏi | Header, bố cục | Giống; đếm n/N thay chip sao | GAP-97 |
+| 20–23 | Phản hồi đúng/sai | Bong bóng cũ | Sheet xanh/hồng, mascot, "Giải thích", ẩn dòng này khi thiếu | GAP-92, API-62 |
+| 24 Result | Sao, thẻ số liệu, danh sách dạng bài | "+24", "Câu đúng" | 0–5 sao, "+n sao vào tổng", "Đúng lần đầu", "Tạm tính · đang đồng bộ" khi offline | GAP-61 |
+| 25 FT Intro | Lời thoại, chip lượt, hàng thông tin | Có "Làm trong 15 phút" | Ẩn hàng thời gian | GAP-64 |
+| 26 FT Passed | Banner, 18/20, 90%, thẻ mở khóa | Có "+30" | Không hiện sao | GAP-65 (đã chạy nhánh đạt trên máy với kịch bản `finalTest.pass`: 18/20, 90%, thẻ "Đã mở khóa Topic 2 · Work", Lộ trình mở Topic kế tiếp) |
+| 26b FT Retry | Điểm, vạch cần 80%, bài nên ôn, hai nút | Giống | Giống; bài ôn chỉ "Bài n" | GAP-66 |
+| 26c FT Locked | Mascot, tiến độ sao, nút ôn tập | "32/50" | x/30 theo dữ liệu | GAP-67 (đã chạy trượt 3 lượt thật với `finalTest.fail`: khóa, hiện 0/30 sao theo `starsRequiredToUnlock`, nút "Ôn bài 3"; màn riêng cũng mở từ nút "Xem cách mở khóa" ở thẻ Final Test) |
+
 ## Nguồn
 
 Section đã đọc: Design System (page 41:2), 609:14162, 614:14613, 619:15229, 624:15793, 628:16299, 629:16621, 631:17360, 659:18520, 667:24057, 668:27276, 669:27624, 690:29792, 975:56367. Bỏ qua: ghi chú (`Note · …`), frame `Rows` (khung bố cục của trang Admin).

@@ -3,7 +3,6 @@ import type { IsoDateTime, QuestionType } from '../../../domain/types';
 /** Bài nên ôn sau khi trượt (UC-07 bước 4): bài chứa nhiều từ sai nhất trước. */
 export interface RecommendedLesson {
   lessonId: string;
-  title: string;
   order: number;
   missedCount: number;
 }
@@ -22,7 +21,10 @@ export interface FinalTestStatus {
   unlockCycle: number;
   attemptsUsed: number;
   attemptsAllowed: number;
+  /** Khóa thật: `final_test_failed` hoặc lý do chưa biết. `lessons_incomplete` KHÔNG tính (đó là chưa mở). */
   locked: boolean;
+  /** Lý do khóa server trả; `final_test_failed` = trượt hết lượt (BR-20), `lessons_incomplete` = chưa mở, lý do khác hiện câu chung. null khi không khóa. */
+  lockReason: string | null;
   /** Sao kiếm thêm từ khi bị khoá / số sao cần để mở (AS-5). */
   starsEarnedSinceLock: number;
   starsRequiredToUnlock: number;

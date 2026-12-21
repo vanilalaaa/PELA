@@ -31,12 +31,12 @@ export async function readMockLevel(store: KeyValueStore): Promise<MockLevelStat
 }
 export const resetMockLevel = (store: KeyValueStore) => store.remove(KEY);
 
-/** Cấp hiện tại của mock: đổi cấp gần nhất, không thì cấp sau onboarding, mặc định B1 (khớp fixture Home/Roadmap). */
+/** Cấp hiện tại của mock: đổi cấp gần nhất, không thì cấp sau onboarding, mặc định A2 (khớp learner 1 của seed, `AUTH_FIXTURE.me.cefrLevel`). */
 export async function mockCurrentLevel(store: KeyValueStore): Promise<CefrLevel> {
   const s = await readMockLevel(store);
   if (s.currentLevel) return s.currentLevel;
   const ob = await readMockOnboarding(store).catch(() => null);
-  return (ob?.cefrLevel as CefrLevel | null | undefined) ?? 'B1';
+  return (ob?.cefrLevel as CefrLevel | null | undefined) ?? 'A2';
 }
 
 const shuffle = <T,>(xs: readonly T[]) => [...xs].sort(() => Math.random() - 0.5);

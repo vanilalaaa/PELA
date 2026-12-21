@@ -45,6 +45,10 @@ import { parseChallengeProgress, parseChallengeSession } from '../features/chall
 import { createWatermelonChallengeOutbox } from '../features/challenge/infrastructure/WatermelonChallengeOutbox';
 import { parsePracticeHub } from '../features/challenge/application/practiceHub';
 import { createApiChallengeRepository } from '../features/challenge/infrastructure/ApiChallengeRepository';
+import { createApiHomeRepository } from '../features/home/infrastructure/ApiHomeRepository';
+import { createApiRoadmapRepository } from '../features/roadmap/infrastructure/ApiRoadmapRepository';
+import { createApiLessonRepository } from '../features/lesson/infrastructure/ApiLessonRepository';
+import { createApiFinalTestRepository } from '../features/finalTest/infrastructure/ApiFinalTestRepository';
 import { createListeningUseCases } from '../features/listening/application/listeningUseCases';
 import { createApiListeningRepository } from '../features/listening/infrastructure/ApiListeningRepository';
 import { createWatermelonListeningContentCache, createWatermelonListeningOutbox } from '../features/listening/infrastructure/WatermelonListeningStores';
@@ -196,8 +200,6 @@ const legacyMocks = createLegacyMocks(mockStore, {
   email: () => useSession.getState().me?.email ?? null,
   newTokens: mockWiring ? () => mockWiring.issueSession() : undefined,
   stats: mockWiring?.learnerStats(() => useSession.getState().me?.userId ?? ''),
-  todayChallenge: mockWiring ? () => mockWiring.todayChallenge() : undefined,
-  lessonIncomplete: mockWiring ? () => mockWiring.lessonIncomplete() : undefined,
 });
 
 /** Công cụ cho DevUiKit; null ở bản production. */
@@ -224,15 +226,15 @@ export const useCases: UseCases = {
     () => Date.now(),
   ),
   home: createHomeUseCases(
-    legacy('home', legacyMocks.home),
+    createApiHomeRepository(clientFor('home')),
     createWatermelonSnapshotStore(getDatabase, 'home.snapshot', parseHomeSummary),
   ),
   roadmap: createRoadmapUseCases(
-    legacy('roadmap', legacyMocks.roadmap),
+    createApiRoadmapRepository(clientFor('roadmap')),
     createWatermelonSnapshotStore(getDatabase, 'roadmap.snapshot', parseRoadmap),
   ),
   lesson: createLessonUseCases(
-    legacy('lesson', legacyMocks.lesson),
+    createApiLessonRepository(clientFor('lesson')),
     {
       content: createWatermelonLessonContentCache(getDatabase),
       progress: createWatermelonLessonProgressStore(getDatabase),
@@ -244,7 +246,7 @@ export const useCases: UseCases = {
   ),
   audio: createExpoAudioPlayer(),
   finalTest: createFinalTestUseCases(
-    legacy('finalTest', legacyMocks.finalTest),
+    createApiFinalTestRepository(clientFor('finalTest')),
     createWatermelonFinalTestProgressStore(getDatabase),
   ),
   challenge: createChallengeUseCases(

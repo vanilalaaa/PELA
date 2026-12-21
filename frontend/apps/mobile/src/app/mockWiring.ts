@@ -8,14 +8,11 @@ import { createFakeServer, followDevMockMode, learnerStatsPort } from '../core/i
 import {
   FINAL_TEST_OUTCOME_MODES,
   INITIAL_ONBOARDING,
-  LEARNING_VARIANTS,
   pickMockLatency,
   useDevFinalTestOutcome,
-  useDevLearningVariant,
   useDevMockSettings,
   writeMockOnboarding,
 } from '../core/infrastructure/mock';
-import { createApiChallengeRepository } from '../features/challenge/infrastructure/ApiChallengeRepository';
 import { registerLeaderboardHandlers } from '../features/gamification/infrastructure/mock/leaderboardHandlers';
 import { registerChallengeHandlers } from '../features/challenge/infrastructure/mock/challengeHandlers';
 import { readMockProfileName, readMockProfileUsername } from '../features/profile/infrastructure/MockProfileRepository';
@@ -23,10 +20,13 @@ import { AUTH_FIXTURE, registerAuthHandlers } from '../features/auth/infrastruct
 import { registerListeningHandlers } from '../features/listening/infrastructure/mock/listeningHandlers';
 import { registerWritingHandlers } from '../features/writing/infrastructure/mock/writingHandlers';
 import { registerRoadmapHandlers } from '../features/roadmap/infrastructure/mock/roadmapHandlers';
+import { registerHomeHandlers } from '../features/home/infrastructure/mock/homeHandlers';
+import { registerLessonHandlers } from '../features/lesson/infrastructure/mock/lessonHandlers';
+import { registerFinalTestHandlers } from '../features/finalTest/infrastructure/mock/finalTestHandlers';
+import { defineLearningScenarios, learningModel } from '../core/infrastructure/fakeServer/learningModel';
 import { createWatermelonSurveyDraftStore } from '../features/onboarding/infrastructure/WatermelonSurveyDraftStore';
 import { createWatermelonPlacementProgressStore } from '../features/placement/infrastructure/WatermelonPlacementProgressStore';
 import { resetMockPlacement } from '../features/placement/infrastructure/MockPlacementRepository';
-import { resetMockFinalTest } from '../features/finalTest/infrastructure/MockFinalTestRepository';
 import { mockCurrentLevel, resetMockLevel } from '../features/level/infrastructure/MockLevelRepository';
 import { createWatermelonLevelProgressStore } from '../features/level/infrastructure/WatermelonLevelProgressStore';
 import { readMockGoogleAccount, resetMockProfile, setMockGoogleAccount } from '../features/profile/infrastructure/MockProfileRepository';
@@ -38,8 +38,8 @@ import { registerSettingsHandlers } from '../features/settings/infrastructure/mo
 import { resetSnapshotResources } from './hooks/useSnapshotResource';
 import type { CreateMockWiring, DevMockMode } from './mockWiringTypes';
 
-const LESSON_INCOMPLETE_SCENARIO = 'lesson.incomplete';
 const APP_REPORT_OFFLINE_SCENARIO = 'appReport.offline';
+const NETWORK_OFFLINE_SCENARIO = 'network.offline';
 const MOCK_MODES: readonly DevMockMode[] = ['normal', 'error', 'empty'];
 
 export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSessionExpired, getDatabase, getUseCases }) => {
@@ -47,8 +47,7 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
   registerAuthHandlers(server, { legacyAccountStore: mockStore, fullName: () => readMockProfileName(mockStore), username: () => readMockProfileUsername(mockStore) });
   registerListeningHandlers(server);
   registerChallengeHandlers(server);
-  // Bài học vẫn chạy mock kiểu cũ (không qua server giả); kịch bản này chỉ để thử luồng 422 ở outbox.
-  server.defineScenario({ id: LESSON_INCOMPLETE_SCENARIO, description: 'Bài học: nộp thiếu câu (422 LESSON_INCOMPLETE)' });
+  defineLearningScenarios(server);
   registerLeaderboardHandlers(server, {
     friendIds: () => readMockFriendIds(mockStore),
     myName: async () => (await readMockProfileName(mockStore)) ?? AUTH_FIXTURE.me.fullName,
@@ -59,30 +58,27 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
   registerStreakHandlers(server);
   // Handler không giả lập được mất mạng, nên kịch bản này chặn ở tầng fetch: báo lỗi ứng dụng bị từ chối như khi offline.
   server.defineScenario({ id: APP_REPORT_OFFLINE_SCENARIO, description: 'Báo lỗi ứng dụng: mất mạng khi gửi (xếp hàng chờ)' });
+  server.defineScenario({ id: NETWORK_OFFLINE_SCENARIO, description: 'Mất mạng: mọi yêu cầu tới server giả báo lỗi mạng (Bài học vào outbox)' });
   const fetchFn: typeof server.fetch = (input, init) => {
+    if (server.isScenario(NETWORK_OFFLINE_SCENARIO)) return Promise.reject(new TypeError('Network request failed'));
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     if (url.includes('/app-reports') && server.isScenario(APP_REPORT_OFFLINE_SCENARIO)) return Promise.reject(new TypeError('Network request failed'));
     return server.fetch(input, init);
   };
   registerWritingHandlers(server, { learnerLevel: () => AUTH_FIXTURE.me.cefrLevel ?? null });
-  // /roadmap tối thiểu: chỉ cho Writing chọn chủ đề (API-55); màn Lộ trình vẫn chạy mock cũ.
-  registerRoadmapHandlers(server, { learnerLevel: () => AUTH_FIXTURE.me.cefrLevel ?? null });
+  // Học chính (UC-06, UC-07): một mô hình tiến độ chung cho Home, Lộ trình, Bài học và Final Test; cấp theo kho mock cấp độ.
+  const learning = learningModel(server);
+  const learnerLevel = () => mockCurrentLevel(mockStore);
+  registerRoadmapHandlers(server, { learnerLevel, model: learning });
+  registerHomeHandlers(server, { learnerLevel, model: learning });
+  registerLessonHandlers(server, { learnerLevel, model: learning });
+  registerFinalTestHandlers(server, { learnerLevel, model: learning });
   followDevMockMode(server, () => useDevMockSettings.getState().mode, (listener) => useDevMockSettings.subscribe(listener));
   const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired, fetchFn });
 
   return {
     client,
     learnerStats: (userId) => learnerStatsPort(server, userId),
-    lessonIncomplete: () => server.isScenario(LESSON_INCOMPLETE_SCENARIO),
-    async todayChallenge() {
-      try {
-        const { challenge, dueReviewCount } = await createApiChallengeRepository(client).getHub();
-        const { type, status, questionCount, answeredCount, starsEarned, maxStars } = challenge;
-        return { challenge: { type, status, questionCount, answeredCount, starsEarned, maxStars }, dueReviewCount };
-      } catch {
-        return null;
-      }
-    },
     issueSession() {
       const { accessToken, refreshToken } = server.sessions.issue(AUTH_FIXTURE.me.userId);
       void server.flush();
@@ -92,10 +88,6 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
       mockMode: {
         options: MOCK_MODES,
         useValue: () => [useDevMockSettings((s) => s.mode), useDevMockSettings((s) => s.setMode)],
-      },
-      learningVariant: {
-        options: LEARNING_VARIANTS,
-        useValue: () => [useDevLearningVariant((s) => s.variant), useDevLearningVariant((s) => s.setVariant) as (v: string) => void],
       },
       finalTestOutcome: {
         options: FINAL_TEST_OUTCOME_MODES,
@@ -108,7 +100,6 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
         await createWatermelonSurveyDraftStore(getDatabase).clear();
         await createWatermelonPlacementProgressStore(getDatabase).clear();
       },
-      resetFinalTest: () => resetMockFinalTest(mockStore),
       async resetLevel() {
         await resetMockLevel(mockStore);
         await createWatermelonLevelProgressStore(getDatabase).clear();

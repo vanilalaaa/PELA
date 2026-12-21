@@ -153,7 +153,6 @@ export function HomeScreen() {
                       {t('home.continue.lesson', {
                         order: vm.continueLesson.lessonOrder,
                         count: vm.continueLesson.lessonCount,
-                        title: vm.continueLesson.lessonTitle,
                       })}
                     </Text>
                   </View>
@@ -257,6 +256,7 @@ function ChallengeCard({ card, onOpen, stacked }: { card: ChallengeCardData; onO
 function TopicCard({ topic, onPress }: { topic: TopicView; onPress: () => void }) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const { fontScale } = useWindowDimensions();
   const locked = topic.status === 'locked' && topic.lockReason === 'previous_topic';
   const current = topic.status === 'in_progress' || topic.status === 'available' || topic.lockReason === 'final_test_failed';
   const bg = locked ? theme.colors.bgDisabled : current ? theme.colors.bgPrimarySubtle : theme.colors.bgSurface;
@@ -268,6 +268,8 @@ function TopicCard({ topic, onPress }: { topic: TopicView; onPress: () => void }
       accessibilityLabel={t('home.topics.a11y', { order: topic.order, name: topic.name, status: t(`roadmap.topic.status.${topic.status}`) })}
       style={[
         styles.topicCard,
+        // Cỡ chữ hệ thống lớn: nới thẻ theo để tên Topic không bị ngắt giữa từ.
+        { width: Math.round(110 * Math.max(1, fontScale)) },
         { backgroundColor: bg },
         current ? { borderWidth: 2, borderColor: theme.colors.borderAccent } : null,
         !locked && !current ? theme.elevation.sm : null,

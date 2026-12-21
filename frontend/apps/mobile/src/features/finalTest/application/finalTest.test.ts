@@ -1,13 +1,52 @@
 import { describe, expect, it } from 'vitest';
 import { answer, isLast, mergeWithServer, newProgress, next, parseFinalTestProgress, toSubmitAnswers } from './finalTestProgress';
-import { attemptsLeft, createFinalTestUseCases, missingToPass, outcome } from './finalTestUseCases';
+import { attemptsLeft, audioMissing, createFinalTestUseCases, isFailedLock, isNotOpen, missingToPass, outcome } from './finalTestUseCases';
 import type { FinalTestPaper, FinalTestResult, FinalTestStatus } from './types';
 
 const q = (id: string) => ({ questionId: id, vocabId: 'v', type: 'mcq' as const, prompt: 'p', options: ['a', 'b'], audioUrl: null, hint: null, answerLength: null });
 const paper = (attemptId = 'att-1'): FinalTestPaper => ({ attemptId, topicId: 't1', questions: [q('q1'), q('q2'), q('q3')] });
 const status = (over: Partial<FinalTestStatus> = {}): FinalTestStatus => ({
   topicId: 't1', topicName: 'Family', topicOrder: 2, questionCount: 20, passPercent: 80, unlockCycle: 0,
-  attemptsUsed: 1, attemptsAllowed: 3, locked: false, starsEarnedSinceLock: 0, starsRequiredToUnlock: 30, passed: false, recommendedLessons: [], ...over,
+  attemptsUsed: 1, attemptsAllowed: 3, locked: false, lockReason: null, starsEarnedSinceLock: 0, starsRequiredToUnlock: 30, passed: false, recommendedLessons: [], ...over,
+});
+
+describe('câu nghe thiếu audio (API-63)', () => {
+  const listen = (id: string, audioUrl: string | null) => ({ ...q(id), type: 'listen_choose' as const, audioUrl });
+  const twenty = (): FinalTestPaper => ({
+    attemptId: 'att-1',
+    topicId: 't1',
+    questions: Array.from({ length: 20 }, (_, i) => (i % 5 === 0 ? listen(`q${i}`, i % 10 === 0 ? 'mock://audio/x' : null) : q(`q${i}`))),
+  });
+  it('chỉ câu nghe không có audioUrl mới bị đánh dấu thiếu', () => {
+    expect(audioMissing(listen('a', null))).toBe(true);
+    expect(audioMissing(listen('b', ''))).toBe(true);
+    expect(audioMissing(listen('c', 'mock://audio/x'))).toBe(false);
+    expect(audioMissing({ ...q('d'), audioUrl: null })).toBe(false);
+  });
+  it('đủ 20 câu: câu thiếu audio vẫn làm và vẫn nộp được', () => {
+    let p = newProgress(twenty());
+    expect(p.paper.questions).toHaveLength(20);
+    expect(p.paper.questions.filter(audioMissing)).toHaveLength(2);
+    p = answer(p, 'q5', 'a', 'T');
+    expect(toSubmitAnswers(p).map((a) => a.questionId)).toEqual(['q5']);
+  });
+});
+
+describe('isNotOpen', () => {
+  it('chỉ lessons_incomplete là chưa mở', () => {
+    expect(isNotOpen({ lockReason: 'lessons_incomplete' })).toBe(true);
+    expect(isNotOpen({ lockReason: 'final_test_failed' })).toBe(false);
+    expect(isNotOpen({ lockReason: 'ly_do_la' })).toBe(false);
+    expect(isNotOpen({ lockReason: null })).toBe(false);
+  });
+});
+
+describe('isFailedLock', () => {
+  it('chỉ final_test_failed là khóa do trượt hết lượt', () => {
+    expect(isFailedLock({ lockReason: 'final_test_failed' })).toBe(true);
+    expect(isFailedLock({ lockReason: 'lessons_incomplete' })).toBe(false);
+    expect(isFailedLock({ lockReason: null })).toBe(false);
+  });
 });
 
 describe('finalTestProgress', () => {

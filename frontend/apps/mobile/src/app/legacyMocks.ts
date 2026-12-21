@@ -4,14 +4,9 @@
  * Container chỉ lấy mock kiểu cũ qua file này (luật dependency-cruiser).
  */
 import type { LearnerStatsPort } from '../core/application/learnerStatsPort';
-import type { HomeSummary } from '../features/home/application/types';
 import type { KeyValueStore } from '../core/infrastructure/storage/keyValueStore';
 import { createMockOnboardingRepository } from '../features/onboarding/infrastructure/MockOnboardingRepository';
 import { createMockPlacementRepository } from '../features/placement/infrastructure/MockPlacementRepository';
-import { createMockHomeRepository } from '../features/home/infrastructure/MockHomeRepository';
-import { createMockRoadmapRepository } from '../features/roadmap/infrastructure/MockRoadmapRepository';
-import { createMockLessonRepository } from '../features/lesson/infrastructure/MockLessonRepository';
-import { createMockFinalTestRepository } from '../features/finalTest/infrastructure/MockFinalTestRepository';
 import { createMockProfileRepository } from '../features/profile/infrastructure/MockProfileRepository';
 import { createMockAccountRepository } from '../features/profile/infrastructure/MockAccountRepository';
 import { createMockSocialRepository } from '../features/social/infrastructure/MockSocialRepository';
@@ -28,20 +23,12 @@ export interface LegacyMockSession {
   newTokens?: () => { accessToken: string; refreshToken: string };
   /** Tổng sao và streak dùng chung của server giả; bỏ trống = chỉ số mẫu. */
   stats?: LearnerStatsPort;
-  /** Kịch bản dev `lesson.incomplete` đang bật. */
-  lessonIncomplete?: () => boolean;
-  /** Thử thách hôm nay của server giả, để thẻ ở Trang chủ khớp Practice Hub. */
-  todayChallenge?: () => Promise<Pick<HomeSummary, 'challenge' | 'dueReviewCount'> | null>;
 }
 
 export function createLegacyMocks(mockStore: KeyValueStore, session: LegacyMockSession) {
   return {
     onboarding: () => createMockOnboardingRepository(mockStore),
     placement: () => createMockPlacementRepository(mockStore),
-    home: () => createMockHomeRepository(mockStore, session.stats, session.todayChallenge),
-    roadmap: () => createMockRoadmapRepository(mockStore),
-    lesson: () => createMockLessonRepository(mockStore, session.stats, session.lessonIncomplete),
-    finalTest: () => createMockFinalTestRepository(mockStore),
     profile: () => createMockProfileRepository(mockStore, session.fullName, session.stats, session.username),
     account: () => createMockAccountRepository(mockStore, session.email, session.newTokens),
     social: () => createMockSocialRepository(mockStore),

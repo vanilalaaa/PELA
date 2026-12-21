@@ -81,23 +81,13 @@
     "dialogTitle": "Confirm this action?",
     "dialogBody": "Two side-by-side buttons. Android Back and tapping the backdrop both close it.",
     "resetOnboarding": "Reset onboarding (mock)",
-    "learningVariantHint": "Home/Roadmap data (mock): pull to refresh after changing.",
-    "learningVariant": {
-      "dailyNew": "Daily not started",
-      "dailyResume": "Daily in progress",
-      "dailyDone": "Daily done",
-      "weekly": "Sunday (Weekly)",
-      "finalTestLocked": "Final Test locked",
-      "finalTestReady": "Final Test ready"
-    },
     "clearLearningSnapshots": "Clear Home/Roadmap snapshots",
     "finalTestOutcome": {
       "graded": "Graded",
       "pass": "Force pass",
       "fail": "Force fail"
     },
-    "finalTestHint": "Final Test and Level-Up (mock): result on submit",
-    "resetFinalTest": "Reset Final Test",
+    "finalTestHint": "Level-Up test (mock): result on submit",
     "resetLevel": "Reset level change",
     "resetSocial": "Reset friends",
     "resetAccount": "Reset account",
@@ -589,7 +579,7 @@
     "continue": {
       "eyebrow": "Continue learning",
       "topic": "Topic {{order}} · {{name}}",
-      "lesson": "Lesson {{order}}/{{count}} · {{title}}",
+      "lesson": "Lesson {{order}}/{{count}}",
       "cta": "Continue"
     },
     "challenge": {
@@ -643,7 +633,8 @@
       "learn": "Learn",
       "resume": "Continue",
       "review": "Review",
-      "a11y": "Lesson {{order}}: {{title}}, {{state}}",
+      "name": "Lesson {{order}}",
+      "a11y": "Lesson {{order}}: {{state}}",
       "state": {
         "done": "completed, {{count}}/5 stars",
         "current": "next lesson, not started",
@@ -680,7 +671,7 @@
     },
     "guideA11y": "PELA bunny",
     "card": {
-      "meta": "Lesson {{order}} · {{count}} new words",
+      "meta": "{{count}} new words",
       "locked": "Complete the previous lesson to unlock",
       "done": "Completed · replay to raise your stars",
       "partial": "In progress · {{passed}}/{{total}} questions",
@@ -699,7 +690,7 @@
     "check": "Check",
     "intro": {
       "topic": "Topic {{order}} · {{name}}",
-      "title": "Lesson {{order}} · {{title}}",
+      "title": "Lesson {{order}}",
       "subtitle": "Vocabulary · Lesson {{order}}/{{count}}",
       "mix": "New words mixed with review",
       "formats": "Many formats: cards, multiple choice, listening",
@@ -757,6 +748,7 @@
       "chipUsed": "{{word}}, placed"
     },
     "feedback": {
+      "correctShort": "Correct",
       "correct": "Correct. Well done.",
       "wrong": "Not quite. This question will come back at the end.",
       "revealed": "Three wrong answers in a row. Review the answer and continue; this question counts as passed.",
@@ -768,6 +760,7 @@
     },
     "result": {
       "title": "Lesson complete",
+      "lessonName": "Lesson {{order}}",
       "starsA11y": "Earned {{count}}/{{max}} stars",
       "starsProvisionalA11y": "Provisional {{count}}/{{max}} stars, syncing",
       "added": "+{{count}} stars to your total",
@@ -799,6 +792,7 @@
       "subtitle": "Covers all the vocabulary of the {{topic}} topic.",
       "questions": "{{count}} questions: multiple choice, listening, spelling, fill in the blank",
       "passMark": "Score {{percent}}% or more to complete the topic",
+      "notOpen": "Finish the remaining lessons of this topic to unlock the Final Test.",
       "start": "Start the test",
       "resume": "Continue the test",
       "offline": "You need an internet connection to take and submit the test.",
@@ -819,7 +813,8 @@
       "exitTitle": "Exit?",
       "exitMessage": "Your answers are kept. Next time you continue with the same questions.",
       "exit": "Exit",
-      "keepGoing": "Stay"
+      "keepGoing": "Stay",
+      "audioMissing": "Audio is not available for this question yet."
     },
     "submitError": {
       "offline": "You need an internet connection to submit. Your answers are kept.",
@@ -839,14 +834,15 @@
       "missing": "{{count}} more needed",
       "yourScore": "Your score",
       "reviewList": "Review these",
-      "lesson": "Lesson {{order}} · {{title}}",
-      "lessonA11y": "Lesson {{order}}: {{title}}, {{count}} words missed. Tap to review",
-      "reviewLesson": "Review {{title}}",
+      "lesson": "Lesson {{order}}",
+      "lessonA11y": "Lesson {{order}}: {{count}} words missed. Tap to review",
+      "reviewLesson": "Review lesson {{order}}",
       "retryNow": "Retry now ({{count}} left)",
       "retryBubble": "Review the lessons below, then try again.",
       "retryTitle": "Not passed this time"
     },
     "locked": {
+      "generic": "Final Test is locked.",
       "bubble": "Review more to unlock it again.",
       "title": "Final Test locked",
       "subtitle": "You have used all {{count}} attempts for the {{topic}} topic.",
