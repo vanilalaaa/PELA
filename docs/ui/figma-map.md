@@ -227,9 +227,9 @@ Chụp app (Android 720×1600, cỡ chữ 1.0) cạnh Figma. "Sửa" ghi việc 
 | 20–23 | Phản hồi đúng/sai | Bong bóng cũ | Sheet xanh/hồng, mascot, "Giải thích", ẩn dòng này khi thiếu | GAP-92, API-62 |
 | 24 Result | Sao, thẻ số liệu, danh sách dạng bài | "+24", "Câu đúng" | 0–5 sao, "+n sao vào tổng", "Đúng lần đầu", "Tạm tính · đang đồng bộ" khi offline | GAP-61 |
 | 25 FT Intro | Lời thoại, chip lượt, hàng thông tin | Có "Làm trong 15 phút" | Ẩn hàng thời gian | GAP-64 |
-| 26 FT Passed | Banner, 18/20, 90%, thẻ mở khóa | Có "+30" | Không hiện sao | GAP-65 (chưa chạy nhánh đạt trên máy) |
+| 26 FT Passed | Banner, 18/20, 90%, thẻ mở khóa | Có "+30" | Không hiện sao | GAP-65 (đã chạy nhánh đạt trên máy với kịch bản `finalTest.pass`: 18/20, 90%, thẻ "Đã mở khóa Topic 2 · Work", Lộ trình mở Topic kế tiếp) |
 | 26b FT Retry | Điểm, vạch cần 80%, bài nên ôn, hai nút | Giống | Giống; bài ôn chỉ "Bài n" | GAP-66 |
-| 26c FT Locked | Mascot, tiến độ sao, nút ôn tập | "32/50" | x/30 theo dữ liệu | GAP-67 (màn riêng mở từ nút "Xem cách mở khóa" ở thẻ Final Test, đã chụp 1.0) |
+| 26c FT Locked | Mascot, tiến độ sao, nút ôn tập | "32/50" | x/30 theo dữ liệu | GAP-67 (đã chạy trượt 3 lượt thật với `finalTest.fail`: khóa, hiện 0/30 sao theo `starsRequiredToUnlock`, nút "Ôn bài 3"; màn riêng cũng mở từ nút "Xem cách mở khóa" ở thẻ Final Test) |
 
 ## Nguồn
 
