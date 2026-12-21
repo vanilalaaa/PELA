@@ -37,7 +37,7 @@ export function registerLessonHandlers(server: FakeServer, deps: LessonHandlerDe
     const userId = req.userId!;
     const { view, status } = await statusOf(userId, lessonId);
     const content = deps.model.lessonItems(lessonId);
-    const progress = deps.model.view(userId, (await deps.learnerLevel())!).lessons[lessonId];
+    const progress = view.lessons.find((l) => l.lesson.lessonId === lessonId)?.progress;
     const items: LessonDto['items'] = content.order.map((slot) => {
       if (slot.kind === 'card') {
         const { itemId, word } = content.cards[slot.index]!;
@@ -109,7 +109,7 @@ export function registerLessonHandlers(server: FakeServer, deps: LessonHandlerDe
     const hash = stableStringify({ lessonId, body });
     const seen = user.sessions[body.sessionId];
     if (seen) return seen.hash === hash ? reply(200, { ...seen.result, duplicate: true }) : fail(409, 'SESSION_ID_CONFLICT', { details: { id: body.sessionId } });
-    const { status } = await statusOf(userId, lessonId);
+    const { view, status } = await statusOf(userId, lessonId);
     if (status === 'locked') return fail(409, 'LESSON_LOCKED');
 
     const { questions } = deps.model.lessonItems(lessonId);
@@ -131,7 +131,7 @@ export function registerLessonHandlers(server: FakeServer, deps: LessonHandlerDe
     }
     if (unresolved > 0) return fail(422, 'LESSON_INCOMPLETE', { details: { total: questions.length, unresolved } });
 
-    const previousBest = user.lessons[lessonId]?.stars ?? null;
+    const previousBest = view.lessons.find((l) => l.lesson.lessonId === lessonId)?.progress?.stars ?? null;
     const starsEarned = starsForSession({ kind: 'lesson', correctCount, totalCount: questions.length }, bands);
     const starsAdded = starsToAward(previousBest, starsEarned);
     if (previousBest === null || starsEarned > previousBest) user.lessons[lessonId] = { stars: starsEarned, correct: correctCount, total: questions.length };

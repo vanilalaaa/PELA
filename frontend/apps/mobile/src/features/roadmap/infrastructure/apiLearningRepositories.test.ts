@@ -17,11 +17,11 @@ const DAILY_A2 = '70000000-0000-4000-8000-000000000006';
 const NOW = Date.parse('2026-12-18T03:00:00Z');
 const lessonId = (order: number) => `1e550000-0000-4000-8000-00000000006${order}`;
 
-async function setup() {
+async function setup(level: 'A2' | 'B1' = 'A2') {
   const server = createFakeServer({ now: () => NOW });
   defineLearningScenarios(server);
   const model = learningModel(server);
-  const deps = { learnerLevel: () => 'A2' as const, model };
+  const deps = { learnerLevel: () => level, model };
   registerRoadmapHandlers(server, deps);
   registerHomeHandlers(server, deps);
   registerLessonHandlers(server, deps);
@@ -85,6 +85,15 @@ describe('Api*Repository (server giả): Bài học', () => {
     await expect(lesson.submit({ ...input, sessionId: 'a0000000-0000-4000-8000-000000000002', answers: [] })).rejects.toMatchObject({ status: 422, code: 'LESSON_INCOMPLETE', details: { total: 8, unresolved: 8 } });
     server.setScenario(LEARNING_SCENARIOS.lessonSessionExpired, true);
     await expect(lesson.submit({ ...input, sessionId: 'a0000000-0000-4000-8000-000000000003' })).rejects.toMatchObject({ status: 422, code: 'OFFLINE_SESSION_EXPIRED' });
+  });
+
+  it('làm lại bài ở cấp thấp hơn cấp hiện tại: sao tốt nhất lấy từ Lộ trình (3), chỉ cộng phần tăng (BR-20)', async () => {
+    const { lesson } = await setup('B1');
+    const c = await lesson.getLesson(lessonId(1));
+    expect(c.bestStars).toBe(3);
+    const answers = c.items.flatMap((i) => (i.kind === 'question' ? [{ questionId: i.itemId, answer: i.correctAnswer, answeredAt: '2026-12-18T03:00:00Z', attemptNo: 1 }] : []));
+    const r = await lesson.submit({ sessionId: 'a0000000-0000-4000-8000-000000000011', lessonId: lessonId(1), startedAt: '2026-12-18T02:50:00Z', completedAt: null, answers });
+    expect(r).toMatchObject({ starsEarned: 5, starsAdded: 2 });
   });
 });
 
