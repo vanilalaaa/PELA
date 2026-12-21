@@ -61,7 +61,7 @@ function StatCards({ correct, total }: { correct: number; total: number }) {
       </View>
       <View style={[styles.stat, { backgroundColor: theme.tones.sky.bg }]}>
         <Text style={[theme.typeScale.h1, { color: theme.tones.sky.fg }]}>{`${pct}%`}</Text>
-        <Text style={[theme.typeScale.captionBold, { color: theme.tones.sky.fg }]}>{t('finalTest.result.accuracy')}</Text>
+        <Text style={[theme.typeScale.captionBold, { color: theme.tones.sky.fg, textAlign: 'center' }]} textBreakStrategy="simple">{t('finalTest.result.accuracy')}</Text>
       </View>
     </View>
   );

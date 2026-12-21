@@ -90,7 +90,7 @@ export function LessonResultScreen() {
           </View>
           <View style={[styles.stat, { backgroundColor: theme.tones.sky.bg }]}>
             <Text style={[theme.typeScale.h1, { color: theme.tones.sky.fg }]}>{`${accuracy}%`}</Text>
-            <Text style={[theme.typeScale.captionBold, { color: theme.tones.sky.fg }]}>{t('lesson.result.accuracy')}</Text>
+            <Text style={[theme.typeScale.captionBold, { color: theme.tones.sky.fg, textAlign: 'center' }]} textBreakStrategy="simple">{t('lesson.result.accuracy')}</Text>
           </View>
         </View>
         <View style={[styles.kinds, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface }]}>
