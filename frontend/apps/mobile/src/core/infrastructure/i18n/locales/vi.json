@@ -1172,7 +1172,8 @@
       "sameEmail": "Email mới phải khác email hiện tại.",
       "wrongPassword": "Mật khẩu chưa đúng. Vui lòng nhập lại.",
       "emailTaken": "Email này đã được sử dụng. Vui lòng dùng email khác.",
-      "confirmWord": "Chưa đúng. Vui lòng gõ XÓA để xác nhận."
+      "confirmWord": "Chưa đúng. Vui lòng gõ XÓA để xác nhận.",
+      "wrongOtp": "Mã chưa đúng hoặc đã hết hạn. Vui lòng kiểm tra lại."
     },
     "toast": {
       "passwordChanged": "Đã cập nhật mật khẩu"
@@ -1206,7 +1207,9 @@
       "sentBody": "Liên kết xác minh đã được gửi đến ",
       "sentBodyEnd": ". Vui lòng mở email và bấm liên kết để hoàn tất.",
       "sentBack": "Về cài đặt",
-      "sentNote": "Bạn vẫn đăng nhập bằng email hiện tại cho tới khi xác minh email mới."
+      "sentNote": "Bạn vẫn đăng nhập bằng email hiện tại cho tới khi xác minh email mới.",
+      "passwordLabel": "Mật khẩu hiện tại",
+      "passwordPlaceholder": "Nhập mật khẩu của bạn"
     },
     "delete": {
       "title": "Xóa tài khoản vĩnh viễn?",
@@ -1234,7 +1237,10 @@
       "submit": "Xóa tài khoản vĩnh viễn",
       "confirmBodyGoogle": "Tài khoản này đăng nhập bằng Google và chưa có mật khẩu. Gõ XÓA để xác nhận xóa tài khoản. Thao tác này không thể hoàn tác.",
       "wordLabel": "Xác nhận",
-      "wordPlaceholder": "Gõ XÓA"
+      "wordPlaceholder": "Gõ XÓA",
+      "otpBody": "Mã xác thực đã được gửi tới email của bạn. Vui lòng nhập mã để xóa tài khoản.",
+      "otpLabel": "Mã xác thực",
+      "otpPlaceholder": "Nhập mã 6 số"
     },
     "deleted": {
       "notice": "Tài khoản đã được xóa. Dữ liệu sẽ bị xóa vĩnh viễn vào {{date}}."

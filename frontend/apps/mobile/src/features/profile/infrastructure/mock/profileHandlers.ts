@@ -37,7 +37,7 @@ export function registerProfileHandlers(server: FakeServer, sources: ProfileSour
     return {
       userId: SELF_USER_ID,
       email: community.email(),
-      hasPassword: !self.google,
+      hasPassword: community.hasPassword(),
       fullName: community.selfName(),
       username: community.selfUsername(),
       avatarUrl: self.avatarUrl,

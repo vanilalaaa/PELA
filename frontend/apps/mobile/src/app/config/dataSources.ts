@@ -49,9 +49,9 @@ export const dataSources: Record<FeatureName, DataSource> = {
   listening: 'api',
   // GET /profile/me, GET/PATCH /account, POST /account/avatar (openapi). Số ngày chờ và độ dài username: mặc định SRS (API-68).
   profile: 'api',
-  // Đổi mật khẩu, đổi email, xóa tài khoản (UC-04): `/account/*` có một phần trong openapi; xác nhận mật khẩu, xem/gửi lại/hủy đổi
-  // email, số ngày lưu không có trong thiết kế (API-25) nên khi chuyển sang 'api' phải ẩn hoặc dùng mặc định SRS (BR-33).
-  account: 'mock',
+  // POST /me/reauth(+/otp), /account/change-password, /account/change-email, DELETE /account (openapi, ADR 0013). Còn thiếu xem/gửi lại/hủy
+  // đổi email (API-67) và số ngày lưu (API-68): chế độ API ẩn hoặc dùng mặc định SRS.
+  account: 'api',
   social: 'mock',
   gamification: 'mock',
   // GET /streak, POST /streak/restore, GET /streak/history (openapi).

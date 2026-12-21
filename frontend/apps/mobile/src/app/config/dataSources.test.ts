@@ -15,12 +15,12 @@ describe('resolveDataSource', () => {
   it('chưa có base URL → mock', () => {
     expect(resolveDataSource('writing', { forced: undefined, apiBaseUrl: null })).toBe('mock');
   });
-  it('chỉ auth, challenge, finalTest, home, leaderboard, lesson, listening, profile, roadmap, settings, streak và writing là api (đã có Api repository; endpoint trong openapi hoặc Bảng 6.x)', () => {
-    expect(FEATURES.filter((f) => dataSources[f] === 'api').sort()).toEqual(['auth', 'challenge', 'finalTest', 'home', 'leaderboard', 'lesson', 'listening', 'profile', 'roadmap', 'settings', 'streak', 'writing']);
+  it('chỉ account, auth, challenge, finalTest, home, leaderboard, lesson, listening, profile, roadmap, settings, streak và writing là api (đã có Api repository; endpoint trong openapi hoặc Bảng 6.x)', () => {
+    expect(FEATURES.filter((f) => dataSources[f] === 'api').sort()).toEqual(['account', 'auth', 'challenge', 'finalTest', 'home', 'leaderboard', 'lesson', 'listening', 'profile', 'roadmap', 'settings', 'streak', 'writing']);
     expect(FEATURES).toHaveLength(19);
   });
-  it('account có trong bảng và đang chạy mock', () => {
-    expect(dataSources.account).toBe('mock');
-    expect(resolveDataSource('account', { forced: undefined, apiBaseUrl: URL })).toBe('mock');
+  it('account chạy api khi có backend, mock khi không', () => {
+    expect(resolveDataSource('account', { forced: undefined, apiBaseUrl: URL })).toBe('api');
+    expect(resolveDataSource('account', { forced: undefined, apiBaseUrl: null })).toBe('mock');
   });
 });

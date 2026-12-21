@@ -153,3 +153,5 @@ Chỗ app cố ý khác Figma: Figma vẽ khác SRS (app làm theo SRS), hoặc 
 | 16 | Tên bài "Relatives", ba thanh Từ vựng / Nghe / Viết, thưởng "+20 sao" | Chỉ có tên topic và "Bài n/N" (SRS không có tên bài); chỉ thanh Từ vựng (Home chỉ có tiến độ từ vựng); thưởng theo BR-16/17 |
 | 17 | Nút thu/mở trên thẻ Topic, tên bài | Bỏ theo GAP-75; bài hiện "Bài n", không tên |
 | 24 | "Hoàn thành bài học!", "+24", "Câu đúng", "Lesson 3 · Relatives" | Bỏ "!", sao 0–5 + "+n sao vào tổng", thẻ "Đúng lần đầu", "Bài n" (GAP-61) |
+| 45 | Chỉ có ô "Email mới" | Thêm ô "Mật khẩu hiện tại" vì openapi yêu cầu `reauthToken` (`POST /me/reauth`, purpose `change_email`, ADR 0013). Sửa Figma cho khớp. Gửi lại/hủy ở "Kiểm tra email" ẩn ở chế độ API (API-67) |
+| 46b | Tài khoản Google gõ "XÓA" | Gõ XÓA xong server gửi OTP về email, nhập mã để xác thực lại (`POST /me/reauth/otp`, `DELETE /account`). Thêm bước nhập mã vào Figma |

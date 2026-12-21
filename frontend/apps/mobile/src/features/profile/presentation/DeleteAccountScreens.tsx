@@ -138,7 +138,7 @@ export function DeleteConfirmScreen() {
       <AccountOfflineNotice online={vm.online} />
       <AccountAlertView alert={vm.alert} />
       <Text style={[theme.typeScale.body, { color: theme.colors.textSecondary }]}>
-        {vm.hasPassword ? t('account.delete.confirmBody') : t('account.delete.confirmBodyGoogle')}
+        {vm.hasPassword ? t('account.delete.confirmBody') : vm.otpSent ? t('account.delete.otpBody') : t('account.delete.confirmBodyGoogle')}
       </Text>
       <Controller
         control={vm.control}
@@ -165,15 +165,16 @@ export function DeleteConfirmScreen() {
           ) : (
             <Input
               ref={field.ref}
-              label={t('account.delete.wordLabel')}
-              placeholder={t('account.delete.wordPlaceholder')}
+              label={vm.otpSent ? t('account.delete.otpLabel') : t('account.delete.wordLabel')}
+              placeholder={vm.otpSent ? t('account.delete.otpPlaceholder') : t('account.delete.wordPlaceholder')}
               value={field.value}
               onChangeText={(v) => {
                 field.onChange(v);
                 vm.clearFieldError();
               }}
               onBlur={field.onBlur}
-              autoCapitalize="characters"
+              autoCapitalize={vm.otpSent ? 'none' : 'characters'}
+              keyboardType={vm.otpSent ? 'number-pad' : 'default'}
               autoCorrect={false}
               returnKeyType="done"
               onSubmitEditing={vm.submit}

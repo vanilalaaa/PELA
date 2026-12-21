@@ -116,9 +116,13 @@ export interface CommunityModel {
   unblock(userId: string): void;
   report(rec: ReportRec): void;
   hasOpenReport(targetId: string): boolean;
+  /** Có mật khẩu hay không: tài khoản Google (CO-6) hoặc kịch bản `account.googleOnly` thì không. */
+  hasPassword(): boolean;
   setGoogle(on: boolean): void;
   /** Dev UI Kit: về hồ sơ mẫu (tên, username, ảnh, hạn đổi, huy hiệu nổi bật). */
   resetProfile(): void;
+  /** Dev UI Kit: về tài khoản mẫu (có mật khẩu, chưa yêu cầu xóa). */
+  resetAccount(): void;
   scheduleDeletion(): string;
   commit(): void;
   stats: FakeLearnerStats;
@@ -234,8 +238,14 @@ export function communityModel(server: FakeServer): CommunityModel {
       s().reports.push(rec);
     },
     hasOpenReport: (targetId) => s().reports.some((r) => r.targetId === targetId),
+    hasPassword: () => !(s().self.google || server.isScenario('account.googleOnly')),
     setGoogle(on) {
       s().self.google = on;
+    },
+    resetAccount() {
+      s().self.google = false;
+      s().self.deletionScheduledAt = null;
+      slice.set(s());
     },
     resetProfile() {
       const { google, deletionScheduledAt } = s().self;

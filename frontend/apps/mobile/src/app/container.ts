@@ -54,6 +54,7 @@ import { createApiListeningRepository } from '../features/listening/infrastructu
 import { createWatermelonListeningContentCache, createWatermelonListeningOutbox } from '../features/listening/infrastructure/WatermelonListeningStores';
 import { createApiProfileRepository } from '../features/profile/infrastructure/ApiProfileRepository';
 import { createProfileUseCases, parseProfile } from '../features/profile/application/profileUseCases';
+import { createApiAccountRepository } from '../features/profile/infrastructure/ApiAccountRepository';
 import { createAccountUseCases } from '../features/profile/application/accountUseCases';
 import { resetSnapshotResources } from './hooks/useSnapshotResource';
 import { createExpoImagePicker, createExpoImageProcessor } from '../core/infrastructure/image/expoImage';
@@ -276,10 +277,8 @@ export const useCases: UseCases = {
   ),
   imagePicker: createExpoImagePicker(),
   account: createAccountUseCases(
-    legacy('account', legacyMocks.account),
+    createApiAccountRepository(clientFor('account')),
     {
-      // Đổi mật khẩu: server thu hồi token cũ, lưu token mới để thiết bị này không bị đăng xuất.
-      onTokens: (tokens) => tokenStore.set(tokens),
       // Xóa tài khoản xong: xóa token, toàn bộ WatermelonDB (bảng, outbox, localStorage), audio đã tải, bộ nhớ đệm (BR-33).
       onDeleted: async () => {
         await wipeLocalUserData([

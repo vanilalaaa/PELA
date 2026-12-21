@@ -14,10 +14,11 @@ export function mapAccountError(e: unknown): AccountError {
   const err = e as { status?: number; code?: string; retryAfterSec?: number | null } | null;
   if (err?.status === 0) return { kind: 'offline' };
   if (err?.code === 'INVALID_CURRENT_PASSWORD' || err?.code === 'INVALID_CREDENTIALS') return { kind: 'wrongPassword' };
-  if (err?.code === 'INVALID_CONFIRMATION') return { kind: 'wrongConfirmation' };
+  if (err?.code === 'INVALID_CONFIRMATION' || err?.code === 'INVALID_OTP') return { kind: 'wrongConfirmation' };
   if (err?.code === 'SAME_PASSWORD') return { kind: 'samePassword' };
-  if (err?.code === 'EMAIL_TAKEN') return { kind: 'emailTaken' };
-  if (err?.status === 429) return { kind: 'tooMany', retryAfterSec: err.retryAfterSec ?? null };
+  if (err?.code === 'EMAIL_TAKEN' || err?.code === 'EMAIL_ALREADY_REGISTERED') return { kind: 'emailTaken' };
+  // 423 ACCOUNT_LOCKED: sai mật khẩu quá nhiều lần (SEC-5), chờ rồi thử lại.
+  if (err?.status === 429 || err?.status === 423) return { kind: 'tooMany', retryAfterSec: err.retryAfterSec ?? null };
   return { kind: 'unknown' };
 }
 
@@ -52,4 +53,5 @@ export function isDeleteWord(text: string): boolean {
 }
 
 /** Nút "Xóa tài khoản vĩnh viễn" chỉ mở khi đã xác nhận: nhập mật khẩu, hoặc gõ XÓA nếu chưa có mật khẩu (BR-33, CO-6). */
-export const canDelete = (value: string, hasPassword = true) => (hasPassword ? value.length > 0 : isDeleteWord(value));
+export const canDelete = (value: string, hasPassword = true, otpSent = false) =>
+  hasPassword || otpSent ? value.length > 0 : isDeleteWord(value);

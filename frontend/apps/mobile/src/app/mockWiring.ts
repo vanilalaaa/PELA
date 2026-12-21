@@ -30,7 +30,7 @@ import { createWatermelonPlacementProgressStore } from '../features/placement/in
 import { resetMockPlacement } from '../features/placement/infrastructure/MockPlacementRepository';
 import { mockCurrentLevel, resetMockLevel } from '../features/level/infrastructure/MockLevelRepository';
 import { createWatermelonLevelProgressStore } from '../features/level/infrastructure/WatermelonLevelProgressStore';
-import { resetMockAccount } from '../features/profile/infrastructure/MockAccountRepository';
+import { registerAccountHandlers } from '../features/profile/infrastructure/mock/accountHandlers';
 import { resetMockBadges } from '../features/gamification/infrastructure/MockGamificationRepository';
 import { readMockFriendIds, resetMockSocial } from '../features/social/infrastructure/MockSocialRepository';
 import { registerStreakHandlers } from '../features/streak/infrastructure/mock/streakHandlers';
@@ -45,7 +45,8 @@ const MOCK_MODES: readonly DevMockMode[] = ['normal', 'error', 'empty'];
 export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSessionExpired, getDatabase, getUseCases }) => {
   const server = createFakeServer({ store: mockStore, latencyMs: () => pickMockLatency(Math.random()) });
   const community = communityModel(server);
-  registerAuthHandlers(server, { legacyAccountStore: mockStore, fullName: async () => community.selfName(), username: async () => community.selfUsername() });
+  registerAuthHandlers(server, { deletionScheduledAt: async () => community.self().deletionScheduledAt, fullName: async () => community.selfName(), username: async () => community.selfUsername() });
+  registerAccountHandlers(server);
   registerProfileHandlers(server, { learnerLevel: () => mockCurrentLevel(mockStore) });
   registerListeningHandlers(server);
   registerChallengeHandlers(server);
@@ -114,8 +115,7 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
         await Promise.all([resetMockSocial(mockStore), getUseCases().social.snapshots.clear(), getUseCases().profile.snapshots.clear()]);
       },
       async resetAccount() {
-        await resetMockAccount(mockStore);
-        community.setGoogle(false);
+        community.resetAccount();
         community.commit();
         await server.flush();
         await getUseCases().profile.snapshots.clear();

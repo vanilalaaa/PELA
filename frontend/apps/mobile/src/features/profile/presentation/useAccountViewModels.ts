@@ -152,11 +152,11 @@ export function useChangeEmailViewModel(onSent: (email: string) => void) {
   const [pending, setPending] = useState<PendingEmailChange | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [availableAt, setAvailableAt] = useState<number | null>(null);
-  const [fieldError, setFieldError] = useState<'emailTaken' | null>(null);
+  const [fieldError, setFieldError] = useState<'emailTaken' | 'wrongPassword' | null>(null);
   const [alert, setAlert] = useState<{ kind: AccountAlert; retryAfterSec?: number | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [once] = useState(createSingleFlight);
-  const form = useForm<ChangeEmailForm>({ resolver: zodResolver(changeEmailSchema(email)), defaultValues: { email: '' } });
+  const form = useForm<ChangeEmailForm>({ resolver: zodResolver(changeEmailSchema(email)), defaultValues: { email: '', password: '' } });
 
   useEffect(() => {
     account
@@ -171,7 +171,8 @@ export function useChangeEmailViewModel(onSent: (email: string) => void) {
   const fail = (e: unknown) => {
     const m = mapAccountError(e);
     if (m.kind === 'emailTaken') setFieldError('emailTaken');
-    else if (m.kind !== 'wrongPassword' && m.kind !== 'samePassword' && m.kind !== 'wrongConfirmation') setAlert({ kind: m.kind, retryAfterSec: m.kind === 'tooMany' ? m.retryAfterSec : null });
+    else if (m.kind === 'wrongPassword') setFieldError('wrongPassword');
+    else if (m.kind !== 'samePassword' && m.kind !== 'wrongConfirmation') setAlert({ kind: m.kind, retryAfterSec: m.kind === 'tooMany' ? m.retryAfterSec : null });
   };
   const accept = (p: PendingEmailChange) => {
     setPending(p);
@@ -184,7 +185,7 @@ export function useChangeEmailViewModel(onSent: (email: string) => void) {
       setFieldError(null);
       setBusy(true);
       try {
-        const p = await account.requestEmailChange(v.email.trim());
+        const p = await account.requestEmailChange(v.email.trim(), v.password);
         accept(p);
         onSent(p.pendingEmail);
       } catch (e) {
@@ -206,6 +207,8 @@ export function useChangeEmailViewModel(onSent: (email: string) => void) {
     control: form.control,
     submit: () => void submit(),
     clearFieldError: () => setFieldError(null),
+    /** Gửi lại và hủy chỉ có khi server có endpoint (API-67). */
+    canManage: account.manageEmailChange,
     resendSeconds: seconds,
     resend: () =>
       once(async () => {
@@ -245,14 +248,16 @@ export function useDeleteAccountViewModel() {
   const res = useSnapshotResource('profile', profile.snapshots, profile.getProfile);
   const [days, setDays] = useState<number | null>(null);
   const [check, setCheck] = useState<LogoutCheck | 'checking' | null>(null);
-  const [fieldError, setFieldError] = useState<'wrongPassword' | 'confirmWord' | null>(null);
+  const [fieldError, setFieldError] = useState<'wrongPassword' | 'confirmWord' | 'wrongOtp' | null>(null);
+  /** Tài khoản Google: sau khi gõ XÓA, server gửi OTP về email rồi nhập mã để xác thực lại. */
+  const [otpSent, setOtpSent] = useState(false);
   const [alert, setAlert] = useState<{ kind: AccountAlert; retryAfterSec?: number | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [once] = useState(createSingleFlight);
   // Tài khoản Google chưa có mật khẩu (CO-6) xác nhận bằng chữ XÓA; mặc định coi là có mật khẩu cho tới khi hồ sơ tải xong.
   const hasPassword = res.data?.hasPassword ?? true;
   const form = useForm<DeletePasswordForm>({
-    resolver: zodResolver(hasPassword ? deletePasswordSchema : deleteTextSchema),
+    resolver: zodResolver(hasPassword || otpSent ? deletePasswordSchema : deleteTextSchema),
     defaultValues: { password: '' },
   });
   const password = useWatch({ control: form.control, name: 'password' });
@@ -273,12 +278,18 @@ export function useDeleteAccountViewModel() {
       setFieldError(null);
       setBusy(true);
       try {
-        const r = await account.deleteAccount(hasPassword ? { kind: 'password', password: v.password } : { kind: 'text', text: v.password });
+        if (!hasPassword && !otpSent) {
+          await account.requestDeleteOtp();
+          setOtpSent(true);
+          form.reset({ password: '' });
+          return;
+        }
+        const r = await account.deleteAccount(hasPassword ? { kind: 'password', password: v.password } : { kind: 'otp', code: v.password.trim() });
         useSession.getState().signOut({ kind: 'accountDeleted', deletionDate: r.deletionDate });
       } catch (e) {
         const m = mapAccountError(e);
         if (m.kind === 'wrongPassword') setFieldError('wrongPassword');
-        else if (m.kind === 'wrongConfirmation') setFieldError('confirmWord');
+        else if (m.kind === 'wrongConfirmation') setFieldError(otpSent ? 'wrongOtp' : 'confirmWord');
         else setAlert({ kind: m.kind === 'samePassword' || m.kind === 'emailTaken' ? 'unknown' : m.kind, retryAfterSec: m.kind === 'tooMany' ? m.retryAfterSec : null });
       } finally {
         setBusy(false);
@@ -304,7 +315,8 @@ export function useDeleteAccountViewModel() {
     fieldError,
     alert,
     control: form.control,
-    canDelete: online && !busy && canDelete(password, hasPassword),
+    canDelete: online && !busy && canDelete(password, hasPassword, otpSent),
+    otpSent,
     hasPassword,
     submit: () => void submit(),
     clearFieldError: () => setFieldError(null),

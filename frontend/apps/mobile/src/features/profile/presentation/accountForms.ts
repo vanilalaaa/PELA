@@ -28,6 +28,8 @@ export const changeEmailSchema = (currentEmail: string) =>
       .max(EMAIL_MAX, 'emailTooLong')
       .pipe(z.email('invalidEmail'))
       .refine((v) => v.toLowerCase() !== currentEmail.trim().toLowerCase(), 'sameEmail'),
+    /** Mật khẩu để xác thực lại (`POST /me/reauth`, purpose change_email). */
+    password: z.string().min(1, 'required'),
   });
 export type ChangeEmailForm = z.infer<ReturnType<typeof changeEmailSchema>>;
 

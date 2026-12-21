@@ -1180,7 +1180,8 @@
       "sameEmail": "The new email must differ from the current one.",
       "wrongPassword": "Incorrect password. Please try again.",
       "emailTaken": "This email is already in use. Please use another email.",
-      "confirmWord": "Incorrect. Please type DELETE to confirm."
+      "confirmWord": "Incorrect. Please type DELETE to confirm.",
+      "wrongOtp": "Incorrect or expired code. Please check and try again."
     },
     "toast": {
       "passwordChanged": "Password updated"
@@ -1214,7 +1215,9 @@
       "sentBody": "A verification link was sent to ",
       "sentBodyEnd": ". Open the email and tap the link to finish.",
       "sentBack": "Back to settings",
-      "sentNote": "You keep signing in with your current email until the new email is verified."
+      "sentNote": "You keep signing in with your current email until the new email is verified.",
+      "passwordLabel": "Current password",
+      "passwordPlaceholder": "Enter your password"
     },
     "delete": {
       "title": "Delete account permanently?",
@@ -1242,7 +1245,10 @@
       "submit": "Delete account permanently",
       "confirmBodyGoogle": "This account signs in with Google and has no password. Type DELETE to confirm deleting the account. This cannot be undone.",
       "wordLabel": "Confirmation",
-      "wordPlaceholder": "Type DELETE"
+      "wordPlaceholder": "Type DELETE",
+      "otpBody": "A verification code was sent to your email. Enter it to delete the account.",
+      "otpLabel": "Verification code",
+      "otpPlaceholder": "Enter the 6-digit code"
     },
     "deleted": {
       "notice": "The account has been deleted. Data will be permanently removed on {{date}}."
