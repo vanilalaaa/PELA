@@ -6,9 +6,7 @@
 import { createApiClient } from '../core/infrastructure/http/createApiClient';
 import { createFakeServer, followDevMockMode, learnerStatsPort } from '../core/infrastructure/fakeServer';
 import {
-  FINAL_TEST_OUTCOME_MODES,
   pickMockLatency,
-  useDevFinalTestOutcome,
   useDevMockSettings,
 } from '../core/infrastructure/mock';
 import { registerLeaderboardHandlers } from '../features/gamification/infrastructure/mock/leaderboardHandlers';
@@ -28,7 +26,7 @@ import { defineLearningScenarios, learningModel } from '../core/infrastructure/f
 import { createWatermelonSurveyDraftStore } from '../features/onboarding/infrastructure/WatermelonSurveyDraftStore';
 import { createWatermelonPlacementProgressStore } from '../features/placement/infrastructure/WatermelonPlacementProgressStore';
 import { registerPlacementHandlers } from '../features/placement/infrastructure/mock/placementHandlers';
-import { mockCurrentLevel, resetMockLevel } from '../features/level/infrastructure/MockLevelRepository';
+import { registerLevelHandlers } from '../features/level/infrastructure/mock/levelHandlers';
 import { createWatermelonLevelProgressStore } from '../features/level/infrastructure/WatermelonLevelProgressStore';
 import { registerAccountHandlers } from '../features/profile/infrastructure/mock/accountHandlers';
 import { registerBadgeHandlers } from '../features/gamification/infrastructure/mock/badgeHandlers';
@@ -52,6 +50,7 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
   registerProfileHandlers(server, { learnerLevel: async () => levels.currentLevel() });
   registerOnboardingHandlers(server, levels);
   registerPlacementHandlers(server, levels);
+  registerLevelHandlers(server, levels);
   defineLevelScenarios(server);
   registerSocialHandlers(server);
   registerBadgeHandlers(server);
@@ -96,10 +95,6 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
         options: MOCK_MODES,
         useValue: () => [useDevMockSettings((s) => s.mode), useDevMockSettings((s) => s.setMode)],
       },
-      finalTestOutcome: {
-        options: FINAL_TEST_OUTCOME_MODES,
-        useValue: () => [useDevFinalTestOutcome((s) => s.mode), useDevFinalTestOutcome((s) => s.setMode) as (m: string) => void],
-      },
       // Về surveyPending và xoá nháp khảo sát, giữ phiên; caller tự chuyển session sang nhánh Onboarding.
       async resetOnboarding() {
         levels.resetOnboarding();
@@ -109,7 +104,7 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
       },
       async resetLevel() {
         levels.resetLevel();
-        await Promise.all([server.flush(), resetMockLevel(mockStore)]);
+        await server.flush();
         await createWatermelonLevelProgressStore(getDatabase).clear();
       },
       async resetProfile() {

@@ -64,7 +64,8 @@ export const dataSources: Record<FeatureName, DataSource> = {
   // /settings/notifications, /notifications*, /app-rating, /app-reports, /settings/help|about (openapi).
   settings: 'api',
   sync: 'mock',
-  level: 'mock',
+  // /level-change/*, /level-up-tests/* (openapi).
+  level: 'api',
 };
 
 export interface DataSourceEnv {

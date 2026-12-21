@@ -58,6 +58,7 @@ import { createApiAccountRepository } from '../features/profile/infrastructure/A
 import { createApiSocialRepository } from '../features/social/infrastructure/ApiSocialRepository';
 import { createApiOnboardingRepository } from '../features/onboarding/infrastructure/ApiOnboardingRepository';
 import { createApiPlacementRepository } from '../features/placement/infrastructure/ApiPlacementRepository';
+import { createApiLevelRepository } from '../features/level/infrastructure/ApiLevelRepository';
 import { createAccountUseCases } from '../features/profile/application/accountUseCases';
 import { resetSnapshotResources } from './hooks/useSnapshotResource';
 import { createExpoImagePicker, createExpoImageProcessor } from '../core/infrastructure/image/expoImage';
@@ -200,13 +201,7 @@ const mockWiring = createMockWiring({
 });
 
 /** Mock kiểu cũ (tạm, xem legacyMocks.ts). */
-const legacyMocks = createLegacyMocks(mockStore, {
-  fullName: () => useSession.getState().me?.fullName ?? null,
-  username: () => useSession.getState().me?.username ?? null,
-  email: () => useSession.getState().me?.email ?? null,
-  newTokens: mockWiring ? () => mockWiring.issueSession() : undefined,
-  stats: mockWiring?.learnerStats(() => useSession.getState().me?.userId ?? ''),
-});
+const legacyMocks = createLegacyMocks();
 
 /** Công cụ cho DevUiKit; null ở bản production. */
 export const devMock: DevMockTools | null = __DEV__ ? (mockWiring?.dev ?? null) : null;
@@ -308,7 +303,7 @@ export const useCases: UseCases = {
   settings: createSettingsUseCases(createApiSettingsRepository(clientFor('settings')), createWatermelonAppReportOutbox(getDatabase), idGenerator),
   sync: createSyncUseCases(legacy('sync', legacyMocks.sync)),
   level: createLevelUseCases(
-    legacy('level', legacyMocks.level),
+    createApiLevelRepository(clientFor('level')),
     createWatermelonLevelProgressStore(getDatabase),
     () => Date.now(),
     async () => {

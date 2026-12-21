@@ -1,27 +1,10 @@
 /**
  * Mock repository KIỂU CŨ (trả domain trực tiếp, không qua HTTP), còn trong bundle production TẠM THỜI cho tới khi từng
  * feature chuyển sang `Api<Feature>Repository` + server giả (`mockWiring.ts`). Chuyển xong feature nào thì xóa dòng đó.
- * Container chỉ lấy mock kiểu cũ qua file này (luật dependency-cruiser).
+ * Container chỉ lấy mock kiểu cũ qua file này (luật dependency-cruiser). Hiện chỉ còn Sync (không có endpoint trong openapi).
  */
-import type { LearnerStatsPort } from '../core/application/learnerStatsPort';
-import type { KeyValueStore } from '../core/infrastructure/storage/keyValueStore';
 import { createMockSyncRepository } from '../features/sync/infrastructure/MockSyncRepository';
-import { createMockLevelRepository } from '../features/level/infrastructure/MockLevelRepository';
 
-export interface LegacyMockSession {
-  fullName(): string | null;
-  /** Username của phiên đăng nhập (`/me`); null = chưa có. */
-  username?: () => string | null;
-  email(): string | null;
-  /** Token sau khi đổi mật khẩu ở mock tài khoản; bỏ trống = token mẫu của mock. */
-  newTokens?: () => { accessToken: string; refreshToken: string };
-  /** Tổng sao và streak dùng chung của server giả; bỏ trống = chỉ số mẫu. */
-  stats?: LearnerStatsPort;
-}
-
-export function createLegacyMocks(mockStore: KeyValueStore, session: LegacyMockSession) {
-  return {
-    sync: createMockSyncRepository,
-    level: () => createMockLevelRepository(mockStore, session.email),
-  };
+export function createLegacyMocks() {
+  return { sync: createMockSyncRepository };
 }

@@ -82,12 +82,6 @@
     "dialogBody": "Hộp 2 nút ngang. Nút Back Android và chạm nền mờ đều đóng hộp.",
     "resetOnboarding": "Đặt lại onboarding (mock)",
     "clearLearningSnapshots": "Xóa ảnh chụp Home/Roadmap",
-    "finalTestOutcome": {
-      "graded": "Chấm thật",
-      "pass": "Ép đạt",
-      "fail": "Ép trượt"
-    },
-    "finalTestHint": "Test nâng cấp (mock): kết quả khi nộp",
     "resetLevel": "Đặt lại đổi cấp",
     "resetSocial": "Đặt lại bạn bè",
     "resetAccount": "Đặt lại tài khoản",
