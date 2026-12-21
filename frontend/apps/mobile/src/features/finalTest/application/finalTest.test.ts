@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { answer, isLast, mergeWithServer, newProgress, next, parseFinalTestProgress, toSubmitAnswers } from './finalTestProgress';
-import { attemptsLeft, audioMissing, createFinalTestUseCases, isFailedLock, missingToPass, outcome } from './finalTestUseCases';
+import { attemptsLeft, audioMissing, createFinalTestUseCases, isFailedLock, isNotOpen, missingToPass, outcome } from './finalTestUseCases';
 import type { FinalTestPaper, FinalTestResult, FinalTestStatus } from './types';
 
 const q = (id: string) => ({ questionId: id, vocabId: 'v', type: 'mcq' as const, prompt: 'p', options: ['a', 'b'], audioUrl: null, hint: null, answerLength: null });
@@ -29,6 +29,15 @@ describe('câu nghe thiếu audio (API-63)', () => {
     expect(p.paper.questions.filter(audioMissing)).toHaveLength(2);
     p = answer(p, 'q5', 'a', 'T');
     expect(toSubmitAnswers(p).map((a) => a.questionId)).toEqual(['q5']);
+  });
+});
+
+describe('isNotOpen', () => {
+  it('chỉ lessons_incomplete là chưa mở', () => {
+    expect(isNotOpen({ lockReason: 'lessons_incomplete' })).toBe(true);
+    expect(isNotOpen({ lockReason: 'final_test_failed' })).toBe(false);
+    expect(isNotOpen({ lockReason: 'ly_do_la' })).toBe(false);
+    expect(isNotOpen({ lockReason: null })).toBe(false);
   });
 });
 

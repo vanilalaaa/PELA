@@ -12,6 +12,10 @@ export function attemptsLeft(status: FinalTestStatus): number {
 export const FINAL_TEST_FAILED_LOCK = 'final_test_failed';
 export const isFailedLock = (status: Pick<FinalTestStatus, 'lockReason'>): boolean => status.lockReason === FINAL_TEST_FAILED_LOCK;
 
+/** Chưa học xong các bài của Topic: Final Test chưa mở (không phải khóa). */
+export const LESSONS_INCOMPLETE_LOCK = 'lessons_incomplete';
+export const isNotOpen = (status: Pick<FinalTestStatus, 'lockReason'>): boolean => status.lockReason === LESSONS_INCOMPLETE_LOCK;
+
 /** Câu nghe mà server không gửi audioUrl (API-63): vẫn hiện và chấm, chỉ không phát được. */
 export const audioMissing = (q: Pick<FinalTestQuestion, 'type' | 'audioUrl'>): boolean => q.type === 'listen_choose' && !q.audioUrl;
 

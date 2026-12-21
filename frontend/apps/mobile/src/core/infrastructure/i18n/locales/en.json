@@ -792,6 +792,7 @@
       "subtitle": "Covers all the vocabulary of the {{topic}} topic.",
       "questions": "{{count}} questions: multiple choice, listening, spelling, fill in the blank",
       "passMark": "Score {{percent}}% or more to complete the topic",
+      "notOpen": "Finish the remaining lessons of this topic to unlock the Final Test.",
       "start": "Start the test",
       "resume": "Continue the test",
       "offline": "You need an internet connection to take and submit the test.",

@@ -792,6 +792,7 @@
       "subtitle": "Kiểm tra toàn bộ từ vựng của chủ đề {{topic}}.",
       "questions": "{{count}} câu: trắc nghiệm, nghe, ghép chữ, điền từ",
       "passMark": "Đạt từ {{percent}}% để hoàn thành chủ đề",
+      "notOpen": "Hoàn thành các bài còn lại của chủ đề để mở Final Test.",
       "start": "Bắt đầu kiểm tra",
       "resume": "Làm tiếp bài kiểm tra",
       "offline": "Cần kết nối mạng để làm và nộp bài kiểm tra.",

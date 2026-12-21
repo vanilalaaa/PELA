@@ -38,8 +38,16 @@ describe('toFinalTestStatus: lockReason', () => {
   const attempts = (lockReason: string | null, finalTestStatus = 'locked') =>
     ({ finalTestStatus, lockReason, unlockCycle: 1, attemptsUsed: 0, attemptsAllowed: 3, starsEarnedSinceLock: 0, starsRequiredToUnlock: 30, attempts: [] }) as unknown as FinalTestAttemptsPendingDto;
 
-  it('final_test_failed và mọi lý do khác đều là khóa, giữ nguyên lý do', () => {
-    for (const reason of ['final_test_failed', 'lessons_incomplete', 'previous_topic', 'level_locked', 'ly_do_la']) {
+  it('final_test_failed → khóa riêng (locked, giữ lý do)', () => {
+    expect(toFinalTestStatus(topic, attempts('final_test_failed'), [])).toMatchObject({ locked: true, lockReason: 'final_test_failed' });
+  });
+
+  it('lessons_incomplete → chưa mở, không phải khóa', () => {
+    expect(toFinalTestStatus(topic, attempts('lessons_incomplete'), [])).toMatchObject({ locked: false, lockReason: 'lessons_incomplete' });
+  });
+
+  it('lý do chưa biết (kể cả previous_topic, level_locked) → khóa chung', () => {
+    for (const reason of ['previous_topic', 'level_locked', 'ly_do_la']) {
       expect(toFinalTestStatus(topic, attempts(reason), [])).toMatchObject({ locked: true, lockReason: reason });
     }
   });

@@ -33,7 +33,8 @@ export function toFinalTestStatus(
     unlockCycle: attempts.unlockCycle,
     attemptsUsed: attempts.attemptsUsed,
     attemptsAllowed: attempts.attemptsAllowed,
-    locked: attempts.lockReason != null,
+    // `lessons_incomplete` là chưa mở (hướng người học học nốt các bài), không phải khóa; lý do chưa biết vẫn là khóa.
+    locked: attempts.lockReason != null && attempts.lockReason !== 'lessons_incomplete',
     lockReason: attempts.lockReason ?? null,
     starsEarnedSinceLock: attempts.starsEarnedSinceLock,
     starsRequiredToUnlock: attempts.starsRequiredToUnlock,

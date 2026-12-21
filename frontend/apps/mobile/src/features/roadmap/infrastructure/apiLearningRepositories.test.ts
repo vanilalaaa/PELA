@@ -100,7 +100,7 @@ describe('Api*Repository (server giả): Bài học', () => {
 describe('Api*Repository (server giả): Final Test', () => {
   it('trạng thái ghép từ Topic và lượt thi; kịch bản khóa có bài nên ôn không kèm tên bài', async () => {
     const { finalTest, server } = await setup();
-    expect(await finalTest.getStatus(DAILY_A2)).toMatchObject({ topicName: 'Daily Life', topicOrder: 2, passPercent: 80, locked: true, lockReason: 'lessons_incomplete', passed: false, attemptsUsed: 0, recommendedLessons: [] });
+    expect(await finalTest.getStatus(DAILY_A2)).toMatchObject({ topicName: 'Daily Life', topicOrder: 2, passPercent: 80, locked: false, lockReason: 'lessons_incomplete', passed: false, attemptsUsed: 0, recommendedLessons: [] });
     server.setScenario(LEARNING_SCENARIOS.finalTestReady, true);
     expect(await finalTest.getStatus(DAILY_A2)).toMatchObject({ locked: false, lockReason: null });
     server.setScenario(LEARNING_SCENARIOS.finalTestReady, false);
