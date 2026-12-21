@@ -168,3 +168,6 @@ Chỗ app cố ý khác Figma: Figma vẽ khác SRS (app làm theo SRS), hoặc 
 | 45 | Không có ô "Mật khẩu hiện tại" | openapi `PATCH /account/email` bắt buộc `reauthToken` nên thêm ô mật khẩu (API-67) |
 | 46 | "Xoá" viết có dấu cũ; không có đoạn thời gian lưu; icon Progress, Badge | "Xóa" theo quy tắc chữ chuẩn mực; giữ đoạn "xóa vĩnh viễn trong vòng N ngày" (BR-33); kho icon chưa có Progress và Badge nên dùng Target và Crown |
 | 46b | Không có nhánh Google (gõ XÓA, OTP) | Tài khoản Google không có mật khẩu: dùng gõ XÓA rồi OTP (46b của người dùng Google, openapi reauth) |
+| 44 (nút) | Nút "Xác nhận" tắt khi ô trống | App luôn bật nút và báo "Không được để trống" khi bấm, để người dùng thấy lý do (đồng bộ các form khác) |
+| 47c | Không lệch đáng kể (header đóng, thanh tiến độ, chip giờ, 4 đáp án A–D, nút Tiếp theo) | Giữ |
+| 47d | Huy chương cấp cũ/mới 44, thỏ 132; "Lên cấp rồi!"; không nói về tiến độ cấp cũ | Sửa: huy chương 64, thỏ 160, thêm câu "Tiến độ ở cấp cũ vẫn được giữ nguyên"; giữ tiêu đề "Bạn đã lên cấp {tier}" (không chấm than) và cỡ chữ h1 theo thang chữ |

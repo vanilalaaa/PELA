@@ -79,7 +79,7 @@ export function DeleteAccountScreen() {
       <View style={[styles.list, { backgroundColor: theme.colors.bgSurface, borderRadius: theme.radii.xl }]} testID="delete-loss">
         {vm.summary.map((r) => (
           <View key={r.key} style={styles.item}>
-            <PelaIcon name={LOSS_ICON[r.key]} size={22} />
+            <PelaIcon name={LOSS_ICON[r.key]} size={22} color={r.key === 'badges' ? theme.componentColors.podium.gold.fill : undefined} />
             <Text style={[theme.typeScale.bodyStrong, styles.flex, { color: theme.colors.textPrimary }]}>{rowText(r)}</Text>
           </View>
         ))}

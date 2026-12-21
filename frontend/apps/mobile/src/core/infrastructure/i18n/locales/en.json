@@ -921,8 +921,8 @@
       "old": "Old level",
       "new": "New level",
       "chip": "{{correct}}/{{total}} correct · {{score}}%",
-      "passedBody": "The roadmap for your new level is open.",
-      "passedBodyJump": "The roadmap for your new level is open. The levels in between count as completed.",
+      "passedBody": "The roadmap for your new level is open. Progress at the previous level is kept.",
+      "passedBodyJump": "The roadmap for your new level is open. The levels in between count as completed. Progress at the previous level is kept.",
       "failedBodyNoWait": "You stay at {{tier}}.",
       "toRoadmap": "Back to roadmap",
       "failedBody_one": "You stay at {{tier}}. You can retake the test in {{count}} day.",
@@ -1212,7 +1212,7 @@
       "sentBack": "Back to settings",
       "sentNote": "You keep signing in with your current email until the new email is verified.",
       "passwordLabel": "Current password",
-      "passwordPlaceholder": "Enter your password"
+      "passwordPlaceholder": "Enter password"
     },
     "delete": {
       "title": "Delete account permanently?",

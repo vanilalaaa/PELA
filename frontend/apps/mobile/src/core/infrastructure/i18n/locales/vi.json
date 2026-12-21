@@ -919,8 +919,8 @@
       "old": "Cấp cũ",
       "new": "Cấp mới",
       "chip": "{{correct}}/{{total}} câu đúng · {{score}}%",
-      "passedBody": "Lộ trình của cấp mới đã được mở.",
-      "passedBodyJump": "Lộ trình của cấp mới đã được mở. Các cấp ở giữa được tính là đã hoàn thành.",
+      "passedBody": "Lộ trình của cấp mới đã được mở. Tiến độ ở cấp cũ vẫn được giữ nguyên.",
+      "passedBodyJump": "Lộ trình của cấp mới đã được mở. Các cấp ở giữa được tính là đã hoàn thành. Tiến độ ở cấp cũ vẫn được giữ nguyên.",
       "failedBody": "Cấp {{tier}} giữ nguyên. Có thể thi lại sau {{count}} ngày nữa.",
       "failedBodyNoWait": "Cấp {{tier}} giữ nguyên.",
       "toRoadmap": "Về lộ trình",
@@ -1204,7 +1204,7 @@
       "sentBack": "Về cài đặt",
       "sentNote": "Bạn vẫn đăng nhập bằng email hiện tại cho tới khi xác minh email mới.",
       "passwordLabel": "Mật khẩu hiện tại",
-      "passwordPlaceholder": "Nhập mật khẩu của bạn"
+      "passwordPlaceholder": "Nhập mật khẩu"
     },
     "delete": {
       "title": "Xóa tài khoản vĩnh viễn?",
