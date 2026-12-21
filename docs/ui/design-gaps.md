@@ -156,3 +156,6 @@ Chỗ app cố ý khác Figma: Figma vẽ khác SRS (app làm theo SRS), hoặc 
 | 45 | Chỉ có ô "Email mới" | Thêm ô "Mật khẩu hiện tại" vì openapi yêu cầu `reauthToken` (`POST /me/reauth`, purpose `change_email`, ADR 0013). Sửa Figma cho khớp. Gửi lại/hủy ở "Kiểm tra email" ẩn ở chế độ API (API-67) |
 | 46b | Tài khoản Google gõ "XÓA" | Gõ XÓA xong server gửi OTP về email, nhập mã để xác thực lại (`POST /me/reauth/otp`, `DELETE /account`). Thêm bước nhập mã vào Figma |
 | 29c | Ô "Sao" 1.980 và "Bạn bè" 34 ở hồ sơ người khác | SRS UC-04 A1: hồ sơ công khai chỉ có tên, ảnh, bậc CEFR, streak, huy hiệu nổi bật; `GET /profile/{userId}` không trả sao và số bạn. Bỏ hai ô này, sửa Figma |
+| 09.1 | Bong bóng "Mình sẽ đồng hành… nhé!" | Giữ câu chuẩn mực của app ("Chào mừng bạn đến với PELA. Trả lời 5 câu hỏi ngắn…"); các phần tử còn lại (1/5, CÂU 1/5, "Bạn là…?", bốn đáp án có phím chữ, "Tiếp theo") khớp Figma |
+| 10 | "Để mình xem bạn học đến đâu rồi nha…" | Giữ câu chuẩn mực của app; bố cục (bong bóng, vòng tiến trình 248, tiêu đề, phụ đề) khớp |
+| 13 | "Tuyệt vời!", "Thợ học nghề", "Các bậc thấp hơn đã tự động hoàn thành" | App dùng tiêu đề "Bạn đã hoàn thành bài kiểm tra xếp lớp" và tên bậc theo cấp xếp thật (BR-19); chip "13/15 câu đúng · 87%" khớp. Chưa so từng phần tử 09.2–09.5, 11, 12, 14, 15, 47–47d (xem báo cáo) |
