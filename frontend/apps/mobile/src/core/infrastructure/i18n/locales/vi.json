@@ -433,7 +433,7 @@
         "desc30": "Tập trung cao"
       },
       "q5": {
-        "title": "Bạn tự đánh giá trình độ tiếng Anh ở mức nào?",
+        "title": "Trình độ tiếng Anh của bạn đang ở đâu?",
         "hint": "Chọn mức gần đúng nhất. Kết quả khảo sát và bài kiểm tra xếp lớp (nếu có) sẽ xác định cấp độ bắt đầu.",
         "A1": "Mới bắt đầu, biết vài từ chào hỏi, số đếm, màu sắc.",
         "A2": "Hiểu câu ngắn quen thuộc, giới thiệu được bản thân và gia đình.",
@@ -469,8 +469,8 @@
       "questionsCount": "{{count}} câu trắc nghiệm",
       "duration": "Làm trong {{count}} phút",
       "durationUnknown": "Có giới hạn thời gian",
-      "passMark": "Đạt từ 80% để được xếp vào bậc định hướng",
-      "oneShot": "Chỉ làm được một lần",
+      "passMark": "Đạt từ 80% để được xếp đúng bậc",
+      "oneShot": "Chỉ làm được một lần duy nhất",
       "oneShotDetail": "Không làm lại được và không quay lại câu trước.",
       "offline": "Thiết bị đang ngoại tuyến. Hãy kết nối mạng để bắt đầu bài kiểm tra.",
       "start": "Bắt đầu làm bài",
