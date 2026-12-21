@@ -812,7 +812,8 @@
       "exitTitle": "Exit?",
       "exitMessage": "Your answers are kept. Next time you continue with the same questions.",
       "exit": "Exit",
-      "keepGoing": "Stay"
+      "keepGoing": "Stay",
+      "audioMissing": "Audio is not available for this question yet."
     },
     "submitError": {
       "offline": "You need an internet connection to submit. Your answers are kept.",
@@ -840,6 +841,7 @@
       "retryTitle": "Not passed this time"
     },
     "locked": {
+      "generic": "Final Test is locked.",
       "bubble": "Review more to unlock it again.",
       "title": "Final Test locked",
       "subtitle": "You have used all {{count}} attempts for the {{topic}} topic.",

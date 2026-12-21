@@ -21,7 +21,10 @@ export interface FinalTestStatus {
   unlockCycle: number;
   attemptsUsed: number;
   attemptsAllowed: number;
+  /** Có lý do khóa bất kỳ (không chỉ trượt hết lượt). */
   locked: boolean;
+  /** Lý do khóa server trả; `final_test_failed` = trượt hết lượt (BR-20), lý do khác hiện câu chung. null khi không khóa. */
+  lockReason: string | null;
   /** Sao kiếm thêm từ khi bị khoá / số sao cần để mở (AS-5). */
   starsEarnedSinceLock: number;
   starsRequiredToUnlock: number;

@@ -41,6 +41,7 @@ export const LEARNING_SCENARIOS = {
   finalTestUnavailable: 'finalTest.unavailable',
   finalTestPass: 'finalTest.pass',
   finalTestFail: 'finalTest.fail',
+  finalTestNoAudio: 'finalTest.noAudio',
   lessonIncomplete: 'lesson.incomplete',
   lessonSessionExpired: 'lesson.sessionExpired',
 } as const;
@@ -53,6 +54,7 @@ export const LEARNING_SCENARIO_DESCRIPTIONS: Record<string, string> = {
   [LEARNING_SCENARIOS.finalTestLocked]: 'Final Test: hết 3 lượt, đã khóa (18/30 sao để mở)',
   [LEARNING_SCENARIOS.finalTestPass]: 'Final Test: ép kết quả chấm là đạt (18/20, 90%)',
   [LEARNING_SCENARIOS.finalTestFail]: 'Final Test: ép kết quả chấm là trượt (14/20, 70%)',
+  [LEARNING_SCENARIOS.finalTestNoAudio]: 'Final Test: câu nghe không có audioUrl (API-63, backend chưa trả âm thanh)',
   [LEARNING_SCENARIOS.finalTestUnavailable]: 'Final Test: không bắt đầu được (503 FINAL_TEST_UNAVAILABLE)',
   [LEARNING_SCENARIOS.lessonIncomplete]: 'Bài học: nộp thiếu câu (422 LESSON_INCOMPLETE)',
   [LEARNING_SCENARIOS.lessonSessionExpired]: 'Bài học: nộp quá hạn offline (422 OFFLINE_SESSION_EXPIRED)',
@@ -402,23 +404,15 @@ export function learningModel(server: FakeServer): LearningModel {
       const topic = topicOf(topicId)!;
       const words = model.wordsOfTopic(topicId);
       const seed = fnv1a32(`${userId}:${topicId}:${cycle}:${attemptNumber}`);
-      // Final Test không có câu nghe: không có audio đúng cho từng từ (API-63), nhất quán với nhánh thiếu audioUrl ở chế độ API.
-      // Sinh câu cho mọi từ, bỏ câu nghe; chưa đủ số câu thì sinh thêm vòng khác (seed khác) cho các từ, bỏ câu trùng từ và dạng.
-      const wanted = LEARNING_SETTINGS.finalTestQuestionCount;
-      const inputs = words.map((w) => vocabInput(w, topic));
-      const picked: ReturnType<typeof generateItems> = [];
-      const seen = new Set<string>();
-      for (let pass = 0; pass < 6 && picked.length < wanted; pass += 1) {
-        const passSeed = fnv1a32(`${seed}:${pass}`);
-        const shuffled = [...words].sort((x, y) => fnv1a32(`${passSeed}:${x.vocabId}`) - fnv1a32(`${passSeed}:${y.vocabId}`));
-        for (const q of generateItems(passSeed, shuffled.map((w) => ({ vocab: vocabInput(w, topic), source: 'final_test' })), inputs)) {
-          const key = `${q.vocabId}:${q.type}`;
-          if (q.type === 'listen_choose' || seen.has(key) || picked.length >= wanted) continue;
-          seen.add(key);
-          picked.push(q);
-        }
-      }
-      const items = picked.map((q, i) => ({ ...q, position: i + 1 }));
+      // Mô phỏng backend: Final Test sinh đề bằng GeneratorConfig.defaults() nên CÓ câu dạng nghe (API-63).
+      const picked = [...words]
+        .sort((a, b) => fnv1a32(`${seed}:${a.vocabId}`) - fnv1a32(`${seed}:${b.vocabId}`))
+        .slice(0, Math.min(LEARNING_SETTINGS.finalTestQuestionCount, words.length));
+      const items = generateItems(
+        seed,
+        picked.map((w) => ({ vocab: vocabInput(w, topic), source: 'final_test' })),
+        words.map((w) => vocabInput(w, topic)),
+      );
       return items.map((q) => ({
         questionId: q.questionId,
         position: q.position,

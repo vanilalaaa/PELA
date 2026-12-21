@@ -11,7 +11,7 @@ import { DEFAULT_PASS_PERCENT, lastFailedAttemptId, statusFromResult, toFinalTes
 
 /**
  * Final Test qua `/v1/roadmap/{topicId}` và `/v1/topics/{topicId}/final-test/*` (Bảng 6.5; hình dạng theo openapi).
- * `passPercent` (API-50), `audioUrl` của câu (API-63) là trường tạm; nộp lại lượt đã chấm trả 409 (API-64).
+ * `passPercent` (API-50), `audioUrl` của câu (API-63) là trường tạm; nộp lại lượt đã chấm backend trả 200 kèm kết quả cũ (API-64, không cần đổi), 409 vẫn được xử lý.
  */
 export function createApiFinalTestRepository(client: PelaClient): FinalTestRepository {
   const getStatus = (topicId: string): Promise<FinalTestStatus> =>

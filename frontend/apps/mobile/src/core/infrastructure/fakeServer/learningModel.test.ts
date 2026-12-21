@@ -6,15 +6,18 @@ const model = () => learningModel(createFakeServer({ now: () => Date.parse('2026
 const A2 = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
 
 describe('learningModel.finalTestQuestions', () => {
-  it('Final Test không có câu nghe, đủ số câu, vị trí liên tục từ 1, ở mọi Topic và lượt thi', () => {
+  it('Final Test có câu nghe (như backend), đủ số câu, vị trí liên tục từ 1, ở mọi Topic và lượt thi', () => {
     const m = model();
     let checked = 0;
+    let listening = 0;
     for (const level of A2) {
       for (const topic of m.levelTopics(level)) {
         if (m.wordsOfTopic(topic.topicId).length < LEARNING_SETTINGS.finalTestQuestionCount) continue;
         for (const attempt of [1, 2, 3]) {
           const qs = m.finalTestQuestions(SEED_LEARNER_ID, topic.topicId, 1, attempt);
-          expect(qs.some((q) => q.type === 'listen_choose')).toBe(false);
+          const listen = qs.filter((q) => q.type === 'listen_choose');
+          expect(listen.every((q) => /^mock:\/\/audio\//.test(q.audioUrl ?? ''))).toBe(true);
+          listening += listen.length;
           expect(qs).toHaveLength(LEARNING_SETTINGS.finalTestQuestionCount);
           expect(qs.map((q) => q.position)).toEqual(qs.map((_, i) => i + 1));
           checked += 1;
@@ -22,6 +25,7 @@ describe('learningModel.finalTestQuestions', () => {
       }
     }
     expect(checked).toBeGreaterThan(0);
+    expect(listening).toBeGreaterThan(0);
   });
 
   it('cùng lượt thi thì cùng đề (seed ổn định)', () => {

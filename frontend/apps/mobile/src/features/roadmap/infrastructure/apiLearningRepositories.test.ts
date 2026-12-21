@@ -100,16 +100,19 @@ describe('Api*Repository (server giả): Bài học', () => {
 describe('Api*Repository (server giả): Final Test', () => {
   it('trạng thái ghép từ Topic và lượt thi; kịch bản khóa có bài nên ôn không kèm tên bài', async () => {
     const { finalTest, server } = await setup();
-    expect(await finalTest.getStatus(DAILY_A2)).toMatchObject({ topicName: 'Daily Life', topicOrder: 2, passPercent: 80, locked: false, passed: false, attemptsUsed: 0, recommendedLessons: [] });
+    expect(await finalTest.getStatus(DAILY_A2)).toMatchObject({ topicName: 'Daily Life', topicOrder: 2, passPercent: 80, locked: true, lockReason: 'lessons_incomplete', passed: false, attemptsUsed: 0, recommendedLessons: [] });
+    server.setScenario(LEARNING_SCENARIOS.finalTestReady, true);
+    expect(await finalTest.getStatus(DAILY_A2)).toMatchObject({ locked: false, lockReason: null });
+    server.setScenario(LEARNING_SCENARIOS.finalTestReady, false);
     server.setScenario(LEARNING_SCENARIOS.finalTestLocked, true);
     const s = await finalTest.getStatus(DAILY_A2);
-    expect(s).toMatchObject({ locked: true, attemptsUsed: 3, attemptsAllowed: 3, starsEarnedSinceLock: 18, starsRequiredToUnlock: 30 });
+    expect(s).toMatchObject({ locked: true, lockReason: 'final_test_failed', attemptsUsed: 3, attemptsAllowed: 3, starsEarnedSinceLock: 18, starsRequiredToUnlock: 30 });
     expect(s.recommendedLessons.map((l) => [l.order, l.missedCount])).toEqual([[1, 3], [2, 1]]);
     expect(s.recommendedLessons[0]).not.toHaveProperty('title');
     await expect(finalTest.start(DAILY_A2)).rejects.toMatchObject({ status: 423, code: 'FINAL_TEST_LOCKED' });
   });
 
-  it('thi: 20 câu theo vị trí, không có đáp án; trượt có kết quả + trạng thái; nộp lại khác nội dung → 409', async () => {
+  it('thi: 20 câu theo vị trí, không có đáp án; trượt có kết quả + trạng thái; nộp lại (đáp án khác) → 200 kèm kết quả cũ (API-64)', async () => {
     const { finalTest, server } = await setup();
     server.setScenario(LEARNING_SCENARIOS.finalTestReady, true);
     const paper = await finalTest.start(DAILY_A2);
@@ -119,7 +122,27 @@ describe('Api*Repository (server giả): Final Test', () => {
     const r = await finalTest.submit({ attemptId: paper.attemptId, topicId: DAILY_A2, answers });
     expect(r).toMatchObject({ passed: false, attemptNumber: 1, score: 0, status: { attemptsUsed: 1, attemptsAllowed: 3, locked: false }, unlockedTopic: null });
     expect(r.recommendedLessons.length).toBeGreaterThan(0);
-    await expect(finalTest.submit({ attemptId: paper.attemptId, topicId: DAILY_A2, answers: [] })).rejects.toMatchObject({ status: 409 });
+    expect(await finalTest.submit({ attemptId: paper.attemptId, topicId: DAILY_A2, answers: [] })).toMatchObject({ attemptId: paper.attemptId, score: 0, correctCount: 0, totalCount: 20 });
+  });
+
+  it('Final Test có câu nghe phát được (audioUrl) như backend; kịch bản finalTest.noAudio: câu nghe vẫn có, audioUrl = null, vẫn đủ 20 câu và chấm được', async () => {
+    const { finalTest, server } = await setup();
+    server.setScenario(LEARNING_SCENARIOS.finalTestReady, true);
+    const withAudio = await finalTest.start(DAILY_A2);
+    const listen = withAudio.questions.filter((q) => q.type === 'listen_choose');
+    expect(withAudio.questions).toHaveLength(20);
+    expect(listen.length).toBeGreaterThan(0);
+    expect(listen.every((q) => /^mock:\/\/audio\//.test(q.audioUrl ?? ''))).toBe(true);
+    await finalTest.submit({ attemptId: withAudio.attemptId, topicId: DAILY_A2, answers: [] });
+
+    server.setScenario(LEARNING_SCENARIOS.finalTestNoAudio, true);
+    const noAudio = await finalTest.start(DAILY_A2);
+    const silent = noAudio.questions.filter((q) => q.type === 'listen_choose');
+    expect(noAudio.questions).toHaveLength(20);
+    expect(silent.length).toBeGreaterThan(0);
+    expect(silent.every((q) => q.audioUrl === null)).toBe(true);
+    const answers = noAudio.questions.map((q) => ({ questionId: q.questionId, answer: 'x', answeredAt: '2026-12-18T03:00:00Z' }));
+    expect(await finalTest.submit({ attemptId: noAudio.attemptId, topicId: DAILY_A2, answers })).toMatchObject({ totalCount: 20 });
   });
 
   it('kịch bản finalTest.pass: ép đạt 18/20 (90%), mở Topic kế tiếp, không cộng sao (BR-10)', async () => {

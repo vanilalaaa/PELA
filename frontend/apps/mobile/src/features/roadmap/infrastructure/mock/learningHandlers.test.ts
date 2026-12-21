@@ -140,7 +140,7 @@ describe('server giả: học chính theo seed', () => {
     expect(server.now()).toBe(NOW);
   });
 
-  it('Final Test: gửi lại cùng đáp án trả kết quả cũ, đáp án khác → 409; bắt đầu lại khi đang dở trả đúng lượt đó', async () => {
+  it('Final Test: gửi lại (kể cả đáp án khác) trả 200 kèm kết quả cũ (API-64); bắt đầu lại khi đang dở trả đúng lượt đó', async () => {
     const { client, finishTopic, sit } = await setup();
     await finishTopic(6, 'eeeeeeee');
     const a = (await client.POST('/topics/{topicId}/final-test/start', { params: { path: { topicId: DAILY_A2 } } })).data!;
@@ -153,7 +153,8 @@ describe('server giả: học chính theo seed', () => {
     const again = await client.POST('/topics/{topicId}/final-test/{attemptId}/submit', { ...params, body });
     expect(again.data).toEqual(first.data);
     const other = await client.POST('/topics/{topicId}/final-test/{attemptId}/submit', { ...params, body: { answers: [] } });
-    expect(other.error).toMatchObject({ error: { code: 'ATTEMPT_ALREADY_SUBMITTED' } });
+    expect(other.response.status).toBe(200);
+    expect(other.data).toEqual(first.data);
     const res = await client.GET('/topics/{topicId}/final-test/{attemptId}/result', params);
     expect(res.data).toMatchObject({ score: 0, passed: false });
     expect(await sit(DAILY_A2, false)).toBeTruthy();

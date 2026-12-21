@@ -12,7 +12,7 @@ import { useUseCases } from '../../../app/UseCasesContext';
 import { useSnapshotResource } from '../../../app/hooks/useSnapshotResource';
 import { toMainTab, toPracticeDetour } from '../../../app/navigation/crossTab';
 import type { RootStackParamList } from '../../../app/navigation/types';
-import { attemptsLeft, missingToPass, outcome } from '../application/finalTestUseCases';
+import { attemptsLeft, isFailedLock, missingToPass, outcome } from '../application/finalTestUseCases';
 import { ScoreThresholdBar } from '../../practice/presentation/TimedTestParts';
 import type { RecommendedLesson } from '../application/types';
 
@@ -239,6 +239,8 @@ function Locked({ onRoadmap }: { onRoadmap: () => void }) {
   const lessons = p.result?.recommendedLessons ?? s.recommendedLessons;
   const [first, ...rest] = lessons;
   const missing = Math.max(s.starsRequiredToUnlock - s.starsEarnedSinceLock, 0);
+  // Chỉ khóa do trượt hết lượt (BR-20) mới có tiến độ sao; lý do khác hiện câu chung.
+  const failedLock = isFailedLock(s);
   const { home } = useUseCases();
   const summary = useSnapshotResource('home', home.snapshots, home.getSummary);
   const challengeDone = summary.data?.challenge?.status === 'completed';
@@ -260,7 +262,7 @@ function Locked({ onRoadmap }: { onRoadmap: () => void }) {
           {t('finalTest.locked.title')}
         </Text>
         <Text style={[theme.typeScale.body, styles.centerText, { color: theme.colors.textSecondary }]}>
-          {t('finalTest.locked.subtitle', { count: s.attemptsAllowed, topic: s.topicName })}
+          {failedLock ? t('finalTest.locked.subtitle', { count: s.attemptsAllowed, topic: s.topicName }) : t('finalTest.locked.generic')}
         </Text>
       </View>
       <View style={[styles.lockCard, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface }]}>
@@ -268,9 +270,11 @@ function Locked({ onRoadmap }: { onRoadmap: () => void }) {
           <UIIcon name="Lock" size={40} color={theme.colors.warnFg} />
           <View style={styles.flex}>
             <Text style={[theme.typeScale.h3, { color: theme.colors.textPrimary }]}>{t('finalTest.intro.title', { topic: s.topicName })}</Text>
-            <Text style={[theme.typeScale.captionBold, { color: theme.colors.warnFg }]}>{t('finalTest.locked.status', { count: s.attemptsAllowed })}</Text>
+            {failedLock ? <Text style={[theme.typeScale.captionBold, { color: theme.colors.warnFg }]}>{t('finalTest.locked.status', { count: s.attemptsAllowed })}</Text> : null}
           </View>
         </View>
+        {failedLock ? (
+        <>
         <View
           style={styles.gap6}
           accessible
@@ -283,7 +287,9 @@ function Locked({ onRoadmap }: { onRoadmap: () => void }) {
           <ProgressBar progress={s.starsRequiredToUnlock > 0 ? s.starsEarnedSinceLock / s.starsRequiredToUnlock : 0} tone="amber" />
         </View>
         <Text style={[theme.typeScale.body, { color: theme.colors.textSecondary }]}>{t('finalTest.locked.missing', { count: missing })}</Text>
-        {first ? (
+        </>
+        ) : null}
+        {failedLock && first ? (
           <Button
             variant="star"
             fullWidth
@@ -294,12 +300,13 @@ function Locked({ onRoadmap }: { onRoadmap: () => void }) {
           />
         ) : null}
       </View>
-      {rest.length > 0 ? (
+      {failedLock && rest.length > 0 ? (
         <View style={[styles.card, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface }]}>
           <Text style={[theme.typeScale.eyebrow, { color: theme.colors.textTertiary }]}>{t('finalTest.result.reviewList')}</Text>
           <LessonList lessons={rest} onOpen={(id) => nav.navigate('LessonSession', { lessonId: id, from: 'roadmap' })} />
         </View>
       ) : null}
+      {failedLock ? (
       <View style={[styles.card, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface }]}>
         <Text style={[theme.typeScale.eyebrow, { color: theme.colors.textTertiary }]}>{t('finalTest.locked.otherWays')}</Text>
         <OtherWay icon="Listening" label={t('finalTest.locked.listening')} onPress={() => nav.navigate(...toPracticeDetour('ListeningTopics'))} testID="ft-way-listening" />
@@ -313,6 +320,7 @@ function Locked({ onRoadmap }: { onRoadmap: () => void }) {
           />
         )}
       </View>
+      ) : null}
     </Screen>
   );
 }

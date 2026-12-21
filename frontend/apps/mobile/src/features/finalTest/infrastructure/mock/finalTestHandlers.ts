@@ -1,6 +1,5 @@
-import { fnv1a32 } from '@pela/domain';
 import type { CefrLevel } from '../../../../domain/types';
-import { fail, reply, stableStringify, type FakeServer } from '../../../../core/infrastructure/fakeServer';
+import { fail, reply, type FakeServer } from '../../../../core/infrastructure/fakeServer';
 import {
   LEARNING_SCENARIOS,
   LEARNING_SETTINGS,
@@ -14,8 +13,8 @@ import { learnerStats } from '../../../../core/infrastructure/fakeServer/learner
 /**
  * `/topics/{id}/final-test/*` của server giả (UC-07, BR-10, BR-20, BR-23): 20 câu rút từ từ vựng của Topic, chấm lại từ
  * đáp án thô, đạt từ 80% thì mở Topic kế, trượt hết 3 lượt thì khóa tới khi kiếm đủ 30 sao (mỗi chu kỳ mở khóa chỉ 1 lượt).
- * Final Test không cộng sao (BR-10). `passPercent` và `audioUrl` của câu là trường tạm API-50, API-63; 409 khi nộp lại
- * lượt đã chấm là API-64.
+ * Final Test không cộng sao (BR-10). `passPercent` và `audioUrl` của câu là trường tạm API-50, API-63; nộp lại lượt đã chấm trả 200 kèm
+ * kết quả cũ (idempotent, như FinalTestService.submit).
  */
 
 export interface FinalTestHandlerDeps {
@@ -100,6 +99,7 @@ export function registerFinalTestHandlers(server: FakeServer, deps: FinalTestHan
       progress.attempts.push(attempt);
       deps.model.save();
     }
+    const noAudio = server.isScenario(LEARNING_SCENARIOS.finalTestNoAudio);
     const body: FinalTestPaperDto = {
       attemptId: attempt.attemptId,
       topicId,
@@ -115,7 +115,8 @@ export function registerFinalTestHandlers(server: FakeServer, deps: FinalTestHan
         options: q.options,
         hint: q.hint,
         answerLength: q.answerLength,
-        audioUrl: q.audioUrl,
+        // Kịch bản `finalTest.noAudio`: giống backend hiện tại, câu nghe không kèm audioUrl (API-63).
+        audioUrl: q.type === 'listen_choose' && noAudio ? null : q.audioUrl,
       })),
       deadlineAt: new Date(attempt.deadlineAt).toISOString(),
       serverTime: new Date(now).toISOString(),
@@ -138,9 +139,9 @@ export function registerFinalTestHandlers(server: FakeServer, deps: FinalTestHan
     if (!attempt) return fail(404, 'ATTEMPT_NOT_FOUND');
     const body = req.body as { answers?: { questionId: string; answer?: string | null }[] } | undefined;
     if (!Array.isArray(body?.answers)) return fail(422, 'VALIDATION_FAILED', { details: [{ field: 'answers', message: 'required' }] });
-    const hash = String(fnv1a32(stableStringify(body)));
     if (attempt.status === 'submitted') {
-      return attempt.answersHash === hash && attempt.result ? reply(200, attempt.result) : fail(409, 'ATTEMPT_ALREADY_SUBMITTED');
+      // Lượt đã chấm: trả 200 kèm kết quả cũ, kể cả khi đáp án gửi lại khác (backend idempotent).
+      return attempt.result ? reply(200, attempt.result) : fail(409, 'ATTEMPT_ALREADY_SUBMITTED');
     }
     const given = new Map(body.answers.map((a) => [a.questionId, a.answer ?? '']));
     const missed: Record<string, number> = {};
@@ -162,7 +163,7 @@ export function registerFinalTestHandlers(server: FakeServer, deps: FinalTestHan
     const passed = score >= LEARNING_SETTINGS.finalTestPassPercent;
     const progress = realProgress(userId, topicId);
     const now = server.now();
-    Object.assign(attempt, { status: 'submitted', submittedAt: now, score, correctCount, passed, missedByLesson: missed, answersHash: hash });
+    Object.assign(attempt, { status: 'submitted', submittedAt: now, score, correctCount, passed, missedByLesson: missed });
     const used = progress.attempts.filter((a) => a.cycle === progress.cycle).length;
     const allowed = progress.cycle <= 1 ? LEARNING_SETTINGS.finalTestMaxAttempts : 1;
     const locked = !passed && used >= allowed;

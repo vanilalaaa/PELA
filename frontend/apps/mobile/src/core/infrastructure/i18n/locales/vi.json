@@ -812,7 +812,8 @@
       "exitTitle": "Thoát?",
       "exitMessage": "Bài làm được giữ, lần sau sẽ tiếp tục đúng bộ câu này.",
       "exit": "Thoát",
-      "keepGoing": "Ở lại"
+      "keepGoing": "Ở lại",
+      "audioMissing": "Chưa phát được âm thanh cho câu này."
     },
     "submitError": {
       "offline": "Cần kết nối mạng để nộp bài. Bài làm vẫn được giữ.",
@@ -840,6 +841,7 @@
       "retryTitle": "Chưa đạt lần này"
     },
     "locked": {
+      "generic": "Final Test đang bị khóa.",
       "bubble": "Cần ôn thêm để mở khóa lại.",
       "title": "Final Test đã khóa",
       "subtitle": "Bạn đã dùng hết {{count}} lượt thi của chủ đề {{topic}}.",

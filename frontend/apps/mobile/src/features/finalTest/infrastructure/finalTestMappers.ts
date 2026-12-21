@@ -33,7 +33,8 @@ export function toFinalTestStatus(
     unlockCycle: attempts.unlockCycle,
     attemptsUsed: attempts.attemptsUsed,
     attemptsAllowed: attempts.attemptsAllowed,
-    locked: attempts.lockReason === 'final_test_failed',
+    locked: attempts.lockReason != null,
+    lockReason: attempts.lockReason ?? null,
     starsEarnedSinceLock: attempts.starsEarnedSinceLock,
     starsRequiredToUnlock: attempts.starsRequiredToUnlock,
     passed: attempts.finalTestStatus === 'passed',
@@ -50,10 +51,9 @@ export const lastFailedAttemptId = (attempts: FinalTestAttemptsPendingDto): stri
 export const toFinalTestPaper = (dto: FinalTestPaperDto, topicId: string): FinalTestPaper => ({
   attemptId: dto.attemptId,
   topicId,
-  // API-63: server chưa gửi audioUrl cho câu nghe thì không đưa câu đó vào bộ đề (không có âm thanh thì không làm được).
+  // Giữ đủ câu server gửi. Câu nghe thiếu audioUrl (API-63) vẫn hiện, nút phát tắt; không tra audio từ dữ liệu Bài học.
   questions: [...dto.questions]
     .sort((a, b) => a.position - b.position)
-    .filter((q) => q.type !== 'listen_choose' || Boolean(q.audioUrl))
     .map((q) => ({
       questionId: q.questionId,
       vocabId: q.vocabId,
@@ -92,6 +92,7 @@ export function statusFromResult(dto: ResultDto, previous: Pick<FinalTestStatus,
     attemptsUsed: dto.attemptNumber,
     attemptsAllowed: dto.attemptNumber + dto.attemptsRemaining,
     locked,
+    lockReason: locked ? 'final_test_failed' : null,
     starsEarnedSinceLock: 0,
     passed: dto.passed,
     recommendedLessons: toRecommended(dto.recommendedLessons),
