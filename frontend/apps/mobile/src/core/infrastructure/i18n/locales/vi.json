@@ -967,6 +967,7 @@
   },
   "editProfile": {
     "changeAvatar": "Đổi ảnh đại diện",
+    "avatarHint": "Chạm biểu tượng máy ảnh để đổi ảnh",
     "sheetTitle": "Đổi ảnh đại diện",
     "fromLibrary": "Chọn từ thư viện",
     "fromCamera": "Chụp ảnh",
@@ -975,7 +976,7 @@
     "username": "ID người dùng",
     "usernamePlaceholder": "Chưa đặt",
     "hint": "Có thể đổi lại sau {{count}} ngày kể từ lần đổi gần nhất.",
-    "lockedUntil": "Có thể đổi lại sau {{count}} ngày nữa.",
+    "lockedUntil": "Còn {{count}} ngày nữa mới đổi được.",
     "save": "Lưu thay đổi",
     "saved": "Đã lưu thay đổi",
     "confirmTitle": "Lưu thay đổi?",
@@ -1006,7 +1007,7 @@
     "discardMessage": "Những thay đổi chưa lưu sẽ mất.",
     "discard": "Bỏ thay đổi",
     "keepEditing": "Ở lại",
-    "lockedHours": "Có thể đổi lại sau {{count}} giờ nữa."
+    "lockedHours": "Còn {{count}} giờ nữa mới đổi được."
   },
   "badges": {
     "pinned": "Đang ghim",
@@ -1225,9 +1226,9 @@
         "syncFirst": "Đồng bộ trước",
         "anyway": "Vẫn xóa"
       },
-      "confirmBody": "Nhập mật khẩu để xác nhận xóa tài khoản. Thao tác này không thể hoàn tác.",
+      "confirmBody": "Nhập mật khẩu hiện tại để xác nhận xóa tài khoản vĩnh viễn.",
       "passwordLabel": "Mật khẩu",
-      "passwordPlaceholder": "Nhập mật khẩu của bạn",
+      "passwordPlaceholder": "Nhập mật khẩu",
       "submit": "Xóa tài khoản vĩnh viễn",
       "confirmBodyGoogle": "Tài khoản này đăng nhập bằng Google và chưa có mật khẩu. Gõ XÓA để xác nhận xóa tài khoản. Thao tác này không thể hoàn tác.",
       "wordLabel": "Xác nhận",

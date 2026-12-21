@@ -973,6 +973,7 @@
   },
   "editProfile": {
     "changeAvatar": "Change profile photo",
+    "avatarHint": "Tap the camera icon to change your photo",
     "sheetTitle": "Change profile photo",
     "fromLibrary": "Choose from library",
     "fromCamera": "Take a photo",
