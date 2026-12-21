@@ -6,6 +6,8 @@ export interface StreakRestore {
   missedDate: string | null;
   restoresUsed: number;
   restoresPerMonth: number;
+  /** Số ngày của chuỗi đang chờ khôi phục, do server tính. Đề xuất ở API (chưa có trong openapi): thiếu thì null và mobile tự đếm. */
+  streakToRestore?: number | null;
 }
 
 export interface StreakStatus {
