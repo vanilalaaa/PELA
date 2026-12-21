@@ -4,11 +4,10 @@ import { ApiRequestError } from '../../../core/infrastructure/http/ApiRequestErr
 import { createMemoryKeyValueStore, type KeyValueStore } from '../../../core/infrastructure/storage/keyValueStore';
 import type { GamificationRepository } from '../application/GamificationRepository';
 import { MAX_DISPLAYED_BADGES } from '../application/gamificationUseCases';
-import type { Badge, Streak, UserStats } from '../application/types';
+import type { Badge, UserStats } from '../application/types';
 
 interface GamificationFixture {
   stats: UserStats;
-  streak: Streak;
   badges: Badge[];
 }
 
@@ -37,8 +36,6 @@ export const resetMockBadges = (store: KeyValueStore) => store.remove(PINS_KEY);
 export function createMockGamificationRepository(store: KeyValueStore = createMemoryKeyValueStore()): GamificationRepository {
   return {
     getStats: () => mockCall(() => clone(data.stats), { starTotal: 0, currentStreak: 0 }),
-    getStreak: () =>
-      mockCall(() => clone(data.streak), { currentStreak: 0, longestStreak: 0, restoresUsed: 0, lastActiveDate: null, activeDates: [] }),
     getBadges: async () => {
       const badges = await readMockBadges(store);
       return mockCall(() => badges, []);

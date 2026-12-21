@@ -1,15 +1,6 @@
 import type { CefrLevel, IsoDateTime, LocalDate } from '../../../domain/types';
 
 /** UC-12 xếp hạng, UC-13 streak & huy hiệu (SRS 4.1.19–4.1.22, 4.1.31, 4.1.32). Mọi số do server tính (BR-23). */
-export interface Streak {
-  currentStreak: number;
-  longestStreak: number;
-  restoresUsed: number;
-  lastActiveDate: LocalDate | null;
-  /** Các ngày đã học gần đây để vẽ lịch tuần (Streak day). */
-  activeDates: LocalDate[];
-}
-
 export type BadgeCategory = 'first_steps' | 'streak' | 'vocabulary' | 'topic' | 'writing' | 'listening' | 'social' | 'star';
 
 export interface Badge {

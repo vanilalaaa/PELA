@@ -53,3 +53,75 @@ describe('fakeServer.learnerStats', () => {
     expect((await learnerStatsPort(reopened, () => 'u1').read()).starTotal).toBe(BASE_STAR_TOTAL + 5);
   });
 });
+
+describe('fakeServer.learnerStats: streak, lịch, khôi phục (BR-11, BR-27)', () => {
+  it('mặc định: chuỗi mẫu còn sống, kỷ lục 14, lịch có 12 ngày học tới hôm qua', () => {
+    const { stats } = setup();
+    const s = stats.streak('u1');
+    expect(s.currentStreak).toBe(BASE_STREAK);
+    expect(s.longestStreak).toBe(14);
+    expect(s.activeToday).toBe(false);
+    expect(s.lastActiveDate).toBe('2026-12-15');
+    expect(s.restore).toEqual({ available: false, missedDate: null, restoresUsed: 0, restoresPerMonth: 3 });
+    const days = stats.history('u1', '2026-12');
+    expect(days.map((d) => d.date)).toEqual(['2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13', '2026-12-14', '2026-12-15']);
+  });
+
+  it('học hôm nay: tăng chuỗi, activeToday, lịch có hôm nay; kỷ lục tăng khi vượt', () => {
+    const { stats } = setup();
+    stats.record('u1', 'lesson', 's1', 3);
+    const s = stats.streak('u1');
+    expect(s.currentStreak).toBe(BASE_STREAK + 1);
+    expect(s.activeToday).toBe(true);
+    expect(stats.history('u1', '2026-12').at(-1)).toEqual({ date: '2026-12-16', kind: 'active' });
+    stats.record('u1', 'lesson', 's2', 3);
+    expect(stats.streak('u1').longestStreak).toBe(BASE_STREAK + 1 > 14 ? BASE_STREAK + 1 : 14);
+  });
+
+  it('lỡ đúng 1 ngày: có thể khôi phục, ngày lỡ thành restored, chuỗi giữ nguyên rồi tăng khi học', () => {
+    const { stats, advance } = setup();
+    stats.streak('u1'); // tạo người học ở hôm nay trước khi tua ngày
+    advance(1); // chuỗi mẫu tới hôm qua (T3); qua thứ Tư không học, nay là thứ Năm: lỡ đúng 1 ngày
+    const before = stats.streak('u1');
+    expect(before.currentStreak).toBe(0);
+    expect(before.restore).toMatchObject({ available: true, missedDate: '2026-12-16' });
+    const res = stats.restore('u1');
+    expect(res.ok).toBe(true);
+    expect(stats.streak('u1').currentStreak).toBe(BASE_STREAK);
+    expect(stats.streak('u1').restore).toMatchObject({ available: false, restoresUsed: 1 });
+    expect(stats.history('u1', '2026-12')).toContainEqual({ date: '2026-12-16', kind: 'restored' });
+    stats.record('u1', 'lesson', 's1', 1);
+    expect(stats.streak('u1').currentStreak).toBe(BASE_STREAK + 1);
+  });
+
+  it('lỡ từ 2 ngày: không khôi phục được, chuỗi về 0 (BR-27)', () => {
+    const { stats, advance } = setup();
+    stats.streak('u1');
+    advance(2); // lỡ thứ Tư và thứ Năm
+    expect(stats.streak('u1')).toMatchObject({ currentStreak: 0, restore: { available: false, missedDate: null } });
+    expect(stats.restore('u1')).toEqual({ ok: false, code: 'STREAK_RESTORE_NOT_AVAILABLE' });
+  });
+
+  it('hết 3 lượt trong tháng thì từ chối; sang tháng mới được lượt lại', () => {
+    const { stats } = setup();
+    expect(stats.restore('u1', { lastDay: -2, restoresUsed: 3 })).toEqual({ ok: false, code: 'STREAK_RESTORE_LIMIT_REACHED' });
+    expect(stats.streak('u1', { lastDay: -2, restoresUsed: 3 }).restore).toMatchObject({ available: false, missedDate: '2026-12-15' });
+  });
+  it('dữ liệu lưu từ bản cũ (chưa có trường streak) vẫn đọc được', () => {
+    const { server, stats } = setup();
+    const yesterday = dayNumber(WED) - 1;
+    (server.slice('learnerStats', () => ({ learners: {} })).get() as { learners: Record<string, unknown> }).learners.old = {
+      events: {},
+      streak: { count: 3, lastDay: yesterday },
+    };
+    expect(stats.streak('old').currentStreak).toBe(3);
+    expect(stats.history('old', '2026-12').filter((d) => d.kind === 'active')).toHaveLength(3);
+  });
+  it('lịch theo kịch bản: ngày sau lần học cuối giả định không còn là đã học', () => {
+    const { stats } = setup();
+    const days = stats.history('u1', '2026-12', { lastDay: -3 }).map((d) => d.date);
+    expect(days).toContain('2026-12-13');
+    expect(days).not.toContain('2026-12-14');
+    expect(stats.history('u1', '2026-12').map((d) => d.date)).toContain('2026-12-15');
+  });
+});

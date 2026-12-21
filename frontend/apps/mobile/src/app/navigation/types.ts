@@ -131,6 +131,8 @@ export type RootStackParamList = {
   Settings: { notice?: 'passwordChanged' } | undefined;
   NotificationSettings: undefined;
   NotificationInbox: undefined;
+  About: undefined;
+  Help: undefined;
   BlockedUsers: undefined;
   EditProfile: undefined;
   ChangePassword: undefined;

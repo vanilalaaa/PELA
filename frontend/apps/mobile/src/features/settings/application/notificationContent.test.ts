@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { describeNotification, mergeNotificationPages } from './notificationContent';
+import type { AppNotification } from './types';
+
+const actor = { userId: 'u1', fullName: 'Thu Hà', username: 'thuha', avatarUrl: null };
+
+describe('describeNotification', () => {
+  it('lời mời kết bạn: có tên người gửi, mở tab Lời mời', () => {
+    const c = describeNotification({ type: 'friend_request', payload: {}, actor });
+    expect(c.kind).toBe('friend_request');
+    expect(c.params.name).toBe('Thu Hà');
+    expect(c.target).toEqual({ route: 'Friends', params: { tab: 'requests' } });
+  });
+  it('tên rơi về username rồi null', () => {
+    expect(describeNotification({ type: 'friend_overtake', payload: {}, actor: { ...actor, fullName: null } }).params.name).toBe('thuha');
+    expect(describeNotification({ type: 'friend_overtake', payload: {}, actor: null }).params.name).toBeNull();
+  });
+  it('bài viết chấm xong mở kết quả; thiếu submissionId thì không có đích', () => {
+    expect(describeNotification({ type: 'writing_graded', payload: { submissionId: 's1' }, actor: null }).target).toEqual({ route: 'WritingResult', params: { submissionId: 's1' } });
+    expect(describeNotification({ type: 'writing_graded', payload: {}, actor: null }).target).toBeNull();
+  });
+  it('chủ đề mới mang cấp độ và mở đúng chủ đề', () => {
+    const c = describeNotification({ type: 'new_content', payload: { topicId: 't1', cefrLevel: 'A2' }, actor: null });
+    expect(c.params.level).toBe('A2');
+    expect(c.target).toEqual({ route: 'Main', params: { screen: 'Roadmap', params: { topicId: 't1' } } });
+  });
+  it('hoàn thành cấp độ mang cấp hiện tại và kế tiếp', () => {
+    const c = describeNotification({ type: 'level_completed', payload: { level: 'A1', nextLevel: 'A2' }, actor: null });
+    expect([c.params.level, c.params.nextLevel]).toEqual(['A1', 'A2']);
+  });
+  it('huy hiệu mở màn Huy hiệu', () => {
+    expect(describeNotification({ type: 'badge_earned', payload: { badgeId: 'b' }, actor: null }).target).toEqual({ route: 'Badges', params: undefined });
+  });
+  it('loại lạ dùng nội dung chung, không đích', () => {
+    const c = describeNotification({ type: 'future_type', payload: {}, actor: null });
+    expect(c.kind).toBe('generic');
+    expect(c.target).toBeNull();
+  });
+});
+
+describe('mergeNotificationPages', () => {
+  const n = (id: string): AppNotification => ({ notificationId: id, type: 'new_content', payload: {}, actor: null, readAt: null, createdAt: '2026-12-01T00:00:00Z' });
+  it('nối trang mới và bỏ id trùng', () => {
+    expect(mergeNotificationPages([n('a'), n('b')], [n('b'), n('c')]).map((x) => x.notificationId)).toEqual(['a', 'b', 'c']);
+  });
+});

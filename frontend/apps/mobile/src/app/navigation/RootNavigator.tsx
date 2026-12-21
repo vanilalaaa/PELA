@@ -15,13 +15,21 @@ import { selectRootBranch } from '../session/rootBranch';
 import { useSessionBootstrap } from '../session/useSessionActions';
 import { useLessonOutboxSync } from '../hooks/useLessonOutboxSync';
 import { useChallengeOutboxSync } from '../hooks/useChallengeOutboxSync';
+import { useAppReportOutboxSync } from '../hooks/useAppReportOutboxSync';
 import { useListeningOutboxSync } from '../hooks/useListeningOutboxSync';
 import { StaleSessionBanner } from '../session/StaleSessionBanner';
 import { AuthNavigator } from './AuthNavigator';
 import { MainTabs } from './MainTabs';
 import { PracticeNavigator } from './PracticeNavigator';
 import { OnboardingNavigator } from './OnboardingNavigator';
-import { SettingsScreen } from './screens/SettingsScreen';
+import { SettingsScreen } from '../../features/settings/presentation/SettingsScreen';
+import { AboutScreen } from '../../features/settings/presentation/AboutScreen';
+import { HelpScreen } from '../../features/settings/presentation/HelpScreen';
+import { NotificationInboxScreen } from '../../features/settings/presentation/NotificationInboxScreen';
+import { ReportProblemScreen } from '../../features/settings/presentation/ReportProblemScreen';
+import { StreakScreen } from '../../features/streak/presentation/StreakScreen';
+import { RateAppScreen } from '../../features/settings/presentation/RateAppScreen';
+import { NotificationSettingsScreen } from '../../features/settings/presentation/NotificationSettingsScreen';
 import * as P from './screens/placeholders';
 import { FinalTestIntroScreen } from '../../features/finalTest/presentation/FinalTestIntroScreen';
 import { ChallengeScreen } from '../../features/challenge/presentation/ChallengeScreen';
@@ -100,6 +108,7 @@ export function RootNavigator() {
   const { expiredCount, clearExpired } = useLessonOutboxSync();
   useListeningOutboxSync();
   useChallengeOutboxSync();
+  useAppReportOutboxSync();
   const navigationRef = useNavigationContainerRef<RootStackParamList>();
   const [navLog] = React.useState(createDevNavigationLog);
   const branch = selectRootBranch(
@@ -151,14 +160,16 @@ export function RootNavigator() {
             <Stack.Screen name="FinalTestSession" component={FinalTestSessionScreen} options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="FinalTestResult" component={FinalTestResultScreen} options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="ChallengeSession" component={ChallengeScreen} options={{ headerShown: false, gestureEnabled: false }} />
-            <Stack.Screen name="Streak" component={P.StreakScreen} options={title('Streak')} />
+            <Stack.Screen name="Streak" component={StreakScreen} options={{ headerShown: false }} />
             <Stack.Screen name="Badges" component={BadgesScreen} options={title('Badges')} />
             <Stack.Screen name="ProgressReport" component={P.ProgressReportScreen} options={title('ProgressReport')} />
             <Stack.Screen name="Friends" component={FriendsScreen} options={title('Friends')} />
             <Stack.Screen name="UserProfile" component={UserProfileScreen} options={{ headerShown: false }} />
-            <Stack.Screen name="Settings" component={SettingsScreen} options={title('Settings')} />
-            <Stack.Screen name="NotificationSettings" component={P.NotificationSettingsScreen} options={title('NotificationSettings')} />
-            <Stack.Screen name="NotificationInbox" component={P.NotificationInboxScreen} options={title('NotificationInbox')} />
+            <Stack.Screen name="Settings" component={SettingsScreen} options={{ headerShown: false }} />
+            <Stack.Screen name="About" component={AboutScreen} options={{ headerShown: false }} />
+            <Stack.Screen name="Help" component={HelpScreen} options={{ headerShown: false }} />
+            <Stack.Screen name="NotificationSettings" component={NotificationSettingsScreen} options={{ headerShown: false }} />
+            <Stack.Screen name="NotificationInbox" component={NotificationInboxScreen} options={{ headerShown: false }} />
             <Stack.Screen name="BlockedUsers" component={BlockedUsersScreen} options={title('BlockedUsers')} />
             <Stack.Screen name="EditProfile" component={EditProfileScreen} options={title('EditProfile')} />
             <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} options={title('ChangePassword')} />
@@ -173,8 +184,8 @@ export function RootNavigator() {
             <Stack.Screen name="LevelUpResult" component={LevelUpResultScreen} options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Group screenOptions={{ presentation: 'modal' }}>
               <Stack.Screen name="ReportUser" component={ReportUserScreen} options={{ headerShown: false }} />
-              <Stack.Screen name="RateApp" component={P.RateAppScreen} options={title('RateApp')} />
-              <Stack.Screen name="ReportProblem" component={P.ReportProblemScreen} options={title('ReportProblem')} />
+              <Stack.Screen name="RateApp" component={RateAppScreen} options={{ headerShown: false, presentation: 'transparentModal', animation: 'fade' }} />
+              <Stack.Screen name="ReportProblem" component={ReportProblemScreen} options={{ headerShown: false }} />
             </Stack.Group>
           </Stack.Group>
         )}

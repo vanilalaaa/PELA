@@ -18,6 +18,14 @@ import {
   ModeCard,
   PlayButton,
   ProgressBar,
+  SettingsGroup,
+  SettingsRow,
+  SettingsSwitchRow,
+  StarRatingInput,
+  StreakRestoreCard,
+  StreakWeek,
+  TimePickerSheet,
+  TonePill,
   SpeedToggle,
   StarRating,
   StatPill,
@@ -292,6 +300,20 @@ export function DisplayPage() {
         />
       </Section>
 
+      <Section title="SettingsGroup / SettingsRow">
+        <SettingsGroup title="Hồ sơ">
+          <SettingsRow label="Chỉnh sửa hồ sơ" icon={<PelaIcon name="Profile" />} onPress={() => undefined} />
+          <SettingsRow label="Đổi cấp bậc" icon={<PelaIcon name="Leaderboard" />} value="Thợ học nghề" onPress={() => undefined} />
+          <SettingsRow label="Danh sách chặn" icon={<PelaIcon name="Block" />} value="2" onPress={() => undefined} />
+        </SettingsGroup>
+        <SettingsGroup>
+          <SettingsRow label="Xóa tài khoản" icon={<UIIcon name="Trash" size={24} color={theme.colors.warnAccent} />} danger onPress={() => undefined} />
+        </SettingsGroup>
+      </Section>
+
+      <TimeAndSwitchSection />
+      <RatingInputSection />
+      <StreakSection />
       <AnswerSheetSection />
 
       <Section title="BottomNav">
@@ -300,5 +322,75 @@ export function DisplayPage() {
         </View>
       </Section>
     </Screen>
+  );
+}
+
+function TimeAndSwitchSection() {
+  const [on, setOn] = React.useState(true);
+  const [open, setOpen] = React.useState(false);
+  const [time, setTime] = React.useState('20:00');
+  return (
+    <Section title="SettingsSwitchRow / TimePickerSheet">
+      <SettingsGroup title="Học tập">
+        <SettingsSwitchRow label="Nhắc học hằng ngày" value={on} onChange={setOn} />
+        <SettingsRow label="Giờ nhắc" value={time} onPress={() => setOpen(true)} />
+        <SettingsSwitchRow label="Đang tắt" value={false} onChange={() => undefined} disabled />
+      </SettingsGroup>
+      <TimePickerSheet
+        visible={open}
+        title="Giờ nhắc học"
+        value={time}
+        hourLabel="Giờ"
+        minuteLabel="Phút"
+        confirmLabel="Lưu"
+        cancelLabel="Hủy"
+        onClose={() => setOpen(false)}
+        onConfirm={(v) => {
+          setTime(v);
+          setOpen(false);
+        }}
+      />
+    </Section>
+  );
+}
+
+function RatingInputSection() {
+  const [stars, setStars] = React.useState(3);
+  return (
+    <Section title="StarRatingInput">
+      <StarRatingInput value={stars} onChange={setStars} starLabel={(n, max) => `${n}/${max}`} />
+    </Section>
+  );
+}
+
+function StreakSection() {
+  const theme = useTheme();
+  return (
+    <Section title="StreakWeek / StreakRestoreCard / TonePill">
+      <StreakWeek
+        title="Tuần này"
+        days={[
+          { label: 'T2', state: 'done' },
+          { label: 'T3', state: 'done' },
+          { label: 'T4', state: 'restored' },
+          { label: 'T5', state: 'missed' },
+          { label: 'T6', state: 'pending' },
+          { label: 'T7', state: 'future' },
+          { label: 'CN', state: 'future' },
+        ]}
+      />
+      <Row>
+        <TonePill
+          label="Kỷ lục: 14 ngày"
+          backgroundColor={theme.tones.streak.bg}
+          color={theme.tones.streak.fg}
+          renderIcon={(c) => <UIIcon name="Trophy" size={16} color={c} />}
+        />
+        <UIIcon name="Flame" size={24} color={theme.tones.streak.accent} />
+        <UIIcon name="Alarm" size={24} color={theme.colors.textBrand} />
+        <UIIcon name="StarOutline" size={40} color={theme.colors.borderDefault} />
+      </Row>
+      <StreakRestoreCard title="Lượt khôi phục tháng này" subtitle="Còn 2/3 lượt · làm mới ngày 01/10" remaining={2} total={3} />
+    </Section>
   );
 }

@@ -13,6 +13,7 @@ import { PASSWORD_MAX } from '../../auth/presentation/authForms';
 import type { DeletionRow } from '../application/accountRules';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
 import { AccountAlertView, AccountOfflineNotice } from './AccountParts';
+import { pendingMessage } from './pendingMessage';
 import { useDeleteAccountViewModel } from './useAccountViewModels';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -91,7 +92,7 @@ export function DeleteAccountScreen() {
         visible={pending !== null}
         destructive
         title={t('account.delete.outbox.title')}
-        message={pending?.count ? t('account.delete.outbox.pending', { count: pending.count }) : t('account.delete.outbox.pendingUnknown')}
+        message={pending ? pendingMessage(t, pending, 'delete') : ''}
         cancelLabel={t('account.delete.outbox.syncFirst')}
         confirmLabel={t('account.delete.outbox.anyway')}
         illustration={<Mascot pose="comfort" width={72} />}

@@ -3,7 +3,7 @@ import { Pressable, RefreshControl, StyleSheet, Text, View, useWindowDimensions 
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { AchievementBadge, Avatar, Button, ConfirmDialog, IconButton, Mascot, RankBadge, Screen } from '../../../core/ui/components';
+import { AchievementBadge, Avatar, Button, IconButton, RankBadge, Screen } from '../../../core/ui/components';
 import type { RankTier } from '../../../core/ui/components';
 import { PelaIcon, UIIcon } from '../../../core/ui/icons';
 import { formatNumber } from '../../../core/ui/logic/display';
@@ -11,6 +11,7 @@ import { useTheme } from '../../../core/ui/theme';
 import type { RootStackParamList } from '../../../app/navigation/types';
 import { LearningStateView, StaleNotice } from '../../roadmap/presentation/LearningStates';
 import type { DisplayedBadge } from '../application/types';
+import { LogoutDialog } from './LogoutDialog';
 import { useProfileViewModel } from './useProfileViewModels';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -251,35 +252,12 @@ export function ProfileScreen() {
         variant="secondary"
         fullWidth
         renderLeftIcon={(c, s) => <UIIcon name="Logout" size={s} color={c} />}
-        loading={vm.logoutState === 'checking'}
-        onPress={vm.requestLogout}
+        loading={vm.logout.state === 'checking'}
+        onPress={vm.logout.request}
         testID="profile-logout"
       />
 
-      {/* 50 Đăng xuất: outbox trống → câu "đã lưu"; còn bài chưa đồng bộ → cảnh báo mất kết quả (BR-13). */}
-      <ConfirmDialog
-        visible={vm.logoutState !== null && vm.logoutState !== 'checking'}
-        title={t('profile.logout.title')}
-        message={
-          vm.logoutState && vm.logoutState !== 'checking' && vm.logoutState.kind === 'pending'
-            ? vm.logoutState.count
-              ? t('profile.logout.pending', { count: vm.logoutState.count })
-              : t('profile.logout.pendingUnknown')
-            : t('profile.logout.message')
-        }
-        cancelLabel={vm.logoutState && vm.logoutState !== 'checking' && vm.logoutState.kind === 'pending' ? t('profile.logout.syncFirst') : t('common.cancel')}
-        confirmLabel={
-          vm.logoutState && vm.logoutState !== 'checking' && vm.logoutState.kind === 'pending' ? t('profile.logout.anyway') : t('profile.logout.action')
-        }
-        destructive={vm.logoutState !== null && vm.logoutState !== 'checking' && vm.logoutState.kind === 'pending'}
-        onCancel={
-          vm.logoutState && vm.logoutState !== 'checking' && vm.logoutState.kind === 'pending' ? vm.requestLogout : vm.cancelLogout
-        }
-        onDismiss={vm.cancelLogout}
-        onConfirm={vm.confirmLogout}
-        illustration={<Mascot pose={vm.logoutState && vm.logoutState !== 'checking' && vm.logoutState.kind === 'pending' ? 'comfort' : 'wave'} width={72} />}
-        testID="profile-logout-dialog"
-      />
+      <LogoutDialog flow={vm.logout} testID="profile-logout-dialog" />
     </Screen>
   );
 }

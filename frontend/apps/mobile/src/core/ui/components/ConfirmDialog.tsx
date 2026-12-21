@@ -129,10 +129,10 @@ export function ConfirmDialog({
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  card: { width: '100%', maxWidth: DIALOG_MAX_W, alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 24, paddingBottom: 20 },
+  card: { width: '100%', maxWidth: DIALOG_MAX_W, alignItems: 'center', gap: 10, paddingHorizontal: 20, paddingTop: 24, paddingBottom: 20 },
   icon: { width: ICON_BOX, height: ICON_BOX, alignItems: 'center', justifyContent: 'center' },
   center: { textAlign: 'center' },
-  actions: { flexDirection: 'row', gap: 12, alignSelf: 'stretch', marginTop: 4 },
+  actions: { flexDirection: 'row', gap: 10, alignSelf: 'stretch' },
   // Xếp dọc: nút xác nhận ở trên, Huỷ ở dưới.
   actionsStacked: { flexDirection: 'column-reverse' },
   action: { flex: 1 },

@@ -5,8 +5,8 @@ import { useTheme } from '../theme';
 /** Phía đuôi chỉ về người nói: góc dưới trái/phải bo 6, hoặc mũi nhọn giữa đáy. */
 export type ChatBubbleTail = 'bottom-left' | 'bottom-right' | 'bottom';
 export type ChatBubbleSize = 'sm' | 'md';
-/** sky: nền sky-100 · white: nền trắng, bóng sm (sheet đúng/sai). */
-export type ChatBubbleTone = 'sky' | 'white';
+/** sky: nền sky-100 · white: nền trắng, bóng sm (sheet đúng/sai) · coral: an ủi (33c) · mint: thành công (33d sau khôi phục). */
+export type ChatBubbleTone = 'sky' | 'white' | 'coral' | 'mint';
 
 export interface ChatBubbleProps {
   message: string;
@@ -31,7 +31,8 @@ export function ChatBubble({ message, speaker, tail = 'bottom-left', size = 'md'
   const r = theme.radii.bubble;
   const tailR = theme.radii.bubbleTail;
   const white = tone === 'white';
-  const bg = white ? theme.colors.bgSurface : c.bg;
+  const bg = white ? theme.colors.bgSurface : tone === 'coral' ? theme.colors.warnBg : tone === 'mint' ? theme.colors.successBg : c.bg;
+  const fg = white ? theme.colors.textPrimary : tone === 'coral' ? theme.colors.warnFg : tone === 'mint' ? theme.colors.successFg : c.fg;
   return (
     <View
       testID={testID}
@@ -51,7 +52,7 @@ export function ChatBubble({ message, speaker, tail = 'bottom-left', size = 'md'
       ]}
     >
       {speaker ? <Text style={[theme.typeScale.labelSpeaker, { color: c.speaker }]}>{speaker}</Text> : null}
-      <Text style={[size === 'sm' ? theme.typeScale.captionBold : theme.typeScale.bodyBold, { color: white ? theme.colors.textPrimary : c.fg }]}>{message}</Text>
+      <Text style={[size === 'sm' ? theme.typeScale.captionBold : theme.typeScale.bodyBold, { color: fg }]}>{message}</Text>
       {tail === 'bottom' ? (
         <View pointerEvents="none" style={[styles.pointer, { backgroundColor: bg, borderRadius: 3 }]} />
       ) : null}

@@ -12,7 +12,7 @@ import { orderedTopics, topicView } from '../../roadmap/application/roadmapUseCa
  * Roadmap). Mọi số do server tính; VM chỉ chọn cách hiển thị.
  */
 export function useHomeViewModel() {
-  const { home, roadmap, lesson } = useUseCases();
+  const { home, roadmap, lesson, settings } = useUseCases();
   const summary = useSnapshotResource('home', home.snapshots, home.getSummary);
   const road = useSnapshotResource('roadmap', roadmap.snapshots, roadmap.getRoadmap);
   const fullName = useSession((s) => s.me?.fullName ?? null);
@@ -20,6 +20,21 @@ export function useHomeViewModel() {
   // Giờ máy cho lời chào và ngày; cập nhật mỗi lần vào màn.
   const [now, setNow] = useState(() => new Date());
   useFocusEffect(useCallback(() => setNow(new Date()), []));
+
+  // Số thông báo chưa đọc trên chuông; lỗi thì ẩn số, không chặn Home.
+  const [unread, setUnread] = useState(0);
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      settings.listNotifications(1, 1).then(
+        (page) => active && setUnread(page.unreadCount),
+        () => active && setUnread(0),
+      );
+      return () => {
+        active = false;
+      };
+    }, [settings]),
+  );
 
   const data = summary.data;
   // Tải sẵn bài "Tiếp tục học" (nội dung + audio) khi có mạng, để học được offline.
@@ -49,6 +64,7 @@ export function useHomeViewModel() {
     stale: !summary.loading && !road.loading && (summary.stale || road.stale),
     refreshing,
     refresh,
+    unread,
     name: givenName(fullName),
     initialSource: fullName ?? '',
     dayPart: dayPart(now.getHours()),

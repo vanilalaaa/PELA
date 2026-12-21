@@ -54,7 +54,11 @@ import { resetSnapshotResources } from './hooks/useSnapshotResource';
 import { createExpoImagePicker, createExpoImageProcessor } from '../core/infrastructure/image/expoImage';
 import { createSocialUseCases, parseFriendsSnapshot } from '../features/social/application/socialUseCases';
 import { createGamificationUseCases } from '../features/gamification/application/gamificationUseCases';
+import { createStreakUseCases } from '../features/streak/application/streakUseCases';
+import { createApiStreakRepository } from '../features/streak/infrastructure/ApiStreakRepository';
 import { createLeaderboardUseCases, parseLeaderboard } from '../features/gamification/application/leaderboardUseCases';
+import { createWatermelonAppReportOutbox } from '../features/settings/infrastructure/WatermelonAppReportOutbox';
+import { createApiSettingsRepository } from '../features/settings/infrastructure/ApiSettingsRepository';
 import { createApiLeaderboardRepository } from '../features/gamification/infrastructure/ApiLeaderboardRepository';
 import { createSettingsUseCases } from '../features/settings/application/settingsUseCases';
 import { createLevelUseCases } from '../features/level/application/levelUseCases';
@@ -291,10 +295,11 @@ export const useCases: UseCases = {
     idGenerator,
   ),
   gamification: createGamificationUseCases(legacy('gamification', legacyMocks.gamification)),
+  streak: createStreakUseCases(createApiStreakRepository(clientFor('streak'))),
   leaderboard: createLeaderboardUseCases(createApiLeaderboardRepository(clientFor('leaderboard')), (key) =>
     createWatermelonSnapshotStore(getDatabase, `leaderboard.${key}`, parseLeaderboard),
   ),
-  settings: createSettingsUseCases(legacy('settings', legacyMocks.settings)),
+  settings: createSettingsUseCases(createApiSettingsRepository(clientFor('settings')), createWatermelonAppReportOutbox(getDatabase), idGenerator),
   sync: createSyncUseCases(legacy('sync', legacyMocks.sync)),
   level: createLevelUseCases(
     legacy('level', legacyMocks.level),

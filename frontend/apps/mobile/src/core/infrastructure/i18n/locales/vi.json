@@ -230,7 +230,9 @@
       "RecoverPasswordOtp": "Đổi mật khẩu",
       "RecoverPasswordReset": "Đổi mật khẩu",
       "ListeningClips": "Bài nghe",
-      "ListeningResult": "Kết quả luyện nghe"
+      "ListeningResult": "Kết quả luyện nghe",
+      "About": "Giới thiệu",
+      "Help": "Trợ giúp"
     },
     "action": {
       "toRegister": "Tạo tài khoản",
@@ -617,7 +619,9 @@
       "lessons": "{{done}}/{{count}} bài",
       "notOpen": "Chưa mở",
       "a11y": "Topic {{order}}: {{name}}, {{status}}"
-    }
+    },
+    "notificationsUnread_one": "Thông báo, {{count}} chưa đọc",
+    "notificationsUnread_other": "Thông báo, {{count}} chưa đọc"
   },
   "roadmap": {
     "header": {
@@ -967,8 +971,6 @@
       "action": "Đăng xuất",
       "title": "Đăng xuất khỏi PELA?",
       "message": "Tiến độ của bạn đã được lưu.",
-      "pending": "Còn {{count}} bài học chưa đồng bộ. Đăng xuất bây giờ sẽ mất các kết quả này.",
-      "pendingUnknown": "Một số kết quả học chưa đồng bộ. Đăng xuất bây giờ sẽ mất các kết quả này.",
       "syncFirst": "Đồng bộ trước",
       "anyway": "Vẫn đăng xuất"
     }
@@ -1227,9 +1229,6 @@
       "keep": "Giữ tài khoản",
       "outbox": {
         "title": "Có kết quả học chưa đồng bộ",
-        "pending_one": "Còn {{count}} bài học chưa đồng bộ. Xóa tài khoản bây giờ sẽ mất kết quả này.",
-        "pending_other": "Còn {{count}} bài học chưa đồng bộ. Xóa tài khoản bây giờ sẽ mất các kết quả này.",
-        "pendingUnknown": "Một số kết quả học chưa đồng bộ. Xóa tài khoản bây giờ sẽ mất các kết quả này.",
         "syncFirst": "Đồng bộ trước",
         "anyway": "Vẫn xóa"
       },
@@ -1631,5 +1630,218 @@
     "invite": "Mời bạn bè",
     "empty": "Chưa có dữ liệu xếp hạng cho kỳ này.",
     "offlineBody": "Kết nối mạng để tải bảng xếp hạng."
+  },
+  "settings": {
+    "title": "Cài đặt",
+    "group": {
+      "profile": "Hồ sơ",
+      "level": "Cấp bậc",
+      "notifications": "Thông báo",
+      "privacy": "Quyền riêng tư",
+      "support": "Hỗ trợ"
+    },
+    "row": {
+      "editProfile": "Chỉnh sửa hồ sơ",
+      "changePassword": "Đổi mật khẩu",
+      "changeEmail": "Đổi email",
+      "changeLevel": "Đổi cấp bậc",
+      "notifications": "Thông báo",
+      "inbox": "Hộp thư thông báo",
+      "blocked": "Danh sách chặn",
+      "rateApp": "Đánh giá PELA",
+      "reportProblem": "Báo lỗi ứng dụng",
+      "help": "Trợ giúp",
+      "about": "Giới thiệu",
+      "deleteAccount": "Xóa tài khoản",
+      "logout": "Đăng xuất"
+    },
+    "value": {
+      "on": "Đang bật",
+      "off": "Đang tắt"
+    },
+    "version": "PELA {{version}}",
+    "about": {
+      "terms": "Điều khoản sử dụng",
+      "privacy": "Chính sách quyền riêng tư",
+      "support": "Liên hệ hỗ trợ",
+      "empty": "Chưa có nội dung giới thiệu."
+    },
+    "help": {
+      "empty": "Chưa có câu hỏi thường gặp."
+    },
+    "offlineBody": "Vui lòng kết nối mạng để xem nội dung này.",
+    "notifications": {
+      "master": {
+        "title": "Bật tất cả thông báo",
+        "body": "Chọn chi tiết từng loại bên dưới"
+      },
+      "group": {
+        "learning": "Học tập",
+        "social": "Xã hội"
+      },
+      "toggle": {
+        "dailyReminder": "Nhắc học hằng ngày",
+        "streakAtRisk": "Streak sắp mất",
+        "newContent": "Bài học, chủ đề mới",
+        "friendRequest": "Lời mời kết bạn",
+        "friendOvertake": "Bạn bè vượt hạng",
+        "writingFeedback": "Phản hồi bài viết"
+      },
+      "remindTime": "Giờ nhắc",
+      "openSystem": "Mở cài đặt hệ thống",
+      "saveFailed": "Không lưu được thay đổi. Vui lòng kiểm tra kết nối và thử lại.",
+      "picker": {
+        "title": "Giờ nhắc học",
+        "hour": "Giờ",
+        "minute": "Phút"
+      },
+      "desc": {
+        "dailyReminder": "Nhắc nếu hôm nay bạn chưa học",
+        "streakAtRisk": "Báo vài tiếng trước 24:00 nếu chưa học",
+        "newContent": "Khi lộ trình mở thêm nội dung",
+        "friendOvertake": "Khi bạn bè vượt bạn trên bảng xếp hạng",
+        "writingFeedback": "Kết quả chấm luyện viết, báo cáo đã xử lý"
+      },
+      "remindTimeValue": "Giờ nhắc {{time}}",
+      "systemHint": "Bạn có thể tắt hẳn thông báo đẩy trong Cài đặt của điện thoại."
+    },
+    "inbox": {
+      "markAll": "Đọc tất cả",
+      "loadMore": "Xem thêm",
+      "unread": "Chưa đọc",
+      "someone": "Một người bạn",
+      "emptyTitle": "Chưa có thông báo",
+      "emptyBody": "Thông báo về bạn bè, bài viết và bài học mới sẽ hiện ở đây.",
+      "actionFailed": "Không thực hiện được. Vui lòng kiểm tra kết nối và thử lại.",
+      "type": {
+        "friend_request": "{{name}} đã gửi lời mời kết bạn",
+        "friend_overtake": "{{name}} đã vượt hạng của bạn",
+        "writing_graded": "Bài viết của bạn đã được chấm xong",
+        "badge_earned": "Bạn đã đạt huy hiệu mới",
+        "new_content": "Có bài học chủ đề mới ở cấp {{level}}",
+        "new_content_nolevel": "Có bài học chủ đề mới",
+        "level_completed": "Bạn đã hoàn thành cấp {{level}}",
+        "level_completed_nolevel": "Bạn đã hoàn thành một cấp độ",
+        "generic": "Bạn có thông báo mới"
+      }
+    },
+    "rating": {
+      "title": "Bạn thích PELA chứ?",
+      "hint": "Chạm để chọn số sao",
+      "starLabel": "{{value}} trên {{max}} sao",
+      "label": {
+        "1": "Chưa tốt",
+        "2": "Tạm được",
+        "3": "Khá ổn",
+        "4": "Tốt",
+        "5": "Tuyệt vời"
+      },
+      "commentLabel": "Góp ý",
+      "commentPlaceholder": "Bạn muốn PELA cải thiện điều gì? (không bắt buộc)",
+      "submit": "Gửi đánh giá",
+      "later": "Để sau",
+      "failed": "Không gửi được đánh giá. Vui lòng thử lại.",
+      "offline": "Cần có mạng để gửi đánh giá. Vui lòng kết nối rồi thử lại.",
+      "sentTitle": "Cảm ơn bạn đã đánh giá",
+      "sentBody": "Ý kiến của bạn giúp PELA tốt hơn mỗi ngày."
+    },
+    "report": {
+      "title": "Báo lỗi ứng dụng",
+      "subtitle": "Cho PELA biết bạn gặp vấn đề gì. Phiên bản và thiết bị sẽ được đính kèm tự động.",
+      "categoryLabel": "Loại báo cáo",
+      "category": {
+        "bug": "Lỗi ứng dụng",
+        "wrong_content": "Sai câu hỏi hoặc đáp án",
+        "suggestion": "Góp ý",
+        "other": "Khác"
+      },
+      "messageLabel": "Nội dung báo cáo",
+      "messagePlaceholder": "Mô tả vấn đề bạn gặp",
+      "submit": "Gửi báo cáo",
+      "offline": "Bạn đang ngoại tuyến. Báo cáo sẽ được lưu và gửi khi có mạng.",
+      "failed": "Không gửi được báo cáo. Vui lòng thử lại.",
+      "sentTitle": "Đã gửi báo cáo",
+      "sentBody": "Cảm ơn bạn, đội ngũ PELA sẽ xem xét báo cáo của bạn.",
+      "queuedTitle": "Đã lưu báo cáo",
+      "queuedBody": "Báo cáo sẽ được gửi tự động khi thiết bị có mạng."
+    }
+  },
+  "streak": {
+    "offlineBody": "Cần có mạng để xem streak. Vui lòng kết nối rồi thử lại.",
+    "week": "Tuần này",
+    "weekdays": [
+      "T2",
+      "T3",
+      "T4",
+      "T5",
+      "T6",
+      "T7",
+      "CN"
+    ],
+    "consecutive": "ngày liên tiếp",
+    "pendingLabel": "Streak đang chờ khôi phục",
+    "days_one": "{{count}} ngày",
+    "days_other": "{{count}} ngày",
+    "record_one": "Kỷ lục: {{count}} ngày",
+    "record_other": "Kỷ lục: {{count}} ngày",
+    "rule": "Hoàn thành ít nhất một phiên học mỗi ngày trước 24:00 theo giờ của bạn để giữ streak.",
+    "dayState": {
+      "done": "đã học",
+      "today": "hôm nay",
+      "pending": "hôm nay, chưa học",
+      "missed": "đã lỡ",
+      "restored": "đã khôi phục",
+      "future": "chưa tới"
+    },
+    "bubble": {
+      "restorable": "Hôm qua bạn đã lỡ một ngày. Bạn có muốn khôi phục streak không?",
+      "restoreExhausted": "Hôm qua bạn đã lỡ một ngày, nhưng tháng này đã hết lượt khôi phục.",
+      "lost": "Streak đã dừng. Hãy bắt đầu streak mới ngay hôm nay.",
+      "none": "Hoàn thành một phiên học hôm nay để bắt đầu streak.",
+      "restored": "Đã khôi phục streak. Hãy học hôm nay để streak tăng thêm.",
+      "restorableCount_one": "Hôm qua bạn đã lỡ một ngày. Bạn có muốn khôi phục chuỗi {{count}} ngày không?",
+      "restorableCount_other": "Hôm qua bạn đã lỡ một ngày. Bạn có muốn khôi phục chuỗi {{count}} ngày không?"
+    },
+    "cta": {
+      "start": "Bắt đầu streak mới",
+      "learn": "Học ngay"
+    },
+    "restore": {
+      "cardTitle": "Lượt khôi phục tháng này",
+      "cardSub": "Còn {{left}}/{{total}} lượt · làm mới ngày {{date}}",
+      "cardSubNone": "Đã dùng hết {{total}} lượt · làm mới ngày {{date}}",
+      "deadline": "Khôi phục trước 23:59 hôm nay",
+      "exhaustedHint": "Bạn có thể bắt đầu lại streak từ 0",
+      "action": "Khôi phục streak",
+      "decline": "Bắt đầu lại từ 0",
+      "error": {
+        "offline": "Cần có mạng để khôi phục streak. Vui lòng kết nối rồi thử lại.",
+        "unavailable": "Streak này không còn khôi phục được.",
+        "limit": "Bạn đã dùng hết lượt khôi phục trong tháng này.",
+        "failed": "Không khôi phục được streak. Vui lòng thử lại."
+      }
+    },
+    "ruleTitle": "Giữ streak thế nào?",
+    "pendingDays": "ngày streak đang chờ khôi phục"
+  },
+  "pendingData": {
+    "kind": {
+      "lesson_one": "{{count}} bài học",
+      "lesson_other": "{{count}} bài học",
+      "listening_one": "{{count}} bài nghe",
+      "listening_other": "{{count}} bài nghe",
+      "challenge_one": "{{count}} thử thách",
+      "challenge_other": "{{count}} thử thách",
+      "report_one": "{{count}} báo lỗi",
+      "report_other": "{{count}} báo lỗi"
+    },
+    "logout": {
+      "generic": "Còn dữ liệu chưa đồng bộ. Nếu đăng xuất bây giờ, dữ liệu này sẽ mất.",
+      "listed": "Còn dữ liệu chưa đồng bộ: {{list}}. Nếu đăng xuất bây giờ, dữ liệu này sẽ mất."
+    },
+    "delete": {
+      "generic": "Còn dữ liệu chưa đồng bộ. Nếu xóa tài khoản bây giờ, dữ liệu này sẽ mất.",
+      "listed": "Còn dữ liệu chưa đồng bộ: {{list}}. Nếu xóa tài khoản bây giờ, dữ liệu này sẽ mất."
+    }
   }
 }

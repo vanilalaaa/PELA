@@ -3,21 +3,6 @@
     "starTotal": 1250,
     "currentStreak": 12
   },
-  "streak": {
-    "currentStreak": 12,
-    "longestStreak": 20,
-    "restoresUsed": 1,
-    "lastActiveDate": "2026-11-16",
-    "activeDates": [
-      "2026-11-10",
-      "2026-11-11",
-      "2026-11-12",
-      "2026-11-13",
-      "2026-11-14",
-      "2026-11-15",
-      "2026-11-16"
-    ]
-  },
   "badges": [
     {
       "badgeId": "e7000000-0000-4000-8000-000000000001",

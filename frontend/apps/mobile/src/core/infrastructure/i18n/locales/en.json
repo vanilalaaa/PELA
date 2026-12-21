@@ -230,7 +230,9 @@
       "RecoverPasswordOtp": "Change password",
       "RecoverPasswordReset": "Change password",
       "ListeningClips": "Clips",
-      "ListeningResult": "Listening result"
+      "ListeningResult": "Listening result",
+      "About": "About",
+      "Help": "Help"
     },
     "action": {
       "toRegister": "Create account",
@@ -617,7 +619,9 @@
       "lessons": "{{done}}/{{count}} lessons",
       "notOpen": "Locked",
       "a11y": "Topic {{order}}: {{name}}, {{status}}"
-    }
+    },
+    "notificationsUnread_one": "Notifications, {{count}} unread",
+    "notificationsUnread_other": "Notifications, {{count}} unread"
   },
   "roadmap": {
     "header": {
@@ -973,7 +977,6 @@
       "message": "Your progress has been saved.",
       "pending_one": "{{count}} lesson has not been synced. Logging out now will lose this result.",
       "pending_other": "{{count}} lessons have not been synced. Logging out now will lose these results.",
-      "pendingUnknown": "Some learning results have not been synced. Logging out now will lose them.",
       "syncFirst": "Sync first",
       "anyway": "Log out anyway"
     }
@@ -1234,9 +1237,6 @@
       "keep": "Keep account",
       "outbox": {
         "title": "Unsynced learning results",
-        "pending_one": "{{count}} lesson is not synced. Deleting the account now loses this result.",
-        "pending_other": "{{count}} lessons are not synced. Deleting the account now loses these results.",
-        "pendingUnknown": "Some learning results are not synced. Deleting the account now loses these results.",
         "syncFirst": "Sync first",
         "anyway": "Delete anyway"
       },
@@ -1638,5 +1638,218 @@
     "invite": "Invite friends",
     "empty": "No ranking data for this period yet.",
     "offlineBody": "Connect to the internet to load the leaderboard."
+  },
+  "settings": {
+    "title": "Settings",
+    "group": {
+      "profile": "Profile",
+      "level": "Level",
+      "notifications": "Notifications",
+      "privacy": "Privacy",
+      "support": "Support"
+    },
+    "row": {
+      "editProfile": "Edit profile",
+      "changePassword": "Change password",
+      "changeEmail": "Change email",
+      "changeLevel": "Change level",
+      "notifications": "Notifications",
+      "inbox": "Notification inbox",
+      "blocked": "Blocked users",
+      "rateApp": "Rate PELA",
+      "reportProblem": "Report a problem",
+      "help": "Help",
+      "about": "About",
+      "deleteAccount": "Delete account",
+      "logout": "Log out"
+    },
+    "value": {
+      "on": "On",
+      "off": "Off"
+    },
+    "version": "PELA {{version}}",
+    "about": {
+      "terms": "Terms of use",
+      "privacy": "Privacy policy",
+      "support": "Contact support",
+      "empty": "There is no about content yet."
+    },
+    "help": {
+      "empty": "There are no frequently asked questions yet."
+    },
+    "offlineBody": "Please connect to the internet to view this content.",
+    "notifications": {
+      "master": {
+        "title": "Turn on all notifications",
+        "body": "Choose each type below"
+      },
+      "group": {
+        "learning": "Learning",
+        "social": "Social"
+      },
+      "toggle": {
+        "dailyReminder": "Daily study reminder",
+        "streakAtRisk": "Streak about to end",
+        "newContent": "New lessons and topics",
+        "friendRequest": "Friend requests",
+        "friendOvertake": "Friend overtakes you",
+        "writingFeedback": "Writing feedback"
+      },
+      "remindTime": "Reminder time",
+      "openSystem": "Open system settings",
+      "saveFailed": "Could not save the change. Please check your connection and try again.",
+      "picker": {
+        "title": "Reminder time",
+        "hour": "Hour",
+        "minute": "Minute"
+      },
+      "desc": {
+        "dailyReminder": "Remind me if I have not studied today",
+        "streakAtRisk": "A few hours before midnight if I have not studied",
+        "newContent": "When your roadmap unlocks more content",
+        "friendOvertake": "When a friend passes you on the leaderboard",
+        "writingFeedback": "Writing results and processed reports"
+      },
+      "remindTimeValue": "Reminder at {{time}}",
+      "systemHint": "You can turn push notifications off completely in your phone settings."
+    },
+    "inbox": {
+      "markAll": "Mark all read",
+      "loadMore": "Load more",
+      "unread": "Unread",
+      "someone": "A friend",
+      "emptyTitle": "No notifications yet",
+      "emptyBody": "Notifications about friends, writing and new lessons will show up here.",
+      "actionFailed": "Could not complete that. Please check your connection and try again.",
+      "type": {
+        "friend_request": "{{name}} sent you a friend request",
+        "friend_overtake": "{{name}} passed you on the leaderboard",
+        "writing_graded": "Your writing has been graded",
+        "badge_earned": "You earned a new badge",
+        "new_content": "New topic lessons at level {{level}}",
+        "new_content_nolevel": "New topic lessons",
+        "level_completed": "You completed level {{level}}",
+        "level_completed_nolevel": "You completed a level",
+        "generic": "You have a new notification"
+      }
+    },
+    "rating": {
+      "title": "Do you like PELA?",
+      "hint": "Tap to choose a rating",
+      "starLabel": "{{value}} of {{max}} stars",
+      "label": {
+        "1": "Not good",
+        "2": "Fair",
+        "3": "Okay",
+        "4": "Good",
+        "5": "Excellent"
+      },
+      "commentLabel": "Feedback",
+      "commentPlaceholder": "What should PELA improve? (optional)",
+      "submit": "Send rating",
+      "later": "Maybe later",
+      "failed": "Could not send your rating. Please try again.",
+      "offline": "A connection is needed to send your rating. Please connect and try again.",
+      "sentTitle": "Thank you for your rating",
+      "sentBody": "Your feedback helps PELA get better every day."
+    },
+    "report": {
+      "title": "Report a problem",
+      "subtitle": "Tell PELA what went wrong. The app version and device are attached automatically.",
+      "categoryLabel": "Report type",
+      "category": {
+        "bug": "App problem",
+        "wrong_content": "Wrong question or answer",
+        "suggestion": "Suggestion",
+        "other": "Other"
+      },
+      "messageLabel": "Report details",
+      "messagePlaceholder": "Describe the problem you ran into",
+      "submit": "Send report",
+      "offline": "You are offline. The report will be saved and sent when you are connected.",
+      "failed": "Could not send the report. Please try again.",
+      "sentTitle": "Report sent",
+      "sentBody": "Thank you. The PELA team will review your report.",
+      "queuedTitle": "Report saved",
+      "queuedBody": "The report will be sent automatically when the device is online."
+    }
+  },
+  "streak": {
+    "offlineBody": "A connection is needed to see your streak. Please connect and try again.",
+    "week": "This week",
+    "weekdays": [
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri",
+      "Sat",
+      "Sun"
+    ],
+    "consecutive": "days in a row",
+    "pendingLabel": "Streak waiting to be restored",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "record_one": "Record: {{count}} day",
+    "record_other": "Record: {{count}} days",
+    "rule": "Complete at least one learning session every day before midnight your time to keep your streak.",
+    "dayState": {
+      "done": "studied",
+      "today": "today",
+      "pending": "today, not studied yet",
+      "missed": "missed",
+      "restored": "restored",
+      "future": "upcoming"
+    },
+    "bubble": {
+      "restorable": "You missed yesterday. Do you want to restore your streak?",
+      "restoreExhausted": "You missed yesterday, but you have used all restores this month.",
+      "lost": "Your streak has ended. Start a new one today.",
+      "none": "Complete a learning session today to start a streak.",
+      "restored": "Your streak is restored. Study today to make it grow.",
+      "restorableCount_one": "You missed yesterday. Do you want to restore your {{count}}-day streak?",
+      "restorableCount_other": "You missed yesterday. Do you want to restore your {{count}}-day streak?"
+    },
+    "cta": {
+      "start": "Start a new streak",
+      "learn": "Study now"
+    },
+    "restore": {
+      "cardTitle": "Restores this month",
+      "cardSub": "{{left}}/{{total}} left · resets on {{date}}",
+      "cardSubNone": "All {{total}} used · resets on {{date}}",
+      "deadline": "Restore before 23:59 today",
+      "exhaustedHint": "You can start your streak again from 0",
+      "action": "Restore streak",
+      "decline": "Start over from 0",
+      "error": {
+        "offline": "A connection is needed to restore your streak. Please connect and try again.",
+        "unavailable": "This streak can no longer be restored.",
+        "limit": "You have used all restores this month.",
+        "failed": "Could not restore the streak. Please try again."
+      }
+    },
+    "ruleTitle": "How to keep your streak",
+    "pendingDays": "day streak waiting to be restored"
+  },
+  "pendingData": {
+    "kind": {
+      "lesson_one": "{{count}} lesson",
+      "lesson_other": "{{count}} lessons",
+      "listening_one": "{{count}} listening exercise",
+      "listening_other": "{{count}} listening exercises",
+      "challenge_one": "{{count}} challenge",
+      "challenge_other": "{{count}} challenges",
+      "report_one": "{{count}} report",
+      "report_other": "{{count}} reports"
+    },
+    "logout": {
+      "generic": "Some data has not been synced. If you log out now, this data will be lost.",
+      "listed": "Some data has not been synced: {{list}}. If you log out now, this data will be lost."
+    },
+    "delete": {
+      "generic": "Some data has not been synced. If you delete your account now, this data will be lost.",
+      "listed": "Some data has not been synced: {{list}}. If you delete your account now, this data will be lost."
+    }
   }
 }

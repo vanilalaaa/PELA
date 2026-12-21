@@ -33,10 +33,13 @@ import { readMockGoogleAccount, resetMockProfile, setMockGoogleAccount } from '.
 import { resetMockAccount } from '../features/profile/infrastructure/MockAccountRepository';
 import { resetMockBadges } from '../features/gamification/infrastructure/MockGamificationRepository';
 import { readMockFriendIds, resetMockSocial } from '../features/social/infrastructure/MockSocialRepository';
+import { registerStreakHandlers } from '../features/streak/infrastructure/mock/streakHandlers';
+import { registerSettingsHandlers } from '../features/settings/infrastructure/mock/settingsHandlers';
 import { resetSnapshotResources } from './hooks/useSnapshotResource';
 import type { CreateMockWiring, DevMockMode } from './mockWiringTypes';
 
 const LESSON_INCOMPLETE_SCENARIO = 'lesson.incomplete';
+const APP_REPORT_OFFLINE_SCENARIO = 'appReport.offline';
 const MOCK_MODES: readonly DevMockMode[] = ['normal', 'error', 'empty'];
 
 export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSessionExpired, getDatabase, getUseCases }) => {
@@ -52,11 +55,20 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
     // Cùng nguồn với Hồ sơ và Trang chủ (bậc hiện tại trong kho mock), để một người không hiện hai bậc khác nhau.
     myCefrLevel: () => mockCurrentLevel(mockStore),
   });
+  registerSettingsHandlers(server);
+  registerStreakHandlers(server);
+  // Handler không giả lập được mất mạng, nên kịch bản này chặn ở tầng fetch: báo lỗi ứng dụng bị từ chối như khi offline.
+  server.defineScenario({ id: APP_REPORT_OFFLINE_SCENARIO, description: 'Báo lỗi ứng dụng: mất mạng khi gửi (xếp hàng chờ)' });
+  const fetchFn: typeof server.fetch = (input, init) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (url.includes('/app-reports') && server.isScenario(APP_REPORT_OFFLINE_SCENARIO)) return Promise.reject(new TypeError('Network request failed'));
+    return server.fetch(input, init);
+  };
   registerWritingHandlers(server, { learnerLevel: () => AUTH_FIXTURE.me.cefrLevel ?? null });
   // /roadmap tối thiểu: chỉ cho Writing chọn chủ đề (API-55); màn Lộ trình vẫn chạy mock cũ.
   registerRoadmapHandlers(server, { learnerLevel: () => AUTH_FIXTURE.me.cefrLevel ?? null });
   followDevMockMode(server, () => useDevMockSettings.getState().mode, (listener) => useDevMockSettings.subscribe(listener));
-  const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired, fetchFn: server.fetch });
+  const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired, fetchFn });
 
   return {
     client,

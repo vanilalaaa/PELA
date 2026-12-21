@@ -9,11 +9,6 @@ import { placeholderScreen } from '../PlaceholderScreen';
 // 39 Writing Hub, 40 Soạn bài, 40b Đang chấm, 41 Kết quả, Lịch sử (FLOW-20) đã có màn thật ở features/writing.
 
 // ---- Root: hồ sơ, xã hội
-export const StreakScreen = placeholderScreen({ title: 'Streak', figma: '33, 33c, 33d · FLOW-17' });
 export const ProgressReportScreen = placeholderScreen({ title: 'ProgressReport', figma: 'FLOW-19 · PELA-RPT-1' });
 
 // ---- Root: cài đặt
-export const NotificationSettingsScreen = placeholderScreen({ title: 'NotificationSettings', figma: '42b' });
-export const NotificationInboxScreen = placeholderScreen({ title: 'NotificationInbox', figma: 'GAP-14 · FLOW-12' });
-export const RateAppScreen = placeholderScreen({ title: 'RateApp', figma: '49' });
-export const ReportProblemScreen = placeholderScreen({ title: 'ReportProblem', figma: 'GAP-3' });

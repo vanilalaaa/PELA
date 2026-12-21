@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { combineOutboxes, prepareLogout } from './logoutFlow';
+import { combineOutboxes, learnerOutboxes, pendingParts, prepareLogout } from './logoutFlow';
 
 describe('prepareLogout (BR-13)', () => {
   it('có mạng: đồng bộ trước; outbox trống → clear', async () => {
@@ -66,5 +66,48 @@ describe('combineOutboxes (Lesson + Listening)', () => {
       { pendingCount: async () => Promise.reject(new Error('db')), syncPending: async () => undefined },
     ]);
     expect(await prepareLogout({ online: false, ...deps })).toEqual({ kind: 'pending', count: null });
+  });
+});
+
+describe('learnerOutboxes (BR-13)', () => {
+  const owner = (n: number) => ({ pendingCount: async () => n, syncPending: vi.fn(async () => undefined) });
+
+  it('một báo lỗi đang chờ vẫn làm hộp đăng xuất cảnh báo', async () => {
+    const reports = { pendingReportCount: async () => 1, syncPendingReports: vi.fn(async () => undefined) };
+    const deps = learnerOutboxes('u1', { lesson: owner(0), listening: owner(0), challenge: owner(0), settings: reports });
+    expect(await prepareLogout({ online: false, ...deps })).toEqual({
+      kind: 'pending',
+      count: 1,
+      kinds: { lesson: 0, listening: 0, challenge: 0, report: 1 },
+    });
+  });
+
+  it('đếm theo từng loại: bài học, bài nghe, thử thách, báo lỗi', async () => {
+    const reports = { pendingReportCount: async () => 2, syncPendingReports: vi.fn(async () => undefined) };
+    const deps = learnerOutboxes('u1', { lesson: owner(1), listening: owner(0), challenge: owner(3), settings: reports });
+    const check = await prepareLogout({ online: false, ...deps });
+    expect(check).toMatchObject({ kind: 'pending', count: 6, kinds: { lesson: 1, listening: 0, challenge: 3, report: 2 } });
+    if (check.kind === 'pending' && check.kinds) {
+      expect(pendingParts(check.kinds)).toEqual([
+        { kind: 'lesson', count: 1 },
+        { kind: 'challenge', count: 3 },
+        { kind: 'report', count: 2 },
+      ]);
+    }
+  });
+
+  it('không đếm được theo loại thì vẫn cảnh báo, chỉ bỏ phần liệt kê', async () => {
+    const check = await prepareLogout({ online: false, pendingCount: async () => 2, syncPending: async () => undefined, pendingKinds: async () => Promise.reject(new Error('db')) });
+    expect(check).toEqual({ kind: 'pending', count: 2 });
+  });
+
+  it('có mạng: đồng bộ cả bốn nguồn, kể cả báo lỗi', async () => {
+    const o = { lesson: owner(0), listening: owner(0), challenge: owner(0) };
+    const reports = { pendingReportCount: async () => 0, syncPendingReports: vi.fn(async () => undefined) };
+    const deps = learnerOutboxes('u1', { ...o, settings: reports });
+    expect(await prepareLogout({ online: true, ...deps })).toEqual({ kind: 'clear' });
+    expect(reports.syncPendingReports).toHaveBeenCalledWith('u1');
+    expect(o.lesson.syncPending).toHaveBeenCalledWith('u1');
+    expect(o.challenge.syncPending).toHaveBeenCalledWith('u1');
   });
 });

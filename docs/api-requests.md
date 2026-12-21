@@ -60,6 +60,13 @@ API-4 (nháp), API-5 (bỏ qua từ gợi ý) và API-53 (lịch sử) đã có 
 2. **API-55 · Chủ đề Writing.** Endpoint chủ đề ở trình độ hiện tại, hoặc ghi rõ Writing dùng `GET /roadmap`.
 3. **API-56 · Tiêu đề bài tự do.** `writing_submission.title` nullable (≤ 80 ký tự, chỉ khi `prompt_source = freeform`) trong DTO nộp bài, nháp, kết quả chấm và lịch sử; lịch sử thêm `excerpt` cho bài tự do.
 
+## Gửi Văn (Cài đặt và Streak, U12)
+
+Mobile đã chuyển Cài đặt, Thông báo, Đánh giá, Báo lỗi và Streak sang `Api*Repository` (server giả theo hợp đồng). Không cần API-62: công tắc "Huy hiệu mới đạt được" bị bỏ (GAP-99). Cần Văn xác nhận:
+
+- **`GET /streak` khi streak đã đứt nhưng còn khôi phục được:** Figma 33d hiện số ngày đang chờ khôi phục. Đề xuất thêm trường server tính `restore.streakToRestore` (số ngày học liền ngay trước `restore.missedDate`, kể cả ngày đã khôi phục). Mobile đã sẵn sàng đọc trường này (tùy chọn); khi thiếu thì tự đếm từ `GET /streak/history`, tối đa 6 tháng, quá thì hiện nhãn thay cho số (`pendingStreakLength`). Không chặn. Trạng thái: đề xuất.
+- **Ảnh chụp màn hình trong báo lỗi:** openapi chưa hỗ trợ; mobile chưa làm.
+
 ## Tính năng chưa có endpoint (mobile đang chạy mock)
 
 Kiểu dữ liệu mobile đang dùng nằm ở `frontend/apps/mobile/src/features/<feature>/application/types.ts` (theo SRS 4.1, camelCase); fixture mẫu ở `frontend/packages/fixtures/mock/<feature>.json`. Backend có thể dùng làm điểm bắt đầu khi đặc tả.

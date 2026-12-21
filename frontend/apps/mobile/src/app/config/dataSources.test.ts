@@ -14,9 +14,9 @@ describe('resolveDataSource', () => {
   it('chưa có base URL → mock', () => {
     expect(resolveDataSource('writing', { forced: undefined, apiBaseUrl: null })).toBe('mock');
   });
-  it('chỉ auth, challenge, leaderboard, listening và writing là api (đã có Api repository; endpoint trong openapi hoặc Bảng 6.x)', () => {
-    expect(FEATURES.filter((f) => dataSources[f] === 'api').sort()).toEqual(['auth', 'challenge', 'leaderboard', 'listening', 'writing']);
-    expect(FEATURES).toHaveLength(18);
+  it('chỉ auth, challenge, leaderboard, listening, settings, streak và writing là api (đã có Api repository; endpoint trong openapi hoặc Bảng 6.x)', () => {
+    expect(FEATURES.filter((f) => dataSources[f] === 'api').sort()).toEqual(['auth', 'challenge', 'leaderboard', 'listening', 'settings', 'streak', 'writing']);
+    expect(FEATURES).toHaveLength(19);
   });
   it('account có trong bảng và đang chạy mock', () => {
     expect(dataSources.account).toBe('mock');
