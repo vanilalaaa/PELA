@@ -112,4 +112,29 @@ describe('Api*Repository (server giả): Final Test', () => {
     expect(r.recommendedLessons.length).toBeGreaterThan(0);
     await expect(finalTest.submit({ attemptId: paper.attemptId, topicId: DAILY_A2, answers: [] })).rejects.toMatchObject({ status: 409 });
   });
+
+  it('kịch bản finalTest.pass: ép đạt 18/20 (90%), mở Topic kế tiếp, không cộng sao (BR-10)', async () => {
+    const { finalTest, server } = await setup();
+    server.setScenario(LEARNING_SCENARIOS.finalTestReady, true);
+    server.setScenario(LEARNING_SCENARIOS.finalTestPass, true);
+    const paper = await finalTest.start(DAILY_A2);
+    const answers = paper.questions.map((q) => ({ questionId: q.questionId, answer: 'x', answeredAt: '2026-12-18T03:00:00Z' }));
+    const r = await finalTest.submit({ attemptId: paper.attemptId, topicId: DAILY_A2, answers });
+    expect(r).toMatchObject({ passed: true, score: 90, correctCount: 18, totalCount: 20, unlockedTopic: { name: 'Technology', order: 3 } });
+  });
+
+  it('kịch bản finalTest.fail: ép trượt 14/20 (70%); trượt đủ 3 lượt thì khóa', async () => {
+    const { finalTest, server } = await setup();
+    server.setScenario(LEARNING_SCENARIOS.finalTestReady, true);
+    server.setScenario(LEARNING_SCENARIOS.finalTestFail, true);
+    let last;
+    for (let n = 1; n <= 3; n += 1) {
+      const paper = await finalTest.start(DAILY_A2);
+      const answers = paper.questions.map((q) => ({ questionId: q.questionId, answer: 'x', answeredAt: '2026-12-18T03:00:00Z' }));
+      last = await finalTest.submit({ attemptId: paper.attemptId, topicId: DAILY_A2, answers });
+      expect(last).toMatchObject({ passed: false, score: 70, correctCount: 14, attemptNumber: n });
+    }
+    expect(last!.status).toMatchObject({ locked: true, attemptsUsed: 3 });
+    await expect(finalTest.start(DAILY_A2)).rejects.toMatchObject({ status: 423, code: 'FINAL_TEST_LOCKED' });
+  });
 });

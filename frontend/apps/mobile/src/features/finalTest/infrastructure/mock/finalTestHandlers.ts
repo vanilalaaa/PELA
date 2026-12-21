@@ -155,6 +155,9 @@ export function registerFinalTestHandlers(server: FakeServer, deps: FinalTestHan
       }
     }
     const totalCount = attempt.questions.length;
+    // Kịch bản `finalTest.pass` / `finalTest.fail` ép điểm chấm (thử màn 26 và 26c mà không cần làm đúng cả bài).
+    const forced = server.isScenario(LEARNING_SCENARIOS.finalTestPass) ? 90 : server.isScenario(LEARNING_SCENARIOS.finalTestFail) ? 70 : null;
+    if (forced !== null) correctCount = Math.round((forced * totalCount) / 100);
     const score = totalCount === 0 ? 0 : Math.round((correctCount * 100) / totalCount);
     const passed = score >= LEARNING_SETTINGS.finalTestPassPercent;
     const progress = realProgress(userId, topicId);
