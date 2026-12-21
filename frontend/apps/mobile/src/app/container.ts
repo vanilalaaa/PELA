@@ -52,6 +52,7 @@ import { createApiFinalTestRepository } from '../features/finalTest/infrastructu
 import { createListeningUseCases } from '../features/listening/application/listeningUseCases';
 import { createApiListeningRepository } from '../features/listening/infrastructure/ApiListeningRepository';
 import { createWatermelonListeningContentCache, createWatermelonListeningOutbox } from '../features/listening/infrastructure/WatermelonListeningStores';
+import { createApiProfileRepository } from '../features/profile/infrastructure/ApiProfileRepository';
 import { createProfileUseCases, parseProfile } from '../features/profile/application/profileUseCases';
 import { createAccountUseCases } from '../features/profile/application/accountUseCases';
 import { resetSnapshotResources } from './hooks/useSnapshotResource';
@@ -269,7 +270,7 @@ export const useCases: UseCases = {
     () => new Date(),
   ),
   profile: createProfileUseCases(
-    legacy('profile', legacyMocks.profile),
+    createApiProfileRepository(clientFor('profile')),
     createWatermelonSnapshotStore(getDatabase, 'profile.snapshot', parseProfile),
     createExpoImageProcessor(),
   ),

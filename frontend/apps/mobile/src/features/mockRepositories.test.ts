@@ -11,7 +11,6 @@ import { createMockLevelRepository } from './level/infrastructure/MockLevelRepos
 import { createMockOnboardingRepository } from './onboarding/infrastructure/MockOnboardingRepository';
 import placementFixture from '@pela/fixtures/mock/placement.json';
 import { createMockPlacementRepository, mockPlacedLevel } from './placement/infrastructure/MockPlacementRepository';
-import { createMockProfileRepository } from './profile/infrastructure/MockProfileRepository';
 import { createMockSocialRepository } from './social/infrastructure/MockSocialRepository';
 import { createMockSyncRepository } from './sync/infrastructure/MockSyncRepository';
 
@@ -78,18 +77,6 @@ describe('Mock repositories', () => {
     ['C1', 53, 'A2'], ['C1', 54, 'B1'], ['C2', 19, 'A1'], ['C2', 20, 'A2'], ['C2', 40, 'B1'], ['C2', 60, 'B2'], ['C2', 80, 'C2'],
   ] as const)('mock xếp bậc theo bảng BR-19: định hướng %s, %i%% → %s', (oriented, score, placed) => {
     expect(mockPlacedLevel(oriented, score)).toBe(placed);
-  });
-
-  it('profile: đổi tên trả hồ sơ mới', async () => {
-    const p = await run(createMockProfileRepository().updateFullName('Lan'));
-    expect(p.fullName).toBe('Lan');
-  });
-
-  it('profile: username mặc định là username của phiên (/me), trùng fixture auth', async () => {
-    const p = await run(createMockProfileRepository(undefined, () => null, undefined, () => 'demo_minhanh').getProfile());
-    expect(p.username).toBe(authFixture.me.username);
-    const fallback = await run(createMockProfileRepository().getProfile());
-    expect(fallback.username).toBe(authFixture.me.username);
   });
 
   it('social: tìm bạn theo tên', async () => {

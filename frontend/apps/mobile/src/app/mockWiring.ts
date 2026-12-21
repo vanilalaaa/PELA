@@ -15,7 +15,8 @@ import {
 } from '../core/infrastructure/mock';
 import { registerLeaderboardHandlers } from '../features/gamification/infrastructure/mock/leaderboardHandlers';
 import { registerChallengeHandlers } from '../features/challenge/infrastructure/mock/challengeHandlers';
-import { readMockProfileName, readMockProfileUsername } from '../features/profile/infrastructure/MockProfileRepository';
+import { registerProfileHandlers } from '../features/profile/infrastructure/mock/profileHandlers';
+import { communityModel } from '../core/infrastructure/fakeServer/communityModel';
 import { AUTH_FIXTURE, registerAuthHandlers } from '../features/auth/infrastructure/mock/authHandlers';
 import { registerListeningHandlers } from '../features/listening/infrastructure/mock/listeningHandlers';
 import { registerWritingHandlers } from '../features/writing/infrastructure/mock/writingHandlers';
@@ -29,7 +30,6 @@ import { createWatermelonPlacementProgressStore } from '../features/placement/in
 import { resetMockPlacement } from '../features/placement/infrastructure/MockPlacementRepository';
 import { mockCurrentLevel, resetMockLevel } from '../features/level/infrastructure/MockLevelRepository';
 import { createWatermelonLevelProgressStore } from '../features/level/infrastructure/WatermelonLevelProgressStore';
-import { readMockGoogleAccount, resetMockProfile, setMockGoogleAccount } from '../features/profile/infrastructure/MockProfileRepository';
 import { resetMockAccount } from '../features/profile/infrastructure/MockAccountRepository';
 import { resetMockBadges } from '../features/gamification/infrastructure/MockGamificationRepository';
 import { readMockFriendIds, resetMockSocial } from '../features/social/infrastructure/MockSocialRepository';
@@ -44,13 +44,15 @@ const MOCK_MODES: readonly DevMockMode[] = ['normal', 'error', 'empty'];
 
 export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSessionExpired, getDatabase, getUseCases }) => {
   const server = createFakeServer({ store: mockStore, latencyMs: () => pickMockLatency(Math.random()) });
-  registerAuthHandlers(server, { legacyAccountStore: mockStore, fullName: () => readMockProfileName(mockStore), username: () => readMockProfileUsername(mockStore) });
+  const community = communityModel(server);
+  registerAuthHandlers(server, { legacyAccountStore: mockStore, fullName: async () => community.selfName(), username: async () => community.selfUsername() });
+  registerProfileHandlers(server, { learnerLevel: () => mockCurrentLevel(mockStore) });
   registerListeningHandlers(server);
   registerChallengeHandlers(server);
   defineLearningScenarios(server);
   registerLeaderboardHandlers(server, {
     friendIds: () => readMockFriendIds(mockStore),
-    myName: async () => (await readMockProfileName(mockStore)) ?? AUTH_FIXTURE.me.fullName,
+    myName: async () => community.selfName(),
     // Cùng nguồn với Hồ sơ và Trang chủ (bậc hiện tại trong kho mock), để một người không hiện hai bậc khác nhau.
     myCefrLevel: () => mockCurrentLevel(mockStore),
   });
@@ -105,19 +107,24 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
         await createWatermelonLevelProgressStore(getDatabase).clear();
       },
       async resetProfile() {
-        await Promise.all([resetMockProfile(mockStore), resetMockBadges(mockStore), getUseCases().profile.snapshots.clear()]);
+        community.resetProfile();
+        await Promise.all([resetMockBadges(mockStore), server.flush(), getUseCases().profile.snapshots.clear()]);
       },
       async resetSocial() {
         await Promise.all([resetMockSocial(mockStore), getUseCases().social.snapshots.clear(), getUseCases().profile.snapshots.clear()]);
       },
       async resetAccount() {
         await resetMockAccount(mockStore);
-        await setMockGoogleAccount(mockStore, false);
+        community.setGoogle(false);
+        community.commit();
+        await server.flush();
         await getUseCases().profile.snapshots.clear();
       },
       async toggleGoogleAccount() {
-        const next = !(await readMockGoogleAccount(mockStore));
-        await setMockGoogleAccount(mockStore, next);
+        const next = !community.self().google;
+        community.setGoogle(next);
+        community.commit();
+        await server.flush();
         await getUseCases().profile.snapshots.clear();
         resetSnapshotResources();
         return next;
@@ -126,8 +133,8 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
       setScenario: (id, active) => server.setScenario(id, active),
       resetFakeServer: async () => {
         server.reset();
-        // Họ tên đã sửa ở Hồ sơ là một phần trạng thái server giả (`/me` đọc nó), đặt lại cùng lúc.
-        await Promise.all([resetMockProfile(mockStore), getUseCases().profile.snapshots.clear()]);
+        // Họ tên, bạn bè, huy hiệu là một phần trạng thái server giả: `server.reset()` đã đặt lại cùng lúc.
+        await getUseCases().profile.snapshots.clear();
       },
     },
   };

@@ -47,7 +47,8 @@ export const dataSources: Record<FeatureName, DataSource> = {
   writing: 'api',
   // /practice/listening/* (Bảng 6.7, openapi); trường tạm API-57: tiến độ topic, đáp án và giải thích trong chi tiết bài.
   listening: 'api',
-  profile: 'mock',
+  // GET /profile/me, GET/PATCH /account, POST /account/avatar (openapi). Số ngày chờ và độ dài username: mặc định SRS (API-68).
+  profile: 'api',
   // Đổi mật khẩu, đổi email, xóa tài khoản (UC-04): `/account/*` có một phần trong openapi; xác nhận mật khẩu, xem/gửi lại/hủy đổi
   // email, số ngày lưu không có trong thiết kế (API-25) nên khi chuyển sang 'api' phải ẩn hoặc dùng mặc định SRS (BR-33).
   account: 'mock',
