@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import authFixture from '@pela/fixtures/mock/auth.json';
 import { useDevMockSettings } from '../core/infrastructure/mock';
 import { createMemoryKeyValueStore } from '../core/infrastructure/storage/keyValueStore';
-import { createMockGamificationRepository } from './gamification/infrastructure/MockGamificationRepository';
 import { createMockLevelRepository } from './level/infrastructure/MockLevelRepository';
 import { createMockOnboardingRepository } from './onboarding/infrastructure/MockOnboardingRepository';
 import placementFixture from '@pela/fixtures/mock/placement.json';
@@ -77,12 +76,6 @@ describe('Mock repositories', () => {
   ] as const)('mock xếp bậc theo bảng BR-19: định hướng %s, %i%% → %s', (oriented, score, placed) => {
     expect(mockPlacedLevel(oriented, score)).toBe(placed);
   });
-
-  it('gamification: tối đa 3 huy hiệu hiển thị trong fixture (BR-22)', async () => {
-    const badges = await run(createMockGamificationRepository().getBadges());
-    expect(badges.filter((b) => b.isDisplayed).length).toBeLessThanOrEqual(3);
-  });
-
 
   it('sync: số bản ghi đã đồng bộ = số bản ghi gửi', async () => {
     const r = await run(createMockSyncRepository().push('dev', [{ id: '1', kind: 'k', payload: {}, createdAt: 'x' }]));

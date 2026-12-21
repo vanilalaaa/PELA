@@ -54,7 +54,7 @@ export const dataSources: Record<FeatureName, DataSource> = {
   account: 'api',
   // /friends*, /users/*/block, /profile/{userId}, /reports (openapi).
   social: 'api',
-  gamification: 'mock',
+  gamification: 'api',
   // GET /streak, POST /streak/restore, GET /streak/history (openapi).
   streak: 'api',
   // GET /leaderboard (openapi).

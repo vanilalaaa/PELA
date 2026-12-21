@@ -31,7 +31,7 @@ import { resetMockPlacement } from '../features/placement/infrastructure/MockPla
 import { mockCurrentLevel, resetMockLevel } from '../features/level/infrastructure/MockLevelRepository';
 import { createWatermelonLevelProgressStore } from '../features/level/infrastructure/WatermelonLevelProgressStore';
 import { registerAccountHandlers } from '../features/profile/infrastructure/mock/accountHandlers';
-import { resetMockBadges } from '../features/gamification/infrastructure/MockGamificationRepository';
+import { registerBadgeHandlers } from '../features/gamification/infrastructure/mock/badgeHandlers';
 import { registerSocialHandlers } from '../features/social/infrastructure/mock/socialHandlers';
 import { registerStreakHandlers } from '../features/streak/infrastructure/mock/streakHandlers';
 import { registerSettingsHandlers } from '../features/settings/infrastructure/mock/settingsHandlers';
@@ -49,6 +49,7 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
   registerAccountHandlers(server);
   registerProfileHandlers(server, { learnerLevel: () => mockCurrentLevel(mockStore) });
   registerSocialHandlers(server);
+  registerBadgeHandlers(server);
   registerListeningHandlers(server);
   registerChallengeHandlers(server);
   defineLearningScenarios(server);
@@ -108,7 +109,7 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
       },
       async resetProfile() {
         community.resetProfile();
-        await Promise.all([resetMockBadges(mockStore), server.flush(), getUseCases().profile.snapshots.clear()]);
+        await Promise.all([server.flush(), getUseCases().profile.snapshots.clear()]);
       },
       async resetSocial() {
         community.resetSocial();
