@@ -7,7 +7,6 @@ import type { LearnerStatsPort } from '../core/application/learnerStatsPort';
 import type { KeyValueStore } from '../core/infrastructure/storage/keyValueStore';
 import { createMockOnboardingRepository } from '../features/onboarding/infrastructure/MockOnboardingRepository';
 import { createMockPlacementRepository } from '../features/placement/infrastructure/MockPlacementRepository';
-import { createMockSocialRepository } from '../features/social/infrastructure/MockSocialRepository';
 import { createMockGamificationRepository } from '../features/gamification/infrastructure/MockGamificationRepository';
 import { createMockSyncRepository } from '../features/sync/infrastructure/MockSyncRepository';
 import { createMockLevelRepository } from '../features/level/infrastructure/MockLevelRepository';
@@ -27,7 +26,6 @@ export function createLegacyMocks(mockStore: KeyValueStore, session: LegacyMockS
   return {
     onboarding: () => createMockOnboardingRepository(mockStore),
     placement: () => createMockPlacementRepository(mockStore),
-    social: () => createMockSocialRepository(mockStore),
     gamification: () => createMockGamificationRepository(mockStore),
     sync: createMockSyncRepository,
     level: () => createMockLevelRepository(mockStore, session.email),

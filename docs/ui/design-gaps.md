@@ -155,3 +155,4 @@ Chỗ app cố ý khác Figma: Figma vẽ khác SRS (app làm theo SRS), hoặc 
 | 24 | "Hoàn thành bài học!", "+24", "Câu đúng", "Lesson 3 · Relatives" | Bỏ "!", sao 0–5 + "+n sao vào tổng", thẻ "Đúng lần đầu", "Bài n" (GAP-61) |
 | 45 | Chỉ có ô "Email mới" | Thêm ô "Mật khẩu hiện tại" vì openapi yêu cầu `reauthToken` (`POST /me/reauth`, purpose `change_email`, ADR 0013). Sửa Figma cho khớp. Gửi lại/hủy ở "Kiểm tra email" ẩn ở chế độ API (API-67) |
 | 46b | Tài khoản Google gõ "XÓA" | Gõ XÓA xong server gửi OTP về email, nhập mã để xác thực lại (`POST /me/reauth/otp`, `DELETE /account`). Thêm bước nhập mã vào Figma |
+| 29c | Ô "Sao" 1.980 và "Bạn bè" 34 ở hồ sơ người khác | SRS UC-04 A1: hồ sơ công khai chỉ có tên, ảnh, bậc CEFR, streak, huy hiệu nổi bật; `GET /profile/{userId}` không trả sao và số bạn. Bỏ hai ô này, sửa Figma |

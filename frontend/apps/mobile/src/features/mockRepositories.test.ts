@@ -11,7 +11,6 @@ import { createMockLevelRepository } from './level/infrastructure/MockLevelRepos
 import { createMockOnboardingRepository } from './onboarding/infrastructure/MockOnboardingRepository';
 import placementFixture from '@pela/fixtures/mock/placement.json';
 import { createMockPlacementRepository, mockPlacedLevel } from './placement/infrastructure/MockPlacementRepository';
-import { createMockSocialRepository } from './social/infrastructure/MockSocialRepository';
 import { createMockSyncRepository } from './sync/infrastructure/MockSyncRepository';
 
 /** Chạy hết timer giả để lời gọi mock xong. */
@@ -77,11 +76,6 @@ describe('Mock repositories', () => {
     ['C1', 53, 'A2'], ['C1', 54, 'B1'], ['C2', 19, 'A1'], ['C2', 20, 'A2'], ['C2', 40, 'B1'], ['C2', 60, 'B2'], ['C2', 80, 'C2'],
   ] as const)('mock xếp bậc theo bảng BR-19: định hướng %s, %i%% → %s', (oriented, score, placed) => {
     expect(mockPlacedLevel(oriented, score)).toBe(placed);
-  });
-
-  it('social: tìm bạn theo tên', async () => {
-    const r = await run(createMockSocialRepository().searchUsers('lan'));
-    expect(r.map((u) => u.username)).toContain('baolan');
   });
 
   it('gamification: tối đa 3 huy hiệu hiển thị trong fixture (BR-22)', async () => {

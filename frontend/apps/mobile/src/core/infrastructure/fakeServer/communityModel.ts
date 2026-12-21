@@ -34,7 +34,7 @@ interface FriendRequestRec {
   createdAt: string;
 }
 
-interface ReportRec {
+export interface ReportRec {
   reportId: string;
   targetId: string;
   reason: string;
@@ -116,11 +116,14 @@ export interface CommunityModel {
   unblock(userId: string): void;
   report(rec: ReportRec): void;
   hasOpenReport(targetId: string): boolean;
+  reportById(reportId: string): ReportRec | undefined;
   /** Có mật khẩu hay không: tài khoản Google (CO-6) hoặc kịch bản `account.googleOnly` thì không. */
   hasPassword(): boolean;
   setGoogle(on: boolean): void;
   /** Dev UI Kit: về hồ sơ mẫu (tên, username, ảnh, hạn đổi, huy hiệu nổi bật). */
   resetProfile(): void;
+  /** Dev UI Kit: về bạn bè, lời mời, chặn và báo cáo mẫu của seed. */
+  resetSocial(): void;
   /** Dev UI Kit: về tài khoản mẫu (có mật khẩu, chưa yêu cầu xóa). */
   resetAccount(): void;
   scheduleDeletion(): string;
@@ -219,7 +222,7 @@ export function communityModel(server: FakeServer): CommunityModel {
       s().friendships = s().friendships.filter((f) => !pair(SELF_USER_ID, userId)(f));
     },
     addRequest(toUserId) {
-      const rec = { requestId: server.nextId('d7000000'), fromUserId: SELF_USER_ID, toUserId, createdAt: new Date(server.now()).toISOString() };
+      const rec = { requestId: server.nextId('d7100000'), fromUserId: SELF_USER_ID, toUserId, createdAt: new Date(server.now()).toISOString() };
       s().requests.push(rec);
       return rec;
     },
@@ -237,10 +240,16 @@ export function communityModel(server: FakeServer): CommunityModel {
     report(rec) {
       s().reports.push(rec);
     },
+    reportById: (reportId) => s().reports.find((r) => r.reportId === reportId),
     hasOpenReport: (targetId) => s().reports.some((r) => r.targetId === targetId),
     hasPassword: () => !(s().self.google || server.isScenario('account.googleOnly')),
     setGoogle(on) {
       s().self.google = on;
+    },
+    resetSocial() {
+      const fresh = initial();
+      Object.assign(s(), { friendships: fresh.friendships, requests: fresh.requests, blocks: fresh.blocks, reports: fresh.reports });
+      slice.set(s());
     },
     resetAccount() {
       s().self.google = false;

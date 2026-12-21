@@ -1,4 +1,4 @@
-import socialFixture from '@pela/fixtures/mock/social.json';
+import community from '@pela/fixtures/mock/community.json';
 import { describe, expect, it } from 'vitest';
 import { refreshWithSnapshot, type SnapshotState, type SnapshotStore } from '../../../../core/application/snapshot';
 import { createFakeServer } from '../../../../core/infrastructure/fakeServer';
@@ -9,12 +9,11 @@ import type { Leaderboard } from '../../application/types';
 import { createApiLeaderboardRepository } from '../ApiLeaderboardRepository';
 import { LEADERBOARD_SCENARIOS, registerLeaderboardHandlers } from './leaderboardHandlers';
 
-const ME = '6f1c2a3b-0000-4000-8000-000000000001';
-const FRIEND = '6f1c2a3b-0000-4000-8000-000000000002';
+const ME = 'de5e0000-0000-4000-8000-000000000001';
 
 async function setup() {
   const server = createFakeServer({ now: () => Date.parse('2026-12-18T03:00:00Z') });
-  registerLeaderboardHandlers(server, { friendIds: async () => [FRIEND], myName: async () => 'Demo', myCefrLevel: async () => 'A2' });
+  registerLeaderboardHandlers(server, { myCefrLevel: async () => 'A2' });
   const tokenStore = createMemoryTokenStore();
   const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: server.fetch });
   await tokenStore.set(server.sessions.issue(ME));
@@ -22,11 +21,11 @@ async function setup() {
 }
 
 describe('server giả Leaderboard', () => {
-  it('bạn bè: bạn và mình; sao của mình khớp sổ chung, tuần chỉ tính sao trong tuần', async () => {
+  it('bạn bè: ba người bạn đã chấp nhận (2, 3, 7) và mình; sao của mình khớp sổ chung, tuần chỉ tính sao trong tuần', async () => {
     const { server, repo } = await setup();
     learnerStats(server).record(ME, 'lesson', 'l1', 5);
     const weekly = await repo.get('friends', 'weekly');
-    expect(weekly.entries).toHaveLength(2);
+    expect(weekly.entries).toHaveLength(4);
     expect(weekly.me?.starTotal).toBe(5);
     expect(weekly.periodStart).toBe('2026-12-14');
     expect((await repo.get('friends', 'all_time')).me?.starTotal).toBe(BASE_STAR_TOTAL + 5);
@@ -37,16 +36,16 @@ describe('server giả Leaderboard', () => {
     const board = await repo.get('global', 'all_time');
     const totals = board.entries.map((e) => e.starTotal);
     expect(totals).toEqual([...totals].sort((a, b) => b - a));
-    expect(board.entries.map((e) => e.fullName)).not.toContain('Phạm Minh Châu');
-    expect(board.entries.map((e) => e.fullName)).not.toContain('Vũ Hải Đăng');
+    // Learner 8 bị đình chỉ; 5 và 6 chặn nhau nhưng không chặn learner 1.
+    expect(board.entries.map((e) => e.fullName)).not.toContain('Khoa Demo');
   });
 
-  it('username của từng dòng trùng hồ sơ người khác (social.json)', async () => {
+  it('username của từng dòng trùng hồ sơ người khác (community.json)', async () => {
     const { server } = await setup();
     const token = server.sessions.issue(ME).accessToken;
     const res = await server.fetch(`${server.baseUrl}/leaderboard?scope=global&period=all_time`, { headers: { Authorization: `Bearer ${token}` } });
     const body = (await res.json()) as { entries: { userId: string; username?: string | null; isMe: boolean }[] };
-    const byId = new Map(socialFixture.users.map((u) => [u.userId, u.username]));
+    const byId = new Map(community.users.map((u) => [u.userId, u.username]));
     const others = body.entries.filter((e) => !e.isMe);
     expect(others.length).toBeGreaterThan(0);
     for (const e of others) expect(e.username).toBe(byId.get(e.userId));

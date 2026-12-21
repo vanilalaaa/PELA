@@ -55,6 +55,7 @@ import { createWatermelonListeningContentCache, createWatermelonListeningOutbox 
 import { createApiProfileRepository } from '../features/profile/infrastructure/ApiProfileRepository';
 import { createProfileUseCases, parseProfile } from '../features/profile/application/profileUseCases';
 import { createApiAccountRepository } from '../features/profile/infrastructure/ApiAccountRepository';
+import { createApiSocialRepository } from '../features/social/infrastructure/ApiSocialRepository';
 import { createAccountUseCases } from '../features/profile/application/accountUseCases';
 import { resetSnapshotResources } from './hooks/useSnapshotResource';
 import { createExpoImagePicker, createExpoImageProcessor } from '../core/infrastructure/image/expoImage';
@@ -292,7 +293,7 @@ export const useCases: UseCases = {
     },
   ),
   social: createSocialUseCases(
-    legacy('social', legacyMocks.social),
+    createApiSocialRepository(clientFor('social')),
     createWatermelonSnapshotStore(getDatabase, 'friends.snapshot', parseFriendsSnapshot),
     idGenerator,
   ),

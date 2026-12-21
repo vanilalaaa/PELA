@@ -32,7 +32,7 @@ import { mockCurrentLevel, resetMockLevel } from '../features/level/infrastructu
 import { createWatermelonLevelProgressStore } from '../features/level/infrastructure/WatermelonLevelProgressStore';
 import { registerAccountHandlers } from '../features/profile/infrastructure/mock/accountHandlers';
 import { resetMockBadges } from '../features/gamification/infrastructure/MockGamificationRepository';
-import { readMockFriendIds, resetMockSocial } from '../features/social/infrastructure/MockSocialRepository';
+import { registerSocialHandlers } from '../features/social/infrastructure/mock/socialHandlers';
 import { registerStreakHandlers } from '../features/streak/infrastructure/mock/streakHandlers';
 import { registerSettingsHandlers } from '../features/settings/infrastructure/mock/settingsHandlers';
 import { resetSnapshotResources } from './hooks/useSnapshotResource';
@@ -48,12 +48,11 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
   registerAuthHandlers(server, { deletionScheduledAt: async () => community.self().deletionScheduledAt, fullName: async () => community.selfName(), username: async () => community.selfUsername() });
   registerAccountHandlers(server);
   registerProfileHandlers(server, { learnerLevel: () => mockCurrentLevel(mockStore) });
+  registerSocialHandlers(server);
   registerListeningHandlers(server);
   registerChallengeHandlers(server);
   defineLearningScenarios(server);
   registerLeaderboardHandlers(server, {
-    friendIds: () => readMockFriendIds(mockStore),
-    myName: async () => community.selfName(),
     // Cùng nguồn với Hồ sơ và Trang chủ (bậc hiện tại trong kho mock), để một người không hiện hai bậc khác nhau.
     myCefrLevel: () => mockCurrentLevel(mockStore),
   });
@@ -112,7 +111,8 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
         await Promise.all([resetMockBadges(mockStore), server.flush(), getUseCases().profile.snapshots.clear()]);
       },
       async resetSocial() {
-        await Promise.all([resetMockSocial(mockStore), getUseCases().social.snapshots.clear(), getUseCases().profile.snapshots.clear()]);
+        community.resetSocial();
+        await Promise.all([server.flush(), getUseCases().social.snapshots.clear(), getUseCases().profile.snapshots.clear()]);
       },
       async resetAccount() {
         community.resetAccount();

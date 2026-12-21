@@ -52,7 +52,8 @@ export const dataSources: Record<FeatureName, DataSource> = {
   // POST /me/reauth(+/otp), /account/change-password, /account/change-email, DELETE /account (openapi, ADR 0013). Còn thiếu xem/gửi lại/hủy
   // đổi email (API-67) và số ngày lưu (API-68): chế độ API ẩn hoặc dùng mặc định SRS.
   account: 'api',
-  social: 'mock',
+  // /friends*, /users/*/block, /profile/{userId}, /reports (openapi).
+  social: 'api',
   gamification: 'mock',
   // GET /streak, POST /streak/restore, GET /streak/history (openapi).
   streak: 'api',
