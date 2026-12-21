@@ -24,6 +24,8 @@ import { registerRoadmapHandlers } from '../features/roadmap/infrastructure/mock
 import { registerHomeHandlers } from '../features/home/infrastructure/mock/homeHandlers';
 import { registerLessonHandlers } from '../features/lesson/infrastructure/mock/lessonHandlers';
 import { registerFinalTestHandlers } from '../features/finalTest/infrastructure/mock/finalTestHandlers';
+import { defineLevelScenarios, levelModel } from '../core/infrastructure/fakeServer/levelModel';
+import { registerOnboardingHandlers } from '../features/onboarding/infrastructure/mock/onboardingHandlers';
 import { defineLearningScenarios, learningModel } from '../core/infrastructure/fakeServer/learningModel';
 import { createWatermelonSurveyDraftStore } from '../features/onboarding/infrastructure/WatermelonSurveyDraftStore';
 import { createWatermelonPlacementProgressStore } from '../features/placement/infrastructure/WatermelonPlacementProgressStore';
@@ -45,17 +47,21 @@ const MOCK_MODES: readonly DevMockMode[] = ['normal', 'error', 'empty'];
 export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSessionExpired, getDatabase, getUseCases }) => {
   const server = createFakeServer({ store: mockStore, latencyMs: () => pickMockLatency(Math.random()) });
   const community = communityModel(server);
-  registerAuthHandlers(server, { deletionScheduledAt: async () => community.self().deletionScheduledAt, fullName: async () => community.selfName(), username: async () => community.selfUsername() });
+  const learning = learningModel(server);
+  const levels = levelModel(server, learning);
+  registerAuthHandlers(server, { learnerState: () => levels.me(), deletionScheduledAt: async () => community.self().deletionScheduledAt, fullName: async () => community.selfName(), username: async () => community.selfUsername() });
   registerAccountHandlers(server);
-  registerProfileHandlers(server, { learnerLevel: () => mockCurrentLevel(mockStore) });
+  registerProfileHandlers(server, { learnerLevel: async () => levels.currentLevel() });
+  registerOnboardingHandlers(server, levels);
+  defineLevelScenarios(server);
   registerSocialHandlers(server);
   registerBadgeHandlers(server);
   registerListeningHandlers(server);
   registerChallengeHandlers(server);
   defineLearningScenarios(server);
   registerLeaderboardHandlers(server, {
-    // Cùng nguồn với Hồ sơ và Trang chủ (bậc hiện tại trong kho mock), để một người không hiện hai bậc khác nhau.
-    myCefrLevel: () => mockCurrentLevel(mockStore),
+    // Cùng nguồn với Hồ sơ và Trang chủ (cấp hiện tại của server giả), để một người không hiện hai bậc khác nhau.
+    myCefrLevel: async () => levels.currentLevel(),
   });
   registerSettingsHandlers(server);
   registerStreakHandlers(server);
@@ -69,9 +75,8 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
     return server.fetch(input, init);
   };
   registerWritingHandlers(server, { learnerLevel: () => AUTH_FIXTURE.me.cefrLevel ?? null });
-  // Học chính (UC-06, UC-07): một mô hình tiến độ chung cho Home, Lộ trình, Bài học và Final Test; cấp theo kho mock cấp độ.
-  const learning = learningModel(server);
-  const learnerLevel = () => mockCurrentLevel(mockStore);
+  // Học chính (UC-06, UC-07): một mô hình tiến độ chung cho Home, Lộ trình, Bài học và Final Test; cấp theo server giả.
+  const learnerLevel = () => levels.currentLevel();
   registerRoadmapHandlers(server, { learnerLevel, model: learning });
   registerHomeHandlers(server, { learnerLevel, model: learning });
   registerLessonHandlers(server, { learnerLevel, model: learning });
@@ -98,13 +103,14 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
       },
       // Về surveyPending và xoá nháp khảo sát, giữ phiên; caller tự chuyển session sang nhánh Onboarding.
       async resetOnboarding() {
-        await writeMockOnboarding(mockStore, INITIAL_ONBOARDING);
-        await resetMockPlacement(mockStore);
+        levels.resetOnboarding();
+        await Promise.all([server.flush(), writeMockOnboarding(mockStore, INITIAL_ONBOARDING), resetMockPlacement(mockStore)]);
         await createWatermelonSurveyDraftStore(getDatabase).clear();
         await createWatermelonPlacementProgressStore(getDatabase).clear();
       },
       async resetLevel() {
-        await resetMockLevel(mockStore);
+        levels.resetLevel();
+        await Promise.all([server.flush(), resetMockLevel(mockStore)]);
         await createWatermelonLevelProgressStore(getDatabase).clear();
       },
       async resetProfile() {

@@ -2,6 +2,7 @@ import type { Schemas } from '@pela/api-contract';
 import authFixture from '@pela/fixtures/mock/auth.json';
 import credentials from '@pela/fixtures/mock/credentials.json';
 import { fail, noContent, reply, type FakeServer } from '../../../../core/infrastructure/fakeServer';
+import type { CefrLevel } from '../../../../domain/types';
 
 /**
  * Handler của server giả cho /auth/* và /me (Bảng 6.3; DTO theo openapi). `ApiAuthRepository` chạy nguyên vẹn trên đó.
@@ -40,6 +41,8 @@ export interface AuthHandlerDeps {
   /** Họ tên người học đã sửa ở Hồ sơ; null = giữ tên mẫu. Nguồn chung của `/me`, Hồ sơ và Xếp hạng. */
   fullName?: () => Promise<string | null>;
   username?: () => Promise<string | null>;
+  /** Trạng thái onboarding và cấp hiện tại của server giả (một nguồn cho `/me`, khảo sát, Placement, đổi cấp). */
+  learnerState?: () => { onboardingStatus: 'surveyPending' | 'placementPending' | 'done'; orientedLevel: CefrLevel | null; cefrLevel: CefrLevel | null };
 }
 
 const emailOf = (body: unknown) => String((body as { email?: unknown } | undefined)?.email ?? '').trim().toLowerCase();
@@ -133,5 +136,6 @@ export function registerAuthHandlers(server: FakeServer, deps: AuthHandlerDeps =
       ...data.me,
       fullName: (await deps.fullName?.()) ?? data.me.fullName,
       username: (await deps.username?.()) ?? data.me.username,
+      ...deps.learnerState?.(),
     }));
 }

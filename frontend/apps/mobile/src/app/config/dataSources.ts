@@ -34,7 +34,8 @@ export type DataSource = 'api' | 'mock';
 export const dataSources: Record<FeatureName, DataSource> = {
   // /auth/*, /me (Bảng 6.3, openapi).
   auth: 'api',
-  onboarding: 'mock',
+  // POST /onboarding/survey, GET /me (onboardingStatus), POST /placement-test/start-from-beginning (openapi).
+  onboarding: 'api',
   placement: 'mock',
   // GET /home/summary, /roadmap*, /lessons/*, /topics/{id}/final-test/* (Bảng 6.5, openapi); trường tạm API-50, API-62, API-63.
   home: 'api',

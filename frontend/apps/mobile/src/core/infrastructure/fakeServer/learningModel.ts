@@ -184,6 +184,11 @@ export interface LearningModel {
   currentTopic(userId: string, currentLevel: CefrLevel): TopicView | null;
   lessonItems(lessonId: string): LessonContent;
   finalTestQuestions(userId: string, topicId: string, cycle: number, attemptNumber: number): FinalTestQuestionRec[];
+  /**
+   * Đề Placement và Level-Up (UC-03, UC-25): `count` câu sinh theo luật (không AI) từ từ vựng các Topic của `level`. Seed chỉ có
+   * nội dung tới B1; cấp cao hơn dùng nội dung của cấp gần nhất còn có từ (server thật trả 503 PLACEMENT_UNAVAILABLE / LEVEL_UP_UNAVAILABLE).
+   */
+  assessmentItems(level: CefrLevel, seedKey: string, count: number): GeneratedItem[];
   starsEarnedSinceLock(userId: string, topicId: string, currentLevel: CefrLevel): number;
 }
 
@@ -398,6 +403,24 @@ export function learningModel(server: FakeServer): LearningModel {
         for (let j = i; j < Math.min(i + 2, words.length); j++) order.push({ kind: 'question', index: j });
       }
       return { vocab, cards, questions, order };
+    },
+
+    assessmentItems(level, seedKey, count) {
+      type Entry = { word: SeedWord; topic: SeedTopic };
+      let pool: Entry[] = [];
+      for (let i = LEVELS.indexOf(level); i >= 0 && pool.length === 0; i--) {
+        pool = model.levelTopics(LEVELS[i]!).flatMap((topic) => model.wordsOfTopic(topic.topicId).map((word) => ({ word, topic })));
+      }
+      const seed = fnv1a32(seedKey);
+      const picked = [...pool]
+        .sort((a, b) => fnv1a32(`${seed}:${a.word.vocabId}`) - fnv1a32(`${seed}:${b.word.vocabId}`))
+        .slice(0, Math.min(count, pool.length));
+      return generateItems(
+        seed,
+        picked.map((e) => ({ vocab: vocabInput(e.word, e.topic), source: 'assessment' })),
+        pool.map((e) => vocabInput(e.word, e.topic)),
+        { allowedTypes: ['mcq', 'fill_blank'], allowedMcqDirections: ['word_to_meaning'] },
+      );
     },
 
     finalTestQuestions(userId, topicId, cycle, attemptNumber) {
