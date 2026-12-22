@@ -4,7 +4,7 @@ import { formatDate, formatTime } from '@/core/format'
 import { ActionTag } from '@/core/ui/action-tag'
 import { Button } from '@/core/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/core/ui/dialog'
-import { useTargetText } from './useTargetText'
+import { useTargetText } from '@/core/ui/use-target-text'
 
 /**
  * Hộp "Chi tiết thay đổi" (UC-30 bước 3, BR-35): bảng Trường / Trước / Sau và lý do nếu `detail` có; không có thì danh sách

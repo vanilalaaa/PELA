@@ -15,7 +15,7 @@ import { PageHeader } from '@/core/ui/page-header'
 import { ActivityDetailDialog } from './ActivityDetailDialog'
 import { AdminCombobox } from './AdminCombobox'
 import { useActivityList, useAdminOptions } from './useActivityLogData'
-import { useTargetText } from './useTargetText'
+import { useTargetText } from '@/core/ui/use-target-text'
 
 const UUID = /^[0-9a-fA-F-]{32,40}$/
 const PERIOD_OPTIONS: readonly Period[] = ['week', 'month', 'year']
