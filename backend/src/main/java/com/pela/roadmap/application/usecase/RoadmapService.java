@@ -59,7 +59,7 @@ public class RoadmapService implements RoadmapUseCase {
 
     FinalTestConfig finalTestConfig() {
         return new FinalTestConfig(settings.requiredInt(QUESTION_COUNT), settings.requiredInt(MAX_ATTEMPTS),
-                settings.requiredInt(UNLOCK_STARS));
+                settings.requiredInt(UNLOCK_STARS), settings.requiredDouble(FinalTestService.PASS_PERCENT));
     }
 
     CefrLevel currentLevel(UUID userId) {

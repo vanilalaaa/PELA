@@ -90,6 +90,7 @@ paths:
             {deletionScheduledAt} = deletion_requested_at + account.deletion_grace_days (BR-33).
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '423':
+          headers: {Retry-After: {$ref: '#/components/headers/RetryAfter'}}
           description: "Tạm khoá do sai nhiều lần. Mã: ACCOUNT_LOCKED, details {lockedUntil}"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422': {$ref: '#/components/responses/ValidationFailed'}
@@ -332,6 +333,7 @@ paths:
           description: "INVALID_CURRENT_PASSWORD (field password); INVALID_OTP (field otp, details {attemptsLeft}); OTP_EXPIRED (không có OTP còn hạn); VALIDATION_FAILED (gửi cả hai hoặc không gửi gì)"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '423':
+          headers: {Retry-After: {$ref: '#/components/headers/RetryAfter'}}
           description: "Sai mật khẩu quá nhiều lần. Mã: ACCOUNT_LOCKED, details {lockedUntil}"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '503': {$ref: '#/components/responses/AuthProviderUnavailable'}
@@ -369,6 +371,7 @@ paths:
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422': {$ref: '#/components/responses/ValidationFailed'}
         '429':
+          headers: {Retry-After: {$ref: '#/components/headers/RetryAfter'}}
           description: "OTP_RESEND_TOO_SOON, details {retryAfterSeconds}"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '503':
@@ -1205,6 +1208,7 @@ paths:
                         options: {type: array, items: {type: string}}
                         hint: {type: [string, 'null']}
                         answerLength: {type: [integer, 'null']}
+                        audioUrl: {type: [string, 'null'], description: Audio của từ; chỉ có ở câu listen_choose}
                   deadlineAt: {type: string, format: date-time}
                   serverTime: {type: string, format: date-time}
                   resumed: {type: boolean}
@@ -1228,7 +1232,7 @@ paths:
         Server chấm lại; câu không gửi tính sai. Đạt (≥ `final_test.pass_percent`) → Topic completed, mọi từ của Topic vào
         review pool (từ có error_count ≥ `srs.weak_error_count` nhận EF thấp hơn), mở Topic kế hoặc lên cấp kế nếu là
         Topic cuối. Trượt lượt cuối của chu kỳ → khoá tới khi đủ `final_test.unlock_stars` sao (mỗi lần mở 1 lượt).
-        Không cho Star (BR-10). Gửi lại lượt đã chấm trả đúng kết quả cũ.
+        Không cho Star (BR-10). Gửi lại lượt đã chấm → 200 với đúng kết quả cũ, kể cả khi đáp án gửi lại khác.
       operationId: submitFinalTest
       tags: [roadmap]
       parameters:
@@ -1286,7 +1290,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [topicId, finalTestStatus, unlockCycle, attemptsUsed, attemptsAllowed, attemptsRemaining, starsEarnedSinceLock, starsRequiredToUnlock, attempts]
+                required: [topicId, finalTestStatus, unlockCycle, attemptsUsed, attemptsAllowed, attemptsRemaining, starsEarnedSinceLock, starsRequiredToUnlock, passPercent, attempts]
                 properties:
                   topicId: {type: string, format: uuid}
                   finalTestStatus: {type: string, enum: [locked, available, passed]}
@@ -1297,6 +1301,7 @@ paths:
                   attemptsRemaining: {type: integer}
                   starsEarnedSinceLock: {type: integer}
                   starsRequiredToUnlock: {type: integer}
+                  passPercent: {type: number, description: final_test.pass_percent (MNT-3)}
                   attempts:
                     type: array
                     items:
@@ -2710,6 +2715,27 @@ paths:
         '422':
           description: "LEVEL_REQUIRED (learner chưa có trình độ), INVALID_TASK_TYPE hoặc VALIDATION_FAILED"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /practice/writing/quota:
+    get:
+      summary: Lượt chấm Writing còn lại hôm nay (UC-10, Writing.Submit.RateLimit, BR-29)
+      description: |
+        Đếm theo ngày của learner (múi giờ trong hồ sơ). Bài đang chờ chấm cũng giữ một lượt; bài chấm lỗi trả lại lượt.
+      operationId: getWritingQuota
+      tags: [writing]
+      responses:
+        '200':
+          description: Hạn mức hôm nay
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [dailyGradingLimit, gradingsLeftToday, resetsAt]
+                properties:
+                  dailyGradingLimit: {type: integer, description: writing.daily_limit (MNT-3)}
+                  gradingsLeftToday: {type: integer, minimum: 0}
+                  resetsAt: {type: string, format: date-time, description: Đầu ngày mai theo múi giờ learner}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
   /practice/writing/prompts:
     get:
       summary: Đề có sẵn gợi ý theo topic (UC-10, Writing.Prompt.Select)
@@ -2772,6 +2798,7 @@ paths:
             `promptQuestionId` khi bank, thiếu `ragCacheId` khi ai_generated).
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '429':
+          headers: {Retry-After: {$ref: '#/components/headers/RetryAfter'}}
           description: |
             Hết lượt chấm hôm nay. Mã: WRITING_QUOTA_EXCEEDED, details {submissionId, status: draft, dailyLimit,
             resetsAt}. Bài đã được lưu nháp.
@@ -4404,6 +4431,10 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Access token do Supabase Auth cấp.
+  headers:
+    RetryAfter:
+      description: Số giây cần chờ trước khi thử lại; có khi lỗi gắn với một thời điểm (tạm khoá, chờ gửi lại mã, hết hạn mức ngày).
+      schema: {type: integer, minimum: 1}
   responses:
     BadRequest:
       description: "Request sai cú pháp. Mã: MALFORMED_REQUEST, BAD_REQUEST"
@@ -4421,12 +4452,13 @@ components:
       description: "Xung đột trạng thái. Mã mặc định: CONFLICT"
       content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
     ValidationFailed:
-      description: "Dữ liệu không hợp lệ hoặc vi phạm luật nghiệp vụ. Mã: VALIDATION_FAILED; details là danh sách {field, message}"
+      description: "Dữ liệu không hợp lệ hoặc vi phạm luật nghiệp vụ. Mã: VALIDATION_FAILED; details là danh sách {field, message}, field là tên thuộc tính của request body (camelCase, vd answers[0].questionId)"
       content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
     Locked:
       description: "Tài nguyên bị khoá (tài khoản, Final Test…). Mã mặc định: LOCKED"
       content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
     TooManyRequests:
+      headers: {Retry-After: {$ref: '#/components/headers/RetryAfter'}}
       description: "Vượt giới hạn số lần. Mã mặc định: TOO_MANY_REQUESTS"
       content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
     InternalError:
@@ -4613,7 +4645,7 @@ components:
         lessons: {type: array, items: {$ref: '#/components/schemas/RoadmapLesson'}}
         finalTest:
           type: object
-          required: [status, unlockCycle, attemptsUsed, attemptsAllowed, questionCount, starsEarnedSinceLock, starsRequiredToUnlock]
+          required: [status, unlockCycle, attemptsUsed, attemptsAllowed, questionCount, starsEarnedSinceLock, starsRequiredToUnlock, passPercent]
           properties:
             status: {type: string, enum: [locked, available, passed]}
             lockReason: {type: [string, 'null'], enum: [lessons_incomplete, final_test_failed, previous_topic, level_locked, null]}
@@ -4623,6 +4655,7 @@ components:
             questionCount: {type: integer}
             starsEarnedSinceLock: {type: integer}
             starsRequiredToUnlock: {type: integer, description: final_test.unlock_stars (AS-5)}
+            passPercent: {type: number, description: final_test.pass_percent (MNT-3)}
     FinalTestResult:
       type: object
       required: [attemptId, topicId, status, unlockCycle, attemptNumber, score, correctCount, totalCount, passed, topicStatus, attemptsRemaining, recommendedLessons, wordsAddedToReview, submittedAt]

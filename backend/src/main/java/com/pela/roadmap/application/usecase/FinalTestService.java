@@ -161,7 +161,8 @@ public class FinalTestService implements FinalTestUseCase {
                         a.score(), a.passed(), a.attemptedAt(), a.submittedAt()))
                 .toList();
         return new AttemptHistory(topicId, ft.status(), ft.lockReason(), ft.unlockCycle(), ft.attemptsUsed(),
-                ft.attemptsAllowed(), remaining(ft), ft.starsEarnedSinceLock(), ft.starsRequiredToUnlock(), list);
+                ft.attemptsAllowed(), remaining(ft), ft.starsEarnedSinceLock(), ft.starsRequiredToUnlock(),
+                ft.passPercent(), list);
     }
 
     private FinalTestResult finish(FinalTestAttempt attempt, TopicView topic, Map<UUID, String> answers,
