@@ -6,6 +6,7 @@ import com.pela.gamification.application.port.out.GamificationStorePort;
 import com.pela.gamification.application.port.out.LeaderboardPort;
 import com.pela.gamification.domain.LeaderboardWeek;
 import com.pela.gamification.domain.RankedEntry;
+import com.pela.gamification.domain.WeeklyOvertakes;
 import com.pela.identity.application.port.in.GetPublicProfilesUseCase;
 import com.pela.identity.application.port.in.GetPublicProfilesUseCase.PublicProfile;
 import com.pela.identity.application.port.in.UserDirectoryUseCase;
@@ -22,11 +23,14 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 @Service
 public class LeaderboardService implements LeaderboardUseCase, RecomputeLeaderboardUseCase {
 
+    private static final Logger log = LoggerFactory.getLogger(LeaderboardService.class);
     static final String TOP_N_SETTING = "leaderboard.global_top_n";
     static final String RECOMPUTE_MINUTES_SETTING = "leaderboard.recompute_minutes";
     private static final int DIRECTORY_BATCH = 1000;
@@ -38,10 +42,12 @@ public class LeaderboardService implements LeaderboardUseCase, RecomputeLeaderbo
     private final UserDirectoryUseCase directory;
     private final GamificationClock clock;
     private final SettingsPort settings;
+    private final OvertakeNotifier overtakes;
 
     public LeaderboardService(LeaderboardPort board, GamificationStorePort store, FriendVisibilityUseCase friends,
             GetPublicProfilesUseCase profiles, UserDirectoryUseCase directory, GamificationClock clock,
-            SettingsPort settings) {
+            SettingsPort settings, OvertakeNotifier overtakes) {
+        this.overtakes = overtakes;
         this.board = board;
         this.store = store;
         this.friends = friends;
@@ -70,7 +76,15 @@ public class LeaderboardService implements LeaderboardUseCase, RecomputeLeaderbo
     public void recompute() {
         Instant now = clock.now();
         LeaderboardWeek week = LeaderboardWeek.containing(now, clock.leaderboardZone());
+        Map<UUID, Integer> before = board.weeklyStars(week.start());
         board.recompute(week.start(), week.from(), week.to(), now, eligible());
+        try {
+            overtakes.recomputed(new WeeklyOvertakes(before, board.weeklyStars(week.start())), week.start(),
+                    LocalDate.ofInstant(now, clock.leaderboardZone()));
+        } catch (RuntimeException e) {
+            // Bảng mới đã lưu; thông báo là việc phụ
+            log.warn("Overtake check failed: {}", e.getClass().getSimpleName());
+        }
     }
 
     /** K35, SAF-2, BR-33: chỉ xếp hạng learner đang hoạt động; star_event giữ nguyên nên mở khoá thì hiện lại đủ sao. */
