@@ -44,7 +44,7 @@ public class JdbcImportJobAdapter implements ImportJobPort {
         return jdbc.update("""
                 UPDATE import_job SET status = 'queued', preview = NULL, warnings = NULL, error = NULL,
                     finished_at = NULL, retry_at = NULL, attempts = attempts + 1
-                WHERE job_id = ? AND status IN ('failed', 'preview_ready')
+                WHERE job_id = ? AND status IN ('failed', 'preview_ready') AND source_deleted_at IS NULL
                 """, jobId) > 0;
     }
 
@@ -67,8 +67,22 @@ public class JdbcImportJobAdapter implements ImportJobPort {
     }
 
     @Override
-    public void markSourceDeleted(UUID jobId, Instant at) {
-        jdbc.update("UPDATE import_job SET source_deleted_at = ? WHERE job_id = ?", Timestamp.from(at), jobId);
+    public boolean markSourceDeleted(UUID jobId, Instant at) {
+        return jdbc.update("""
+                UPDATE import_job SET source_deleted_at = ?
+                WHERE job_id = ? AND source_deleted_at IS NULL AND status IN ('saved', 'failed', 'cancelled')
+                """, Timestamp.from(at), jobId) > 0;
+    }
+
+    @Override
+    public void unmarkSourceDeleted(UUID jobId) {
+        jdbc.update("UPDATE import_job SET source_deleted_at = NULL WHERE job_id = ?", jobId);
+    }
+
+    @Override
+    public boolean isSourceDeleted(UUID jobId) {
+        return !jdbc.queryForList("SELECT 1 FROM import_job WHERE job_id = ? AND source_deleted_at IS NOT NULL",
+                Integer.class, jobId).isEmpty();
     }
 
     @Override

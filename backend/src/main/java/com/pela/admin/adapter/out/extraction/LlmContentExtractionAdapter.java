@@ -8,6 +8,7 @@ import com.pela.shared.application.port.out.SettingsPort;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.springframework.stereotype.Component;
 
@@ -18,7 +19,7 @@ import org.springframework.stereotype.Component;
  * <li>TXT: chuỗi UTF-8 đã bỏ BOM.</li>
  * <li>DOCX: chữ tách bằng JDK ({@link DocxText}).</li>
  * </ul>
- * Timeout đọc từ {@code ai.extraction_timeout_ms}.
+ * Chỉ gửi giá trị thuần; cách model đọc từng định dạng nằm trong prompt_template (MNT-4). Timeout đọc từ {@code ai.extraction_timeout_ms}.
  */
 @Component
 public class LlmContentExtractionAdapter implements ContentExtractionPort {
@@ -37,22 +38,19 @@ public class LlmContentExtractionAdapter implements ContentExtractionPort {
     @Override
     public List<ExtractedPrompt> extract(ExtractionRequest request) {
         Map<String, String> vars = new HashMap<>();
-        vars.put("topics", request.topics().isEmpty() ? "(no list: use the topic stated in the document)"
-                : String.join(", ", request.topics()));
+        vars.put("topics", String.join(", ", request.topics()));
         vars.put("max_prompts", String.valueOf(request.maxPrompts()));
+        vars.put("source_format", request.format().name().toLowerCase(Locale.ROOT));
         List<Attachment> attachments = List.of();
         switch (request.format()) {
             case PDF -> {
-                vars.put("source_format", "PDF, attached");
-                vars.put("document_text", "(see the attached PDF)");
+                vars.put("document_text", "");
                 attachments = List.of(new Attachment(WritingSourceFile.Format.PDF.mimeType(), request.content()));
             }
             case DOCX -> {
-                vars.put("source_format", "text extracted from a .docx file, one paragraph per line");
                 vars.put("document_text", nonEmpty(DocxText.extract(request.content())));
             }
             case TXT -> {
-                vars.put("source_format", "plain text");
                 vars.put("document_text", nonEmpty(WritingSourceFile.utf8Text(request.content())
                         .orElseThrow(() -> new UnreadableFileException("File is not valid UTF-8", null))));
             }

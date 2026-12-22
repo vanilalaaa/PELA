@@ -27,9 +27,21 @@ public class JdbcWritingImportJobAdapter implements WritingImportJobPort {
     }
 
     @Override
-    public Optional<WritingPreview> preview(UUID jobId) {
-        return jdbc.query("SELECT preview::text, warnings::text FROM import_job WHERE job_id = ? AND kind = 'writing_file'",
-                (rs, i) -> read(rs.getString(1), rs.getString(2)), jobId).stream().findFirst();
+    public Optional<Snapshot> snapshot(UUID jobId) {
+        return select("", jobId);
+    }
+
+    @Override
+    public Optional<Snapshot> lockPreviewReady(UUID jobId) {
+        return select(" AND status = 'preview_ready' FOR UPDATE", jobId);
+    }
+
+    private Optional<Snapshot> select(String suffix, UUID jobId) {
+        return jdbc.query("""
+                SELECT preview::text, warnings::text, md5(concat(preview::text, '|', warnings::text))
+                FROM import_job WHERE job_id = ? AND kind = 'writing_file'""" + suffix,
+                (rs, i) -> new Snapshot(read(rs.getString(1), rs.getString(2)), rs.getString(3)), jobId)
+                .stream().findFirst();
     }
 
     @Override

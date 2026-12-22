@@ -248,8 +248,8 @@ public class QuestionBankAdminService implements QuestionBankAdminUseCase {
         if (min != null && (min < 1 || min > WORDS_MAX) || max != null && (max < 1 || max > WORDS_MAX)) {
             throw AdminInputs.invalid("minWords", "word limits must be 1.." + WORDS_MAX);
         }
-        if (min != null && max != null && min > max) {
-            throw AdminInputs.invalid("minWords", "minWords must not exceed maxWords");
+        if (min != null && max != null && min >= max) {
+            throw AdminInputs.invalid("minWords", "minWords must be less than maxWords");
         }
         return new PromptEdit(text, e.minWords(), e.maxWords(), e.rubricHint());
     }

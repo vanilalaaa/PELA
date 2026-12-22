@@ -59,7 +59,13 @@ public interface ImportJobPort {
     /** Job đã kết thúc (saved | failed | cancelled) trước {@code finishedBefore} mà tệp nguồn chưa bị xoá (DI-9). */
     List<StoredJob> sourcesToPurge(Instant finishedBefore, int limit);
 
-    void markSourceDeleted(UUID jobId, Instant at);
+    /** Đánh dấu TRƯỚC khi xoá tệp để "Xử lý lại" không chen vào giữa; false = job vừa được xử lý lại, không xoá. */
+    boolean markSourceDeleted(UUID jobId, Instant at);
+
+    /** Xoá tệp không thành: bỏ đánh dấu để lần dọn sau thử lại. */
+    void unmarkSourceDeleted(UUID jobId);
+
+    boolean isSourceDeleted(UUID jobId);
 
     /** preview_ready → saved, ghi clip_id đã tạo; false nếu job không còn preview_ready. */
     boolean markSaved(UUID jobId, List<StoredClip> clips, Instant at);

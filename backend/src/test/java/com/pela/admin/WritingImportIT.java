@@ -77,6 +77,8 @@ class WritingImportIT extends PostgresIntegrationTest {
     JdbcTemplate jdbc;
     @Autowired
     WritingImportJobUseCase imports;
+    @Autowired
+    com.pela.admin.application.port.in.PurgeImportSourcesUseCase purge;
     @MockitoBean
     LlmPort llm;
     @MockitoBean
@@ -313,6 +315,167 @@ class WritingImportIT extends PostgresIntegrationTest {
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.error.code").value("EMBEDDING_UNAVAILABLE"));
         assertThat(getJob(jobId).path("status").asText()).isEqualTo("preview_ready");
+    }
+
+    /** Ba đề: thẻ 0 riêng; thẻ 1 và 2 gần giống nhau. */
+    private UUID jobWithInFileDuplicates() throws Exception {
+        vectors.put("Describe your school.", vec(700));
+        vectors.put("Describe the school you go to.", vectors.get("Describe your school."));
+        extraction.set(Map.of("prompts", List.of(
+                prompt(1, "Describe your best friend.", topic, "A1", 20, 40, "Note", "file"),
+                prompt(2, "Describe your school.", topic, "A1", 20, 40, "Note", "file"),
+                prompt(3, "Describe the school you go to.", topic, "A1", 20, 40, "Note", "file"),
+                prompt(4, " ", topic, "A1", 20, 40, "Note", "file"))));
+        UUID jobId = createJob("tasks.txt", "tasks");
+        imports.process(jobId);
+        return jobId;
+    }
+
+    /** "vị trí:mã:số thẻ bị trùng" của các cảnh báo trùng trong tệp. */
+    private static List<String> inFile(JsonNode job) {
+        List<String> out = new ArrayList<>();
+        job.path("warnings").forEach(w -> {
+            if (w.path("code").asText().equals("DUPLICATE_IN_FILE")) {
+                out.add(w.path("itemIndex").asInt() + "->" + w.path("message").asText().replaceAll(".*#(\\d+).*", "$1"));
+            }
+        });
+        return out;
+    }
+
+    private JsonNode patchItems(UUID jobId, ArrayNode items) throws Exception {
+        return json(mvc.perform(admin(patch("/v1/admin/imports/{id}/preview", jobId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(JSON.createObjectNode().set("items", items).toString()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+    }
+
+    private org.springframework.test.web.servlet.ResultActions recheck(UUID jobId, int index) throws Exception {
+        return mvc.perform(admin(post("/v1/admin/imports/{id}/reprocess", jobId))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"itemIndex\":" + index + "}"));
+    }
+
+    @Test
+    void editingOneCardKeepsInFileAndWholeFileWarnings() throws Exception {
+        UUID jobId = jobWithInFileDuplicates();
+        JsonNode job = getJob(jobId);
+        assertThat(inFile(job)).containsExactly("1->3", "2->2");
+
+        // Sửa ghi chú chấm của thẻ 0: không cảnh báo nào mất
+        ArrayNode items = (ArrayNode) job.path("items").deepCopy();
+        ((ObjectNode) items.get(0)).put("scoringNote", "Fixed note");
+        JsonNode edited = patchItems(jobId, items);
+        assertThat(inFile(edited)).containsExactly("1->3", "2->2");
+        assertThat(codes(edited)).contains("PROMPT_TEXT_EMPTY");
+
+        // Xoá thẻ 0: cảnh báo theo vị trí mới
+        items.remove(0);
+        assertThat(inFile(patchItems(jobId, items))).containsExactly("0->2", "1->1");
+
+        // Đổi chữ một thẻ của cặp: cả hai cảnh báo hết, cảnh báo của cả tệp vẫn còn
+        ((ObjectNode) items.get(1)).put("text", "Describe your teacher.");
+        JsonNode changed = patchItems(jobId, items);
+        assertThat(inFile(changed)).isEmpty();
+        assertThat(codes(changed)).contains("PROMPT_TEXT_EMPTY");
+    }
+
+    @Test
+    void recheckRecomputesInFileDuplicatesForEveryCard() throws Exception {
+        UUID jobId = jobWithInFileDuplicates();
+        recheck(jobId, 2).andExpect(status().isOk());
+        assertThat(inFile(getJob(jobId))).containsExactly("1->3", "2->2");
+
+        // Thẻ 0 đổi thành giống hai thẻ kia: kiểm lại thẻ 0 thì hai thẻ kia cũng có cảnh báo trỏ tới nó
+        ArrayNode items = (ArrayNode) getJob(jobId).path("items").deepCopy();
+        ((ObjectNode) items.get(0)).put("text", "Write about your school.");
+        vectors.put("Write about your school.", vectors.get("Describe your school."));
+        patchItems(jobId, items);
+        recheck(jobId, 0).andExpect(status().isOk());
+        assertThat(inFile(getJob(jobId))).containsExactly("0->2", "0->3", "1->1", "1->3", "2->1", "2->2");
+    }
+
+    @Test
+    void duplicateCheckWarningStaysUntilEveryCardIsRechecked() throws Exception {
+        AtomicReference<Boolean> down = new AtomicReference<>(true);
+        when(embedding.embed(anyString(), any())).thenAnswer(inv -> {
+            if (down.get()) {
+                throw new AiCallException(Kind.UPSTREAM_ERROR, "down");
+            }
+            return vectors.computeIfAbsent(inv.getArgument(0), t -> vec(1000 + vectors.size()));
+        });
+        UUID jobId = jobWithInFileDuplicates();
+        assertThat(codes(getJob(jobId))).contains("DUPLICATE_CHECK_UNAVAILABLE");
+        assertThat(codes(patchItems(jobId, (ArrayNode) getJob(jobId).path("items").deepCopy())))
+                .contains("DUPLICATE_CHECK_UNAVAILABLE");
+        down.set(false);
+        recheck(jobId, 0).andExpect(status().isOk());
+        recheck(jobId, 1).andExpect(status().isOk());
+        assertThat(codes(getJob(jobId))).contains("DUPLICATE_CHECK_UNAVAILABLE").doesNotContain("DUPLICATE_IN_FILE");
+        recheck(jobId, 2).andExpect(status().isOk());
+        assertThat(codes(getJob(jobId))).doesNotContain("DUPLICATE_CHECK_UNAVAILABLE").contains("DUPLICATE_IN_FILE");
+    }
+
+    /** Admin khác sửa bản xem trước trong lúc Lưu / Xử lý lại đang chờ embedding → 409, bản sửa còn nguyên. */
+    @Test
+    void saveAndRecheckRefuseToOverwriteAConcurrentEdit() throws Exception {
+        extraction.set(Map.of("prompts", List.of(prompt(1, "Describe your home.", topic, "A1", 20, 40, "Note", "file"))));
+        UUID jobId = createJob("tasks.txt", "1. Describe your home.");
+        imports.process(jobId);
+        ArrayNode items = (ArrayNode) getJob(jobId).path("items").deepCopy();
+        ((ObjectNode) items.get(0)).put("text", "Describe your garden.");
+        patchItems(jobId, items);
+
+        AtomicReference<String> concurrentText = new AtomicReference<>("Edited while saving.");
+        when(embedding.embed(anyString(), any())).thenAnswer(inv -> {
+            String text = concurrentText.getAndSet(null);
+            if (text != null) {
+                ArrayNode other = items.deepCopy();
+                ((ObjectNode) other.get(0)).put("text", text);
+                patchItems(jobId, other);
+            }
+            return vectors.computeIfAbsent(inv.getArgument(0), t -> vec(1000 + vectors.size()));
+        });
+        mvc.perform(admin(post("/v1/admin/imports/{id}/save", jobId))).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("IMPORT_PREVIEW_CHANGED"));
+        assertThat(getJob(jobId).path("status").asText()).isEqualTo("preview_ready");
+        assertThat(getJob(jobId).at("/items/0/text").asText()).isEqualTo("Edited while saving.");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM question_bank WHERE topic = ?", Integer.class, topic))
+                .isEqualTo(1); // chỉ có đề mẫu của setUp
+
+        concurrentText.set("Edited while rechecking.");
+        recheck(jobId, 0).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("IMPORT_PREVIEW_CHANGED"));
+        assertThat(getJob(jobId).at("/items/0/text").asText()).isEqualTo("Edited while rechecking.");
+
+        mvc.perform(admin(post("/v1/admin/imports/{id}/save", jobId))).andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM question_bank WHERE topic = ? AND question_text = ?",
+                Integer.class, topic, "Edited while rechecking.")).isEqualTo(1);
+    }
+
+    /** DI-9: hết hạn giữ tệp thì xoá tệp nguồn; job lỗi không "Xử lý lại" được nữa và nói rõ lý do. */
+    @Test
+    void jobWhoseSourceFileWasPurgedCannotBeReprocessed() throws Exception {
+        extraction.set(new AiCallException(Kind.INVALID_JSON, "bad"));
+        UUID jobId = createJob("tasks.txt", "1. Describe your home.");
+        imports.process(jobId);
+        jdbc.update("UPDATE import_job SET finished_at = now() - interval '91 days' WHERE job_id = ?", jobId);
+
+        // Storage lỗi: chưa coi là đã xoá, vẫn xử lý lại được
+        org.mockito.Mockito.doThrow(new StoragePort.StorageException("down", null)).when(storage)
+                .delete(anyString(), anyString());
+        purge.purgeExpired(1000);
+        assertThat(sourceDeleted(jobId)).isFalse();
+
+        org.mockito.Mockito.doNothing().when(storage).delete(anyString(), anyString());
+        purge.purgeExpired(1000);
+        assertThat(sourceDeleted(jobId)).isTrue();
+        mvc.perform(admin(post("/v1/admin/imports/{id}/reprocess", jobId))).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("IMPORT_SOURCE_DELETED"));
+        assertThat(getJob(jobId).path("status").asText()).isEqualTo("failed");
+    }
+
+    private boolean sourceDeleted(UUID jobId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT source_deleted_at IS NOT NULL FROM import_job WHERE job_id = ?",
+                Boolean.class, jobId));
     }
 
     // ------------------------------------------------------------------ helpers

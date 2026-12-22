@@ -51,7 +51,8 @@ class LlmContentExtractionAdapterTest {
         Call call = calls.getFirst();
         assertThat(call.template()).isEqualTo("writing_extraction");
         assertThat(call.attachments()).singleElement().satisfies(a -> assertThat(a.mimeType()).isEqualTo("application/pdf"));
-        assertThat(call.vars()).containsEntry("topics", "Daily Life, Travel").containsEntry("max_prompts", "50");
+        assertThat(call.vars()).containsEntry("topics", "Daily Life, Travel").containsEntry("max_prompts", "50")
+                .containsEntry("source_format", "pdf").containsEntry("document_text", "");
         assertThat(call.timeout()).isEqualTo(Duration.ofMinutes(2));
     }
 
@@ -62,6 +63,7 @@ class LlmContentExtractionAdapterTest {
         adapter.extract(new ExtractionRequest(txt, Format.TXT, List.of(), 10));
 
         assertThat(calls.getFirst().vars().get("document_text")).isEqualTo("1. Describe your home.");
+        assertThat(calls.getFirst().vars()).containsEntry("source_format", "txt").containsEntry("topics", "");
         assertThat(calls.getFirst().attachments()).isEmpty();
     }
 

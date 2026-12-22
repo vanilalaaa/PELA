@@ -1,6 +1,7 @@
 package com.pela.rag.application.port.in;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -24,6 +25,23 @@ public interface FindDuplicateWritingPromptsUseCase {
      * không phải gọi AI lần nữa (BR-14).
      */
     ImportCheck checkImportWithEmbeddings(List<NewPrompt> prompts);
+
+    /**
+     * Kiểm lại một đề khi Admin đang chờ: chỉ so với kho đề ({@code inFile} rỗng, dùng {@link #duplicatesInFile}).
+     * Giới hạn thời gian chờ khi Gemini báo 429 ngắn hơn {@link #checkImportWithEmbeddings} (chạy nền).
+     */
+    ImportCheck recheck(NewPrompt prompt);
+
+    /**
+     * So các đề trong cùng file bằng embedding đã có, không gọi AI. Chỉ so hai đề có vector cùng model.
+     *
+     * @return vị trí đề → các đề trùng với nó, giống nhất trước; đề không trùng thì không có khoá
+     */
+    Map<Integer, List<InFileDuplicate>> duplicatesInFile(List<EmbeddedPrompt> prompts);
+
+    /** @param vector null = chưa có embedding, bỏ qua đề này khi so */
+    record EmbeddedPrompt(NewPrompt prompt, float[] vector, String model) {
+    }
 
     /** @param embeddings cùng thứ tự với đề nhập; {@code model} = ai.model.embedding lúc tính */
     record ImportCheck(List<DuplicateWarning> warnings, List<float[]> embeddings, String model) {

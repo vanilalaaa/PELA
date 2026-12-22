@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 public class ImportJobAdminService implements ImportJobAdminUseCase {
 
     private static final String TARGET = "import_job";
+    private static final Set<String> REPROCESSABLE = Set.of("failed", "preview_ready");
 
     private final ImportJobPort jobs;
     private final ImportTriggerPort trigger;
@@ -61,6 +62,10 @@ public class ImportJobAdminService implements ImportJobAdminUseCase {
         StoredJob before = load(jobId);
         JobStatus after = tx.inTransaction(() -> {
             if (!jobs.requeue(jobId)) {
+                if (REPROCESSABLE.contains(before.status()) && jobs.isSourceDeleted(jobId)) {
+                    throw new ConflictException("IMPORT_SOURCE_DELETED",
+                            "The source file was deleted after its retention period; upload it again", null);
+                }
                 throw new ConflictException("IMPORT_NOT_REPROCESSABLE",
                         "Only failed or preview_ready imports can be reprocessed", Map.of("status", before.status()));
             }

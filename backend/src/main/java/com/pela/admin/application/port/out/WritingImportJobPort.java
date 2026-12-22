@@ -24,7 +24,17 @@ public interface WritingImportJobPort {
             List<StoredEmbedding> embeddings, List<WritingImportItem.Issue> issues, List<UUID> savedItemIds) {
     }
 
-    Optional<WritingPreview> preview(UUID jobId);
+    /** Bản xem trước kèm dấu phiên bản: nội dung đổi thì {@code version} đổi. */
+    record Snapshot(WritingPreview preview, String version) {
+    }
+
+    Optional<Snapshot> snapshot(UUID jobId);
+
+    /**
+     * Như {@link #snapshot} nhưng khoá dòng job tới hết transaction (sửa, kiểm lại và lưu không chạy chồng nhau). Rỗng
+     * khi job không ở preview_ready.
+     */
+    Optional<Snapshot> lockPreviewReady(UUID jobId);
 
     /** processing → preview_ready. */
     void previewReady(UUID jobId, WritingPreview preview, Instant at);

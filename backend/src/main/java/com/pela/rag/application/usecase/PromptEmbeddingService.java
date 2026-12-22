@@ -49,9 +49,9 @@ public class PromptEmbeddingService implements EmbedWritingPromptUseCase, Backfi
     @Override
     public PromptEmbedding embedForStorage(String promptText) {
         String model = settings.requiredString(MODEL_SETTING);
-        // Admin đang chờ: tối đa 1 lần thử lại rồi để lỗi đi lên (503 EMBEDDING_UNAVAILABLE)
+        // Admin đang chờ: tối đa 1 lần thử lại trong hạn ngắn rồi để lỗi đi lên (503 EMBEDDING_UNAVAILABLE)
         float[] vector = retry.call(() -> embedding.embed(promptText, TaskType.RETRIEVAL_DOCUMENT),
-                AiRetry.Options.upTo(1, EnumSet.of(AiCallException.Kind.RATE_LIMITED, AiCallException.Kind.TIMEOUT,
+                retry.duringRequest(EnumSet.of(AiCallException.Kind.RATE_LIMITED, AiCallException.Kind.TIMEOUT,
                         AiCallException.Kind.UPSTREAM_ERROR)));
         return new PromptEmbedding(vector, model);
     }

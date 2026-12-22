@@ -304,7 +304,8 @@ export interface paths {
         /**
          * Quy tắc sửa hồ sơ, đọc từ system_setting (UC-04, BR-32, BR-33, API-68)
          * @description Để app báo trước thời gian chờ và kiểm tại chỗ; server vẫn kiểm lại khi lưu. Hạn đổi cụ thể nằm ở
-         *     `fullNameChangeableAt` / `usernameChangeableAt` của `GET /account`.
+         *     `fullNameChangeableAt` / `usernameChangeableAt` của `GET /account`. Cấu hình username sai (regex hỏng, độ dài
+         *     ngược) thì server dùng quy tắc mặc định `^[a-z0-9._]+$`, 3–30 ký tự.
          */
         get: operations["getProfileRules"];
         put?: never;
@@ -2482,7 +2483,8 @@ export interface paths {
          * Xử lý lại job nhập (UC-18, UC-19)
          * @description Job failed hoặc preview_ready về queued, bỏ bản xem trước đã sửa, attempts + 1, xử lý lại từ file gốc.
          *     Sinh lại audio một bài nghe dùng `/admin/imports/{jobId}/clips/{clipIndex}/tts`. Ghi nhật ký `import.reprocess`.
-         *     Job `writing_file` gửi `{itemIndex}`: chỉ kiểm lại luật + đề trùng của một thẻ (không gọi lại AI trích đề),
+         *     Job `writing_file` gửi `{itemIndex}`: chỉ kiểm lại đề trùng của một thẻ với kho đề và với các thẻ khác (không gọi
+         *     lại AI trích đề),
          *     trả `WritingImportJob`. Không gửi body thì xử lý lại cả job như trên.
          */
         post: operations["reprocessImport"];
@@ -10806,7 +10808,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description IMPORT_NOT_REPROCESSABLE */
+            /** @description IMPORT_NOT_REPROCESSABLE; IMPORT_SOURCE_DELETED (tệp nguồn đã bị xoá sau `import.source_retention_days` ngày: tải tệp lên lại); IMPORT_PREVIEW_CHANGED (gửi `itemIndex` mà bản xem trước bị sửa trong lúc kiểm: tải lại rồi thử lại) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11149,7 +11151,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description AUDIO_OUT_OF_DATE (details.clipIndexes: bài chưa có audio hoặc audio không khớp) hoặc IMPORT_NOT_EDITABLE */
+            /** @description AUDIO_OUT_OF_DATE (details.clipIndexes: bài chưa có audio hoặc audio không khớp), IMPORT_NOT_EDITABLE, hoặc IMPORT_PREVIEW_CHANGED (Writing: bản xem trước bị sửa trong lúc lưu, chưa lưu gì: tải lại rồi lưu lại) */
             409: {
                 headers: {
                     [name: string]: unknown;

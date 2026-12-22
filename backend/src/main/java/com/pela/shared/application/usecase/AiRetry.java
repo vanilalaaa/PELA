@@ -32,6 +32,7 @@ public class AiRetry {
     static final String MAX_RETRIES_SETTING = "ai.rate_limit.max_retries";
     static final String BACKOFF_MS_SETTING = "ai.rate_limit.backoff_ms";
     static final String MAX_RETRY_AFTER_MS_SETTING = "ai.rate_limit.max_retry_after_ms";
+    static final String REQUEST_MAX_WAIT_MS_SETTING = "ai.rate_limit.request_max_wait_ms";
     static final String QUOTA_RESET_ZONE_SETTING = "ai.quota_reset_timezone";
 
     /** Lựa chọn cho một lời gọi. */
@@ -69,6 +70,16 @@ public class AiRetry {
         this.sleep = sleep;
         this.clock = clock;
         this.random = random;
+    }
+
+    /**
+     * Cho lời gọi nằm trong request web (Admin đang chờ): tối đa 1 lần thử lại, và chỉ khi chờ xong trước hạn
+     * {@code ai.rate_limit.request_max_wait_ms}. RetryInfo dài hơn hạn thì báo lỗi ngay. Job nền dùng
+     * {@link Options#rateLimit()}.
+     */
+    public Options duringRequest(Set<AiCallException.Kind> kinds) {
+        return new Options(1, clock.now().plusMillis(settings.requiredInt(REQUEST_MAX_WAIT_MS_SETTING)),
+                Set.copyOf(kinds));
     }
 
     public <T> T call(Supplier<T> call, Options options) {

@@ -33,7 +33,7 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 /**
- * Trích đề Writing bằng Gemini thật với prompt {@code writing_extraction} v1 của V32 (UC-19, ADR 0015).
+ * Trích đề Writing bằng Gemini thật với prompt {@code writing_extraction} v2 của V33 (UC-19, ADR 0015).
  * KHÔNG chạy trong {@code ./gradlew build}; chạy bằng {@code ./gradlew externalTest --tests "*WritingExtractionExternalTest"}.
  * Số lượt gọi: đúng 3 (TXT, DOCX, PDF cùng một nội dung), không thử lại. Không in key, không in nội dung tệp.
  */
@@ -41,7 +41,7 @@ import org.springframework.web.client.RestClient;
 class WritingExtractionExternalTest {
 
     private static final String BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
-    private static final Path MIGRATION = Path.of("../db/migrations/V32__ai_hardening_and_writing_extraction.sql");
+    private static final Path MIGRATION = Path.of("../db/migrations/V33__writing_extraction_prompt_v2.sql");
     private static final Path SAMPLE_PDF = Path.of("src/test/resources/writing-extraction/sample.pdf");
     private static final List<String> TOPICS = List.of("Daily Life", "Travel", "Food", "Work");
     private static final String DOCUMENT = """
@@ -71,7 +71,7 @@ class WritingExtractionExternalTest {
                 "ai.extraction_timeout_ms", "120000");
         SettingsPort settings = key -> Optional.ofNullable(raw.get(key));
         String sql = Files.readString(MIGRATION, StandardCharsets.UTF_8);
-        PromptTemplate template = new PromptTemplate("writing_extraction", 1, between(sql, "$system$"),
+        PromptTemplate template = new PromptTemplate("writing_extraction", 2, between(sql, "$system$"),
                 between(sql, "$body$"), between(sql, "$json$"), 0.1);
         PromptTemplatePort prompts = name -> Optional.of(template);
         adapter = new LlmContentExtractionAdapter(new GeminiLlmAdapter(client, prompts, settings,

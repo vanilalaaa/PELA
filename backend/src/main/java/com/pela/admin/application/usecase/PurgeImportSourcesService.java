@@ -40,10 +40,14 @@ public class PurgeImportSourcesService implements PurgeImportSourcesUseCase {
         List<StoredJob> due = jobs.sourcesToPurge(cutoff, batchSize);
         int purged = 0;
         for (StoredJob job : due) {
+            if (!jobs.markSourceDeleted(job.jobId(), now)) {
+                continue;
+            }
             cleaner.deleteDraftAudio(job.jobId());
             if (job.file() == null || cleaner.deleteSource(job.file().path())) {
-                jobs.markSourceDeleted(job.jobId(), now);
                 purged++;
+            } else {
+                jobs.unmarkSourceDeleted(job.jobId());
             }
         }
         if (purged > 0) {

@@ -135,6 +135,8 @@ class QuestionBankAdminIT extends PostgresIntegrationTest {
                 p)).isNotEqualTo("old-model");
         assertThat(logs("question.update", p)).isEqualTo(2);
         json(patch("/v1/admin/question-bank/" + p), "{\"minWords\":200}").andExpect(status().isUnprocessableEntity());
+        // Cùng luật với nhập và tạo đề: min phải nhỏ hơn max
+        json(patch("/v1/admin/question-bank/" + p), "{\"minWords\":150}").andExpect(status().isUnprocessableEntity());
 
         UUID c2 = cache(p);
         call(post("/v1/admin/question-bank/" + p + "/retire")).andExpect(status().isOk())

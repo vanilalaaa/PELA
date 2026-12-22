@@ -24,6 +24,7 @@ class AiRetryTest {
             "ai.rate_limit.max_retries", "2",
             "ai.rate_limit.backoff_ms", "1000",
             "ai.rate_limit.max_retry_after_ms", "30000",
+            "ai.rate_limit.request_max_wait_ms", "5000",
             "ai.quota_reset_timezone", "\"America/Los_Angeles\"").get(key));
     private final List<Duration> sleeps = new ArrayList<>();
     private Instant now = NOW;
@@ -115,6 +116,25 @@ class AiRetryTest {
         }, AiRetry.Options.rateLimit())).isInstanceOf(AiCallException.class);
 
         assertThat(calls).hasValue(1);
+    }
+
+    @Test
+    void duringRequestRetriesOnceAndOnlyWithinTheShortDeadline() {
+        AtomicInteger calls = new AtomicInteger();
+        assertThatThrownBy(() -> retry.call(() -> {
+            calls.incrementAndGet();
+            throw new AiCallException(Kind.RATE_LIMITED, "429", null, Duration.ofSeconds(30), false);
+        }, retry.duringRequest(EnumSet.of(Kind.RATE_LIMITED)))).isInstanceOf(AiCallException.class);
+        assertThat(calls).hasValue(1);
+        assertThat(sleeps).isEmpty();
+
+        calls.set(0);
+        assertThatThrownBy(() -> retry.call(() -> {
+            calls.incrementAndGet();
+            throw rateLimited();
+        }, retry.duringRequest(EnumSet.of(Kind.RATE_LIMITED)))).isInstanceOf(AiCallException.class);
+        assertThat(calls).hasValue(2);
+        assertThat(sleeps).containsExactly(Duration.ofMillis(1500));
     }
 
     @Test

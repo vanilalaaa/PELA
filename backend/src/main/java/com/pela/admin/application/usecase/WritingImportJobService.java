@@ -10,6 +10,7 @@ import com.pela.admin.application.port.out.ImportJobPort.SourceFile;
 import com.pela.admin.application.port.out.ImportJobPort.StoredJob;
 import com.pela.admin.application.port.out.ImportTriggerPort;
 import com.pela.admin.application.port.out.WritingImportJobPort;
+import com.pela.admin.application.port.out.WritingImportJobPort.Snapshot;
 import com.pela.admin.application.port.out.WritingImportJobPort.StoredEmbedding;
 import com.pela.admin.application.port.out.WritingImportJobPort.WritingPreview;
 import com.pela.admin.domain.WritingImportItem;
@@ -20,8 +21,8 @@ import com.pela.admin.domain.WritingSourceFile.Format;
 import com.pela.rag.application.port.in.EmbedWritingPromptUseCase;
 import com.pela.rag.application.port.in.FindDuplicateWritingPromptsUseCase;
 import com.pela.rag.application.port.in.FindDuplicateWritingPromptsUseCase.DuplicateWarning;
+import com.pela.rag.application.port.in.FindDuplicateWritingPromptsUseCase.EmbeddedPrompt;
 import com.pela.rag.application.port.in.FindDuplicateWritingPromptsUseCase.ImportCheck;
-import com.pela.rag.application.port.in.FindDuplicateWritingPromptsUseCase.InFileDuplicate;
 import com.pela.shared.application.port.out.AdminAuditPort;
 import com.pela.shared.application.port.out.AiCallException;
 import com.pela.shared.application.port.out.ClockPort;
@@ -42,9 +43,10 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -59,6 +61,8 @@ public class WritingImportJobService implements WritingImportJobUseCase {
     /** Bị giới hạn hạn mức (không phải theo ngày) sau khi đã backoff: chờ ít nhất chừng này rồi chạy lại. */
     static final String RATE_LIMIT_DELAY_MS = "ai.rate_limit.max_retry_after_ms";
     private static final String TARGET = "import_job";
+    private static final String IN_FILE = "DUPLICATE_IN_FILE";
+    private static final String CHECK_UNAVAILABLE = "DUPLICATE_CHECK_UNAVAILABLE";
 
     private static final Logger log = LoggerFactory.getLogger(WritingImportJobService.class);
 
@@ -154,7 +158,7 @@ public class WritingImportJobService implements WritingImportJobUseCase {
     @Override
     public WritingJobView get(UUID jobId) {
         StoredJob job = load(jobId);
-        WritingPreview preview = previews.preview(jobId).orElse(emptyPreview());
+        WritingPreview preview = previews.snapshot(jobId).map(Snapshot::preview).orElse(emptyPreview());
         List<Boolean> edited = preview.items().stream().map(i -> i.editedFrom(preview.originals())).toList();
         return new WritingJobView(job.jobId(), job.kind(), job.status(), job.attempts(), job.error(), job.createdAt(),
                 job.finishedAt(), job.file() == null ? null : job.file().filename(), preview.items(), edited,
@@ -292,10 +296,9 @@ public class WritingImportJobService implements WritingImportJobUseCase {
         ImportCheck check;
         try {
             check = duplicates.checkImportWithEmbeddings(items.stream()
-                    .map(i -> new FindDuplicateWritingPromptsUseCase.NewPrompt(i.text(), i.topic(), i.cefrLevel()))
-                    .toList());
+                    .map(WritingImportJobService::toCheck).toList());
         } catch (AiCallException e) {
-            issues.add(new Issue(null, "text", "DUPLICATE_CHECK_UNAVAILABLE",
+            issues.add(new Issue(null, "text", CHECK_UNAVAILABLE,
                     "Duplicate check is unavailable (" + e.kind() + "); recheck each prompt later"));
             items.forEach(i -> embeddings.add(null));
             return items;
@@ -308,13 +311,33 @@ public class WritingImportJobService implements WritingImportJobUseCase {
             int i = w.promptIndex();
             out.set(i, items.get(i).withDuplicates(w.existing().stream()
                     .map(e -> new Duplicate(e.questionId(), e.similarity())).toList()));
-            for (InFileDuplicate d : w.inFile()) {
-                issues.add(new Issue(i, "text", "DUPLICATE_IN_FILE", "Similar to prompt #" + (d.otherIndex() + 1)
-                        + " in this file (similarity " + String.format(java.util.Locale.ROOT, "%.2f", d.similarity())
-                        + ")"));
-            }
         }
+        issues.addAll(inFileIssues(out, embeddings));
         return out;
+    }
+
+    /** Cảnh báo trùng trong tệp, tính từ embedding đã có; thẻ chưa có embedding cho đúng chữ hiện tại thì bỏ qua. */
+    private List<Issue> inFileIssues(List<WritingImportItem> items, List<StoredEmbedding> embeddings) {
+        List<EmbeddedPrompt> embedded = new ArrayList<>();
+        for (int i = 0; i < items.size(); i++) {
+            WritingImportItem item = items.get(i);
+            StoredEmbedding e = embeddings.get(i);
+            boolean usable = matches(e, item);
+            embedded.add(new EmbeddedPrompt(toCheck(item), usable ? e.vector() : null, usable ? e.model() : null));
+        }
+        List<Issue> issues = new ArrayList<>();
+        duplicates.duplicatesInFile(embedded).forEach((i, others) -> others.forEach(d -> issues.add(new Issue(i, "text",
+                IN_FILE, "Similar to prompt #" + (d.otherIndex() + 1) + " in this file (similarity "
+                        + String.format(Locale.ROOT, "%.2f", d.similarity()) + ")"))));
+        return issues;
+    }
+
+    private static boolean matches(StoredEmbedding e, WritingImportItem item) {
+        return e != null && e.vector() != null && item.text().equals(e.text());
+    }
+
+    private static FindDuplicateWritingPromptsUseCase.NewPrompt toCheck(WritingImportItem item) {
+        return new FindDuplicateWritingPromptsUseCase.NewPrompt(item.text(), item.topic(), item.cefrLevel());
     }
 
     @Override
@@ -329,11 +352,22 @@ public class WritingImportJobService implements WritingImportJobUseCase {
     @Override
     public WritingJobView updatePreview(UUID adminId, UUID jobId, List<WritingImportItem> items) {
         requirePreviewReady(jobId);
-        WritingPreview before = previews.preview(jobId).orElse(emptyPreview());
         List<String> topics = writing.topics();
+        tx.inTransaction(() -> {
+            // Đọc dưới khoá: embedding và cảnh báo lấy từ đúng bản đang bị thay
+            WritingPreview before = lock(jobId).preview();
+            previews.replace(jobId, edited(before, items, topics));
+            audit.record(adminId, "import.update_preview", TARGET, jobId.toString(), Map.of("items", items.size()));
+            return null;
+        });
+        return get(jobId);
+    }
+
+    private WritingPreview edited(WritingPreview before, List<WritingImportItem> items, List<String> topics) {
         List<WritingImportItem> next = new ArrayList<>();
         List<StoredEmbedding> embeddings = new ArrayList<>();
-        List<Issue> issues = new ArrayList<>();
+        // Cảnh báo của cả tệp không phụ thuộc thẻ nào nên giữ nguyên
+        List<Issue> issues = new ArrayList<>(before.issues().stream().filter(i -> i.itemIndex() == null).toList());
         for (int i = 0; i < items.size(); i++) {
             WritingImportItem item = normalize(items.get(i));
             // Giữ embedding + cảnh báo trùng của thẻ có cùng chữ (thẻ có thể đổi vị trí khi Admin xoá thẻ khác)
@@ -347,21 +381,16 @@ public class WritingImportJobService implements WritingImportJobUseCase {
             }
             issues.addAll(ruleIssues(i, next.get(i), topics));
         }
-        WritingPreview after = new WritingPreview(next, before.originals(), embeddings, issues, List.of());
-        tx.inTransaction(() -> {
-            if (!previews.replace(jobId, after)) {
-                throw notEditable(jobId);
-            }
-            audit.record(adminId, "import.update_preview", TARGET, jobId.toString(), Map.of("items", next.size()));
-            return null;
-        });
-        return get(jobId);
+        // Tính lại theo vị trí mới; cặp có thẻ bị xoá hoặc đổi chữ tự mất
+        issues.addAll(inFileIssues(next, embeddings));
+        return new WritingPreview(next, before.originals(), embeddings, issues, List.of());
     }
 
     @Override
     public WritingJobView recheck(UUID adminId, UUID jobId, int itemIndex) {
         requirePreviewReady(jobId);
-        WritingPreview before = previews.preview(jobId).orElse(emptyPreview());
+        Snapshot read = snapshot(jobId);
+        WritingPreview before = read.preview();
         if (itemIndex < 0 || itemIndex >= before.items().size()) {
             throw new ValidationFailedException("VALIDATION_FAILED", "itemIndex is out of range",
                     List.of(Map.of("field", "itemIndex", "code", "OUT_OF_RANGE")));
@@ -369,8 +398,7 @@ public class WritingImportJobService implements WritingImportJobUseCase {
         WritingImportItem item = before.items().get(itemIndex);
         ImportCheck check;
         try {
-            check = duplicates.checkImportWithEmbeddings(List.of(
-                    new FindDuplicateWritingPromptsUseCase.NewPrompt(item.text(), item.topic(), item.cefrLevel())));
+            check = duplicates.recheck(toCheck(item));
         } catch (AiCallException e) {
             throw new ServiceUnavailableException("EMBEDDING_UNAVAILABLE", "Embedding service is unavailable", null);
         }
@@ -380,16 +408,17 @@ public class WritingImportJobService implements WritingImportJobUseCase {
         items.set(itemIndex, item.withDuplicates(found));
         List<StoredEmbedding> embeddings = new ArrayList<>(padded(before.embeddings(), items.size()));
         embeddings.set(itemIndex, new StoredEmbedding(item.text(), check.embeddings().getFirst(), check.model()));
-        // Cảnh báo "không kiểm trùng được" của cả tệp giữ nguyên tới khi Admin kiểm lại; trùng trong tệp tính lại
-        // cho thẻ này
+        // Trùng trong tệp tính lại cho mọi thẻ (cả thẻ trỏ tới thẻ này). Cảnh báo "không kiểm trùng được" của cả tệp
+        // chỉ hết khi mọi thẻ đã có embedding.
+        boolean allChecked = IntStream.range(0, items.size()).allMatch(i -> matches(embeddings.get(i), items.get(i)));
         List<Issue> issues = new ArrayList<>(before.issues().stream()
-                .filter(i -> !(Objects.equals(i.itemIndex(), itemIndex) && "DUPLICATE_IN_FILE".equals(i.code())))
+                .filter(i -> !IN_FILE.equals(i.code()) && !(allChecked && CHECK_UNAVAILABLE.equals(i.code())))
                 .toList());
+        issues.addAll(inFileIssues(items, embeddings));
         WritingPreview after = new WritingPreview(items, before.originals(), embeddings, issues, List.of());
         tx.inTransaction(() -> {
-            if (!previews.replace(jobId, after)) {
-                throw notEditable(jobId);
-            }
+            requireUnchanged(lock(jobId), read);
+            previews.replace(jobId, after);
             audit.record(adminId, "import.reprocess", TARGET, jobId.toString(), Map.of("itemIndex", itemIndex,
                     "duplicates", found.size()));
             return null;
@@ -402,7 +431,8 @@ public class WritingImportJobService implements WritingImportJobUseCase {
     @Override
     public SaveResult save(UUID adminId, UUID jobId) {
         StoredJob job = requirePreviewReady(jobId);
-        WritingPreview preview = previews.preview(jobId).orElse(emptyPreview());
+        Snapshot read = snapshot(jobId);
+        WritingPreview preview = read.preview();
         if (preview.items().isEmpty()) {
             throw new ValidationFailedException("VALIDATION_FAILED", "There is no prompt to save", null);
         }
@@ -423,7 +453,7 @@ public class WritingImportJobService implements WritingImportJobUseCase {
         for (int i = 0; i < preview.items().size(); i++) {
             WritingImportItem item = preview.items().get(i);
             StoredEmbedding e = stored.get(i);
-            if (e != null && e.vector() != null && item.text().equals(e.text()) && model.equals(e.model())) {
+            if (matches(e, item) && model.equals(e.model())) {
                 vectors.add(new EmbedWritingPromptUseCase.PromptEmbedding(e.vector(), e.model()));
                 continue;
             }
@@ -435,6 +465,8 @@ public class WritingImportJobService implements WritingImportJobUseCase {
         }
         List<UUID> itemIds = new ArrayList<>();
         tx.inTransaction(() -> {
+            // Gọi embedding có thể mất vài giây: bản xem trước bị sửa trong lúc đó thì không lưu bản cũ đè lên
+            requireUnchanged(lock(jobId), read);
             for (int i = 0; i < preview.items().size(); i++) {
                 UUID id = ids.newId();
                 writing.create(toNewPrompt(id, preview.items().get(i), adminId), vectors.get(i).vector(),
@@ -490,6 +522,21 @@ public class WritingImportJobService implements WritingImportJobUseCase {
             out.add(null);
         }
         return out.subList(0, size);
+    }
+
+    private Snapshot snapshot(UUID jobId) {
+        return previews.snapshot(jobId).orElseThrow(() -> notEditable(jobId));
+    }
+
+    private Snapshot lock(UUID jobId) {
+        return previews.lockPreviewReady(jobId).orElseThrow(() -> notEditable(jobId));
+    }
+
+    private static void requireUnchanged(Snapshot now, Snapshot read) {
+        if (!now.version().equals(read.version())) {
+            throw new ConflictException("IMPORT_PREVIEW_CHANGED",
+                    "The preview was edited while this request was running; reload it and try again", null);
+        }
     }
 
     private static WritingPreview emptyPreview() {
