@@ -1978,7 +1978,9 @@ paths:
       summary: Báo cáo sự cố kèm ngữ cảnh (UC-31); idempotent theo reportId do client sinh
       description: |
         Gửi lại cùng `reportId` trả lại báo cáo cũ (200). `context` chỉ nhận các khoá screen, appVersion, device, os
-        (mỗi giá trị ≤ 100 ký tự). `questionId`/`clipId` không tồn tại thì bỏ qua. Ảnh chụp chưa hỗ trợ.
+        (mỗi giá trị ≤ 100 ký tự). `questionId`/`clipId` không tồn tại thì bỏ qua. Ảnh chụp: gọi
+        `POST /app-reports/screenshot-upload`, PUT ảnh lên `uploadUrl`, rồi gửi `path` ở `screenshotPath`. 422 nếu `path`
+        không phải của người gọi, đã dùng cho báo cáo khác, hoặc tệp sai kiểu / quá lớn. Đóng báo cáo thì ảnh bị xoá (DI-7).
       operationId: reportAppIssue
       tags: [feedback]
       requestBody:
@@ -2002,6 +2004,38 @@ paths:
         '409':
           description: "REPORT_ID_CONFLICT - reportId đã thuộc người khác"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /app-reports/screenshot-upload:
+    post:
+      summary: Cấp URL ký để tải ảnh chụp của báo cáo sự cố lên bucket riêng tư (UC-31, SEC-7)
+      description: |
+        Chỉ image/jpeg và image/png, tối đa `report.screenshot_max_kb` (2 MB). App PUT ảnh lên `uploadUrl` với header
+        `Content-Type` đúng kiểu đã khai; URL dùng một lần, hiệu lực đến `expiresAt` (2 giờ).
+      operationId: createAppReportScreenshotUpload
+      tags: [feedback]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [contentType, bytes]
+              properties:
+                contentType: {type: string, enum: [image/jpeg, image/png]}
+                bytes: {type: integer, format: int64, minimum: 1, description: Dung lượng ảnh}
+      responses:
+        '200':
+          description: URL tải lên
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [path, uploadUrl, expiresAt]
+                properties:
+                  path: {type: string, description: Gửi lại ở `screenshotPath`}
+                  uploadUrl: {type: string}
+                  expiresAt: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/ValidationFailed'}
   /settings/help:
     get:
@@ -5329,6 +5363,7 @@ components:
             os: {type: string, maxLength: 100}
         questionId: {type: [string, 'null'], format: uuid}
         clipId: {type: [string, 'null'], format: uuid}
+        screenshotPath: {type: [string, 'null'], maxLength: 255, description: '`path` do POST /app-reports/screenshot-upload trả về'}
     WritingDraftCreateRequest:
       type: object
       required: [draftId]

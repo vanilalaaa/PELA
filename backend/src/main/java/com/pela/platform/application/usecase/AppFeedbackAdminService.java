@@ -150,7 +150,7 @@ public class AppFeedbackAdminService implements AppFeedbackAdminUseCase {
     /** DI-7: Storage lỗi thì giữ đường dẫn để job dọn thử lại (K29). */
     private boolean deleteScreenshot(UUID reportId, String path) {
         try {
-            storage.delete(StoragePort.IMPORTS_BUCKET, path);
+            storage.delete(StoragePort.APP_REPORT_SCREENSHOTS_BUCKET, path);
             port.clearScreenshot(reportId);
             return true;
         } catch (RuntimeException ex) {
@@ -177,7 +177,7 @@ public class AppFeedbackAdminService implements AppFeedbackAdminUseCase {
         Screenshot screenshot = null;
         if ("open".equals(r.status()) && r.screenshotPath() != null) {
             try {
-                screenshot = new Screenshot(storage.signedUrl(StoragePort.IMPORTS_BUCKET, r.screenshotPath(),
+                screenshot = new Screenshot(storage.signedUrl(StoragePort.APP_REPORT_SCREENSHOTS_BUCKET, r.screenshotPath(),
                         SCREENSHOT_TTL), clock.now().plus(SCREENSHOT_TTL));
             } catch (RuntimeException ex) {
                 log.warn("Screenshot signing failed: reportId={}", r.reportId());

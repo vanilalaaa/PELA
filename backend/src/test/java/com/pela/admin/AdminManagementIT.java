@@ -311,7 +311,7 @@ class AdminManagementIT extends PostgresIntegrationTest {
                 """, reportId, learner);
         jdbc.update("INSERT INTO app_rating (user_id, stars, comment) VALUES (?, 4, 'ok')", learner);
         jdbc.update("UPDATE app_report SET screenshot_path = 'reports/shot.png' WHERE report_id = ?", reportId);
-        org.mockito.Mockito.when(storage.signedUrl(eq(StoragePort.IMPORTS_BUCKET), eq("reports/shot.png"), org.mockito.ArgumentMatchers.any()))
+        org.mockito.Mockito.when(storage.signedUrl(eq(StoragePort.APP_REPORT_SCREENSHOTS_BUCKET), eq("reports/shot.png"), org.mockito.ArgumentMatchers.any()))
                 .thenReturn("https://signed.example.test/shot");
         call(admin, get("/v1/admin/app-reports/" + reportId)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.context.screen").value("home"))
@@ -324,7 +324,7 @@ class AdminManagementIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.counts.open").isNumber());
         call(admin, get("/v1/admin/app-reports").param("source", "email")).andExpect(status().isUnprocessableEntity());
         // K29: Storage lỗi lần đầu → giữ đường dẫn, job dọn thử lại
-        doThrow(new StoragePort.StorageException("down", null)).when(storage).delete(StoragePort.IMPORTS_BUCKET, "reports/shot.png");
+        doThrow(new StoragePort.StorageException("down", null)).when(storage).delete(StoragePort.APP_REPORT_SCREENSHOTS_BUCKET, "reports/shot.png");
         json(admin, post("/v1/admin/app-reports/" + reportId + "/resolve"), "{\"note\":\"fixed in 1.0.1\"}")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("resolved"))
                 .andExpect(jsonPath("$.resolutionNote").value("fixed in 1.0.1"));

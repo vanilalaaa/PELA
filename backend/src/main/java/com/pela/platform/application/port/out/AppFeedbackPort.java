@@ -14,6 +14,9 @@ public interface AppFeedbackPort {
     /** questionId/clipId không tồn tại thì lưu null. @return false nếu report_id đã có */
     boolean insertReport(NewReport report);
 
+    /** Ảnh đã gắn với một báo cáo nào đó chưa. */
+    boolean screenshotInUse(String path);
+
     java.util.List<ReportRow> pageReports(ReportFilter filter, int offset, int limit);
 
     long countReports(ReportFilter filter);
@@ -64,7 +67,7 @@ public interface AppFeedbackPort {
     }
 
     record NewReport(UUID reportId, UUID userId, String category, String message, String source,
-            Map<String, String> context, UUID questionId, UUID clipId, Instant createdAt) {
+            Map<String, String> context, UUID questionId, UUID clipId, String screenshotPath, Instant createdAt) {
     }
 
     record StoredReport(UUID reportId, UUID userId, String status, Instant createdAt) {

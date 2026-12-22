@@ -80,6 +80,21 @@ public class JdbcImportJobAdapter implements ImportJobPort {
     }
 
     @Override
+    public List<UUID> draftAudioToPurge(Instant finishedBefore, int limit) {
+        return jdbc.queryForList("""
+                SELECT job_id FROM import_job
+                WHERE draft_audio_deleted_at IS NULL AND kind = 'listening_csv' AND status IN ('saved', 'cancelled')
+                  AND finished_at < ?
+                ORDER BY finished_at LIMIT ?
+                """, UUID.class, Timestamp.from(finishedBefore), limit);
+    }
+
+    @Override
+    public void markDraftAudioDeleted(UUID jobId, Instant at) {
+        jdbc.update("UPDATE import_job SET draft_audio_deleted_at = ? WHERE job_id = ?", Timestamp.from(at), jobId);
+    }
+
+    @Override
     public boolean isSourceDeleted(UUID jobId) {
         return !jdbc.queryForList("SELECT 1 FROM import_job WHERE job_id = ? AND source_deleted_at IS NOT NULL",
                 Integer.class, jobId).isEmpty();

@@ -67,6 +67,11 @@ public interface ImportJobPort {
 
     boolean isSourceDeleted(UUID jobId);
 
+    /** Job Listening đã lưu hoặc huỷ trước {@code finishedBefore} mà chưa xác nhận hết WAV nháp (DI-9). */
+    List<UUID> draftAudioToPurge(Instant finishedBefore, int limit);
+
+    void markDraftAudioDeleted(UUID jobId, Instant at);
+
     /** preview_ready → saved, ghi clip_id đã tạo; false nếu job không còn preview_ready. */
     boolean markSaved(UUID jobId, List<StoredClip> clips, Instant at);
 }

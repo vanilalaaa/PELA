@@ -80,6 +80,10 @@ pela:
     writing-grading-delay: PT60S
     # DI-9: xoá tệp nguồn của job nhập quá import.source_retention_days ngày (mặc định 04:30 mỗi ngày)
     import-source-purge-cron: "0 30 4 * * *"
+    # DI-9: xoá WAV nháp còn sót của job nhập đã lưu hoặc huỷ (khoảng nghỉ giữa 2 lần chạy)
+    import-draft-audio-purge-delay: PT15M
+    # DI-6: xoá thông báo trong app quá notification.retention_days ngày (mặc định 04:00 mỗi ngày)
+    notification-purge-cron: "0 0 4 * * *"
     # BR-12: kiểm tra mỗi phút; chỉ tính lại leaderboard_entry khi quá system_setting leaderboard.recompute_minutes
     leaderboard-check-delay: PT1M
     # CI-2: nhắc học hằng ngày và "sắp mất streak" theo giờ local (mỗi loại tối đa 1 lần/ngày/learner)

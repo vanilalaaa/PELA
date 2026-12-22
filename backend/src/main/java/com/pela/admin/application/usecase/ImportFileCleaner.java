@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 /**
  * DI-9: audio nháp (WAV TTS ở {@code imports/jobs/{jobId}/}) bị xoá khi job nhập được lưu, huỷ hoặc xử lý lại; tệp nguồn
  * giữ {@code import.source_retention_days} ngày rồi job dọn. Lỗi Storage chỉ ghi log: dọn là việc phụ, không làm hỏng
- * thao tác chính (job dọn tệp nguồn chạy lại hằng ngày).
+ * thao tác chính, job dọn sẽ thử lại.
  */
 @Component
 public class ImportFileCleaner {
@@ -22,8 +22,8 @@ public class ImportFileCleaner {
         this.storage = storage;
     }
 
-    /** Xoá mọi WAV nháp của job (cả bản cũ đã bị sinh lại); trả số tệp đã xoá. */
-    public int deleteDraftAudio(UUID jobId) {
+    /** Xoá mọi WAV nháp của job (cả bản cũ đã bị sinh lại); false nếu Storage lỗi nên có thể còn sót. */
+    public boolean deleteDraftAudio(UUID jobId) {
         int deleted = 0;
         try {
             for (String path : storage.list(StoragePort.IMPORTS_BUCKET, "jobs/" + jobId)) {
@@ -32,10 +32,11 @@ public class ImportFileCleaner {
                     deleted++;
                 }
             }
+            return true;
         } catch (RuntimeException e) {
             log.warn("Could not delete draft audio: job={}, deleted={}, {}", jobId, deleted, e.getClass().getSimpleName());
+            return false;
         }
-        return deleted;
     }
 
     /** Xoá tệp nguồn; false nếu Storage lỗi (để job thử lại lần sau). */

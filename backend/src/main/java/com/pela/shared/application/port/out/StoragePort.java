@@ -16,6 +16,8 @@ public interface StoragePort {
     String AVATARS_BUCKET = "avatars";
     /** Ảnh/audio từ vựng, đọc công khai, chỉ backend ghi (ADR 0010). */
     String VOCABULARY_MEDIA_BUCKET = "vocabulary-media";
+    /** Ảnh chụp đính kèm báo cáo sự cố (UC-31, SEC-7); learner tải lên bằng URL ký, chỉ Admin xem. */
+    String APP_REPORT_SCREENSHOTS_BUCKET = "app-report-screenshots";
 
     /** Thời hạn URL tải lên của {@link #signedUploadUrl} (Supabase cố định 2 giờ). */
     java.time.Duration SIGNED_UPLOAD_TTL = java.time.Duration.ofHours(2);

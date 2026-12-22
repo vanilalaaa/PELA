@@ -1220,9 +1220,32 @@ export interface paths {
         /**
          * Báo cáo sự cố kèm ngữ cảnh (UC-31); idempotent theo reportId do client sinh
          * @description Gửi lại cùng `reportId` trả lại báo cáo cũ (200). `context` chỉ nhận các khoá screen, appVersion, device, os
-         *     (mỗi giá trị ≤ 100 ký tự). `questionId`/`clipId` không tồn tại thì bỏ qua. Ảnh chụp chưa hỗ trợ.
+         *     (mỗi giá trị ≤ 100 ký tự). `questionId`/`clipId` không tồn tại thì bỏ qua. Ảnh chụp: gọi
+         *     `POST /app-reports/screenshot-upload`, PUT ảnh lên `uploadUrl`, rồi gửi `path` ở `screenshotPath`. 422 nếu `path`
+         *     không phải của người gọi, đã dùng cho báo cáo khác, hoặc tệp sai kiểu / quá lớn. Đóng báo cáo thì ảnh bị xoá (DI-7).
          */
         post: operations["reportAppIssue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app-reports/screenshot-upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cấp URL ký để tải ảnh chụp của báo cáo sự cố lên bucket riêng tư (UC-31, SEC-7)
+         * @description Chỉ image/jpeg và image/png, tối đa `report.screenshot_max_kb` (2 MB). App PUT ảnh lên `uploadUrl` với header
+         *     `Content-Type` đúng kiểu đã khai; URL dùng một lần, hiệu lực đến `expiresAt` (2 giờ).
+         */
+        post: operations["createAppReportScreenshotUpload"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3393,6 +3416,8 @@ export interface components {
             questionId?: string | null;
             /** Format: uuid */
             clipId?: string | null;
+            /** @description `path` do POST /app-reports/screenshot-upload trả về */
+            screenshotPath?: string | null;
         };
         WritingDraftCreateRequest: {
             /** Format: uuid */
@@ -7624,6 +7649,46 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    createAppReportScreenshotUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    contentType: "image/jpeg" | "image/png";
+                    /**
+                     * Format: int64
+                     * @description Dung lượng ảnh
+                     */
+                    bytes: number;
+                };
+            };
+        };
+        responses: {
+            /** @description URL tải lên */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Gửi lại ở `screenshotPath` */
+                        path: string;
+                        uploadUrl: string;
+                        /** Format: date-time */
+                        expiresAt: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             422: components["responses"]["ValidationFailed"];
         };
     };

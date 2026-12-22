@@ -130,9 +130,11 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
 - **`friend_overtake` (xong 22/12/2026):** ADR 0009 mục 9.
 - **Mobile - hộp thư:** kiểu `AppNotification` (mock) còn `title`/`body`; khi nối API thì dựng từ `type`, `payload`,
   `actor`.
-- **Ảnh chụp trong báo cáo sự cố (UC-31, `app_report.screenshot_path`):** chưa hỗ trợ tải ảnh. Cần signed upload URL
-  vào bucket riêng tư và xoá khi đóng báo cáo (DI-7).
-- **Dọn thông báo cũ (giữ 90 ngày):** chưa có job xoá.
+- **Ảnh chụp trong báo cáo sự cố (UC-31, backend xong 22/12/2026):** `POST /app-reports/screenshot-upload` + `screenshotPath`
+  (V35). **Còn lại:** tạo bucket riêng tư `app-report-screenshots` (backend/README.md); mobile chụp và tải ảnh. Ảnh đã tải lên
+  mà không gửi báo cáo thì chưa có job dọn.
+- **Dọn thông báo cũ (DI-6, xong 22/12/2026):** `NotificationPurgeJob`, 04:00 mỗi ngày.
+- **Xoá báo cáo đã đóng quá 12 tháng (DI-7):** có setting `report.closed_retention_days` nhưng chưa có job.
 - **Job nhắc học quét toàn bộ learner mỗi 15 phút:** theo lô 500; quy mô lớn thì lọc theo giờ local trong SQL.
 
 ## Listening

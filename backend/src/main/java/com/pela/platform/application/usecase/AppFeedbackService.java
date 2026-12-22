@@ -4,24 +4,37 @@ import com.pela.platform.application.port.in.AppFeedbackUseCase;
 import com.pela.platform.application.port.out.AppFeedbackPort;
 import com.pela.platform.application.port.out.AppFeedbackPort.NewReport;
 import com.pela.platform.domain.AppFeedbackPolicy;
+import com.pela.platform.domain.ReportScreenshot;
 import com.pela.shared.application.port.out.ClockPort;
 import com.pela.shared.application.port.out.IdGeneratorPort;
+import com.pela.shared.application.port.out.SettingsPort;
+import com.pela.shared.application.port.out.StoragePort;
 import com.pela.shared.domain.exception.ConflictException;
 import com.pela.shared.domain.exception.ValidationFailedException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 @Service
 public class AppFeedbackService implements AppFeedbackUseCase {
 
+    private static final Logger log = LoggerFactory.getLogger(AppFeedbackService.class);
+    static final String SCREENSHOT_MAX_KB = "report.screenshot_max_kb";
+
     private final AppFeedbackPort port;
     private final ClockPort clock;
     private final IdGeneratorPort ids;
+    private final StoragePort storage;
+    private final SettingsPort settings;
 
-    public AppFeedbackService(AppFeedbackPort port, ClockPort clock, IdGeneratorPort ids) {
+    public AppFeedbackService(AppFeedbackPort port, ClockPort clock, IdGeneratorPort ids, StoragePort storage,
+            SettingsPort settings) {
+        this.storage = storage;
+        this.settings = settings;
         this.port = port;
         this.clock = clock;
         this.ids = ids;
@@ -39,6 +52,51 @@ public class AppFeedbackService implements AppFeedbackUseCase {
     }
 
     @Override
+    public ScreenshotUpload signScreenshotUpload(UUID userId, String contentType, Long bytes) {
+        String extension = ReportScreenshot.extension(contentType).orElseThrow(() -> invalid("contentType"));
+        if (bytes == null || bytes < 1 || bytes > maxScreenshotBytes()) {
+            throw invalid("bytes");
+        }
+        String path = ReportScreenshot.path(userId, ids.newId(), extension);
+        Instant expiresAt = clock.now().plus(StoragePort.SIGNED_UPLOAD_TTL);
+        return new ScreenshotUpload(path, storage.signedUploadUrl(StoragePort.APP_REPORT_SCREENSHOTS_BUCKET, path),
+                expiresAt);
+    }
+
+    private long maxScreenshotBytes() {
+        return settings.requiredInt(SCREENSHOT_MAX_KB) * 1024L;
+    }
+
+    /**
+     * App tải ảnh thẳng lên Storage nên kiểm lại tệp thật; tệp sai bị xoá. Storage lỗi thì vẫn nhận báo cáo: nội dung
+     * learner viết quan trọng hơn ảnh.
+     */
+    private String checkedScreenshot(UUID userId, String path) {
+        if (path == null) {
+            return null;
+        }
+        if (!ReportScreenshot.belongsTo(userId, path) || port.screenshotInUse(path)) {
+            throw invalid("screenshotPath");
+        }
+        byte[] content;
+        try {
+            content = storage.download(StoragePort.APP_REPORT_SCREENSHOTS_BUCKET, path);
+        } catch (StoragePort.StorageException e) {
+            log.warn("App report screenshot could not be checked");
+            return path;
+        }
+        if (content == null || content.length > maxScreenshotBytes() || !ReportScreenshot.matchesContent(path, content)) {
+            try {
+                storage.delete(StoragePort.APP_REPORT_SCREENSHOTS_BUCKET, path);
+            } catch (StoragePort.StorageException e) {
+                log.warn("Rejected app report screenshot could not be deleted");
+            }
+            throw invalid("screenshotPath");
+        }
+        return path;
+    }
+
+    @Override
     public AppReportReceipt report(UUID userId, ReportCommand c) {
         if (c.reportId() == null) {
             throw invalid("reportId");
@@ -51,9 +109,10 @@ public class AppFeedbackService implements AppFeedbackUseCase {
         AppFeedbackPolicy.checkReport(c.category(), message, c.source(), c.context()).ifPresent(f -> {
             throw invalid(f);
         });
+        String screenshot = checkedScreenshot(userId, c.screenshotPath());
         Instant now = clock.now();
         boolean inserted = port.insertReport(new NewReport(c.reportId(), userId, c.category(), message, c.source(),
-                c.context() == null ? Map.of() : c.context(), c.questionId(), c.clipId(), now));
+                c.context() == null ? Map.of() : c.context(), c.questionId(), c.clipId(), screenshot, now));
         if (!inserted) {
             return port.findReport(c.reportId()).map(r -> receipt(userId, r)).orElseThrow(() -> invalid("reportId"));
         }
