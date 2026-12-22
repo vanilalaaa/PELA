@@ -152,6 +152,13 @@ Admin-web lấy `docs/architecture/Thiet_Ke_Clean_Architect-SRS4.3.md` (Bảng 6
 - Tài khoản người học (đợt 3): kỳ Ngày/Tuần/Tháng/Năm chỉ là nút nhanh đặt khoảng "Ngày đăng ký" ở client (hôm nay, 7 ngày, 30 ngày, 12 tháng tính lùi từ hôm nay theo giờ Việt Nam); server chỉ nhận `registeredFrom/registeredTo`, **không có tham số `period`**. Chi tiết xem API-41…44.
 - Report (đợt 4): bỏ qua hàng loạt Report người dùng là API-33, chỉ chạy mock và **ẩn khi chạy API thật** (không gọi `ignore` tuần tự). Mock dùng `POST /admin/reports/ignore-batch` do FE tự đặt để mô phỏng, không có trong thiết kế. Các endpoint còn lại (API-45…49) đều có trong Bảng 6.13 nên màn Report đặt `'api'`.
 
+## Trả lời Admin A2: Dashboard, Đánh giá app (API-71, API-72)
+
+- **API-71, backend xong (22/12)**: `GET /admin/dashboard` luôn trả `previous {from, to, newLearners, newLearnerSeries, totalLearners, lessonsCompleted}`. Chuỗi kỳ trước có cùng số điểm với kỳ này. `totalLearners`, `lessonsCompleted` là số tính tới hết ngày này của tháng trước, không theo `range`; tài khoản nay đã xoá hoặc chờ xoá không được tính. `learnersByLevel` là ảnh chụp tại thời điểm xem, không theo `range` (hệ thống không lưu lịch sử đổi cấp).
+- **API-72, backend xong (22/12)**: `GET /admin/app-ratings` nhận `stars` (1–5) và `range=week` (7 điểm theo ngày); mỗi mục có `reviewer {userId, fullName, avatarUrl}`. `stars` chỉ lọc `items` và `total`. Tài khoản đã xoá hẳn thì `reviewer` và `userId` đều null.
+- **`generatedAt`**: không thêm, backend không cache số liệu Dashboard.
+- **Admin-web cần làm**: bỏ `pendingContracts.ts` của Dashboard, bật `starsFilter`, `weekRange`, `reviewer` ở chế độ API. Sau đó backend chuyển `previous` và `reviewer` thành bắt buộc trong openapi; hiện để tuỳ chọn cho khớp kiểu tạm của admin-web. `userId` của mục đánh giá cũng cần đổi thành nullable.
+
 ## Đối chiếu lô G (backend đã làm) với yêu cầu admin-web
 
 Nguyên tắc (chốt 07/12/2026): một quy ước cho toàn bộ API. Backend làm những chỗ thiếu tính năng; admin-web đổi những chỗ chỉ

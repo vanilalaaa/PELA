@@ -94,7 +94,10 @@ public class JdbcAppFeedbackAdapter implements AppFeedbackPort {
     @Override
     public Map<java.time.LocalDate, TrendPoint> ratingTrend(Instant from, Instant to, java.time.ZoneId zone,
             String unit) {
-        String trunc = "month".equals(unit) ? "month" : "week";
+        String trunc = switch (unit) {
+            case "day", "week", "month" -> unit;
+            default -> throw new IllegalArgumentException("Unsupported trend unit: " + unit);
+        };
         Map<java.time.LocalDate, TrendPoint> out = new LinkedHashMap<>();
         jdbc.query("""
                 SELECT date_trunc(?, created_at AT TIME ZONE ?)::date AS p, avg(stars) AS a, count(*) AS n
@@ -127,18 +130,20 @@ public class JdbcAppFeedbackAdapter implements AppFeedbackPort {
     }
 
     @Override
-    public List<RatingRow> pageRatings(int offset, int limit) {
+    public List<RatingRow> pageRatings(Integer stars, int offset, int limit) {
         return jdbc.query("""
                 SELECT rating_id, user_id, stars, comment, app_version, created_at FROM app_rating
+                WHERE (?::int IS NULL OR stars = ?::int)
                 ORDER BY created_at DESC, rating_id OFFSET ? LIMIT ?
                 """, (rs, i) -> new RatingRow(rs.getObject("rating_id", UUID.class),
                 rs.getObject("user_id", UUID.class), rs.getInt("stars"), rs.getString("comment"),
-                rs.getString("app_version"), rs.getTimestamp("created_at").toInstant()), offset, limit);
+                rs.getString("app_version"), rs.getTimestamp("created_at").toInstant()), stars, stars, offset, limit);
     }
 
     @Override
-    public long countRatings() {
-        Long n = jdbc.queryForObject("SELECT count(*) FROM app_rating", Long.class);
+    public long countRatings(Integer stars) {
+        Long n = jdbc.queryForObject("SELECT count(*) FROM app_rating WHERE (?::int IS NULL OR stars = ?::int)",
+                Long.class, stars, stars);
         return n == null ? 0 : n;
     }
 

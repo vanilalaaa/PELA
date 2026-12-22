@@ -48,6 +48,15 @@ public interface UserAdministrationUseCase {
 
     LearnerCounts learnerCounts(Instant from, Instant to, ZoneId zone);
 
+    /** Số learner đăng ký theo ngày ở {@code zone}, created_at trong [from, to); ngày không có ai thì không có khoá. */
+    Map<LocalDate, Long> newLearnersPerDay(Instant from, Instant to, ZoneId zone);
+
+    /**
+     * API-71: số learner đã đăng ký trước {@code before}, cùng điều kiện với {@code totalLearners}. Tài khoản đã xoá
+     * hẳn hoặc đang chờ xoá không được tính, kể cả khi lúc đó còn hoạt động.
+     */
+    long learnersRegisteredBefore(Instant before);
+
     /** K21: số tài khoản còn chờ đồng bộ cấm/gỡ cấm sang Supabase Auth. */
     long pendingAuthSync();
 

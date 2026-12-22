@@ -1628,9 +1628,9 @@ export interface paths {
         };
         /**
          * Đánh giá ứng dụng (UC-28) - tổng hợp, xu hướng và danh sách
-         * @description `trend` (Admin.Ratings.View, K26): trung bình theo tuần (range=month: 12 tuần gần nhất, tuần bắt đầu thứ Hai)
+         * @description `trend` (Admin.Ratings.View, K26): trung bình theo ngày (range=week: 7 ngày gần nhất), theo tuần (range=month: 12 tuần gần nhất, tuần bắt đầu thứ Hai)
          *     hoặc theo tháng (range=year: 12 tháng gần nhất), theo admin.dashboard_timezone. Kỳ không có đánh giá: count = 0,
-         *     average = null.
+         *     average = null. `stars` chỉ lọc `items` và `total`; `summary` và `trend` luôn tính trên mọi đánh giá (API-72).
          */
         get: operations["listAppRatings"];
         put?: never;
@@ -8163,13 +8163,30 @@ export interface operations {
                             period: string;
                             count: number;
                         }[];
-                        /** @description Khoá A1..C2 và unassigned (chưa xếp trình độ) */
+                        /** @description Khoá A1..C2 và unassigned (chưa xếp trình độ); số tại thời điểm xem, không theo range */
                         learnersByLevel: {
                             [key: string]: number;
                         };
                         recentActivity: components["schemas"]["AdminLogEntry"][];
                         /** @description Số tài khoản còn chờ đồng bộ khoá/mở khoá sang Supabase Auth (K21); > 0 thì admin-web cảnh báo */
                         pendingAuthSync: number;
+                        /** @description Số liệu để so sánh (API-71), server luôn trả đủ các trường. from..to là kỳ liền trước, newLearnerSeries có cùng số điểm với kỳ này */
+                        previous?: {
+                            /** Format: date */
+                            from?: string;
+                            /** Format: date */
+                            to?: string;
+                            newLearners: number;
+                            newLearnerSeries: {
+                                /** Format: date */
+                                period: string;
+                                count: number;
+                            }[];
+                            /** @description Tổng learner tính tới hết ngày này của tháng trước (không theo range); không tính tài khoản nay đã xoá hoặc chờ xoá */
+                            totalLearners?: number;
+                            /** @description Tổng Lesson hoàn thành tính tới hết ngày này của tháng trước (không theo range); làm lại không tính */
+                            lessonsCompleted?: number;
+                        };
                     };
                 };
             };
@@ -8691,7 +8708,8 @@ export interface operations {
     listAppRatings: {
         parameters: {
             query?: {
-                range?: "month" | "year";
+                range?: "week" | "month" | "year";
+                stars?: number;
                 page?: number;
                 limit?: number;
             };
@@ -8730,6 +8748,14 @@ export interface operations {
                             ratingId: string;
                             /** Format: uuid */
                             userId: string;
+                            /** @description Người đánh giá (API-72), server luôn trả; null khi tài khoản đã xoá hẳn */
+                            reviewer?: {
+                                /** Format: uuid */
+                                userId: string;
+                                fullName: string | null;
+                                /** @description URL ký tạm */
+                                avatarUrl: string | null;
+                            } | null;
                             stars: number;
                             comment?: string | null;
                             appVersion?: string | null;

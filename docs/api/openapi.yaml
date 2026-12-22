@@ -2394,9 +2394,27 @@ paths:
                       properties:
                         period: {type: string, format: date, description: Ngày (week/month) hoặc ngày đầu tháng (year)}
                         count: {type: integer}
-                  learnersByLevel: {type: object, additionalProperties: {type: integer}, description: Khoá A1..C2 và unassigned (chưa xếp trình độ)}
+                  learnersByLevel: {type: object, additionalProperties: {type: integer}, description: "Khoá A1..C2 và unassigned (chưa xếp trình độ); số tại thời điểm xem, không theo range"}
                   recentActivity: {type: array, items: {$ref: '#/components/schemas/AdminLogEntry'}}
                   pendingAuthSync: {type: integer, description: "Số tài khoản còn chờ đồng bộ khoá/mở khoá sang Supabase Auth (K21); > 0 thì admin-web cảnh báo"}
+                  previous:
+                    type: object
+                    description: "Số liệu để so sánh (API-71), server luôn trả đủ các trường. from..to là kỳ liền trước, newLearnerSeries có cùng số điểm với kỳ này"
+                    required: [newLearners, newLearnerSeries]
+                    properties:
+                      from: {type: string, format: date}
+                      to: {type: string, format: date}
+                      newLearners: {type: integer}
+                      newLearnerSeries:
+                        type: array
+                        items:
+                          type: object
+                          required: [period, count]
+                          properties:
+                            period: {type: string, format: date}
+                            count: {type: integer}
+                      totalLearners: {type: integer, description: "Tổng learner tính tới hết ngày này của tháng trước (không theo range); không tính tài khoản nay đã xoá hoặc chờ xoá"}
+                      lessonsCompleted: {type: integer, description: "Tổng Lesson hoàn thành tính tới hết ngày này của tháng trước (không theo range); làm lại không tính"}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403':
           description: ADMIN_REQUIRED
@@ -2721,13 +2739,14 @@ paths:
     get:
       summary: Đánh giá ứng dụng (UC-28) - tổng hợp, xu hướng và danh sách
       description: |
-        `trend` (Admin.Ratings.View, K26): trung bình theo tuần (range=month: 12 tuần gần nhất, tuần bắt đầu thứ Hai)
+        `trend` (Admin.Ratings.View, K26): trung bình theo ngày (range=week: 7 ngày gần nhất), theo tuần (range=month: 12 tuần gần nhất, tuần bắt đầu thứ Hai)
         hoặc theo tháng (range=year: 12 tháng gần nhất), theo admin.dashboard_timezone. Kỳ không có đánh giá: count = 0,
-        average = null.
+        average = null. `stars` chỉ lọc `items` và `total`; `summary` và `trend` luôn tính trên mọi đánh giá (API-72).
       operationId: listAppRatings
       tags: [admin]
       parameters:
-        - {name: range, in: query, schema: {type: string, enum: [month, year], default: month}}
+        - {name: range, in: query, schema: {type: string, enum: [week, month, year], default: month}}
+        - {name: stars, in: query, schema: {type: integer, minimum: 1, maximum: 5}}
         - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
       responses:
@@ -2763,6 +2782,14 @@ paths:
                       properties:
                         ratingId: {type: string, format: uuid}
                         userId: {type: string, format: uuid}
+                        reviewer:
+                          description: Người đánh giá (API-72), server luôn trả; null khi tài khoản đã xoá hẳn
+                          type: [object, 'null']
+                          required: [userId, fullName, avatarUrl]
+                          properties:
+                            userId: {type: string, format: uuid}
+                            fullName: {type: [string, 'null']}
+                            avatarUrl: {type: [string, 'null'], description: URL ký tạm}
                         stars: {type: integer}
                         comment: {type: [string, 'null']}
                         appVersion: {type: [string, 'null']}

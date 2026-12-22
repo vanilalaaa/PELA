@@ -209,6 +209,16 @@ public class UserAdministrationService implements UserAdministrationUseCase {
     }
 
     @Override
+    public java.util.Map<java.time.LocalDate, Long> newLearnersPerDay(Instant from, Instant to, ZoneId zone) {
+        return users.newLearnersPerDay(from, to, zone);
+    }
+
+    @Override
+    public long learnersRegisteredBefore(Instant before) {
+        return users.learnersRegisteredBefore(before);
+    }
+
+    @Override
     public long pendingAuthSync() {
         return sync.count();
     }
