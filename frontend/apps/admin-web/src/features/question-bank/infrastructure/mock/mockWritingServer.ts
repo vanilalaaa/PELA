@@ -33,6 +33,9 @@ import type { StorageLike } from './mockListeningStore'
  * DUPLICATE_CHECK_UNAVAILABLE; `previewchanged` → lần lưu đầu 409 IMPORT_PREVIEW_CHANGED; `sourcedeleted` → xử lý lại cả job 409
  * IMPORT_SOURCE_DELETED.
  */
+/** PENDING API-77: trường `sort` server giả nhận ở `GET /admin/question-bank?skill=writing`. */
+const WRITING_LIST_SORT_FIELDS: readonly string[] = ['title', 'taskType', 'topic', 'cefrLevel', 'minWords', 'createdAt']
+
 export const MOCK_WRITING_PENDING = ['GET /admin/question-bank: taskType, sort (API-77)'] as const
 
 export interface MockWritingServerOptions {
@@ -465,17 +468,19 @@ export function createMockWritingServer(options: MockWritingServerOptions) {
       if (q.get('status') && c.status !== q.get('status')) return false
       return true
     })
-    // PENDING API-77: sort; mặc định mới nhất trước như server thật.
-    const [field = 'createdAt', dir = 'desc'] = (q.get('sort') ?? 'createdAt:desc').split(':')
+    // PENDING API-77: sort theo tên trường của dòng openapi; trường hoặc dạng khác → 422. Mặc định mới nhất trước như server thật.
+    // Danh sách riêng của server giả (không dùng hằng của app) để test bắt được khi app gửi trường không có trong đề xuất.
+    const rawSort = q.get('sort') ?? 'createdAt:desc'
+    if (!/^[A-Za-z]+:(asc|desc)$/.test(rawSort) || !WRITING_LIST_SORT_FIELDS.includes(rawSort.split(':')[0]!)) return invalid([{ field: 'sort', code: 'INVALID' }])
+    const [field, dir] = rawSort.split(':')
     const sign = dir === 'asc' ? 1 : -1
     const key = (s: (typeof rows)[number]): string | number => {
       switch (field) {
-        case 'text': return s.dto.text.toLowerCase()
+        case 'title': return s.dto.text.toLowerCase()
         case 'topic': return s.dto.topic
         case 'cefrLevel': return s.dto.cefrLevel
-        case 'questionType': return s.dto.questionType
+        case 'taskType': return s.dto.questionType
         case 'minWords': return s.dto.minWords
-        case 'maxWords': return s.dto.maxWords
         default: return s.createdAtMs
       }
     }

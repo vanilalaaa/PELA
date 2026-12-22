@@ -199,6 +199,17 @@ describe('mock Writing: lưu', () => {
 })
 
 describe('mock Writing: danh sách, sửa, ngừng sử dụng', () => {
+  it('sắp xếp (PENDING API-77): nhận tên trường của dòng openapi; tên domain cũ (text, questionType) hoặc trường lạ → 422', async () => {
+    const m = createMockWriting()
+    for (const field of ['title', 'taskType', 'topic', 'cefrLevel', 'minWords', 'createdAt']) {
+      expect((await m.catalog.listItems(query({ sort: { field, dir: 'asc' } }))).total).toBeGreaterThan(0)
+    }
+    for (const field of ['text', 'questionType', 'maxWords']) {
+      const e = await m.catalog.listItems(query({ sort: { field, dir: 'asc' } })).then(() => null, (x: unknown) => x as ApiRequestError)
+      expect([e?.status, e?.code, e?.details]).toEqual([422, 'VALIDATION_FAILED', [{ field: 'sort', code: 'INVALID' }]])
+    }
+  })
+
   it('danh sách phân trang phía server, lọc và tìm không dấu', async () => {
     const m = createMockWriting()
     const all = await m.catalog.listItems(query())

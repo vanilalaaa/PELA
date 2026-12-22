@@ -16,6 +16,9 @@ import { beepDataUri } from './wav'
  * Chỗ khác server thật (`MOCK_PENDING_ENDPOINTS`): dòng danh sách có thêm `durationSec`, `orderIndex`, `audioStatus` và nhận `sort`
  * (API-77); xử lý lại một bài `{clipIndex}` (không có trong thiết kế).
  */
+/** PENDING API-77: trường `sort` server giả nhận ở `GET /admin/question-bank?skill=listening`. */
+const LISTENING_LIST_SORT_FIELDS: readonly string[] = ['title', 'topic', 'cefrLevel', 'questionCount', 'durationSec', 'orderIndex', 'createdAt']
+
 export const MOCK_PENDING_ENDPOINTS = ['GET /admin/question-bank?skill=listening: durationSec, orderIndex, audioStatus, sort (API-77)', 'POST /admin/imports/{jobId}/reprocess {clipIndex}'] as const
 
 /**
@@ -430,8 +433,11 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
       if (status && c.status !== status) return false
       return true
     })
-    // PENDING API-77: sort; mặc định mới nhất trước như server thật.
-    const [field = 'createdAt', dir = 'desc'] = (q.get('sort') ?? 'createdAt:desc').split(':')
+    // PENDING API-77: sort theo tên trường của dòng (cộng `durationSec`, `orderIndex`); trường hoặc dạng khác → 422. Mặc định mới
+    // nhất trước như server thật. Danh sách riêng của server giả (không dùng hằng của app).
+    const rawSort = q.get('sort') ?? 'createdAt:desc'
+    if (!/^[A-Za-z]+:(asc|desc)$/.test(rawSort) || !LISTENING_LIST_SORT_FIELDS.includes(rawSort.split(':')[0]!)) return fail(422, 'VALIDATION_FAILED', 'VALIDATION_FAILED', [{ field: 'sort', code: 'INVALID' }])
+    const [field, dir] = rawSort.split(':')
     const sign = dir === 'asc' ? 1 : -1
     const key = (s: (typeof rows)[number]): string | number => {
       switch (field) {

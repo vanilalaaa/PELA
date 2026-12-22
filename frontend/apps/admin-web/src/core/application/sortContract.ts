@@ -3,6 +3,9 @@ export type SortDir = 'asc' | 'desc'
 /** Tên trường của một tham số `sort` dạng `field:asc|desc` trong openapi (vd. `'createdAt:asc' | 'createdAt:desc'` → `'createdAt'`). */
 export type SortFieldOf<P> = P extends `${infer F}:${SortDir}` ? F : never
 
+/** Trường sắp xếp của query một operation openapi; operation không có tham số `sort` thì `never` (không trường nào). */
+export type QuerySortField<Q> = Q extends { sort?: infer S } ? SortFieldOf<NonNullable<S>> : never
+
 /**
  * Danh sách trường sắp xếp lấy từ một kiểu hợp đồng: khai bằng `Record<F, true>` nên thiếu hay thừa trường so với kiểu là lỗi
  * biên dịch (không viết danh sách tay rồi để lệch openapi).

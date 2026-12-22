@@ -301,6 +301,15 @@ describe('mock Listening: lưu vào kho (một giao dịch)', () => {
 })
 
 describe('mock Listening: danh sách, thứ tự và bài đã lưu', () => {
+  it('sắp xếp (PENDING API-77): nhận trường của dòng cùng durationSec, orderIndex; trường lạ → 422', async () => {
+    const m = createMockListening()
+    for (const field of ['title', 'topic', 'cefrLevel', 'questionCount', 'durationSec', 'orderIndex', 'createdAt']) {
+      expect((await m.catalog.listClips(query({ sort: { field, dir: 'asc' } }))).total).toBeGreaterThan(0)
+    }
+    const e = await m.catalog.listClips(query({ sort: { field: 'audioStatus', dir: 'asc' } })).then(() => null, (x: unknown) => x as ApiRequestError)
+    expect([e?.status, e?.code, e?.details]).toEqual([422, 'VALIDATION_FAILED', [{ field: 'sort', code: 'INVALID' }]])
+  })
+
   it('2 bài seed chưa có audio (pending://) hiện hasAudio=false, các bài còn lại có audio; lọc, tìm không dấu, sắp xếp, phân trang', async () => {
     const m = createMockListening()
     const all = await m.catalog.listClips(query({ pageSize: 100 }))

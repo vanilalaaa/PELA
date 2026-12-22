@@ -14,11 +14,12 @@ import { DropdownMenuItem } from '@/core/ui/dropdown-menu'
 import { EmptyState } from '@/core/ui/empty-state'
 import { notify } from '@/core/ui/notify'
 import { mapImportError } from '../application/importErrors'
+import { listeningSortFields } from '../application/listSort'
 import { reorderMode } from '../application/reorderMode'
 import type { ListeningListItem, Page } from '../application/types'
 import { ActiveJobs } from './ActiveJobs'
 import { failureText } from './listeningErrorText'
-import { LIST_SCHEMA_SORTABLE, useListeningList } from './useListeningList'
+import { useListeningList } from './useListeningList'
 import { listeningKeys, useInvalidateListening, useListeningOptions } from './useListeningData'
 
 /**
@@ -35,12 +36,13 @@ export function ListeningListView() {
 
   // Thời lượng, trạng thái audio và sắp xếp chỉ có khi server trả / nhận (API-77); chế độ API hiện luôn mới nhất trước.
   const extras = listening.catalog.capabilities.listExtras
+  const sortFields = listeningSortFields(listening.catalog.capabilities)
   const schema = useMemo<TableUrlSchema>(
     () => ({
-      ...(extras ? { sortable: LIST_SCHEMA_SORTABLE, defaultSort: { field: 'createdAt', dir: 'desc' } as const } : {}),
+      ...(sortFields.length > 0 ? { sortable: sortFields, defaultSort: { field: 'createdAt', dir: 'desc' } as const } : {}),
       selects: { topic: options.topics, cefrLevel: LISTENING_CEFR_LEVELS, status: ['published', 'retired'] },
     }),
-    [options.topics, extras],
+    [options.topics, sortFields],
   )
   const url = useTableUrlState(schema)
   const { query, result } = useListeningList(url.state)
@@ -50,7 +52,7 @@ export function ListeningListView() {
   const items = data?.items ?? []
   const mode = reorderMode({ topic: query.topic, cefrLevel: query.cefrLevel, status: query.status, q: query.q }, data?.total ?? 0)
   const orderable = listening.catalog.capabilities.reorder && mode.enabled
-  const sortable = extras && !orderable
+  const sortable = sortFields.length > 0 && !orderable
 
   const retire = useMutation({
     mutationFn: (item: ListeningListItem) => listening.import.retireClip(item.clipId),

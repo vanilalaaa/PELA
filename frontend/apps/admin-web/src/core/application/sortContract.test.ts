@@ -1,11 +1,17 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import { sanitizeSort, sortFields, type SortFieldOf } from './sortContract'
+import { sanitizeSort, sortFields, type QuerySortField, type SortFieldOf } from './sortContract'
 
 describe('sortContract', () => {
   it('SortFieldOf rút tên trường từ enum field:dir của openapi', () => {
     expectTypeOf<SortFieldOf<'createdAt:asc' | 'createdAt:desc' | 'title:asc'>>().toEqualTypeOf<'createdAt' | 'title'>()
     // `sort` chỉ là `string` (chưa có enum) thì không rút được trường: phải khai tay kèm trích openapi.
     expectTypeOf<SortFieldOf<string>>().toEqualTypeOf<never>()
+  })
+
+  it('QuerySortField: query có sort enum thì rút trường, không có sort thì never', () => {
+    expectTypeOf<QuerySortField<{ sort?: 'createdAt:asc' | 'createdAt:desc'; page?: number }>>().toEqualTypeOf<'createdAt'>()
+    expectTypeOf<QuerySortField<{ page?: number }>>().toEqualTypeOf<never>()
+    expect(sortFields<QuerySortField<{ page?: number }>>({})).toEqual([])
   })
 
   it('sortFields trả đúng các khóa đã khai', () => {

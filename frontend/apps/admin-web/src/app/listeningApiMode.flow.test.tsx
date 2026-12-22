@@ -26,13 +26,15 @@ const OPTIONS = { voices: ['Kore', 'Puck'], topics: ['Daily Life', 'Travel'], li
 /** Catalog thật chạy trên fetch giả theo openapi (PR #45); mọi lời gọi được ghi lại. */
 function apiCatalog() {
   const calls: string[] = []
+  const urls: URL[] = []
   const fetchFn = vi.fn(async (req: Request) => {
     const path = new URL(req.url).pathname
     calls.push(`${req.method} ${path}`)
+    urls.push(new URL(req.url))
     const body = path.endsWith('/admin/listening/options') ? OPTIONS : path.endsWith('/admin/imports') ? { items: [], page: 1, limit: 20, total: 0 } : { items: ROWS, page: 1, limit: 20, total: ROWS.length }
     return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
   })
-  return { catalog: createApiListeningCatalogRepository(createPelaClient('https://api.example.test/v1', [], { fetch: fetchFn })), calls }
+  return { catalog: createApiListeningCatalogRepository(createPelaClient('https://api.example.test/v1', [], { fetch: fetchFn })), calls, urls }
 }
 
 const ORDER_HINTS = ['needTopicLevel', 'needPublished', 'needNoSearch', 'active'] as const
@@ -63,6 +65,18 @@ describe('Listening ở chế độ API (openapi PR #45): phần API-77 chưa c�
     // Trạng thái audio chưa biết (API-77): không gắn nhãn "Chưa có audio".
     expect(screen.queryByText(t('listening.list.noAudio'))).not.toBeInTheDocument()
     expect(calls).toContain('GET /v1/admin/question-bank')
+  })
+
+  it('danh sách: sort trên URL (link từ bản mock) không được gửi; lọc topic + level vẫn phân trang thường (không tải cả nhóm 51 dòng)', async () => {
+    const { catalog, urls } = apiCatalog()
+    renderList(`${SORTABLE_URL}&sort=title%3Aasc`, catalog)
+    await waitFor(() => expect(screen.getByText('Bài nghe 1')).toBeInTheDocument())
+    const lists = urls.filter((u) => u.pathname.endsWith('/admin/question-bank'))
+    expect(lists.length).toBeGreaterThan(0)
+    for (const u of lists) {
+      expect(u.searchParams.has('sort')).toBe(false)
+      expect(u.searchParams.get('limit')).toBe('20')
+    }
   })
 
   it('đối chứng: cùng đường dẫn với mock (có API-77) thì có nhãn đổi thứ tự, nên các khẳng định ẩn ở trên có ý nghĩa', async () => {
