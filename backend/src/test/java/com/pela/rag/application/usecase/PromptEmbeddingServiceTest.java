@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import com.pela.rag.application.port.in.EmbedWritingPromptUseCase.PromptEmbedding;
 import org.junit.jupiter.api.Test;
 
 class PromptEmbeddingServiceTest {
@@ -50,12 +51,10 @@ class PromptEmbeddingServiceTest {
         }
 
         @Override
-        public Optional<String> promptText(UUID id) {
-            return Optional.ofNullable(todo.get(id)).map(BackfillCandidate::questionText);
-        }
-
-        @Override
         public boolean storeEmbedding(UUID id, float[] v, String model) {
+            if (!todo.containsKey(id)) {
+                return false;
+            }
             stored.add("reembed:" + todo.remove(id).questionText() + ":" + model);
             return true;
         }
@@ -131,8 +130,9 @@ class PromptEmbeddingServiceTest {
     }
 
     @Test
-    void reembedUnknownPromptIsNotFound() {
-        assertThatThrownBy(() -> service((t, k) -> new float[] {1}).reembed(UUID.randomUUID()))
+    void storingEmbeddingOfUnknownPromptIsNotFound() {
+        assertThatThrownBy(() -> service((t, k) -> new float[] {1}).store(UUID.randomUUID(),
+                new PromptEmbedding(new float[] {1}, "m")))
                 .isInstanceOf(NotFoundException.class);
     }
 }

@@ -49,11 +49,10 @@ public class PromptEmbeddingService implements EmbedWritingPromptUseCase, Backfi
     }
 
     @Override
-    public void reembed(UUID questionId) {
-        String text = prompts.promptText(questionId)
-                .orElseThrow(() -> new NotFoundException("PROMPT_NOT_FOUND", "Writing prompt not found", null));
-        PromptEmbedding e = embedForStorage(text);
-        prompts.storeEmbedding(questionId, e.vector(), e.model());
+    public void store(UUID questionId, PromptEmbedding e) {
+        if (!prompts.storeEmbedding(questionId, e.vector(), e.model())) {
+            throw new NotFoundException("PROMPT_NOT_FOUND", "Writing prompt not found", null);
+        }
     }
 
     @Override

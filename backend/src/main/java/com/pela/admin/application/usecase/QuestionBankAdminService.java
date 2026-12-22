@@ -4,6 +4,7 @@ import com.pela.admin.application.port.in.QuestionBankAdminUseCase;
 import com.pela.listening.application.port.in.ListeningClipAdminUseCase;
 import com.pela.listening.application.port.in.ListeningClipAdminUseCase.ClipFilter;
 import com.pela.rag.application.port.in.EmbedWritingPromptUseCase;
+import com.pela.rag.application.port.in.EmbedWritingPromptUseCase.PromptEmbedding;
 import com.pela.rag.application.port.in.ExpireRagCacheUseCase;
 import com.pela.shared.application.port.out.AdminAuditPort;
 import com.pela.shared.application.port.out.ClockPort;
@@ -105,11 +106,13 @@ public class QuestionBankAdminService implements QuestionBankAdminUseCase {
         }
         PromptEdit e = validated(edit, before);
         boolean textChanged = e.text() != null && !e.text().equals(before.text());
+        // Gọi AI trước khi mở transaction để không giữ kết nối DB
+        PromptEmbedding vector = textChanged ? embed(e.text()) : null;
         return tx.inTransaction(() -> {
             PromptRow after = writing.update(itemId, e);
             int expired = 0;
             if (textChanged) {
-                reembed(itemId);
+                embedding.store(itemId, vector);
                 expired = ragCache.expireBySourceTemplate(itemId);
             }
             Map<String, Object> detail = new LinkedHashMap<>();
@@ -162,13 +165,8 @@ public class QuestionBankAdminService implements QuestionBankAdminUseCase {
             duplicates = List.of();
         }
         List<Duplicate> found = duplicates;
+        PromptEmbedding vector = embed(text);
         return tx.inTransaction(() -> {
-            EmbedWritingPromptUseCase.PromptEmbedding vector;
-            try {
-                vector = embedding.embedForStorage(text);
-            } catch (AiCallException ex) {
-                throw embeddingUnavailable();
-            }
             PromptRow created = writing.create(prompt, vector.vector(), vector.model());
             Map<String, Object> detail = new LinkedHashMap<>();
             detail.put("after", snapshot(created));
@@ -178,10 +176,10 @@ public class QuestionBankAdminService implements QuestionBankAdminUseCase {
         });
     }
 
-    /** C5: lỗi embedding → 503 EMBEDDING_UNAVAILABLE, transaction rollback (BR-14). */
-    private void reembed(UUID itemId) {
+    /** C5: lỗi embedding → 503 EMBEDDING_UNAVAILABLE, không lưu gì (BR-14). */
+    private PromptEmbedding embed(String text) {
         try {
-            embedding.reembed(itemId);
+            return embedding.embedForStorage(text);
         } catch (AiCallException ex) {
             throw embeddingUnavailable();
         }
