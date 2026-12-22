@@ -44,6 +44,12 @@ public interface WritingPromptAdminUseCase {
 
     Optional<PromptRow> find(UUID questionId);
 
+    /**
+     * BR-14: đọc đề và khoá dòng tới hết transaction của người gọi. Hai Admin sửa / retire cùng một đề thì chạy lần lượt,
+     * nên nội dung và embedding luôn được ghi theo cặp. Bắt buộc gọi trong transaction.
+     */
+    Optional<PromptRow> lock(UUID questionId);
+
     /** Ghi thay đổi đã kiểm; trả đề sau khi sửa. */
     PromptRow update(UUID questionId, PromptEdit edit);
 

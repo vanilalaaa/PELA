@@ -45,6 +45,11 @@ public class WritingPromptAdminService implements WritingPromptAdminUseCase {
     }
 
     @Override
+    public Optional<PromptRow> lock(UUID questionId) {
+        return port.findForUpdate(questionId);
+    }
+
+    @Override
     public PromptRow update(UUID questionId, PromptEdit edit) {
         port.update(questionId, edit);
         return port.find(questionId)

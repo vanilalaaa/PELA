@@ -62,6 +62,12 @@ public class JdbcWritingPromptAdminAdapter implements WritingPromptAdminPort {
     }
 
     @Override
+    public Optional<PromptRow> findForUpdate(UUID questionId) {
+        return jdbc.query(COLUMNS + " WHERE question_purpose = 'writing_prompt' AND question_id = :id FOR UPDATE",
+                new MapSqlParameterSource("id", questionId), this::row).stream().findFirst();
+    }
+
+    @Override
     public void insert(com.pela.writing.application.port.in.WritingPromptAdminUseCase.NewPrompt p, float[] embedding,
             String embeddingModel) {
         jdbc.update("""
