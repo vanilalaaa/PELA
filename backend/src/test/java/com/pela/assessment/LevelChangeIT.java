@@ -9,8 +9,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.pela.support.Concurrently;
 import com.pela.support.LearningContentFixture;
 import com.pela.support.PostgresIntegrationTest;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -83,6 +85,15 @@ class LevelChangeIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.levels[1].direction").value("up"))
                 .andExpect(jsonPath("$.testConfig.questionCount").value(20))
                 .andExpect(jsonPath("$.nextAttemptAt").doesNotExist());
+    }
+
+    @Test
+    void startingTwiceAtOnceReturnsTheSameAttempt() throws Exception {
+        List<String> ids = Concurrently.run(4, i -> () -> startLevelUp("C1").get("attemptId").asText());
+
+        assertThat(ids).containsOnly(ids.get(0));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM level_up_attempt WHERE user_id = ?", Integer.class, userId))
+                .isEqualTo(1);
     }
 
     @Test

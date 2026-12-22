@@ -124,7 +124,10 @@ public class LevelChangeService implements LevelChangeUseCase {
         List<AssessmentQuestion> questions = QuestionSelection.generate(QuestionSelection.seedOf(attemptId), pool, count);
         LevelUpAttempt attempt = new LevelUpAttempt(attemptId, userId, current, target, AttemptStatus.IN_PROGRESS,
                 questions, now, now.plus(Duration.ofMinutes(settings.requiredInt(DURATION_MINUTES))), null, null, null);
-        attempts.insert(attempt);
+        if (!attempts.insert(attempt)) {
+            // Hai thiết bị bấm bắt đầu cùng lúc: trả lượt đã tạo
+            return startLevelUp(userId, target);
+        }
         return started(attempt, false);
     }
 

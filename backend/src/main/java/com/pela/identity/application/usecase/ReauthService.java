@@ -97,14 +97,17 @@ public class ReauthService implements ReauthUseCase {
         store.findOtp(userId, purpose.code()).ifPresent(previous -> {
             long waited = Duration.between(previous.sentAt(), now).toSeconds();
             if (waited < resendSeconds) {
-                throw new TooManyRequestsException("OTP_RESEND_TOO_SOON", "Please wait before requesting a new code",
-                        Map.of("retryAfterSeconds", resendSeconds - waited));
+                throw resendTooSoon(resendSeconds - waited);
             }
         });
         int ttlMinutes = settings.requiredInt(OTP_TTL);
         Instant expiresAt = now.plus(Duration.ofMinutes(ttlMinutes));
         String code = tokens.newNumericCode(OTP_DIGITS);
-        store.saveOtp(userId, purpose.code(), otpHash(userId, purpose, code), now, expiresAt);
+        if (!store.saveOtp(userId, purpose.code(), otpHash(userId, purpose, code), now, expiresAt,
+                now.minusSeconds(resendSeconds))) {
+            // Hai yêu cầu cùng lúc: chỉ một yêu cầu được gửi mã
+            throw resendTooSoon(resendSeconds);
+        }
         try {
             email.send(account.email(), "reauth-otp-" + purpose.code(),
                     Map.of("code", code, "minutes", String.valueOf(ttlMinutes)));
@@ -117,22 +120,23 @@ public class ReauthService implements ReauthUseCase {
     }
 
     private void verifyOtp(UUID userId, ReauthPurpose purpose, String otp) {
-        PendingOtp pending = store.findOtp(userId, purpose.code()).orElseThrow(ReauthService::otpExpired);
-        if (!clock.now().isBefore(pending.expiresAt())) {
-            store.deleteOtp(userId, purpose.code());
-            throw otpExpired();
-        }
+        int max = settings.requiredInt(OTP_MAX_ATTEMPTS);
+        PendingOtp pending = store.claimOtpAttempt(userId, purpose.code(), max, clock.now())
+                .orElseThrow(ReauthService::otpExpired);
         if (SecretHash.matches(pending.codeHash(), otpHash(userId, purpose, otp))) {
-            store.deleteOtp(userId, purpose.code());
+            if (!store.consumeOtp(userId, purpose.code(), pending.codeHash())) {
+                throw otpExpired();
+            }
             return;
         }
-        int attempts = store.incrementOtpAttempts(userId, purpose.code());
-        int max = settings.requiredInt(OTP_MAX_ATTEMPTS);
-        if (attempts >= max) {
-            store.deleteOtp(userId, purpose.code());
-        }
+        // Hết lượt thì giữ dòng OTP (không dùng được nữa) để khoảng chờ gửi lại vẫn còn hiệu lực
         throw new ValidationFailedException("INVALID_OTP", "Code is incorrect",
-                Map.of("field", "otp", "attemptsLeft", Math.max(0, max - attempts)));
+                Map.of("field", "otp", "attemptsLeft", Math.max(0, max - pending.attempts())));
+    }
+
+    private static TooManyRequestsException resendTooSoon(long retryAfterSeconds) {
+        return new TooManyRequestsException("OTP_RESEND_TOO_SOON", "Please wait before requesting a new code",
+                Map.of("retryAfterSeconds", retryAfterSeconds));
     }
 
     private static ValidationFailedException otpExpired() {

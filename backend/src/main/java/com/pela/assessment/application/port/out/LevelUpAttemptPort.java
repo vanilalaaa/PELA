@@ -16,7 +16,8 @@ public interface LevelUpAttemptPort {
     /** Lượt trượt gần nhất (submitted hoặc expired, passed = false). */
     Optional<LevelUpAttempt> latestFailed(UUID userId);
 
-    void insert(LevelUpAttempt attempt);
+    /** @return false nếu learner đang có lượt khác chưa đóng */
+    boolean insert(LevelUpAttempt attempt);
 
     /** Chỉ đổi lượt đang in_progress; false nếu đã được chấm. */
     boolean finish(UUID attemptId, AttemptStatus status, int score, boolean passed, Instant submittedAt);
