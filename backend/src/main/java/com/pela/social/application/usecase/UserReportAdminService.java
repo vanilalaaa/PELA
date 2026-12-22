@@ -15,9 +15,11 @@ import com.pela.social.application.port.out.UserReportPort.AdminRow;
 import com.pela.social.application.port.out.UserReportPort.ReportFilter;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -28,6 +30,7 @@ import org.springframework.stereotype.Service;
 public class UserReportAdminService implements UserReportAdminUseCase {
 
     static final String MAX_DAYS = "admin.suspend_max_days";
+    static final String BULK_MAX = "admin.bulk_max_reports";
 
     private final UserReportPort reports;
     private final UserAdministrationUseCase users;
@@ -112,15 +115,46 @@ public class UserReportAdminService implements UserReportAdminUseCase {
     public ReportView ignore(UUID adminId, UUID reportId) {
         AdminRow report = row(reportId);
         requireOpen(report);
-        tx.inTransaction(() -> {
+        if (!dismiss(adminId, reportId)) {
+            throw notOpen();
+        }
+        return detail(reportId);
+    }
+
+    @Override
+    public BatchResult ignoreAll(UUID adminId, List<UUID> reportIds) {
+        if (reportIds == null || reportIds.isEmpty() || reportIds.contains(null)) {
+            throw AdminInputs.invalid("reportIds", "reportIds is required");
+        }
+        Set<UUID> unique = new LinkedHashSet<>(reportIds);
+        int max = settings.requiredInt(BULK_MAX);
+        if (unique.size() > max) {
+            throw AdminInputs.invalid("reportIds", "At most " + max + " reports per request");
+        }
+        List<UUID> succeeded = new ArrayList<>();
+        List<Skipped> skipped = new ArrayList<>();
+        for (UUID id : unique) {
+            if (reports.findRow(id).isEmpty()) {
+                skipped.add(new Skipped(id, "not_found"));
+            } else if (dismiss(adminId, id)) {
+                succeeded.add(id);
+            } else {
+                skipped.add(new Skipped(id, "already_closed"));
+            }
+        }
+        return new BatchResult(succeeded, skipped);
+    }
+
+    /** false = báo cáo đã đóng (kể cả khi Admin khác vừa xử lý xong). */
+    private boolean dismiss(UUID adminId, UUID reportId) {
+        return tx.inTransaction(() -> {
             if (!reports.dismiss(reportId, adminId, clock.now())) {
-                throw notOpen();
+                return false;
             }
             audit.record(adminId, "report.ignore", "user_report", reportId.toString(),
                     Map.of("before", Map.of("status", "open"), "after", Map.of("status", "dismissed")));
-            return null;
+            return true;
         });
-        return detail(reportId);
     }
 
     @Override

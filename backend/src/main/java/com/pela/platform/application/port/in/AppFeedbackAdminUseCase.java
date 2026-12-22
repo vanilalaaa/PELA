@@ -1,6 +1,5 @@
 package com.pela.platform.application.port.in;
 
-import com.pela.platform.application.port.out.AppFeedbackPort.RatingRow;
 import com.pela.platform.application.port.out.AppFeedbackPort.RatingSummary;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -24,8 +23,11 @@ public interface AppFeedbackAdminUseCase {
 
     AdminReport dismiss(UUID adminId, UUID reportId, String note);
 
-    /** range: month (trend 12 tuần) | year (trend 12 tháng), K26. */
-    RatingsView ratings(String range, int page, int limit);
+    /**
+     * range: week (trend 7 ngày, API-72) | month (12 tuần) | year (12 tháng), K26. {@code stars} (1–5, null = tất cả)
+     * chỉ lọc danh sách và total; summary và trend luôn tính trên mọi đánh giá.
+     */
+    RatingsView ratings(String range, Integer stars, int page, int limit);
 
     RatingSummary ratingSummary();
 
@@ -60,7 +62,16 @@ public interface AppFeedbackAdminUseCase {
     record TrendPoint(LocalDate period, Double average, long count) {
     }
 
-    record RatingsView(RatingSummary summary, List<TrendPoint> trend, List<RatingRow> items, int page, int limit,
+    /** API-72: người đánh giá; không có email. */
+    record Reviewer(UUID userId, String fullName, String avatarUrl) {
+    }
+
+    /** {@code userId}, {@code reviewer}: null khi tài khoản đã xoá hẳn. */
+    record RatingItem(UUID ratingId, UUID userId, Reviewer reviewer, int stars, String comment, String appVersion,
+            Instant createdAt) {
+    }
+
+    record RatingsView(RatingSummary summary, List<TrendPoint> trend, List<RatingItem> items, int page, int limit,
             long total) {
     }
 }

@@ -13,6 +13,7 @@ import com.pela.shared.application.port.out.IdGeneratorPort;
 import com.pela.shared.application.port.out.LlmPort;
 import com.pela.shared.application.port.out.LlmPort.LlmResult;
 import com.pela.shared.application.port.out.SettingsPort;
+import com.pela.shared.application.usecase.AiRetry;
 import com.pela.srs.application.port.in.PromoteMisusedWordsUseCase;
 import com.pela.srs.application.port.in.ReviewQueueUseCase;
 import com.pela.writing.application.port.in.GradeWritingUseCase;
@@ -80,11 +81,13 @@ public class WritingGradingService implements GradeWritingUseCase {
     private final IdGeneratorPort ids;
     private final WritingGradedEventPort gradedEvents;
     private final NotifyUseCase notifications;
+    private final AiRetry retry;
 
     public WritingGradingService(WritingSubmissionPort submissions, WritingPromptPort prompts, LlmPort llm,
             ContentFilterPort contentFilter, GetCurrentUserUseCase users, VocabularyCatalogUseCase vocabulary,
             ReviewQueueUseCase reviewQueue, PromoteMisusedWordsUseCase promoteWords, SettingsPort settings, ClockPort clock, IdGeneratorPort ids,
-            WritingGradedEventPort gradedEvents, NotifyUseCase notifications) {
+            WritingGradedEventPort gradedEvents, NotifyUseCase notifications, AiRetry retry) {
+        this.retry = retry;
         this.submissions = submissions;
         this.prompts = prompts;
         this.llm = llm;
@@ -142,7 +145,8 @@ public class WritingGradingService implements GradeWritingUseCase {
         try {
             return llm.generateJson(TEMPLATE, vars, GradingResponse.class, timeout);
         } catch (AiCallException first) {
-            if (first.kind() == AiCallException.Kind.SAFETY_BLOCKED) {
+            // SAFETY_BLOCKED: bỏ kết quả. RATE_LIMITED: không giữ người dùng chờ, vào hàng đợi ngay; job chấm lại tự backoff.
+            if (first.kind() == AiCallException.Kind.SAFETY_BLOCKED || first.kind() == AiCallException.Kind.RATE_LIMITED) {
                 throw first;
             }
             // Writing.Grade.Timeout: thử lại một lần
@@ -151,6 +155,15 @@ public class WritingGradingService implements GradeWritingUseCase {
     }
 
     private void handleFailure(Claimed claimed, AiCallException e) {
+        if (e.kind() == AiCallException.Kind.RATE_LIMITED) {
+            // Vượt hạn mức không phải lỗi của bài: không tính lượt chấm; chờ theo gợi ý của Gemini, hết hạn mức ngày thì
+            // hẹn sau mốc reset (không đốt lượt vô ích)
+            Instant next = retry.retryAt(e, Duration.ofMinutes(settings.requiredInt(RETRY_DELAY_SETTING)));
+            submissions.markRateLimited(claimed.submissionId(), next);
+            log.info("Writing grading rate limited: submission={}, daily={}, next={}", claimed.submissionId(),
+                    e.dailyQuotaExhausted(), next);
+            return;
+        }
         int maxAttempts = settings.requiredInt(MAX_ATTEMPTS_SETTING);
         // Bài bị bộ lọc an toàn chặn thì chấm lại cũng vô ích; hết lượt chấm cũng dừng. Không trừ quota (BR-29).
         if (e.kind() == AiCallException.Kind.SAFETY_BLOCKED || claimed.attempts() >= maxAttempts) {
@@ -261,7 +274,9 @@ public class WritingGradingService implements GradeWritingUseCase {
 
         List<WorthLearningWords.Selected> selected = WorthLearningWords.select(
                 response.vocabCandidates().stream()
-                        .filter(c -> isClean(c.meaningVi()))
+                        // BR-15: mọi trường chữ hiển thị cho learner
+                        .filter(c -> isClean(c.word()) && isClean(c.learnerForm()) && isClean(c.reason())
+                                && isClean(c.meaningVi()))
                         .map(c -> new WorthLearningWords.Candidate(c.learnerForm(), c.word(), c.reason(), c.meaningVi(), c.cefrLevel()))
                         .toList(),
                 new WorthLearningWords.Context(CefrLevel.parse(learner.cefrLevel()), repeatedWords, catalogue, inPool,

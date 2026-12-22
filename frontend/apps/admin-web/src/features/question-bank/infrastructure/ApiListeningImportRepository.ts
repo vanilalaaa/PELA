@@ -41,7 +41,8 @@ export function createApiListeningImportRepository(client: PelaClient): Listenin
       return sendRequired(() => client.POST('/admin/imports/{jobId}/clips/{clipIndex}/tts', { params: { path: { jobId, clipIndex } } }))
     },
     async save(jobId) {
-      return sendRequired(() => client.POST('/admin/imports/{jobId}/save', { params: { path: { jobId } } }))
+      const saved = await sendRequired(() => client.POST('/admin/imports/{jobId}/save', { params: { path: { jobId } } }))
+      return { jobId: saved.jobId, clipIds: saved.clipIds ?? [] }
     },
     async downloadTemplate() {
       return sendRequired(() => client.GET('/admin/imports/templates/listening', { parseAs: 'text' }))

@@ -11,7 +11,7 @@ import java.util.UUID;
 public interface WritingDraftPort {
 
     record NewDraft(UUID draftId, UUID userId, String promptSource, UUID promptQuestionId, UUID ragCacheId,
-            String promptText, String text, int wordCount, Instant at) {
+            String promptText, String title, String excerpt, String text, int wordCount, Instant at) {
     }
 
     /** false nếu id đã tồn tại. */
@@ -26,7 +26,7 @@ public interface WritingDraftPort {
     boolean delete(UUID userId, UUID draftId);
 
     /** Chỉ khi còn draft của đúng learner. */
-    boolean updateText(UUID userId, UUID draftId, String text, int wordCount, Instant at);
+    boolean updateText(UUID userId, UUID draftId, String title, String excerpt, String text, int wordCount, Instant at);
 
     List<DraftView> drafts(UUID userId);
 

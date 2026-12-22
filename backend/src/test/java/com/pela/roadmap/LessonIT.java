@@ -62,6 +62,24 @@ class LessonIT extends PostgresIntegrationTest {
                 .andReturn().getResponse().getContentAsString());
     }
 
+    @Test
+    void everyQuestionCarriesTheWordDataForItsExplanation() throws Exception {
+        int questions = 0;
+        for (UUID id : java.util.List.of(lesson1, lesson2)) { // lesson2 có cả câu ôn từ lesson1
+            for (JsonNode item : lesson(id).get("items")) {
+                if ("question".equals(item.get("kind").asText())) {
+                    JsonNode q = item.get("question");
+                    assertThat(q.at("/wordInfo/word").asText()).isEqualTo(jdbc.queryForObject(
+                            "SELECT word FROM vocabulary WHERE vocab_id = ?::uuid", String.class, q.get("vocabId").asText()));
+                    assertThat(q.at("/wordInfo/meaning").asText()).isNotBlank();
+                    assertThat(q.get("wordInfo").has("exampleMeaning")).isTrue();
+                    questions++;
+                }
+            }
+        }
+        assertThat(questions).isGreaterThan(8);
+    }
+
     /** Trả lời đúng ngay lần đầu {@code correct} câu đầu; câu còn lại sai 3 lần liên tiếp. */
     String body(UUID sessionId, JsonNode lesson, int correct) throws Exception {
         StringBuilder sb = new StringBuilder("{\"sessionId\":\"" + sessionId + "\",\"answers\":[");

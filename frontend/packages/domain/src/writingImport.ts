@@ -63,7 +63,7 @@ export function validateWritingItem(item: WritingItemDraft, rules: WritingRules,
   const validInt = (n: number) => Number.isInteger(n);
   if (!validInt(item.minWords) || item.minWords < min) add('minWords', 'MIN_WORDS_TOO_LOW');
   if (!validInt(item.maxWords) || item.maxWords > max) add('maxWords', 'MAX_WORDS_TOO_HIGH');
-  if (validInt(item.minWords) && validInt(item.maxWords) && item.minWords > item.maxWords) add('wordRange', 'WORD_RANGE_INVERTED');
+  if (validInt(item.minWords) && validInt(item.maxWords) && item.minWords >= item.maxWords) add('wordRange', 'WORD_RANGE_INVERTED');
 
   const topic = item.topic.trim();
   if (!topic) add('topic', 'TOPIC_REQUIRED');

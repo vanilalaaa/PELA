@@ -18,8 +18,9 @@ public interface WritingQueryUseCase {
 
     History history(UUID userId, int limit);
 
+    /** @param title chỉ có ở bài tự do: tiêu đề đã đặt hoặc 8 từ đầu của bài (API-56) */
     record SubmissionView(UUID submissionId, String status, String promptSource, String promptText,
-            String submittedText, int wordCount, Integer score, Integer starsEarned, Map<String, Integer> criteria,
+            String title, String excerpt, String submittedText, int wordCount, Integer score, Integer starsEarned, Map<String, Integer> criteria,
             String comment, List<String> rewrites, List<IssueView> issues, List<VocabSuggestionView> vocabSuggestions,
             Instant submittedAt, Instant gradedAt, Instant nextRetryAt) {
     }
@@ -35,7 +36,8 @@ public interface WritingQueryUseCase {
     record History(List<HistoryItem> items, List<ScorePoint> scoreTrend, List<CategoryCount> topIssueCategories) {
     }
 
-    record HistoryItem(UUID submissionId, String status, String promptSource, String promptText, int wordCount,
+    record HistoryItem(UUID submissionId, String status, String promptSource, String promptText, String title,
+            String excerpt, int wordCount,
             Integer score, Integer starsEarned, Instant submittedAt, Instant gradedAt) {
     }
 

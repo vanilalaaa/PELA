@@ -20,7 +20,7 @@ class GeminiClientConfig {
     RestClient geminiRestClient(RestClient.Builder builder, GeminiProperties properties) {
         HttpClient httpClient = HttpClient.newBuilder().connectTimeout(properties.connectTimeout()).build();
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
-        requestFactory.setReadTimeout(properties.requestTimeout());
+        // Không đặt read timeout ở tầng HTTP: mỗi lời gọi tự chờ theo system_setting (ai.*_timeout_ms) trong GeminiHttp
         return builder.clone()
                 .baseUrl(properties.baseUrl())
                 .requestFactory(requestFactory)
@@ -35,13 +35,12 @@ class GeminiClientConfig {
     }
 
     @Bean
-    GeminiEmbeddingAdapter geminiEmbeddingAdapter(RestClient geminiRestClient, SettingsPort settings,
-            GeminiProperties properties) {
-        return new GeminiEmbeddingAdapter(geminiRestClient, settings, properties.requestTimeout());
+    GeminiEmbeddingAdapter geminiEmbeddingAdapter(RestClient geminiRestClient, SettingsPort settings) {
+        return new GeminiEmbeddingAdapter(geminiRestClient, settings);
     }
 
     @Bean
     GeminiTtsAdapter geminiTtsAdapter(RestClient geminiRestClient, SettingsPort settings, GeminiProperties properties) {
-        return new GeminiTtsAdapter(geminiRestClient, settings, properties.requestTimeout(), properties.ttsVariant());
+        return new GeminiTtsAdapter(geminiRestClient, settings, properties.ttsVariant());
     }
 }

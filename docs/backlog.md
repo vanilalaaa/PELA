@@ -56,9 +56,11 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
   - API-60: backend xong. `POST /challenge/{id}/complete` trả `reviewWords` (từ của câu sai), `GET /challenge/daily|weekly` cũng
     trả khi phiên đã xong. App dùng danh sách này thay vì tự lập từ câu sai.
   - API-61: backend xong. `LeaderboardEntry.cefrLevel`; `featuredBadges` giữ nguyên vì BR-22 và UC-04 POST-2 yêu cầu huy hiệu
-    đã chọn hiện trên Xếp hạng. Mobile đang bỏ huy hiệu (GAP-95), cần hiện lại hoặc sửa SRS.
-- **Home summary chưa có tiến độ kỹ năng Listening/Writing (SRS 4.2.3, API-23):** đã có trạng thái Challenge (lô D);
-  công thức `skills` theo SRS 4.2.3 cần dữ liệu Listening/Writing theo cấp, chưa làm.
+    đã chọn hiện trên Xếp hạng. Chốt 22/12/2026: mobile hiện lại huy hiệu (GAP-95).
+- **Home summary: Từ vựng chưa theo SRS 4.2.3 (API-23):** Listening/Writing xong 22/12/2026. `vocabulary` đang đếm Lesson hoàn
+  thành, SRS yêu cầu số từ của cấp trong kho ôn ÷ số từ trong Topic đã publish; tiến độ `overall` (Topic) cũng chưa có.
+- **Chủ đề Writing theo sở thích (API-55):** khớp khi một từ của tên chủ đề bắt đầu bằng khoá sở thích (tech → Technology). Khoá
+  không trùng tên chủ đề (vd. school với "Education") thì không được ưu tiên.
 - **Giới hạn 20–300 từ (Writing) và tối đa 3 huy hiệu hiển thị (BR-22):** giữ CHECK/trigger trong DB, không có
   setting; use case kiểm tra trước để trả 422 rõ ràng thay vì lỗi ràng buộc DB.
 
@@ -137,9 +139,8 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
 
 - **Câu căn cứ cho nội dung đã có:** `docs/content/listening/PELA-Listening-Import.csv` và các bài đã nhập chưa có `evidence_line`;
   thêm cột rồi nhập lại, hoặc chọn ở màn sửa bài. Chưa có thì app không tô câu nào.
-- **Dọn WAV tạm trong Storage:** xoá WAV tạm trong `imports/jobs/*` và `imports/clips/*` sau khi lưu. Hai bucket riêng
-  tư `imports` và `listening-audio` đã được tạo trên Supabase (17/11/2026; Flyway không quản lý schema storage).
-- **Đổi model TTS (ADR 0005):** job sinh lại audio cho clip có `tts_model` cũ.
+- **Đổi model TTS (ADR 0005), ngoài R1.0:** sinh lại audio cho clip có `tts_model` cũ. Hướng đã chốt (P15): Admin bấm chạy;
+  job theo lô có giới hạn số clip mỗi ngày; giữ audio cũ tới khi audio mới sẵn sàng rồi mới đổi; lỗi thì giữ audio cũ.
 
 ## RAG
 
@@ -188,7 +189,13 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
   - **Admin-web cần đổi theo:** tên tham số/response ở các dòng "admin-web cần đổi" trong `docs/api-requests.md`.
   - **Cần nhóm làm:** tạo bucket `vocabulary-media` (ADR 0010).
 - **Lệch so với yêu cầu admin-web (API-34, 36, 41–49):** xem mục "Đối chiếu lô G" trong `docs/api-requests.md`.
-- **Ánh xạ khảo sát (UC-18 bước 4, API-32), job `writing_file` (P15):** chưa làm. Xoá ảnh báo lỗi (DI-7) đã làm ở lô 2.
+- **Ánh xạ khảo sát (UC-18 bước 4, API-32):** chưa làm. Job `writing_file` xong ở P15 (ADR 0015, V32); V27–V33 chưa chạy trên Supabase dev (kiểm 22/12/2026). Xoá ảnh báo lỗi (DI-7) đã làm ở lô 2.
+- **Luồng B (22/12/2026):** API-26, 30, 31, 33, 34, 35, 39, 40 xong backend. Dấu vân tay audio nay gồm cả cấp CEFR (AS-16), nên
+  audio nháp của job `preview_ready` tạo trước bản này sẽ báo `out_of_date` và phải sinh lại; bài đã lưu không bị ảnh hưởng.
+- **BR-14, sửa đề đồng thời:** `PATCH /admin/question-bank/{id}` và retire khoá dòng, kiểm lại trạng thái / số từ / nội dung theo bản
+  đang lưu, nên nội dung và embedding luôn khớp nhau.
+- **Lưu job Listening, còn hở:** `ListeningImportJobService.save` cũng đọc bản xem trước ngoài transaction rồi chép audio, nên bản sửa
+  chen vào lúc đó bị ghi đè. Job Writing đã khoá dòng và trả 409 `IMPORT_PREVIEW_CHANGED`; áp cùng cách cho Listening.
 
 ## Writing (lô H)
 

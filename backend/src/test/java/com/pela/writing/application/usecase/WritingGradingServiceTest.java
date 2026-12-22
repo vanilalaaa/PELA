@@ -59,7 +59,9 @@ class WritingGradingServiceTest {
             "writing.vocab_suggestions_max", "3",
             "star.writing_bands",
             "[{\"min_score\":90,\"stars\":5},{\"min_score\":75,\"stars\":4},{\"min_score\":60,\"stars\":3},"
-                    + "{\"min_score\":40,\"stars\":2},{\"min_score\":20,\"stars\":1}]");
+                    + "{\"min_score\":40,\"stars\":2},{\"min_score\":20,\"stars\":1}]",
+            "ai.rate_limit.max_retry_after_ms", "30000",
+            "ai.quota_reset_timezone", "\"America/Los_Angeles\"");
 
     private final WritingSubmissionPort submissions = mock(WritingSubmissionPort.class);
     private final WritingPromptPort prompts = mock(WritingPromptPort.class);
@@ -80,7 +82,8 @@ class WritingGradingServiceTest {
     @BeforeEach
     void setUp() {
         service = new WritingGradingService(submissions, prompts, llm, filter, users, vocabulary, reviewQueue, promoteWords, settings,
-                () -> NOW, UUID::randomUUID, events, notifications);
+                () -> NOW, UUID::randomUUID, events, notifications,
+                new com.pela.shared.application.usecase.AiRetry(settings, d -> { }, () -> NOW, () -> 0.0));
         UserAccount learner = mock(UserAccount.class);
         when(learner.cefrLevel()).thenReturn("B1");
         when(learner.timezone()).thenReturn("Asia/Ho_Chi_Minh");
@@ -276,6 +279,49 @@ class WritingGradingServiceTest {
 
         verify(llm, times(1)).generateJson(any(), anyMap(), any(), any());
         verify(submissions).markFailed(SUBMISSION);
+    }
+
+    @Test
+    void rateLimitQueuesAtOnceWithoutRetryAndWithoutUsingAnAttempt() {
+        claimed(3);
+        when(llm.generateJson(any(), anyMap(), any(), any()))
+                .thenThrow(new AiCallException(Kind.RATE_LIMITED, "429", null, Duration.ofMinutes(9), false));
+
+        service.gradeOne(SUBMISSION);
+
+        // Không thử lại trong lúc người dùng chờ; hẹn theo RetryInfo (9 phút > writing.grading_retry_delay_minutes)
+        verify(llm, times(1)).generateJson(any(), anyMap(), any(), any());
+        verify(submissions).markRateLimited(SUBMISSION, NOW.plus(Duration.ofMinutes(9)));
+        verify(submissions, never()).markFailed(any());
+        verify(submissions, never()).markRetryQueued(any(), any());
+        verify(events, never()).writingGraded(any());
+    }
+
+    @Test
+    void dailyQuotaWaitsForTheProviderReset() {
+        claimed(1);
+        when(llm.generateJson(any(), anyMap(), any(), any()))
+                .thenThrow(new AiCallException(Kind.RATE_LIMITED, "429", null, null, true));
+
+        service.gradeOne(SUBMISSION);
+
+        ArgumentCaptor<Instant> next = ArgumentCaptor.forClass(Instant.class);
+        verify(submissions).markRateLimited(eq(SUBMISSION), next.capture());
+        assertThat(next.getValue()).isAfter(NOW.plus(Duration.ofHours(1)));
+    }
+
+    @Test
+    void br15AlsoFiltersTheSuggestedWordAndReason() {
+        claimed(1);
+        llmReturns(response(List.of(), List.of(),
+                List.of(new VocabCandidate("badword", "badword", "misspelled", "nghĩa", "B1"),
+                        new VocabCandidate("buisness", "business", "badword reason", "kinh doanh", "A2"),
+                        new VocabCandidate("recieve", "receive", "misspelled", "nhận", "B1")),
+                "Ok."));
+
+        service.gradeOne(SUBMISSION);
+
+        assertThat(saved().suggestions()).extracting(sv -> sv.word().word()).containsExactly("receive");
     }
 
     @Test

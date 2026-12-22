@@ -11,6 +11,7 @@ import com.pela.writing.application.port.in.WritingQueryUseCase.SubmissionView;
 import com.pela.writing.application.port.in.WritingQueryUseCase.VocabSuggestionView;
 import com.pela.writing.application.port.out.WritingSubmissionPort;
 import com.pela.writing.domain.WritingGrading.CriterionScores;
+import com.pela.writing.domain.WritingTitle;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -41,8 +42,9 @@ public class JdbcWritingSubmissionAdapter implements WritingSubmissionPort {
 
     @Override
     public Optional<Existing> find(UUID submissionId) {
-        return jdbc.query("SELECT submission_id, user_id, grading_status FROM writing_submission WHERE submission_id = ?",
-                (rs, i) -> new Existing(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3)),
+        return jdbc.query("SELECT submission_id, user_id, grading_status, title FROM writing_submission WHERE submission_id = ?",
+                (rs, i) -> new Existing(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3),
+                        rs.getString(4)),
                 submissionId).stream().findFirst();
     }
 
@@ -50,22 +52,25 @@ public class JdbcWritingSubmissionAdapter implements WritingSubmissionPort {
     public boolean insert(NewSubmission s) {
         return jdbc.update("""
                 INSERT INTO writing_submission (submission_id, user_id, prompt_question_id, rag_cache_id, prompt_source,
-                                                prompt_text, submitted_text, word_count, grading_status, submitted_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                                prompt_text, title, excerpt, submitted_text, word_count, grading_status,
+                                                submitted_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (submission_id) DO NOTHING
                 """, s.submissionId(), s.userId(), s.promptQuestionId(), s.ragCacheId(), s.promptSource(),
-                s.promptText(), s.text(), s.wordCount(), s.status(), timestamp(s.submittedAt())) > 0;
+                s.promptText(), s.title(), s.excerpt(), s.text(), s.wordCount(), s.status(),
+                timestamp(s.submittedAt())) > 0;
     }
 
     @Override
     public boolean updateDraft(NewSubmission s, Instant at) {
         return jdbc.update("""
                 UPDATE writing_submission
-                SET prompt_question_id = ?, rag_cache_id = ?, prompt_source = ?, prompt_text = ?, submitted_text = ?,
-                    word_count = ?, grading_status = ?, submitted_at = ?,
+                SET prompt_question_id = ?, rag_cache_id = ?, prompt_source = ?, prompt_text = ?, title = ?,
+                    excerpt = ?, submitted_text = ?, word_count = ?, grading_status = ?, submitted_at = ?,
                     updated_at = greatest(?, coalesce(updated_at, created_at) + interval '1 millisecond')
                 WHERE submission_id = ? AND user_id = ? AND grading_status = 'draft'
-                """, s.promptQuestionId(), s.ragCacheId(), s.promptSource(), s.promptText(), s.text(), s.wordCount(),
+                """, s.promptQuestionId(), s.ragCacheId(), s.promptSource(), s.promptText(), s.title(), s.excerpt(),
+                s.text(), s.wordCount(),
                 s.status(), timestamp(s.submittedAt()), timestamp(at), s.submissionId(), s.userId()) > 0;
     }
 
@@ -116,6 +121,15 @@ public class JdbcWritingSubmissionAdapter implements WritingSubmissionPort {
     public void markRetryQueued(UUID submissionId, Instant nextRetryAt) {
         jdbc.update("UPDATE writing_submission SET grading_status = 'retry_queued', next_retry_at = ? WHERE submission_id = ?",
                 timestamp(nextRetryAt), submissionId);
+    }
+
+    @Override
+    public void markRateLimited(UUID submissionId, Instant nextRetryAt) {
+        jdbc.update("""
+                UPDATE writing_submission
+                SET grading_status = 'retry_queued', next_retry_at = ?, grading_attempts = GREATEST(grading_attempts - 1, 0)
+                WHERE submission_id = ?
+                """, timestamp(nextRetryAt), submissionId);
     }
 
     @Override
@@ -185,8 +199,8 @@ public class JdbcWritingSubmissionAdapter implements WritingSubmissionPort {
     @Override
     public Optional<SubmissionView> view(UUID userId, UUID submissionId) {
         return jdbc.query("""
-                        SELECT submission_id, grading_status, prompt_source, prompt_text, submitted_text, word_count,
-                               score, stars_earned, criteria_scores::text AS criteria, ai_feedback::text AS feedback,
+                        SELECT submission_id, grading_status, prompt_source, prompt_text, title, excerpt, submitted_text,
+                               word_count, score, stars_earned, criteria_scores::text AS criteria, ai_feedback::text AS feedback,
                                submitted_at, graded_at, next_retry_at
                         FROM writing_submission WHERE submission_id = ? AND user_id = ?
                         """,
@@ -196,15 +210,16 @@ public class JdbcWritingSubmissionAdapter implements WritingSubmissionPort {
     @Override
     public History history(UUID userId, int limit) {
         List<HistoryItem> items = jdbc.query("""
-                        SELECT submission_id, grading_status, prompt_source, prompt_text, word_count, score, stars_earned,
+                        SELECT submission_id, grading_status, prompt_source, prompt_text, title, excerpt,
+                               left(submitted_text, 1000) AS opening, word_count, score, stars_earned,
                                submitted_at, graded_at
                         FROM writing_submission WHERE user_id = ?
                         ORDER BY coalesce(submitted_at, created_at) DESC
                         LIMIT ?
                         """,
                 (rs, i) -> new HistoryItem(rs.getObject("submission_id", UUID.class), rs.getString("grading_status"),
-                        rs.getString("prompt_source"), rs.getString("prompt_text"), rs.getInt("word_count"),
-                        (Integer) rs.getObject("score"), (Integer) rs.getObject("stars_earned"),
+                        rs.getString("prompt_source"), rs.getString("prompt_text"), title(rs, "opening"), rs.getString("excerpt"),
+                        rs.getInt("word_count"), (Integer) rs.getObject("score"), (Integer) rs.getObject("stars_earned"),
                         instant(rs.getTimestamp("submitted_at")), instant(rs.getTimestamp("graded_at"))),
                 userId, limit);
         return new History(items, scoreTrend(userId, limit), topIssueCategories(userId));
@@ -266,10 +281,16 @@ public class JdbcWritingSubmissionAdapter implements WritingSubmissionPort {
                         r.getString("status")),
                 id);
         return new SubmissionView(id, rs.getString("grading_status"), rs.getString("prompt_source"),
-                rs.getString("prompt_text"), rs.getString("submitted_text"), rs.getInt("word_count"),
-                (Integer) rs.getObject("score"), (Integer) rs.getObject("stars_earned"), criteria, comment, rewrites,
+                rs.getString("prompt_text"), title(rs, "submitted_text"), rs.getString("excerpt"),
+                rs.getString("submitted_text"), rs.getInt("word_count"), (Integer) rs.getObject("score"), (Integer) rs.getObject("stars_earned"), criteria, comment, rewrites,
                 issues, words, instant(rs.getTimestamp("submitted_at")), instant(rs.getTimestamp("graded_at")),
                 instant(rs.getTimestamp("next_retry_at")));
+    }
+
+    /** Tên hiển thị của bài tự do (API-56); đề có sẵn và đề AI đã có promptText. */
+    static String title(ResultSet rs, String textColumn) throws SQLException {
+        return "freeform".equals(rs.getString("prompt_source"))
+                ? WritingTitle.display(rs.getString("title"), rs.getString(textColumn)) : null;
     }
 
     private static Map<String, Object> criteriaMap(CriterionScores c) {

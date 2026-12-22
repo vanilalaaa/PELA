@@ -1,5 +1,5 @@
 {
- "description": "Test vector kiểm một thẻ đề Writing (UC-19, BR-34; 20 ≤ minWords ≤ maxWords ≤ 300). Dùng chung vitest (packages/domain) và JUnit về sau. `expect` là danh sách lỗi (field, code) theo đúng thứ tự.",
+ "description": "Test vector kiểm một thẻ đề Writing (UC-19, BR-34; 20 ≤ minWords < maxWords ≤ 300). Dùng chung vitest (packages/domain) và JUnit về sau. `expect` là danh sách lỗi (field, code) theo đúng thứ tự.",
  "rules": {
   "topics": [
    "Daily Life",
@@ -151,7 +151,7 @@
   },
   {
    "id": "equal-range",
-   "description": "min bằng max được phép",
+   "description": "min bằng max không được phép",
    "item": {
     "text": "Write an email to a friend about your weekend.",
     "scoringNote": "Nêu ít nhất hai hoạt động.",
@@ -163,7 +163,12 @@
     "questionType": "email",
     "duplicates": []
    },
-   "expect": []
+   "expect": [
+    {
+     "field": "wordRange",
+     "code": "WORD_RANGE_INVERTED"
+    }
+   ]
   },
   {
    "id": "not-integer",

@@ -1,15 +1,17 @@
 package com.pela.social.adapter.in.web;
 
 import com.pela.shared.adapter.in.web.CurrentUserId;
+import com.pela.shared.application.usecase.AdminInputs;
 import com.pela.social.application.port.in.UserReportAdminUseCase;
+import com.pela.social.application.port.in.UserReportAdminUseCase.BanResult;
+import com.pela.social.application.port.in.UserReportAdminUseCase.BatchResult;
+import com.pela.social.application.port.in.UserReportAdminUseCase.ListQuery;
 import com.pela.social.application.port.in.UserReportAdminUseCase.ReportPage;
 import com.pela.social.application.port.in.UserReportAdminUseCase.ReportView;
-import java.util.UUID;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
-import com.pela.shared.application.usecase.AdminInputs;
-import com.pela.social.application.port.in.UserReportAdminUseCase.BanResult;
-import com.pela.social.application.port.in.UserReportAdminUseCase.ListQuery;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -54,6 +56,14 @@ public class AdminReportController {
     @PostMapping("/{reportId}/ignore")
     public ReportView ignore(@CurrentUserId UUID adminId, @PathVariable UUID reportId) {
         return reports.ignore(adminId, reportId);
+    }
+
+    @PostMapping("/ignore-batch")
+    public BatchResult ignoreAll(@CurrentUserId UUID adminId, @RequestBody IgnoreBatchRequest body) {
+        return reports.ignoreAll(adminId, body.reportIds());
+    }
+
+    public record IgnoreBatchRequest(List<UUID> reportIds) {
     }
 
     /** {@code permanent = true} bỏ qua {@code days}; không permanent thì days bắt buộc. */

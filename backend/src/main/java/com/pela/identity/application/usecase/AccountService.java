@@ -12,15 +12,20 @@ import com.pela.identity.application.port.out.UserAccountPort;
 import com.pela.identity.domain.ProfileChangePolicy;
 import com.pela.identity.domain.UserAccount;
 import com.pela.identity.domain.Username;
+import com.pela.identity.domain.UsernameRules;
 import com.pela.shared.application.port.out.ClockPort;
 import com.pela.shared.application.port.out.SettingsPort;
 import com.pela.shared.domain.exception.ConflictException;
 import com.pela.shared.domain.exception.NotFoundException;
 import com.pela.shared.domain.exception.ValidationFailedException;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /** UC-04: xem tài khoản, đổi tên hiển thị và username theo thời gian chờ BR-32, đổi ảnh đại diện. */
@@ -29,9 +34,15 @@ public class AccountService implements AccountUseCase {
 
     static final String NAME_COOLDOWN_SETTING = "profile.name_cooldown_days";
     static final String USERNAME_COOLDOWN_SETTING = "profile.username_cooldown_days";
+    static final String USERNAME_PATTERN_SETTING = "profile.username_pattern";
+    static final String USERNAME_MIN_SETTING = "profile.username_min_length";
+    static final String USERNAME_MAX_SETTING = "profile.username_max_length";
+    static final String DELETION_GRACE_SETTING = "account.deletion_grace_days";
     static final int FULL_NAME_MAX = 100;
     static final String AVATAR_MAX_BYTES_SETTING = "profile.avatar_max_bytes";
     static final String AVATAR_MAX_PX_SETTING = "profile.avatar_max_px";
+
+    private static final Logger log = LoggerFactory.getLogger(AccountService.class);
 
     private final UserAccountPort accounts;
     private final AccountProfilePort profiles;
@@ -42,6 +53,7 @@ public class AccountService implements AccountUseCase {
     private final StoragePort storage;
     private final IdGeneratorPort ids;
     private final ReauthGate gate;
+    private volatile CachedUsernameRules usernameRules;
 
     AccountService(UserAccountPort accounts, AccountProfilePort profiles, AvatarLinks avatars, SettingsPort settings,
             ClockPort clock, ImageResizePort images, StoragePort storage, IdGeneratorPort ids, ReauthGate gate) {
@@ -76,9 +88,12 @@ public class AccountService implements AccountUseCase {
         if (nameChanged && (fullName.isEmpty() || fullName.length() > FULL_NAME_MAX)) {
             throw invalid("fullName", "must be 1-" + FULL_NAME_MAX + " characters");
         }
-        if (usernameChanged && !Username.isValid(username)) {
-            throw invalid("username", "must be " + Username.MIN_LENGTH + "-" + Username.MAX_LENGTH
-                    + " characters of a-z, 0-9, '.' or '_'");
+        if (usernameChanged) {
+            UsernameRules rules = usernameRules();
+            if (!rules.accepts(username)) {
+                throw invalid("username", "must be " + rules.minLength() + "-" + rules.maxLength()
+                        + " characters matching " + rules.pattern());
+            }
         }
         // Kiểm tra cả hai thời gian chờ trước khi ghi để không đổi một nửa
         if (nameChanged) {
@@ -95,6 +110,43 @@ public class AccountService implements AccountUseCase {
             profiles.updateFullName(userId, fullName, now);
         }
         return view(load(userId), now);
+    }
+
+    @Override
+    public ProfileRules profileRules(UUID userId) {
+        ProfileChangePolicy policy = policy().forRole(load(userId).role());
+        UsernameRules username = usernameRules();
+        return new ProfileRules(policy.nameCooldownDays(), policy.usernameCooldownDays(),
+                new UsernameRule(username.pattern(), username.minLength(), username.maxLength()),
+                new AvatarRule(settings.requiredInt(AVATAR_MAX_BYTES_SETTING),
+                        Arrays.stream(AvatarFormat.values()).map(AvatarFormat::contentType).toList()),
+                settings.requiredInt(DELETION_GRACE_SETTING));
+    }
+
+    /** Quy tắc đã dựng cho bộ giá trị thô {@code raw}; đổi setting thì dựng lại. */
+    private record CachedUsernameRules(List<String> raw, UsernameRules rules) {
+    }
+
+    /** Cấu hình sai không được làm hỏng request: ghi cảnh báo một lần cho mỗi bộ giá trị rồi dùng mặc định. */
+    private UsernameRules usernameRules() {
+        List<String> raw = Stream.of(USERNAME_PATTERN_SETTING, USERNAME_MIN_SETTING, USERNAME_MAX_SETTING)
+                .map(key -> settings.rawJson(key).orElse("")).toList();
+        CachedUsernameRules cached = usernameRules;
+        if (cached == null || !cached.raw().equals(raw)) {
+            cached = new CachedUsernameRules(raw, buildUsernameRules());
+            usernameRules = cached;
+        }
+        return cached.rules();
+    }
+
+    private UsernameRules buildUsernameRules() {
+        try {
+            return UsernameRules.of(settings.requiredString(USERNAME_PATTERN_SETTING),
+                    settings.requiredInt(USERNAME_MIN_SETTING), settings.requiredInt(USERNAME_MAX_SETTING));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            log.warn("Invalid username settings (profile.username_*), using the default rules: {}", e.getMessage());
+            return UsernameRules.DEFAULT;
+        }
     }
 
     @Override

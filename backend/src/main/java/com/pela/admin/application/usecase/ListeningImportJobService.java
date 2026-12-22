@@ -28,10 +28,12 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -60,9 +62,12 @@ public class ListeningImportJobService implements ListeningImportJobUseCase {
     private final ClockPort clock;
     private final IdGeneratorPort ids;
 
+    private final ImportFileCleaner cleaner;
+
     public ListeningImportJobService(ImportJobPort jobs, ImportTriggerPort trigger, ListeningImportUseCase listening,
             StoragePort storage, AdminAuditPort audit, TransactionPort tx, SettingsPort settings, ClockPort clock,
-            IdGeneratorPort ids) {
+            IdGeneratorPort ids, ImportFileCleaner cleaner) {
+        this.cleaner = cleaner;
         this.jobs = jobs;
         this.trigger = trigger;
         this.listening = listening;
@@ -160,12 +165,7 @@ public class ListeningImportJobService implements ListeningImportJobUseCase {
         if (clips == null || clips.isEmpty()) {
             throw new ValidationFailedException("NO_CLIPS", "Preview must have at least one clip", null);
         }
-        List<StoredClip> updated = new ArrayList<>();
-        for (int i = 0; i < clips.size(); i++) {
-            // Audio giữ theo vị trí; không còn khớp lời thoại + giọng thì phải sinh lại trước khi lưu
-            ClipAudio audio = i < job.clips().size() ? job.clips().get(i).audio() : null;
-            updated.add(new StoredClip(clips.get(i), audio, null));
-        }
+        List<StoredClip> updated = withAudio(clips, job.clips());
         if (!jobs.replacePreview(jobId, updated, listening.validate(clips))) {
             throw notPreviewReady();
         }
@@ -252,7 +252,30 @@ public class ListeningImportJobService implements ListeningImportJobUseCase {
             }
             throw e;
         }
+        // DI-9: audio đã chép sang listening-audio, WAV nháp không còn cần
+        cleaner.deleteDraftAudio(jobId);
         return new SaveResult(jobId, clipIds);
+    }
+
+    /**
+     * API-39: audio đi theo nội dung, không theo vị trí, nên xoá hoặc đổi chỗ một bài không làm mất audio của bài khác.
+     * Bài không còn audio khớp thì giữ audio cũ ở cùng vị trí (nếu chưa bài nào nhận) để báo out_of_date.
+     */
+    private List<StoredClip> withAudio(List<ClipDraft> clips, List<StoredClip> before) {
+        Map<String, ClipAudio> byFingerprint = new HashMap<>();
+        before.stream().map(StoredClip::audio).filter(Objects::nonNull)
+                .forEach(a -> byFingerprint.putIfAbsent(a.fingerprint(), a));
+        List<ClipAudio> matched = clips.stream().map(c -> byFingerprint.get(listening.audioFingerprint(c))).toList();
+        List<StoredClip> out = new ArrayList<>();
+        for (int i = 0; i < clips.size(); i++) {
+            ClipAudio audio = matched.get(i);
+            ClipAudio previous = i < before.size() ? before.get(i).audio() : null;
+            if (audio == null && previous != null && !matched.contains(previous)) {
+                audio = previous;
+            }
+            out.add(new StoredClip(clips.get(i), audio, null));
+        }
+        return out;
     }
 
     private static Map<String, Object> clipAudit(StoredClip clip, UUID jobId) {
@@ -285,13 +308,35 @@ public class ListeningImportJobService implements ListeningImportJobUseCase {
         return new ConflictException("IMPORT_NOT_EDITABLE", "Import job is not in preview_ready status", null);
     }
 
+    private PreviewClip preview(StoredClip c, Map<String, String> urls) {
+        ClipAudio a = c.audio();
+        if (a == null) {
+            return new PreviewClip(c.clip(), AUDIO_MISSING, null, c.savedClipId());
+        }
+        boolean current = a.fingerprint().equals(listening.audioFingerprint(c.clip()));
+        return new PreviewClip(c.clip(), current ? AUDIO_READY : AUDIO_OUT_OF_DATE, new ClipAudioView(a.fingerprint(),
+                a.durationSec(), a.ttsModel(), a.format(), current, urls.get(a.path())), c.savedClipId());
+    }
+
+    /** WAV nháp chỉ còn khi job đang preview_ready. Storage lỗi thì bản xem trước vẫn mở được, chỉ thiếu nút nghe. */
+    private Map<String, String> previewUrls(StoredJob job) {
+        List<String> paths = job.clips().stream().map(StoredClip::audio).filter(Objects::nonNull).map(ClipAudio::path)
+                .distinct().toList();
+        if (paths.isEmpty() || !job.status().equals("preview_ready")) {
+            return Map.of();
+        }
+        try {
+            return storage.signedUrls(StoragePort.IMPORTS_BUCKET, paths,
+                    Duration.ofSeconds(settings.requiredInt(PREVIEW_URL_TTL_SETTING)));
+        } catch (StoragePort.StorageException e) {
+            log.warn("Could not sign preview audio URLs: job={}", job.jobId());
+            return Map.of();
+        }
+    }
+
     private JobView view(StoredJob job) {
-        List<PreviewClip> clips = job.clips().stream()
-                .map(c -> new PreviewClip(c.clip(), c.audio() == null ? null
-                        : new ClipAudioView(c.audio().fingerprint(), c.audio().durationSec(), c.audio().ttsModel(),
-                                c.audio().format(), c.audio().fingerprint().equals(listening.audioFingerprint(c.clip()))),
-                        c.savedClipId()))
-                .toList();
+        Map<String, String> urls = previewUrls(job);
+        List<PreviewClip> clips = job.clips().stream().map(c -> preview(c, urls)).toList();
         return new JobView(job.jobId(), job.kind(), job.status(), job.attempts(), job.error(), job.createdAt(),
                 job.finishedAt(), clips, job.warnings());
     }

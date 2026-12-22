@@ -62,7 +62,7 @@ class RagGenerationIT extends PostgresIntegrationTest {
     @Autowired
     ClockPort clock;
 
-    @MockitoBean
+    @MockitoBean(answers = org.mockito.Answers.CALLS_REAL_METHODS)
     EmbeddingPort embedding;
 
     @MockitoBean

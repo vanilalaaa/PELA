@@ -31,6 +31,9 @@ public interface StoragePort {
     /** Xoá; không có object thì bỏ qua. */
     void delete(String bucket, String path);
 
+    /** Đường dẫn đầy đủ của các object nằm ngay trong thư mục {@code folder} (không đệ quy, không gồm thư mục con). */
+    java.util.List<String> list(String bucket, String folder);
+
     /**
      * URL để client tải file thẳng lên Storage (PUT, không qua backend); Supabase cho URL này hiệu lực 2 giờ, chỉ dùng
      * một lần cho đúng {@code path}.
@@ -42,6 +45,9 @@ public interface StoragePort {
 
     /** URL tải trực tiếp, hết hạn sau {@code ttl}. */
     String signedUrl(String bucket, String path, Duration ttl);
+
+    /** Ký nhiều object trong một lần gọi; object không ký được thì không có trong kết quả ({@code path → URL}). */
+    java.util.Map<String, String> signedUrls(String bucket, java.util.Collection<String> paths, Duration ttl);
 
     class StorageException extends RuntimeException {
         public StorageException(String message, Throwable cause) {

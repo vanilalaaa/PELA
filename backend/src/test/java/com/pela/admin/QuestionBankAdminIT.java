@@ -40,6 +40,9 @@ class QuestionBankAdminIT extends PostgresIntegrationTest {
     @Autowired
     JdbcTemplate jdbc;
 
+    @Autowired
+    org.springframework.transaction.support.TransactionTemplate tx;
+
     @MockitoBean
     EmbeddingPort embedding;
 
@@ -132,6 +135,8 @@ class QuestionBankAdminIT extends PostgresIntegrationTest {
                 p)).isNotEqualTo("old-model");
         assertThat(logs("question.update", p)).isEqualTo(2);
         json(patch("/v1/admin/question-bank/" + p), "{\"minWords\":200}").andExpect(status().isUnprocessableEntity());
+        // Cùng luật với nhập và tạo đề: min phải nhỏ hơn max
+        json(patch("/v1/admin/question-bank/" + p), "{\"minWords\":150}").andExpect(status().isUnprocessableEntity());
 
         UUID c2 = cache(p);
         call(post("/v1/admin/question-bank/" + p + "/retire")).andExpect(status().isOk())
@@ -251,5 +256,130 @@ class QuestionBankAdminIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.error.code").value("EMBEDDING_UNAVAILABLE"));
         assertThat(jdbc.queryForObject("SELECT question_text FROM question_bank WHERE question_id = ?", String.class, p))
                 .isEqualTo("Original");
+    }
+
+    /** Chờ tới khi có một phiên DB đang đợi khoá dòng (yêu cầu chạy song song đã tới bước khoá). */
+    void awaitLockWaiter() throws InterruptedException {
+        for (int i = 0; i < 200; i++) {
+            // Trong một transaction, pg_stat_activity chỉ được chụp một lần nếu không xoá bản chụp
+            jdbc.execute("SELECT pg_stat_clear_snapshot()");
+            Integer waiting = jdbc.queryForObject("""
+                    SELECT count(*) FROM pg_stat_activity
+                    WHERE wait_event_type = 'Lock' AND query LIKE '%question_bank%FOR UPDATE%' AND pid <> pg_backend_pid()
+                    """, Integer.class);
+            if (waiting != null && waiting > 0) {
+                return;
+            }
+            Thread.sleep(25);
+        }
+        throw new AssertionError("The concurrent edit never waited for the row lock");
+    }
+
+    /** Admin khác giữ dòng và chạy {@code otherAdmin}, commit khi {@code edit} đã đứng chờ khoá; trả kết quả của edit. */
+    ResultActions editWhile(Runnable otherAdmin, java.util.concurrent.Callable<ResultActions> edit) throws Exception {
+        try (var pool = java.util.concurrent.Executors.newSingleThreadExecutor()) {
+            var pending = tx.execute(status -> {
+                otherAdmin.run();
+                var future = pool.submit(edit);
+                try {
+                    awaitLockWaiter();
+                } catch (InterruptedException e) {
+                    throw new IllegalStateException(e);
+                }
+                return future;
+            });
+            return pending.get(20, java.util.concurrent.TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    void concurrentEditNeverLeavesTextWithTheEmbeddingOfAnotherText() throws Exception {
+        UUID p = prompt("Original");
+        UUID cached = cache(p);
+        // Admin A đổi nội dung thành "From A"; Admin B gửi lại đúng nội dung cũ đang thấy trên màn hình
+        editWhile(() -> jdbc.update("""
+                UPDATE question_bank SET question_text = 'From A', embedding_model = 'model-of-A',
+                       embedding_vector = array_fill(0.5::real, ARRAY[768])::vector WHERE question_id = ?
+                """, p), () -> json(patch("/v1/admin/question-bank/" + p), "{\"text\":\"Original\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.writing.text").value("Original"));
+
+        var row = jdbc.queryForMap("SELECT question_text, embedding_model, (embedding_vector::real[])[4] AS v "
+                + "FROM question_bank WHERE question_id = ?", p);
+        assertThat(row).containsEntry("question_text", "Original").containsEntry("v", 1f);
+        assertThat(row.get("embedding_model")).isNotEqualTo("model-of-A");
+        assertThat(cacheStatus(cached)).isEqualTo("expired");
+        // Nhật ký ghi đúng bản bị thay thế
+        assertThat(jdbc.queryForObject("SELECT detail #>> '{before,text}' FROM admin_action_log WHERE target_id = ?",
+                String.class, p.toString())).isEqualTo("From A");
+    }
+
+    @Test
+    void editIsRejectedWhenAnotherAdminRetiresThePromptFirst() throws Exception {
+        UUID p = prompt("Original");
+        editWhile(() -> jdbc.update("UPDATE question_bank SET status = 'retired', retired_at = now() WHERE question_id = ?",
+                p), () -> json(patch("/v1/admin/question-bank/" + p), "{\"maxWords\":150}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("QUESTION_RETIRED"));
+        assertThat(jdbc.queryForObject("SELECT payload ->> 'max_words' FROM question_bank WHERE question_id = ?",
+                String.class, p)).isEqualTo("120");
+        assertThat(logs("question.update", p)).isZero();
+    }
+
+    @Test
+    void wordRangeIsRecheckedAgainstTheLockedPrompt() throws Exception {
+        UUID p = prompt("Original");
+        editWhile(() -> jdbc.update("""
+                UPDATE question_bank SET payload = payload || '{"max_words":60}'::jsonb WHERE question_id = ?
+                """, p), () -> json(patch("/v1/admin/question-bank/" + p), "{\"minWords\":100}"))
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void importJobsAreFilteredSortedAndPaged() throws Exception {
+        // Thời điểm riêng để các job này luôn đứng đầu, không phụ thuộc job của test khác
+        UUID[] jobs = {UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID()};
+        String[] kinds = {"listening_csv", "writing_file", "writing_file"};
+        String[] states = {"queued", "failed", "preview_ready"};
+        for (int i = 0; i < 3; i++) {
+            jdbc.update("""
+                    INSERT INTO import_job (job_id, kind, files, total_bytes, status, preview, created_by, created_at)
+                    VALUES (?, ?, '[{"path":"x","bytes":10,"filename":"tep.txt"}]'::jsonb, 10, ?, ?::jsonb, ?,
+                            now() + make_interval(years => 1, secs => ?))
+                    """, jobs[i], kinds[i], states[i], i == 2 ? "{\"items\":[{},{}]}" : null, admin, i);
+        }
+        try {
+            call(get("/v1/admin/imports").param("kind", "writing_file").param("limit", "1")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items.length()").value(1))
+                    .andExpect(jsonPath("$.items[0].jobId").value(jobs[2].toString()))
+                    .andExpect(jsonPath("$.items[0].fileName").value("tep.txt"))
+                    .andExpect(jsonPath("$.items[0].itemCount").value(2))
+                    .andExpect(jsonPath("$.page").value(1));
+            call(get("/v1/admin/imports").param("kind", "writing_file").param("limit", "1").param("page", "2"))
+                    .andExpect(jsonPath("$.items[0].jobId").value(jobs[1].toString()))
+                    .andExpect(jsonPath("$.items[0].itemCount").value(0));
+            call(get("/v1/admin/imports").param("status", "queued,failed").param("limit", "2"))
+                    .andExpect(jsonPath("$.items[0].jobId").value(jobs[1].toString()))
+                    .andExpect(jsonPath("$.items[1].jobId").value(jobs[0].toString()));
+            call(get("/v1/admin/imports").param("sort", "createdAt:asc").param("limit", "1"))
+                    .andExpect(jsonPath("$.items[0].jobId").value(org.hamcrest.Matchers.not(jobs[2].toString())));
+        } finally {
+            jdbc.update("DELETE FROM import_job WHERE job_id = ANY (?)", (Object) jobs);
+        }
+        for (String[] bad : new String[][] {{"kind", "listening_audio"}, {"status", "done"}, {"sort", "error:asc"},
+                {"limit", "0"}}) {
+            call(get("/v1/admin/imports").param(bad[0], bad[1])).andExpect(status().isUnprocessableEntity());
+        }
+    }
+
+    @Test
+    void listeningOptionsComeFromSettings() throws Exception {
+        prompt("Describe your street");
+        call(get("/v1/admin/listening/options")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.voices.length()").value(30))
+                .andExpect(jsonPath("$.voices[?(@ == 'Kore')]").exists())
+                .andExpect(jsonPath("$.topics[?(@ == '" + topic + "')]").exists())
+                .andExpect(jsonPath("$.limits.maxSpeakers").value(2))
+                .andExpect(jsonPath("$.limits.maxTranscriptChars").value(3000))
+                .andExpect(jsonPath("$.limits.maxCsvBytes").value(2 * 1024 * 1024))
+                .andExpect(jsonPath("$.limits.maxFileBytes").value(5 * 1024 * 1024));
     }
 }

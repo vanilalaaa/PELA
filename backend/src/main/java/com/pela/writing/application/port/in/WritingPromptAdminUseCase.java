@@ -44,9 +44,28 @@ public interface WritingPromptAdminUseCase {
 
     Optional<PromptRow> find(UUID questionId);
 
+    /**
+     * BR-14: đọc đề và khoá dòng tới hết transaction của người gọi. Hai Admin sửa / retire cùng một đề thì chạy lần lượt,
+     * nên nội dung và embedding luôn được ghi theo cặp. Bắt buộc gọi trong transaction.
+     */
+    Optional<PromptRow> lock(UUID questionId);
+
     /** Ghi thay đổi đã kiểm; trả đề sau khi sửa. */
     PromptRow update(UUID questionId, PromptEdit edit);
 
     /** active → retired; false nếu đề đã retired. */
     boolean retire(UUID questionId, Instant at);
+
+    /** Lỗi một trường theo WritingPromptRules (mã như writingImport). */
+    record FieldIssue(String field, String code) {
+    }
+
+    /**
+     * Kiểm một thẻ đề trong bản xem trước nhập tệp theo luật chung (không ném lỗi). {@code topics} rỗng = không kiểm
+     * TOPIC_UNKNOWN.
+     */
+    List<FieldIssue> check(NewPrompt prompt, List<String> topics);
+
+    /** Danh sách topic hợp lệ cho đề Writing (topic của mọi đề Writing trong kho), sắp theo tên. */
+    List<String> topics();
 }

@@ -72,6 +72,44 @@ class WritingDraftIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void freeformTitleAndExcerptAreStoredAndShownInHistory() throws Exception {
+        UUID draft = UUID.randomUUID();
+        String text = "One two three four five six seven eight nine " + words(20);
+        json(learner, post("/v1/practice/writing/drafts"), "{\"draftId\":\"" + draft
+                + "\",\"promptSource\":\"freeform\",\"title\":\"  My   trip \",\"text\":\"" + text + "\"}")
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.title").value("My trip"));
+        // Không gửi title: giữ nguyên, không tính là thay đổi
+        String same = "{\"text\":\"" + text + "\",\"baseUpdatedAt\":\"" + updatedAt(draft) + "\"}";
+        json(learner, put(DRAFTS + draft), same).andExpect(jsonPath("$.title").value("My trip"))
+                .andExpect(jsonPath("$.updatedAt").value(updatedAt(draft)));
+        json(learner, put(DRAFTS + draft), same.replaceFirst("\\{", "{\"title\":\"" + "a".repeat(101) + "\","))
+                .andExpect(status().isUnprocessableEntity());
+        // Nộp không kèm title vẫn giữ tiêu đề của nháp
+        json(learner, post("/v1/practice/writing/submissions"), "{\"submissionId\":\"" + draft
+                + "\",\"promptSource\":\"freeform\",\"text\":\"" + text + "\"}").andExpect(status().isAccepted());
+        call(learner, get("/v1/practice/writing/submissions/" + draft)).andExpect(jsonPath("$.title").value("My trip"));
+
+        UUID untitled = UUID.randomUUID();
+        json(learner, post("/v1/practice/writing/submissions"), "{\"submissionId\":\"" + untitled
+                + "\",\"promptSource\":\"freeform\",\"text\":\"" + text + "\"}").andExpect(status().isAccepted());
+        call(learner, get("/v1/practice/writing/history"))
+                .andExpect(jsonPath("$.items[?(@.submissionId == '" + untitled + "')].title")
+                        .value("One two three four five six seven eight"))
+                .andExpect(jsonPath("$.items[?(@.submissionId == '" + untitled + "')].excerpt")
+                        .value(text.substring(0, 140)))
+                .andExpect(jsonPath("$.items[?(@.submissionId == '" + draft + "')].title").value("My trip"));
+    }
+
+    @Test
+    void draftTitleCanBeCleared() throws Exception {
+        UUID draft = UUID.randomUUID();
+        json(learner, post("/v1/practice/writing/drafts"),
+                "{\"draftId\":\"" + draft + "\",\"title\":\"T\",\"text\":\"abc\"}").andExpect(status().isCreated());
+        json(learner, put(DRAFTS + draft), "{\"title\":\"\",\"text\":\"abc\",\"baseUpdatedAt\":\"" + updatedAt(draft)
+                + "\"}").andExpect(status().isOk()).andExpect(jsonPath("$.title").doesNotExist());
+    }
+
+    @Test
     void createIsIdempotentUpdateListAndSubmitDraft() throws Exception {
         UUID draft = UUID.randomUUID();
         String body = "{\"draftId\":\"" + draft + "\",\"promptSource\":\"freeform\",\"text\":\"short start\"}";

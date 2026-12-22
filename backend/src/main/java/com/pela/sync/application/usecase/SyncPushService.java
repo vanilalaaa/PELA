@@ -182,7 +182,7 @@ public class SyncPushService implements SyncPushUseCase {
         }
         // Client chưa từng thấy bản trên server: mọi bản khác nội dung đều là xung đột
         Instant base = r.baseUpdatedAt() == null ? Instant.EPOCH : r.baseUpdatedAt();
-        var updated = drafts.update(userId, c.draftId(), c.text(), base);
+        var updated = drafts.update(userId, c.draftId(), c.title(), c.text(), base);
         boolean unchanged = updated.draft().updatedAt().equals(created.draft().updatedAt());
         return result(r, updated.conflict() ? RecordStatus.CONFLICT : status(unchanged), draftOutcome(updated.draft()));
     }

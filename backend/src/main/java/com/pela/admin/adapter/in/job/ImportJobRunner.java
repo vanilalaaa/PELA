@@ -6,7 +6,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** Nhận job nhập Listening còn queued (vd server khởi động lại trước khi kịp xử lý ngay). */
+/**
+ * Nhận job nhập còn queued (Listening, lộ trình, tệp Writing): server khởi động lại trước khi kịp xử lý ngay, hoặc job
+ * chờ hạn mức AI đã tới retry_at.
+ */
 @Component
 public class ImportJobRunner {
 
@@ -23,7 +26,7 @@ public class ImportJobRunner {
     public void run() {
         int processed = imports.processQueued(BATCH);
         if (processed > 0) {
-            log.info("Processed {} queued listening import job(s)", processed);
+            log.info("Processed {} queued import job(s)", processed);
         }
     }
 }

@@ -9,8 +9,10 @@ import com.pela.shared.application.port.out.AiCallException;
 import com.pela.shared.application.port.out.EmbeddingPort;
 import com.pela.shared.application.port.out.EmbeddingPort.TaskType;
 import com.pela.shared.application.port.out.SettingsPort;
+import com.pela.shared.application.usecase.AiRetry;
 import com.pela.shared.domain.exception.NotFoundException;
 import java.time.Duration;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -33,9 +35,11 @@ public class PromptEmbeddingService implements EmbedWritingPromptUseCase, Backfi
     private final EmbeddingPort embedding;
     private final SettingsPort settings;
     private final PacingPort pacing;
+    private final AiRetry retry;
 
     public PromptEmbeddingService(WritingPromptVectorPort prompts, EmbeddingPort embedding, SettingsPort settings,
-            PacingPort pacing) {
+            PacingPort pacing, AiRetry retry) {
+        this.retry = retry;
         this.prompts = prompts;
         this.embedding = embedding;
         this.settings = settings;
@@ -45,7 +49,11 @@ public class PromptEmbeddingService implements EmbedWritingPromptUseCase, Backfi
     @Override
     public PromptEmbedding embedForStorage(String promptText) {
         String model = settings.requiredString(MODEL_SETTING);
-        return new PromptEmbedding(embedding.embed(promptText, TaskType.RETRIEVAL_DOCUMENT), model);
+        // Admin đang chờ: tối đa 1 lần thử lại trong hạn ngắn rồi để lỗi đi lên (503 EMBEDDING_UNAVAILABLE)
+        float[] vector = retry.call(() -> embedding.embed(promptText, TaskType.RETRIEVAL_DOCUMENT),
+                retry.duringRequest(EnumSet.of(AiCallException.Kind.RATE_LIMITED, AiCallException.Kind.TIMEOUT,
+                        AiCallException.Kind.UPSTREAM_ERROR)));
+        return new PromptEmbedding(vector, model);
     }
 
     @Override
@@ -78,11 +86,13 @@ public class PromptEmbeddingService implements EmbedWritingPromptUseCase, Backfi
                 attempted.add(c.questionId());
                 float[] vector;
                 try {
-                    vector = embedding.embed(c.questionText(), TaskType.RETRIEVAL_DOCUMENT);
+                    vector = retry.call(() -> embedding.embed(c.questionText(), TaskType.RETRIEVAL_DOCUMENT),
+                            AiRetry.Options.rateLimit());
                 } catch (AiCallException e) {
+                    // Đã backoff mà vẫn bị giới hạn, hoặc hết hạn mức ngày: dừng, không đốt lượt; job hằng ngày chạy lại
                     if (e.kind() == AiCallException.Kind.RATE_LIMITED) {
-                        log.warn("Prompt embedding backfill stopped by rate limit: reembedded={}, activated={}",
-                                reembedded, activated);
+                        log.warn("Prompt embedding backfill stopped by rate limit: reembedded={}, activated={}, daily={}",
+                                reembedded, activated, e.dailyQuotaExhausted());
                         return new BackfillResult(reembedded, activated, failed, true);
                     }
                     failed++;

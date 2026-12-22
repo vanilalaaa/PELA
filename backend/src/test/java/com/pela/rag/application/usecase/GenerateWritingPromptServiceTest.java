@@ -66,7 +66,7 @@ class GenerateWritingPromptServiceTest {
     private final WritingPromptVectorPort vectors = mock(WritingPromptVectorPort.class);
     private final PromptExampleDetailsPort details = mock(PromptExampleDetailsPort.class);
     private final GenerationLogPort log = mock(GenerationLogPort.class);
-    private final EmbeddingPort embedding = mock(EmbeddingPort.class);
+    private final EmbeddingPort embedding = mock(EmbeddingPort.class, org.mockito.Mockito.CALLS_REAL_METHODS);
     private final LlmPort llm = mock(LlmPort.class);
     private final ContentFilterPort filter = mock(ContentFilterPort.class);
     private final SettingsPort settings = mock(SettingsPort.class);
@@ -78,7 +78,7 @@ class GenerateWritingPromptServiceTest {
     @BeforeEach
     void setUp() {
         service = new GenerateWritingPromptService(learners, cache, vectors, details, log, embedding, llm, filter,
-                settings, clock, () -> cacheId);
+                settings, clock, () -> cacheId, new com.pela.shared.application.usecase.AiRetry(settings, d -> { }, clock));
         when(learners.context(USER)).thenReturn(new LearnerContext(List.of("food", "music"),
                 ZoneId.of("Asia/Ho_Chi_Minh")));
         when(settings.requiredInt("writing.ai_prompt_daily_limit")).thenReturn(10);

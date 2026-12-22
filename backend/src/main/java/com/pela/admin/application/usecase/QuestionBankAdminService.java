@@ -100,15 +100,32 @@ public class QuestionBankAdminService implements QuestionBankAdminUseCase {
 
     @Override
     public BankItemDetail update(UUID adminId, UUID itemId, PromptEdit edit) {
-        PromptRow before = writingOnly(itemId);
-        if (before.status().equals("retired")) {
-            throw new ConflictException("QUESTION_RETIRED", "Retired questions cannot be edited", null);
-        }
-        PromptEdit e = validated(edit, before);
-        boolean textChanged = e.text() != null && !e.text().equals(before.text());
+        PromptRow seen = writingOnly(itemId);
+        requireActive(seen);
+        PromptEdit e = validated(edit, seen);
         // Gọi AI trước khi mở transaction để không giữ kết nối DB
-        PromptEmbedding vector = textChanged ? embed(e.text()) : null;
+        PromptEmbedding vector = textChanged(e, seen) ? embed(e.text()) : null;
+        Optional<BankItemDetail> saved = save(adminId, itemId, e, vector);
+        if (saved.isEmpty()) {
+            // Đề vừa bị Admin khác đổi nội dung: nội dung gửi lên nay khác bản đang lưu nên cần embedding (BR-14)
+            saved = save(adminId, itemId, e, embed(e.text()));
+        }
+        return saved.orElseThrow();
+    }
+
+    /**
+     * BR-14: khoá dòng rồi kiểm lại theo bản đang lưu, không theo bản đã đọc lúc chưa khoá. Trả rỗng (chưa ghi gì) khi
+     * nội dung đổi mà chưa có embedding cho nội dung đó.
+     */
+    private Optional<BankItemDetail> save(UUID adminId, UUID itemId, PromptEdit e, PromptEmbedding vector) {
         return tx.inTransaction(() -> {
+            PromptRow before = writing.lock(itemId).orElseThrow(QuestionBankAdminService::notFound);
+            requireActive(before);
+            validated(e, before);
+            boolean textChanged = textChanged(e, before);
+            if (textChanged && vector == null) {
+                return Optional.empty();
+            }
             PromptRow after = writing.update(itemId, e);
             int expired = 0;
             if (textChanged) {
@@ -120,8 +137,18 @@ public class QuestionBankAdminService implements QuestionBankAdminUseCase {
             detail.put("after", snapshot(after));
             detail.put("ragCacheExpired", expired);
             audit.record(adminId, "question.update", TARGET, itemId.toString(), detail);
-            return new BankItemDetail(itemId, "writing", writing.find(itemId).orElse(after), null);
+            return Optional.of(new BankItemDetail(itemId, "writing", writing.find(itemId).orElse(after), null));
         });
+    }
+
+    private static boolean textChanged(PromptEdit e, PromptRow before) {
+        return e.text() != null && !e.text().equals(before.text());
+    }
+
+    private static void requireActive(PromptRow p) {
+        if (p.status().equals("retired")) {
+            throw new ConflictException("QUESTION_RETIRED", "Retired questions cannot be edited", null);
+        }
     }
 
     @Override
@@ -138,6 +165,11 @@ public class QuestionBankAdminService implements QuestionBankAdminUseCase {
             return new BankItemDetail(itemId, "writing", prompt.get(), null);
         }
         return tx.inTransaction(() -> {
+            PromptRow locked = writing.lock(itemId).orElseThrow(QuestionBankAdminService::notFound);
+            if (locked.status().equals("retired")) {
+                // Admin khác vừa retire: không ghi nhật ký lần hai
+                return new BankItemDetail(itemId, "writing", locked, null);
+            }
             writing.retire(itemId, clock.now());
             int expired = ragCache.expireBySourceTemplate(itemId);
             audit.record(adminId, "question.retire", TARGET, itemId.toString(), Map.of(
@@ -216,8 +248,8 @@ public class QuestionBankAdminService implements QuestionBankAdminUseCase {
         if (min != null && (min < 1 || min > WORDS_MAX) || max != null && (max < 1 || max > WORDS_MAX)) {
             throw AdminInputs.invalid("minWords", "word limits must be 1.." + WORDS_MAX);
         }
-        if (min != null && max != null && min > max) {
-            throw AdminInputs.invalid("minWords", "minWords must not exceed maxWords");
+        if (min != null && max != null && min >= max) {
+            throw AdminInputs.invalid("minWords", "minWords must be less than maxWords");
         }
         return new PromptEdit(text, e.minWords(), e.maxWords(), e.rubricHint());
     }

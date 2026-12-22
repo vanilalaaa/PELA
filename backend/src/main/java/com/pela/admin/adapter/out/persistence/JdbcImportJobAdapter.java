@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.pela.admin.application.port.in.ImportJobAdminUseCase.JobSummary;
 import com.pela.admin.application.port.out.ImportJobPort;
 import com.pela.listening.application.port.in.ListeningDrafts.Issue;
 import java.sql.Timestamp;
@@ -42,8 +43,8 @@ public class JdbcImportJobAdapter implements ImportJobPort {
     public boolean requeue(UUID jobId) {
         return jdbc.update("""
                 UPDATE import_job SET status = 'queued', preview = NULL, warnings = NULL, error = NULL,
-                    finished_at = NULL, attempts = attempts + 1
-                WHERE job_id = ? AND status IN ('failed', 'preview_ready')
+                    finished_at = NULL, retry_at = NULL, attempts = attempts + 1
+                WHERE job_id = ? AND status IN ('failed', 'preview_ready') AND source_deleted_at IS NULL
                 """, jobId) > 0;
     }
 
@@ -53,6 +54,35 @@ public class JdbcImportJobAdapter implements ImportJobPort {
                 UPDATE import_job SET status = 'cancelled', finished_at = ?
                 WHERE job_id = ? AND status IN ('queued', 'processing', 'transcript_ready', 'preview_ready', 'failed')
                 """, java.sql.Timestamp.from(at), jobId) > 0;
+    }
+
+    @Override
+    public List<StoredJob> sourcesToPurge(Instant finishedBefore, int limit) {
+        List<UUID> ids = jdbc.queryForList("""
+                SELECT job_id FROM import_job
+                WHERE source_deleted_at IS NULL AND status IN ('saved', 'failed', 'cancelled') AND finished_at < ?
+                ORDER BY finished_at LIMIT ?
+                """, UUID.class, Timestamp.from(finishedBefore), limit);
+        return ids.stream().map(this::find).flatMap(Optional::stream).toList();
+    }
+
+    @Override
+    public boolean markSourceDeleted(UUID jobId, Instant at) {
+        return jdbc.update("""
+                UPDATE import_job SET source_deleted_at = ?
+                WHERE job_id = ? AND source_deleted_at IS NULL AND status IN ('saved', 'failed', 'cancelled')
+                """, Timestamp.from(at), jobId) > 0;
+    }
+
+    @Override
+    public void unmarkSourceDeleted(UUID jobId) {
+        jdbc.update("UPDATE import_job SET source_deleted_at = NULL WHERE job_id = ?", jobId);
+    }
+
+    @Override
+    public boolean isSourceDeleted(UUID jobId) {
+        return !jdbc.queryForList("SELECT 1 FROM import_job WHERE job_id = ? AND source_deleted_at IS NOT NULL",
+                Integer.class, jobId).isEmpty();
     }
 
     @Override
@@ -74,6 +104,37 @@ public class JdbcImportJobAdapter implements ImportJobPort {
                 }, jobId).stream().findFirst();
     }
 
+    private static final String LIST_FILTER = """
+             WHERE (CAST(? AS text) IS NULL OR kind = ?)
+               AND (cardinality(CAST(? AS text[])) = 0 OR status = ANY (CAST(? AS text[])))
+            """;
+
+    @Override
+    public List<JobSummary> page(String kind, List<String> statuses, String sortField, boolean ascending, int offset,
+            int limit) {
+        String column = sortField.equals("finishedAt") ? "finished_at" : "created_at";
+        String direction = ascending ? "ASC" : "DESC";
+        String[] wanted = statuses.toArray(String[]::new);
+        return jdbc.query("""
+                SELECT job_id, kind, status, attempts, error, files -> 0 ->> 'filename',
+                       COALESCE(jsonb_array_length(COALESCE(preview -> 'clips', preview -> 'items', preview -> 'topics')), 0),
+                       created_at, finished_at
+                FROM import_job
+                """ + LIST_FILTER + " ORDER BY " + column + " " + direction + " NULLS LAST, job_id LIMIT ? OFFSET ?",
+                (rs, i) -> new JobSummary(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getInt(4),
+                        rs.getString(5), rs.getString(6), rs.getInt(7), rs.getTimestamp(8).toInstant(),
+                        rs.getTimestamp(9) == null ? null : rs.getTimestamp(9).toInstant()),
+                kind, kind, wanted, wanted, limit, offset);
+    }
+
+    @Override
+    public long count(String kind, List<String> statuses) {
+        String[] wanted = statuses.toArray(String[]::new);
+        Long n = jdbc.queryForObject("SELECT count(*) FROM import_job" + LIST_FILTER, Long.class, kind, kind, wanted,
+                wanted);
+        return n == null ? 0 : n;
+    }
+
     @Override
     public boolean claim(UUID jobId) {
         return jdbc.update("UPDATE import_job SET status = 'processing' WHERE job_id = ? AND status = 'queued'", jobId) > 0;
@@ -81,8 +142,12 @@ public class JdbcImportJobAdapter implements ImportJobPort {
 
     @Override
     public List<UUID> queued(String kind, int limit) {
-        return jdbc.queryForList("SELECT job_id FROM import_job WHERE kind = ? AND status = 'queued' ORDER BY created_at LIMIT ?",
-                UUID.class, kind, limit);
+        // retry_at: job chờ hạn mức AI (V32) chưa tới giờ chạy lại
+        return jdbc.queryForList("""
+                SELECT job_id FROM import_job
+                WHERE kind = ? AND status = 'queued' AND (retry_at IS NULL OR retry_at <= now())
+                ORDER BY created_at LIMIT ?
+                """, UUID.class, kind, limit);
     }
 
     @Override

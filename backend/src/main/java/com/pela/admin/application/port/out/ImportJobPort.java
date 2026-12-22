@@ -1,5 +1,6 @@
 package com.pela.admin.application.port.out;
 
+import com.pela.admin.application.port.in.ImportJobAdminUseCase.JobSummary;
 import com.pela.listening.application.port.in.ListeningDrafts.ClipDraft;
 import com.pela.listening.application.port.in.ListeningDrafts.Issue;
 import java.time.Instant;
@@ -28,6 +29,12 @@ public interface ImportJobPort {
 
     Optional<StoredJob> find(UUID jobId);
 
+    /** {@code kind} null / {@code statuses} rỗng = không lọc. {@code sortField}: createdAt | finishedAt. */
+    List<JobSummary> page(String kind, List<String> statuses, String sortField, boolean ascending, int offset,
+            int limit);
+
+    long count(String kind, List<String> statuses);
+
     /** queued → processing; false nếu job không còn queued (đã có worker khác nhận). */
     boolean claim(UUID jobId);
 
@@ -48,6 +55,17 @@ public interface ImportJobPort {
 
     /** queued | processing | transcript_ready | preview_ready | failed → cancelled; false nếu trạng thái khác. */
     boolean cancel(UUID jobId, Instant at);
+
+    /** Job đã kết thúc (saved | failed | cancelled) trước {@code finishedBefore} mà tệp nguồn chưa bị xoá (DI-9). */
+    List<StoredJob> sourcesToPurge(Instant finishedBefore, int limit);
+
+    /** Đánh dấu TRƯỚC khi xoá tệp để "Xử lý lại" không chen vào giữa; false = job vừa được xử lý lại, không xoá. */
+    boolean markSourceDeleted(UUID jobId, Instant at);
+
+    /** Xoá tệp không thành: bỏ đánh dấu để lần dọn sau thử lại. */
+    void unmarkSourceDeleted(UUID jobId);
+
+    boolean isSourceDeleted(UUID jobId);
 
     /** preview_ready → saved, ghi clip_id đã tạo; false nếu job không còn preview_ready. */
     boolean markSaved(UUID jobId, List<StoredClip> clips, Instant at);

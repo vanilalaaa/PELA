@@ -27,7 +27,7 @@ public interface AppFeedbackPort {
     void clearScreenshot(UUID reportId);
 
     /**
-     * K26: trung bình theo kỳ ({@code unit} = week | month) theo {@code zone}, created_at trong [from, to).
+     * K26: trung bình theo kỳ ({@code unit} = day | week | month) theo {@code zone}, created_at trong [from, to).
      * Chỉ trả kỳ có đánh giá; khoá = ngày đầu kỳ.
      */
     Map<java.time.LocalDate, TrendPoint> ratingTrend(Instant from, Instant to, java.time.ZoneId zone, String unit);
@@ -37,9 +37,10 @@ public interface AppFeedbackPort {
     /** status: resolved | dismissed. @return false nếu báo cáo không còn mở */
     boolean closeReport(UUID reportId, String status, String note, UUID adminId, Instant at);
 
-    java.util.List<RatingRow> pageRatings(int offset, int limit);
+    /** stars null = mọi số sao; mới nhất trước. */
+    java.util.List<RatingRow> pageRatings(Integer stars, int offset, int limit);
 
-    long countRatings();
+    long countRatings(Integer stars);
 
     RatingSummary ratingSummary();
 

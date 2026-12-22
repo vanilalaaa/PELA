@@ -23,6 +23,18 @@ public interface UserReportAdminUseCase {
 
     ReportView ignore(UUID adminId, UUID reportId);
 
+    /**
+     * API-33: bỏ qua nhiều báo cáo, mỗi báo cáo một transaction + một dòng nhật ký. Báo cáo không xử lý được vào
+     * {@code skipped} (not_found | already_closed), không làm hỏng các báo cáo còn lại; id trùng chỉ tính một lần.
+     */
+    BatchResult ignoreAll(UUID adminId, List<UUID> reportIds);
+
+    record BatchResult(List<UUID> succeeded, List<Skipped> skipped) {
+    }
+
+    record Skipped(UUID id, String reason) {
+    }
+
     /** Báo cáo VỀ learner (Admin.Accounts.Detail, C8). */
     ReportSummary aboutUser(UUID userId, int limit);
 

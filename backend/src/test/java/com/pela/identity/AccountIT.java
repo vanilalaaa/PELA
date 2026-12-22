@@ -132,6 +132,22 @@ class AccountIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void profileRulesComeFromSettings() throws Exception {
+        mvc.perform(as(get("/v1/account/profile-rules")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nameCooldownDays").value(10))
+                .andExpect(jsonPath("$.usernameCooldownDays").value(30))
+                .andExpect(jsonPath("$.username.pattern").value("^[a-z0-9._]+$"))
+                .andExpect(jsonPath("$.username.minLength").value(3))
+                .andExpect(jsonPath("$.username.maxLength").value(30))
+                .andExpect(jsonPath("$.avatar.maxBytes").value(5242880))
+                .andExpect(jsonPath("$.avatar.contentTypes[1]").value("image/png"))
+                .andExpect(jsonPath("$.deletionGraceDays").value(30));
+        jdbc.update("UPDATE users SET role = 'admin' WHERE user_id = ?", userId);
+        mvc.perform(as(get("/v1/account/profile-rules"))).andExpect(jsonPath("$.nameCooldownDays").value(0));
+    }
+
+    @Test
     void usernameMustBeValidAndUnique() throws Exception {
         UUID other = UUID.randomUUID();
         jdbc.update("INSERT INTO auth.users (id, email) VALUES (?, ?)", other, "other-" + other + "@example.test");

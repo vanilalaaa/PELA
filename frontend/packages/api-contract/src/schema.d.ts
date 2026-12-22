@@ -288,10 +288,32 @@ export interface paths {
          * Đổi tên hiển thị / username (UC-04, Profile.Edit, BR-32)
          * @description Trường bỏ trống hoặc trùng giá trị hiện tại thì không đổi và không tính thời gian chờ.
          *     Tên hiển thị đổi tối đa một lần mỗi `profile.name_cooldown_days` ngày, username mỗi
-         *     `profile.username_cooldown_days` ngày; lần đặt đầu tiên không phải chờ. Username lưu chữ thường,
-         *     3–30 ký tự `a-z 0-9 . _`, duy nhất. Hai trường được kiểm tra trước khi ghi: vi phạm một trường thì không đổi gì.
+         *     `profile.username_cooldown_days` ngày; lần đặt đầu tiên không phải chờ. Username lưu chữ thường, duy nhất, theo
+         *     `GET /account/profile-rules`. Hai trường được kiểm tra trước khi ghi: vi phạm một trường thì không đổi gì.
          */
         patch: operations["updateAccount"];
+        trace?: never;
+    };
+    "/account/profile-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quy tắc sửa hồ sơ, đọc từ system_setting (UC-04, BR-32, BR-33, API-68)
+         * @description Để app báo trước thời gian chờ và kiểm tại chỗ; server vẫn kiểm lại khi lưu. Hạn đổi cụ thể nằm ở
+         *     `fullNameChangeableAt` / `usernameChangeableAt` của `GET /account`. Cấu hình username sai (regex hỏng, độ dài
+         *     ngược) thì server dùng quy tắc mặc định `^[a-z0-9._]+$`, 3–30 ký tự.
+         */
+        get: operations["getProfileRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/account/avatar": {
@@ -1483,6 +1505,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/reports/ignore-batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bỏ qua nhiều báo cáo (UC-29, API-33)
+         * @description Mỗi báo cáo xử lý riêng (một transaction, một dòng nhật ký `report.ignore`); báo cáo không xử lý được vào
+         *     `skipped`, các báo cáo khác vẫn xong. Id trùng chỉ tính một lần. Tối đa `admin.bulk_max_reports` (100).
+         */
+        post: operations["ignoreUserReports"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/reports/{reportId}/ignore": {
         parameters: {
             query?: never;
@@ -1586,9 +1629,9 @@ export interface paths {
         };
         /**
          * Đánh giá ứng dụng (UC-28) - tổng hợp, xu hướng và danh sách
-         * @description `trend` (Admin.Ratings.View, K26): trung bình theo tuần (range=month: 12 tuần gần nhất, tuần bắt đầu thứ Hai)
+         * @description `trend` (Admin.Ratings.View, K26): trung bình theo ngày (range=week: 7 ngày gần nhất), theo tuần (range=month: 12 tuần gần nhất, tuần bắt đầu thứ Hai)
          *     hoặc theo tháng (range=year: 12 tháng gần nhất), theo admin.dashboard_timezone. Kỳ không có đánh giá: count = 0,
-         *     average = null.
+         *     average = null. `stars` chỉ lọc `items` và `total`; `summary` và `trend` luôn tính trên mọi đánh giá (API-72).
          */
         get: operations["listAppRatings"];
         put?: never;
@@ -1639,6 +1682,27 @@ export interface paths {
          * @description Đếm theo ngày của learner (múi giờ trong hồ sơ). Bài đang chờ chấm cũng giữ một lượt; bài chấm lỗi trả lại lượt.
          */
         get: operations["getWritingQuota"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/practice/writing/topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Chủ đề để chọn đề Writing (UC-10 bước 1, Writing.Prompt.Select, API-55)
+         * @description Chủ đề có ít nhất một đề đang dùng ở trình độ hiện tại của learner. Chủ đề hợp sở thích trong khảo sát đứng trước
+         *     (theo thứ tự sở thích), còn lại theo tên. Dùng `topic` cho `GET /practice/writing/prompts` và tạo đề AI.
+         */
+        get: operations["listWritingTopics"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1844,7 +1908,7 @@ export interface paths {
         /**
          * Tạo đề Writing thủ công (UC-19 E2, ADR 0012, C6)
          * @description Dùng chung luật kiểm với bản xem trước khi nhập tệp (`packages/domain` writingImport, test vector
-         *     `packages/fixtures/writing-import-cases.json`): nội dung, ghi chú chấm (`rubricHint`), 20 ≤ minWords ≤ maxWords
+         *     `packages/fixtures/writing-import-cases.json`): nội dung, ghi chú chấm (`rubricHint`), 20 ≤ minWords < maxWords
          *     ≤ 300, topic, cefrLevel, taskType ∈ paragraph, email, essay. Lỗi 422 `VALIDATION_FAILED`,
          *     details `[{field, code}]` với mã như writingImport (TEXT_REQUIRED, SCORING_NOTE_REQUIRED, MIN_WORDS_TOO_LOW,
          *     MAX_WORDS_TOO_HIGH, WORD_RANGE_INVERTED, TOPIC_REQUIRED, CEFR_INVALID, QUESTION_TYPE_INVALID).
@@ -2204,11 +2268,22 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Danh sách job nhập (UC-19 bước 0, Admin.QuestionBank.Background, API-31)
+         * @description Job của mọi Admin. Mở một job bằng `GET /admin/imports/{jobId}` (lộ trình thì thêm `/roadmap`).
+         */
+        get: operations["listImports"];
         put?: never;
         /**
-         * Tải file nhập Listening (UC-19, Admin.QuestionBank.ImportListening)
-         * @description `kind = roadmap_csv` (UC-18): trả `RoadmapImportJob`, theo dõi bằng `GET /admin/imports/{jobId}/roadmap`.
+         * Tạo job nhập Listening / lộ trình / tệp đề Writing (UC-18, UC-19, API-34)
+         * @description `kind = writing_file` (UC-19, API-34, ADR 0015): gửi JSON `{kind, objectPath, fileName}` sau khi tải tệp lên bằng
+         *     URL ký từ `POST /admin/uploads` (`purpose = writing_file`). `objectPath` phải nằm trong
+         *     `uploads/writing_file/{adminId}/`. Kiểu tệp kiểm theo magic bytes (PDF, DOCX, TXT UTF-8), không theo đuôi;
+         *     `.doc` cũ bị từ chối kèm gợi ý lưu lại thành .docx hoặc .pdf. Dung lượng tối đa `import.max_file_mb`.
+         *     Job xử lý nền: AI trích đề (`prompt_template` `writing_extraction`) → kiểm luật + kiểm trùng (BR-14) →
+         *     `preview_ready`; lỗi AI → `failed` (`EXTRACTION_FAILED`, `EXTRACTION_BLOCKED`); hết hạn mức AI → giữ `queued`
+         *     với `error = AI_QUOTA_EXHAUSTED` / `AI_RATE_LIMITED` và tự chạy lại sau (hết hạn mức ngày: sang ngày hôm sau).
+         *     `kind = roadmap_csv` (UC-18): trả `RoadmapImportJob`, theo dõi bằng `GET /admin/imports/{jobId}/roadmap`.
          *     `kind = listening_csv`: kiểm đuôi `.csv` + kiểu MIME và dung lượng (`import.max_csv_mb`), lưu file vào
          *     bucket `imports`, tạo job `queued` rồi xử lý nền: đọc + kiểm theo mẫu và BR-37 → `preview_ready` (preview
          *     theo bài + `warnings` theo dòng/cột), hoặc `failed` khi sai cột / không phải UTF-8 / không có bài nào.
@@ -2408,6 +2483,9 @@ export interface paths {
          * Xử lý lại job nhập (UC-18, UC-19)
          * @description Job failed hoặc preview_ready về queued, bỏ bản xem trước đã sửa, attempts + 1, xử lý lại từ file gốc.
          *     Sinh lại audio một bài nghe dùng `/admin/imports/{jobId}/clips/{clipIndex}/tts`. Ghi nhật ký `import.reprocess`.
+         *     Job `writing_file` gửi `{itemIndex}`: chỉ kiểm lại đề trùng của một thẻ với kho đề và với các thẻ khác (không gọi
+         *     lại AI trích đề),
+         *     trả `WritingImportJob`. Không gửi body thì xử lý lại cả job như trên.
          */
         post: operations["reprocessImport"];
         delete?: never;
@@ -2531,12 +2609,55 @@ export interface paths {
          *     `listening-audio`; mỗi bài tạo `listening_clip` (voice_config, tts_model, audio_format, duration_sec,
          *     order_index tiếp theo trong topic + cấp) và `question_bank` (question_purpose = listening) trong một
          *     transaction cùng nhật ký Admin và trạng thái job `saved`. Lỗi thì không lưu gì.
+         *     Job writing_file: mọi thẻ phải qua luật đề Writing và topic có sẵn; mỗi thẻ thành một đề `active` kèm
+         *     embedding (BR-14; dùng lại vector lúc kiểm trùng nếu chữ không đổi). Trả `{jobId, itemIds}`.
          */
         post: operations["saveImport"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/admin/listening/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Giọng TTS, topic và giới hạn cho màn nhập / sửa (UC-19, BR-37, API-30)
+         * @description Mọi giá trị lấy từ `system_setting`. `topics` là topic đang có trong kho đề Writing, dùng chung cho Listening.
+         */
+        get: operations["getListeningOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/listening/clips/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Đổi thứ tự bài nghe trong một topic + cấp (DE-5, API-26)
+         * @description `clipIds` là đúng tập bài đang phát hành của nhóm, theo thứ tự mới. Bài đã retire xếp sau. Đổi trong một
+         *     transaction, ghi nhật ký `listening_clip.reorder`.
+         */
+        patch: operations["reorderListeningClips"];
         trace?: never;
     };
     "/admin/listening/clips/{clipId}": {
@@ -2557,9 +2678,9 @@ export interface paths {
          * Sửa bài nghe đã lưu (UC-19, BR-35, BR-37)
          * @description Trường bỏ trống giữ nguyên; câu hỏi nhận diện bằng `questionId`. **Ngoại lệ:** với câu hỏi có trong `questions`,
          *     `evidenceLine` bỏ trống hoặc null sẽ **xoá** câu căn cứ, nên luôn gửi kèm giá trị hiện tại nếu không muốn xoá;
-         *     câu hỏi không gửi thì giữ câu căn cứ. Đổi `evidenceLine` không cần sinh lại audio. Đổi `lines` hoặc `voices` thì phải gửi
-         *     `audioToken` lấy từ `POST /admin/listening/clips/{clipId}/tts` với đúng lời thoại + giọng mới. Ghi nhật ký
-         *     trước/sau.
+         *     câu hỏi không gửi thì giữ câu căn cứ. Đổi `evidenceLine` không cần sinh lại audio. Đổi `lines`, `voices` hoặc `cefrLevel` thì phải gửi
+         *     `audioToken` lấy từ `POST /admin/listening/clips/{clipId}/tts` với đúng lời thoại + giọng + cấp mới. Đổi `topic` hoặc
+         *     `cefrLevel` thì bài xuống cuối nhóm mới, nhóm cũ dồn `orderIndex` liền mạch (API-40). Ghi nhật ký trước/sau.
          */
         patch: operations["updateAdminListeningClip"];
         trace?: never;
@@ -3281,6 +3402,8 @@ export interface components {
             promptQuestionId?: string | null;
             /** Format: uuid */
             ragCacheId?: string | null;
+            /** @description Tiêu đề bài tự do, tối đa 100 ký tự (API-56). Không gửi hoặc null = giữ tiêu đề đang có; chuỗi rỗng = bỏ tiêu đề; đề có sẵn/AI thì bỏ qua */
+            title?: string | null;
             text?: string;
         };
         /** @description Một dòng outbox; `kind` quyết định dạng của `payload`. */
@@ -3748,6 +3871,8 @@ export interface components {
             /** Format: uuid */
             ragCacheId?: string | null;
             promptText?: string | null;
+            /** @description Tiêu đề learner đã đặt; null = chưa đặt */
+            title?: string | null;
             text: string;
             wordCount: number;
             /** Format: date-time */
@@ -3793,6 +3918,8 @@ export interface components {
             /** Format: uuid */
             ragCacheId?: string | null;
             promptText?: string | null;
+            /** @description Tiêu đề learner đã đặt; null = chưa đặt */
+            title?: string | null;
             text: string;
             wordCount: number;
             /** Format: date-time */
@@ -3976,6 +4103,8 @@ export interface components {
              * @description Bắt buộc khi promptSource = ai_generated; đề phải đã được phát cho người gọi (UC-24)
              */
             ragCacheId?: string | null;
+            /** @description Tiêu đề bài tự do, tối đa 100 ký tự (API-56). Không gửi hoặc null = giữ tiêu đề đang có; chuỗi rỗng = bỏ tiêu đề; đề có sẵn/AI thì bỏ qua */
+            title?: string | null;
             text: string;
         };
         GenerateWritingPromptRequest: {
@@ -4072,6 +4201,10 @@ export interface components {
             /** @enum {string} */
             promptSource: "bank" | "ai_generated" | "freeform";
             promptText?: string | null;
+            /** @description Bài tự do: tiêu đề đã đặt, không có thì 8 từ đầu của bài. Đề có sẵn/AI: null, dùng promptText (API-56) */
+            title?: string | null;
+            /** @description 140 ký tự đầu của bài */
+            excerpt?: string | null;
             submittedText: string;
             wordCount: number;
             score?: number | null;
@@ -4397,6 +4530,72 @@ export interface components {
             code: string;
             message: string;
         };
+        /** @description Một thẻ đề trích từ tệp (API-35). `duplicates` và `edited` do server tính; gửi lên bị bỏ qua. */
+        WritingImportItem: {
+            text: string;
+            scoringNote?: string | null;
+            /**
+             * @description Ghi chú chấm lấy từ tệp hay do AI đề xuất
+             * @enum {string}
+             */
+            noteSource: "file" | "ai";
+            minWords?: number | null;
+            maxWords?: number | null;
+            topic: string;
+            /** @enum {string} */
+            cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            /** @enum {string} */
+            questionType: "paragraph" | "email" | "essay";
+            duplicates?: {
+                /** Format: uuid */
+                itemId: string;
+                similarity: number;
+            }[];
+            edited?: boolean;
+        };
+        WritingImportJob: {
+            /** Format: uuid */
+            jobId: string;
+            /** @enum {string} */
+            kind: "writing_file";
+            /** @enum {string} */
+            status: "queued" | "processing" | "preview_ready" | "saved" | "failed" | "cancelled";
+            attempts: number;
+            /** @description EXTRACTION_FAILED, EXTRACTION_BLOCKED, UNSUPPORTED_FILE_TYPE, NO_PROMPTS, AI_QUOTA_EXHAUSTED, AI_RATE_LIMITED */
+            error?: string | null;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            finishedAt?: string | null;
+            fileName?: string | null;
+            items: components["schemas"]["WritingImportItem"][];
+            warnings: {
+                /** @description null: cảnh báo của cả tệp */
+                itemIndex?: number | null;
+                field: string | null;
+                /** @description PROMPT_TEXT_EMPTY, TOO_MANY_PROMPTS, TOPIC_UNKNOWN, DUPLICATE_IN_FILE, DUPLICATE_CHECK_UNAVAILABLE, và mã luật đề Writing */
+                code: string;
+                message?: string | null;
+            }[];
+            savedItemIds?: string[];
+        };
+        ImportJobSummary: {
+            /** Format: uuid */
+            jobId: string;
+            /** @enum {string} */
+            kind: "listening_csv" | "writing_file" | "roadmap_csv";
+            /** @enum {string} */
+            status: "queued" | "processing" | "preview_ready" | "saved" | "failed" | "cancelled";
+            attempts: number;
+            error?: string | null;
+            fileName?: string | null;
+            /** @description Số bài nghe / đề / topic trong bản xem trước; 0 khi chưa có */
+            itemCount: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            finishedAt?: string | null;
+        };
         ImportJob: {
             /** Format: uuid */
             jobId: string;
@@ -4413,13 +4612,23 @@ export interface components {
             finishedAt?: string | null;
             clips: {
                 clip: components["schemas"]["ListeningClipDraft"];
+                /**
+                 * @description Chưa có audio | khớp nội dung hiện tại (lưu được) | nội dung đã đổi, cần sinh lại (API-39)
+                 * @enum {string}
+                 */
+                audioStatus: "missing" | "ready" | "out_of_date";
                 audio?: {
                     fingerprint?: string;
                     durationSec?: number;
                     ttsModel?: string;
                     format?: string;
-                    /** @description Audio khớp lời thoại + giọng hiện tại (lưu được) */
+                    /** @description Audio khớp lời thoại + giọng + cấp hiện tại (lưu được) */
                     current?: boolean;
+                    /**
+                     * Format: uri
+                     * @description URL ký tạm để nghe lại; null khi job không còn preview_ready hoặc tạm thời không ký được
+                     */
+                    audioUrl?: string | null;
                 } | null;
                 /** Format: uuid */
                 savedClipId?: string | null;
@@ -5214,6 +5423,44 @@ export interface operations {
             422: components["responses"]["ValidationFailed"];
         };
     };
+    getProfileRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Quy tắc áp cho người gọi */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description 0 với Admin (đổi lúc nào cũng được) */
+                        nameCooldownDays: number;
+                        usernameCooldownDays: number;
+                        username: {
+                            /** @description Biểu thức chính quy cho username đã đổi sang chữ thường */
+                            pattern: string;
+                            minLength: number;
+                            maxLength: number;
+                        };
+                        avatar: {
+                            maxBytes: number;
+                            contentTypes: string[];
+                        };
+                        /** @description Số ngày giữ dữ liệu trước khi xoá hẳn tài khoản (BR-33) */
+                        deletionGraceDays: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+        };
+    };
     uploadAvatar: {
         parameters: {
             query?: never;
@@ -5878,6 +6125,16 @@ export interface operations {
                             done: number;
                             total: number;
                         };
+                        /** @description SRS 4.2.3: số bài nghe khác nhau đã hoàn thành ÷ số bài nghe đang mở của cấp; null khi cấp chưa có bài nghe (ẩn) */
+                        listening?: {
+                            done: number;
+                            total: number;
+                        } | null;
+                        /** @description SRS 4.2.3: số đề của cấp có bài đã chấm ÷ số đề đang dùng của cấp; null khi cấp chưa có đề (ẩn) */
+                        writing?: {
+                            done: number;
+                            total: number;
+                        } | null;
                         continueLesson?: {
                             /** Format: uuid */
                             topicId: string;
@@ -6046,6 +6303,18 @@ export interface operations {
                                 hint?: string | null;
                                 answerLength?: number | null;
                                 correctAnswer?: string;
+                                /**
+                                 * @description API-62: dữ liệu của từ đang hỏi. App ghép lời giải thích từ mẫu câu i18n theo `type` và đúng/sai
+                                 *     (vd. "Đáp án đúng là X vì …"); server không trả câu văn và không dùng AI.
+                                 */
+                                wordInfo?: {
+                                    word: string;
+                                    meaning: string;
+                                    partOfSpeech?: string | null;
+                                    ipa?: string | null;
+                                    exampleSentence?: string | null;
+                                    exampleMeaning?: string | null;
+                                };
                             } | null;
                         }[];
                     };
@@ -7896,13 +8165,30 @@ export interface operations {
                             period: string;
                             count: number;
                         }[];
-                        /** @description Khoá A1..C2 và unassigned (chưa xếp trình độ) */
+                        /** @description Khoá A1..C2 và unassigned (chưa xếp trình độ); số tại thời điểm xem, không theo range */
                         learnersByLevel: {
                             [key: string]: number;
                         };
                         recentActivity: components["schemas"]["AdminLogEntry"][];
                         /** @description Số tài khoản còn chờ đồng bộ khoá/mở khoá sang Supabase Auth (K21); > 0 thì admin-web cảnh báo */
                         pendingAuthSync: number;
+                        /** @description Số liệu để so sánh (API-71), server luôn trả đủ các trường. from..to là kỳ liền trước, newLearnerSeries có cùng số điểm với kỳ này */
+                        previous?: {
+                            /** Format: date */
+                            from?: string;
+                            /** Format: date */
+                            to?: string;
+                            newLearners: number;
+                            newLearnerSeries: {
+                                /** Format: date */
+                                period: string;
+                                count: number;
+                            }[];
+                            /** @description Tổng learner tính tới hết ngày này của tháng trước (không theo range); không tính tài khoản nay đã xoá hoặc chờ xoá */
+                            totalLearners?: number;
+                            /** @description Tổng Lesson hoàn thành tính tới hết ngày này của tháng trước (không theo range); làm lại không tính */
+                            lessonsCompleted?: number;
+                        };
                     };
                 };
             };
@@ -8112,6 +8398,59 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationFailed"];
+        };
+    };
+    ignoreUserReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reportIds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Kết quả từng báo cáo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        succeeded: string[];
+                        skipped: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            reason: "not_found" | "already_closed";
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description ADMIN_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description VALIDATION_FAILED (reportIds trống hoặc quá số lượng) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     ignoreUserReport: {
@@ -8371,7 +8710,8 @@ export interface operations {
     listAppRatings: {
         parameters: {
             query?: {
-                range?: "month" | "year";
+                range?: "week" | "month" | "year";
+                stars?: number;
                 page?: number;
                 limit?: number;
             };
@@ -8410,6 +8750,14 @@ export interface operations {
                             ratingId: string;
                             /** Format: uuid */
                             userId: string;
+                            /** @description Người đánh giá (API-72), server luôn trả; null khi tài khoản đã xoá hẳn */
+                            reviewer?: {
+                                /** Format: uuid */
+                                userId: string;
+                                fullName: string | null;
+                                /** @description URL ký tạm */
+                                avatarUrl: string | null;
+                            } | null;
                             stars: number;
                             comment?: string | null;
                             appVersion?: string | null;
@@ -8508,6 +8856,44 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["AccountBlocked"];
+        };
+    };
+    listWritingTopics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Danh sách chủ đề; rỗng khi cấp chưa có đề */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        topic: string;
+                        promptCount: number;
+                        /** @description Số đề learner đã có bài được chấm */
+                        doneCount: number;
+                        /** @description Khớp sở thích của learner */
+                        preferred: boolean;
+                    }[];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+            /** @description LEVEL_REQUIRED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     listWritingPrompts: {
@@ -8760,6 +9146,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @description Tiêu đề bài tự do, tối đa 100 ký tự (API-56). Không gửi hoặc null = giữ tiêu đề đang có; chuỗi rỗng = bỏ tiêu đề; đề có sẵn/AI thì bỏ qua */
+                    title?: string | null;
                     text: string;
                     /**
                      * Format: date-time
@@ -8866,6 +9254,10 @@ export interface operations {
                             status: "pending" | "graded" | "retry_queued" | "failed";
                             promptSource: string;
                             promptText?: string | null;
+                            /** @description Bài tự do: tiêu đề đã đặt, không có thì 8 từ đầu của bài. Đề có sẵn/AI: null, dùng promptText (API-56) */
+                            title?: string | null;
+                            /** @description 140 ký tự đầu của bài */
+                            excerpt?: string | null;
                             wordCount: number;
                             score?: number | null;
                             starsEarned?: number | null;
@@ -9714,6 +10106,58 @@ export interface operations {
             422: components["responses"]["ValidationFailed"];
         };
     };
+    listImports: {
+        parameters: {
+            query?: {
+                kind?: "listening_csv" | "writing_file" | "roadmap_csv";
+                /** @description Một hoặc nhiều trạng thái, cách nhau bằng dấu phẩy */
+                status?: ("queued" | "processing" | "preview_ready" | "saved" | "failed" | "cancelled")[];
+                /** @description createdAt | finishedAt, kèm :asc | :desc */
+                sort?: string;
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Một trang job */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ImportJobSummary"][];
+                        page: number;
+                        limit: number;
+                        total: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description ADMIN_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description VALIDATION_FAILED (kind, status, sort, page, limit) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     uploadImport: {
         parameters: {
             query?: never;
@@ -9729,6 +10173,13 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                 };
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "writing_file";
+                    /** @description Đường dẫn trong bucket imports do POST /admin/uploads trả */
+                    objectPath: string;
+                    fileName: string;
+                };
             };
         };
         responses: {
@@ -9738,7 +10189,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ImportJob"] | components["schemas"]["RoadmapImportJob"];
+                    "application/json": components["schemas"]["ImportJob"] | components["schemas"]["RoadmapImportJob"] | components["schemas"]["WritingImportJob"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -9751,7 +10202,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description UNSUPPORTED_IMPORT_KIND, UNSUPPORTED_FILE_TYPE, FILE_EMPTY, FILE_TOO_LARGE (details {maxBytes, bytes}) */
+            /** @description UNSUPPORTED_IMPORT_KIND, UNSUPPORTED_FILE_TYPE (writing_file: details.hint với .doc), FILE_EMPTY, FILE_TOO_LARGE (details {maxBytes, bytes}), VALIDATION_FAILED (OBJECT_PATH_INVALID) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -10313,9 +10764,15 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    itemIndex?: number;
+                };
+            };
+        };
         responses: {
-            /** @description Trạng thái job */
+            /** @description Trạng thái job (writing_file trả WritingImportJob) */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -10351,7 +10808,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description IMPORT_NOT_REPROCESSABLE */
+            /** @description IMPORT_NOT_REPROCESSABLE; IMPORT_SOURCE_DELETED (tệp nguồn đã bị xoá sau `import.source_retention_days` ngày: tải tệp lên lại); IMPORT_PREVIEW_CHANGED (gửi `itemIndex` mà bản xem trước bị sửa trong lúc kiểm: tải lại rồi thử lại) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -10491,7 +10948,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ImportJob"];
+                    "application/json": components["schemas"]["ImportJob"] | components["schemas"]["WritingImportJob"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -10527,7 +10984,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    clips: components["schemas"]["ListeningClipDraft"][];
+                    clips?: components["schemas"]["ListeningClipDraft"][];
+                    items?: components["schemas"]["WritingImportItem"][];
                 };
             };
         };
@@ -10538,7 +10996,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ImportJob"];
+                    "application/json": components["schemas"]["ImportJob"] | components["schemas"]["WritingImportJob"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -10668,7 +11126,9 @@ export interface operations {
                     "application/json": {
                         /** Format: uuid */
                         jobId: string;
-                        clipIds: string[];
+                        clipIds?: string[];
+                        /** @description Job writing_file */
+                        itemIds?: string[];
                     };
                 };
             };
@@ -10691,7 +11151,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description AUDIO_OUT_OF_DATE (details.clipIndexes: bài chưa có audio hoặc audio không khớp) hoặc IMPORT_NOT_EDITABLE */
+            /** @description AUDIO_OUT_OF_DATE (details.clipIndexes: bài chưa có audio hoặc audio không khớp), IMPORT_NOT_EDITABLE, hoặc IMPORT_PREVIEW_CHANGED (Writing: bản xem trước bị sửa trong lúc lưu, chưa lưu gì: tải lại rồi lưu lại) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -10700,7 +11160,117 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Còn lỗi BR-37. Mã: IMPORT_HAS_ERRORS (details.issues) */
+            /** @description Còn lỗi BR-37. Mã: IMPORT_HAS_ERRORS (details.issues). Writing: VALIDATION_FAILED (details [{itemIndex, field, code}]) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Writing: không tạo được embedding (BR-14). Mã: EMBEDDING_UNAVAILABLE; job vẫn preview_ready */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getListeningOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Danh sách chọn và giới hạn */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description `ai.tts.voices` */
+                        voices: string[];
+                        topics: string[];
+                        limits: {
+                            /** @example 2 */
+                            maxSpeakers: number;
+                            /** @example 3000 */
+                            maxTranscriptChars: number;
+                            /**
+                             * @description File CSV Listening
+                             * @example 2097152
+                             */
+                            maxCsvBytes: number;
+                            /**
+                             * @description Tệp đề Writing
+                             * @example 5242880
+                             */
+                            maxFileBytes: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description ADMIN_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    reorderListeningClips: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    topic: string;
+                    cefrLevel: components["schemas"]["CefrLevel"];
+                    clipIds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Thứ tự mới */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        clipId: string;
+                        orderIndex: number;
+                    }[];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description ADMIN_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description CLIP_ORDER_MISMATCH (thiếu, thừa, trùng hoặc lẫn nhóm khác) hoặc VALIDATION_FAILED */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -10765,6 +11335,8 @@ export interface operations {
             content: {
                 "application/json": {
                     title?: string;
+                    topic?: string;
+                    cefrLevel?: components["schemas"]["CefrLevel"];
                     voices?: {
                         [key: string]: string;
                     };
@@ -10813,7 +11385,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description AUDIO_REGENERATION_REQUIRED (details.fingerprint) hoặc CLIP_RETIRED */
+            /** @description AUDIO_REGENERATION_REQUIRED (details.fingerprint), CLIP_RETIRED, hoặc CLIP_MOVED (Admin khác vừa chuyển nhóm bài này) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -10845,6 +11417,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @description Cấp mới khi đang đổi cấp; bỏ trống = cấp hiện tại */
+                    cefrLevel?: components["schemas"]["CefrLevel"];
                     voices: {
                         [key: string]: string;
                     };

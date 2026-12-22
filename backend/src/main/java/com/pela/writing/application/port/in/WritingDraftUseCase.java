@@ -13,7 +13,8 @@ import java.util.UUID;
  */
 public interface WritingDraftUseCase {
 
-    record DraftCommand(UUID draftId, String promptSource, UUID promptQuestionId, UUID ragCacheId, String text) {
+    record DraftCommand(UUID draftId, String promptSource, UUID promptQuestionId, UUID ragCacheId, String title,
+            String text) {
 
         @Override
         public String toString() {
@@ -21,8 +22,9 @@ public interface WritingDraftUseCase {
         }
     }
 
+    /** @param title tiêu đề learner đã đặt; null = chưa đặt (khác lịch sử, không tự lấy từ đầu bài) */
     record DraftView(UUID draftId, String promptSource, UUID promptQuestionId, UUID ragCacheId, String promptText,
-            String text, int wordCount, Instant createdAt, Instant updatedAt) {
+            String title, String text, int wordCount, Instant createdAt, Instant updatedAt) {
     }
 
     record CreateResult(DraftView draft, boolean created) {
@@ -32,7 +34,8 @@ public interface WritingDraftUseCase {
     record UpdateResult(DraftView draft, boolean conflict) {
     }
 
-    record HistoryItem(UUID submissionId, String status, String promptSource, String promptText, int wordCount,
+    record HistoryItem(UUID submissionId, String status, String promptSource, String promptText, String title,
+            String excerpt, int wordCount,
             Integer score, Integer starsEarned, Instant submittedAt, Instant gradedAt) {
     }
 
@@ -49,9 +52,9 @@ public interface WritingDraftUseCase {
 
     /**
      * K31 (ADR 0011): bản ghi sau thắng theo giờ server. Bản trên server mới hơn {@code baseUpdatedAt} thì vẫn ghi đè và
-     * giữ bản cũ ở sync_conflict. Nội dung không đổi thì không ghi gì.
+     * giữ bản cũ ở sync_conflict. Nội dung không đổi thì không ghi gì. {@code title} null = giữ tiêu đề, rỗng = bỏ.
      */
-    UpdateResult update(UUID userId, UUID draftId, String text, Instant baseUpdatedAt);
+    UpdateResult update(UUID userId, UUID draftId, String title, String text, Instant baseUpdatedAt);
 
     /** K32: idempotent; không có nháp thì không làm gì và trả false. Nháp đã nộp → 409. */
     boolean delete(UUID userId, UUID draftId);

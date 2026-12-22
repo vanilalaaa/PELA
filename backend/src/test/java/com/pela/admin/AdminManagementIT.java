@@ -207,6 +207,46 @@ class AdminManagementIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.items[0].detail.after.fullName").value("Quản Trị Mới " + tag));
     }
 
+    /** API-33. */
+    @Test
+    void ignoreBatchHandlesEachReportSeparately() throws Exception {
+        UUID open1 = UUID.randomUUID();
+        UUID open2 = UUID.randomUUID();
+        UUID closed = UUID.randomUUID();
+        UUID missing = UUID.randomUUID();
+        UUID other = user("learner", "Reporter " + tag);
+        UUID third = user("learner", "Third " + tag);
+        String insert = "INSERT INTO user_report (report_id, reporter_id, target_id, reason) VALUES (?, ?, ?, 'spam')";
+        jdbc.update(insert, open1, other, learner);
+        jdbc.update(insert, open2, third, learner);
+        jdbc.update(insert, closed, learner, other);
+        call(admin, post("/v1/admin/reports/" + closed + "/ignore")).andExpect(status().isOk());
+
+        json(admin, post("/v1/admin/reports/ignore-batch"), "{\"reportIds\":[\"" + open1 + "\",\"" + closed + "\",\""
+                + missing + "\",\"" + open2 + "\",\"" + open1 + "\"]}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.succeeded.length()").value(2))
+                .andExpect(jsonPath("$.succeeded[0]").value(open1.toString()))
+                .andExpect(jsonPath("$.succeeded[1]").value(open2.toString()))
+                .andExpect(jsonPath("$.skipped.length()").value(2))
+                .andExpect(jsonPath("$.skipped[0].id").value(closed.toString()))
+                .andExpect(jsonPath("$.skipped[0].reason").value("already_closed"))
+                .andExpect(jsonPath("$.skipped[1].id").value(missing.toString()))
+                .andExpect(jsonPath("$.skipped[1].reason").value("not_found"));
+        assertThat(jdbc.queryForObject("SELECT status FROM user_report WHERE report_id = ?", String.class, open2))
+                .isEqualTo("dismissed");
+        assertThat(logs("report.ignore", open1)).isEqualTo(1);
+        assertThat(logs("report.ignore", closed)).isEqualTo(1);
+        json(admin, post("/v1/admin/reports/ignore-batch"), "{\"reportIds\":[]}")
+                .andExpect(status().isUnprocessableEntity());
+        String many = java.util.stream.Stream.generate(() -> "\"" + UUID.randomUUID() + "\"").limit(101)
+                .collect(java.util.stream.Collectors.joining(","));
+        json(admin, post("/v1/admin/reports/ignore-batch"), "{\"reportIds\":[" + many + "]}")
+                .andExpect(status().isUnprocessableEntity());
+        call(learner, post("/v1/admin/reports/ignore-batch").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reportIds\":[\"" + open1 + "\"]}")).andExpect(status().isForbidden());
+    }
+
     @Test
     void banClosesAllOpenReportsAboutTarget() throws Exception {
         UUID r1 = UUID.randomUUID();
@@ -310,6 +350,101 @@ class AdminManagementIT extends PostgresIntegrationTest {
         call(admin, get("/v1/admin/dashboard").param("range", "year"))
                 .andExpect(jsonPath("$.newLearnerSeries.length()").value(12));
         call(admin, get("/v1/admin/dashboard").param("range", "day")).andExpect(status().isUnprocessableEntity());
+    }
+
+    com.fasterxml.jackson.databind.JsonNode body(MockHttpServletRequestBuilder r) throws Exception {
+        return new com.fasterxml.jackson.databind.ObjectMapper().readTree(call(admin, r).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    static void assertGrew(com.fasterxml.jackson.databind.JsonNode before, com.fasterxml.jackson.databind.JsonNode after,
+            String field, long by) {
+        assertThat(after.at(field).asLong() - before.at(field).asLong()).as(field).isEqualTo(by);
+    }
+
+    /** API-71: DB dùng chung giữa các test nên so chênh lệch trước và sau khi thêm dữ liệu. */
+    @Test
+    void dashboardComparesWithPreviousPeriod() throws Exception {
+        var week = body(get("/v1/admin/dashboard").param("range", "week"));
+        var month = body(get("/v1/admin/dashboard").param("range", "month"));
+        var year = body(get("/v1/admin/dashboard").param("range", "year"));
+        assertThat(week.at("/previous/newLearnerSeries")).hasSize(7);
+        assertThat(month.at("/previous/newLearnerSeries")).hasSize(30);
+        assertThat(year.at("/previous/newLearnerSeries")).hasSize(12);
+        for (var d : List.of(week, month, year)) {
+            assertThat(java.time.LocalDate.parse(d.at("/previous/to").asText()).plusDays(1))
+                    .isEqualTo(java.time.LocalDate.parse(d.at("/from").asText()));
+            assertThat(d.at("/previous/newLearnerSeries/0/period").asText()).isEqualTo(d.at("/previous/from").asText());
+        }
+
+        // Một người đăng ký đúng ngày cuối của kỳ tuần trước; một người từ 40 ngày trước, nay chờ xoá; một người 40 ngày.
+        UUID lastWeek = user("learner", "Tuần Trước");
+        UUID old = user("learner", "Tháng Trước");
+        UUID leaving = user("learner", "Chờ Xoá");
+        jdbc.update("UPDATE users SET created_at = ((?::date + time '23:30') AT TIME ZONE 'Asia/Ho_Chi_Minh') WHERE user_id = ?",
+                week.at("/previous/to").asText(), lastWeek);
+        jdbc.update("UPDATE users SET created_at = now() - interval '40 days' WHERE user_id IN (?, ?)", old, leaving);
+        jdbc.update("UPDATE users SET status = 'pending_deletion' WHERE user_id = ?", leaving);
+
+        // old: Lesson 1 xong 40 ngày trước rồi làm lại hôm nay (không tính là mới); Lesson 2 xong lần đầu hôm nay.
+        UUID topic = UUID.randomUUID();
+        jdbc.update("INSERT INTO topic (topic_id, cefr_level, name, order_index, status) VALUES (?, 'C2', ?, ?, 'published')",
+                topic, "Dash " + tag, 5000 + new java.util.Random().nextInt(100000));
+        for (int i = 1; i <= 2; i++) {
+            UUID lesson = UUID.randomUUID();
+            jdbc.update("INSERT INTO lesson (lesson_id, topic_id, order_index, new_word_count, status) VALUES (?, ?, ?, 5, 'published')",
+                    lesson, topic, i);
+            jdbc.update("INSERT INTO lesson_progress (user_id, lesson_id, status, completed_at) VALUES (?, ?, 'completed', now())",
+                    old, lesson);
+            for (int daysAgo : i == 1 ? new int[] {40, 0} : new int[] {0}) {
+                jdbc.update("""
+                        INSERT INTO lesson_session (session_id, user_id, lesson_id, correct_count, total_count, stars,
+                            stars_added, started_at, completed_at)
+                        VALUES (gen_random_uuid(), ?, ?, 5, 5, 5, 0, now() - make_interval(days => ?), now() - make_interval(days => ?))
+                        """, old, lesson, daysAgo, daysAgo);
+            }
+        }
+        jdbc.update("""
+                INSERT INTO user_stats (user_id, lessons_completed) VALUES (?, 2)
+                ON CONFLICT (user_id) DO UPDATE SET lessons_completed = 2
+                """, old);
+
+        var after = body(get("/v1/admin/dashboard").param("range", "week"));
+        jdbc.update("DELETE FROM topic WHERE topic_id = ?", topic); // Topic published còn lại sẽ khoá Lesson của test khác
+        assertGrew(week, after, "/previous/newLearners", 1);
+        assertGrew(week, after, "/previous/newLearnerSeries/6/count", 1);
+        assertGrew(week, after, "/newLearners", 0);
+        assertGrew(week, after, "/previous/totalLearners", 1);
+        assertGrew(week, after, "/lessonsCompleted", 2);
+        assertGrew(week, after, "/previous/lessonsCompleted", 1);
+    }
+
+    /** API-72: lọc số sao, kỳ tuần, người đánh giá. */
+    @Test
+    void ratingsFilterByStarsAndShowReviewer() throws Exception {
+        var before = body(get("/v1/admin/app-ratings").param("range", "week").param("stars", "2"));
+        assertThat(before.at("/trend")).hasSize(7);
+        UUID gone = user("learner", "Đã Xoá");
+        jdbc.update("INSERT INTO app_rating (user_id, stars, comment, created_at) VALUES (?, 2, 'slow', now() + interval '1 second')", learner);
+        jdbc.update("INSERT INTO app_rating (user_id, stars, comment, created_at) VALUES (?, 2, 'bye', now() + interval '2 seconds')", gone);
+        jdbc.update("INSERT INTO app_rating (user_id, stars, created_at) VALUES (?, 5, now() + interval '3 seconds')", learner);
+        jdbc.update("DELETE FROM auth.users WHERE id = ?", gone);
+
+        var after = body(get("/v1/admin/app-ratings").param("range", "week").param("stars", "2"));
+        assertGrew(before, after, "/total", 2);
+        assertGrew(before, after, "/summary/count", 3);
+        assertThat(after.at("/items/0/comment").asText()).isEqualTo("bye");
+        assertThat(after.at("/items/0/reviewer").isNull()).isTrue();
+        assertThat(after.at("/items/1/reviewer/userId").asText()).isEqualTo(learner.toString());
+        assertThat(after.at("/items/1/reviewer/fullName").asText()).isEqualTo("Phạm Thị Lụa " + tag);
+        assertThat(after.at("/items/1/reviewer").has("email")).isFalse();
+        after.at("/items").forEach(i -> assertThat(i.at("/stars").asInt()).isEqualTo(2));
+
+        for (String bad : List.of("0", "6")) {
+            call(admin, get("/v1/admin/app-ratings").param("stars", bad)).andExpect(status().isUnprocessableEntity());
+        }
+        call(admin, get("/v1/admin/app-ratings").param("range", "day")).andExpect(status().isUnprocessableEntity());
+        call(learner, get("/v1/admin/app-ratings").param("stars", "2")).andExpect(status().isForbidden());
     }
 
     @Autowired
