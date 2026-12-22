@@ -21,6 +21,17 @@ describe('mock Tài khoản người học: danh sách', () => {
     expect(times).toEqual([...times].sort((a, b) => b - a))
   })
 
+  it('sắp xếp: nhận đúng 5 trường của openapi; trường khác (lessonsCompleted) hoặc sai dạng → 422 VALIDATION_FAILED', async () => {
+    const { learners } = make()
+    for (const field of ['fullName', 'email', 'createdAt', 'cefrLevel', 'status']) {
+      expect((await learners.list(query({ sort: { field, dir: 'asc' } }))).total).toBe(48)
+    }
+    for (const field of ['lessonsCompleted', 'username', '']) {
+      const e = await reject(learners.list(query({ sort: { field, dir: 'desc' } })))
+      expect([e.status, e.code, e.details]).toEqual([422, 'VALIDATION_FAILED', [{ field: 'sort', code: 'INVALID' }]])
+    }
+  })
+
   it('lọc trạng thái: 40 đang hoạt động, 6 đang bị đình chỉ (1 vĩnh viễn), 2 chờ xóa kèm ngày xóa', async () => {
     const { learners } = make()
     expect((await learners.list(query({ status: 'active' }))).total).toBe(40)
@@ -71,8 +82,9 @@ describe('mock Tài khoản người học: danh sách', () => {
     expect(byName.items).toHaveLength(10)
     const names = byName.items.map((u) => u.fullName)
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'vi')))
-    const byLessons = await learners.list(query({ sort: { field: 'lessonsCompleted', dir: 'desc' }, pageSize: 5 }))
-    expect(byLessons.items[0]!.lessonsCompleted).toBeGreaterThanOrEqual(byLessons.items[4]!.lessonsCompleted)
+    const byLevel = await learners.list(query({ sort: { field: 'cefrLevel', dir: 'asc' }, pageSize: 100 }))
+    const levels = byLevel.items.map((u) => u.cefrLevel ?? '')
+    expect(levels).toEqual([...levels].sort((a, b) => a.localeCompare(b, 'vi')))
     const page5 = await learners.list(query({ page: 5, pageSize: 10 }))
     expect(page5.items).toHaveLength(8)
     expect(page5.total).toBe(48)

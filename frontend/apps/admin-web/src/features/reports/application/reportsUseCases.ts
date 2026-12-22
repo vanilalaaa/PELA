@@ -1,7 +1,8 @@
+import { sanitizeSort } from '@/core/application/sortContract'
 import type { SuspendSpec } from '@/core/ui/lib/suspension'
 import { canBanReport, canIgnoreReport, isOpenAppReport } from './reportActions'
 import type { ReportsPort } from './ports'
-import type { AppReport, AppReportPage, AppReportQuery, BanResult, TargetAccount, UserReport, UserReportPage, UserReportQuery } from './types'
+import { REPORT_SORT_FIELDS, type AppReport, type AppReportPage, type AppReportQuery, type BanResult, type TargetAccount, type UserReport, type UserReportPage, type UserReportQuery } from './types'
 
 export interface IgnoreManyOutcome {
   done: number
@@ -29,7 +30,8 @@ export interface ReportsUseCases {
 export function createReportsUseCases(port: ReportsPort, options: { bulkIgnore: boolean }): ReportsUseCases {
   return {
     bulkIgnoreEnabled: options.bulkIgnore,
-    listUser: (q) => port.listUser(q),
+    // Sắp xếp ngoài enum openapi (link cũ) bỏ ở đây, không gửi lên server.
+    listUser: (q) => port.listUser({ ...q, sort: sanitizeSort(q.sort, REPORT_SORT_FIELDS) }),
     getUser: (id) => port.getUser(id),
     async ban(report, spec) {
       if (!canBanReport(report)) throw new Error('Report cannot be actioned in its current state')

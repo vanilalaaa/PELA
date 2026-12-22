@@ -1,3 +1,6 @@
+import type { paths } from '@pela/api-contract'
+import { sortFields, type SortFieldOf } from '@/core/application/sortContract'
+
 /** 5 lý do report người dùng (SRS 4.1.34 `user_report.reason`). */
 export const REPORT_REASONS = ['spam', 'offensive_name', 'impersonation', 'inappropriate_avatar', 'other'] as const
 export type ReportReason = (typeof REPORT_REASONS)[number]
@@ -46,7 +49,10 @@ export interface ReportCounts {
   closed: number
 }
 
-export const REPORT_SORT_FIELDS = ['createdAt'] as const
+/** Tham số `sort` của `GET /admin/reports` theo openapi (enum `createdAt:asc|desc`). */
+export type UserReportSortParam = NonNullable<NonNullable<paths['/admin/reports']['get']['parameters']['query']>['sort']>
+/** Trường sắp xếp rút từ enum trên; báo lỗi ứng dụng (`/admin/app-reports`) không có tham số sắp xếp. */
+export const REPORT_SORT_FIELDS = sortFields<SortFieldOf<UserReportSortParam>>({ createdAt: true })
 
 export interface Sort {
   field: string

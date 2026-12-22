@@ -43,7 +43,7 @@ export function UserReportsView() {
   const { result } = useUserReportsList(url.state, group)
   const rows = useMemo(() => result.data?.items ?? [], [result.data])
   const counts = result.data?.counts ?? undefined
-  // Bỏ qua hàng loạt (API-33) chỉ có khi chạy mock; ở chế độ API thật không có cột chọn và thanh hành động hàng loạt.
+  // Bỏ qua hàng loạt (API-33, `POST /admin/reports/ignore-batch`) có ở cả chế độ API và mock; cột chọn và thanh hành động chỉ hiện ở nhóm Chưa xử lý.
   const { reports } = useUseCases()
   const bulk = reports.bulkIgnoreEnabled && group === 'open'
   const { state } = url

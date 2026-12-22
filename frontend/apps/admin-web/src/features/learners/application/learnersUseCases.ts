@@ -1,6 +1,7 @@
+import { sanitizeSort } from '@/core/application/sortContract'
 import { canDelete, canSuspend, canUnsuspend, partition } from './learnerActions'
 import type { LearnersPort } from './ports'
-import type { DeleteResult, Learner, LearnerDetail, LearnerListQuery, LearnerPage, SkipReason, SuspendSpec } from './types'
+import { LEARNER_SORT_FIELDS, type DeleteResult, type Learner, type LearnerDetail, type LearnerListQuery, type LearnerPage, type SkipReason, type SuspendSpec } from './types'
 
 /** Số tài khoản bị bỏ qua theo từng lý do, theo thứ tự xuất hiện đầu tiên. */
 export interface SkipCount {
@@ -46,7 +47,8 @@ const suspendSkipReason = (l: Learner): SkipReason => (l.status === 'pending_del
 
 export function createLearnersUseCases(port: LearnersPort): LearnersUseCases {
   return {
-    list: (query) => port.list(query),
+    // Sắp xếp ngoài hợp đồng (link cũ) bỏ ở đây, không gửi lên server (sẽ bị 422).
+    list: (query) => port.list({ ...query, sort: sanitizeSort(query.sort, LEARNER_SORT_FIELDS) }),
     get: (userId) => port.get(userId),
     async suspend(targets, spec) {
       const { eligible, skipped } = partition(targets, canSuspend)

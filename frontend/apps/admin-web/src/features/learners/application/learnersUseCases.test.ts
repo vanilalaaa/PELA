@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { countSkips, createLearnersUseCases, skippedTotal } from './learnersUseCases'
 import type { LearnersPort } from './ports'
-import type { Learner, LearnerStatus } from './types'
+import type { Learner, LearnerListQuery, LearnerStatus } from './types'
 
 const learner = (userId: string, status: LearnerStatus): Learner => ({
   userId,
@@ -31,6 +31,15 @@ function setup(overrides: Partial<LearnersPort> = {}) {
 const spec = { days: 7, reason: 'x' }
 
 describe('createLearnersUseCases', () => {
+  it('danh sách: giữ sắp xếp đúng hợp đồng, bỏ trường server không nhận (link cũ ?sort=lessonsCompleted) để server dùng mặc định', async () => {
+    const list = vi.fn(async (_q: LearnerListQuery) => ({ items: [], total: 0, deletionGraceDays: null }))
+    const { uc } = setup({ list })
+    const base = { q: '', status: null, cefrLevel: null, from: null, to: null, page: 1, pageSize: 20 } as const
+    await uc.list({ ...base, sort: { field: 'cefrLevel', dir: 'asc' } })
+    await uc.list({ ...base, sort: { field: 'lessonsCompleted', dir: 'desc' } })
+    expect(list.mock.calls.map(([q]) => q.sort)).toEqual([{ field: 'cefrLevel', dir: 'asc' }, null])
+  })
+
   it('đình chỉ: chỉ gửi tài khoản đang hoạt động; đang bị đình chỉ và chờ xóa bị bỏ qua và đếm', async () => {
     const { port, uc } = setup()
     const out = await uc.suspend([learner('a', 'active'), learner('b', 'suspended'), learner('c', 'pending_deletion'), learner('d', 'active')], spec)

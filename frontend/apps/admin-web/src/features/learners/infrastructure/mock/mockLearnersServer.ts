@@ -23,6 +23,9 @@ export interface MockServerOptions {
 
 const DAY = 86_400_000
 const STATUS_ORDER = { active: 0, suspended: 1, pending_deletion: 2 } as const
+/** Trường `sort` server nhận ở `GET /admin/users` (mô tả openapi listLearners). */
+const USER_SORT_FIELDS: readonly string[] = ['fullName', 'email', 'createdAt', 'cefrLevel', 'status']
+const SORT_PATTERN = /^[A-Za-z]+:(asc|desc)$/
 
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 const fail = (status: number, code: string, details: unknown = {}) => reply(status, { error: { code, message: code, details } })
@@ -115,14 +118,17 @@ export function createMockLearnersServer(options: MockServerOptions = {}) {
       const day = todayVn(Date.parse(u.createdAt))
       return (!from || day >= from) && (!to || day <= to)
     })
-    const [field = 'createdAt', dir = 'desc'] = (q.get('sort') ?? 'createdAt:desc').split(':')
+    const rawSort = q.get('sort') ?? 'createdAt:desc'
+    // openapi listLearners: pattern `field:asc|desc`, trường ∈ USER_SORT_FIELDS, trường khác → 422. Danh sách riêng của server giả
+    // (không dùng hằng của app) để test bắt được khi app gửi trường server không nhận.
+    if (!SORT_PATTERN.test(rawSort) || !USER_SORT_FIELDS.includes(rawSort.split(':')[0]!)) return fail(422, 'VALIDATION_FAILED', [{ field: 'sort', code: 'INVALID' }])
+    const [field, dir] = rawSort.split(':')
     const sign = dir === 'asc' ? 1 : -1
     const key = (r: StoredLearner): string | number => {
       switch (field) {
         case 'fullName': return r.dto.fullName
         case 'email': return r.dto.email
         case 'cefrLevel': return r.dto.cefrLevel ?? ''
-        case 'lessonsCompleted': return r.dto.lessonsCompleted
         case 'status': return STATUS_ORDER[r.dto.status]
         default: return Date.parse(r.dto.createdAt)
       }
