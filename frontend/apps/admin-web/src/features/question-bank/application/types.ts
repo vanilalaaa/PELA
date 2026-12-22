@@ -33,6 +33,8 @@ export interface ImportJob {
   createdAt: string
   finishedAt: string | null
   clips: JobClip[]
+  /** Số bài trong bản xem trước; dòng tóm tắt (`GET /admin/imports`) chỉ có số này, không có `clips`. */
+  clipCount: number
   issues: ImportIssue[]
 }
 
@@ -88,8 +90,10 @@ export interface ListeningListItem {
   questionCount: number
   durationSec: number | null
   status: SavedClipStatus
-  hasAudio: boolean
-  orderIndex: number
+  /** null = server chưa cho biết (API-77). */
+  hasAudio: boolean | null
+  /** null = server chưa cho biết (API-77): không đổi thứ tự được. */
+  orderIndex: number | null
   createdAt: string
 }
 

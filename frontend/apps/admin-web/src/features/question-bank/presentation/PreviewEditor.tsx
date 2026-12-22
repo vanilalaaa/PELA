@@ -57,6 +57,7 @@ export function PreviewEditor({ job, options }: { job: ImportJob; options: Liste
     else if (state === 'ready' && staleMarks.has(draft.clipCode)) state = 'stale'
     return { draft, audio, state }
   })
+  const staleCount = viewClips.filter((v) => v.state === 'stale').length
   const blockJob: ImportJob = { ...job, clips: viewClips.map((v) => ({ draft: v.draft, audio: { ...v.audio, state: v.state }, savedClipId: null })) }
   const block = saveBlock(blockJob, issues)
 
@@ -156,6 +157,12 @@ export function PreviewEditor({ job, options }: { job: ImportJob; options: Liste
           </InlineAlert>
         </div>
       ) : null}
+      {staleCount > 0 ? (
+        <div className="mx-7 mt-5">
+          {/* API-39, AS-16: audio cũ không còn khớp nội dung (kể cả sau khi đổi cách tính dấu vân tay ở PR #45): phải tạo lại trước khi lưu. */}
+          <InlineAlert tone="info">{t('listening.preview.staleAudio', { count: staleCount })}</InlineAlert>
+        </div>
+      ) : null}
       {status === 'failed' && syncFailure ? (
         <div className="mx-7 mt-5">
           <InlineAlert>
@@ -192,7 +199,7 @@ export function PreviewEditor({ job, options }: { job: ImportJob; options: Liste
               update(drafts.map((d, i) => (i === index ? next : d)))
             }}
             onDelete={() => setDeleteIndex(index)}
-            onReprocess={() => reprocess.mutate(index)}
+            onReprocess={listening.catalog.capabilities.clipReprocess ? () => reprocess.mutate(index) : undefined}
             onGenerate={() => void generate(index)}
             onAudioError={() => void qc.invalidateQueries({ queryKey: listeningKeys.job(job.jobId) })}
           />

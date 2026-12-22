@@ -4,18 +4,19 @@ import adminData from '@pela/fixtures/mock/listening-admin.json'
 import sampleCsv from '@pela/fixtures/mock/listening-import.csv?raw'
 import { normalizeVi } from '@/core/format'
 import type { ImportJobDto } from '../listeningMappers'
-import type { PendingAudioFields, QuestionBankListDto, QuestionBankListItemDto } from '../pendingContracts'
+import type { ListeningRowDto } from '../pendingContracts'
+import type { ImportJobListDto, ImportJobSummaryDto, ListeningOptionsDto, QuestionBankListDto } from '../writingDtos'
 import { createMockStore, fingerprintOf, uuid, type MockStore, type SavedClipDto, type StorageLike, type StoredJob, type StoredJobClip } from './mockListeningStore'
 import { fail, reply, sleep } from './mockHttp'
 import { beepDataUri } from './wav'
 
 /**
- * SERVER GIẢ cho Question Bank · Listening: một `fetch` mô phỏng đúng các endpoint (mã trạng thái 202/409/422/429…,
- * body lỗi `{"error":{code,message,details}}`) để `ApiListeningImportRepository` chạy nguyên vẹn, kể cả bộ chuyển DTO → domain.
- * Endpoint chưa có trong openapi (reprocess, cancel, question-bank) mô phỏng theo pendingContracts.ts: `MOCK_PENDING_ENDPOINTS`
- * là chỗ DUY NHẤT liệt kê để gỡ khi backend có.
+ * SERVER GIẢ cho Question Bank · Listening: một `fetch` mô phỏng các endpoint openapi (PR #45; mã trạng thái 202/409/422/429…,
+ * body lỗi `{"error":{code,message,details}}`) để `ApiListeningImportRepository` và `ApiListeningCatalogRepository` chạy nguyên vẹn.
+ * Chỗ khác server thật (`MOCK_PENDING_ENDPOINTS`): dòng danh sách có thêm `durationSec`, `orderIndex`, `audioStatus` và nhận `sort`
+ * (API-77); xử lý lại một bài `{clipIndex}` (không có trong thiết kế).
  */
-export const MOCK_PENDING_ENDPOINTS = ['POST /admin/imports/{jobId}/reprocess', 'POST /admin/imports/{jobId}/cancel', 'GET /admin/question-bank', 'ImportJob.clips[].audio.status|audioUrl|error (API-39)'] as const
+export const MOCK_PENDING_ENDPOINTS = ['GET /admin/question-bank?skill=listening: durationSec, orderIndex, audioStatus, sort (API-77)', 'POST /admin/imports/{jobId}/reprocess {clipIndex}'] as const
 
 /**
  * Cách backend gán audio đã tạo cho từng bài sau `PATCH …/preview`. Hiện tại backend gán theo VỊ TRÍ (index): sửa bài thì audio ở lại
@@ -67,12 +68,16 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
   }
 
   const audioDto = (c: StoredJobClip): NonNullable<ImportJobDto['clips'][number]['audio']> | null => {
-    if (!c.audio) return null
-    const base = { fingerprint: c.audio.fingerprint, durationSec: c.audio.durationSec, ttsModel: c.audio.ttsModel, format: 'wav', current: c.audio.fingerprint === fingerprintOf(c.draft) }
-    // Bài có mã trong `audioUrlMissingCodes` mô phỏng audio khớp nhưng server không trả được URL ký (API-39): vẫn là "Đã có audio".
+    if (!c.audio || c.audio.state !== 'ready') return null
+    // Bài có mã trong `audioUrlMissingCodes` mô phỏng audio khớp nhưng server không ký được URL (API-39): vẫn là "Đã có audio".
     const noUrl = adminData.audioUrlMissingCodes.some((m) => c.draft.clipCode.includes(m))
-    const pendingFields: PendingAudioFields = { status: c.audio.state, audioUrl: noUrl ? null : c.audio.audioUrl, error: c.audio.error }
-    return { ...base, ...pendingFields }
+    return { fingerprint: c.audio.fingerprint, durationSec: c.audio.durationSec, ttsModel: c.audio.ttsModel, format: 'wav', current: c.audio.fingerprint === fingerprintOf(c.draft), audioUrl: noUrl ? null : c.audio.audioUrl }
+  }
+  /** `missing` | `ready` | `out_of_date` (API-39): dấu vân tay gồm lời thoại, giọng và cấp (AS-16). */
+  const audioStatusOf = (c: StoredJobClip): ImportJobDto['clips'][number]['audioStatus'] => {
+    const a = audioDto(c)
+    if (!a) return 'missing'
+    return a.current ? 'ready' : 'out_of_date'
   }
 
   const jobDto = (j: StoredJob): ImportJobDto => {
@@ -89,7 +94,8 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
       clips: ready
         ? j.clips.map((c) => ({
             clip: toDraftDto(c.draft),
-            audio: c.audio ? audioDto(c) : { status: 'none' as const },
+            audioStatus: audioStatusOf(c),
+            audio: audioDto(c),
             savedClipId: c.savedClipId,
           }))
         : [],
@@ -114,7 +120,7 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
 
     if ((m = path.match(/^\/admin\/imports\/([^/]+)$/)) && method === 'GET') {
       const j = getJob(m[1]!)
-      return j ? reply(200, jobDto(j)) : notFound('IMPORT_JOB_NOT_FOUND')
+      return j ? reply(200, jobDto(j)) : notFound('IMPORT_NOT_FOUND')
     }
     if ((m = path.match(/^\/admin\/imports\/([^/]+)\/preview$/)) && method === 'PATCH') return patchPreview(m[1]!, (await req.json()) as { clips?: Schemas['ListeningClipDraft'][] })
     if ((m = path.match(/^\/admin\/imports\/([^/]+)\/clips\/(\d+)\/tts$/)) && method === 'POST') return generateTts(m[1]!, Number(m[2]))
@@ -122,6 +128,8 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
     if ((m = path.match(/^\/admin\/imports\/([^/]+)\/reprocess$/)) && method === 'POST') return reprocess(m[1]!, (await req.json().catch(() => ({}))) as { clipIndex?: number | null })
     if ((m = path.match(/^\/admin\/imports\/([^/]+)\/cancel$/)) && method === 'POST') return cancelJob(m[1]!)
 
+    // Trước route `/admin/listening/clips/{clipId}` để `order` không bị hiểu là một id.
+    if (method === 'PATCH' && path === '/admin/listening/clips/order') return reorder((await req.json().catch(() => ({}))) as { topic?: string; cefrLevel?: string; clipIds?: string[] })
     if ((m = path.match(/^\/admin\/listening\/clips\/([^/]+)$/))) {
       if (method === 'GET') {
         const c = savedDto(m[1]!)
@@ -133,6 +141,8 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
     if ((m = path.match(/^\/admin\/listening\/clips\/([^/]+)\/retire$/)) && method === 'POST') return retire(m[1]!)
 
     if (method === 'GET' && path === '/admin/question-bank') return listQuestionBank(url.searchParams)
+    if (method === 'GET' && path === '/admin/listening/options') return listeningOptions()
+    if (method === 'GET' && path === '/admin/imports') return listJobs(url.searchParams)
 
     return fail(404, 'NOT_FOUND', `${method} ${path}`)
   }
@@ -186,7 +196,7 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
   const queuedBody = (job: StoredJob) => ({ ...jobDto(job), status: 'queued', clips: [], warnings: [] })
 
   function editable(j: StoredJob | undefined): Response | null {
-    if (!j) return notFound('IMPORT_JOB_NOT_FOUND')
+    if (!j) return notFound('IMPORT_NOT_FOUND')
     if (jobStatus(j) !== 'preview_ready') return fail(409, 'IMPORT_NOT_EDITABLE', 'IMPORT_NOT_EDITABLE')
     return null
   }
@@ -294,26 +304,28 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
 
   function reprocess(id: string, body: { clipIndex?: number | null }): Response {
     const j = getJob(id)
-    const blocked = editable(j)
-    if (blocked) return blocked
-    if (typeof body.clipIndex === 'number' && !j!.clips[body.clipIndex]) return notFound('CLIP_NOT_FOUND')
-    // Xử lý lại = kiểm lại theo luật hiện hành; xóa lỗi đọc CSV của mục tương ứng.
-    j!.parseIssues = j!.parseIssues.filter((i) => (typeof body.clipIndex === 'number' ? i.clipIndex !== body.clipIndex : false))
+    if (!j) return notFound('IMPORT_NOT_FOUND')
+    const status = jobStatus(j)
+    if (status !== 'preview_ready' && status !== 'failed') return fail(409, 'IMPORT_NOT_REPROCESSABLE', 'IMPORT_NOT_REPROCESSABLE', { status })
+    if (typeof body.clipIndex === 'number' && !j.clips[body.clipIndex]) return notFound('CLIP_NOT_FOUND')
+    // Xử lý lại = kiểm lại theo luật hiện hành; xóa lỗi đọc CSV của mục tương ứng (hoặc mọi mục khi xử lý lại cả job).
+    j.parseIssues = j.parseIssues.filter((i) => (typeof body.clipIndex === 'number' ? i.clipIndex !== body.clipIndex : false))
+    j.attempts += 1
     store.save()
-    return reply(200, jobDto(j!))
+    return reply(200, { jobId: j.jobId, kind: 'listening_csv', status: jobStatus(j), attempts: j.attempts, finishedAt: null })
   }
 
   function cancelJob(id: string): Response {
     const j = getJob(id)
-    if (!j) return notFound('IMPORT_JOB_NOT_FOUND')
+    if (!j) return notFound('IMPORT_NOT_FOUND')
     const status = jobStatus(j)
-    if (status === 'saved' || status === 'cancelled') return fail(409, 'IMPORT_NOT_EDITABLE', 'IMPORT_NOT_EDITABLE')
+    if (status === 'saved' || status === 'cancelled') return fail(409, 'IMPORT_NOT_CANCELLABLE', 'IMPORT_NOT_CANCELLABLE', { status })
     j.final = 'cancelled'
     j.finishedAtMs = now()
     // Bản xem trước và audio nháp bị xóa.
     j.clips.forEach((c) => (c.audio = null))
     store.save()
-    return reply(200, jobDto(j))
+    return reply(200, { jobId: j.jobId, kind: 'listening_csv', status: 'cancelled', attempts: j.attempts, finishedAt: new Date(j.finishedAtMs).toISOString() })
   }
 
   interface ClipPatch {
@@ -408,14 +420,17 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
   function listQuestionBank(q: URLSearchParams): Response {
     if (q.get('skill') !== 'listening') return fail(422, 'VALIDATION_FAILED', 'VALIDATION_FAILED', [{ field: 'skill', code: 'INVALID' }])
     const needle = normalizeVi(q.get('q') ?? '')
+    // openapi: `active | retired`; kho giả lưu `published | retired`.
+    const status = q.get('status') === 'active' ? 'published' : q.get('status')
     let rows = Object.values(d().saved).filter((s) => {
       const c = s.dto
       if (needle && !normalizeVi(c.title).includes(needle)) return false
       if (q.get('topic') && c.topic !== q.get('topic')) return false
       if (q.get('cefrLevel') && c.cefrLevel !== q.get('cefrLevel')) return false
-      if (q.get('status') && c.status !== q.get('status')) return false
+      if (status && c.status !== status) return false
       return true
     })
+    // PENDING API-77: sort; mặc định mới nhất trước như server thật.
     const [field = 'createdAt', dir = 'desc'] = (q.get('sort') ?? 'createdAt:desc').split(':')
     const sign = dir === 'asc' ? 1 : -1
     const key = (s: (typeof rows)[number]): string | number => {
@@ -434,22 +449,64 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
       const y = key(b)
       return sign * (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'vi'))
     })
-    const page = Math.max(1, Number(q.get('page') ?? 1))
-    const pageSize = Math.min(200, Math.max(1, Number(q.get('pageSize') ?? 20)))
-    const items: QuestionBankListItemDto[] = rows.slice((page - 1) * pageSize, page * pageSize).map((s) => ({
-      clipId: s.dto.clipId,
+    const page = Number(q.get('page') ?? 1)
+    const limit = Number(q.get('limit') ?? 20)
+    if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 100) return fail(422, 'VALIDATION_FAILED', 'VALIDATION_FAILED', [{ field: 'limit', code: 'INVALID' }])
+    const items: ListeningRowDto[] = rows.slice((page - 1) * limit, page * limit).map((s) => ({
+      itemId: s.dto.clipId,
+      skill: 'listening',
       title: s.dto.title,
+      taskType: null,
+      minWords: null,
+      maxWords: null,
       topic: s.dto.topic,
       cefrLevel: s.dto.cefrLevel,
+      status: s.dto.status === 'published' ? 'active' : 'retired',
       questionCount: s.dto.questions.length,
+      createdAt: new Date(s.createdAtMs).toISOString(),
+      retiredAt: s.dto.retiredAt ?? null,
+      // PENDING API-77
       durationSec: s.dto.durationSec ?? null,
       orderIndex: s.dto.orderIndex,
-      status: s.dto.status,
       audioStatus: hasAudio(s.dto) ? 'ready' : 'missing',
-      createdAt: new Date(s.createdAtMs).toISOString(),
     }))
-    const body: QuestionBankListDto = { items, total: rows.length }
+    const body: QuestionBankListDto = { items, page, limit, total: rows.length }
     return reply(200, body)
+  }
+
+  /** `GET /admin/listening/options` (API-30). */
+  function listeningOptions(): Response {
+    const body: ListeningOptionsDto = { voices: [...adminData.voices], topics: [...adminData.topics], limits: { ...adminData.limits, maxFileBytes: 5 * 1024 * 1024 } }
+    return reply(200, body)
+  }
+
+  /** `GET /admin/imports` (API-31): job Listening của server giả, lọc `kind`, `status` (phân tách bằng dấu phẩy). */
+  function listJobs(q: URLSearchParams): Response {
+    const kind = q.get('kind')
+    const statuses = (q.get('status') ?? '').split(',').filter(Boolean)
+    const rows = kind && kind !== 'listening_csv' ? [] : Object.values(d().jobs).filter((j) => statuses.length === 0 || statuses.includes(jobStatus(j)))
+    const sorted = [...rows].sort((a, b) => b.createdAtMs - a.createdAtMs)
+    const page = Number(q.get('page') ?? 1)
+    const limit = Number(q.get('limit') ?? 20)
+    const summary = (j: StoredJob): ImportJobSummaryDto => {
+      const st = jobStatus(j)
+      return { jobId: j.jobId, kind: 'listening_csv', status: st, attempts: j.attempts, error: st === 'failed' ? j.failure : null, fileName: null, itemCount: st === 'preview_ready' || st === 'saved' ? j.clips.length : 0, createdAt: new Date(j.createdAtMs).toISOString(), finishedAt: j.finishedAtMs ? new Date(j.finishedAtMs).toISOString() : null }
+    }
+    const body: ImportJobListDto = { items: sorted.slice((page - 1) * limit, page * limit).map(summary), page, limit, total: sorted.length }
+    return reply(200, body)
+  }
+
+  /** `PATCH /admin/listening/clips/order` (API-26): đúng tập bài đang phát hành của nhóm, theo thứ tự mới. */
+  function reorder(body: { topic?: string; cefrLevel?: string; clipIds?: string[] }): Response {
+    const ids = Array.isArray(body.clipIds) ? body.clipIds : []
+    const group = Object.values(d().saved).filter((s) => s.dto.topic === body.topic && s.dto.cefrLevel === body.cefrLevel && s.dto.status === 'published')
+    const same = ids.length === group.length && group.every((s) => ids.includes(s.dto.clipId)) && new Set(ids).size === ids.length
+    if (!same) return fail(422, 'VALIDATION_FAILED', 'VALIDATION_FAILED', [{ field: 'clipIds', code: 'CLIP_ORDER_MISMATCH' }])
+    ids.forEach((id, i) => {
+      d().saved[id]!.dto.orderIndex = i + 1
+    })
+    store.save()
+    return reply(200, { topic: body.topic, cefrLevel: body.cefrLevel, clipIds: ids })
   }
 
   const fetchImpl = async (input: Request): Promise<Response> => {

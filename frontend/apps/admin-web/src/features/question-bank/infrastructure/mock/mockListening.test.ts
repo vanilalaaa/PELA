@@ -218,7 +218,7 @@ describe('mock Listening: tạo audio và dấu vân tay', () => {
     expect((await failureOf(m.import.patchPreview(job.jobId, []))).failure).toEqual({ kind: 'noClips' })
   })
 
-  it('tạo audio lỗi → 500 và bài có audio.state failed; 429 → rateLimited', async () => {
+  it('tạo audio lỗi → 500 (lỗi chỉ báo theo request, server không lưu trạng thái "lỗi"); 429 → rateLimited', async () => {
     const m = createMockListening()
     const job = await ready(m, ttsFailCsv)
     const failIdx = job.clips.findIndex((c) => c.draft.clipCode.includes('TTSFAIL'))
@@ -226,7 +226,7 @@ describe('mock Listening: tạo audio và dấu vân tay', () => {
     const f = await failureOf(voiceAndGenerate(m, job, failIdx))
     expect(f.error.status).toBe(500)
     expect(f.failure).toEqual({ kind: 'server' })
-    expect((await m.import.getImport(job.jobId)).clips[failIdx]!.audio).toMatchObject({ state: 'failed', error: 'TTS_FAILED' })
+    expect((await m.import.getImport(job.jobId)).clips[failIdx]!.audio.state).toBe('none')
     const r = await failureOf(voiceAndGenerate(m, await m.import.getImport(job.jobId), rateIdx))
     expect(r.error.retryAfterSec).toBe(60)
     expect(r.failure).toEqual({ kind: 'rateLimited' })
@@ -296,14 +296,14 @@ describe('mock Listening: lưu vào kho (một giao dịch)', () => {
     expect(cancelled.clips.every((c) => c.audio.state === 'none')).toBe(true)
     expect((await failureOf(m.import.generateAudio(job.jobId, 0))).failure).toEqual({ kind: 'notEditable' })
     expect((await failureOf(m.import.save(job.jobId))).failure).toEqual({ kind: 'notEditable' })
-    expect((await failureOf(m.import.cancel(job.jobId))).failure).toEqual({ kind: 'notEditable' })
+    expect((await failureOf(m.import.cancel(job.jobId))).failure).toEqual({ kind: 'notCancellable' })
   })
 })
 
 describe('mock Listening: danh sách, thứ tự và bài đã lưu', () => {
   it('2 bài seed chưa có audio (pending://) hiện hasAudio=false, các bài còn lại có audio; lọc, tìm không dấu, sắp xếp, phân trang', async () => {
     const m = createMockListening()
-    const all = await m.catalog.listClips(query({ pageSize: 200 }))
+    const all = await m.catalog.listClips(query({ pageSize: 100 }))
     const seed = all.items.filter((i) => i.title === 'At the check-in desk' || i.title === 'Moving the team meeting')
     expect(seed).toHaveLength(2)
     expect(seed.every((i) => !i.hasAudio)).toBe(true)
@@ -315,7 +315,7 @@ describe('mock Listening: danh sách, thứ tự và bài đã lưu', () => {
     const page1 = await m.catalog.listClips(query({ pageSize: 5 }))
     expect(page1.items).toHaveLength(5)
     expect(page1.total).toBe(all.total)
-    const asc = await m.catalog.listClips(query({ sort: { field: 'title', dir: 'asc' }, pageSize: 200 }))
+    const asc = await m.catalog.listClips(query({ sort: { field: 'title', dir: 'asc' }, pageSize: 100 }))
     expect(asc.items.map((i) => i.title)).toEqual([...asc.items.map((i) => i.title)].sort((a, b) => a.localeCompare(b, 'vi')))
   })
 
@@ -364,7 +364,7 @@ describe('mock Listening: danh sách, thứ tự và bài đã lưu', () => {
     const group = (await m.catalog.listClips(query({ topic: 'Daily Life', cefrLevel: 'A1', status: 'published', sort: { field: 'orderIndex', dir: 'asc' } }))).items
     expect(group.length).toBeGreaterThan(2)
     const ids = group.map((i) => i.clipId)
-    expect((await failureOf(m.catalog.reorder('Daily Life', 'A1', ids.slice(1)))).error.code).toBe('CLIP_ORDER_MISMATCH')
+    expect((await failureOf(m.catalog.reorder('Daily Life', 'A1', ids.slice(1)))).error).toMatchObject({ status: 422, code: 'VALIDATION_FAILED', details: [{ field: 'clipIds', code: 'CLIP_ORDER_MISMATCH' }] })
     await m.catalog.reorder('Daily Life', 'A1', [...ids].reverse())
     const after = (await m.catalog.listClips(query({ topic: 'Daily Life', cefrLevel: 'A1', status: 'published', sort: { field: 'orderIndex', dir: 'asc' } }))).items
     expect(after.map((i) => i.clipId)).toEqual([...ids].reverse())

@@ -7,7 +7,7 @@ const clip = (state: AudioState) => ({
   audio: { state, durationSec: null, audioUrl: null, fingerprint: null, error: null },
   savedClipId: null,
 })
-const job = (states: AudioState[], status: ImportJob['status'] = 'preview_ready'): ImportJob => ({ jobId: 'j', status, attempts: 0, error: null, createdAt: '', finishedAt: null, clips: states.map(clip), issues: [] })
+const job = (states: AudioState[], status: ImportJob['status'] = 'preview_ready'): ImportJob => ({ jobId: 'j', status, attempts: 0, error: null, createdAt: '', finishedAt: null, clips: states.map(clip), clipCount: states.length, issues: [] })
 const issue = (clipIndex: number) => ({ clipIndex, row: 2, column: 'title', code: 'TITLE_REQUIRED' })
 
 describe('saveBlock', () => {

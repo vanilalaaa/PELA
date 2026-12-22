@@ -1,13 +1,12 @@
 import type { Schemas } from '@pela/api-contract'
 import type { ImportIssue, ListeningClipDraft, ListeningLineDraft } from '@pela/domain'
 import type { AudioState, ClipAudio, ImportJob, JobClip, ListeningListItem, SavedClip } from '../application/types'
-import type { PendingAudioFields, QuestionBankListItemDto } from './pendingContracts'
+import type { ImportJobDto, ListeningRowDto } from './pendingContracts'
 
 /** Hàm chuyển DTO → domain DUY NHẤT: ApiRepository và mock (qua cùng ApiRepository) đều đi qua đây. */
 
-type JobDto = Schemas['ImportJob']
-type JobClipDto = Omit<JobDto['clips'][number], 'audio' | 'audioStatus'> & { audio?: (NonNullable<JobDto['clips'][number]['audio']> & PendingAudioFields) | null }
-export type ImportJobDto = Omit<JobDto, 'clips'> & { clips: JobClipDto[] }
+type JobClipDto = ImportJobDto['clips'][number]
+export type { ImportJobDto }
 type ClipDraftDto = Schemas['ListeningClipDraft']
 type LineDto = Schemas['ListeningLineDraft']
 type IssueDto = Schemas['ImportIssue']
@@ -64,30 +63,25 @@ export const toIssue = (dto: IssueDto): ImportIssue => ({
   message: dto.message,
 })
 
-export function toAudio(dto: JobClipDto['audio']): ClipAudio {
-  if (!dto) return NO_AUDIO
-  let state: AudioState
-  switch (dto.status) {
-    // Không đọc `generating` từ server: backend tạo audio đồng bộ (API-39), "Đang tạo" là trạng thái cục bộ của client.
-    case 'failed':
-    case 'none':
-      state = dto.status
-      break
-    default:
-      // `ready` hoặc chưa có `status`: `current = false` nghĩa là audio cũ không còn khớp (BR-37).
-      state = dto.current === false ? 'stale' : 'ready'
-  }
+/**
+ * Audio của một bài trong job (openapi, API-39): `audioStatus` do server quyết — `missing` chưa có, `ready` khớp nội dung hiện tại
+ * (lưu được), `out_of_date` nội dung (lời thoại, giọng, cấp) đã đổi so với audio đã tạo, cần tạo lại (BR-37). "Đang tạo" và "lỗi" là
+ * trạng thái cục bộ của client trong lúc gọi `…/tts`, server không trả.
+ */
+export function toAudio(audioStatus: JobClipDto['audioStatus'], dto: JobClipDto['audio']): ClipAudio {
+  if (audioStatus === 'missing' || !dto) return NO_AUDIO
+  const state: AudioState = audioStatus === 'out_of_date' ? 'stale' : 'ready'
   return {
     state,
     durationSec: dto.durationSec ?? null,
     audioUrl: isPlayableAudioUrl(dto.audioUrl) ? dto.audioUrl : null,
     fingerprint: dto.fingerprint ?? null,
-    error: dto.error ?? null,
+    error: null,
   }
 }
 
 export function toJobClip(dto: JobClipDto): JobClip {
-  return { draft: toClipDraft(dto.clip), audio: toAudio(dto.audio), savedClipId: dto.savedClipId ?? null }
+  return { draft: toClipDraft(dto.clip), audio: toAudio(dto.audioStatus, dto.audio), savedClipId: dto.savedClipId ?? null }
 }
 
 export function toImportJob(dto: ImportJobDto): ImportJob {
@@ -98,8 +92,9 @@ export function toImportJob(dto: ImportJobDto): ImportJob {
     error: dto.error ?? null,
     createdAt: dto.createdAt,
     finishedAt: dto.finishedAt ?? null,
-    clips: dto.clips.map(toJobClip),
-    issues: dto.warnings.map(toIssue),
+    clips: (dto.clips ?? []).map(toJobClip),
+    clipCount: (dto.clips ?? []).length,
+    issues: (dto.warnings ?? []).map(toIssue),
   }
 }
 
@@ -132,17 +127,21 @@ export function toSavedClip(dto: SavedClipDto): SavedClip {
   }
 }
 
-export function toListItem(dto: QuestionBankListItemDto): ListeningListItem {
+/**
+ * Dòng `GET /admin/question-bank?skill=listening` (openapi): `itemId` là id bài nghe, trạng thái `active` = đang dùng (`published`).
+ * Thời lượng, trạng thái audio và thứ tự chỉ có khi server trả (API-77), không thì null.
+ */
+export function toListItem(dto: ListeningRowDto): ListeningListItem {
   return {
-    clipId: dto.clipId,
+    clipId: dto.itemId,
     title: dto.title,
     topic: dto.topic,
     cefrLevel: dto.cefrLevel,
     questionCount: dto.questionCount,
-    durationSec: dto.durationSec,
-    status: dto.status,
-    hasAudio: dto.audioStatus === 'ready',
-    orderIndex: dto.orderIndex,
+    durationSec: dto.durationSec ?? null,
+    status: dto.status === 'retired' ? 'retired' : 'published',
+    hasAudio: dto.audioStatus === undefined ? null : dto.audioStatus === 'ready',
+    orderIndex: dto.orderIndex ?? null,
     createdAt: dto.createdAt,
   }
 }

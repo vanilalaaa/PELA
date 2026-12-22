@@ -33,7 +33,8 @@ export interface ClipCardProps {
   audioError: string | null
   onChange: (next: ListeningClipDraft) => void
   onDelete: () => void
-  onReprocess: () => void
+  /** Không truyền thì không có nút "Xử lý lại" (chế độ API: không có trong thiết kế). */
+  onReprocess?: () => void
   onGenerate: () => void
   onAudioError: () => void
 }
@@ -54,7 +55,7 @@ export function ClipCard(p: ClipCardProps) {
         <h2 className="font-display text-heading font-bold text-gray-900">{saved ? draft.title : t('listening.clip.heading', { n: index + 1, code: draft.clipCode })}</h2>
         <div className="ml-auto flex items-center gap-2">
           {saved ? p.headerActions : null}
-          {saved ? null : <Button variant="ghost" size="sm" aria-label={t('listening.clip.reprocessAria', { n: index + 1 })} disabled={p.locked} onClick={p.onReprocess}>
+          {saved || !p.onReprocess ? null : <Button variant="ghost" size="sm" aria-label={t('listening.clip.reprocessAria', { n: index + 1 })} disabled={p.locked} onClick={p.onReprocess}>
             {t('listening.clip.reprocess')}
           </Button>}
           {saved ? null : <Button variant="destructive-soft" size="sm" aria-label={t('listening.clip.deleteAria', { n: index + 1 })} disabled={p.locked || p.total <= 1} title={p.total <= 1 ? t('listening.clip.onlyOne') : undefined} onClick={p.onDelete}>

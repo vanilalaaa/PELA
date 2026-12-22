@@ -619,7 +619,8 @@
       "failed": "Lưu thất bại. Vui lòng thử lại.",
       "dirty": "Chưa lưu thay đổi",
       "retry": "Thử lại",
-      "reload": "Tải lại"
+      "reload": "Tải lại",
+      "staleAudio": "Có {{count}} bài nghe có audio không còn khớp nội dung (lời thoại, giọng hoặc cấp đã đổi). Vui lòng bấm Tạo audio ở từng bài trước khi lưu."
     },
     "columns": {
       "clip_code": "mã bài",

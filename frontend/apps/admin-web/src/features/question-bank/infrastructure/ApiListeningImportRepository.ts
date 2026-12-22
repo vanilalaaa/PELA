@@ -2,11 +2,12 @@ import type { PelaClient } from '@pela/api-contract'
 import { sendRequired } from '@/core/infrastructure/http/send'
 import type { ListeningImportPort } from '../application/ports'
 import { fromClipDraft, toImportJob, toLine, toSavedClip, type ImportJobDto } from './listeningMappers'
-import { pending } from './pendingContracts'
+import type { ClipReprocessBodyDto } from './pendingContracts'
 
 /**
- * Hiện thực ListeningImportPort qua `createPelaClient`. Endpoint có trong openapi gọi theo openapi; reprocess và cancel
- * theo Bảng 6.13 (kiểu tạm ở pendingContracts.ts). Mock dùng chính repository này, chỉ khác `fetch` (mock/mockListeningServer.ts).
+ * Hiện thực ListeningImportPort theo openapi (PR #45). Xử lý lại cả job và hủy chỉ trả trạng thái rút gọn nên đọc lại job sau đó;
+ * kiểm lại một bài (`clipIndex`) không có trong thiết kế, chỉ server giả nhận (`capabilities.clipReprocess`). Mock dùng chính
+ * repository này, chỉ khác `fetch` (mock/mockListeningServer.ts).
  */
 export function createApiListeningImportRepository(client: PelaClient): ListeningImportPort {
   const job = (dto: unknown) => toImportJob(dto as ImportJobDto)
@@ -32,10 +33,17 @@ export function createApiListeningImportRepository(client: PelaClient): Listenin
       return job(await sendRequired(() => client.PATCH('/admin/imports/{jobId}/preview', { params: { path: { jobId } }, body: { clips: clips.map(fromClipDraft) } })))
     },
     async reprocess(jobId, clipIndex) {
-      return job(await sendRequired(() => pending(client).POST('/admin/imports/{jobId}/reprocess', { params: { path: { jobId } }, body: { clipIndex } })))
+      if (clipIndex === null) {
+        await sendRequired(() => client.POST('/admin/imports/{jobId}/reprocess', { params: { path: { jobId } } }))
+      } else {
+        const body: ClipReprocessBodyDto = { clipIndex }
+        await sendRequired(() => client.POST('/admin/imports/{jobId}/reprocess', { params: { path: { jobId } }, body: body as never }))
+      }
+      return job(await sendRequired(() => client.GET('/admin/imports/{jobId}', { params: { path: { jobId } } })))
     },
     async cancel(jobId) {
-      return job(await sendRequired(() => pending(client).POST('/admin/imports/{jobId}/cancel', { params: { path: { jobId } } })))
+      await sendRequired(() => client.POST('/admin/imports/{jobId}/cancel', { params: { path: { jobId } } }))
+      return job(await sendRequired(() => client.GET('/admin/imports/{jobId}', { params: { path: { jobId } } })))
     },
     async generateAudio(jobId, clipIndex) {
       return sendRequired(() => client.POST('/admin/imports/{jobId}/clips/{clipIndex}/tts', { params: { path: { jobId, clipIndex } } }))
