@@ -74,3 +74,6 @@ export const toLevelUpResult = (
   newLevel: dto.cefrLevel,
   nextAttemptAt: dto.nextAttemptAt ?? null,
 });
+
+/** `level_up.pass_percent` mặc định (BR-28, như Final Test) khi chưa đọc được cấu hình bài thi. */
+export const DEFAULT_LEVEL_UP_PASS_PERCENT = 80;

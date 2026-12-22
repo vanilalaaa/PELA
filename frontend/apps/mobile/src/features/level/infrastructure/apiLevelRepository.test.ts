@@ -14,6 +14,7 @@ const ME = 'de5e0000-0000-4000-8000-000000000001';
 
 async function setup(placed = true) {
   let now = Date.parse('2026-12-18T03:00:00Z');
+  const net = { optionsDown: false };
   const server = createFakeServer({ now: () => now });
   const levels = levelModel(server, learningModel(server));
   defineLevelScenarios(server);
@@ -21,7 +22,7 @@ async function setup(placed = true) {
   registerOnboardingHandlers(server, levels);
   registerLevelHandlers(server, levels);
   const tokenStore = createMemoryTokenStore();
-  const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: server.fetch });
+  const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: (input, init) => (net.optionsDown && String((input as Request).url ?? input).includes('/level-change/options') ? Promise.reject(new TypeError('Network request failed')) : server.fetch(input, init)) });
   await tokenStore.set(server.sessions.issue(ME));
   if (placed) {
     // Khảo sát ra A1 để có cấp hiện tại A1 (onboarding xong).
@@ -29,7 +30,7 @@ async function setup(placed = true) {
     levels.state().cefrLevel = 'A2';
     levels.commit();
   }
-  return { server, levels, repo: createApiLevelRepository(client), advance: (ms: number) => (now += ms) };
+  return { net, server, levels, repo: createApiLevelRepository(client), advance: (ms: number) => (now += ms) };
 }
 
 describe('ApiLevelRepository (server giả, UC-25, BR-28)', () => {
@@ -114,5 +115,16 @@ describe('ApiLevelRepository (server giả, UC-25, BR-28)', () => {
     d.server.setScenario(LEVEL_SCENARIOS.levelShortDeadline, true);
     const v = await d.repo.startLevelUpTest('B1');
     expect(Date.parse(v.deadline) - Date.parse(v.serverTime)).toBe(75_000);
+  });
+
+  it('nộp xong mà GET /level-change/options lỗi: vẫn trả kết quả đã chấm với điểm đạt dự phòng 80%, không nhớ giá trị dự phòng', async () => {
+    const { repo, net } = await setup();
+    const t = await repo.startLevelUpTest('B1');
+    net.optionsDown = true;
+    const r = await repo.submitLevelUpTest(t.attemptId, []);
+    expect(r).toMatchObject({ passed: false, totalCount: 20, passPercent: 80 });
+    // Cấu hình đọc được lại thì lần sau dùng giá trị thật.
+    net.optionsDown = false;
+    await expect(repo.submitLevelUpTest(t.attemptId, [])).resolves.toMatchObject({ passPercent: 80 });
   });
 });
