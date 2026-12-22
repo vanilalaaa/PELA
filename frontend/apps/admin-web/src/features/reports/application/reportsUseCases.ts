@@ -1,7 +1,7 @@
 import type { SuspendSpec } from '@/core/ui/lib/suspension'
 import { canBanReport, canIgnoreReport, isOpenAppReport } from './reportActions'
 import type { ReportsPort } from './ports'
-import type { AppReport, AppReportPage, AppReportQuery, BanResult, UserReport, UserReportPage, UserReportQuery } from './types'
+import type { AppReport, AppReportPage, AppReportQuery, BanResult, TargetAccount, UserReport, UserReportPage, UserReportQuery } from './types'
 
 export interface IgnoreManyOutcome {
   done: number
@@ -9,15 +9,17 @@ export interface IgnoreManyOutcome {
 }
 
 export interface ReportsUseCases {
-  /** Bỏ qua hàng loạt (API-33) chỉ có khi chạy mock; ở chế độ API thật giao diện ẩn nút. */
+  /** Bỏ qua hàng loạt (API-33, có ở openapi từ PR #45). */
   bulkIgnoreEnabled: boolean
   listUser(query: UserReportQuery): Promise<UserReportPage>
   getUser(reportId: string): Promise<UserReport>
   /** Chỉ khi report còn mở và người bị report đang hoạt động; ngược lại là lỗi lập trình (giao diện không cho bấm). */
   ban(report: UserReport, spec: SuspendSpec): Promise<BanResult>
   ignore(report: UserReport): Promise<void>
-  /** Chỉ gửi report còn mở; `skipped` = số chọn − số server xử lý. */
+  /** Chỉ gửi report còn mở; `skipped` = số chọn − số server xử lý (gồm report server báo đã đóng hoặc không còn). */
   ignoreMany(reports: readonly UserReport[]): Promise<IgnoreManyOutcome>
+  /** Trạng thái đình chỉ hiện tại của người bị report, cho drawer khi report không kèm ngày (API-74). */
+  targetAccount(userId: string): Promise<TargetAccount>
   listApp(query: AppReportQuery): Promise<AppReportPage>
   getApp(reportId: string): Promise<AppReport>
   resolveApp(report: AppReport, note: string): Promise<void>
@@ -38,12 +40,13 @@ export function createReportsUseCases(port: ReportsPort, options: { bulkIgnore: 
       await port.ignore(report.reportId)
     },
     async ignoreMany(reports) {
-      if (!options.bulkIgnore) throw new Error('Bulk ignore is not available against the real API (API-33)')
+      if (!options.bulkIgnore) throw new Error('Bulk ignore is disabled')
       const eligible = reports.filter(canIgnoreReport)
       if (eligible.length === 0) return { done: 0, skipped: reports.length }
       const out = await port.ignoreMany(eligible.map((r) => r.reportId))
-      return { done: out.ignored, skipped: reports.length - out.ignored }
+      return { done: out.succeeded, skipped: reports.length - out.succeeded }
     },
+    targetAccount: (userId) => port.targetAccount(userId),
     listApp: (q) => port.listApp(q),
     getApp: (id) => port.getApp(id),
     async resolveApp(report, note) {

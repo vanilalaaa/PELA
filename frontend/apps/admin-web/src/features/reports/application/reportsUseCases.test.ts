@@ -27,7 +27,6 @@ const app = (status: AppReport['status']): AppReport => ({
   reporter: null,
   related: null,
   screenshot: null,
-  screenshotRemoved: false,
   resolutionNote: null,
   resolvedAt: null,
 })
@@ -36,7 +35,7 @@ function make(bulkIgnore = true) {
   const port = {
     ban: vi.fn(async () => ({ suspendedUntil: null, closedReports: 2 })),
     ignore: vi.fn(async () => undefined),
-    ignoreMany: vi.fn(async (ids: string[]) => ({ ignored: ids.length })),
+    ignoreMany: vi.fn(async (ids: string[]) => ({ succeeded: ids.length, skipped: 0 })),
     resolveApp: vi.fn(async () => undefined),
     dismissApp: vi.fn(async () => undefined),
   }

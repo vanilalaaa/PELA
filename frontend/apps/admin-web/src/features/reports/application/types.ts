@@ -18,8 +18,11 @@ export interface ReportPerson {
 export interface ReportTarget extends ReportPerson {
   username: string | null
   status: TargetStatus
-  /** Chỉ khi `suspended`; null = vĩnh viễn. */
-  suspendedUntil: string | null
+  /**
+   * Chỉ khi `suspended`: ngày hết hạn, null = vĩnh viễn, undefined = server không trả (API-74 chưa có: dòng bảng chỉ ghi
+   * "Đang bị đình chỉ", drawer hỏi thêm `targetAccount`).
+   */
+  suspendedUntil: string | null | undefined
 }
 
 export interface UserReport {
@@ -63,7 +66,14 @@ export interface UserReportQuery {
 export interface UserReportPage {
   items: UserReport[]
   total: number
-  counts: ReportCounts
+  /** Số theo nhóm (gửi `include=counts`); null nếu server không trả. */
+  counts: ReportCounts | null
+}
+
+/** Trạng thái đình chỉ hiện tại của người bị report, đọc từ chi tiết tài khoản. */
+export interface TargetAccount {
+  status: TargetStatus
+  suspendedUntil: string | null
 }
 
 export interface BanResult {
@@ -88,11 +98,10 @@ export interface AppReport {
   context: { screen: string; appVersion: string; platform: string; device: string; os: string }
   /** Null khi người gửi đã xóa tài khoản. */
   reporter: ReportPerson | null
-  /** Câu hỏi hoặc clip liên quan, do server trả; `kind` chưa có trang trong Question Bank thì giao diện ẩn nút mở. */
-  related: { kind: string; id: string; title: string | null } | null
-  screenshot: { url: string; fileName: string; sizeBytes: number } | null
-  /** Ảnh chụp đã xóa khi report đóng (DI-7). */
-  screenshotRemoved: boolean
+  /** Câu hỏi hoặc bài nghe liên quan (openapi `related.type`); loại chưa có trang trong Question Bank thì giao diện ẩn nút mở. */
+  related: { kind: 'question' | 'clip'; id: string; title: string | null } | null
+  /** URL ký 5 phút (SEC-7); null nếu không có hoặc đã xóa khi report đóng (DI-7). */
+  screenshot: { url: string } | null
   resolutionNote: string | null
   resolvedAt: string | null
 }
@@ -111,5 +120,5 @@ export interface AppReportQuery {
 export interface AppReportPage {
   items: AppReport[]
   total: number
-  counts: ReportCounts
+  counts: ReportCounts | null
 }

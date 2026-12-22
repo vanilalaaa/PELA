@@ -9,6 +9,7 @@ export const reportsKeys = {
   all: ['reports'] as const,
   userList: (q: unknown) => ['reports', 'user', 'list', q] as const,
   userDetail: (id: string) => ['reports', 'user', 'detail', id] as const,
+  target: (userId: string) => ['reports', 'target', userId] as const,
   appList: (q: unknown) => ['reports', 'app', 'list', q] as const,
   appDetail: (id: string) => ['reports', 'app', 'detail', id] as const,
 }
@@ -86,6 +87,12 @@ export function useUserReportsList(state: TableState, group: ReportGroup) {
 export function useUserReport(id: string | null) {
   const { reports } = useUseCases()
   return useQuery({ queryKey: reportsKeys.userDetail(id ?? ''), queryFn: () => reports.getUser(id!), enabled: id !== null, retry: false })
+}
+
+/** Trạng thái đình chỉ hiện tại của người bị report, chỉ hỏi khi report không kèm ngày hết hạn (API-74). */
+export function useTargetAccount(userId: string, enabled: boolean) {
+  const { reports } = useUseCases()
+  return useQuery({ queryKey: reportsKeys.target(userId), queryFn: () => reports.targetAccount(userId), enabled, retry: false })
 }
 
 export function useAppReportsList(state: TableState, group: ReportGroup) {

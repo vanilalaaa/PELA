@@ -397,6 +397,7 @@
       "targetPendingDeletion": "Tài khoản đang chờ xóa",
       "targetSuspendedUntil": "Đang bị đình chỉ đến {{date}}",
       "targetSuspendedPermanent": "Đang bị đình chỉ vĩnh viễn",
+      "targetSuspended": "Đang bị đình chỉ",
       "result": {
         "ban": "Đã đình chỉ · {{days}} ngày",
         "banPermanent": "Đã đình chỉ · Vĩnh viễn",
@@ -446,6 +447,7 @@
       "notFound": "Không tìm thấy report.",
       "targetAlreadySuspended": "Người bị report vừa bị đình chỉ bởi Admin khác. Trạng thái đã được cập nhật.",
       "targetPendingDeletion": "Người bị report đang chờ xóa nên không đình chỉ được. Trạng thái đã được cập nhật.",
+      "targetDeleted": "Tài khoản bị report đã bị xóa nên report đã tự đóng. Trạng thái đã được cập nhật.",
       "alreadyClosed": "Report này đã được xử lý. Trạng thái đã được cập nhật.",
       "conflict": "Trạng thái report đã thay đổi. Vui lòng tải lại.",
       "invalid": "Thông tin chưa hợp lệ. Kiểm tra lại rồi thử lại.",
@@ -505,8 +507,8 @@
         "relatedUntitled": "Nội dung không có tiêu đề",
         "openQuestionBank": "Mở trong Question Bank",
         "screenshot": "Ảnh chụp màn hình",
-        "screenshotAlt": "Ảnh chụp màn hình {{name}}",
-        "screenshotRemoved": "Ảnh chụp đã xóa",
+        "screenshotAlt": "Ảnh chụp màn hình đính kèm báo lỗi",
+        "screenshotRemoved": "Ảnh chụp màn hình (nếu có) đã được xóa khi đóng báo lỗi.",
         "dismiss": "Bỏ qua",
         "resolve": "Xử lý xong"
       },

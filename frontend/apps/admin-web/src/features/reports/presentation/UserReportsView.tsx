@@ -42,7 +42,7 @@ export function UserReportsView() {
   const url = useTableUrlState(SCHEMA)
   const { result } = useUserReportsList(url.state, group)
   const rows = useMemo(() => result.data?.items ?? [], [result.data])
-  const counts = result.data?.counts
+  const counts = result.data?.counts ?? undefined
   // Bỏ qua hàng loạt (API-33) chỉ có khi chạy mock; ở chế độ API thật không có cột chọn và thanh hành động hàng loạt.
   const { reports } = useUseCases()
   const bulk = reports.bulkIgnoreEnabled && group === 'open'

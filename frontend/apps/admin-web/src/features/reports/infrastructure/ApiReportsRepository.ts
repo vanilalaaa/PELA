@@ -1,57 +1,70 @@
 import type { PelaClient } from '@pela/api-contract'
-import { toApiDateRange } from '@/core/format'
 import { sendRequired } from '@/core/infrastructure/http/send'
 import type { ReportsPort } from '../application/ports'
-import { toAppReport, toAppReportPage, toUserReport, toUserReportPage } from './reportsMappers'
-import { pending } from './pendingContracts'
+import { toAppReport, toAppReportPage, toBanResult, toTargetAccount, toUserReport, toUserReportPage } from './reportsMappers'
+import type { UserReportDto, UserReportListDto } from './pendingContracts'
 
-const sortParam = (s: { field: string; dir: string } | null) => (s ? `${s.field}:${s.dir}` : undefined)
-
-/** Report người dùng và Báo lỗi ứng dụng qua `/admin/reports` và `/admin/app-reports` (Bảng 6.13, API-45…49). */
+/**
+ * Report người dùng và Báo lỗi ứng dụng qua `/admin/reports` và `/admin/app-reports` (openapi, PR #45). Ngày lọc gửi `from`/`to`
+ * dạng yyyy-mm-dd theo giờ Việt Nam, tính cả hai đầu (C15); luôn xin `include=counts` cho số trên tab. Báo lỗi ứng dụng không có
+ * tham số sắp xếp ở openapi nên không gửi.
+ */
 export function createApiReportsRepository(client: PelaClient): ReportsPort {
-  const api = pending(client)
   return {
     async listUser(q) {
-      const range = toApiDateRange(q.from, q.to)
       const data = await sendRequired(() =>
-        api.GET('/admin/reports', {
-          params: { query: { status: q.group, reason: q.reason ?? undefined, from: range.from ?? undefined, to: range.to ?? undefined, sort: sortParam(q.sort), page: q.page, pageSize: q.pageSize } },
+        client.GET('/admin/reports', {
+          params: {
+            query: {
+              status: q.group,
+              reason: q.reason ?? undefined,
+              from: q.from ?? undefined,
+              to: q.to ?? undefined,
+              sort: q.sort ? (`createdAt:${q.sort.dir}` as const) : undefined,
+              include: 'counts',
+              page: q.page,
+              limit: q.pageSize,
+            },
+          },
         }),
       )
-      return toUserReportPage(data)
+      return toUserReportPage(data as UserReportListDto)
     },
     async getUser(reportId) {
-      return toUserReport(await sendRequired(() => api.GET('/admin/reports/{reportId}', { params: { path: { reportId } } })))
+      return toUserReport((await sendRequired(() => client.GET('/admin/reports/{reportId}', { params: { path: { reportId } } }))) as UserReportDto)
     },
     async ban(reportId, spec) {
-      return sendRequired(() => api.POST('/admin/reports/{reportId}/ban', { params: { path: { reportId } }, body: { days: spec.days, reason: spec.reason } }))
+      const body = spec.days === null ? { permanent: true, reason: spec.reason } : { days: spec.days, reason: spec.reason }
+      return toBanResult(await sendRequired(() => client.POST('/admin/reports/{reportId}/ban', { params: { path: { reportId } }, body })))
     },
     async ignore(reportId) {
-      await sendRequired(() => api.POST('/admin/reports/{reportId}/ignore', { params: { path: { reportId } } }))
+      await sendRequired(() => client.POST('/admin/reports/{reportId}/ignore', { params: { path: { reportId } } }))
     },
-    // CHỈ MOCK (API-33): ở chế độ API thật use case không gọi hàm này (giao diện ẩn nút).
     async ignoreMany(reportIds) {
-      return sendRequired(() => api.POST('/admin/reports/ignore-batch', { body: { reportIds } }))
+      const out = await sendRequired(() => client.POST('/admin/reports/ignore-batch', { body: { reportIds } }))
+      return { succeeded: out.succeeded.length, skipped: out.skipped.length }
+    },
+    async targetAccount(userId) {
+      return toTargetAccount(await sendRequired(() => client.GET('/admin/users/{userId}', { params: { path: { userId } } })))
     },
     async listApp(q) {
-      const range = toApiDateRange(q.from, q.to)
       const data = await sendRequired(() =>
-        api.GET('/admin/app-reports', {
+        client.GET('/admin/app-reports', {
           params: {
-            query: { status: q.group, category: q.category ?? undefined, source: q.source ?? undefined, from: range.from ?? undefined, to: range.to ?? undefined, sort: sortParam(q.sort), page: q.page, pageSize: q.pageSize },
+            query: { status: q.group, category: q.category ?? undefined, source: q.source ?? undefined, from: q.from ?? undefined, to: q.to ?? undefined, include: 'counts', page: q.page, limit: q.pageSize },
           },
         }),
       )
       return toAppReportPage(data)
     },
     async getApp(reportId) {
-      return toAppReport(await sendRequired(() => api.GET('/admin/app-reports/{reportId}', { params: { path: { reportId } } })))
+      return toAppReport(await sendRequired(() => client.GET('/admin/app-reports/{reportId}', { params: { path: { reportId } } })))
     },
     async resolveApp(reportId, note) {
-      await sendRequired(() => api.POST('/admin/app-reports/{reportId}/resolve', { params: { path: { reportId } }, body: note ? { note } : {} }))
+      await sendRequired(() => client.POST('/admin/app-reports/{reportId}/resolve', { params: { path: { reportId } }, body: note ? { note } : {} }))
     },
     async dismissApp(reportId) {
-      await sendRequired(() => api.POST('/admin/app-reports/{reportId}/dismiss', { params: { path: { reportId } } }))
+      await sendRequired(() => client.POST('/admin/app-reports/{reportId}/dismiss', { params: { path: { reportId } }, body: {} }))
     },
   }
 }

@@ -11,6 +11,7 @@ export function stubReports(overrides: Partial<ReportsUseCases> = {}): ReportsUs
     ban: notStubbed('ban'),
     ignore: notStubbed('ignore'),
     ignoreMany: notStubbed('ignoreMany'),
+    targetAccount: notStubbed('targetAccount'),
     listApp: notStubbed('listApp'),
     getApp: notStubbed('getApp'),
     resolveApp: notStubbed('resolveApp'),
