@@ -70,6 +70,8 @@ export interface DataTableProps<T extends RowData> {
   hidePagination?: boolean
   /** Dòng chữ ở chân bảng thay cho phân trang khi `hidePagination` (vd. "5 Admin · bấm một dòng để xem hồ sơ"). */
   footer?: ReactNode
+  /** Dòng được tô sáng (vd. mở Nhật ký từ Dashboard): nền blue-50, `aria-current`, cuộn tới dòng; bỏ id thì nhạt dần 300 ms. */
+  highlightedRowId?: string | null
 }
 
 const features = tableFeatures({})
@@ -88,7 +90,7 @@ const INTERACTIVE = 'a,button,input,select,textarea,label,[role="menuitem"],[rol
  * Bố cục (UI-4): đặt trong cha `flex min-h-0 flex-1 flex-col`; thanh lọc và chân trang cố định, thân bảng cuộn trong
  * vùng của nó (dọc và ngang), tiêu đề cột dính khi cuộn dọc.
  */
-export function DataTable<T extends RowData>({ caption, columns, rows, total, getRowId, status, isFetching = false, onRetry, url, toolbar, emptyState, onRowOpen, selection, bulkActions, getRowLabel, rowActions, reorder, hidePagination = false, footer }: DataTableProps<T>) {
+export function DataTable<T extends RowData>({ caption, columns, rows, total, getRowId, status, isFetching = false, onRetry, url, toolbar, emptyState, onRowOpen, selection, bulkActions, getRowLabel, rowActions, reorder, hidePagination = false, footer, highlightedRowId = null }: DataTableProps<T>) {
   const { t } = useTranslation()
   const { page, pageSize, sort } = url.state
   const { attach: attachScroll, onScroll, left: scrolledLeft, right: scrolledRight } = useHorizontalScroll<HTMLDivElement>()
@@ -115,6 +117,14 @@ export function DataTable<T extends RowData>({ caption, columns, rows, total, ge
   useEffect(() => {
     if (outOfRange) clampTo(total)
   }, [outOfRange, clampTo, total])
+
+  // Cuộn tới dòng được tô sáng; tôn trọng prefers-reduced-motion.
+  useEffect(() => {
+    if (!highlightedRowId || status !== 'ready') return
+    const row = document.querySelector(`tr[data-row-id="${CSS.escape(highlightedRowId)}"]`)
+    const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    row?.scrollIntoView?.({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
+  }, [highlightedRowId, status])
 
   const selectedCount = selection?.selected.size ?? 0
   const allSelected = rows.length > 0 && selectedCount === rows.length
@@ -212,7 +222,10 @@ export function DataTable<T extends RowData>({ caption, columns, rows, total, ge
               tabIndex={onRowOpen ? 0 : undefined}
               onClick={onRowOpen ? (e) => onRowClick(e, row.original) : undefined}
               onKeyDown={onRowOpen ? (e) => onRowKey(e, row.original) : undefined}
-              className={cn(selection?.selected.has(row.id) ? 'bg-blue-50 hover:bg-blue-50' : 'hover:bg-blue-50/50', onRowOpen && 'cursor-pointer focus-visible:bg-blue-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500')}
+              data-row-id={row.id}
+              aria-current={row.id === highlightedRowId ? 'true' : undefined}
+              data-highlighted={row.id === highlightedRowId || undefined}
+              className={cn('transition-colors duration-300 ease-out', selection?.selected.has(row.id) || row.id === highlightedRowId ? 'bg-blue-50 hover:bg-blue-50' : 'hover:bg-blue-50/50', onRowOpen && 'cursor-pointer focus-visible:bg-blue-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500')}
             >
               {row.getAllCells().map((cell) => {
                 const picked = selection?.selected.has(row.id) ?? false
@@ -245,7 +258,7 @@ export function DataTable<T extends RowData>({ caption, columns, rows, total, ge
                     className={cn(
                       'border-b border-gray-100 px-5 py-1.5 align-middle',
                       col.align === 'right' && 'text-right',
-                      col.id === pinnedId && [stickyEdge, 'z-10', picked ? '!bg-blue-50' : '', leftEdgeShadow],
+                      col.id === pinnedId && [stickyEdge, 'z-10 transition-colors duration-300 ease-out', picked || row.id === highlightedRowId ? '!bg-blue-50' : '', leftEdgeShadow],
                     )}
                   >
                     {col.truncate ? (
