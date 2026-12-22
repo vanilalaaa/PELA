@@ -230,11 +230,11 @@ class NotificationIT extends PostgresIntegrationTest {
         UUID muted = user();
         json(muted, patch("/v1/settings/notifications"), "{\"masterEnabled\":false}").andExpect(status().isOk());
         for (UUID u : List.of(userId, muted)) {
-            List<UUID> earned = achievements.wordsMasteredChanged(u, 100_000);
+            List<UUID> earned = achievements.wordsMasteredChanged(u, () -> 100_000);
             assertThat(earned).isNotEmpty();
             assertThat(count(u, "badge_earned")).isEqualTo(earned.size());
             // Gọi lại không báo lần nữa
-            achievements.wordsMasteredChanged(u, 100_001);
+            achievements.wordsMasteredChanged(u, () -> 100_001);
             assertThat(count(u, "badge_earned")).isEqualTo(earned.size());
             assertThat(pushes(u, "badge_earned")).hasSize(u.equals(muted) ? 0 : earned.size());
         }

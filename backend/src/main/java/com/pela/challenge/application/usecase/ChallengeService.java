@@ -44,6 +44,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -238,7 +239,8 @@ public class ChallengeService implements ChallengeUseCase {
                     session.type() == ChallengeType.WEEKLY ? SessionSource.WEEKLY : SessionSource.DAILY, sessionId,
                     stars, stars, completedAt, null, countStreak));
             return new CompletedChallenge(sessionId, session.type().db(), correctCount, total, stars,
-                    session.type().maxStars(), recorded.currentStreak(), applied.applied(), recorded.newBadgeIds(),
+                    session.type().maxStars(), recorded.currentStreak(), applied.applied(),
+                    Stream.concat(applied.newBadgeIds().stream(), recorded.newBadgeIds().stream()).toList(),
                     recorded.unlockedTopicIds(), false, ChallengeSession.reviewWords(graded));
         });
     }

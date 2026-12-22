@@ -9,6 +9,7 @@ import com.pela.shared.domain.exception.ValidationFailedException;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.IntSupplier;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -46,19 +47,23 @@ public class RecordAchievementService implements RecordAchievementUseCase {
     }
 
     @Override
-    public List<UUID> friendsCountChanged(UUID userId, int friendsCount) {
-        require(userId != null && friendsCount >= 0, "friendsCount must be >= 0");
-        return notified(userId, tx.inTransaction(() -> {
-            store.setStat(userId, StatCounter.FRIENDS_COUNT, friendsCount);
-            return evaluate(userId);
-        }));
+    public List<UUID> friendsCountChanged(UUID userId, IntSupplier friendsCount) {
+        return setCounter(userId, StatCounter.FRIENDS_COUNT, friendsCount);
     }
 
     @Override
-    public List<UUID> wordsMasteredChanged(UUID userId, int wordsMastered) {
-        require(userId != null && wordsMastered >= 0, "wordsMastered must be >= 0");
+    public List<UUID> wordsMasteredChanged(UUID userId, IntSupplier wordsMastered) {
+        return setCounter(userId, StatCounter.WORDS_MASTERED, wordsMastered);
+    }
+
+    private List<UUID> setCounter(UUID userId, StatCounter counter, IntSupplier count) {
+        require(userId != null, "userId is required");
         return notified(userId, tx.inTransaction(() -> {
-            store.setStat(userId, StatCounter.WORDS_MASTERED, wordsMastered);
+            // Khoá streak trước user_stats, cùng thứ tự với RecordSessionCompletedService để không deadlock
+            store.lockStreak(userId);
+            int value = count.getAsInt();
+            require(value >= 0, "counter must be >= 0");
+            store.setStat(userId, counter, value);
             return evaluate(userId);
         }));
     }

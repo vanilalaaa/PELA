@@ -1,8 +1,13 @@
 package com.pela.srs.application.usecase;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.pela.gamification.application.port.in.RecordAchievementUseCase;
 import com.pela.shared.application.port.out.TransactionPort;
 import com.pela.shared.domain.exception.ValidationFailedException;
 import com.pela.srs.application.port.in.ApplyReviewAnswersUseCase.ApplyResult;
@@ -14,6 +19,7 @@ import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,6 +38,7 @@ class ApplyReviewAnswersServiceTest {
             return work.get();
         }
     };
+    private final RecordAchievementUseCase achievements = mock(RecordAchievementUseCase.class);
     private SrsFakes.InMemoryCards cards;
     private ApplyReviewAnswersService service;
 
@@ -39,7 +46,24 @@ class ApplyReviewAnswersServiceTest {
     void setUp() {
         cards = new SrsFakes.InMemoryCards();
         service = new ApplyReviewAnswersService(cards, tx, SrsFakes.clock(USER, "Asia/Ho_Chi_Minh", NOW),
-                SrsFakes.settings());
+                SrsFakes.settings(), achievements);
+    }
+
+    @Test
+    void reportsLearnedWordCountForBadges() {
+        UUID badge = UUID.randomUUID();
+        UUID vocab = UUID.randomUUID();
+        cards.addPoolCard(vocab, FRESH, CardStatus.NEW);
+        cards.addPoolCard(UUID.randomUUID(), FRESH, CardStatus.LEARNING);
+        when(achievements.wordsMasteredChanged(eq(USER), any())).thenAnswer(call -> {
+            IntSupplier count = call.getArgument(1);
+            assertThat(count.getAsInt()).isEqualTo(1);
+            return List.of(badge);
+        });
+
+        ApplyResult result = service.apply(USER, SESSION, List.of(new ReviewAnswer(vocab, true, NOW)));
+
+        assertThat(result).isEqualTo(new ApplyResult(1, 0, List.of(badge)));
     }
 
     @Test

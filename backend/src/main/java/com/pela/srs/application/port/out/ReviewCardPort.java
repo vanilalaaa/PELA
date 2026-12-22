@@ -32,6 +32,9 @@ public interface ReviewCardPort {
 
     void saveReview(UUID cardId, Sm2State state, CardStatus status, LocalDate nextReviewDate, Instant reviewedAt);
 
+    /** AS-14: số thẻ ở trạng thái review hoặc mastered. */
+    int countLearned(UUID userId);
+
     long countDue(UUID userId, LocalDate today);
 
     List<DueCard> findDue(UUID userId, LocalDate today, int weakErrorCount, int offset, int limit);

@@ -20,6 +20,11 @@ public interface ApplyReviewAnswersUseCase {
     }
 
     /** applied: số đáp án đã cập nhật thẻ; notInPool: đáp án của từ chưa ở review pool. */
-    record ApplyResult(int applied, int notInPool) {
+    /** @param newBadgeIds huy hiệu Từ vựng vừa đạt (AS-14) */
+    record ApplyResult(int applied, int notInPool, List<UUID> newBadgeIds) {
+
+        public ApplyResult(int applied, int notInPool) {
+            this(applied, notInPool, List.of());
+        }
     }
 }

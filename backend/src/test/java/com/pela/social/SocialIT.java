@@ -11,6 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pela.support.PostgresIntegrationTest;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -73,6 +75,10 @@ class SocialIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.relation").value("outgoing"))).get("requestId").asText());
     }
 
+    int friendsCount(UUID userId) {
+        return jdbc.queryForObject("SELECT friends_count FROM user_stats WHERE user_id = ?", Integer.class, userId);
+    }
+
     void respond(UUID as, UUID requestId, String action) throws Exception {
         postJson(as, "/v1/friends/requests/" + requestId + "/respond", "{\"action\":\"" + action + "\"}")
                 .andExpect(status().isOk());
@@ -129,8 +135,33 @@ class SocialIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.featuredBadges").isArray());
         call(bob, get("/v1/profile/" + alice)).andExpect(jsonPath("$.relation").value("friend"))
                 .andExpect(jsonPath("$.starTotal").doesNotExist());
+        // UC-13: cả hai được tính bạn và đạt huy hiệu Kết bạn 1
+        for (UUID u : new UUID[] {alice, bob}) {
+            assertThat(friendsCount(u)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM user_badge ub JOIN badge b USING (badge_id) "
+                    + "WHERE ub.user_id = ? AND b.category = 'social' AND b.tier = 1", Integer.class, u)).isEqualTo(1);
+        }
         call(alice, delete("/v1/friends/" + bob)).andExpect(status().isNoContent());
+        assertThat(friendsCount(alice)).isZero();
+        assertThat(friendsCount(bob)).isZero();
         call(bob, get("/v1/friends")).andExpect(jsonPath("$.items.length()").value(0));
+    }
+
+    /** V29: dữ liệu có trước khi bộ đếm được nối. */
+    @Test
+    void backfillMigrationRestoresCounters() throws Exception {
+        respond(bob, sendRequest(alice, bob), "accept");
+        jdbc.update("DELETE FROM user_stats WHERE user_id = ?", alice);
+        jdbc.update("UPDATE user_stats SET friends_count = 0 WHERE user_id = ?", bob);
+        jdbc.update("INSERT INTO review_card (user_id, vocab_id, status) SELECT ?, vocab_id, 'review' FROM vocabulary LIMIT 1",
+                bob);
+
+        jdbc.execute(Files.readString(Path.of("../db/migrations/V29__backfill_badge_counters.sql")));
+
+        assertThat(friendsCount(alice)).isEqualTo(1);
+        assertThat(friendsCount(bob)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT words_mastered FROM user_stats WHERE user_id = ?", Integer.class, bob))
+                .isEqualTo(1);
     }
 
     @Test

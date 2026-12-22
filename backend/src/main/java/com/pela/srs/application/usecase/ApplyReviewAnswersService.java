@@ -1,5 +1,6 @@
 package com.pela.srs.application.usecase;
 
+import com.pela.gamification.application.port.in.RecordAchievementUseCase;
 import com.pela.shared.application.port.out.TransactionPort;
 import com.pela.shared.domain.exception.ValidationFailedException;
 import com.pela.srs.application.port.in.ApplyReviewAnswersUseCase;
@@ -32,9 +33,11 @@ public class ApplyReviewAnswersService implements ApplyReviewAnswersUseCase {
     private final TransactionPort tx;
     private final LearnerClock clock;
     private final Sm2Settings settings;
+    private final RecordAchievementUseCase achievements;
 
     public ApplyReviewAnswersService(ReviewCardPort cards, TransactionPort tx, LearnerClock clock,
-            Sm2Settings settings) {
+            Sm2Settings settings, RecordAchievementUseCase achievements) {
+        this.achievements = achievements;
         this.cards = cards;
         this.tx = tx;
         this.clock = clock;
@@ -76,7 +79,10 @@ public class ApplyReviewAnswersService implements ApplyReviewAnswersUseCase {
                 pool.put(a.vocabId(), new Card(card.cardId(), card.vocabId(), next, status));
                 applied++;
             }
-            return new ApplyResult(applied, notInPool);
+            // AS-14: số từ đã học cho huy hiệu và hồ sơ
+            List<UUID> badges = applied == 0 ? List.of()
+                    : achievements.wordsMasteredChanged(userId, () -> cards.countLearned(userId));
+            return new ApplyResult(applied, notInPool, badges);
         });
         log.info("SM-2 review applied: session={} applied={} notInPool={}", sessionId, result.applied(),
                 result.notInPool());

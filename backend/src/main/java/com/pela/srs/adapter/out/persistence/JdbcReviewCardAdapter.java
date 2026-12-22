@@ -120,6 +120,14 @@ public class JdbcReviewCardAdapter implements ReviewCardPort {
     }
 
     @Override
+    public int countLearned(UUID userId) {
+        Integer n = jdbc.queryForObject(
+                "SELECT count(*) FROM review_card WHERE user_id = ? AND status IN ('review', 'mastered')",
+                Integer.class, userId);
+        return n == null ? 0 : n;
+    }
+
+    @Override
     public long countDue(UUID userId, LocalDate today) {
         Long n = jdbc.queryForObject(
                 "SELECT count(*) FROM review_card WHERE user_id = ? AND in_pool AND next_review_date <= ?",
