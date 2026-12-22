@@ -9,6 +9,6 @@ export interface UploadedFile {
 }
 
 export interface FileUploader {
-  /** `purpose` cho server biết thư mục/giới hạn áp dụng (vd. `writing_import`). */
-  upload(file: File, purpose: string): Promise<UploadedFile>
+  /** `purpose` theo openapi `POST /admin/uploads` (`writing_file` cho tệp đề Writing). */
+  upload(file: File, purpose: 'writing_file'): Promise<UploadedFile>
 }

@@ -17,7 +17,7 @@ const query = { q: '', topic: null, cefrLevel: null, questionType: null, status:
 
 describe('wireWriting', () => {
   it('mock hoàn toàn: dùng server giả cho cả nhập và danh sách', async () => {
-    const mock = { import: {}, catalog: { capabilities: { options: true, jobs: true, manualEntry: true } }, createJob: vi.fn(), reset: vi.fn() }
+    const mock = { import: {}, catalog: { capabilities: { options: true, jobs: true, manualEntry: true, listFilters: true } }, createJob: vi.fn(), reset: vi.fn() }
     const loadMock = vi.fn(async () => mock as never)
     const out = await wireWriting({ client: null, loadMock })
     expect(loadMock).toHaveBeenCalledTimes(1)
@@ -33,16 +33,18 @@ describe('wireWriting', () => {
     await expect(wireWriting({ client })).rejects.toThrow()
   })
 
-  it('API: không gọi mock; nhập, danh sách đi đúng đường dẫn thiết kế; chỉ Nhập thủ công và phần thiếu endpoint bị ẩn', async () => {
-    const { client, calls } = fakeApi({ items: [], total: 0 }, 200)
+  it('API: không gọi mock; danh sách, topic, dải job, nhập thủ công theo openapi; chỉ lọc loại bài và sắp xếp bị ẩn (API-77)', async () => {
+    const { client, calls } = fakeApi({ items: [], page: 1, limit: 20, total: 0, voices: [], topics: ['Work'], limits: { maxSpeakers: 2, maxTranscriptChars: 3000, maxCsvBytes: 1, maxFileBytes: 5242880 } }, 200)
     const loadMock = vi.fn()
     const out = await wireWriting({ client, uploader, loadMock })
     expect(loadMock).not.toHaveBeenCalled()
-    expect(out.catalog.capabilities).toEqual({ options: false, jobs: false, manualEntry: false })
+    expect(out.catalog.capabilities).toEqual({ options: true, jobs: true, manualEntry: true, listFilters: false })
     expect(await out.catalog.listJobs()).toEqual([])
-    expect(await out.catalog.getOptions()).toEqual({ topics: [], limits: { maxFileBytes: null } })
-    await out.catalog.listItems(query)
-    expect(calls[0]).toMatch(/^GET \/v1\/admin\/question-bank\?.*skill=writing/)
+    expect(calls[0]).toBe('GET /v1/admin/imports?kind=writing_file&status=queued,processing,preview_ready,failed&sort=createdAt%3Adesc&limit=20')
+    expect(await out.catalog.getOptions()).toEqual({ topics: ['Work'], limits: { maxFileBytes: 5242880 } })
+    await out.catalog.listItems({ ...query, questionType: 'essay', sort: { field: 'topic', dir: 'asc' } })
+    expect(calls[2]).toMatch(/^GET \/v1\/admin\/question-bank\?.*skill=writing/)
+    expect(calls[2]).not.toMatch(/taskType|sort=/)
     const bad = fakeApi()
     const failing = await wireWriting({ client: bad.client, uploader })
     await expect(failing.import.getImport('00000000-0000-4000-8000-000000000000')).rejects.toMatchObject({ status: 404 })

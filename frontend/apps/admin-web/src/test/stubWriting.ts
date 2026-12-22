@@ -2,7 +2,7 @@ import type { WritingUseCases } from '@/app/useCases'
 import type { WritingCatalogPort, WritingImportPort } from '@/features/question-bank/application/writingPorts'
 
 const notStubbed = (name: string) => () => Promise.reject(new Error(`${name} not stubbed`))
-const CAPABILITIES = { options: true, jobs: true, manualEntry: true }
+const CAPABILITIES = { options: true, jobs: true, manualEntry: true, listFilters: true }
 
 /** Use case Writing cho test: mọi hàm mặc định từ chối; truyền `overrides` cho hàm cần dùng. */
 export function stubWriting(overrides: { import?: Partial<WritingImportPort>; catalog?: Partial<WritingCatalogPort> } = {}): WritingUseCases {

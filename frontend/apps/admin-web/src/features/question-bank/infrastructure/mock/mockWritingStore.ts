@@ -1,8 +1,35 @@
 import adminData from '@pela/fixtures/mock/writing-admin.json'
-import type { WritingItemDto, WritingSavedItemDto } from '../pendingContracts'
 import type { StorageLike } from './mockListeningStore'
 
 /** Kho trong bộ nhớ của server giả Writing: job nhập và đề đã lưu; có thể lưu vào localStorage để sống qua lần tải lại trang. */
+
+/** Một thẻ đề trong kho giả (đủ trường, không null); server giả đổi sang `WritingImportItem` của openapi khi trả. */
+export interface StoredItem {
+  text: string
+  scoringNote: string
+  noteSource: 'file' | 'ai'
+  minWords: number
+  maxWords: number
+  topic: string
+  cefrLevel: string
+  questionType: string
+  duplicates: { itemId: string; similarity: number }[]
+}
+
+/** Đề đã lưu trong kho giả; server giả đổi sang `QuestionBankItemDetail` / dòng danh sách của openapi khi trả. */
+export interface StoredPrompt {
+  itemId: string
+  text: string
+  scoringNote: string
+  topic: string
+  cefrLevel: string
+  questionType: string
+  minWords: number
+  maxWords: number
+  status: 'active' | 'retired'
+  createdAt: string
+  retiredAt: string | null
+}
 
 export interface StoredWritingJob {
   jobId: string
@@ -14,16 +41,18 @@ export interface StoredWritingJob {
   final: 'saved' | 'cancelled' | null
   finishedAtMs: number | null
   attempts: number
-  items: WritingItemDto[]
+  items: StoredItem[]
   /** Kết quả trích gốc của từng thẻ (cùng vị trí với `items`), dùng cho "Xử lý lại". */
-  originals: WritingItemDto[]
+  originals: StoredItem[]
   /** Số lần lưu đầu còn bị lỗi embedding (mô phỏng dịch vụ AI chập chờn). */
   embedFailLeft: number
+  /** Số lần lưu đầu còn bị 409 IMPORT_PREVIEW_CHANGED (mốc `previewchanged`). */
+  previewChangedLeft?: number
   savedItemIds: string[]
 }
 
 export interface StoredWritingItem {
-  dto: WritingSavedItemDto
+  dto: StoredPrompt
   createdAtMs: number
 }
 
@@ -33,7 +62,7 @@ export interface MockWritingData {
   saved: Record<string, StoredWritingItem>
 }
 
-const KEY = 'pela.admin.mock.writing.v1'
+const KEY = 'pela.admin.mock.writing.v2'
 const DAY = 86_400_000
 
 export const writingUuid = (kind: 'job' | 'item', n: number) => `${kind === 'job' ? 'e1b00000' : 'd1d00000'}-0000-4000-8000-${String(n).padStart(12, '0')}`

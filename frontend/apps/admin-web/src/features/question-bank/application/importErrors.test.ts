@@ -29,6 +29,7 @@ describe('mapImportError', () => {
     [e(503, 'EMBEDDING_UNAVAILABLE'), { kind: 'embeddingUnavailable' }],
     [e(422, 'NO_ITEMS'), { kind: 'noItems' }],
     [e(409, 'IMPORT_PREVIEW_CHANGED'), { kind: 'previewChanged' }],
+    [e(422, 'VALIDATION_FAILED', [{ field: 'wordRange', code: 'WORD_RANGE_INVERTED' }]), { kind: 'itemInvalid', issues: [{ itemIndex: 0, field: 'wordRange', code: 'WORD_RANGE_INVERTED', message: undefined }] }],
     [e(409, 'IMPORT_SOURCE_DELETED'), { kind: 'sourceDeleted' }],
     [e(409, 'IMPORT_NOT_REPROCESSABLE', { status: 'saved' }), { kind: 'notReprocessable' }],
     [e(409, 'IMPORT_NOT_CANCELLABLE'), { kind: 'notCancellable' }],

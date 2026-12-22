@@ -19,6 +19,7 @@ import { useWritingDraft } from './useWritingDraft'
 import { WritingIssuesPanel } from './WritingIssuesPanel'
 import { WritingItemCard } from './WritingItemCard'
 import { writingFailureText } from './writingErrorText'
+import { fileWarnings, hasInFileDuplicate } from '../application/writingWarnings'
 
 const NO_ISSUES: readonly WritingIssue[] = []
 
@@ -41,6 +42,8 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
   const rules = useMemo(() => ({ topics: options.topics }), [options.topics])
   const clientIssues = useMemo(() => validateWritingItems(drafts, rules), [drafts, rules])
   const inSync = status === 'idle' || status === 'saved'
+  // Cảnh báo không chặn lưu (PR #45): cả tệp ở đầu trang, trùng trong tệp ở từng thẻ; chỉ khi bản xem trước khớp với server.
+  const fileWarningCodes = inSync ? fileWarnings(job.warnings) : []
   const issues = useMemo(() => mergeWritingIssues(clientIssues, inSync ? job.issues : [], serverIssues), [clientIssues, inSync, job.issues, serverIssues])
 
   const reprocess = useMutation({
@@ -145,6 +148,15 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
           <InlineAlert tone="info">{t('writing.preview.empty')}</InlineAlert>
         </div>
       ) : null}
+      {fileWarningCodes.length > 0 ? (
+        <section aria-label={t('writing.warnings.title')} className="mx-7 mt-5 flex flex-col gap-2">
+          {fileWarningCodes.map((code) => (
+            <InlineAlert key={code} tone="info">
+              {t(`writing.warnings.${code}`)}
+            </InlineAlert>
+          ))}
+        </section>
+      ) : null}
 
       {drafts.map((draft, index) => (
         <WritingItemCard
@@ -155,6 +167,7 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
           topics={options.topics}
           locked={reprocessing === index}
           reprocessing={reprocessing === index}
+          inFileDuplicate={inSync && hasInFileDuplicate(job.warnings, index)}
           onChange={onChange}
           onDelete={onDelete}
           onReprocess={onReprocess}

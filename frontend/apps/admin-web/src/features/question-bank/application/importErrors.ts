@@ -71,8 +71,11 @@ export function writingIssuesOf(details: unknown): WritingIssue[] {
   return raw.flatMap((r) => {
     if (typeof r !== 'object' || r === null) return []
     const i = r as Record<string, unknown>
-    if (typeof i.code !== 'string' || typeof i.itemIndex !== 'number') return []
-    return [{ itemIndex: i.itemIndex, field: (WRITING_FIELDS.includes(String(i.field)) ? i.field : 'text') as WritingField, code: i.code, message: typeof i.message === 'string' ? i.message : undefined }]
+    if (typeof i.code !== 'string') return []
+    // Sửa một đề (`PATCH /admin/question-bank/{itemId}`) trả `[{field, code}]` không có itemIndex: thuộc về đề duy nhất (0).
+    const itemIndex = typeof i.itemIndex === 'number' ? i.itemIndex : typeof i.field === 'string' && WRITING_FIELDS.includes(i.field) ? 0 : null
+    if (itemIndex === null) return []
+    return [{ itemIndex, field: (WRITING_FIELDS.includes(String(i.field)) ? i.field : 'text') as WritingField, code: i.code, message: typeof i.message === 'string' ? i.message : undefined }]
   })
 }
 

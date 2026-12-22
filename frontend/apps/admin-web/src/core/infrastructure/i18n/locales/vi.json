@@ -930,7 +930,8 @@
       "minWords": "Số từ tối thiểu",
       "maxWords": "Số từ tối đa",
       "choose": "Chọn",
-      "wordRange": "Khoảng số từ"
+      "wordRange": "Khoảng số từ",
+      "classifyLocked": "Loại bài, topic và level không đổi được sau khi lưu."
     },
     "types": {
       "paragraph": "Đoạn văn",
@@ -1045,6 +1046,13 @@
       "similar": "Giống đề có sẵn ({{percent}}%).",
       "open": "Xem đề có sẵn",
       "others": "và {{count}} đề khác."
+    },
+    "warnings": {
+      "title": "Lưu ý về bản xem trước",
+      "DUPLICATE_CHECK_UNAVAILABLE": "Chưa kiểm được đề trùng vì dịch vụ AI không phản hồi. Vui lòng bấm Xử lý lại ở từng đề để kiểm.",
+      "TOO_MANY_PROMPTS": "Tệp có nhiều đề hơn giới hạn, chỉ giữ các đề đầu tiên.",
+      "PROMPT_TEXT_EMPTY": "Một số đề trong tệp không có nội dung nên đã bị bỏ qua.",
+      "DUPLICATE_IN_FILE": "Đề này giống một đề khác trong cùng tệp. Vui lòng kiểm tra rồi sửa hoặc xóa trước khi lưu."
     }
   },
   "activity": {

@@ -16,7 +16,10 @@
  "markers": {
   "extractFail": "extractfail",
   "embedFailOnce": "embedfail",
-  "embedFailText": "EMBEDFAIL"
+  "embedFailText": "EMBEDFAIL",
+  "duplicateCheckUnavailable": "dupcheckfail",
+  "previewChangedOnce": "previewchanged",
+  "sourceDeleted": "sourcedeleted"
  },
  "aiNotes": {
   "email": "Chấm theo mức hoàn thành yêu cầu: có lời chào, nêu đủ ý chính của đề và lời kết phù hợp.",
