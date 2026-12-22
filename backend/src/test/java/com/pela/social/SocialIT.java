@@ -153,8 +153,10 @@ class SocialIT extends PostgresIntegrationTest {
         respond(bob, sendRequest(alice, bob), "accept");
         jdbc.update("DELETE FROM user_stats WHERE user_id = ?", alice);
         jdbc.update("UPDATE user_stats SET friends_count = 0 WHERE user_id = ?", bob);
-        jdbc.update("INSERT INTO review_card (user_id, vocab_id, status) SELECT ?, vocab_id, 'review' FROM vocabulary LIMIT 1",
-                bob);
+        UUID vocab = UUID.randomUUID();
+        jdbc.update("INSERT INTO vocabulary (vocab_id, word, meaning) VALUES (?, ?, 'nghĩa')", vocab,
+                "social-" + vocab);
+        jdbc.update("INSERT INTO review_card (user_id, vocab_id, status) VALUES (?, ?, 'review')", bob, vocab);
 
         jdbc.execute(Files.readString(Path.of("../db/migrations/V29__backfill_badge_counters.sql")));
 
