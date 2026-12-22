@@ -218,8 +218,8 @@
   },
   "activityTitles": {
     "lesson": "Giao tiếp hằng ngày",
-    "daily": "Daily Challenge",
-    "weekly": "Weekly Challenge",
+    "daily": null,
+    "weekly": null,
     "writing": "Tả một chuyến đi",
     "listening": "Tại quầy nhận phòng"
   }
