@@ -111,6 +111,26 @@ describe('Nhật ký hoạt động', () => {
     expect(screen.queryByText(t('activity.filters.adminLoadFailed'))).not.toBeInTheDocument()
   })
 
+  it('tải danh sách Admin lỗi: Tab từ ô nhập tới được nút Thử lại, hộp không đóng; rời khỏi cụm thì đóng', async () => {
+    const options = [{ adminId: 'ad000000-0000-4000-8000-000000000005', fullName: 'Đỗ Thanh Tâm', email: 'tam@pela.vn' }]
+    const admins = vi.fn().mockRejectedValueOnce(new ApiRequestError(500, 'INTERNAL_ERROR', 'x')).mockResolvedValue(options)
+    const { user } = await setup('/activity-log', { overrides: { admins } })
+    await screen.findByRole('table')
+    await user.click(screen.getByRole('combobox', { name: t('activity.filters.admin') }))
+    expect(await screen.findByText(t('activity.filters.adminLoadFailed'))).toBeInTheDocument()
+    await user.tab()
+    const retry = screen.getByRole('button', { name: t('common.retry') })
+    expect(retry).toHaveFocus()
+    expect(screen.getByText(t('activity.filters.adminLoadFailed'))).toBeInTheDocument()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(admins).toHaveBeenCalledTimes(2))
+    expect(await screen.findByRole('option', { name: /Đỗ Thanh Tâm/ })).toBeInTheDocument()
+    // Nút Thử lại biến mất: focus về lại ô nhập; Tab ra khỏi cụm thì danh sách đóng.
+    expect(screen.getByRole('combobox', { name: t('activity.filters.admin') })).toHaveFocus()
+    await user.tab()
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument())
+  })
+
   it('ô Admin không có kết quả thì báo "Không có kết quả phù hợp"', async () => {
     const { user } = await setup()
     await screen.findByRole('table')

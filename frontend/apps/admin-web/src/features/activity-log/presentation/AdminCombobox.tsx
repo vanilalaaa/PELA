@@ -62,7 +62,15 @@ export function AdminCombobox({
   }
 
   return (
-    <div className="relative">
+    <div
+      className="relative"
+      // Chỉ đóng khi focus rời cả cụm (ô nhập, nút xóa, nút Thử lại): Tab từ ô nhập tới được nút Thử lại.
+      onBlur={(e) => {
+        if (e.currentTarget.contains(e.relatedTarget as Node | null)) return
+        setOpen(false)
+        setText('')
+      }}
+    >
       <div
         className={cn(
           'flex h-11 w-60 items-center gap-2 rounded-input border-[1.5px] bg-white px-3.5 focus-within:border-blue-500',
@@ -88,10 +96,6 @@ export function AdminCombobox({
             setOpen(true)
             setText('')
             setActive(0)
-          }}
-          onBlur={() => {
-            setOpen(false)
-            setText('')
           }}
           onChange={(e) => {
             setOpen(true)
@@ -124,9 +128,13 @@ export function AdminCombobox({
             {onRetry ? (
               <button
                 type="button"
-                // onMouseDown: giữ focus ở ô nhập để danh sách không đóng trước khi bấm.
+                // onMouseDown: giữ focus ở ô nhập khi bấm chuột; người dùng bàn phím tới nút bằng Tab.
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={onRetry}
+                // Nút này biến mất khi tải lại xong: đưa focus về ô nhập để không rơi focus và vẫn dùng được bàn phím.
+                onClick={() => {
+                  inputRef.current?.focus()
+                  onRetry()
+                }}
                 className="shrink-0 cursor-pointer rounded-md px-2 py-1 font-extrabold text-blue-700 hover:bg-blue-50"
               >
                 {t('common.retry')}
@@ -147,7 +155,7 @@ export function AdminCombobox({
             aria-label={t('activity.filters.adminList')}
             value={matches[active]?.adminId ?? ''}
             onChange={(e) => choose(e.target.value || null)}
-            // Giữ focus ở ô nhập (onBlur của ô nhập đóng danh sách) và chọn ngay khi nhấn chuột lên một mục.
+            // Giữ focus ở ô nhập (focus rời cụm thì danh sách đóng) và chọn ngay khi nhấn chuột lên một mục.
             onMouseDown={(e) => {
               e.preventDefault()
               if (e.target instanceof HTMLOptionElement && e.target.value) choose(e.target.value)
