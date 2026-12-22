@@ -23,6 +23,9 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /** UC-04: xem tài khoản, đổi tên hiển thị và username theo thời gian chờ BR-32, đổi ảnh đại diện. */
@@ -39,6 +42,8 @@ public class AccountService implements AccountUseCase {
     static final String AVATAR_MAX_BYTES_SETTING = "profile.avatar_max_bytes";
     static final String AVATAR_MAX_PX_SETTING = "profile.avatar_max_px";
 
+    private static final Logger log = LoggerFactory.getLogger(AccountService.class);
+
     private final UserAccountPort accounts;
     private final AccountProfilePort profiles;
     private final AvatarLinks avatars;
@@ -48,6 +53,7 @@ public class AccountService implements AccountUseCase {
     private final StoragePort storage;
     private final IdGeneratorPort ids;
     private final ReauthGate gate;
+    private volatile CachedUsernameRules usernameRules;
 
     AccountService(UserAccountPort accounts, AccountProfilePort profiles, AvatarLinks avatars, SettingsPort settings,
             ClockPort clock, ImageResizePort images, StoragePort storage, IdGeneratorPort ids, ReauthGate gate) {
@@ -117,9 +123,30 @@ public class AccountService implements AccountUseCase {
                 settings.requiredInt(DELETION_GRACE_SETTING));
     }
 
+    /** Quy tắc đã dựng cho bộ giá trị thô {@code raw}; đổi setting thì dựng lại. */
+    private record CachedUsernameRules(List<String> raw, UsernameRules rules) {
+    }
+
+    /** Cấu hình sai không được làm hỏng request: ghi cảnh báo một lần cho mỗi bộ giá trị rồi dùng mặc định. */
     private UsernameRules usernameRules() {
-        return new UsernameRules(settings.requiredString(USERNAME_PATTERN_SETTING),
-                settings.requiredInt(USERNAME_MIN_SETTING), settings.requiredInt(USERNAME_MAX_SETTING));
+        List<String> raw = Stream.of(USERNAME_PATTERN_SETTING, USERNAME_MIN_SETTING, USERNAME_MAX_SETTING)
+                .map(key -> settings.rawJson(key).orElse("")).toList();
+        CachedUsernameRules cached = usernameRules;
+        if (cached == null || !cached.raw().equals(raw)) {
+            cached = new CachedUsernameRules(raw, buildUsernameRules());
+            usernameRules = cached;
+        }
+        return cached.rules();
+    }
+
+    private UsernameRules buildUsernameRules() {
+        try {
+            return UsernameRules.of(settings.requiredString(USERNAME_PATTERN_SETTING),
+                    settings.requiredInt(USERNAME_MIN_SETTING), settings.requiredInt(USERNAME_MAX_SETTING));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            log.warn("Invalid username settings (profile.username_*), using the default rules: {}", e.getMessage());
+            return UsernameRules.DEFAULT;
+        }
     }
 
     @Override
