@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router'
 import { useUseCases } from '@/app/useCases'
 import { formatDate, formatNumber } from '@/core/format'
 import { useDocumentTitle } from '@/core/hooks/useDocumentTitle'
+import { COMPACT_QUERY, useMediaQuery } from '@/core/hooks/useMediaQuery'
 import { useTableUrlState, type TableUrlSchema } from '@/core/hooks/useTableUrlState'
 import { Avatar } from '@/core/ui/avatar'
 import { LineChart } from '@/core/ui/charts/line-chart'
@@ -18,6 +19,10 @@ import { filledStars, isAllZero, starDistribution } from '../application/dashboa
 import { dayMonth, periodParts } from '../application/periodLabels'
 import { RATING_RANGES, type AppRating, type RatingRange, type RatingsPage as RatingsData } from '../application/types'
 import { useAppRatings } from './useDashboardData'
+
+/** Chiều cao biểu đồ điểm trung bình: Figma 1440 và bản gọn ở ≤ 1366px. */
+const TREND_HEIGHT = 100
+const COMPACT_TREND_HEIGHT = 64
 
 const STAR_VALUES = ['1', '2', '3', '4', '5'] as const
 /** Khai báo URL: hằng số ngoài component. Lọc số sao (API-72) chỉ hiện khi server hỗ trợ; kỳ của biểu đồ nằm ở `?range=`. */
@@ -96,8 +101,8 @@ export function RatingsPage() {
   const status: 'loading' | 'error' | 'ready' = result.isError ? 'error' : data ? 'ready' : 'loading'
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 flex-col gap-4.5 px-7 pt-6">
+    <div className="flex flex-1 flex-col">
+      <div className="flex shrink-0 flex-col gap-4.5 px-7 pt-6 compact:gap-3 compact:pt-4">
         <div className="flex items-center gap-3">
           <Link to="/" aria-label={t('ratings.back')} className="flex size-10 items-center justify-center rounded-lg text-gray-700 hover:bg-gray-100">
             <ArrowLeft aria-hidden="true" size={20} weight="bold" />
@@ -118,26 +123,29 @@ export function RatingsPage() {
           </>
         )}
       </div>
-      <DataTable
-        caption={t('ratings.caption')}
-        columns={columns}
-        rows={rows}
-        total={data?.total ?? 0}
-        getRowId={(r) => r.ratingId}
-        status={status}
-        isFetching={result.isFetching && result.isPlaceholderData}
-        onRetry={() => void result.refetch()}
-        url={url}
-        emptyState={<EmptyState title={t('ratings.empty.title')} description={t('ratings.empty.body')} />}
-        toolbar={
-          caps.starsFilter ? (
-            <DataTableToolbar
-              url={url}
-              selects={[{ key: 'stars', label: t('ratings.filters.stars'), allLabel: t('ratings.filters.allStars'), options: [...STAR_VALUES].reverse().map((v) => ({ value: v, label: t('ratings.filters.starsOption', { count: Number(v) }) })) }]}
-            />
-          ) : undefined
-        }
-      />
+      {/* Bảng theo chiều cao tự nhiên, cả trang cuộn (UI-4: 1366×768 vẫn thấy nhiều dòng). */}
+      <div className="shrink-0">
+        <DataTable
+          caption={t('ratings.caption')}
+          columns={columns}
+          rows={rows}
+          total={data?.total ?? 0}
+          getRowId={(r) => r.ratingId}
+          status={status}
+          isFetching={result.isFetching && result.isPlaceholderData}
+          onRetry={() => void result.refetch()}
+          url={url}
+          emptyState={<EmptyState title={t('ratings.empty.title')} description={t('ratings.empty.body')} />}
+          toolbar={
+            caps.starsFilter ? (
+              <DataTableToolbar
+                url={url}
+                selects={[{ key: 'stars', label: t('ratings.filters.stars'), allLabel: t('ratings.filters.allStars'), options: [...STAR_VALUES].reverse().map((v) => ({ value: v, label: t('ratings.filters.starsOption', { count: Number(v) }) })) }]}
+              />
+            ) : undefined
+          }
+        />
+      </div>
     </div>
   )
 }
@@ -148,19 +156,19 @@ function Summary({ data }: { data: RatingsData }) {
   const avg = data.summary.average
   return (
     <div className="grid grid-cols-[20rem_minmax(0,1fr)] gap-4.5">
-      <section aria-labelledby="ratings-average" className="flex flex-col gap-1.5 rounded-2xl border border-gray-300 bg-white px-6 py-5 shadow-sm">
+      <section aria-labelledby="ratings-average" className="flex flex-col gap-1.5 rounded-2xl border border-gray-300 bg-white px-6 py-5 shadow-sm compact:py-3.5">
         <h2 id="ratings-average" className="text-label font-extrabold tracking-label text-gray-500 uppercase">
           {t('ratings.averageLabel')}
         </h2>
-        <p className="font-display text-avatar-lg font-extrabold text-gray-900">{avg === null ? t('common.dash') : formatNumber(avg, 1)}</p>
+        <p className="font-display text-avatar-lg font-extrabold text-gray-900 compact:text-title">{avg === null ? t('common.dash') : formatNumber(avg, 1)}</p>
         <Stars value={filledStars(avg)} size={20} label={avg === null ? t('ratings.noRating') : t('ratings.averageAria', { value: formatNumber(avg, 1) })} />
         <p className="text-caption font-bold text-gray-500">{data.summary.count === 0 ? t('ratings.noRating') : t('ratings.count', { count: data.summary.count, formatted: formatNumber(data.summary.count) })}</p>
       </section>
-      <section aria-labelledby="ratings-distribution" className="flex flex-col gap-2 rounded-2xl border border-gray-300 bg-white px-6 py-5 shadow-sm">
+      <section aria-labelledby="ratings-distribution" className="flex flex-col gap-2 rounded-2xl border border-gray-300 bg-white px-6 py-5 shadow-sm compact:py-3.5">
         <h2 id="ratings-distribution" className="font-display text-heading font-bold text-gray-900">
           {t('ratings.distribution')}
         </h2>
-        <ul className="flex flex-col gap-1.5">
+        <ul className="flex flex-col gap-1.5 compact:gap-1">
           {dist.map((d) => (
             <li key={d.stars} className="flex items-center gap-2.5" aria-label={t('ratings.distributionRow', { stars: d.stars, count: d.count, formatted: formatNumber(d.count) })}>
               <span aria-hidden="true" className="flex w-7 items-center gap-1 text-caption font-extrabold text-gray-700">
@@ -191,8 +199,9 @@ function TrendCard({ data, range, ranges, onRange }: { data: RatingsData; range:
     return p.average === null ? `${long(p.period)}. ${t('ratings.trendNone')}` : `${long(p.period)}. ${t('ratings.trendTooltip', { average: formatNumber(p.average, 1), count: p.count })}`
   }
   const empty = isAllZero(data.trend.map((p) => p.count))
+  const compact = useMediaQuery(COMPACT_QUERY)
   return (
-    <section aria-labelledby="ratings-trend" className="flex flex-col gap-2.5 rounded-2xl border border-gray-300 bg-white px-6 pt-4 pb-3.5 shadow-sm">
+    <section aria-labelledby="ratings-trend" className="flex flex-col gap-2.5 rounded-2xl border border-gray-300 bg-white px-6 pt-4 pb-3.5 shadow-sm compact:gap-1.5 compact:pt-3 compact:pb-2.5">
       <div className="flex flex-wrap items-center gap-3">
         <h2 id="ratings-trend" className="font-display text-heading font-bold text-gray-900">
           {t('ratings.trendTitle')}
@@ -202,7 +211,7 @@ function TrendCard({ data, range, ranges, onRange }: { data: RatingsData; range:
         </div>
       </div>
       {empty ? (
-        <p className="py-8 text-center text-gray-500">{t('ratings.trendEmpty')}</p>
+        <p className="py-8 text-center text-gray-500 compact:py-5">{t('ratings.trendEmpty')}</p>
       ) : (
         <LineChart
           label={t('ratings.trendTitle')}
@@ -211,7 +220,7 @@ function TrendCard({ data, range, ranges, onRange }: { data: RatingsData; range:
           points={data.trend.map((p) => ({ key: p.period, label: label(p.period), value: p.average }))}
           maxValue={5}
           area={false}
-          height={100}
+          height={compact ? COMPACT_TREND_HEIGHT : TREND_HEIGHT}
           formatValue={(v) => (v === null ? t('common.dash') : formatNumber(v, 1))}
           pointText={(_p, i) => pointText(i)}
           tooltip={(_p, i) => pointText(i)}
