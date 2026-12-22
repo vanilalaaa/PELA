@@ -35,6 +35,10 @@ export function useSecondsLeft(availableAt: number | null): number {
   return availableAt === null ? 0 : resendSecondsLeft(availableAt, now);
 }
 
+export type AlertState = { kind: AccountAlert; retryAfterSec?: number | null; lockedUntil?: string | null };
+/** Thời gian chờ đi kèm banner "thử quá nhiều lần" (429 giây chờ, 423 thời điểm mở khóa). */
+const waitOf = (m: AccountError) => (m.kind === 'tooMany' ? { retryAfterSec: m.retryAfterSec, lockedUntil: m.lockedUntil } : {});
+
 export type AccountAlert = Exclude<AccountError['kind'], 'wrongPassword' | 'samePassword' | 'emailTaken' | 'wrongConfirmation'> | null;
 
 /**
@@ -48,7 +52,7 @@ export function useChangePasswordViewModel(onChanged: () => void, onForgot: (ema
   const [step, setStep] = useState<1 | 2>(1);
   const [current, setCurrent] = useState('');
   const [fieldError, setFieldError] = useState<'wrongPassword' | 'samePassword' | null>(null);
-  const [alert, setAlert] = useState<{ kind: AccountAlert; retryAfterSec?: number | null } | null>(null);
+  const [alert, setAlert] = useState<AlertState | null>(null);
   const [busy, setBusy] = useState(false);
   const [once] = useState(createSingleFlight);
 
@@ -62,7 +66,7 @@ export function useChangePasswordViewModel(onChanged: () => void, onForgot: (ema
   const handle = (e: unknown, onField: (k: 'wrongPassword' | 'samePassword') => void) => {
     const m = mapAccountError(e);
     if (m.kind === 'wrongPassword' || m.kind === 'samePassword') onField(m.kind);
-    else setAlert({ kind: m.kind === 'emailTaken' || m.kind === 'wrongConfirmation' ? 'unknown' : m.kind, retryAfterSec: m.kind === 'tooMany' ? m.retryAfterSec : null });
+    else setAlert({ kind: m.kind === 'emailTaken' || m.kind === 'wrongConfirmation' ? 'unknown' : m.kind, ...waitOf(m) });
   };
 
   const verify = form1.handleSubmit((v) =>
@@ -153,7 +157,7 @@ export function useChangeEmailViewModel(onSent: (email: string) => void) {
   const [loaded, setLoaded] = useState(false);
   const [availableAt, setAvailableAt] = useState<number | null>(null);
   const [fieldError, setFieldError] = useState<'emailTaken' | 'wrongPassword' | null>(null);
-  const [alert, setAlert] = useState<{ kind: AccountAlert; retryAfterSec?: number | null } | null>(null);
+  const [alert, setAlert] = useState<AlertState | null>(null);
   const [busy, setBusy] = useState(false);
   const [once] = useState(createSingleFlight);
   const form = useForm<ChangeEmailForm>({ resolver: zodResolver(changeEmailSchema(email)), defaultValues: { email: '', password: '' } });
@@ -172,7 +176,7 @@ export function useChangeEmailViewModel(onSent: (email: string) => void) {
     const m = mapAccountError(e);
     if (m.kind === 'emailTaken') setFieldError('emailTaken');
     else if (m.kind === 'wrongPassword') setFieldError('wrongPassword');
-    else if (m.kind !== 'samePassword' && m.kind !== 'wrongConfirmation') setAlert({ kind: m.kind, retryAfterSec: m.kind === 'tooMany' ? m.retryAfterSec : null });
+    else if (m.kind !== 'samePassword' && m.kind !== 'wrongConfirmation') setAlert({ kind: m.kind, ...waitOf(m) });
   };
   const accept = (p: PendingEmailChange) => {
     setPending(p);
@@ -251,7 +255,7 @@ export function useDeleteAccountViewModel() {
   const [fieldError, setFieldError] = useState<'wrongPassword' | 'confirmWord' | 'wrongOtp' | null>(null);
   /** Tài khoản Google: sau khi gõ XÓA, server gửi OTP về email rồi nhập mã để xác thực lại. */
   const [otpSent, setOtpSent] = useState(false);
-  const [alert, setAlert] = useState<{ kind: AccountAlert; retryAfterSec?: number | null } | null>(null);
+  const [alert, setAlert] = useState<AlertState | null>(null);
   const [busy, setBusy] = useState(false);
   const [once] = useState(createSingleFlight);
   // Tài khoản Google chưa có mật khẩu (CO-6) xác nhận bằng chữ XÓA; mặc định coi là có mật khẩu cho tới khi hồ sơ tải xong.
@@ -290,7 +294,7 @@ export function useDeleteAccountViewModel() {
         const m = mapAccountError(e);
         if (m.kind === 'wrongPassword') setFieldError('wrongPassword');
         else if (m.kind === 'wrongConfirmation') setFieldError(otpSent ? 'wrongOtp' : 'confirmWord');
-        else setAlert({ kind: m.kind === 'samePassword' || m.kind === 'emailTaken' ? 'unknown' : m.kind, retryAfterSec: m.kind === 'tooMany' ? m.retryAfterSec : null });
+        else setAlert({ kind: m.kind === 'samePassword' || m.kind === 'emailTaken' ? 'unknown' : m.kind, ...waitOf(m) });
       } finally {
         setBusy(false);
       }

@@ -1155,6 +1155,7 @@
       "tooMany": "Đã thử quá nhiều lần.",
       "tooManyWait_one": "Vui lòng thử lại sau {{count}} giây.",
       "tooManyWait_other": "Vui lòng thử lại sau {{count}} giây.",
+      "lockedUntil": "Có thể thử lại {{time}}.",
       "tooManyLater": "Vui lòng thử lại sau ít phút."
     },
     "error": {

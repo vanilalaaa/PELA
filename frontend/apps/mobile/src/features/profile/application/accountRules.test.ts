@@ -10,8 +10,20 @@ describe('mapAccountError (API-25)', () => {
     expect(mapAccountError(e(401, 'INVALID_CREDENTIALS'))).toEqual({ kind: 'wrongPassword' });
     expect(mapAccountError(e(422, 'SAME_PASSWORD'))).toEqual({ kind: 'samePassword' });
     expect(mapAccountError(e(409, 'EMAIL_TAKEN'))).toEqual({ kind: 'emailTaken' });
-    expect(mapAccountError(e(429, 'TOO_MANY_REQUESTS', 30))).toEqual({ kind: 'tooMany', retryAfterSec: 30 });
+    expect(mapAccountError(e(429, 'TOO_MANY_REQUESTS', 30))).toEqual({ kind: 'tooMany', retryAfterSec: 30, lockedUntil: null });
     expect(mapAccountError(e(500))).toEqual({ kind: 'unknown' });
+  });
+});
+
+describe('mapAccountError: thời gian chờ từ body', () => {
+  const now = Date.parse('2026-12-01T00:00:00Z');
+  it('429 đọc details.retryAfterSeconds, ưu tiên hơn Retry-After', () => {
+    const err = { status: 429, code: 'OTP_RESEND_TOO_SOON', details: { retryAfterSeconds: 45 }, retryAfterSec: 60 };
+    expect(mapAccountError(err, now)).toEqual({ kind: 'tooMany', retryAfterSec: 45, lockedUntil: null });
+  });
+  it('423 ACCOUNT_LOCKED đọc details.lockedUntil', () => {
+    const until = new Date(now + 120_000).toISOString();
+    expect(mapAccountError({ status: 423, code: 'ACCOUNT_LOCKED', details: { lockedUntil: until } }, now)).toEqual({ kind: 'tooMany', retryAfterSec: 120, lockedUntil: until });
   });
 });
 

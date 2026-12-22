@@ -1163,6 +1163,7 @@
       "tooMany": "Too many attempts.",
       "tooManyWait_one": "Please try again in {{count}} second.",
       "tooManyWait_other": "Please try again in {{count}} seconds.",
+      "lockedUntil": "You can try again {{time}}.",
       "tooManyLater": "Please try again in a few minutes."
     },
     "error": {

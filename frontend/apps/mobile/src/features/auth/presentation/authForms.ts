@@ -4,6 +4,7 @@
  * Mã lỗi theo docs/api/openapi.yaml (không tự đặt mã mới).
  */
 import { z } from 'zod';
+import { readErrorWait } from '../../../core/application/errorWait';
 import { evaluatePassword } from '@pela/domain';
 
 // Giới hạn theo OpenAPI RegisterRequest (fullName ≤ 100, email ≤ 150, password ≤ 72).
@@ -94,8 +95,7 @@ export type CommonAlert =
 function commonAlert(error: ApiErrorLike): CommonAlert {
   if (error.status === 0) return { key: 'network' };
   if (error.status === 429 || error.code === 'TOO_MANY_REQUESTS') {
-    const sec = error.retryAfterSec;
-    return { key: 'tooManyRequests', retryAfterSec: typeof sec === 'number' && sec > 0 ? sec : null };
+    return { key: 'tooManyRequests', retryAfterSec: readErrorWait(error).retryAfterSec };
   }
   if (error.status === 503 || error.code === 'AUTH_PROVIDER_UNAVAILABLE') return { key: 'providerUnavailable' };
   return { key: 'unknown' };

@@ -1,3 +1,4 @@
+import { readErrorWait } from '../../../core/application/errorWait';
 import type { Profile } from './types';
 
 export type AccountError =
@@ -5,20 +6,20 @@ export type AccountError =
   | { kind: 'samePassword' }
   | { kind: 'wrongConfirmation' }
   | { kind: 'emailTaken' }
-  | { kind: 'tooMany'; retryAfterSec: number | null }
+  | { kind: 'tooMany'; retryAfterSec: number | null; lockedUntil: string | null }
   | { kind: 'offline' }
   | { kind: 'unknown' };
 
 /** Ánh xạ lỗi API-25 sang loại lỗi của màn (màn tự dịch). */
-export function mapAccountError(e: unknown): AccountError {
-  const err = e as { status?: number; code?: string; retryAfterSec?: number | null } | null;
+export function mapAccountError(e: unknown, nowMs: number = Date.now()): AccountError {
+  const err = e as { status?: number; code?: string } | null;
   if (err?.status === 0) return { kind: 'offline' };
   if (err?.code === 'INVALID_CURRENT_PASSWORD' || err?.code === 'INVALID_CREDENTIALS') return { kind: 'wrongPassword' };
   if (err?.code === 'INVALID_CONFIRMATION' || err?.code === 'INVALID_OTP') return { kind: 'wrongConfirmation' };
   if (err?.code === 'SAME_PASSWORD') return { kind: 'samePassword' };
   if (err?.code === 'EMAIL_TAKEN' || err?.code === 'EMAIL_ALREADY_REGISTERED') return { kind: 'emailTaken' };
   // 423 ACCOUNT_LOCKED: sai mật khẩu quá nhiều lần (SEC-5), chờ rồi thử lại.
-  if (err?.status === 429 || err?.status === 423) return { kind: 'tooMany', retryAfterSec: err.retryAfterSec ?? null };
+  if (err?.status === 429 || err?.status === 423) return { kind: 'tooMany', ...readErrorWait(e, nowMs) };
   return { kind: 'unknown' };
 }
 
