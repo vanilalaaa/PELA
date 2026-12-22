@@ -6,7 +6,7 @@ import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useSnapshotResource } from '../../../app/hooks/useSnapshotResource';
 import { useSession } from '../../../app/session/sessionStore';
 import { createSingleFlight } from '../../../core/ui/logic/singleFlight';
-import { canDelete, deletionSummary, mapAccountError, resendSecondsLeft, type AccountError } from '../application/accountRules';
+import { canDelete, deletionSummary, mapAccountError, resendSecondsLeft, sendDeleteOtp, type AccountError } from '../application/accountRules';
 import type { PendingEmailChange } from '../application/AccountRepository';
 import { learnerOutboxes, prepareLogout, type LogoutCheck } from '../application/logoutFlow';
 import {
@@ -39,7 +39,10 @@ export type AlertState = { kind: AccountAlert; retryAfterSec?: number | null; lo
 /** Thời gian chờ đi kèm banner "thử quá nhiều lần" (429 giây chờ, 423 thời điểm mở khóa). */
 const waitOf = (m: AccountError) => (m.kind === 'tooMany' ? { retryAfterSec: m.retryAfterSec, lockedUntil: m.lockedUntil } : {});
 
-export type AccountAlert = Exclude<AccountError['kind'], 'wrongPassword' | 'samePassword' | 'emailTaken' | 'wrongConfirmation'> | null;
+export type AccountAlert = Exclude<AccountError['kind'], 'wrongPassword' | 'samePassword' | 'emailTaken' | 'wrongConfirmation' | 'otpExpired' | 'otpResendTooSoon'> | null;
+/** Lỗi theo ô hoặc theo mã OTP không có banner riêng: màn không xử lý thì báo lỗi chung. */
+const alertKind = (m: AccountError): NonNullable<AccountAlert> =>
+  m.kind === 'wrongPassword' || m.kind === 'samePassword' || m.kind === 'emailTaken' || m.kind === 'wrongConfirmation' || m.kind === 'otpExpired' || m.kind === 'otpResendTooSoon' ? 'unknown' : m.kind;
 
 /**
  * ViewModel 44 Đổi mật khẩu (Profile.Edit.Password): bước 1 kiểm mật khẩu hiện tại, bước 2 đặt mật khẩu mới.
@@ -66,7 +69,7 @@ export function useChangePasswordViewModel(onChanged: () => void, onForgot: (ema
   const handle = (e: unknown, onField: (k: 'wrongPassword' | 'samePassword') => void) => {
     const m = mapAccountError(e);
     if (m.kind === 'wrongPassword' || m.kind === 'samePassword') onField(m.kind);
-    else setAlert({ kind: m.kind === 'emailTaken' || m.kind === 'wrongConfirmation' ? 'unknown' : m.kind, ...waitOf(m) });
+    else setAlert({ kind: alertKind(m), ...waitOf(m) });
   };
 
   const verify = form1.handleSubmit((v) =>
@@ -176,7 +179,7 @@ export function useChangeEmailViewModel(onSent: (email: string) => void) {
     const m = mapAccountError(e);
     if (m.kind === 'emailTaken') setFieldError('emailTaken');
     else if (m.kind === 'wrongPassword') setFieldError('wrongPassword');
-    else if (m.kind !== 'samePassword' && m.kind !== 'wrongConfirmation') setAlert({ kind: m.kind, ...waitOf(m) });
+    else setAlert({ kind: alertKind(m), ...waitOf(m) });
   };
   const accept = (p: PendingEmailChange) => {
     setPending(p);
@@ -252,9 +255,12 @@ export function useDeleteAccountViewModel() {
   const res = useSnapshotResource('profile', profile.snapshots, profile.getProfile);
   const [days, setDays] = useState<number | null>(null);
   const [check, setCheck] = useState<LogoutCheck | 'checking' | null>(null);
-  const [fieldError, setFieldError] = useState<'wrongPassword' | 'confirmWord' | 'wrongOtp' | null>(null);
+  const [fieldError, setFieldError] = useState<'wrongPassword' | 'confirmWord' | 'wrongOtp' | 'otpExpired' | null>(null);
   /** Tài khoản Google: sau khi gõ XÓA, server gửi OTP về email rồi nhập mã để xác thực lại. */
   const [otpSent, setOtpSent] = useState(false);
+  /** Mốc (ms) được gửi lại mã; chặn nút "Gửi lại mã" tới lúc đó. */
+  const [otpAvailableAt, setOtpAvailableAt] = useState<number | null>(null);
+  const resendSeconds = useSecondsLeft(otpAvailableAt);
   const [alert, setAlert] = useState<AlertState | null>(null);
   const [busy, setBusy] = useState(false);
   const [once] = useState(createSingleFlight);
@@ -276,6 +282,17 @@ export function useDeleteAccountViewModel() {
     return prepareLogout({ online, ...learnerOutboxes(userId, { lesson, listening, challenge, settings }) });
   };
 
+  /** Gửi (hoặc gửi lại) OTP; true khi được vào ô nhập mã (đã gửi, hoặc 429 vì mã cũ còn hạn). Lỗi khác hiện banner. */
+  const sendOtp = async (): Promise<boolean> => {
+    const r = await sendDeleteOtp(account);
+    if (r.kind === 'error') {
+      setAlert({ kind: alertKind(r.error), ...waitOf(r.error) });
+      return false;
+    }
+    setOtpAvailableAt(nowMs() + r.waitSec * 1000);
+    return true;
+  };
+
   const submit = form.handleSubmit((v) =>
     once(async () => {
       setAlert(null);
@@ -283,9 +300,10 @@ export function useDeleteAccountViewModel() {
       setBusy(true);
       try {
         if (!hasPassword && !otpSent) {
-          await account.requestDeleteOtp();
-          setOtpSent(true);
-          form.reset({ password: '' });
+          if (await sendOtp()) {
+            setOtpSent(true);
+            form.reset({ password: '' });
+          }
           return;
         }
         const r = await account.deleteAccount(hasPassword ? { kind: 'password', password: v.password } : { kind: 'otp', code: v.password.trim() });
@@ -294,7 +312,8 @@ export function useDeleteAccountViewModel() {
         const m = mapAccountError(e);
         if (m.kind === 'wrongPassword') setFieldError('wrongPassword');
         else if (m.kind === 'wrongConfirmation') setFieldError(otpSent ? 'wrongOtp' : 'confirmWord');
-        else setAlert({ kind: m.kind === 'samePassword' || m.kind === 'emailTaken' ? 'unknown' : m.kind, ...waitOf(m) });
+        else if (m.kind === 'otpExpired') setFieldError('otpExpired');
+        else setAlert({ kind: alertKind(m), ...waitOf(m) });
       } finally {
         setBusy(false);
       }
@@ -321,6 +340,21 @@ export function useDeleteAccountViewModel() {
     control: form.control,
     canDelete: online && !busy && canDelete(password, hasPassword, otpSent),
     otpSent,
+    /** Số giây còn lại trước khi được gửi lại mã (0 = gửi được). */
+    resendSeconds,
+    canResend: online && !busy && otpSent && resendSeconds === 0,
+    resend: () =>
+      once(async () => {
+        if (!online || busy || resendSeconds > 0) return;
+        setAlert(null);
+        setFieldError(null);
+        setBusy(true);
+        try {
+          if (await sendOtp()) form.reset({ password: '' });
+        } finally {
+          setBusy(false);
+        }
+      }),
     hasPassword,
     submit: () => void submit(),
     clearFieldError: () => setFieldError(null),

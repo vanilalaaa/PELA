@@ -1,4 +1,5 @@
 import { readErrorWait } from '../../../core/application/errorWait';
+import type { AccountRepository } from './AccountRepository';
 import type { Profile } from './types';
 
 export type AccountError =
@@ -6,6 +7,10 @@ export type AccountError =
   | { kind: 'samePassword' }
   | { kind: 'wrongConfirmation' }
   | { kind: 'emailTaken' }
+  /** 422 OTP_EXPIRED: mã hết hạn, đã bị hủy (nhập sai quá số lần) hoặc chưa từng gửi: phải gửi lại mã. */
+  | { kind: 'otpExpired' }
+  /** 429 OTP_RESEND_TOO_SOON: gửi lại sớm quá, mã cũ vẫn còn hạn; chờ `retryAfterSec` rồi gửi lại. */
+  | { kind: 'otpResendTooSoon'; retryAfterSec: number | null }
   | { kind: 'tooMany'; retryAfterSec: number | null; lockedUntil: string | null }
   | { kind: 'offline' }
   | { kind: 'unknown' };
@@ -16,6 +21,8 @@ export function mapAccountError(e: unknown, nowMs: number = Date.now()): Account
   if (err?.status === 0) return { kind: 'offline' };
   if (err?.code === 'INVALID_CURRENT_PASSWORD' || err?.code === 'INVALID_CREDENTIALS') return { kind: 'wrongPassword' };
   if (err?.code === 'INVALID_CONFIRMATION' || err?.code === 'INVALID_OTP') return { kind: 'wrongConfirmation' };
+  if (err?.code === 'OTP_EXPIRED') return { kind: 'otpExpired' };
+  if (err?.code === 'OTP_RESEND_TOO_SOON') return { kind: 'otpResendTooSoon', retryAfterSec: readErrorWait(e, nowMs).retryAfterSec };
   if (err?.code === 'SAME_PASSWORD') return { kind: 'samePassword' };
   if (err?.code === 'EMAIL_TAKEN' || err?.code === 'EMAIL_ALREADY_REGISTERED') return { kind: 'emailTaken' };
   // 423 ACCOUNT_LOCKED: sai mật khẩu quá nhiều lần (SEC-5), chờ rồi thử lại.
@@ -37,6 +44,31 @@ export function deletionSummary(p: Pick<Profile, 'starTotal' | 'currentStreak' |
     { key: 'badges' },
     { key: 'friends', count: p.friendCount },
   ];
+}
+
+/** Khoảng chờ gửi lại OTP khi server không cho biết (`reauth.otp_resend_seconds`, V23). */
+export const DEFAULT_OTP_RESEND_SEC = 60;
+
+export type OtpSendOutcome =
+  /** Đã gửi mã mới. */
+  | { kind: 'sent'; waitSec: number }
+  /** 429 OTP_RESEND_TOO_SOON: mã cũ còn hạn, vẫn nhập mã được; chờ `waitSec` mới gửi lại. */
+  | { kind: 'tooSoon'; waitSec: number }
+  | { kind: 'error'; error: AccountError };
+
+/**
+ * Gửi OTP xác thực lại cho xóa tài khoản Google. 429 OTP_RESEND_TOO_SOON không phải lỗi: mã đã gửi trước đó còn hạn,
+ * người dùng ở lại ô nhập mã; thời gian chờ lấy từ `details.retryAfterSeconds` (dự phòng Retry-After, rồi 60 giây).
+ */
+export async function sendDeleteOtp(account: Pick<AccountRepository, 'requestDeleteOtp'>): Promise<OtpSendOutcome> {
+  try {
+    await account.requestDeleteOtp();
+    return { kind: 'sent', waitSec: DEFAULT_OTP_RESEND_SEC };
+  } catch (e) {
+    const m = mapAccountError(e);
+    if (m.kind === 'otpResendTooSoon') return { kind: 'tooSoon', waitSec: m.retryAfterSec ?? DEFAULT_OTP_RESEND_SEC };
+    return { kind: 'error', error: m };
+  }
 }
 
 /** Số giây còn lại đến mốc gửi lại (làm tròn lên, ≥ 0). */

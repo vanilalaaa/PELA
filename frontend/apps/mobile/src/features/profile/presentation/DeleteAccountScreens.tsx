@@ -184,6 +184,16 @@ export function DeleteConfirmScreen() {
           )
         }
       />
+      {vm.otpSent ? (
+        <Button
+          label={vm.resendSeconds > 0 ? t('account.delete.resendIn', { count: vm.resendSeconds }) : t('account.delete.resend')}
+          variant="ghost"
+          size="sm"
+          disabled={!vm.canResend}
+          onPress={() => void vm.resend()}
+          testID="delete-resend"
+        />
+      ) : null}
     </Screen>
   );
 }

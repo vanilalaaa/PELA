@@ -14,17 +14,24 @@ export const ACCOUNT_SCENARIOS = {
   reauthLocked: 'account.reauthLocked',
   googleOnly: 'account.googleOnly',
   emailTaken: 'email.taken',
+  otpExpired: 'account.otpExpired',
+  otpResendTooSoon: 'account.otpResendTooSoon',
 } as const;
 export const ACCOUNT_SCENARIO_DESCRIPTIONS: Record<string, string> = {
   [ACCOUNT_SCENARIOS.reauthLocked]: 'Tài khoản: xác thực lại bị khóa do sai mật khẩu nhiều lần (423)',
   [ACCOUNT_SCENARIOS.googleOnly]: 'Tài khoản: chỉ đăng nhập Google, chưa có mật khẩu (CO-6)',
   [ACCOUNT_SCENARIOS.emailTaken]: 'Tài khoản: email mới đã được dùng (409)',
+  [ACCOUNT_SCENARIOS.otpExpired]: 'Tài khoản: mã OTP xác thực lại đã hết hạn hoặc bị hủy (422 OTP_EXPIRED)',
+  [ACCOUNT_SCENARIOS.otpResendTooSoon]: 'Tài khoản: gửi lại OTP quá sớm (429 OTP_RESEND_TOO_SOON, mã cũ còn hạn)',
 };
 
 type Purpose = Schemas['ReauthPurpose'];
 const PURPOSES: readonly Purpose[] = ['delete_account', 'change_email', 'change_password'];
 const MAX_WRONG_PASSWORDS = 3;
-const MAX_OTP_ATTEMPTS = 3;
+/** `reauth.otp_max_attempts`, `reauth.otp_ttl_minutes`, `reauth.otp_resend_seconds` (V23). */
+const MAX_OTP_ATTEMPTS = COMMUNITY_SETTINGS.otpMaxAttempts;
+const OTP_TTL_MS = COMMUNITY_SETTINGS.otpTtlMinutes * 60_000;
+const OTP_RESEND_MS = COMMUNITY_SETTINGS.otpResendSeconds * 1000;
 const REAUTH_TTL_MS = COMMUNITY_SETTINGS.reauthTtlMinutes * 60_000;
 const LOCK_MS = authFixture.lockMinutes * 60_000;
 
@@ -40,7 +47,7 @@ export function registerAccountHandlers(server: FakeServer): void {
   const tokens = new Map<string, Token>();
   let wrongPasswords = 0;
   let lockedUntil = 0;
-  let otp: { purpose: Purpose; attemptsLeft: number; expiresAt: number } | null = null;
+  let otp: { purpose: Purpose; attemptsLeft: number; expiresAt: number; sentAt: number } | null = null;
   let seq = 0;
 
   const locked = () => {
@@ -67,7 +74,7 @@ export function registerAccountHandlers(server: FakeServer): void {
     const lock = locked();
     if (lock) return lock;
     if (body.otp !== undefined) {
-      if (!otp || otp.purpose !== body.purpose || otp.expiresAt <= server.now()) return fail(422, 'OTP_EXPIRED');
+      if (server.isScenario(ACCOUNT_SCENARIOS.otpExpired) || !otp || otp.purpose !== body.purpose || otp.expiresAt <= server.now()) return fail(422, 'OTP_EXPIRED');
       if (body.otp !== COMMUNITY_SETTINGS.otpCode) {
         otp.attemptsLeft -= 1;
         const attemptsLeft = otp.attemptsLeft;
@@ -95,7 +102,17 @@ export function registerAccountHandlers(server: FakeServer): void {
     const purpose = (req.body as { purpose?: Purpose } | undefined)?.purpose;
     if (!purpose || !PURPOSES.includes(purpose)) return fail(422, 'VALIDATION_FAILED');
     if (purpose !== 'delete_account' && !community.hasPassword()) return fail(409, 'PASSWORD_NOT_SET');
-    otp = { purpose, attemptsLeft: MAX_OTP_ATTEMPTS, expiresAt: server.now() + REAUTH_TTL_MS };
+    // Gửi lại sớm hơn `reauth.otp_resend_seconds`: 429, mã cũ vẫn dùng được tới khi hết hạn.
+    const waitMs = server.isScenario(ACCOUNT_SCENARIOS.otpResendTooSoon)
+      ? OTP_RESEND_MS
+      : otp && otp.purpose === purpose && otp.sentAt + OTP_RESEND_MS > server.now()
+        ? otp.sentAt + OTP_RESEND_MS - server.now()
+        : 0;
+    if (waitMs > 0) {
+      const retryAfterSeconds = Math.ceil(waitMs / 1000);
+      return fail(429, 'OTP_RESEND_TOO_SOON', { details: { retryAfterSeconds }, retryAfterSec: retryAfterSeconds });
+    }
+    otp = { purpose, attemptsLeft: MAX_OTP_ATTEMPTS, expiresAt: server.now() + OTP_TTL_MS, sentAt: server.now() };
     return reply(202, { expiresAt: new Date(otp.expiresAt).toISOString() });
   });
 

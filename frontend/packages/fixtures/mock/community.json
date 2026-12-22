@@ -458,6 +458,9 @@
   "deletionRetentionDays": 30,
   "avatarMaxBytes": 5242880,
   "reauthTtlMinutes": 5,
+  "otpTtlMinutes": 5,
+  "otpMaxAttempts": 5,
+  "otpResendSeconds": 60,
   "otpCode": "123456"
  }
 }

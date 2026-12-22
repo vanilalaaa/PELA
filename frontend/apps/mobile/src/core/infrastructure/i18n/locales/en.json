@@ -1177,7 +1177,8 @@
       "wrongPassword": "Incorrect password. Please try again.",
       "emailTaken": "This email is already in use. Please use another email.",
       "confirmWord": "Incorrect. Please type DELETE to confirm.",
-      "wrongOtp": "Incorrect or expired code. Please check and try again."
+      "wrongOtp": "Incorrect or expired code. Please check and try again.",
+      "otpExpired": "The code has expired. Please request a new code."
     },
     "toast": {
       "passwordChanged": "Password updated"
@@ -1244,7 +1245,10 @@
       "wordPlaceholder": "Type DELETE",
       "otpBody": "A verification code was sent to your email. Enter it to delete the account.",
       "otpLabel": "Verification code",
-      "otpPlaceholder": "Enter the 6-digit code"
+      "otpPlaceholder": "Enter the 6-digit code",
+      "resend": "Resend code",
+      "resendIn_one": "Resend code in {{count}} second",
+      "resendIn_other": "Resend code in {{count}} seconds"
     },
     "deleted": {
       "notice": "The account has been deleted. Data will be permanently removed on {{date}}."
