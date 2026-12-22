@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createMemoryKeyValueStore } from '../storage/keyValueStore';
 import { createFakeServer } from './createFakeServer';
-import { BASE_STAR_TOTAL, BASE_STREAK, dayNumber, learnerStats, learnerStatsPort, weekStartDay } from './learnerStats';
+import { BASE_STAR_TOTAL, BASE_STREAK, dayNumber, dayToDate, learnerStats, learnerStatsPort, weekStartDay } from './learnerStats';
 
 const DAY = 86_400_000;
 /** Thứ Tư 16/12/2026 10:00 giờ Việt Nam. */
@@ -34,6 +34,42 @@ describe('fakeServer.learnerStats', () => {
     expect(stats.totals('u1').currentStreak).toBe(0);
     stats.record('u1', 'daily_challenge', 'c1', 5);
     expect(stats.totals('u1').currentStreak).toBe(1);
+  });
+
+  it('chuỗi mẫu chưa có hoạt động tính tương đối theo hôm nay: mở app ngày nào cũng liên tục', () => {
+    const { stats, advance } = setup();
+    let elapsed = 0;
+    for (const days of [0, 1, 5, 30]) {
+      advance(days);
+      elapsed += days;
+      expect(stats.totals('u1').currentStreak).toBe(BASE_STREAK);
+      const snap = stats.streak('u1');
+      expect(snap.lastActiveDate).toBe(dayToDate(dayNumber(WED + elapsed * DAY) - 1));
+      expect(snap.activeToday).toBe(false);
+    }
+    const history = stats.history('u1', new Date(WED + 35 * DAY).toISOString().slice(0, 7));
+    expect(history.length).toBeGreaterThan(0);
+  });
+
+  it('dữ liệu lưu từ hôm trước chưa có hoạt động vẫn là chuỗi mẫu, không về 0 khi sang ngày', () => {
+    const { server, stats } = setup();
+    const lastDay = dayNumber(WED) - 10;
+    (server.slice('learnerStats', () => ({ learners: {} })).get() as { learners: Record<string, unknown> }).learners.stale = {
+      events: {},
+      streak: { count: 12, lastDay },
+      longest: 14,
+      activeDays: [lastDay],
+      restoredDays: [],
+      restoresByMonth: {},
+    };
+    expect(stats.totals('stale').currentStreak).toBe(12);
+  });
+
+  it('sau khi học thì chuỗi tính như thường (bỏ ngày thì về 0)', () => {
+    const { stats, advance } = setup();
+    stats.record('u1', 'lesson', 's1', 1);
+    advance(3);
+    expect(stats.totals('u1').currentStreak).toBe(0);
   });
 
   it('sao tuần chỉ tính từ thứ Hai (BR-12)', () => {
@@ -79,27 +115,25 @@ describe('fakeServer.learnerStats: streak, lịch, khôi phục (BR-11, BR-27)',
   });
 
   it('lỡ đúng 1 ngày: có thể khôi phục, ngày lỡ thành restored, chuỗi giữ nguyên rồi tăng khi học', () => {
-    const { stats, advance } = setup();
-    stats.streak('u1'); // tạo người học ở hôm nay trước khi tua ngày
-    advance(1); // chuỗi mẫu tới hôm qua (T3); qua thứ Tư không học, nay là thứ Năm: lỡ đúng 1 ngày
-    const before = stats.streak('u1');
+    const { stats } = setup();
+    const view = { lastDay: -2 }; // kịch bản: lần học cuối cách 2 ngày, hôm qua (thứ Ba) bị lỡ
+    const before = stats.streak('u1', view);
     expect(before.currentStreak).toBe(0);
-    expect(before.restore).toMatchObject({ available: true, missedDate: '2026-12-16' });
-    const res = stats.restore('u1');
+    expect(before.restore).toMatchObject({ available: true, missedDate: '2026-12-15' });
+    const res = stats.restore('u1', view);
     expect(res.ok).toBe(true);
     expect(stats.streak('u1').currentStreak).toBe(BASE_STREAK);
     expect(stats.streak('u1').restore).toMatchObject({ available: false, restoresUsed: 1 });
-    expect(stats.history('u1', '2026-12')).toContainEqual({ date: '2026-12-16', kind: 'restored' });
+    expect(stats.history('u1', '2026-12')).toContainEqual({ date: '2026-12-15', kind: 'restored' });
     stats.record('u1', 'lesson', 's1', 1);
     expect(stats.streak('u1').currentStreak).toBe(BASE_STREAK + 1);
   });
 
   it('lỡ từ 2 ngày: không khôi phục được, chuỗi về 0 (BR-27)', () => {
-    const { stats, advance } = setup();
-    stats.streak('u1');
-    advance(2); // lỡ thứ Tư và thứ Năm
-    expect(stats.streak('u1')).toMatchObject({ currentStreak: 0, restore: { available: false, missedDate: null } });
-    expect(stats.restore('u1')).toEqual({ ok: false, code: 'STREAK_RESTORE_NOT_AVAILABLE' });
+    const { stats } = setup();
+    const view = { lastDay: -3 }; // lỡ hai ngày liên tiếp
+    expect(stats.streak('u1', view)).toMatchObject({ currentStreak: 0, restore: { available: false, missedDate: null } });
+    expect(stats.restore('u1', view)).toEqual({ ok: false, code: 'STREAK_RESTORE_NOT_AVAILABLE' });
   });
 
   it('hết 3 lượt trong tháng thì từ chối; sang tháng mới được lượt lại', () => {

@@ -2,7 +2,7 @@ import type { Schemas } from '@pela/api-contract';
 import authFixture from '@pela/fixtures/mock/auth.json';
 import credentials from '@pela/fixtures/mock/credentials.json';
 import { fail, noContent, reply, type FakeServer } from '../../../../core/infrastructure/fakeServer';
-import type { KeyValueStore } from '../../../../core/infrastructure/storage/keyValueStore';
+import type { CefrLevel } from '../../../../domain/types';
 
 /**
  * Handler của server giả cho /auth/* và /me (Bảng 6.3; DTO theo openapi). `ApiAuthRepository` chạy nguyên vẹn trên đó.
@@ -33,16 +33,16 @@ export const AUTH_FIXTURE = authFixture as unknown as AuthFixture;
 /** Mật khẩu mẫu dùng chung với mock tài khoản kiểu cũ (credentials.json). */
 export const CREDENTIALS: { wrongPassword: string; samePassword: string } = credentials;
 
-/** Khoá trong kho của MockAccountRepository (mock kiểu cũ) ghi email đã xóa tài khoản. */
-const LEGACY_ACCOUNT_KEY = 'mock.account';
 const RESET_TOKEN = 'fake-reset-token';
 
 export interface AuthHandlerDeps {
-  /** Kho của mock tài khoản kiểu cũ: email đã xóa tài khoản → 403 ACCOUNT_PENDING_DELETION khi đăng nhập lại. */
-  legacyAccountStore?: KeyValueStore;
+  /** Thời điểm xóa vĩnh viễn nếu tài khoản mẫu đã yêu cầu xóa (BR-33) → 403 ACCOUNT_PENDING_DELETION khi đăng nhập lại. */
+  deletionScheduledAt?: () => Promise<string | null>;
   /** Họ tên người học đã sửa ở Hồ sơ; null = giữ tên mẫu. Nguồn chung của `/me`, Hồ sơ và Xếp hạng. */
   fullName?: () => Promise<string | null>;
   username?: () => Promise<string | null>;
+  /** Trạng thái onboarding và cấp hiện tại của server giả (một nguồn cho `/me`, khảo sát, Placement, đổi cấp). */
+  learnerState?: () => { onboardingStatus: 'surveyPending' | 'placementPending' | 'done'; orientedLevel: CefrLevel | null; cefrLevel: CefrLevel | null };
 }
 
 const emailOf = (body: unknown) => String((body as { email?: unknown } | undefined)?.email ?? '').trim().toLowerCase();
@@ -61,15 +61,8 @@ export function registerAuthHandlers(server: FakeServer, deps: AuthHandlerDeps =
   }
 
   async function deletedAccount(email: string): Promise<Response | null> {
-    const raw = await deps.legacyAccountStore?.get(LEGACY_ACCOUNT_KEY);
-    if (!raw) return null;
-    try {
-      const deleted = (JSON.parse(raw) as { deleted?: { email: string; deletionDate: string }[] }).deleted ?? [];
-      const hit = deleted.find((d) => d.email === email);
-      return hit ? fail(403, 'ACCOUNT_PENDING_DELETION', { details: { deletionScheduledAt: hit.deletionDate } }) : null;
-    } catch {
-      return null;
-    }
+    const at = email === data.me.email ? await deps.deletionScheduledAt?.() : null;
+    return at ? fail(403, 'ACCOUNT_PENDING_DELETION', { details: { deletionScheduledAt: at } }) : null;
   }
 
   server.on(
@@ -143,5 +136,6 @@ export function registerAuthHandlers(server: FakeServer, deps: AuthHandlerDeps =
       ...data.me,
       fullName: (await deps.fullName?.()) ?? data.me.fullName,
       username: (await deps.username?.()) ?? data.me.username,
+      ...deps.learnerState?.(),
     }));
 }

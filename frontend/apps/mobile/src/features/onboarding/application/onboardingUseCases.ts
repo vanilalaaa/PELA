@@ -5,11 +5,6 @@ import type { OnboardingEntry, OnboardingNextStep, OnboardingStatus, SurveyAnswe
 
 export const MAX_LEARNING_GOALS = 3;
 
-/** Onboarding.Survey.SkipRule: ánh xạ ra A1 thì xếp thẳng A1, bỏ Placement Test (UC-03). */
-export function nextStepAfterSurvey(result: SurveyResult): OnboardingNextStep {
-  return result.mappedLevel === 'A1' ? 'done' : 'placement';
-}
-
 /** Đã xong onboarding (khảo sát xong và đã xếp trình độ, kể cả A1 bỏ Placement). */
 export function isOnboardingDone(status: OnboardingStatus): boolean {
   return status.onboardingStatus === 'done';
@@ -49,7 +44,7 @@ export function createOnboardingUseCases(repo: OnboardingRepository, drafts: Sur
       const result = await repo.submitSurvey({ ...answers, learningGoals: answers.learningGoals.slice(0, MAX_LEARNING_GOALS) });
       // Gửi xong thì bỏ nháp; xoá lỗi cũng không làm hỏng kết quả đã lưu ở server.
       await drafts.clear().catch(() => undefined);
-      return { ...result, next: nextStepAfterSurvey(result) };
+      return { ...result, next: result.nextStep };
     },
     startFromBeginning: () => repo.startFromBeginning(),
     async loadSurveyDraft(userId) {

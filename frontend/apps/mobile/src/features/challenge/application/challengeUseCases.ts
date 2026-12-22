@@ -1,3 +1,4 @@
+import { readErrorWait } from '../../../core/application/errorWait';
 import type { SnapshotStore } from '../../../core/application/snapshot';
 import type { ChallengeOutbox } from './ChallengeOutbox';
 import type { ChallengeRepository } from './ChallengeRepository';
@@ -44,7 +45,7 @@ export function classifySubmitError(e: unknown): Fate {
     }
   }
   if (err.status === 429) {
-    return { kind: 'keep', holdSec: typeof err.retryAfterSec === 'number' && err.retryAfterSec > 0 ? err.retryAfterSec : DEFAULT_RETRY_AFTER_SEC };
+    return { kind: 'keep', holdSec: readErrorWait(e).retryAfterSec ?? DEFAULT_RETRY_AFTER_SEC };
   }
   return { kind: 'keep', holdSec: null };
 }

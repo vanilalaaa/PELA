@@ -1,8 +1,8 @@
 import leaderboardFixture from '@pela/fixtures/mock/leaderboard.json';
-import socialFixture from '@pela/fixtures/mock/social.json';
 import { fail, reply, type FakeServer } from '../../../../core/infrastructure/fakeServer';
 import type { Schemas } from '@pela/api-contract';
 import { toCefrLevel } from '../../../../core/infrastructure/http/cefrMapper';
+import { SELF_USER_ID, communityModel } from '../../../../core/infrastructure/fakeServer/communityModel';
 import { dayNumber, learnerStats, weekStartDay } from '../../../../core/infrastructure/fakeServer/learnerStats';
 
 /**
@@ -20,16 +20,11 @@ type Entry = Schemas['LeaderboardEntry'];
 type LeaderboardDto = Schemas['Leaderboard'];
 
 export interface LeaderboardSources {
-  /** Id bạn bè hiện tại (đã bỏ người chặn). */
-  friendIds(): Promise<string[]>;
-  myName(): Promise<string>;
   /** Bậc học hiện tại của mình (CEFR). */
   myCefrLevel(): Promise<string | null>;
 }
 
 const TOP = 100;
-const directory = socialFixture.users;
-const hidden = new Set(socialFixture.initial.blockedMe.concat(socialFixture.initial.blocked));
 const stars = leaderboardFixture.stars as Record<string, { weekly: number; allTime: number }>;
 
 /** Xếp theo sao giảm dần; bằng sao thì cùng hạng. */
@@ -40,6 +35,7 @@ function ranked(rows: Omit<Entry, 'rank'>[]): Entry[] {
 
 export function registerLeaderboardHandlers(server: FakeServer, sources: LeaderboardSources): void {
   const stats = learnerStats(server);
+  const community = communityModel(server);
 
   server.on('GET /leaderboard', async (req) => {
     const scope = req.query.get('scope') ?? 'friends';
@@ -52,29 +48,29 @@ export function registerLeaderboardHandlers(server: FakeServer, sources: Leaderb
     const mine = period === 'weekly' ? stats.weeklyStars(userId) : stats.totals(userId).starTotal;
     const me: Omit<Entry, 'rank'> = {
       userId,
-      fullName: await sources.myName(),
-      avatarUrl: null,
+      fullName: community.selfName(),
+      avatarUrl: community.self().avatarUrl,
       starTotal: mine,
-      featuredBadges: [],
+      featuredBadges: community.featuredOf(SELF_USER_ID),
       cefrLevel: toCefrLevel(await sources.myCefrLevel()),
       isMe: true,
     };
-    const person = (u: (typeof directory)[number]): Omit<Entry, 'rank'> => ({
+    const person = (u: (typeof community.users)[number]): Omit<Entry, 'rank'> => ({
       userId: u.userId,
       fullName: u.fullName,
       username: u.username,
-      avatarUrl: u.avatarUrl,
+      avatarUrl: null,
       starTotal: stars[u.userId]?.[key] ?? 0,
-      featuredBadges: [],
+      featuredBadges: community.featuredOf(u.userId),
       cefrLevel: toCefrLevel(u.cefrLevel),
       isMe: false,
     });
-    const active = directory.filter((u) => u.status === 'active' && u.userId !== socialFixture.selfUserId && !hidden.has(u.userId));
+    const active = community.users.filter((u) => community.visible(u.userId));
 
     let rows: Omit<Entry, 'rank'>[];
     if (scope === 'friends') {
-      const friends = new Set(server.isScenario(LEADERBOARD_SCENARIOS.noFriends) ? [] : await sources.friendIds());
-      rows = [...directory.filter((u) => u.status === 'active' && friends.has(u.userId)).map(person), me];
+      const friends = new Set(server.isScenario(LEADERBOARD_SCENARIOS.noFriends) ? [] : community.friendIds());
+      rows = [...community.users.filter((u) => friends.has(u.userId)).map(person), me];
     } else {
       const others = leaderboardFixture.others.map((o) => ({
         userId: o.userId,

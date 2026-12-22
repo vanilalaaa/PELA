@@ -6,7 +6,7 @@ import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useSnapshotResource } from '../../../app/hooks/useSnapshotResource';
 import { useSession } from '../../../app/session/sessionStore';
 import { createSingleFlight } from '../../../core/ui/logic/singleFlight';
-import { canDelete, deletionSummary, mapAccountError, resendSecondsLeft, type AccountError } from '../application/accountRules';
+import { canDelete, countdownSeconds, deletionSummary, mapAccountError, passwordChangeFailure, resendSecondsLeft, sendDeleteOtp, type AccountError } from '../application/accountRules';
 import type { PendingEmailChange } from '../application/AccountRepository';
 import { learnerOutboxes, prepareLogout, type LogoutCheck } from '../application/logoutFlow';
 import {
@@ -32,10 +32,17 @@ export function useSecondsLeft(availableAt: number | null): number {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, [availableAt]);
-  return availableAt === null ? 0 : resendSecondsLeft(availableAt, now);
+  return countdownSeconds(availableAt, now, Date.now());
 }
 
-export type AccountAlert = Exclude<AccountError['kind'], 'wrongPassword' | 'samePassword' | 'emailTaken' | 'wrongConfirmation'> | null;
+export type AlertState = { kind: AccountAlert; retryAfterSec?: number | null; lockedUntil?: string | null };
+/** Thời gian chờ đi kèm banner "thử quá nhiều lần" (429 giây chờ, 423 thời điểm mở khóa). */
+const waitOf = (m: AccountError) => (m.kind === 'tooMany' ? { retryAfterSec: m.retryAfterSec, lockedUntil: m.lockedUntil } : {});
+
+export type AccountAlert = Exclude<AccountError['kind'], 'wrongPassword' | 'samePassword' | 'emailTaken' | 'wrongConfirmation' | 'otpExpired' | 'otpResendTooSoon' | 'reauthRequired'> | null;
+/** Lỗi theo ô hoặc theo mã OTP không có banner riêng: màn không xử lý thì báo lỗi chung. */
+const alertKind = (m: AccountError): NonNullable<AccountAlert> =>
+  m.kind === 'wrongPassword' || m.kind === 'samePassword' || m.kind === 'emailTaken' || m.kind === 'wrongConfirmation' || m.kind === 'otpExpired' || m.kind === 'otpResendTooSoon' || m.kind === 'reauthRequired' ? 'unknown' : m.kind;
 
 /**
  * ViewModel 44 Đổi mật khẩu (Profile.Edit.Password): bước 1 kiểm mật khẩu hiện tại, bước 2 đặt mật khẩu mới.
@@ -47,8 +54,8 @@ export function useChangePasswordViewModel(onChanged: () => void, onForgot: (ema
   const email = useSession((s) => s.me?.email ?? '');
   const [step, setStep] = useState<1 | 2>(1);
   const [current, setCurrent] = useState('');
-  const [fieldError, setFieldError] = useState<'wrongPassword' | 'samePassword' | null>(null);
-  const [alert, setAlert] = useState<{ kind: AccountAlert; retryAfterSec?: number | null } | null>(null);
+  const [fieldError, setFieldError] = useState<'wrongPassword' | 'samePassword' | 'reauthExpired' | null>(null);
+  const [alert, setAlert] = useState<AlertState | null>(null);
   const [busy, setBusy] = useState(false);
   const [once] = useState(createSingleFlight);
 
@@ -62,7 +69,7 @@ export function useChangePasswordViewModel(onChanged: () => void, onForgot: (ema
   const handle = (e: unknown, onField: (k: 'wrongPassword' | 'samePassword') => void) => {
     const m = mapAccountError(e);
     if (m.kind === 'wrongPassword' || m.kind === 'samePassword') onField(m.kind);
-    else setAlert({ kind: m.kind === 'emailTaken' || m.kind === 'wrongConfirmation' ? 'unknown' : m.kind, retryAfterSec: m.kind === 'tooMany' ? m.retryAfterSec : null });
+    else setAlert({ kind: alertKind(m), ...waitOf(m) });
   };
 
   const verify = form1.handleSubmit((v) =>
@@ -91,12 +98,16 @@ export function useChangePasswordViewModel(onChanged: () => void, onForgot: (ema
         await account.changePassword({ currentPassword: current, newPassword: v.password });
         onChanged();
       } catch (e) {
-        handle(e, (k) => {
-          if (k === 'wrongPassword') {
+        const f = passwordChangeFailure(mapAccountError(e));
+        if ('alert' in f) setAlert({ kind: alertKind(f.alert), ...waitOf(f.alert) });
+        else {
+          // Về bước 1 giữ nguyên mật khẩu mới đã nhập (form2 không bị reset); ô mật khẩu hiện tại nhập lại.
+          if (f.step === 1) {
+            form1.reset({ currentPassword: '' });
             setStep(1);
-            setFieldError('wrongPassword');
-          } else setFieldError('samePassword');
-        });
+          }
+          setFieldError(f.field);
+        }
       } finally {
         setBusy(false);
       }
@@ -152,11 +163,11 @@ export function useChangeEmailViewModel(onSent: (email: string) => void) {
   const [pending, setPending] = useState<PendingEmailChange | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [availableAt, setAvailableAt] = useState<number | null>(null);
-  const [fieldError, setFieldError] = useState<'emailTaken' | null>(null);
-  const [alert, setAlert] = useState<{ kind: AccountAlert; retryAfterSec?: number | null } | null>(null);
+  const [fieldError, setFieldError] = useState<'emailTaken' | 'wrongPassword' | null>(null);
+  const [alert, setAlert] = useState<AlertState | null>(null);
   const [busy, setBusy] = useState(false);
   const [once] = useState(createSingleFlight);
-  const form = useForm<ChangeEmailForm>({ resolver: zodResolver(changeEmailSchema(email)), defaultValues: { email: '' } });
+  const form = useForm<ChangeEmailForm>({ resolver: zodResolver(changeEmailSchema(email)), defaultValues: { email: '', password: '' } });
 
   useEffect(() => {
     account
@@ -171,7 +182,8 @@ export function useChangeEmailViewModel(onSent: (email: string) => void) {
   const fail = (e: unknown) => {
     const m = mapAccountError(e);
     if (m.kind === 'emailTaken') setFieldError('emailTaken');
-    else if (m.kind !== 'wrongPassword' && m.kind !== 'samePassword' && m.kind !== 'wrongConfirmation') setAlert({ kind: m.kind, retryAfterSec: m.kind === 'tooMany' ? m.retryAfterSec : null });
+    else if (m.kind === 'wrongPassword') setFieldError('wrongPassword');
+    else setAlert({ kind: alertKind(m), ...waitOf(m) });
   };
   const accept = (p: PendingEmailChange) => {
     setPending(p);
@@ -184,7 +196,7 @@ export function useChangeEmailViewModel(onSent: (email: string) => void) {
       setFieldError(null);
       setBusy(true);
       try {
-        const p = await account.requestEmailChange(v.email.trim());
+        const p = await account.requestEmailChange(v.email.trim(), v.password);
         accept(p);
         onSent(p.pendingEmail);
       } catch (e) {
@@ -206,6 +218,8 @@ export function useChangeEmailViewModel(onSent: (email: string) => void) {
     control: form.control,
     submit: () => void submit(),
     clearFieldError: () => setFieldError(null),
+    /** Gửi lại và hủy chỉ có khi server có endpoint (API-67). */
+    canManage: account.manageEmailChange,
     resendSeconds: seconds,
     resend: () =>
       once(async () => {
@@ -245,14 +259,19 @@ export function useDeleteAccountViewModel() {
   const res = useSnapshotResource('profile', profile.snapshots, profile.getProfile);
   const [days, setDays] = useState<number | null>(null);
   const [check, setCheck] = useState<LogoutCheck | 'checking' | null>(null);
-  const [fieldError, setFieldError] = useState<'wrongPassword' | 'confirmWord' | null>(null);
-  const [alert, setAlert] = useState<{ kind: AccountAlert; retryAfterSec?: number | null } | null>(null);
+  const [fieldError, setFieldError] = useState<'wrongPassword' | 'confirmWord' | 'wrongOtp' | 'otpExpired' | null>(null);
+  /** Tài khoản Google: sau khi gõ XÓA, server gửi OTP về email rồi nhập mã để xác thực lại. */
+  const [otpSent, setOtpSent] = useState(false);
+  /** Mốc (ms) được gửi lại mã; chặn nút "Gửi lại mã" tới lúc đó. */
+  const [otpAvailableAt, setOtpAvailableAt] = useState<number | null>(null);
+  const resendSeconds = useSecondsLeft(otpAvailableAt);
+  const [alert, setAlert] = useState<AlertState | null>(null);
   const [busy, setBusy] = useState(false);
   const [once] = useState(createSingleFlight);
   // Tài khoản Google chưa có mật khẩu (CO-6) xác nhận bằng chữ XÓA; mặc định coi là có mật khẩu cho tới khi hồ sơ tải xong.
   const hasPassword = res.data?.hasPassword ?? true;
   const form = useForm<DeletePasswordForm>({
-    resolver: zodResolver(hasPassword ? deletePasswordSchema : deleteTextSchema),
+    resolver: zodResolver(hasPassword || otpSent ? deletePasswordSchema : deleteTextSchema),
     defaultValues: { password: '' },
   });
   const password = useWatch({ control: form.control, name: 'password' });
@@ -267,19 +286,38 @@ export function useDeleteAccountViewModel() {
     return prepareLogout({ online, ...learnerOutboxes(userId, { lesson, listening, challenge, settings }) });
   };
 
+  /** Gửi (hoặc gửi lại) OTP; true khi được vào ô nhập mã (đã gửi, hoặc 429 vì mã cũ còn hạn). Lỗi khác hiện banner. */
+  const sendOtp = async (): Promise<boolean> => {
+    const r = await sendDeleteOtp(account);
+    if (r.kind === 'error') {
+      setAlert({ kind: alertKind(r.error), ...waitOf(r.error) });
+      return false;
+    }
+    setOtpAvailableAt(nowMs() + r.waitSec * 1000);
+    return true;
+  };
+
   const submit = form.handleSubmit((v) =>
     once(async () => {
       setAlert(null);
       setFieldError(null);
       setBusy(true);
       try {
-        const r = await account.deleteAccount(hasPassword ? { kind: 'password', password: v.password } : { kind: 'text', text: v.password });
+        if (!hasPassword && !otpSent) {
+          if (await sendOtp()) {
+            setOtpSent(true);
+            form.reset({ password: '' });
+          }
+          return;
+        }
+        const r = await account.deleteAccount(hasPassword ? { kind: 'password', password: v.password } : { kind: 'otp', code: v.password.trim() });
         useSession.getState().signOut({ kind: 'accountDeleted', deletionDate: r.deletionDate });
       } catch (e) {
         const m = mapAccountError(e);
         if (m.kind === 'wrongPassword') setFieldError('wrongPassword');
-        else if (m.kind === 'wrongConfirmation') setFieldError('confirmWord');
-        else setAlert({ kind: m.kind === 'samePassword' || m.kind === 'emailTaken' ? 'unknown' : m.kind, retryAfterSec: m.kind === 'tooMany' ? m.retryAfterSec : null });
+        else if (m.kind === 'wrongConfirmation') setFieldError(otpSent ? 'wrongOtp' : 'confirmWord');
+        else if (m.kind === 'otpExpired') setFieldError('otpExpired');
+        else setAlert({ kind: alertKind(m), ...waitOf(m) });
       } finally {
         setBusy(false);
       }
@@ -304,7 +342,23 @@ export function useDeleteAccountViewModel() {
     fieldError,
     alert,
     control: form.control,
-    canDelete: online && !busy && canDelete(password, hasPassword),
+    canDelete: online && !busy && canDelete(password, hasPassword, otpSent),
+    otpSent,
+    /** Số giây còn lại trước khi được gửi lại mã (0 = gửi được). */
+    resendSeconds,
+    canResend: online && !busy && otpSent && resendSeconds === 0,
+    resend: () =>
+      once(async () => {
+        if (!online || busy || resendSeconds > 0) return;
+        setAlert(null);
+        setFieldError(null);
+        setBusy(true);
+        try {
+          if (await sendOtp()) form.reset({ password: '' });
+        } finally {
+          setBusy(false);
+        }
+      }),
     hasPassword,
     submit: () => void submit(),
     clearFieldError: () => setFieldError(null),

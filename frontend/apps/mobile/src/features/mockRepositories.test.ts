@@ -3,16 +3,7 @@
  * mà UI cần, và 3 chế độ dev (bình thường / rỗng / lỗi) hoạt động. Dùng fake timer cho độ trễ 300–800 ms.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import authFixture from '@pela/fixtures/mock/auth.json';
 import { useDevMockSettings } from '../core/infrastructure/mock';
-import { createMemoryKeyValueStore } from '../core/infrastructure/storage/keyValueStore';
-import { createMockGamificationRepository } from './gamification/infrastructure/MockGamificationRepository';
-import { createMockLevelRepository } from './level/infrastructure/MockLevelRepository';
-import { createMockOnboardingRepository } from './onboarding/infrastructure/MockOnboardingRepository';
-import placementFixture from '@pela/fixtures/mock/placement.json';
-import { createMockPlacementRepository, mockPlacedLevel } from './placement/infrastructure/MockPlacementRepository';
-import { createMockProfileRepository } from './profile/infrastructure/MockProfileRepository';
-import { createMockSocialRepository } from './social/infrastructure/MockSocialRepository';
 import { createMockSyncRepository } from './sync/infrastructure/MockSyncRepository';
 
 /** Chạy hết timer giả để lời gọi mock xong. */
@@ -37,91 +28,8 @@ afterEach(() => {
 });
 
 describe('Mock repositories', () => {
-  it('onboarding: lưu trạng thái qua các lần mở app (surveyPending → placementPending → done)', async () => {
-    const store = createMemoryKeyValueStore();
-    const repo = createMockOnboardingRepository(store);
-    expect(await run(repo.getStatus())).toEqual({ onboardingStatus: 'surveyPending', orientedLevel: null, cefrLevel: null });
-    expect(await run(repo.submitSurvey({} as never))).toEqual({ mappedLevel: 'C1' });
-    // "Mở lại app": repository mới, cùng kho lưu.
-    const reopened = createMockOnboardingRepository(store);
-    expect(await run(reopened.getStatus())).toEqual({ onboardingStatus: 'placementPending', orientedLevel: 'C1', cefrLevel: null });
-    const placement = createMockPlacementRepository(store);
-    const attempt = await run(placement.start());
-    // 6/10 câu đúng = 60% ở bậc định hướng C1 → B1 (BR-19).
-    const answers = attempt.questions.slice(0, 6).map((q, i) => ({ questionId: q.questionId, answer: placementFixture.questions[i]!.options[placementFixture.questions[i]!.correctOptionIndex]! }));
-    await run(placement.submit(attempt.attemptId, answers));
-    expect(await run(reopened.getStatus())).toEqual({ onboardingStatus: 'done', orientedLevel: 'C1', cefrLevel: 'B1' });
-  });
-
-  it('onboarding: "Bắt đầu từ đầu" → done ở A1', async () => {
-    const store = createMemoryKeyValueStore();
-    const repo = createMockOnboardingRepository(store);
-    await run(repo.startFromBeginning());
-    expect(await run(repo.getStatus())).toMatchObject({ onboardingStatus: 'done', cefrLevel: 'A1' });
-  });
-
-  it('placement: một lượt (BR-19) — start lần hai và nộp lại → 409; đề không lộ đáp án', async () => {
-    const store = createMemoryKeyValueStore();
-    await run(createMockOnboardingRepository(store).submitSurvey({ selfAssessedLevel: 'B2' } as never));
-    const repo = createMockPlacementRepository(store);
-    const attempt = await run(repo.start());
-    expect(attempt).toMatchObject({ orientedLevel: 'B2', testedLevel: 'B1' });
-    expect(JSON.stringify(attempt)).not.toContain('correctOptionIndex');
-    await expect(run(repo.start())).rejects.toMatchObject({ status: 409, code: 'PLACEMENT_ALREADY_TAKEN' });
-    const r = await run(repo.submit(attempt.attemptId, []));
-    expect(r).toMatchObject({ score: 0, correctCount: 0, totalQuestions: 10, passed: false, placedLevel: 'A1' });
-    await expect(run(repo.submit(attempt.attemptId, []))).rejects.toMatchObject({ code: 'PLACEMENT_ALREADY_TAKEN' });
-  });
-
-  it.each([
-    ['A2', 50, 'A1'], ['B1', 79, 'A1'], ['B2', 39, 'A1'], ['B2', 40, 'A2'], ['C1', 26, 'A1'], ['C1', 27, 'A2'],
-    ['C1', 53, 'A2'], ['C1', 54, 'B1'], ['C2', 19, 'A1'], ['C2', 20, 'A2'], ['C2', 40, 'B1'], ['C2', 60, 'B2'], ['C2', 80, 'C2'],
-  ] as const)('mock xếp bậc theo bảng BR-19: định hướng %s, %i%% → %s', (oriented, score, placed) => {
-    expect(mockPlacedLevel(oriented, score)).toBe(placed);
-  });
-
-  it('profile: đổi tên trả hồ sơ mới', async () => {
-    const p = await run(createMockProfileRepository().updateFullName('Lan'));
-    expect(p.fullName).toBe('Lan');
-  });
-
-  it('profile: username mặc định là username của phiên (/me), trùng fixture auth', async () => {
-    const p = await run(createMockProfileRepository(undefined, () => null, undefined, () => 'demo_minhanh').getProfile());
-    expect(p.username).toBe(authFixture.me.username);
-    const fallback = await run(createMockProfileRepository().getProfile());
-    expect(fallback.username).toBe(authFixture.me.username);
-  });
-
-  it('social: tìm bạn theo tên', async () => {
-    const r = await run(createMockSocialRepository().searchUsers('lan'));
-    expect(r.map((u) => u.username)).toContain('baolan');
-  });
-
-  it('gamification: tối đa 3 huy hiệu hiển thị trong fixture (BR-22)', async () => {
-    const badges = await run(createMockGamificationRepository().getBadges());
-    expect(badges.filter((b) => b.isDisplayed).length).toBeLessThanOrEqual(3);
-  });
-
-
   it('sync: số bản ghi đã đồng bộ = số bản ghi gửi', async () => {
     const r = await run(createMockSyncRepository().push('dev', [{ id: '1', kind: 'k', payload: {}, createdAt: 'x' }]));
     expect(r.recordsSynced).toBe(1);
-  });
-
-  it('level: cấu hình theo AS-12; đề 20 câu không lộ đáp án; trượt → chờ, start lại → 409 COOLDOWN_ACTIVE', async () => {
-    const repo = createMockLevelRepository(createMemoryKeyValueStore());
-    const o = await run(repo.getOverview());
-    expect(o.testConfig).toEqual({ questionCount: 20, durationMinutes: 20, passPercent: 80, retryWaitDays: 7 });
-    expect(o.currentLevel).toBe('A2');
-    expect(o.options.find((x) => x.cefrLevel === 'A1')?.direction).toBe('down');
-    const t = await run(repo.startLevelUpTest('B2'));
-    expect(t.questions).toHaveLength(20);
-    expect(JSON.stringify(t)).not.toContain('correctAnswer');
-    expect((await run(repo.startLevelUpTest('B2'))).attemptId).toBe(t.attemptId);
-    const r = await run(repo.submitLevelUpTest(t.attemptId, []));
-    expect(r).toMatchObject({ passed: false, newLevel: 'A2' });
-    expect(r.nextAttemptAt).not.toBeNull();
-    await expect(run(repo.startLevelUpTest('B2'))).rejects.toMatchObject({ status: 409, code: 'COOLDOWN_ACTIVE' });
-    expect((await run(repo.moveDown('A1'))).currentLevel).toBe('A1');
   });
 });

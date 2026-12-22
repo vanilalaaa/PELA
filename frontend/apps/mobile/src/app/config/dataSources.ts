@@ -34,8 +34,10 @@ export type DataSource = 'api' | 'mock';
 export const dataSources: Record<FeatureName, DataSource> = {
   // /auth/*, /me (Bảng 6.3, openapi).
   auth: 'api',
-  onboarding: 'mock',
-  placement: 'mock',
+  // POST /onboarding/survey, GET /me (onboardingStatus), POST /placement-test/start-from-beginning (openapi).
+  onboarding: 'api',
+  // /placement-test/* (openapi).
+  placement: 'api',
   // GET /home/summary, /roadmap*, /lessons/*, /topics/{id}/final-test/* (Bảng 6.5, openapi); trường tạm API-50, API-62, API-63.
   home: 'api',
   roadmap: 'api',
@@ -47,12 +49,14 @@ export const dataSources: Record<FeatureName, DataSource> = {
   writing: 'api',
   // /practice/listening/* (Bảng 6.7, openapi); trường tạm API-57: tiến độ topic, đáp án và giải thích trong chi tiết bài.
   listening: 'api',
-  profile: 'mock',
-  // Đổi mật khẩu, đổi email, xóa tài khoản (UC-04): `/account/*` có một phần trong openapi; xác nhận mật khẩu, xem/gửi lại/hủy đổi
-  // email, số ngày lưu không có trong thiết kế (API-25) nên khi chuyển sang 'api' phải ẩn hoặc dùng mặc định SRS (BR-33).
-  account: 'mock',
-  social: 'mock',
-  gamification: 'mock',
+  // GET /profile/me, GET/PATCH /account, POST /account/avatar (openapi). Số ngày chờ và độ dài username: mặc định SRS (API-68).
+  profile: 'api',
+  // POST /me/reauth(+/otp), /account/change-password, /account/change-email, DELETE /account (openapi, ADR 0013). Còn thiếu xem/gửi lại/hủy
+  // đổi email (API-67) và số ngày lưu (API-68): chế độ API ẩn hoặc dùng mặc định SRS.
+  account: 'api',
+  // /friends*, /users/*/block, /profile/{userId}, /reports (openapi).
+  social: 'api',
+  gamification: 'api',
   // GET /streak, POST /streak/restore, GET /streak/history (openapi).
   streak: 'api',
   // GET /leaderboard (openapi).
@@ -60,7 +64,8 @@ export const dataSources: Record<FeatureName, DataSource> = {
   // /settings/notifications, /notifications*, /app-rating, /app-reports, /settings/help|about (openapi).
   settings: 'api',
   sync: 'mock',
-  level: 'mock',
+  // /level-change/*, /level-up-tests/* (openapi).
+  level: 'api',
 };
 
 export interface DataSourceEnv {

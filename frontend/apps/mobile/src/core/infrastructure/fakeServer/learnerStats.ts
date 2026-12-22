@@ -28,6 +28,8 @@ interface LearnerState {
   /** Ngày đã khôi phục (BR-27) và số lượt đã dùng theo tháng `YYYY-MM`. */
   restoredDays: number[];
   restoresByMonth: Record<string, number>;
+  /** true = chuỗi vẫn là dữ liệu mẫu chưa có hoạt động nào: ngày của mẫu tính lại theo "hôm nay" mỗi lần đọc. */
+  seeded?: boolean;
 }
 
 interface StatsState {
@@ -85,9 +87,18 @@ export function learnerStats(server: FakeServer): FakeLearnerStats {
         activeDays: Array.from({ length: BASE_STREAK }, (_, i) => yesterday - i),
         restoredDays: [],
         restoresByMonth: {},
+        seeded: true,
       };
     }
     const learner = all[userId]!;
+    // Dữ liệu lưu từ bản cũ chưa có cờ `seeded`: chưa có hoạt động nào thì vẫn là chuỗi mẫu.
+    learner.seeded ??= Object.keys(learner.events ?? {}).length === 0 && (learner.restoredDays ?? []).length === 0;
+    // Ngày hoạt động của mẫu là tương đối so với hôm nay (chuỗi liên tục theo seed, không về 0 khi sang ngày).
+    if (learner.seeded) {
+      const yesterday = dayNumber(server.now()) - 1;
+      learner.streak = { count: learner.streak.count, lastDay: yesterday };
+      learner.activeDays = Array.from({ length: learner.streak.count }, (_, i) => yesterday - i);
+    }
     // Dữ liệu đã lưu từ bản cũ chưa có các trường streak: bổ sung để đọc không lỗi.
     const lastDay = learner.streak.lastDay;
     learner.longest ??= Math.max(BASE_LONGEST_STREAK, learner.streak.count);
@@ -116,6 +127,7 @@ export function learnerStats(server: FakeServer): FakeLearnerStats {
       const key = `${source}:${sessionId}`;
       if (learner.events[key]) return;
       const today = dayNumber(server.now());
+      learner.seeded = false;
       learner.events[key] = { stars, day: today };
       const { count, lastDay } = learner.streak;
       if (lastDay !== today) learner.streak = { count: lastDay === today - 1 ? count + 1 : 1, lastDay: today };
@@ -138,6 +150,7 @@ export function learnerStats(server: FakeServer): FakeLearnerStats {
       const today = dayNumber(server.now());
       const month = dayToDate(today).slice(0, 7);
       // Ngày lỡ được đánh dấu đã khôi phục; chuỗi giữ nguyên, tăng khi học hôm nay (BR-27).
+      learner.seeded = false;
       learner.restoredDays.push(today - 1);
       learner.restoresByMonth[month] = (view?.restoresUsed ?? learner.restoresByMonth[month] ?? 0) + 1;
       learner.streak = { count: learner.streak.count, lastDay: today - 1 };

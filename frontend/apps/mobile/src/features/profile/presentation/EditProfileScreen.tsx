@@ -105,9 +105,9 @@ export function EditProfileScreen() {
             />
             {!error ? (
               <View style={styles.hintRow}>
-                <UIIcon name={locked ? 'Lock' : 'Restart'} size={14} color={theme.colors.textTertiary} />
+                <UIIcon name={locked ? 'Lock' : 'Restart'} size={14} color={locked ? theme.colors.warnFg : theme.colors.textTertiary} />
                 <Text
-                  style={[theme.typeScale.caption, styles.flex, { color: theme.colors.textTertiary }]}
+                  style={[locked ? theme.typeScale.captionBold : theme.typeScale.caption, styles.flex, { color: locked ? theme.colors.warnFg : theme.colors.textTertiary }]}
                   testID={`edit-${name}-hint`}
                 >
                   {locked ? waitText(lockedUntil) : t('editProfile.hint', { count: days })}
@@ -151,7 +151,7 @@ export function EditProfileScreen() {
         {/* Avatar 96 + nút máy ảnh; 43b đang tải lên */}
         <View style={styles.avatarBlock}>
           <View>
-            <Avatar name={p.fullName} tone="lilac" size={96} source={p.avatarUrl ? { uri: p.avatarUrl } : undefined} />
+            <Avatar name={p.fullName} tone="lilac" size={112} source={p.avatarUrl ? { uri: p.avatarUrl } : undefined} />
             {vm.uploading ? (
               <View style={[styles.uploading, { backgroundColor: theme.colors.textPrimary }]}>
                 <ActivityIndicator color={theme.colors.textOnPrimary} size="large" />
@@ -181,6 +181,11 @@ export function EditProfileScreen() {
             </Text>
           ) : null}
         </View>
+        {!vm.uploading ? (
+          <Text style={[theme.typeScale.captionBold, styles.center, { color: theme.colors.textTertiary }]} testID="edit-avatar-hint">
+            {t('editProfile.avatarHint')}
+          </Text>
+        ) : null}
         {vm.avatarError ? (
           <InlineAlert
             message={t(`editProfile.avatarError.${vm.avatarError}`)}
@@ -264,8 +269,8 @@ const styles = StyleSheet.create({
   center: { textAlign: 'center' },
   content: { gap: 16 },
   avatarBlock: { alignItems: 'center', gap: 10, paddingTop: 8 },
-  camera: { position: 'absolute', right: -6, bottom: -2, width: 40, height: 40, borderRadius: 20, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
-  uploading: { position: 'absolute', top: 0, left: 0, width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center' },
+  camera: { position: 'absolute', right: 0, bottom: 2, width: 38, height: 38, borderRadius: 19, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
+  uploading: { position: 'absolute', top: 0, left: 0, width: 112, height: 112, borderRadius: 56, alignItems: 'center', justifyContent: 'center' },
   field: { gap: 6 },
   hintRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   sheet: { gap: 12 },

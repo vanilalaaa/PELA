@@ -3,15 +3,14 @@ import learnersAdmin from '@pela/fixtures/mock/learners-admin.json';
 import { createFakeServer } from '../../../../core/infrastructure/fakeServer';
 import { createApiClient } from '../../../../core/infrastructure/http/createApiClient';
 import { createMemoryTokenStore } from '../../../../core/infrastructure/http/tokenStore';
-import { createMemoryKeyValueStore } from '../../../../core/infrastructure/storage/keyValueStore';
 import { createApiAuthRepository } from '../ApiAuthRepository';
 import { AUTH_FIXTURE, registerAuthHandlers } from './authHandlers';
 
 const NOW = Date.parse('2026-12-10T08:00:00Z');
 
-function setup(legacyAccountStore = createMemoryKeyValueStore()) {
+function setup(deletionScheduledAt?: string) {
   const server = createFakeServer({ now: () => NOW });
-  registerAuthHandlers(server, { legacyAccountStore });
+  registerAuthHandlers(server, { deletionScheduledAt: deletionScheduledAt ? async () => deletionScheduledAt : undefined });
   const tokenStore = createMemoryTokenStore();
   const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: server.fetch });
   return { server, tokenStore, repo: createApiAuthRepository(client) };
@@ -40,7 +39,7 @@ describe('server giả: auth (ApiAuthRepository)', () => {
 
   it('/me lấy username đã sửa ở Hồ sơ nếu có', async () => {
     const server = createFakeServer({ now: () => NOW });
-    registerAuthHandlers(server, { legacyAccountStore: createMemoryKeyValueStore(), username: async () => 'ten_moi' });
+    registerAuthHandlers(server, { username: async () => 'ten_moi' });
     const tokenStore = createMemoryTokenStore();
     const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: server.fetch });
     const repo = createApiAuthRepository(client);
@@ -50,7 +49,7 @@ describe('server giả: auth (ApiAuthRepository)', () => {
 
   it('/me lấy họ tên đã sửa ở Hồ sơ nếu có (một nguồn tên cho /me, Hồ sơ, Xếp hạng)', async () => {
     const server = createFakeServer({ now: () => NOW });
-    registerAuthHandlers(server, { legacyAccountStore: createMemoryKeyValueStore(), fullName: async () => 'Tên Đã Sửa' });
+    registerAuthHandlers(server, { fullName: async () => 'Tên Đã Sửa' });
     const tokenStore = createMemoryTokenStore();
     const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: server.fetch });
     const repo = createApiAuthRepository(client);
@@ -80,11 +79,8 @@ describe('server giả: auth (ApiAuthRepository)', () => {
     await expect(repo.login({ email: 'banned@example.com', password: 'x' })).rejects.toMatchObject({ details: { suspendedUntil: null } });
   });
 
-  it('email đã xóa tài khoản (mock tài khoản kiểu cũ) → 403 ACCOUNT_PENDING_DELETION', async () => {
-    const store = createMemoryKeyValueStore({
-      'mock.account': JSON.stringify({ deleted: [{ email: 'learner1@pela.local', deletionDate: '2027-01-09T00:00:00Z' }] }),
-    });
-    await expect(setup(store).repo.login({ email: 'learner1@pela.local', password: 'Abcdef12' })).rejects.toMatchObject({
+  it('tài khoản đã yêu cầu xóa → 403 ACCOUNT_PENDING_DELETION khi đăng nhập lại', async () => {
+    await expect(setup('2027-01-09T00:00:00Z').repo.login({ email: 'learner1@pela.local', password: 'Abcdef12' })).rejects.toMatchObject({
       status: 403,
       code: 'ACCOUNT_PENDING_DELETION',
       details: { deletionScheduledAt: '2027-01-09T00:00:00Z' },

@@ -52,7 +52,13 @@ import { createApiFinalTestRepository } from '../features/finalTest/infrastructu
 import { createListeningUseCases } from '../features/listening/application/listeningUseCases';
 import { createApiListeningRepository } from '../features/listening/infrastructure/ApiListeningRepository';
 import { createWatermelonListeningContentCache, createWatermelonListeningOutbox } from '../features/listening/infrastructure/WatermelonListeningStores';
+import { createApiProfileRepository } from '../features/profile/infrastructure/ApiProfileRepository';
 import { createProfileUseCases, parseProfile } from '../features/profile/application/profileUseCases';
+import { createApiAccountRepository } from '../features/profile/infrastructure/ApiAccountRepository';
+import { createApiSocialRepository } from '../features/social/infrastructure/ApiSocialRepository';
+import { createApiOnboardingRepository } from '../features/onboarding/infrastructure/ApiOnboardingRepository';
+import { createApiPlacementRepository } from '../features/placement/infrastructure/ApiPlacementRepository';
+import { createApiLevelRepository } from '../features/level/infrastructure/ApiLevelRepository';
 import { createAccountUseCases } from '../features/profile/application/accountUseCases';
 import { resetSnapshotResources } from './hooks/useSnapshotResource';
 import { createExpoImagePicker, createExpoImageProcessor } from '../core/infrastructure/image/expoImage';
@@ -63,6 +69,7 @@ import { createApiStreakRepository } from '../features/streak/infrastructure/Api
 import { createLeaderboardUseCases, parseLeaderboard } from '../features/gamification/application/leaderboardUseCases';
 import { createWatermelonAppReportOutbox } from '../features/settings/infrastructure/WatermelonAppReportOutbox';
 import { createApiSettingsRepository } from '../features/settings/infrastructure/ApiSettingsRepository';
+import { createApiGamificationRepository } from '../features/gamification/infrastructure/ApiGamificationRepository';
 import { createApiLeaderboardRepository } from '../features/gamification/infrastructure/ApiLeaderboardRepository';
 import { createSettingsUseCases } from '../features/settings/application/settingsUseCases';
 import { createLevelUseCases } from '../features/level/application/levelUseCases';
@@ -194,13 +201,7 @@ const mockWiring = createMockWiring({
 });
 
 /** Mock kiểu cũ (tạm, xem legacyMocks.ts). */
-const legacyMocks = createLegacyMocks(mockStore, {
-  fullName: () => useSession.getState().me?.fullName ?? null,
-  username: () => useSession.getState().me?.username ?? null,
-  email: () => useSession.getState().me?.email ?? null,
-  newTokens: mockWiring ? () => mockWiring.issueSession() : undefined,
-  stats: mockWiring?.learnerStats(() => useSession.getState().me?.userId ?? ''),
-});
+const legacyMocks = createLegacyMocks();
 
 /** Công cụ cho DevUiKit; null ở bản production. */
 export const devMock: DevMockTools | null = __DEV__ ? (mockWiring?.dev ?? null) : null;
@@ -219,9 +220,9 @@ export async function clearLearningSnapshotsForDev(): Promise<void> {
 /** Use case của mọi tính năng, đã tiêm repository (mock hoặc API). */
 export const useCases: UseCases = {
   auth: createAuthUseCases(createApiAuthRepository(clientFor('auth')), tokenStore),
-  onboarding: createOnboardingUseCases(legacy('onboarding', legacyMocks.onboarding), surveyDrafts),
+  onboarding: createOnboardingUseCases(createApiOnboardingRepository(clientFor('onboarding')), surveyDrafts),
   placement: createPlacementUseCases(
-    legacy('placement', legacyMocks.placement),
+    createApiPlacementRepository(clientFor('placement')),
     createWatermelonPlacementProgressStore(getDatabase),
     () => Date.now(),
   ),
@@ -269,16 +270,14 @@ export const useCases: UseCases = {
     () => new Date(),
   ),
   profile: createProfileUseCases(
-    legacy('profile', legacyMocks.profile),
+    createApiProfileRepository(clientFor('profile')),
     createWatermelonSnapshotStore(getDatabase, 'profile.snapshot', parseProfile),
     createExpoImageProcessor(),
   ),
   imagePicker: createExpoImagePicker(),
   account: createAccountUseCases(
-    legacy('account', legacyMocks.account),
+    createApiAccountRepository(clientFor('account')),
     {
-      // Đổi mật khẩu: server thu hồi token cũ, lưu token mới để thiết bị này không bị đăng xuất.
-      onTokens: (tokens) => tokenStore.set(tokens),
       // Xóa tài khoản xong: xóa token, toàn bộ WatermelonDB (bảng, outbox, localStorage), audio đã tải, bộ nhớ đệm (BR-33).
       onDeleted: async () => {
         await wipeLocalUserData([
@@ -292,11 +291,11 @@ export const useCases: UseCases = {
     },
   ),
   social: createSocialUseCases(
-    legacy('social', legacyMocks.social),
+    createApiSocialRepository(clientFor('social')),
     createWatermelonSnapshotStore(getDatabase, 'friends.snapshot', parseFriendsSnapshot),
     idGenerator,
   ),
-  gamification: createGamificationUseCases(legacy('gamification', legacyMocks.gamification)),
+  gamification: createGamificationUseCases(createApiGamificationRepository(clientFor('gamification'))),
   streak: createStreakUseCases(createApiStreakRepository(clientFor('streak'))),
   leaderboard: createLeaderboardUseCases(createApiLeaderboardRepository(clientFor('leaderboard')), (key) =>
     createWatermelonSnapshotStore(getDatabase, `leaderboard.${key}`, parseLeaderboard),
@@ -304,7 +303,7 @@ export const useCases: UseCases = {
   settings: createSettingsUseCases(createApiSettingsRepository(clientFor('settings')), createWatermelonAppReportOutbox(getDatabase), idGenerator),
   sync: createSyncUseCases(legacy('sync', legacyMocks.sync)),
   level: createLevelUseCases(
-    legacy('level', legacyMocks.level),
+    createApiLevelRepository(clientFor('level')),
     createWatermelonLevelProgressStore(getDatabase),
     () => Date.now(),
     async () => {
