@@ -1164,7 +1164,8 @@
       "tooManyWait_one": "Please try again in {{count}} second.",
       "tooManyWait_other": "Please try again in {{count}} seconds.",
       "lockedUntil": "You can try again {{time}}.",
-      "tooManyLater": "Please try again in a few minutes."
+      "tooManyLater": "Please try again in a few minutes.",
+      "passwordNotSet": "This account signs in with Google and has no password, so this action is not available."
     },
     "error": {
       "required": "This field is required.",

@@ -1156,7 +1156,8 @@
       "tooManyWait_one": "Vui lòng thử lại sau {{count}} giây.",
       "tooManyWait_other": "Vui lòng thử lại sau {{count}} giây.",
       "lockedUntil": "Có thể thử lại {{time}}.",
-      "tooManyLater": "Vui lòng thử lại sau ít phút."
+      "tooManyLater": "Vui lòng thử lại sau ít phút.",
+      "passwordNotSet": "Tài khoản này đăng nhập bằng Google và chưa có mật khẩu nên không thực hiện được thao tác này."
     },
     "error": {
       "required": "Không được để trống. Hãy nhập thông tin này.",

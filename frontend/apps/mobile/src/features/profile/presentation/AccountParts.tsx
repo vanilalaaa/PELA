@@ -23,7 +23,8 @@ export function AccountAlertView({ alert }: { alert: AlertState | null }) {
       />
     );
   }
-  return <InlineAlert testID="account-alert" message={t(alert.kind === 'offline' ? 'account.alert.offline' : 'account.alert.unknown')} />;
+  const key = alert.kind === 'offline' ? 'account.alert.offline' : alert.kind === 'passwordNotSet' ? 'account.alert.passwordNotSet' : 'account.alert.unknown';
+  return <InlineAlert testID="account-alert" message={t(key)} />;
 }
 
 /** Banner thông tin khi không có mạng (PRE-2): thao tác ghi bị khóa. */

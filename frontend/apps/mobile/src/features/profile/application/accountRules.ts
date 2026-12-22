@@ -7,6 +7,8 @@ export type AccountError =
   | { kind: 'samePassword' }
   | { kind: 'wrongConfirmation' }
   | { kind: 'emailTaken' }
+  /** 409 PASSWORD_NOT_SET: tài khoản chỉ đăng nhập Google, chưa có mật khẩu để xác thực lại. */
+  | { kind: 'passwordNotSet' }
   /** 422 OTP_EXPIRED: mã hết hạn, đã bị hủy (nhập sai quá số lần) hoặc chưa từng gửi: phải gửi lại mã. */
   | { kind: 'otpExpired' }
   /** 429 OTP_RESEND_TOO_SOON: gửi lại sớm quá, mã cũ vẫn còn hạn; chờ `retryAfterSec` rồi gửi lại. */
@@ -21,6 +23,7 @@ export function mapAccountError(e: unknown, nowMs: number = Date.now()): Account
   if (err?.status === 0) return { kind: 'offline' };
   if (err?.code === 'INVALID_CURRENT_PASSWORD' || err?.code === 'INVALID_CREDENTIALS') return { kind: 'wrongPassword' };
   if (err?.code === 'INVALID_CONFIRMATION' || err?.code === 'INVALID_OTP') return { kind: 'wrongConfirmation' };
+  if (err?.code === 'PASSWORD_NOT_SET') return { kind: 'passwordNotSet' };
   if (err?.code === 'OTP_EXPIRED') return { kind: 'otpExpired' };
   if (err?.code === 'OTP_RESEND_TOO_SOON') return { kind: 'otpResendTooSoon', retryAfterSec: readErrorWait(e, nowMs).retryAfterSec };
   if (err?.code === 'SAME_PASSWORD') return { kind: 'samePassword' };

@@ -10,6 +10,7 @@ describe('mapAccountError (API-25)', () => {
     expect(mapAccountError(e(401, 'INVALID_CREDENTIALS'))).toEqual({ kind: 'wrongPassword' });
     expect(mapAccountError(e(422, 'SAME_PASSWORD'))).toEqual({ kind: 'samePassword' });
     expect(mapAccountError(e(409, 'EMAIL_TAKEN'))).toEqual({ kind: 'emailTaken' });
+    expect(mapAccountError(e(409, 'PASSWORD_NOT_SET'))).toEqual({ kind: 'passwordNotSet' });
     expect(mapAccountError(e(429, 'TOO_MANY_REQUESTS', 30))).toEqual({ kind: 'tooMany', retryAfterSec: 30, lockedUntil: null });
     expect(mapAccountError(e(500))).toEqual({ kind: 'unknown' });
   });

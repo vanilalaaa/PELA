@@ -171,3 +171,4 @@ Chỗ app cố ý khác Figma: Figma vẽ khác SRS (app làm theo SRS), hoặc 
 | 44 (nút) | Nút "Xác nhận" tắt khi ô trống | App luôn bật nút và báo "Không được để trống" khi bấm, để người dùng thấy lý do (đồng bộ các form khác) |
 | 47c | Không lệch đáng kể (header đóng, thanh tiến độ, chip giờ, 4 đáp án A–D, nút Tiếp theo) | Giữ |
 | 47d | Huy chương cấp cũ/mới 44, thỏ 132; "Lên cấp rồi!"; không nói về tiến độ cấp cũ | Sửa: huy chương 64, thỏ 160, thêm câu "Tiến độ ở cấp cũ vẫn được giữ nguyên"; giữ tiêu đề "Bạn đã lên cấp {tier}" (không chấm than) và cỡ chữ h1 theo thang chữ |
+| 42 (Google) | Hiện Đổi mật khẩu và Đổi email cho mọi tài khoản | Tài khoản chỉ đăng nhập Google (hasPassword = false) không có mật khẩu để xác thực lại (ADR 0013, 409 PASSWORD_NOT_SET) nên ẩn cả hai hàng |

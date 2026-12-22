@@ -27,7 +27,10 @@ const GROUPS: readonly SettingsGroupSpec[] = [
   { id: 'support', rows: ['rateApp', 'reportProblem', 'help', 'about'] },
 ];
 
-/** Tài khoản Google chưa có mật khẩu (CO-6) thì ẩn Đổi mật khẩu (API-25). Chưa biết thì vẫn hiện. */
+/** Hàng cần mật khẩu hiện tại để xác thực lại: server trả 409 PASSWORD_NOT_SET cho tài khoản Google (ADR 0013). */
+const NEEDS_PASSWORD: readonly SettingsRowId[] = ['changePassword', 'changeEmail'];
+
+/** Tài khoản Google chưa có mật khẩu (CO-6) thì ẩn Đổi mật khẩu và Đổi email (API-25, API-65). Chưa biết thì vẫn hiện. */
 export function settingsGroups(opts: { hasPassword: boolean | undefined }): SettingsGroupSpec[] {
-  return GROUPS.map((g) => ({ ...g, rows: g.rows.filter((r) => r !== 'changePassword' || opts.hasPassword !== false) }));
+  return GROUPS.map((g) => ({ ...g, rows: g.rows.filter((r) => !NEEDS_PASSWORD.includes(r) || opts.hasPassword !== false) }));
 }
