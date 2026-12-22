@@ -1,0 +1,612 @@
+{
+ "_comment": "Dữ liệu mẫu của FE cho Danh bạ Admin, Hồ sơ của tôi và Nhật ký (UC-17, UC-30). Seed của Văn chỉ có Admin ad000000-…0001; bốn Admin còn lại và toàn bộ dòng nhật ký là MẪU CỐ ĐỊNH do FE tạo, không random: mỗi dòng của `schedule` là [chỉ số Admin, chỉ số mẫu, số phút trước thời điểm hiện tại].",
+ "timezone": "Asia/Ho_Chi_Minh",
+ "avatarMaxBytes": 5242880,
+ "admins": [
+  {
+   "userId": "ad000000-0000-4000-8000-000000000001",
+   "fullName": "Trần Thu Hà",
+   "email": "admin@pela.vn",
+   "username": "admin.thuha",
+   "createdAt": "2026-06-01T08:00:00+07:00",
+   "seed": true
+  },
+  {
+   "userId": "ad000000-0000-4000-8000-000000000002",
+   "fullName": "Nguyễn Văn Khoa",
+   "email": "khoa@pela.vn",
+   "username": null,
+   "createdAt": "2026-06-01T08:30:00+07:00",
+   "seed": false
+  },
+  {
+   "userId": "ad000000-0000-4000-8000-000000000003",
+   "fullName": "Lê Mai Phương",
+   "email": "phuong@pela.vn",
+   "username": "admin.phuong",
+   "createdAt": "2026-07-15T09:00:00+07:00",
+   "seed": false
+  },
+  {
+   "userId": "ad000000-0000-4000-8000-000000000004",
+   "fullName": "Phạm Đức Thịnh",
+   "email": "thinh@pela.vn",
+   "username": "admin.thinh",
+   "createdAt": "2026-08-02T09:00:00+07:00",
+   "seed": false
+  },
+  {
+   "userId": "ad000000-0000-4000-8000-000000000005",
+   "fullName": "Đỗ Thanh Tâm",
+   "email": "tam@pela.vn",
+   "username": null,
+   "createdAt": "2026-09-10T09:00:00+07:00",
+   "seed": false
+  }
+ ],
+ "templates": [
+  {
+   "actionType": "user.suspend",
+   "targetEntity": "user",
+   "targetId": "de5e0000-0000-4000-8000-000000000008",
+   "detail": {
+    "before": {
+     "status": "active"
+    },
+    "after": {
+     "status": "suspended",
+     "suspendedUntil": "2026-12-10T00:00:00Z"
+    },
+    "reason": "Tên hiển thị không phù hợp"
+   }
+  },
+  {
+   "actionType": "report.ban",
+   "targetEntity": "user_report",
+   "targetId": "de5e7e00-0000-4000-8000-000000000003",
+   "detail": {
+    "before": {
+     "status": "open"
+    },
+    "after": {
+     "status": "actioned",
+     "banDays": 7
+    },
+    "reason": "Spam quảng cáo trong hồ sơ"
+   }
+  },
+  {
+   "actionType": "user.unsuspend",
+   "targetEntity": "user",
+   "targetId": "de5e0000-0000-4000-8000-000000000008",
+   "detail": {
+    "before": {
+     "status": "suspended"
+    },
+    "after": {
+     "status": "active"
+    }
+   }
+  },
+  {
+   "actionType": "user.delete",
+   "targetEntity": "user",
+   "targetId": "5a3d0000-0000-4000-8000-000000000007",
+   "detail": {
+    "before": {
+     "status": "active"
+    },
+    "after": {
+     "status": "pending_deletion",
+     "deletionScheduledAt": "2027-01-05T00:00:00Z"
+    }
+   }
+  },
+  {
+   "actionType": "question.create",
+   "targetEntity": "question_bank",
+   "targetId": "9b000000-0000-4000-8000-001001000000",
+   "detail": {
+    "after": {
+     "purpose": "writing_prompt",
+     "topic": "Travel",
+     "level": "A1"
+    }
+   }
+  },
+  {
+   "actionType": "question.update",
+   "targetEntity": "question_bank",
+   "targetId": "9b000000-0000-4000-8000-001002000000",
+   "detail": {
+    "before": {
+     "level": "A1",
+     "maxWords": 40
+    },
+    "after": {
+     "level": "A2",
+     "maxWords": 60
+    }
+   }
+  },
+  {
+   "actionType": "question.retire",
+   "targetEntity": "question_bank",
+   "targetId": "9b000000-0000-4000-8000-001003000000",
+   "detail": {
+    "before": {
+     "status": "active"
+    },
+    "after": {
+     "status": "retired"
+    }
+   }
+  },
+  {
+   "actionType": "listening_clip.create",
+   "targetEntity": "listening_clip",
+   "targetId": "c1000000-0000-4000-8000-000000000011",
+   "detail": {
+    "after": {
+     "topic": "Daily Life",
+     "level": "A1",
+     "audio": "ready"
+    }
+   }
+  },
+  {
+   "actionType": "listening_clip.update",
+   "targetEntity": "listening_clip",
+   "targetId": "c1000000-0000-4000-8000-000000000012",
+   "detail": {
+    "changes": [
+     {
+      "field": "voice",
+      "before": "Giọng nam",
+      "after": "Giọng nữ"
+     }
+    ]
+   }
+  },
+  {
+   "actionType": "listening_clip.retire",
+   "targetEntity": "listening_clip",
+   "targetId": "c1000000-0000-4000-8000-000000000013",
+   "detail": {
+    "before": {
+     "status": "active"
+    },
+    "after": {
+     "status": "retired"
+    }
+   }
+  },
+  {
+   "actionType": "topic.publish",
+   "targetEntity": "topic",
+   "targetId": "70c10000-0000-4000-8000-000000000002",
+   "detail": {
+    "before": {
+     "status": "draft"
+    },
+    "after": {
+     "status": "published"
+    }
+   }
+  },
+  {
+   "actionType": "topic.update",
+   "targetEntity": "topic",
+   "targetId": "70c10000-0000-4000-8000-000000000002",
+   "detail": {
+    "before": {
+     "title": "Family"
+    },
+    "after": {
+     "title": "Family and Friends"
+    }
+   }
+  },
+  {
+   "actionType": "topic.delete",
+   "targetEntity": "topic",
+   "targetId": "70c10000-0000-4000-8000-000000000009",
+   "detail": {
+    "before": {
+     "status": "draft"
+    }
+   }
+  },
+  {
+   "actionType": "roadmap.import_save",
+   "targetEntity": "import_job",
+   "targetId": "1b000000-0000-4000-8000-000000000021",
+   "detail": {
+    "topics": 3,
+    "words": 72
+   }
+  },
+  {
+   "actionType": "import_job.save",
+   "targetEntity": "import_job",
+   "targetId": "1b000000-0000-4000-8000-000000000022",
+   "detail": {
+    "items": 12
+   }
+  },
+  {
+   "actionType": "report.ignore",
+   "targetEntity": "user_report",
+   "targetId": "de5e7e00-0000-4000-8000-000000000005",
+   "detail": {
+    "before": {
+     "status": "open"
+    },
+    "after": {
+     "status": "dismissed"
+    }
+   }
+  },
+  {
+   "actionType": "app_report.resolve",
+   "targetEntity": "app_report",
+   "targetId": "a9000000-0000-4000-8000-000000000031",
+   "detail": {
+    "before": {
+     "status": "open"
+    },
+    "after": {
+     "status": "resolved"
+    },
+    "reason": "Đã sửa đáp án sai trong bài nghe"
+   }
+  },
+  {
+   "actionType": "app_report.dismiss",
+   "targetEntity": "app_report",
+   "targetId": "a9000000-0000-4000-8000-000000000032",
+   "detail": {
+    "before": {
+     "status": "open"
+    },
+    "after": {
+     "status": "dismissed"
+    }
+   }
+  },
+  {
+   "actionType": "survey_mapping.update",
+   "targetEntity": "survey_level_rule",
+   "targetId": "5e000000-0000-4000-8000-000000000041",
+   "detail": {
+    "before": {
+     "level": "A1"
+    },
+    "after": {
+     "level": "A2"
+    }
+   }
+  },
+  {
+   "actionType": "admin.update_profile",
+   "targetEntity": "user",
+   "targetId": "ad000000-0000-4000-8000-000000000003",
+   "detail": {
+    "before": {
+     "fullName": "Lê Mai"
+    },
+    "after": {
+     "fullName": "Lê Mai Phương"
+    }
+   }
+  },
+  {
+   "actionType": "import.update_preview",
+   "targetEntity": "import_job",
+   "targetId": "1b000000-0000-4000-8000-000000000023",
+   "detail": {}
+  }
+ ],
+ "schedule": [
+  [
+   1,
+   3,
+   35
+  ],
+  [
+   0,
+   20,
+   75
+  ],
+  [
+   3,
+   2,
+   212
+  ],
+  [
+   3,
+   19,
+   446
+  ],
+  [
+   4,
+   1,
+   777
+  ],
+  [
+   3,
+   18,
+   1205
+  ],
+  [
+   1,
+   0,
+   1730
+  ],
+  [
+   1,
+   17,
+   2352
+  ],
+  [
+   2,
+   20,
+   3071
+  ],
+  [
+   1,
+   16,
+   3887
+  ],
+  [
+   4,
+   19,
+   4800
+  ],
+  [
+   4,
+   15,
+   5810
+  ],
+  [
+   0,
+   18,
+   6917
+  ],
+  [
+   4,
+   14,
+   8121
+  ],
+  [
+   2,
+   17,
+   9422
+  ],
+  [
+   2,
+   13,
+   10820
+  ],
+  [
+   3,
+   16,
+   12315
+  ],
+  [
+   2,
+   12,
+   12407
+  ],
+  [
+   0,
+   15,
+   12596
+  ],
+  [
+   0,
+   11,
+   12882
+  ],
+  [
+   1,
+   14,
+   13265
+  ],
+  [
+   0,
+   10,
+   13745
+  ],
+  [
+   3,
+   13,
+   14322
+  ],
+  [
+   3,
+   9,
+   14996
+  ],
+  [
+   4,
+   12,
+   15767
+  ],
+  [
+   3,
+   8,
+   16635
+  ],
+  [
+   1,
+   11,
+   17600
+  ],
+  [
+   1,
+   7,
+   18662
+  ],
+  [
+   2,
+   10,
+   19821
+  ],
+  [
+   1,
+   6,
+   21077
+  ],
+  [
+   4,
+   9,
+   22430
+  ],
+  [
+   4,
+   5,
+   23880
+  ],
+  [
+   0,
+   8,
+   23927
+  ],
+  [
+   4,
+   4,
+   24071
+  ],
+  [
+   2,
+   7,
+   24312
+  ],
+  [
+   2,
+   3,
+   24650
+  ],
+  [
+   3,
+   6,
+   25085
+  ],
+  [
+   2,
+   2,
+   25617
+  ],
+  [
+   0,
+   5,
+   26246
+  ],
+  [
+   0,
+   1,
+   26972
+  ],
+  [
+   1,
+   4,
+   27795
+  ],
+  [
+   0,
+   0,
+   30435
+  ],
+  [
+   3,
+   3,
+   33286
+  ],
+  [
+   3,
+   20,
+   36348
+  ],
+  [
+   4,
+   2,
+   39621
+  ],
+  [
+   3,
+   19,
+   43105
+  ],
+  [
+   1,
+   1,
+   46800
+  ],
+  [
+   1,
+   18,
+   50706
+  ],
+  [
+   2,
+   0,
+   54823
+  ],
+  [
+   1,
+   17,
+   59151
+  ],
+  [
+   4,
+   20,
+   63690
+  ],
+  [
+   4,
+   16,
+   68440
+  ],
+  [
+   0,
+   19,
+   73401
+  ],
+  [
+   4,
+   15,
+   74973
+  ],
+  [
+   2,
+   18,
+   76756
+  ],
+  [
+   2,
+   14,
+   78750
+  ],
+  [
+   3,
+   17,
+   80955
+  ],
+  [
+   2,
+   13,
+   83371
+  ],
+  [
+   0,
+   16,
+   85998
+  ],
+  [
+   0,
+   12,
+   88836
+  ]
+ ]
+}

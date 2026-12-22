@@ -4,6 +4,10 @@ import type { AuthUseCases } from '@/features/auth/application/authUseCases'
 import { UseCasesContext, type ListeningUseCases, type UseCases, type WritingUseCases } from '@/app/useCases'
 import type { LearnersUseCases } from '@/features/learners/application/learnersUseCases'
 import type { ReportsUseCases } from '@/features/reports/application/reportsUseCases'
+import type { ActivityLogUseCases } from '@/features/activity-log/application/activityLogUseCases'
+import type { AdminsUseCases } from '@/features/admins/application/adminsUseCases'
+import type { ProfileUseCases } from '@/features/profile/application/profileUseCases'
+import { stubActivityLog, stubAdmins, stubProfile } from './stubAdminDirectory'
 import { stubLearners } from './stubLearners'
 import { stubListening } from './stubListening'
 import { stubReports } from './stubReports'
@@ -17,6 +21,9 @@ export function TestProviders({
   learners,
   reports,
   writing,
+  activityLog,
+  admins,
+  profile,
   queryClient,
 }: {
   children: ReactNode
@@ -25,6 +32,9 @@ export function TestProviders({
   learners?: Partial<LearnersUseCases>
   reports?: Partial<ReportsUseCases>
   writing?: WritingUseCases
+  activityLog?: Partial<ActivityLogUseCases>
+  admins?: Partial<AdminsUseCases>
+  profile?: Partial<ProfileUseCases>
   queryClient?: QueryClient
 }) {
   const value: UseCases = {
@@ -38,6 +48,9 @@ export function TestProviders({
     learners: stubLearners(learners),
     reports: stubReports(reports),
     writing: writing ?? stubWriting(),
+    activityLog: stubActivityLog(activityLog),
+    admins: stubAdmins(admins),
+    profile: stubProfile(profile),
     serverClock: { offsetMs: () => 0 },
   }
   return (

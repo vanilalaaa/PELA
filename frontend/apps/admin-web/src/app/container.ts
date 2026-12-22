@@ -10,6 +10,7 @@ import { initI18n } from '@/core/infrastructure/i18n'
 import { createLocalStorageTokenStore } from '@/core/infrastructure/storage/localStorageTokenStore'
 import type { ReportsUseCases } from '@/features/reports/application/reportsUseCases'
 import { createSignedFileUploader } from '@/core/infrastructure/http/signedUpload'
+import { wireAdminDirectory, type AdminDirectoryUseCases } from './adminDirectoryWiring'
 import { wireLearners } from './learnersWiring'
 import { wireListening } from './listeningWiring'
 import { wireReports } from './reportsWiring'
@@ -52,6 +53,7 @@ export async function bootstrap(): Promise<UseCases> {
   let learners: LearnersUseCases
   let reports: ReportsUseCases
   let writing: WritingUseCases
+  let adminDir: AdminDirectoryUseCases
   if (USE_MOCK) {
     const { createMockAuthRepository } = await import('@/features/auth/infrastructure/mock/MockAuthRepository')
     repo = createMockAuthRepository({ tokenStore, delayMs: 400 })
@@ -90,6 +92,14 @@ export async function bootstrap(): Promise<UseCases> {
         return createMockWriting({ storage: safeLocalStorage(), latencyMs: 250, jobQueuedMs: 800, jobProcessingMs: 1500 })
       },
     })
+    // Server giả Danh bạ Admin, Hồ sơ và Nhật ký (một fetch giả cho cả ba); `?mockScenario=empty|error|forbidden|noactivity` thử trạng thái.
+    adminDir = await wireAdminDirectory({
+      client: null,
+      loadMock: async () => {
+        const { createMockAdminDirectory } = await import('@/features/admins/infrastructure/mock/createMockAdminDirectory')
+        return createMockAdminDirectory({ storage: safeLocalStorage(), latencyMs: 300, scenario: new URLSearchParams(window.location.search).get('mockScenario') })
+      },
+    })
   } else {
     apiClient = createAdminApiClient({
       baseUrl: env.apiBaseUrl!,
@@ -108,8 +118,9 @@ export async function bootstrap(): Promise<UseCases> {
     learners = await wireLearners({ client: apiClient })
     reports = await wireReports({ client: apiClient })
     writing = await wireWriting({ client: apiClient, uploader: createSignedFileUploader(apiClient) })
+    adminDir = await wireAdminDirectory({ client: apiClient })
   }
-  return { auth: createAuthUseCases(repo, tokenStore), listening, learners, reports, writing, serverClock }
+  return { auth: createAuthUseCases(repo, tokenStore), listening, learners, reports, writing, ...adminDir, serverClock }
 }
 
 function safeLocalStorage(): Storage | null {

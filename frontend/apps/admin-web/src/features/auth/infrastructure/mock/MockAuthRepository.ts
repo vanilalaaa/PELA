@@ -2,7 +2,7 @@ import { ApiRequestError, type TokenStore } from '@pela/api-contract'
 import adminAuth from '@pela/fixtures/mock/admin-auth.json'
 import type { AdminMe, AuthRepository } from '../../application/types'
 
-type Account = { case: string; fullName: string; role: string; status: string; avatarUrl: string | null }
+type Account = { case: string; userId?: string; fullName: string; role: string; status: string; avatarUrl: string | null }
 
 export interface MockAuthDeps {
   /** Nơi lưu token; getMe đọc token ở đây để biết đang là tài khoản nào. */
@@ -76,7 +76,8 @@ export function createMockAuthRepository(deps: MockAuthDeps): AuthRepository {
       }
       if (account.role !== 'admin' || account.status !== 'active') throw fail(403, 'ADMIN_REQUIRED')
       return {
-        userId: `mock-${email}`,
+        // Admin chính dùng id của dev seed để khớp server giả Danh bạ/Hồ sơ/Nhật ký.
+        userId: account.userId ?? `mock-${email}`,
         email,
         fullName: account.fullName,
         avatarUrl: account.avatarUrl,
