@@ -1,5 +1,5 @@
 /** Mục Sidebar (khóa trong vi.json: nav.<key>), theo thứ tự SRS Admin.Navigation.Sidebar. */
-export type NavKey = 'home' | 'learners' | 'admins' | 'roadmap' | 'questionBank' | 'reports' | 'activityLog'
+export type NavKey = 'home' | 'learners' | 'admins' | 'questionBank' | 'reports' | 'activityLog'
 
 /**
  * Dữ liệu gắn vào mỗi route (`handle`): khóa chữ của tiêu đề trang (vi.json), mục Sidebar được tô

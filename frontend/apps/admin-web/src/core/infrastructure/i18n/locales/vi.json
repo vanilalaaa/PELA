@@ -29,7 +29,6 @@
     "home": "Trang chủ",
     "learners": "Tài khoản người học",
     "admins": "Danh bạ Admin",
-    "roadmap": "Lộ trình",
     "questionBank": "Question Bank",
     "reports": "Report",
     "activityLog": "Nhật ký hoạt động"
@@ -50,10 +49,6 @@
     "learnerDetail": "Chi tiết tài khoản",
     "admins": "Danh bạ Admin",
     "profile": "Hồ sơ của tôi",
-    "roadmap": "Lộ trình từ vựng",
-    "roadmapImport": "Nhập lộ trình từ CSV",
-    "topicDetail": "Chi tiết Topic",
-    "surveyMapping": "Ánh xạ khảo sát",
     "questionBank": "Question Bank",
     "questionBankNew": "Thêm kho đề",
     "questionBankItem": "Chi tiết kho đề",

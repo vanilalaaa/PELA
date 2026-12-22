@@ -9,7 +9,6 @@ export const FEATURES = [
   'dashboard',
   'learners',
   'admins',
-  'roadmap',
   'questionBank',
   'listeningImport',
   'listeningCatalog',
@@ -33,7 +32,6 @@ export const dataSources: Record<FeatureName, DataSource> = {
   // Tài khoản người học (UC-16): `/admin/users` theo Bảng 6.13, kiểu DTO tạm ở features/learners/infrastructure/pendingContracts.ts (API-41…44).
   learners: 'api',
   admins: 'api',
-  roadmap: 'mock',
   questionBank: 'mock',
   // Nhập, danh sách, sửa và ngừng sử dụng Listening: `/admin/imports`, `/admin/question-bank`, `/admin/listening/clips` theo Bảng 6.13,
   // DTO tạm ở features/question-bank/infrastructure/pendingContracts.ts. Đổi thứ tự (API-26) không có trong thiết kế nên bị ẩn khi chạy API thật.

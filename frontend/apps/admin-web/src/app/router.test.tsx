@@ -25,10 +25,6 @@ const PAGES: [string, string][] = [
   ['/learners/u-1', 'pages.learnerDetail'],
   ['/admins', 'pages.admins'],
   ['/profile', 'pages.profile'],
-  ['/roadmap', 'pages.roadmap'],
-  ['/roadmap/import', 'pages.roadmapImport'],
-  ['/roadmap/topics/t-1', 'pages.topicDetail'],
-  ['/roadmap/survey-mapping', 'pages.surveyMapping'],
   ['/question-bank', 'pages.questionBank'],
   ['/question-bank/new/listening', 'listening.newTitle'],
   ['/question-bank/listening/l-1', 'listening.edit.title'],
@@ -81,6 +77,13 @@ describe('router', () => {
     expect(screen.getByRole('heading', { name: t('errors.notFound.title') })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: t('common.backHome') })).toHaveAttribute('href', '/')
   })
+  // UC-18 không làm ở admin-web (GAP-124): đường dẫn Lộ trình cũ rơi vào 404 chung.
+  it.each(['/roadmap', '/roadmap/import', '/roadmap/topics/t-1', '/roadmap/survey-mapping'])('%s (Lộ trình đã gỡ) hiện 404 chung', (path) => {
+    renderAt(path)
+    expect(screen.getByRole('heading', { name: t('errors.notFound.title') })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: t('nav.label') }).querySelector('a[href^="/roadmap"]')).toBeNull()
+  })
+
   it('chưa đăng nhập mở trang trong layout → /login?redirect=<đường dẫn+query>', () => {
     useSession.setState({ status: 'signedOut', me: null })
     const router = renderAt('/learners?page=2')

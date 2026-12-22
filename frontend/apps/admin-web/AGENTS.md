@@ -27,7 +27,7 @@ Biến môi trường (xem `.env.example`, không đặt bí mật): `VITE_DATA_
 - Stack: React + Vite + TypeScript, react-router, TanStack Query, Zustand, react-hook-form + zod, Tailwind CSS v4 (token trong `core/ui/theme/index.css`), component kiểu shadcn/ui (mã chép vào `core/ui`, dùng `radix-ui`), icon `@phosphor-icons/react`, i18next (chỉ tiếng Việt).
 - `src/app/`: khởi động app, router, provider, layout. Composition root duy nhất: `src/app/container.ts`. Chỉ nơi này khởi tạo infrastructure và chọn mock hay repository thật.
 - `src/core/ui/`: theme token và component dùng chung. `src/core/infrastructure/`: hạ tầng chung (HTTP client, auth, i18n).
-- Mỗi feature theo màn hình nghiệp vụ: `src/features/{auth, profile, dashboard (gồm Ratings), learners, admins, roadmap, question-bank, reports, activity-log}/`. Một feature không import feature khác (luật `admin-features-no-cross-feature`): phần dùng chung giữa các feature (ví dụ nhật ký gần đây ở Dashboard và Danh bạ Admin) đặt ở `core` hoặc nối qua `app`.
+- Mỗi feature theo màn hình nghiệp vụ: `src/features/{auth, profile, dashboard (gồm Ratings), learners, admins, question-bank, reports, activity-log}/` (không có `roadmap`: UC-18 không làm ở admin-web, GAP-124). Một feature không import feature khác (luật `admin-features-no-cross-feature`): phần dùng chung giữa các feature (ví dụ nhật ký gần đây ở Dashboard và Danh bạ Admin) đặt ở `core` hoặc nối qua `app`.
   - `application/`: use case + interface repository (port). Không import React, infrastructure, presentation.
   - `infrastructure/`: hiện thực port (API client). Mock repository đặt ở `infrastructure/mock/`.
   - `presentation/`: page, component riêng của feature, hook ViewModel (TanStack Query gọi use case). Không import infrastructure.
@@ -45,7 +45,8 @@ Phụ thuộc hướng vào trong: Presentation → Application → Domain; Infr
 - **Domain**: `packages/domain` và `packages/api-contract` dùng chung: validator (4 lựa chọn khác nhau, đáp án thuộc lựa chọn), Topic 20–30 từ… Không import React hay thư viện ngoài.
 - **Infrastructure**: `ApiClient` gọi `/v1/admin/*` qua `createPelaClient` (không tự viết `fetch`, oxlint chặn), tải file thẳng lên Supabase Storage bằng signed upload URL.
 - **Trạng thái**: Zustand chỉ cho phiên đăng nhập và ngôn ngữ; dữ liệu máy chủ do TanStack Query giữ. Form: react-hook-form + Zod (`useFieldArray` cho màn xem trước).
-- **Sidebar** cố định 7 mục theo SRS (Admin.Navigation.Sidebar): Trang chủ, Tài khoản người học, Danh bạ Admin, Lộ trình, Question Bank, Report, Nhật ký hoạt động; "Hồ sơ của tôi" mở từ avatar. Bản PDF ghi 6 mục là bản cũ.
+- **Sidebar** cố định 6 mục theo SRS (Admin.Navigation.Sidebar), bỏ "Lộ trình": Trang chủ, Tài khoản người học, Danh bạ Admin, Question Bank, Report, Nhật ký hoạt động; "Hồ sơ của tôi" mở từ avatar.
+- **UC-18 Quản lý lộ trình không làm ở admin-web** (quyết định nhóm 22/12/2026, GAP-124): Topic, Lesson, từ vựng và bảng ánh xạ khảo sát được nạp bằng seed phía backend, không có bước phát hành. Không có route `/roadmap*` (đường dẫn cũ ra 404 chung). Nhật ký vẫn giữ nhãn `topic.publish`, `roadmap.import_save` (enum hợp đồng, backend có thể trả). SRS do nhóm cập nhật sau; agent không sửa SRS.
 - Ranh giới được kiểm tự động bằng `frontend/.dependency-cruiser.cjs` (luật `admin-*` và ba luật chung). Không nới lỏng luật để code qua được.
 
 ## Phiên đăng nhập và xác thực (UC-15, SEC-3, SEC-5)
@@ -165,7 +166,7 @@ Phụ thuộc hướng vào trong: Presentation → Application → Domain; Infr
 
 - Giọng thông báo của ứng dụng: trung tính, không văn nói (bỏ "mình", "nha", "nhé", "!"), không emoji. Báo lỗi theo dạng "điều đã xảy ra + Vui lòng …", ví dụ "Không thể tải dữ liệu. Vui lòng thử lại."; đề nghị dạng "Vui lòng …".
 - Dấu thanh **kiểu cũ**: với vần mở oa, oe, uy, dấu đặt trên nguyên âm đầu. Dùng: xóa, khóa, hòa, tọa · khỏe, lòe · hủy, thủy, lũy. Không dùng: xoá, khoá, hoà, toạ · khoẻ, loè · huỷ, thuỷ, luỹ. (Vần có âm cuối như "hoàn", "khoản", "thoát" giữ nguyên; "qu" là phụ âm nên "quý", "quà" giữ nguyên.) Test `viSpelling.test.ts` quét `vi.json` và `dev.vi.json`.
-- Thuật ngữ đã chốt: **Đình chỉ / Gỡ đình chỉ** cho tài khoản và Report (trạng thái "Đang hoạt động" / "Đang bị đình chỉ"; "Tạm khóa" chỉ cho khóa đăng nhập do nhập sai), **Phát hành** ("Bản nháp" / "Đã phát hành"), **Ngừng sử dụng** không có kích hoạt lại ở R1.0. Chi tiết: [`docs/ui/admin-flow-review.md`](../../../docs/ui/admin-flow-review.md).
+- Thuật ngữ đã chốt: **Đình chỉ / Gỡ đình chỉ** cho tài khoản và Report (trạng thái "Đang hoạt động" / "Đang bị đình chỉ"; "Tạm khóa" chỉ cho khóa đăng nhập do nhập sai), **Phát hành** ("Bản nháp" / "Đã phát hành"; ở admin-web chỉ còn trong nhãn Nhật ký vì UC-18 không làm), **Ngừng sử dụng** không có kích hoạt lại ở R1.0. Chi tiết: [`docs/ui/admin-flow-review.md`](../../../docs/ui/admin-flow-review.md).
 - Nhãn trên Figma ghi kiểu mới hoặc tiếng Anh: theo quy tắc này và ghi vào `docs/ui/design-gaps.md`; Figma do nhóm tự cập nhật.
 
 ## Thiếu sót thiết kế
