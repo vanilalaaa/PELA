@@ -1,7 +1,7 @@
 import type { components } from '@pela/api-contract'
 import data from '@pela/fixtures/mock/app-ratings.json'
 import { addDays, todayVn } from '@/core/format'
-import type { DashboardDto, RatingItemDto, RatingsDto } from '../pendingContracts'
+import type { DashboardDto, RatingItemDto, RatingsDto } from '../dashboardDtos'
 
 type LogEntry = components['schemas']['AdminLogEntry']
 
@@ -10,10 +10,9 @@ type LogEntry = components['schemas']['AdminLogEntry']
  * để các `Api*Repository` thật chạy nguyên vẹn. Số người học, cấp độ, bài học lấy từ CÙNG kho với trang Tài khoản người học
  * (8 seed + 40 mẫu FE); thao tác gần đây lấy từ nhật ký giả của A1, nên bấm một dòng sẽ tìm thấy đúng dòng ở Nhật ký.
  *
- * Chỗ KHÔNG giống server thật (đánh dấu ở đây): `previous` của Dashboard (API-71); `stars`, `range=week`, `reviewer` của
- * Đánh giá app (API-72). Giá trị xác định theo ngày hiện tại (không random).
+ * Giá trị xác định theo ngày hiện tại (không random). Kịch bản `noprevious`, `noreviewer` mô phỏng server chưa trả các trường
+ * tùy chọn `previous` (API-71) và `reviewer` (API-72).
  */
-export const MOCK_PENDING_FIELDS = ['GET /admin/dashboard: previous (API-71)', 'GET /admin/app-ratings: stars, range=week, reviewer (API-72)'] as const
 
 /** Một người học như server giả Dashboard cần thấy (đọc từ kho Tài khoản người học). */
 export interface MockLearnerFact {
@@ -32,8 +31,8 @@ export interface MockDashboardOptions {
   now?: () => number
   latencyMs?: number
   /**
-   * `empty`, `error`, `forbidden`, `authsync` (có tài khoản chưa đồng bộ đình chỉ), `noprevious` (như backend chưa có API-71: không trả
-   * `previous`), `error-after-first` (lần gọi thứ hai tới mỗi endpoint trả 500, các lần khác bình thường: thử lỗi khi đổi kỳ hoặc đổi trang).
+   * `empty`, `error`, `forbidden`, `authsync` (có tài khoản chưa đồng bộ đình chỉ), `noprevious` / `noreviewer` (server không trả trường tùy chọn
+   * `previous` / `reviewer`), `error-after-first` (lần gọi thứ hai tới mỗi endpoint trả 500, các lần khác bình thường: thử lỗi khi đổi kỳ hoặc đổi trang).
    */
   scenario?: string | null
 }
@@ -143,7 +142,6 @@ export function createMockDashboardServer(options: MockDashboardOptions) {
       learnersByLevel: byLevel,
       recentActivity: empty ? [] : options.recentActivity(RECENT),
       pendingAuthSync: scenario === 'authsync' ? 2 : 0,
-      // PENDING API-71
       previous: scenario === 'noprevious' ? undefined : {
         newLearners: prev.reduce((s, p) => s + p.count, 0),
         newLearnerSeries: prev,
@@ -163,7 +161,7 @@ export function createMockDashboardServer(options: MockDashboardOptions) {
       points = Array.from({ length: TREND_PERIODS }, (_, i) => addMonths(last, i - (TREND_PERIODS - 1)))
       key = monthStart
     } else if (range === 'week') {
-      // PENDING API-72: kỳ tuần là 7 ngày gần nhất, mỗi điểm một ngày.
+      // Kỳ tuần: 7 ngày gần nhất, mỗi điểm một ngày.
       points = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6))
       key = (d) => d
     } else {
@@ -199,8 +197,7 @@ export function createMockDashboardServer(options: MockDashboardOptions) {
         comment: r.comment,
         appVersion: data.appVersion,
         createdAt: r.createdAt,
-        // PENDING API-72
-        reviewer: who ? { userId: who.userId, fullName: who.fullName, avatarUrl: who.avatarUrl } : null,
+        ...(scenario === 'noreviewer' ? {} : { reviewer: who ? { userId: who.userId, fullName: who.fullName, avatarUrl: who.avatarUrl } : null }),
       }
     })
     const body: RatingsDto = { summary: summary(all), trend: trend(range, all), items, page, limit, total: filtered.length }

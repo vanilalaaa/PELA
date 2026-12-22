@@ -77,7 +77,7 @@ export async function bootstrap(): Promise<UseCases> {
       scenario: new URLSearchParams(window.location.search).get('mockScenario'),
     })
     repo = createApiAuthRepository(mockApi.client)
-    dash = wireDashboard({ client: mockApi.client, mock: true })
+    dash = wireDashboard({ client: mockApi.client })
     // Server giả Listening (cùng ApiRepository chạy trên một fetch giả); kho lưu localStorage để sống qua lần tải lại trang.
     listening = await wireListening({
       client: null,
@@ -129,7 +129,7 @@ export async function bootstrap(): Promise<UseCases> {
     reports = await wireReports({ client: apiClient })
     writing = await wireWriting({ client: apiClient, uploader: createSignedFileUploader(apiClient) })
     adminDir = await wireAdminDirectory({ client: apiClient })
-    dash = wireDashboard({ client: apiClient, mock: false })
+    dash = wireDashboard({ client: apiClient })
   }
   return { auth: createAuthUseCases(repo, tokenStore), listening, learners, reports, writing, ...adminDir, ...dash, serverClock }
 }

@@ -79,10 +79,3 @@ export interface RatingsQuery {
   page: number
   pageSize: number
 }
-
-/** Điều server hỗ trợ ở Đánh giá app (API-72): ẩn phần chưa có ở chế độ API. */
-export interface RatingsCapabilities {
-  starsFilter: boolean
-  weekRange: boolean
-  reviewer: boolean
-}
