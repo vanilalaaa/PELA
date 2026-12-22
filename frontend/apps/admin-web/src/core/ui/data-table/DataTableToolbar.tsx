@@ -1,7 +1,7 @@
 import { MagnifyingGlass } from '@phosphor-icons/react'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { PERIODS, todayVn, validateDateRange, type DateRangeError } from '@/core/format'
+import { PERIODS, todayVn, validateDateRange, type DateRangeError, type Period } from '@/core/format'
 import type { TableUrl } from '@/core/hooks/useTableUrlState'
 import { Button } from '../button'
 import { Input } from '../input'
@@ -16,6 +16,8 @@ export interface SelectFilter {
   label: string
   allLabel: string
   options: { value: string; label: string }[]
+  /** Nhóm lựa chọn (`<optgroup>`) đặt sau các lựa chọn rời; dùng khi danh sách dài và có tiêu đề nhóm. */
+  groups?: { label: string; options: { value: string; label: string }[] }[]
 }
 
 const selectClass = 'h-12 cursor-pointer rounded-input border-2 border-gray-200 bg-white px-3 font-semibold text-gray-900 outline-none focus:border-blue-500'
@@ -30,6 +32,8 @@ export function DataTableToolbar({
   selects = [],
   dateRange = false,
   periods = false,
+  periodOptions = PERIODS,
+  leading,
   dateLabels,
   children,
 }: {
@@ -40,6 +44,10 @@ export function DataTableToolbar({
   dateRange?: boolean
   /** Nút kỳ nhanh Ngày / Tuần / Tháng / Năm đặt khoảng ngày (cần `dateRange` và `period` ở schema của trang). */
   periods?: boolean
+  /** Các kỳ hiện ra khi `periods` (mặc định cả bốn; Nhật ký chỉ có Tuần / Tháng / Năm). */
+  periodOptions?: readonly Period[]
+  /** Điều khiển riêng của trang đặt trước các bộ lọc (vd. chọn Admin). */
+  leading?: ReactNode
   /** Nhãn của hai ô ngày khi cần nói rõ ngày nào (vd. "Đăng ký từ ngày"); mặc định "Từ ngày" / "Đến ngày". */
   dateLabels?: { from: string; to: string }
   children?: ReactNode
@@ -93,6 +101,7 @@ export function DataTableToolbar({
           <Input type="search" aria-label={searchLabel} placeholder={searchLabel} value={draft} onChange={(e) => setDraft(e.target.value)} className="pl-11" />
         </div>
       ) : null}
+      {leading}
       {selects.map((s) => (
         <select
           key={s.key}
@@ -107,11 +116,20 @@ export function DataTableToolbar({
               {o.label}
             </option>
           ))}
+          {s.groups?.map((g) => (
+            <optgroup key={g.label} label={g.label}>
+              {g.options.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </optgroup>
+          ))}
         </select>
       ))}
       {dateRange && periods ? (
         <div role="group" aria-label={t('table.period.label')} className="flex h-12 items-center gap-1 rounded-full bg-gray-100 p-1">
-          {PERIODS.map((p) => (
+          {periodOptions.map((p) => (
             <button
               key={p}
               type="button"

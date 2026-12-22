@@ -1011,5 +1011,161 @@
       "open": "Xem đề có sẵn",
       "others": "và {{count}} đề khác."
     }
+  },
+  "activity": {
+    "intro": "Nhật ký không chỉnh sửa hay xóa được.",
+    "caption": "Nhật ký thao tác của Admin",
+    "cols": {
+      "time": "Thời gian",
+      "admin": "Admin thực hiện",
+      "action": "Hành động",
+      "target": "Đối tượng",
+      "detail": "Chi tiết"
+    },
+    "view": "Xem",
+    "viewFor": "Xem chi tiết thao tác lúc {{time}} của {{admin}}",
+    "unknownAdmin": "Admin đã xóa",
+    "filters": {
+      "admin": "Admin",
+      "adminPlaceholder": "Gõ tên hoặc chọn",
+      "adminNone": "Không có kết quả phù hợp",
+      "adminClear": "Bỏ chọn Admin",
+      "adminList": "Danh sách Admin",
+      "action": "Hành động",
+      "allActions": "Tất cả",
+      "wholeGroup": "Cả nhóm {{group}}"
+    },
+    "empty": {
+      "title": "Chưa có thao tác nào",
+      "body": "Khi Admin thực hiện thao tác, nhật ký sẽ hiện ở đây."
+    },
+    "group": {
+      "create": "Tạo",
+      "update": "Sửa",
+      "delete": "Xóa",
+      "publish": "Phát hành",
+      "retire": "Ngừng sử dụng",
+      "suspend": "Đình chỉ",
+      "unsuspend": "Gỡ đình chỉ",
+      "ignoreReport": "Bỏ qua report",
+      "resolveReport": "Xử lý xong"
+    },
+    "type": {
+      "question_create": "Tạo đề trong Question Bank",
+      "question_update": "Sửa đề trong Question Bank",
+      "question_retire": "Ngừng sử dụng đề",
+      "listening_clip_create": "Tạo bài nghe",
+      "listening_clip_update": "Sửa bài nghe",
+      "listening_clip_retire": "Ngừng sử dụng bài nghe",
+      "import_job_save": "Lưu job nhập vào kho",
+      "roadmap_import_save": "Lưu lộ trình từ CSV",
+      "import_update_preview": "Sửa bản xem trước khi nhập",
+      "import_reprocess": "Xử lý lại tệp nhập",
+      "import_cancel": "Hủy job nhập",
+      "topic_update": "Sửa Topic",
+      "topic_publish": "Phát hành Topic",
+      "topic_delete": "Xóa Topic",
+      "survey_mapping_update": "Sửa ánh xạ khảo sát",
+      "admin_update_profile": "Sửa hồ sơ Admin",
+      "user_delete": "Xóa tài khoản",
+      "user_suspend": "Đình chỉ tài khoản",
+      "user_unsuspend": "Gỡ đình chỉ tài khoản",
+      "report_ban": "Đình chỉ từ Report",
+      "report_ignore": "Bỏ qua report",
+      "report_auto_close": "Tự động đóng report",
+      "app_report_resolve": "Xử lý xong báo lỗi",
+      "app_report_dismiss": "Bỏ qua báo lỗi"
+    },
+    "entity": {
+      "user": "Tài khoản",
+      "user_report": "Report người dùng",
+      "app_report": "Báo lỗi ứng dụng",
+      "question_bank": "Question Bank",
+      "listening_clip": "Bài nghe",
+      "topic": "Topic",
+      "import_job": "Job nhập",
+      "survey_level_rule": "Quy tắc khảo sát"
+    },
+    "detail": {
+      "title": "Chi tiết thay đổi",
+      "meta": "{{admin}} · {{target}} · {{time}}",
+      "field": "Trường",
+      "before": "Trước",
+      "after": "Sau",
+      "reason": "Lý do",
+      "key": "Khóa",
+      "value": "Giá trị",
+      "empty": "Thao tác này không có chi tiết thay đổi.",
+      "valueEmpty": "(trống)",
+      "changes": "Các trường đã thay đổi",
+      "raw": "Nội dung chi tiết"
+    }
+  },
+  "admins": {
+    "intro": "Danh sách chỉ để xem. Mọi Admin hiện có quyền ngang nhau.",
+    "caption": "Danh bạ Admin",
+    "searchLabel": "Tìm Admin",
+    "cols": {
+      "name": "Họ tên",
+      "account": "Tài khoản",
+      "role": "Vai trò",
+      "status": "Trạng thái",
+      "joined": "Ngày tham gia"
+    },
+    "role": "Admin",
+    "you": "Bạn",
+    "status": {
+      "active": "Đang hoạt động",
+      "suspended": "Đang bị đình chỉ",
+      "pending_deletion": "Chờ xóa",
+      "deleted": "Đã xóa"
+    },
+    "empty": {
+      "title": "Chưa có Admin nào",
+      "body": "Tài khoản Admin do nhóm phát triển cấp."
+    },
+    "dialog": {
+      "title": "Hồ sơ Admin",
+      "role": "Vai trò",
+      "joined": "Ngày tham gia",
+      "actions30d": "Thao tác 30 ngày",
+      "noCount": "–",
+      "recent": "Hoạt động gần đây",
+      "viewInLog": "Xem trong Nhật ký",
+      "noRecent": "Chưa có hoạt động trong 30 ngày.",
+      "readonly": "Chỉ xem. Không sửa hay đình chỉ được Admin khác.",
+      "notFound": "Không tìm thấy Admin này.",
+      "close": "Đóng"
+    },
+    "footer": "{{count}} Admin · bấm một dòng để xem hồ sơ"
+  },
+  "profile": {
+    "joined": "Admin · tham gia {{date}}",
+    "changeAvatar": "Đổi ảnh đại diện",
+    "avatarHint": "Ảnh JPG hoặc PNG.",
+    "uploading": "Đang tải ảnh lên",
+    "fullName": "Họ và tên",
+    "account": "Tài khoản đăng nhập",
+    "accountHint": "Do nhóm phát triển cấp, không đổi được.",
+    "cancel": "Hủy",
+    "save": "Lưu thay đổi",
+    "saving": "Đang lưu",
+    "saved": "Đã lưu hồ sơ",
+    "avatarSaved": "Đã đổi ảnh đại diện",
+    "notFound": "Không tìm thấy hồ sơ này.",
+    "validation": {
+      "nameRequired": "Vui lòng nhập họ và tên.",
+      "nameTooLong": "Họ và tên tối đa {{max}} ký tự."
+    },
+    "errors": {
+      "avatarTooLarge": "Ảnh quá lớn. Dung lượng tối đa {{max}} MB. Vui lòng chọn ảnh khác.",
+      "avatarTooLargeNoMax": "Ảnh quá lớn. Vui lòng chọn ảnh nhỏ hơn.",
+      "avatarUnsupported": "Chỉ nhận ảnh JPG hoặc PNG. Vui lòng chọn ảnh khác.",
+      "invalid": "Thông tin chưa hợp lệ. Vui lòng kiểm tra lại.",
+      "forbidden": "Không có quyền thực hiện thao tác này.",
+      "network": "Không thể kết nối tới máy chủ. Vui lòng kiểm tra mạng rồi thử lại.",
+      "server": "Máy chủ đang gặp sự cố. Vui lòng thử lại sau.",
+      "unknown": "Không thể lưu. Vui lòng thử lại."
+    }
   }
 }

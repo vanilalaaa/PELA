@@ -13,7 +13,8 @@ export interface Sort {
 export interface TableUrlSchema {
   sortable?: readonly string[]
   defaultSort?: Sort
-  selects?: Record<string, readonly string[]>
+  /** Giá trị hợp lệ là danh sách đóng, hoặc `RegExp` khi giá trị động (vd. id Admin): giá trị không khớp bị bỏ. */
+  selects?: Record<string, readonly string[] | RegExp>
   /** Khoảng ngày dùng hai khóa URL `from` và `to` (yyyy-mm-dd). */
   dateRange?: boolean
   /** Kỳ nhanh Ngày/Tuần/Tháng/Năm (khóa URL `period`); cần `dateRange`. */
@@ -40,7 +41,8 @@ export function parseTableState(params: URLSearchParams, schema: TableUrlSchema 
   const selects: Record<string, string | null> = {}
   for (const [key, options] of Object.entries(schema.selects ?? {})) {
     const value = params.get(key)
-    selects[key] = value !== null && options.includes(value) ? value : null
+    const valid = value !== null && (options instanceof RegExp ? options.test(value) : options.includes(value))
+    selects[key] = valid ? value : null
   }
 
   let sort: Sort | null = schema.defaultSort ?? null
