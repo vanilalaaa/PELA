@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router'
 import { useUseCases } from '@/app/useCases'
 import { formatDate, formatNumber } from '@/core/format'
 import { useDocumentTitle } from '@/core/hooks/useDocumentTitle'
+import { useLastSuccess } from '@/core/hooks/useLastSuccess'
 import { COMPACT_QUERY, useMediaQuery } from '@/core/hooks/useMediaQuery'
 import { useTableUrlState, type TableUrlSchema } from '@/core/hooks/useTableUrlState'
 import { Avatar } from '@/core/ui/avatar'
@@ -12,12 +13,13 @@ import { LineChart } from '@/core/ui/charts/line-chart'
 import { DataTable, type Column } from '@/core/ui/data-table/DataTable'
 import { DataTableToolbar } from '@/core/ui/data-table/DataTableToolbar'
 import { EmptyState } from '@/core/ui/empty-state'
+import { ErrorState } from '@/core/ui/error-state'
 import { cn } from '@/core/ui/lib/cn'
 import { PeriodTabs } from '@/core/ui/period-tabs'
 import { Skeleton } from '@/core/ui/skeleton'
 import { filledStars, isAllZero, starDistribution } from '../application/dashboardStats'
 import { dayMonth, periodParts } from '../application/periodLabels'
-import { periodView } from '../application/periodView'
+import { periodView, ratingsFailure } from '../application/periodView'
 import { RATING_RANGES, type AppRating, type RatingRange, type RatingsPage as RatingsData } from '../application/types'
 import { useAppRatings } from './useDashboardData'
 
@@ -43,6 +45,7 @@ function Stars({ value, size = 16, label }: { value: number; size?: number; labe
 /**
  * Đánh giá app (UC-20 A1, Figma 976:57643): điểm trung bình, phân bố số sao, trung bình theo thời gian (SRS; Figma chưa có,
  * GAP-122), danh sách đánh giá mới nhất trước. Lọc số sao, kỳ Tuần, cột Học viên chỉ có khi server hỗ trợ (API-72).
+ * Lần tải sau lỗi thì giữ dữ liệu đã có: lỗi khi đổi trang/lọc chỉ báo ở khung bảng, lỗi khi đổi kỳ chỉ báo ở khung biểu đồ.
  */
 export function RatingsPage() {
   const { t } = useTranslation()
@@ -56,9 +59,12 @@ export function RatingsPage() {
   const stars = caps.starsFilter && url.state.selects.stars ? Number(url.state.selects.stars) : null
   const query = useMemo(() => ({ range, stars, page: url.state.page, pageSize: url.state.pageSize }), [range, stars, url.state.page, url.state.pageSize])
   const result = useAppRatings(query)
-  const data = result.data
+  const data = useLastSuccess(result.data, result.dataUpdatedAt, result.isPlaceholderData).data
   const rows = useMemo(() => data?.items ?? [], [data])
-  const view = periodView(range, data?.range ?? null, { isFetching: result.isFetching, isError: result.isError })
+  const fetchState = { isFetching: result.isFetching, isError: result.isError }
+  const view = periodView(range, data?.range ?? null, fetchState)
+  const failure = ratingsFailure(range, data?.range ?? null, fetchState)
+  const retry = () => void result.refetch()
 
   const setRange = (next: RatingRange) =>
     setParams(
@@ -100,7 +106,7 @@ export function RatingsPage() {
     },
     { id: 'createdAt', header: t('ratings.cols.date'), cell: (r) => <span className="whitespace-nowrap text-gray-500">{formatDate(r.createdAt)}</span>, width: '10rem' },
   ]
-  const status: 'loading' | 'error' | 'ready' = result.isError ? 'error' : data ? 'ready' : 'loading'
+  const status: 'loading' | 'error' | 'ready' = failure === 'all' || failure === 'list' ? 'error' : data ? 'ready' : 'loading'
 
   return (
     <div className="flex flex-1 flex-col">
@@ -113,7 +119,7 @@ export function RatingsPage() {
             {t('pages.ratings')}
           </h1>
         </div>
-        {result.isError && !data ? null : !data ? (
+        {failure === 'all' ? null : !data ? (
           <output aria-label={t('common.loading')} className="grid grid-cols-[20rem_minmax(0,1fr)] gap-4.5">
             <Skeleton className="h-40 rounded-2xl" />
             <Skeleton className="h-40 rounded-2xl" />
@@ -121,7 +127,7 @@ export function RatingsPage() {
         ) : (
           <>
             <Summary data={data} />
-            <TrendCard data={data} selected={range} pending={view.pendingRange} ranges={ranges} onRange={setRange} />
+            <TrendCard data={data} selected={range} pending={view.pendingRange} failed={failure === 'trend'} onRetry={retry} ranges={ranges} onRange={setRange} />
           </>
         )}
       </div>
@@ -135,7 +141,7 @@ export function RatingsPage() {
           getRowId={(r) => r.ratingId}
           status={status}
           isFetching={result.isFetching && result.isPlaceholderData}
-          onRetry={() => void result.refetch()}
+          onRetry={retry}
           url={url}
           emptyState={<EmptyState title={t('ratings.empty.title')} description={t('ratings.empty.body')} />}
           toolbar={
@@ -193,18 +199,22 @@ function Summary({ data }: { data: RatingsData }) {
 
 /**
  * Trục và tooltip theo kỳ của dữ liệu xu hướng (`data.range`), không theo kỳ vừa chọn: trong lúc tải kỳ mới vẫn hiện biểu đồ
- * kỳ cũ, làm mờ, nút kỳ mới báo đang tải.
+ * kỳ cũ, làm mờ, nút kỳ mới báo đang tải. Kỳ mới tải lỗi (`failed`): chỉ khung biểu đồ báo lỗi, bộ chọn kỳ vẫn dùng được.
  */
 function TrendCard({
   data,
   selected,
   pending,
+  failed,
+  onRetry,
   ranges,
   onRange,
 }: {
   data: RatingsData
   selected: RatingRange
   pending: RatingRange | null
+  failed: boolean
+  onRetry: () => void
   ranges: readonly RatingRange[]
   onRange: (r: RatingRange) => void
 }) {
@@ -230,7 +240,9 @@ function TrendCard({
         </div>
       </div>
       <div aria-busy={pending !== null} className={cn(pending !== null && 'opacity-60 transition-opacity')}>
-        {empty ? (
+        {failed ? (
+          <ErrorState className="py-4" onRetry={onRetry} />
+        ) : empty ? (
           <p className="py-8 text-center text-gray-500 compact:py-5">{t('ratings.trendEmpty')}</p>
         ) : (
           <LineChart

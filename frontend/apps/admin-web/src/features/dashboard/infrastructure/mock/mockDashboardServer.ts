@@ -31,7 +31,10 @@ export interface MockDashboardOptions {
   recentActivity: (limit: number) => LogEntry[]
   now?: () => number
   latencyMs?: number
-  /** `empty`, `error`, `forbidden`, `authsync` (có tài khoản chưa đồng bộ đình chỉ), `noprevious` (như backend chưa có API-71: không trả `previous`). */
+  /**
+   * `empty`, `error`, `forbidden`, `authsync` (có tài khoản chưa đồng bộ đình chỉ), `noprevious` (như backend chưa có API-71: không trả
+   * `previous`), `error-after-first` (lần gọi thứ hai tới mỗi endpoint trả 500, các lần khác bình thường: thử lỗi khi đổi kỳ hoặc đổi trang).
+   */
   scenario?: string | null
 }
 
@@ -69,6 +72,7 @@ export function createMockDashboardServer(options: MockDashboardOptions) {
   const latency = options.latencyMs ?? 0
   const scenario = options.scenario ?? null
   const empty = scenario === 'empty'
+  const calls = new Map<string, number>()
 
   const at = (daysAgo: number, time: string) => new Date(`${addDays(todayVn(now()), -daysAgo)}T${time}:00+07:00`).toISOString()
   const ratings = (): MockRating[] =>
@@ -210,6 +214,11 @@ export function createMockDashboardServer(options: MockDashboardOptions) {
       if (scenario === 'error') return fail(500, 'INTERNAL_ERROR')
       const url = new URL(req.url)
       const path = url.pathname.replace(/^.*\/v1/, '')
+      if (scenario === 'error-after-first') {
+        const n = (calls.get(path) ?? 0) + 1
+        calls.set(path, n)
+        if (n === 2) return fail(500, 'INTERNAL_ERROR')
+      }
       if (req.method.toUpperCase() === 'GET' && path === '/admin/dashboard') return dashboard(url.searchParams)
       if (req.method.toUpperCase() === 'GET' && path === '/admin/app-ratings') return appRatings(url.searchParams)
       return fail(404, 'NOT_FOUND')

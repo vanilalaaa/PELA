@@ -133,6 +133,20 @@ describe('Dashboard', () => {
     expect(screen.getByRole('button', { name: t('common.retry') })).toBeInTheDocument()
   })
 
+  it('đổi kỳ mà lỗi (lần gọi thứ hai): giữ thẻ số liệu, chỉ khung biểu đồ báo lỗi; bộ chọn kỳ vẫn dùng được, Thử lại tải được', async () => {
+    const { user } = await setup('/', { scenario: 'error-after-first' })
+    await loaded()
+    await user.click(screen.getByRole('button', { name: t('dashboard.periods.year') }))
+    const charts = await screen.findByRole('region', { name: t('dashboard.charts.title') })
+    expect(within(charts).getByText(t('state.error.title'))).toBeInTheDocument()
+    expect(within(screen.getByRole('link', { name: new RegExp(t('dashboard.cards.learners')) })).getByText('48')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: t('dashboard.recent.title') })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: t('dashboard.periods.year') })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(within(charts).getByRole('button', { name: t('common.retry') }))
+    expect(await screen.findByText(/^12 tháng gần nhất \d{2}\/\d{4} – /)).toBeInTheDocument()
+    expect(screen.queryByText(t('state.error.title'))).not.toBeInTheDocument()
+  })
+
   it('bấm một thao tác gần đây → Nhật ký trang 1, tô sáng đúng dòng rồi tự tắt sau 4 giây và bỏ tham số (replace)', async () => {
     const { router, user } = await setup()
     await loaded()
@@ -193,6 +207,37 @@ describe('Đánh giá app', () => {
     const ticks = within(screen.getByRole('table', { name: t('ratings.trendTitle') })).getAllByRole('row').slice(1).map((r) => r.firstElementChild?.textContent)
     expect(new Set(ticks).size).toBe(ticks.length)
     expect(screen.getByRole('button', { name: t('dashboard.periods.year') })).not.toHaveAttribute('aria-busy')
+  })
+
+  it('đổi trang mà lỗi (lần gọi thứ hai): chỉ khung bảng báo lỗi, giữ Điểm TB, Phân bố sao, biểu đồ và bộ chọn kỳ', async () => {
+    const { router, user } = await setup('/ratings', { scenario: 'error-after-first' })
+    await screen.findByText(t('ratings.count', { formatted: '45' }))
+    await user.click(screen.getByRole('button', { name: t('table.next') }))
+    await waitFor(() => expect(search(router).get('page')).toBe('2'))
+    const alert = await screen.findByRole('alert')
+    expect(within(alert).getByText(t('state.error.title'))).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: t('ratings.trendTitle') })).queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByText(t('ratings.count', { formatted: '45' }))).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: t('ratings.distribution') })).toBeInTheDocument()
+    expect(screen.getByRole('slider', { name: t('ratings.trendTitle') })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: t('dashboard.periods.year') })).toBeEnabled()
+    await user.click(within(alert).getByRole('button', { name: t('common.retry') }))
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    expect(screen.getAllByRole('row').filter((r) => r.closest('table')?.getAttribute('aria-label') === t('ratings.caption')).length).toBeGreaterThan(1)
+  })
+
+  it('đổi kỳ mà lỗi (lần gọi thứ hai): chỉ khung biểu đồ báo lỗi, bảng và thẻ tổng hợp giữ dữ liệu, bộ chọn kỳ vẫn dùng được', async () => {
+    const { user } = await setup('/ratings', { scenario: 'error-after-first' })
+    await screen.findByText(t('ratings.count', { formatted: '45' }))
+    await user.click(screen.getByRole('button', { name: t('dashboard.periods.year') }))
+    const trend = screen.getByRole('region', { name: t('ratings.trendTitle') })
+    expect(await within(trend).findByRole('alert')).toBeInTheDocument()
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(screen.getByText(t('ratings.count', { formatted: '45' }))).toBeInTheDocument()
+    expect(screen.getAllByRole('row').filter((r) => r.closest('table')?.getAttribute('aria-label') === t('ratings.caption')).length).toBeGreaterThan(1)
+    await user.click(screen.getByRole('button', { name: t('dashboard.periods.month') }))
+    await waitFor(() => expect(within(trend).queryByRole('alert')).not.toBeInTheDocument())
+    expect(screen.getByRole('slider', { name: t('ratings.trendTitle') }).getAttribute('aria-valuetext')).toMatch(/^Tuần từ /)
   })
 
   it('bình luận chỉ có ở 1–3 sao; 4–5 sao hiện "—"', async () => {

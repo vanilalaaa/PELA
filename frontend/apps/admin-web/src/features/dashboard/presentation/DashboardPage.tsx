@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router'
 import { useSession } from '@/app/session/sessionStore'
 import { formatDate, formatNumber, formatTime } from '@/core/format'
 import { useDocumentTitle } from '@/core/hooks/useDocumentTitle'
+import { useLastSuccess } from '@/core/hooks/useLastSuccess'
 import { ActionTag } from '@/core/ui/action-tag'
 import { Avatar } from '@/core/ui/avatar'
 import { BarChart } from '@/core/ui/charts/bar-chart'
@@ -26,6 +27,7 @@ const RECENT_SHOWN = 5
 /**
  * Trang chủ (UC-20, Figma 976:57308): lời chào, 3 thẻ số liệu (bấm được), hai biểu đồ theo kỳ Tuần/Tháng/Năm (`?range=`),
  * hoạt động gần đây dẫn sang Nhật ký có tô sáng. Phần so sánh kỳ trước (API-71) chỉ hiện khi server trả.
+ * Đổi kỳ mà lỗi: giữ số liệu đã có, chỉ khung biểu đồ báo lỗi kèm Thử lại; bộ chọn kỳ vẫn dùng được.
  */
 export function DashboardPage() {
   const { t } = useTranslation()
@@ -34,7 +36,8 @@ export function DashboardPage() {
   const range: DashboardRange = DASHBOARD_RANGES.find((r) => r === params.get('range')) ?? 'week'
   const me = useSession((s) => s.me)
   const query = useDashboard(range)
-  const data = query.data
+  const shown = useLastSuccess(query.data, query.dataUpdatedAt, query.isPlaceholderData)
+  const data = shown.data
   const name = greetingName(me?.fullName)
   const view = periodView(range, data?.range ?? null, { isFetching: query.isFetching, isError: query.isError })
 
@@ -53,8 +56,8 @@ export function DashboardPage() {
           <h1 data-page-title tabIndex={-1} className="font-display text-title font-bold text-gray-900 outline-none">
             {name ? t('dashboard.greeting', { name }) : t('pages.dashboard')}
           </h1>
-          {query.dataUpdatedAt && data ? (
-            <p className="font-semibold text-gray-500">{t('dashboard.updatedAt', { time: formatTime(query.dataUpdatedAt), date: formatDate(query.dataUpdatedAt) })}</p>
+          {shown.at && data ? (
+            <p className="font-semibold text-gray-500">{t('dashboard.updatedAt', { time: formatTime(shown.at), date: formatDate(shown.at) })}</p>
           ) : null}
         </header>
 
@@ -63,14 +66,20 @@ export function DashboardPage() {
         ) : !data ? (
           <DashboardSkeleton />
         ) : (
-          <div className={query.isFetching && query.isPlaceholderData ? 'flex flex-col gap-4.5 opacity-60 transition-opacity' : 'flex flex-col gap-4.5'} aria-busy={query.isFetching}>
+          <div className={view.pendingRange !== null ? 'flex flex-col gap-4.5 opacity-60 transition-opacity' : 'flex flex-col gap-4.5'} aria-busy={query.isFetching}>
             {data.pendingAuthSync > 0 ? <InlineAlert>{t('dashboard.authSync', { count: data.pendingAuthSync })}</InlineAlert> : null}
             <StatCards data={data} />
-            <ChartsHeader data={data} selected={range} pending={view.pendingRange} onRange={setRange} />
-            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,26rem)] gap-4.5 max-[1279px]:grid-cols-1">
-              <NewLearnersCard data={data} />
-              <LevelsCard data={data} />
-            </div>
+            <ChartsHeader data={data} selected={range} pending={view.pendingRange} failed={view.failedRange !== null} onRange={setRange} />
+            {view.failedRange !== null ? (
+              <section aria-label={t('dashboard.charts.title')} className="rounded-2xl border border-gray-300 bg-white shadow-sm">
+                <ErrorState className="py-8" onRetry={() => void query.refetch()} />
+              </section>
+            ) : (
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,26rem)] gap-4.5 max-[1279px]:grid-cols-1">
+                <NewLearnersCard data={data} />
+                <LevelsCard data={data} />
+              </div>
+            )}
             <RecentActivity data={data} />
           </div>
         )}
@@ -152,8 +161,23 @@ function rangeText(range: DashboardRange, from: string, to: string, t: (k: strin
     : t('dashboard.charts.rangeDays', { label: t(`dashboard.range.${range}`), from: dayMonth(from), to: fullDate(to) })
 }
 
-/** Dòng khoảng ngày và "so với …" theo kỳ của dữ liệu đang hiện (`data.range`), không theo kỳ vừa chọn đang tải. */
-function ChartsHeader({ data, selected, pending, onRange }: { data: DashboardData; selected: DashboardRange; pending: DashboardRange | null; onRange: (r: DashboardRange) => void }) {
+/**
+ * Dòng khoảng ngày và "so với …" theo kỳ của dữ liệu đang hiện (`data.range`), không theo kỳ vừa chọn đang tải.
+ * Kỳ vừa chọn tải lỗi (`failed`): bỏ dòng này vì biểu đồ không hiện.
+ */
+function ChartsHeader({
+  data,
+  selected,
+  pending,
+  failed,
+  onRange,
+}: {
+  data: DashboardData
+  selected: DashboardRange
+  pending: DashboardRange | null
+  failed: boolean
+  onRange: (r: DashboardRange) => void
+}) {
   const { t } = useTranslation()
   const range = data.range
   const prev = data.previous?.newLearnerSeries
@@ -166,10 +190,12 @@ function ChartsHeader({ data, selected, pending, onRange }: { data: DashboardDat
   return (
     <div className="flex flex-wrap items-center gap-3">
       <h2 className="font-display text-heading font-bold text-gray-900">{t('dashboard.charts.title')}</h2>
-      <p className="text-caption font-semibold text-gray-500">
-        {rangeText(range, data.from, data.to, t)}
-        {compare ? ` · ${compare}` : ''}
-      </p>
+      {failed ? null : (
+        <p className="text-caption font-semibold text-gray-500">
+          {rangeText(range, data.from, data.to, t)}
+          {compare ? ` · ${compare}` : ''}
+        </p>
+      )}
       <div className="ml-auto">
         <PeriodTabs label={t('dashboard.charts.periodLabel')} value={selected} pendingValue={pending} onChange={onRange} options={DASHBOARD_RANGES.map((r) => ({ value: r, label: t(`dashboard.periods.${r}`) }))} />
       </div>
