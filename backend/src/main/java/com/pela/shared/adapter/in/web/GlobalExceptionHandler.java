@@ -1,5 +1,6 @@
 package com.pela.shared.adapter.in.web;
 
+import com.pela.shared.application.port.out.ClockPort;
 import com.pela.shared.domain.exception.ConflictException;
 import com.pela.shared.domain.exception.ForbiddenException;
 import com.pela.shared.domain.exception.LockedException;
@@ -10,8 +11,11 @@ import com.pela.shared.domain.exception.TooManyRequestsException;
 import com.pela.shared.domain.exception.UnauthorizedException;
 import com.pela.shared.domain.exception.ValidationFailedException;
 import jakarta.validation.ConstraintViolationException;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalLong;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -35,6 +39,15 @@ public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    /** Các trường thời điểm trong {@code details} cho biết khi nào thử lại được. */
+    private static final List<String> RETRY_AT_FIELDS = List.of("lockedUntil", "resetsAt", "nextAttemptAt");
+
+    private final ClockPort clock;
+
+    public GlobalExceptionHandler(ClockPort clock) {
+        this.clock = clock;
+    }
+
     @ExceptionHandler(PelaException.class)
     ResponseEntity<ApiErrorResponse> handleBusiness(PelaException ex) {
         HttpStatus status = switch (ex) {
@@ -48,7 +61,30 @@ public class GlobalExceptionHandler {
             case ServiceUnavailableException e -> HttpStatus.SERVICE_UNAVAILABLE;
             default -> HttpStatus.BAD_REQUEST;
         };
-        return respond(status, ApiErrorResponse.of(ex.code(), ex.getMessage(), ex.details()));
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(status);
+        if (status == HttpStatus.TOO_MANY_REQUESTS || status == HttpStatus.LOCKED) {
+            retryAfterSeconds(ex.details()).ifPresent(
+                    seconds -> response.header(HttpHeaders.RETRY_AFTER, Long.toString(seconds)));
+        }
+        return response.body(ApiErrorResponse.of(ex.code(), ex.getMessage(), ex.details()));
+    }
+
+    /** Header Retry-After (API-29); rỗng khi lỗi không gắn với thời gian chờ, vd khoá Final Test chờ đủ sao. */
+    private OptionalLong retryAfterSeconds(Object details) {
+        if (!(details instanceof Map<?, ?> map)) {
+            return OptionalLong.empty();
+        }
+        if (map.get("retryAfterSeconds") instanceof Number seconds) {
+            return OptionalLong.of(Math.max(1, seconds.longValue()));
+        }
+        for (String field : RETRY_AT_FIELDS) {
+            if (map.get(field) != null) {
+                Duration wait = Duration.between(clock.now(), Instant.parse(map.get(field).toString()));
+                // Làm tròn lên để client không gọi lại sớm hơn một giây
+                return OptionalLong.of(Math.max(1, wait.plusMillis(999).toSeconds()));
+            }
+        }
+        return OptionalLong.empty();
     }
 
     /** Bean Validation trên body (@Valid). */
