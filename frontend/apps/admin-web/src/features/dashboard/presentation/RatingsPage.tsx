@@ -12,7 +12,6 @@ import { DataTable, type Column } from '@/core/ui/data-table/DataTable'
 import { DataTableToolbar } from '@/core/ui/data-table/DataTableToolbar'
 import { EmptyState } from '@/core/ui/empty-state'
 import { cn } from '@/core/ui/lib/cn'
-import { OfflineBanner } from '@/core/ui/offline-banner'
 import { PeriodTabs } from '@/core/ui/period-tabs'
 import { Skeleton } from '@/core/ui/skeleton'
 import { filledStars, isAllZero, starDistribution } from '../application/dashboardStats'
@@ -98,7 +97,6 @@ export function RatingsPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <OfflineBanner />
       <div className="flex shrink-0 flex-col gap-4.5 px-7 pt-6">
         <div className="flex items-center gap-3">
           <Link to="/" aria-label={t('ratings.back')} className="flex size-10 items-center justify-center rounded-lg text-gray-700 hover:bg-gray-100">

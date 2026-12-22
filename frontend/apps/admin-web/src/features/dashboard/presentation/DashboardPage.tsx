@@ -11,7 +11,6 @@ import { BarChart } from '@/core/ui/charts/bar-chart'
 import { LineChart } from '@/core/ui/charts/line-chart'
 import { ErrorState } from '@/core/ui/error-state'
 import { InlineAlert } from '@/core/ui/inline-alert'
-import { OfflineBanner } from '@/core/ui/offline-banner'
 import { PeriodTabs } from '@/core/ui/period-tabs'
 import { Skeleton } from '@/core/ui/skeleton'
 import { useTargetText } from '@/core/ui/use-target-text'
@@ -47,7 +46,6 @@ export function DashboardPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-auto">
-      <OfflineBanner />
       <div className="flex flex-col gap-4.5 px-7 py-6">
         <header className="flex flex-col gap-1">
           <h1 data-page-title tabIndex={-1} className="font-display text-title font-bold text-gray-900 outline-none">
