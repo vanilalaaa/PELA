@@ -44,11 +44,11 @@ function Body({ adminId, onClose }: { adminId: string; onClose: () => void }) {
           <ErrorState onRetry={() => void detail.refetch()} />
         )
       ) : !data ? (
-        <div role="status" aria-label={t('common.loading')} className="flex flex-col gap-4">
+        <output aria-label={t('common.loading')} className="flex flex-col gap-4">
           <Skeleton className="h-12 w-2/3" />
           <Skeleton className="h-16 w-full" />
           <Skeleton className="h-24 w-full" />
-        </div>
+        </output>
       ) : (
         <>
           <div className="flex items-start justify-between gap-4">

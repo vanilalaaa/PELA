@@ -103,31 +103,33 @@ export function AdminCombobox({ options, value, onChange, loading = false }: { o
         <CaretDown aria-hidden="true" size={16} weight="bold" className="shrink-0 text-blue-500" />
       </div>
       {open ? (
-        <ul id={listId} role="listbox" aria-label={t('activity.filters.adminList')} className="absolute top-12 left-0 z-40 max-h-72 w-72 overflow-auto rounded-xl border border-gray-200 bg-white p-1.5 shadow-md">
-          {loading ? (
-            <li className="px-3 py-2 text-gray-500">{t('common.loading')}</li>
-          ) : matches.length === 0 ? (
-            <li className="px-3 py-2 text-gray-500">{t('activity.filters.adminNone')}</li>
-          ) : (
-            matches.map((o, i) => (
-              <li
-                key={o.adminId}
-                id={`${id}-opt-${o.adminId}`}
-                role="option"
-                aria-selected={o.adminId === value}
-                onMouseDown={(e) => {
-                  e.preventDefault()
-                  choose(o.adminId)
-                }}
-                onMouseEnter={() => setActive(i)}
-                className={cn('cursor-pointer rounded-lg px-3 py-2 font-semibold text-gray-700', i === active && 'bg-blue-50', o.adminId === value && 'text-blue-700')}
-              >
-                {o.fullName}
-                {o.email ? <span className="ml-2 text-caption font-semibold text-gray-400">{o.email}</span> : null}
-              </li>
-            ))
-          )}
-        </ul>
+        loading || matches.length === 0 ? (
+          <output className="absolute top-12 left-0 z-40 block w-72 rounded-xl border border-gray-200 bg-white px-3 py-2 text-gray-500 shadow-md">
+            {loading ? t('common.loading') : t('activity.filters.adminNone')}
+          </output>
+        ) : (
+          // Danh sách gợi ý là <select size> (vai trò listbox và option có sẵn); ô nhập giữ focus và trỏ tới mục đang chọn bằng aria-activedescendant.
+          <select
+            id={listId}
+            size={Math.min(matches.length, 8)}
+            tabIndex={-1}
+            aria-label={t('activity.filters.adminList')}
+            value={matches[active]?.adminId ?? ''}
+            onChange={(e) => choose(e.target.value || null)}
+            onClick={(e) => {
+              if (e.target instanceof HTMLOptionElement && e.target.value) choose(e.target.value)
+            }}
+            // Giữ focus ở ô nhập khi bấm vào danh sách (onBlur của ô nhập sẽ đóng danh sách).
+            onMouseDown={(e) => e.preventDefault()}
+            className="absolute top-12 left-0 z-40 w-72 overflow-auto rounded-xl border border-gray-200 bg-white p-1.5 font-semibold text-gray-700 shadow-md outline-none"
+          >
+            {matches.map((o) => (
+              <option key={o.adminId} id={`${id}-opt-${o.adminId}`} value={o.adminId} className="rounded-lg px-3 py-2">
+                {o.email ? `${o.fullName} · ${o.email}` : o.fullName}
+              </option>
+            ))}
+          </select>
+        )
       ) : null}
     </div>
   )

@@ -65,8 +65,11 @@ describe('Nhật ký hoạt động', () => {
     const combo = screen.getByRole('combobox', { name: t('activity.filters.admin') })
     await user.click(combo)
     await user.type(combo, 'do thanh')
-    const option = await screen.findByRole('option', { name: /Đỗ Thanh Tâm/ })
-    await user.click(option)
+    const list = await screen.findByRole('listbox', { name: t('activity.filters.adminList') })
+    expect(within(list).getAllByRole('option')).toHaveLength(1)
+    expect(combo).toHaveAttribute('aria-expanded', 'true')
+    expect(combo.getAttribute('aria-activedescendant')).toBe(within(list).getByRole('option').id)
+    await user.selectOptions(list, within(list).getByRole('option', { name: /Đỗ Thanh Tâm/ }))
     await waitFor(() => expect(search(router).get('adminId')).toBe('ad000000-0000-4000-8000-000000000005'))
     await waitFor(() => {
       const names = dataRows().map((r) => within(r).queryByText('Đỗ Thanh Tâm'))

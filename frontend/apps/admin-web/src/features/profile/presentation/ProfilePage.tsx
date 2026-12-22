@@ -36,12 +36,12 @@ export function ProfilePage() {
       {query.isError ? (
         <ErrorState onRetry={() => void query.refetch()} />
       ) : !query.data ? (
-        <div role="status" aria-label={t('common.loading')} className="flex w-130 flex-col items-center gap-4 rounded-2xl border border-gray-300 bg-white px-10 py-9">
+        <output aria-label={t('common.loading')} className="flex w-130 flex-col items-center gap-4 rounded-2xl border border-gray-300 bg-white px-10 py-9">
           <Skeleton className="size-28 rounded-full" />
           <Skeleton className="h-7 w-48" />
           <Skeleton className="h-13 w-full" />
           <Skeleton className="h-13 w-full" />
-        </div>
+        </output>
       ) : (
         <ProfileCard profile={query.data} />
       )}
