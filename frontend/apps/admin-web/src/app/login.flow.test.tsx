@@ -88,7 +88,8 @@ describe('Đăng nhập qua server giả', () => {
     const { user } = setup()
     await signIn(user, 'locked@pela.vn')
     expect(await screen.findByText(/Tài khoản tạm khóa đăng nhập do nhập sai nhiều lần/)).toBeInTheDocument()
-    expect(screen.getByText(/Có thể thử lại sau 1[45] phút nữa/)).toBeInTheDocument()
+    // Thời gian còn lại được tính sau lần vẽ đầu (đếm lùi theo giờ server), nên chờ thay vì đọc ngay.
+    expect(await screen.findByText(/Có thể thử lại sau 1[45] phút nữa/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: t('login.submit') })).toBeDisabled()
   })
 
