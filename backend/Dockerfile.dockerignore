@@ -1,0 +1,13 @@
+# Chỉ gửi vào Docker những gì cần để build; .env và khoá không bao giờ nằm trong image
+**
+!backend/gradlew
+!backend/gradle
+!backend/gradle.properties
+!backend/settings.gradle.kts
+!backend/build.gradle.kts
+!backend/src/main
+!db/migrations
+**/.env
+**/.env.*
+**/*.pem
+**/*service-account*.json
