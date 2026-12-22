@@ -243,3 +243,13 @@ describe('mock Tài khoản người học: đình chỉ, gỡ đình chỉ, xó
     expect((await second.learners.get(seedId(2))).status).toBe('active')
   })
 })
+
+describe('mock Tài khoản người học: kịch bản (?mockScenario=)', () => {
+  it('empty: danh sách rỗng; error: 500; forbidden: 403 ADMIN_REQUIRED', async () => {
+    expect((await createMockLearners({ now: () => NOW, scenario: 'empty' }).learners.list(query())).total).toBe(0)
+    const err = await reject(createMockLearners({ now: () => NOW, scenario: 'error' }).learners.list(query()))
+    expect([err.status, err.code]).toEqual([500, 'INTERNAL_ERROR'])
+    const forbidden = await reject(createMockLearners({ now: () => NOW, scenario: 'forbidden' }).learners.list(query()))
+    expect([forbidden.status, forbidden.code]).toEqual([403, 'ADMIN_REQUIRED'])
+  })
+})

@@ -81,6 +81,7 @@ Phụ thuộc hướng vào trong: Presentation → Application → Domain; Infr
 - **Kỳ nhanh Ngày/Tuần/Tháng/Năm** chỉ đặt khoảng ngày (`periodRange` ở `core/format`: hôm nay, 7, 30, 365 ngày tính lùi, giờ Việt Nam); `useTableUrlState` thêm `period` (schema `period: true`) và bỏ kỳ khi khoảng ngày không còn khớp; server không có tham số kỳ.
 - **Xóa** (từng tài khoản): hộp nêu hệ quả BR-33 với số ngày từ `deletionGraceDays` của server, ô "Nhập email {email} để xác nhận" (bỏ khoảng trắng hai đầu, không phân biệt hoa thường, chỉ kiểm ở client), nút khóa tới khi khớp.
 - **UC-16 E1**: xem id của Admin và id không tồn tại cho cùng một lỗi 404 `USER_NOT_FOUND` (trang chi tiết "Không tìm thấy tài khoản", không lộ là Admin); đình chỉ, gỡ, xóa tài khoản Admin bị 403 `TARGET_IS_ADMIN`. Gửi một id thì server báo lỗi rõ (`ACCOUNT_ALREADY_SUSPENDED`, `ACCOUNT_PENDING_DELETION`, `NOT_SUSPENDED`); nhiều id thì trả `{succeeded, skipped[{userId, reason}]}` và toast đếm theo lý do (`countSkips`, `learners.skip.*`).
+- Kịch bản `?mockScenario=empty|error|forbidden` (lần tải trang, chỉ bản mock) cũng áp cho server giả Tài khoản và Report.
 - Test luồng: `app/learnersList.flow.test.tsx`, `learnersDetail.flow.test.tsx`, `learnersActions.flow.test.tsx`, `learnersDelete.flow.test.tsx` (dùng `createMockLearners`; giả đồng hồ bằng `vi.useFakeTimers({ toFake: ['Date'] })`).
 
 ## Báo lỗi và Report (UC-29, UC-31; P8 đợt 4)

@@ -17,6 +17,8 @@ export interface MockServerOptions {
   /** Độ trễ mỗi yêu cầu (ms). */
   latencyMs?: number
   store?: MockStore
+  /** `empty` (danh sách rỗng), `error` (500), `forbidden` (403 `ADMIN_REQUIRED`): thử trạng thái của trang (`?mockScenario=`). */
+  scenario?: string | null
 }
 
 const DAY = 86_400_000
@@ -103,7 +105,7 @@ export function createMockLearnersServer(options: MockServerOptions = {}) {
     if (from && to && from > to) return fail(422, 'VALIDATION_FAILED', [{ field: 'from', code: 'FROM_AFTER_TO' }])
     const needle = normalizeVi(q.get('q') ?? '')
     const level = q.get('cefrLevel')
-    const all = d().order.flatMap((id) => (d().adminIds.includes(id) ? [] : [d().learners[id]!]))
+    const all = options.scenario === 'empty' ? [] : d().order.flatMap((id) => (d().adminIds.includes(id) ? [] : [d().learners[id]!]))
     let rows = all.filter((r) => {
       const u = r.dto
       if (needle && !normalizeVi(`${u.fullName} ${u.email}`).includes(needle)) return false
@@ -283,6 +285,8 @@ export function createMockLearnersServer(options: MockServerOptions = {}) {
   return {
     fetch: async (input: Request): Promise<Response> => {
       await sleep(latency)
+      if (options.scenario === 'forbidden') return fail(403, 'ADMIN_REQUIRED')
+      if (options.scenario === 'error') return fail(500, 'INTERNAL_ERROR')
       return route(input)
     },
     store,

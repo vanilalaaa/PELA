@@ -22,6 +22,8 @@ export interface MockServerOptions {
   directory?: AccountDirectory
   /** Bỏ các trường tạm (API-74) như server thật hiện nay. */
   omitPending?: boolean
+  /** `empty` (danh sách rỗng), `error` (500), `forbidden` (403 `ADMIN_REQUIRED`): thử trạng thái của trang (`?mockScenario=`). */
+  scenario?: string | null
 }
 
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -41,6 +43,7 @@ export function createMockReportsServer(options: MockServerOptions = {}) {
   const directory = options.directory ?? createFixtureDirectory(store, now)
   const latency = options.latencyMs ?? 0
   const omitPending = options.omitPending ?? false
+  const empty = options.scenario === 'empty'
   const d = () => store.data
 
   const party = (id: string, entry: DirectoryEntry | null): ReportPartyDto => ({
@@ -95,8 +98,8 @@ export function createMockReportsServer(options: MockServerOptions = {}) {
     if (changed) store.save()
   }
 
-  const countsOf = () => ({ open: d().userReports.filter((r) => r.status === 'open').length, closed: d().userReports.filter((r) => r.status !== 'open').length })
-  const appCountsOf = () => ({ open: d().appReports.filter((r) => r.status === 'open').length, closed: d().appReports.filter((r) => r.status !== 'open').length })
+  const countsOf = () => (empty ? { open: 0, closed: 0 } : { open: d().userReports.filter((r) => r.status === 'open').length, closed: d().userReports.filter((r) => r.status !== 'open').length })
+  const appCountsOf = () => (empty ? { open: 0, closed: 0 } : { open: d().appReports.filter((r) => r.status === 'open').length, closed: d().appReports.filter((r) => r.status !== 'open').length })
 
   async function toUserDto(r: StoredUserReport): Promise<UserReportDto> {
     const [reporter, target] = await Promise.all([directory.lookup(r.reporterId), directory.lookup(r.targetId)])
@@ -123,7 +126,7 @@ export function createMockReportsServer(options: MockServerOptions = {}) {
     const bad = badQuery(q)
     if (bad) return bad
     await autoCloseDeleted()
-    const rows = d().userReports.filter((r) => (g === 'open' ? r.status === 'open' : r.status !== 'open') && (!reason || r.reason === reason) && inRange(r.createdAt, q))
+    const rows = empty ? [] : d().userReports.filter((r) => (g === 'open' ? r.status === 'open' : r.status !== 'open') && (!reason || r.reason === reason) && inRange(r.createdAt, q))
     const page = sortAndPage(rows, q)
     const body: UserReportListDto = {
       items: await Promise.all(page.items.map(toUserDto)),
@@ -267,7 +270,7 @@ export function createMockReportsServer(options: MockServerOptions = {}) {
     if (!g || (category && !CATEGORIES.includes(category)) || (source && !SOURCES.includes(source))) return fail(422, 'VALIDATION_FAILED', [{ field: 'query', code: 'INVALID' }])
     const bad = badQuery(q)
     if (bad) return bad
-    const rows = d().appReports.filter((r) => (g === 'open' ? r.status === 'open' : r.status !== 'open') && (!category || r.category === category) && (!source || r.source === source) && inRange(r.createdAt, q))
+    const rows = empty ? [] : d().appReports.filter((r) => (g === 'open' ? r.status === 'open' : r.status !== 'open') && (!category || r.category === category) && (!source || r.source === source) && inRange(r.createdAt, q))
     // openapi không có tham số sắp xếp cho báo lỗi: luôn mới nhất trước.
     const page = sortAndPage(rows, new URLSearchParams({ page: q.get('page') ?? '1', limit: q.get('limit') ?? '20' }))
     const body: AppReportListDto = {
@@ -328,6 +331,8 @@ export function createMockReportsServer(options: MockServerOptions = {}) {
   return {
     fetch: async (input: Request): Promise<Response> => {
       await sleep(latency)
+      if (options.scenario === 'forbidden') return fail(403, 'ADMIN_REQUIRED')
+      if (options.scenario === 'error') return fail(500, 'INTERNAL_ERROR')
       return route(input)
     },
     store,

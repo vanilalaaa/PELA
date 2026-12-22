@@ -179,3 +179,16 @@ describe('mock Report: nối danh bạ ngoài', () => {
     expect(calls).toEqual([`${refId('sample:9')}:30`])
   })
 })
+
+describe('mock Report: kịch bản (?mockScenario=)', () => {
+  const q = { group: 'open' as const, reason: null, from: null, to: null, sort: null, page: 1, pageSize: 20 }
+  it('empty: hai danh sách rỗng, số trên tab 0; error: 500; forbidden: 403 ADMIN_REQUIRED', async () => {
+    const empty = createMockReports({ now: () => NOW, scenario: 'empty' }).reports
+    expect(await empty.listUser(q)).toMatchObject({ total: 0, items: [], counts: { open: 0, closed: 0 } })
+    expect((await empty.listApp({ ...q, category: null, source: null })).total).toBe(0)
+    const err = await reject(createMockReports({ now: () => NOW, scenario: 'error' }).reports.listUser(q))
+    expect([err.status, err.code]).toEqual([500, 'INTERNAL_ERROR'])
+    const forbidden = await reject(createMockReports({ now: () => NOW, scenario: 'forbidden' }).reports.listUser(q))
+    expect([forbidden.status, forbidden.code]).toEqual([403, 'ADMIN_REQUIRED'])
+  })
+})
