@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { useSession } from '@/app/session/sessionStore'
 import { vi as t } from '@/test/viText'
 import { TestProviders } from '@/test/TestProviders'
+import { greetingName } from '@/features/dashboard/application/dashboardStats'
 import { appRoutes } from './router'
 
 const ME = { adminId: '1', fullName: 'A', email: 'a@b.c', avatarUrl: null }
@@ -19,7 +20,6 @@ function renderAt(path: string) {
 }
 
 const PAGES: [string, string][] = [
-  ['/', 'pages.dashboard'],
   ['/ratings', 'pages.ratings'],
   ['/learners', 'pages.learners'],
   ['/learners/u-1', 'pages.learnerDetail'],
@@ -42,6 +42,11 @@ const PAGES: [string, string][] = [
 describe('router', () => {
   beforeEach(() => {
     useSession.setState({ status: 'signedIn', me: ME, notice: null })
+  })
+
+  it('/ (Trang chủ) có tiêu đề là lời chào theo họ tên Admin đang đăng nhập', () => {
+    renderAt('/')
+    expect(screen.getByRole('heading', { level: 1, name: t('dashboard.greeting', { name: greetingName(ME.fullName) }) })).toBeInTheDocument()
   })
 
   it.each(PAGES)('%s hiện trang trống đúng tiêu đề', (path, key) => {
