@@ -157,7 +157,8 @@ describe('mock Tài khoản người học: đình chỉ, gỡ đình chỉ, xó
     const pendingId = (await learners.list(query({ status: 'pending_deletion' }))).items[0]!.userId
     const before = await learners.get(seedId(8))
     const result = await learners.suspend([seedId(1), seedId(2), seedId(8), pendingId, adminId, 'khong-co'], { days: 7, reason: 'Vi pham' })
-    expect(result.suspended).toBe(2)
+    expect(result.succeeded).toBe(2)
+    expect(result.skipped.map((s) => s.reason)).toEqual(['already_suspended', 'pending_deletion', 'target_is_admin', 'not_found'])
     expect(result.suspendedUntil).toBe(new Date(NOW + 7 * 86_400_000).toISOString())
     const one = await learners.get(seedId(1))
     expect([one.status, one.suspendReason, one.suspendedUntil]).toEqual(['suspended', 'Vi pham', result.suspendedUntil])
@@ -167,10 +168,10 @@ describe('mock Tài khoản người học: đình chỉ, gỡ đình chỉ, xó
     expect((await learners.get(pendingId)).status).toBe('pending_deletion')
   })
 
-  it('đình chỉ vĩnh viễn (days = null) không có ngày hết hạn', async () => {
+  it('đình chỉ vĩnh viễn (gửi permanent) không có ngày hết hạn', async () => {
     const { learners } = make()
     const result = await learners.suspend([seedId(3)], { days: null, reason: 'Vi pham nang' })
-    expect(result).toEqual({ suspended: 1, suspendedUntil: null })
+    expect(result).toEqual({ succeeded: 1, suspendedUntil: null, skipped: [] })
     const u = await learners.get(seedId(3))
     expect([u.status, u.suspendedUntil]).toEqual(['suspended', null])
   })
@@ -192,12 +193,27 @@ describe('mock Tài khoản người học: đình chỉ, gỡ đình chỉ, xó
   it('gỡ đình chỉ: chỉ tài khoản đang bị đình chỉ, xóa ngày hết hạn và lý do', async () => {
     const { learners } = make()
     const result = await learners.unsuspend([seedId(8), seedId(1)])
-    expect(result.unsuspended).toBe(1)
+    expect(result.succeeded).toBe(1)
+    expect(result.skipped).toEqual([{ userId: seedId(1), reason: 'not_suspended' }])
     const khoa = await learners.get(seedId(8))
     expect([khoa.status, khoa.suspendedUntil, khoa.suspendReason]).toEqual(['active', null, null])
   })
 
-  it('xóa: chuyển Chờ xóa, ngày xóa vĩnh viễn sau 30 ngày, xóa lần hai trả 409, Admin trả 404', async () => {
+  it('một id: lỗi rõ ràng thay cho skipped (403 TARGET_IS_ADMIN, 409 ACCOUNT_ALREADY_SUSPENDED / NOT_SUSPENDED, 404)', async () => {
+    const { learners, adminId } = make()
+    const cases: [Promise<unknown>, number, string][] = [
+      [learners.suspend([adminId], { days: 7, reason: 'x' }), 403, 'TARGET_IS_ADMIN'],
+      [learners.suspend([seedId(8)], { days: 7, reason: 'x' }), 409, 'ACCOUNT_ALREADY_SUSPENDED'],
+      [learners.unsuspend([seedId(1)]), 409, 'NOT_SUSPENDED'],
+      [learners.unsuspend(['00000000-0000-4000-8000-000000000999']), 404, 'USER_NOT_FOUND'],
+    ]
+    for (const [p, status, code] of cases) {
+      const e = await reject(p)
+      expect([e.status, e.code]).toEqual([status, code])
+    }
+  })
+
+  it('xóa: chuyển Chờ xóa, ngày xóa vĩnh viễn sau 30 ngày, xóa lần hai trả 409, Admin trả 403 TARGET_IS_ADMIN', async () => {
     const { learners, adminId } = make()
     const out = await learners.remove(seedId(4))
     expect(out.deletionScheduledAt).toBe(new Date(NOW + 30 * 86_400_000).toISOString())
@@ -206,7 +222,7 @@ describe('mock Tài khoản người học: đình chỉ, gỡ đình chỉ, xó
     const again = await reject(learners.remove(seedId(4)))
     expect([again.status, again.code]).toEqual([409, 'ACCOUNT_PENDING_DELETION'])
     const admin = await reject(learners.remove(adminId))
-    expect([admin.status, admin.code]).toEqual([404, 'USER_NOT_FOUND'])
+    expect([admin.status, admin.code]).toEqual([403, 'TARGET_IS_ADMIN'])
   })
 
   it('đình chỉ rồi xóa tài khoản đang bị đình chỉ: bỏ ngày hết hạn và lý do', async () => {

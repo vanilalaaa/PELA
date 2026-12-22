@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createLearnersUseCases } from './learnersUseCases'
+import { countSkips, createLearnersUseCases, skippedTotal } from './learnersUseCases'
 import type { LearnersPort } from './ports'
 import type { Learner, LearnerStatus } from './types'
 
@@ -21,8 +21,8 @@ function setup(overrides: Partial<LearnersPort> = {}) {
   const port: LearnersPort = {
     list: vi.fn(),
     get: vi.fn(),
-    suspend: vi.fn(async (ids) => ({ suspended: ids.length, suspendedUntil: '2026-12-10T00:00:00Z' })),
-    unsuspend: vi.fn(async (ids) => ({ unsuspended: ids.length })),
+    suspend: vi.fn(async (ids) => ({ succeeded: ids.length, suspendedUntil: '2026-12-10T00:00:00Z', skipped: [] })),
+    unsuspend: vi.fn(async (ids) => ({ succeeded: ids.length, suspendedUntil: null, skipped: [] })),
     remove: vi.fn(async () => ({ deletionScheduledAt: '2027-01-02T00:00:00Z' })),
     ...overrides,
   }
@@ -35,30 +35,34 @@ describe('createLearnersUseCases', () => {
     const { port, uc } = setup()
     const out = await uc.suspend([learner('a', 'active'), learner('b', 'suspended'), learner('c', 'pending_deletion'), learner('d', 'active')], spec)
     expect(port.suspend).toHaveBeenCalledWith(['a', 'd'], spec)
-    expect(out).toEqual({ done: 2, skipped: 2, suspendedUntil: '2026-12-10T00:00:00Z' })
+    expect(out).toEqual({ done: 2, skipped: [{ reason: 'already_suspended', count: 1 }, { reason: 'pending_deletion', count: 1 }], suspendedUntil: '2026-12-10T00:00:00Z' })
   })
 
   it('đình chỉ: không có tài khoản hợp lệ thì không gọi server', async () => {
     const { port, uc } = setup()
-    expect(await uc.suspend([learner('b', 'suspended'), learner('c', 'pending_deletion')], spec)).toEqual({ done: 0, skipped: 2, suspendedUntil: null })
+    expect(await uc.suspend([learner('b', 'suspended'), learner('c', 'pending_deletion')], spec)).toEqual({ done: 0, skipped: [{ reason: 'already_suspended', count: 1 }, { reason: 'pending_deletion', count: 1 }], suspendedUntil: null })
     expect(port.suspend).not.toHaveBeenCalled()
   })
 
-  it('đình chỉ: server bỏ qua thêm (trạng thái đổi giữa chừng) vẫn được tính vào số bỏ qua', async () => {
-    const { uc } = setup({ suspend: vi.fn(async () => ({ suspended: 1, suspendedUntil: null })) })
-    expect(await uc.suspend([learner('a', 'active'), learner('b', 'active'), learner('c', 'suspended')], { days: null, reason: 'x' })).toEqual({ done: 1, skipped: 2, suspendedUntil: null })
+  it('đình chỉ: server bỏ qua thêm (trạng thái đổi giữa chừng, Admin) được gộp theo lý do', async () => {
+    const { uc } = setup({ suspend: vi.fn(async () => ({ succeeded: 1, suspendedUntil: null, skipped: [{ userId: 'b', reason: 'target_is_admin' as const }] })) })
+    expect(await uc.suspend([learner('a', 'active'), learner('b', 'active'), learner('c', 'suspended')], { days: null, reason: 'x' })).toEqual({
+      done: 1,
+      skipped: [{ reason: 'already_suspended', count: 1 }, { reason: 'target_is_admin', count: 1 }],
+      suspendedUntil: null,
+    })
   })
 
   it('gỡ đình chỉ: chỉ gửi tài khoản đang bị đình chỉ, dòng khác bị bỏ qua', async () => {
     const { port, uc } = setup()
     const out = await uc.unsuspend([learner('a', 'active'), learner('b', 'suspended'), learner('c', 'pending_deletion')])
     expect(port.unsuspend).toHaveBeenCalledWith(['b'])
-    expect(out).toEqual({ done: 1, skipped: 2 })
+    expect(out).toEqual({ done: 1, skipped: [{ reason: 'not_suspended', count: 2 }] })
   })
 
   it('gỡ đình chỉ: toàn dòng không hợp lệ thì không gọi server', async () => {
     const { port, uc } = setup()
-    expect(await uc.unsuspend([learner('a', 'active')])).toEqual({ done: 0, skipped: 1 })
+    expect(await uc.unsuspend([learner('a', 'active')])).toEqual({ done: 0, skipped: [{ reason: 'not_suspended', count: 1 }] })
     expect(port.unsuspend).not.toHaveBeenCalled()
   })
 
@@ -68,5 +72,13 @@ describe('createLearnersUseCases', () => {
     expect(port.remove).toHaveBeenCalledWith('a')
     await expect(uc.remove(learner('c', 'pending_deletion'))).rejects.toThrow()
     expect(port.remove).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('countSkips / skippedTotal', () => {
+  it('đếm theo lý do, giữ thứ tự xuất hiện đầu tiên', () => {
+    const c = countSkips(['not_found', 'already_suspended', 'not_found'])
+    expect(c).toEqual([{ reason: 'not_found', count: 2 }, { reason: 'already_suspended', count: 1 }])
+    expect(skippedTotal(c)).toBe(3)
   })
 })

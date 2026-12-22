@@ -40,16 +40,20 @@ export interface LearnerListQuery {
 export interface LearnerPage {
   items: Learner[]
   total: number
-  /** Số ngày chờ xóa vĩnh viễn (BR-33, DI-3) do server trả. */
-  deletionGraceDays: number
+  /** Số ngày chờ xóa vĩnh viễn (BR-33, DI-3); null khi server chưa trả (API-73): hộp Xóa dùng câu không có số ngày. */
+  deletionGraceDays: number | null
 }
 
-export type LearnerActivityKind = 'lesson_completed' | 'challenge_completed' | 'final_test_passed' | 'final_test_failed' | 'writing_graded' | 'listening_completed'
+/** Nguồn của một hoạt động học (`star_event.source`, openapi). */
+export const ACTIVITY_SOURCES = ['lesson', 'daily', 'weekly', 'writing', 'listening'] as const
+export type ActivitySource = (typeof ACTIVITY_SOURCES)[number]
 
 export interface LearnerActivity {
-  activityId: string
-  kind: LearnerActivityKind
-  title: string
+  /** Khóa ổn định cho danh sách (server không có id riêng). */
+  key: string
+  source: ActivitySource
+  /** Tên Lesson / bài nghe / đề Writing; null khi server chưa trả (API-76): giao diện chỉ ghi nhãn theo nguồn. */
+  title: string | null
   stars: number
   occurredAt: string
 }
@@ -72,8 +76,8 @@ export interface LearnerReports {
 
 export interface LearnerDetail extends Learner {
   username: string | null
-  nativeLanguage: string | null
-  deletionGraceDays: number
+  /** Như `LearnerPage.deletionGraceDays` (API-73). */
+  deletionGraceDays: number | null
   progress: { stars: number; streakDays: number; lessonsCompleted: number }
   activity: LearnerActivity[]
   /** Report **về** người này. */
@@ -88,15 +92,18 @@ export interface SuspendSpec {
   reason: string
 }
 
-export interface SuspendResult {
-  suspended: number
-  suspendedUntil: string | null
-}
+/** Lý do server bỏ qua một tài khoản khi đình chỉ / gỡ đình chỉ hàng loạt (openapi `skipped[].reason`). */
+export type SkipReason = 'not_found' | 'target_is_admin' | 'already_suspended' | 'pending_deletion' | 'not_suspended'
 
-export interface UnsuspendResult {
-  unsuspended: number
+export interface BulkResult {
+  /** Số tài khoản đã xử lý. */
+  succeeded: number
+  /** Thời hạn đình chỉ của tài khoản đầu tiên đã xử lý (cùng một lệnh nên như nhau); null = vĩnh viễn hoặc không có. */
+  suspendedUntil: string | null
+  skipped: { userId: string; reason: SkipReason }[]
 }
 
 export interface DeleteResult {
-  deletionScheduledAt: string
+  /** null khi server không trả (không xảy ra với `pending_deletion`, nhưng openapi để tùy chọn). */
+  deletionScheduledAt: string | null
 }
