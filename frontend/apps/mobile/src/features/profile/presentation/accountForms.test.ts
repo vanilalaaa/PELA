@@ -20,11 +20,12 @@ describe('44 đổi mật khẩu', () => {
 describe('45 đổi email', () => {
   const s = changeEmailSchema('Learner@Example.com');
   it('hợp lệ, ≤ 150, khác email hiện tại', () => {
-    expect(first(s.safeParse({ email: '' }))).toBe('required');
-    expect(first(s.safeParse({ email: 'khong-hop-le' }))).toBe('invalidEmail');
-    expect(first(s.safeParse({ email: ` ${'a'.repeat(150)}@x.vn` }))).toBe('emailTooLong');
-    expect(first(s.safeParse({ email: ' learner@example.com ' }))).toBe('sameEmail');
-    expect(s.safeParse({ email: 'moi@example.com' }).success).toBe(true);
+    expect(first(s.safeParse({ email: '', password: 'x' }))).toBe('required');
+    expect(first(s.safeParse({ email: 'khong-hop-le', password: 'x' }))).toBe('invalidEmail');
+    expect(first(s.safeParse({ email: ` ${'a'.repeat(150)}@x.vn`, password: 'x' }))).toBe('emailTooLong');
+    expect(first(s.safeParse({ email: ' learner@example.com ', password: 'x' }))).toBe('sameEmail');
+    expect(first(s.safeParse({ email: 'moi@example.com', password: '' }))).toBe('required');
+    expect(s.safeParse({ email: 'moi@example.com', password: 'x' }).success).toBe(true);
   });
 });
 

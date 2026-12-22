@@ -4,11 +4,11 @@ import { Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Button, Card, Input, Mascot, Screen } from '../../../core/ui/components';
+import { Button, Card, Input, Mascot, PasswordField, Screen } from '../../../core/ui/components';
 import { UIIcon } from '../../../core/ui/icons';
 import { useTheme } from '../../../core/ui/theme';
 import type { RootStackParamList } from '../../../app/navigation/types';
-import { EMAIL_MAX } from '../../auth/presentation/authForms';
+import { EMAIL_MAX, PASSWORD_MAX } from '../../auth/presentation/authForms';
 import { AccountAlertView, AccountOfflineNotice } from './AccountParts';
 import { useChangeEmailViewModel } from './useAccountViewModels';
 
@@ -33,15 +33,17 @@ export function ChangeEmailScreen() {
         footer={
           <View style={styles.footer}>
             <Button label={t('account.email.sentBack')} size="lg" fullWidth onPress={toSettings} testID="email-sent-back" />
-            <Button
-              label={resendLabel}
-              size="lg"
-              variant="secondary"
-              fullWidth
-              disabled={!vm.online || vm.busy || vm.resendSeconds > 0}
-              onPress={() => void vm.resend()}
-              testID="email-sent-resend"
-            />
+            {vm.canManage ? (
+              <Button
+                label={resendLabel}
+                size="lg"
+                variant="secondary"
+                fullWidth
+                disabled={!vm.online || vm.busy || vm.resendSeconds > 0}
+                onPress={() => void vm.resend()}
+                testID="email-sent-resend"
+              />
+            ) : null}
           </View>
         }
       >
@@ -81,7 +83,7 @@ export function ChangeEmailScreen() {
     >
       <AccountOfflineNotice online={vm.online} />
       <AccountAlertView alert={vm.alert} />
-      {vm.pending ? (
+      {vm.pending && vm.canManage ? (
         <Card>
           <View style={{ gap: theme.spacing.sm }} testID="email-pending">
             <Text style={[theme.typeScale.bodyStrong, { color: theme.colors.textPrimary }]}>
@@ -143,8 +145,31 @@ export function ChangeEmailScreen() {
             returnKeyType="done"
             onSubmitEditing={vm.submit}
             renderLeftIcon={(c, s) => <UIIcon name="Mail" size={s} color={c} />}
-            errorMessage={field(fieldState.error?.message ?? vm.fieldError ?? undefined)}
+            errorMessage={field(fieldState.error?.message ?? (vm.fieldError === 'emailTaken' ? 'emailTaken' : undefined))}
             testID="email-new"
+          />
+        )}
+      />
+      <Controller
+        control={vm.control}
+        name="password"
+        render={({ field: f, fieldState }) => (
+          <PasswordField
+            ref={f.ref}
+            label={t('account.email.passwordLabel')}
+            placeholder={t('account.email.passwordPlaceholder')}
+            value={f.value}
+            onChangeText={(v) => {
+              f.onChange(v);
+              vm.clearFieldError();
+            }}
+            onBlur={f.onBlur}
+            maxLength={PASSWORD_MAX}
+            autoComplete="current-password"
+            returnKeyType="done"
+            onSubmitEditing={vm.submit}
+            errorMessage={field(fieldState.error?.message ?? (vm.fieldError === 'wrongPassword' ? 'wrongPassword' : undefined))}
+            testID="email-password"
           />
         )}
       />

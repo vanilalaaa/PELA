@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createOnboardingUseCases, isOnboardingDone, nextStepAfterSurvey, onboardingEntry } from './onboardingUseCases';
+import { createOnboardingUseCases, isOnboardingDone, onboardingEntry } from './onboardingUseCases';
 import type { SurveyAnswers } from './types';
 
 const ANSWERS: SurveyAnswers = {
@@ -11,10 +11,13 @@ const ANSWERS: SurveyAnswers = {
 };
 
 describe('onboarding (UC-02, Onboarding.Survey.SkipRule)', () => {
-  it('ra A1 thì bỏ Placement, còn lại làm Placement', () => {
-    expect(nextStepAfterSurvey({ mappedLevel: 'A1' })).toBe('done');
-    expect(nextStepAfterSurvey({ mappedLevel: 'A2' })).toBe('placement');
-    expect(nextStepAfterSurvey({ mappedLevel: 'C1' })).toBe('placement');
+  it('kết quả khảo sát do server trả: định hướng và bước tiếp theo giữ nguyên', async () => {
+    const uc = createOnboardingUseCases({
+      getStatus: vi.fn(),
+      submitSurvey: vi.fn(async () => ({ orientedLevel: 'A1' as const, nextStep: 'done' as const })),
+      startFromBeginning: vi.fn(),
+    });
+    expect(await uc.submitSurvey(ANSWERS)).toEqual({ orientedLevel: 'A1', nextStep: 'done', next: 'done' });
   });
   it('màn mở đầu theo trạng thái (UC-02 POST-1, BR-19)', () => {
     expect(onboardingEntry({ onboardingStatus: 'surveyPending', orientedLevel: null, cefrLevel: null })).toEqual({ screen: 'Survey' });
@@ -32,9 +35,9 @@ describe('onboarding (UC-02, Onboarding.Survey.SkipRule)', () => {
     expect(isOnboardingDone({ onboardingStatus: 'done', orientedLevel: null, cefrLevel: 'A1' })).toBe(true);
   });
   it('gửi tối đa 3 mục tiêu và trả bước kế tiếp', async () => {
-    const submitSurvey = vi.fn(async (_answers: SurveyAnswers) => ({ mappedLevel: 'B1' as const }));
+    const submitSurvey = vi.fn(async (_answers: SurveyAnswers) => ({ orientedLevel: 'B1' as const, nextStep: 'placement' as const }));
     const uc = createOnboardingUseCases({ getStatus: vi.fn(), submitSurvey, startFromBeginning: vi.fn() });
-    expect(await uc.submitSurvey(ANSWERS)).toEqual({ mappedLevel: 'B1', next: 'placement' });
+    expect(await uc.submitSurvey(ANSWERS)).toEqual({ orientedLevel: 'B1', nextStep: 'placement', next: 'placement' });
     expect(submitSurvey.mock.calls[0]?.[0]?.learningGoals).toEqual(['school', 'certificate', 'travel']);
   });
 });

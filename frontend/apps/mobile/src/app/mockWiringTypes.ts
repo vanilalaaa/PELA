@@ -27,7 +27,6 @@ export interface DevFakeScenario {
 /** Công cụ cho màn DevUiKit. */
 export interface DevMockTools {
   mockMode: DevChoice<DevMockMode>;
-  finalTestOutcome: DevChoice<string>;
   resetOnboarding(): Promise<void>;
   resetLevel(): Promise<void>;
   resetProfile(): Promise<void>;

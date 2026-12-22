@@ -70,8 +70,8 @@ export function DeleteAccountScreen() {
     >
       <AccountOfflineNotice online={vm.online} />
       <View style={styles.hero}>
-        <Mascot pose="comfort" width={96} />
-        <Text style={[theme.typeScale.h2, styles.center, { color: theme.colors.textPrimary }]} accessibilityRole="header">
+        <PelaIcon name="Warning" size={80} />
+        <Text style={[theme.typeScale.h1, styles.center, { color: theme.colors.textPrimary }]} accessibilityRole="header">
           {t('account.delete.title')}
         </Text>
         <Text style={[theme.typeScale.body, styles.center, { color: theme.colors.textSecondary }]}>{t('account.delete.intro')}</Text>
@@ -79,8 +79,8 @@ export function DeleteAccountScreen() {
       <View style={[styles.list, { backgroundColor: theme.colors.bgSurface, borderRadius: theme.radii.xl }]} testID="delete-loss">
         {vm.summary.map((r) => (
           <View key={r.key} style={styles.item}>
-            <PelaIcon name="Warning" size={20} />
-            <Text style={[theme.typeScale.body, styles.flex, { color: theme.colors.textPrimary }]}>{rowText(r)}</Text>
+            <PelaIcon name={LOSS_ICON[r.key]} size={22} color={r.key === 'badges' ? theme.componentColors.podium.gold.fill : undefined} />
+            <Text style={[theme.typeScale.bodyStrong, styles.flex, { color: theme.colors.textPrimary }]}>{rowText(r)}</Text>
           </View>
         ))}
       </View>
@@ -138,7 +138,7 @@ export function DeleteConfirmScreen() {
       <AccountOfflineNotice online={vm.online} />
       <AccountAlertView alert={vm.alert} />
       <Text style={[theme.typeScale.body, { color: theme.colors.textSecondary }]}>
-        {vm.hasPassword ? t('account.delete.confirmBody') : t('account.delete.confirmBodyGoogle')}
+        {vm.hasPassword ? t('account.delete.confirmBody') : vm.otpSent ? t('account.delete.otpBody') : t('account.delete.confirmBodyGoogle')}
       </Text>
       <Controller
         control={vm.control}
@@ -165,15 +165,16 @@ export function DeleteConfirmScreen() {
           ) : (
             <Input
               ref={field.ref}
-              label={t('account.delete.wordLabel')}
-              placeholder={t('account.delete.wordPlaceholder')}
+              label={vm.otpSent ? t('account.delete.otpLabel') : t('account.delete.wordLabel')}
+              placeholder={vm.otpSent ? t('account.delete.otpPlaceholder') : t('account.delete.wordPlaceholder')}
               value={field.value}
               onChangeText={(v) => {
                 field.onChange(v);
                 vm.clearFieldError();
               }}
               onBlur={field.onBlur}
-              autoCapitalize="characters"
+              autoCapitalize={vm.otpSent ? 'none' : 'characters'}
+              keyboardType={vm.otpSent ? 'number-pad' : 'default'}
               autoCorrect={false}
               returnKeyType="done"
               onSubmitEditing={vm.submit}
@@ -183,16 +184,29 @@ export function DeleteConfirmScreen() {
           )
         }
       />
+      {vm.otpSent ? (
+        <Button
+          label={vm.resendSeconds > 0 ? t('account.delete.resendIn', { count: vm.resendSeconds }) : t('account.delete.resend')}
+          variant="ghost"
+          size="sm"
+          disabled={!vm.canResend}
+          onPress={() => void vm.resend()}
+          testID="delete-resend"
+        />
+      ) : null}
     </Screen>
   );
 }
+
+// Figma 46: Progress, Star, Badge, Friends. Kho icon chưa có Progress và Badge nên dùng Target và Crown (ghi ở design-gaps).
+const LOSS_ICON = { progress: 'Target', starsStreak: 'Star', badges: 'Crown', friends: 'Friends' } as const;
 
 const styles = StyleSheet.create({
   content: { gap: 14 },
   hero: { alignItems: 'center', gap: 10 },
   center: { textAlign: 'center' },
   list: { padding: 14, gap: 12 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50 },
   flex: { flex: 1, minWidth: 0 },
   footer: { gap: 12 },
 });

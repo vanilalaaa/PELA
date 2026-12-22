@@ -82,12 +82,6 @@
     "dialogBody": "Hộp 2 nút ngang. Nút Back Android và chạm nền mờ đều đóng hộp.",
     "resetOnboarding": "Đặt lại onboarding (mock)",
     "clearLearningSnapshots": "Xóa ảnh chụp Home/Roadmap",
-    "finalTestOutcome": {
-      "graded": "Chấm thật",
-      "pass": "Ép đạt",
-      "fail": "Ép trượt"
-    },
-    "finalTestHint": "Test nâng cấp (mock): kết quả khi nộp",
     "resetLevel": "Đặt lại đổi cấp",
     "resetSocial": "Đặt lại bạn bè",
     "resetAccount": "Đặt lại tài khoản",
@@ -439,7 +433,7 @@
         "desc30": "Tập trung cao"
       },
       "q5": {
-        "title": "Bạn tự đánh giá trình độ tiếng Anh ở mức nào?",
+        "title": "Trình độ tiếng Anh của bạn đang ở đâu?",
         "hint": "Chọn mức gần đúng nhất. Kết quả khảo sát và bài kiểm tra xếp lớp (nếu có) sẽ xác định cấp độ bắt đầu.",
         "A1": "Mới bắt đầu, biết vài từ chào hỏi, số đếm, màu sắc.",
         "A2": "Hiểu câu ngắn quen thuộc, giới thiệu được bản thân và gia đình.",
@@ -475,8 +469,8 @@
       "questionsCount": "{{count}} câu trắc nghiệm",
       "duration": "Làm trong {{count}} phút",
       "durationUnknown": "Có giới hạn thời gian",
-      "passMark": "Đạt từ 80% để được xếp vào bậc định hướng",
-      "oneShot": "Chỉ làm được một lần",
+      "passMark": "Đạt từ 80% để được xếp đúng bậc",
+      "oneShot": "Chỉ làm được một lần duy nhất",
       "oneShotDetail": "Không làm lại được và không quay lại câu trước.",
       "offline": "Thiết bị đang ngoại tuyến. Hãy kết nối mạng để bắt đầu bài kiểm tra.",
       "start": "Bắt đầu làm bài",
@@ -925,8 +919,8 @@
       "old": "Cấp cũ",
       "new": "Cấp mới",
       "chip": "{{correct}}/{{total}} câu đúng · {{score}}%",
-      "passedBody": "Lộ trình của cấp mới đã được mở.",
-      "passedBodyJump": "Lộ trình của cấp mới đã được mở. Các cấp ở giữa được tính là đã hoàn thành.",
+      "passedBody": "Lộ trình của cấp mới đã được mở. Tiến độ ở cấp cũ vẫn được giữ nguyên.",
+      "passedBodyJump": "Lộ trình của cấp mới đã được mở. Các cấp ở giữa được tính là đã hoàn thành. Tiến độ ở cấp cũ vẫn được giữ nguyên.",
       "failedBody": "Cấp {{tier}} giữ nguyên. Có thể thi lại sau {{count}} ngày nữa.",
       "failedBodyNoWait": "Cấp {{tier}} giữ nguyên.",
       "toRoadmap": "Về lộ trình",
@@ -973,6 +967,7 @@
   },
   "editProfile": {
     "changeAvatar": "Đổi ảnh đại diện",
+    "avatarHint": "Chạm biểu tượng máy ảnh để đổi ảnh",
     "sheetTitle": "Đổi ảnh đại diện",
     "fromLibrary": "Chọn từ thư viện",
     "fromCamera": "Chụp ảnh",
@@ -981,7 +976,7 @@
     "username": "ID người dùng",
     "usernamePlaceholder": "Chưa đặt",
     "hint": "Có thể đổi lại sau {{count}} ngày kể từ lần đổi gần nhất.",
-    "lockedUntil": "Có thể đổi lại sau {{count}} ngày nữa.",
+    "lockedUntil": "Còn {{count}} ngày nữa mới đổi được.",
     "save": "Lưu thay đổi",
     "saved": "Đã lưu thay đổi",
     "confirmTitle": "Lưu thay đổi?",
@@ -1012,7 +1007,7 @@
     "discardMessage": "Những thay đổi chưa lưu sẽ mất.",
     "discard": "Bỏ thay đổi",
     "keepEditing": "Ở lại",
-    "lockedHours": "Có thể đổi lại sau {{count}} giờ nữa."
+    "lockedHours": "Còn {{count}} giờ nữa mới đổi được."
   },
   "badges": {
     "pinned": "Đang ghim",
@@ -1160,7 +1155,9 @@
       "tooMany": "Đã thử quá nhiều lần.",
       "tooManyWait_one": "Vui lòng thử lại sau {{count}} giây.",
       "tooManyWait_other": "Vui lòng thử lại sau {{count}} giây.",
-      "tooManyLater": "Vui lòng thử lại sau ít phút."
+      "lockedUntil": "Có thể thử lại {{time}}.",
+      "tooManyLater": "Vui lòng thử lại sau ít phút.",
+      "passwordNotSet": "Tài khoản này đăng nhập bằng Google và chưa có mật khẩu nên không thực hiện được thao tác này."
     },
     "error": {
       "required": "Không được để trống. Hãy nhập thông tin này.",
@@ -1170,9 +1167,12 @@
       "invalidEmail": "Email chưa đúng định dạng. Hãy kiểm tra lại.",
       "emailTooLong": "Email tối đa 150 ký tự",
       "sameEmail": "Email mới phải khác email hiện tại.",
+      "reauthExpired": "Phiên xác thực đã hết hạn. Vui lòng nhập lại mật khẩu hiện tại.",
       "wrongPassword": "Mật khẩu chưa đúng. Vui lòng nhập lại.",
       "emailTaken": "Email này đã được sử dụng. Vui lòng dùng email khác.",
-      "confirmWord": "Chưa đúng. Vui lòng gõ XÓA để xác nhận."
+      "confirmWord": "Chưa đúng. Vui lòng gõ XÓA để xác nhận.",
+      "wrongOtp": "Mã chưa đúng hoặc đã hết hạn. Vui lòng kiểm tra lại.",
+      "otpExpired": "Mã xác nhận đã hết hạn. Vui lòng gửi lại mã."
     },
     "toast": {
       "passwordChanged": "Đã cập nhật mật khẩu"
@@ -1206,7 +1206,9 @@
       "sentBody": "Liên kết xác minh đã được gửi đến ",
       "sentBodyEnd": ". Vui lòng mở email và bấm liên kết để hoàn tất.",
       "sentBack": "Về cài đặt",
-      "sentNote": "Bạn vẫn đăng nhập bằng email hiện tại cho tới khi xác minh email mới."
+      "sentNote": "Bạn vẫn đăng nhập bằng email hiện tại cho tới khi xác minh email mới.",
+      "passwordLabel": "Mật khẩu hiện tại",
+      "passwordPlaceholder": "Nhập mật khẩu"
     },
     "delete": {
       "title": "Xóa tài khoản vĩnh viễn?",
@@ -1228,13 +1230,19 @@
         "syncFirst": "Đồng bộ trước",
         "anyway": "Vẫn xóa"
       },
-      "confirmBody": "Nhập mật khẩu để xác nhận xóa tài khoản. Thao tác này không thể hoàn tác.",
+      "confirmBody": "Nhập mật khẩu hiện tại để xác nhận xóa tài khoản vĩnh viễn.",
       "passwordLabel": "Mật khẩu",
-      "passwordPlaceholder": "Nhập mật khẩu của bạn",
+      "passwordPlaceholder": "Nhập mật khẩu",
       "submit": "Xóa tài khoản vĩnh viễn",
       "confirmBodyGoogle": "Tài khoản này đăng nhập bằng Google và chưa có mật khẩu. Gõ XÓA để xác nhận xóa tài khoản. Thao tác này không thể hoàn tác.",
       "wordLabel": "Xác nhận",
-      "wordPlaceholder": "Gõ XÓA"
+      "wordPlaceholder": "Gõ XÓA",
+      "otpBody": "Mã xác thực đã được gửi tới email của bạn. Vui lòng nhập mã để xóa tài khoản.",
+      "otpLabel": "Mã xác thực",
+      "otpPlaceholder": "Nhập mã 6 số",
+      "resend": "Gửi lại mã",
+      "resendIn_one": "Gửi lại mã sau {{count}} giây",
+      "resendIn_other": "Gửi lại mã sau {{count}} giây"
     },
     "deleted": {
       "notice": "Tài khoản đã được xóa. Dữ liệu sẽ bị xóa vĩnh viễn vào {{date}}."

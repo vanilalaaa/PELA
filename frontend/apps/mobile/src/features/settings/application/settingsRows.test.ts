@@ -13,6 +13,9 @@ describe('settingsGroups', () => {
 
   it('tài khoản Google chưa có mật khẩu: ẩn Đổi mật khẩu (CO-6)', () => {
     expect(ids(false)).not.toContain('changePassword');
+    expect(ids(false)).not.toContain('changeEmail');
+    expect(ids(true)).toContain('changeEmail');
+    expect(ids(undefined)).toContain('changeEmail');
     expect(ids(true)).toContain('changePassword');
     expect(ids(undefined)).toContain('changePassword');
   });

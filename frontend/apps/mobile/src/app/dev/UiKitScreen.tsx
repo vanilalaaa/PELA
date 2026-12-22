@@ -97,7 +97,6 @@ function MockSection({ dev }: { dev: DevMockTools }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const [mockMode, setMockMode] = dev.mockMode.useValue();
-  const [ftMode, setFtMode] = dev.finalTestOutcome.useValue();
   // Kịch bản của server giả (vd. writing.aiFallback); `empty` đi theo nút chế độ Rỗng ở trên nên không liệt kê.
   const [scenarios, setScenarios] = useState(() => dev.scenarios().filter((s) => s.id !== 'empty'));
   const toggleScenario = (id: string, active: boolean) => {
@@ -142,18 +141,7 @@ function MockSection({ dev }: { dev: DevMockTools }) {
           {probeText}
         </Text>
       ) : null}
-      <Text style={{ color: theme.colors.textSecondary, ...theme.typeScale.caption }}>{t('uiKit.finalTestHint')}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
-        {dev.finalTestOutcome.options.map((m) => (
-          <Button
-            key={m}
-            size="sm"
-            label={t(`uiKit.finalTestOutcome.${m}`)}
-            variant={ftMode === m ? 'primary' : 'secondary'}
-            onPress={() => setFtMode(m)}
-            testID={`uikit-ft-${m}`}
-          />
-        ))}
         <Button size="sm" variant="soft" label={t('uiKit.resetLevel')} onPress={() => void dev.resetLevel()} testID="uikit-level-reset" />
         <Button size="sm" variant="soft" label={t('uiKit.resetAccount')} onPress={() => void dev.resetAccount()} testID="uikit-account-reset" />
         <Button size="sm" variant="soft" label={t('uiKit.toggleGoogle')} onPress={() => void dev.toggleGoogleAccount()} testID="uikit-google-toggle" />
