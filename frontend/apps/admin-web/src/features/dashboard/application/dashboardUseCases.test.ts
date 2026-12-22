@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createAppRatingsUseCases } from './dashboardUseCases'
 import type { AppRatingsPort } from './ports'
 
-const port = (): AppRatingsPort => ({ list: vi.fn().mockResolvedValue({ summary: { average: null, count: 0, distribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } }, trend: [], items: [], total: 0 }) })
+const port = (): AppRatingsPort => ({ list: vi.fn().mockResolvedValue({ range: 'month', summary: { average: null, count: 0, distribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } }, trend: [], items: [], total: 0 }) })
 
 describe('createAppRatingsUseCases', () => {
   it('chế độ API (chưa có API-72): bỏ lọc số sao, kỳ tuần đổi về tháng', async () => {

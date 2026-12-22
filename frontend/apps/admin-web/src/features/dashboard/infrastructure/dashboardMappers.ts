@@ -1,6 +1,6 @@
 import { toActivityEntry } from '@/core/application/adminActivity'
 import { toLevelBars } from '../application/dashboardStats'
-import type { AppRating, DashboardData, DashboardRange, RatingsPage } from '../application/types'
+import type { AppRating, DashboardData, DashboardRange, RatingRange, RatingsPage } from '../application/types'
 import type { DashboardDto, RatingsDto } from './pendingContracts'
 
 const RANGES: readonly DashboardRange[] = ['week', 'month', 'year']
@@ -34,7 +34,8 @@ export function toDashboard(dto: DashboardDto): DashboardData {
   }
 }
 
-export function toRatingsPage(dto: RatingsDto): RatingsPage {
+/** `range` là kỳ đã gửi server (response không nhắc lại kỳ), để giao diện ghép nhãn của `trend` đúng kỳ. */
+export function toRatingsPage(dto: RatingsDto, range: RatingRange): RatingsPage {
   const d = dto.summary.distribution ?? {}
   const items: AppRating[] = dto.items.map((i) => ({
     ratingId: i.ratingId,
@@ -46,6 +47,7 @@ export function toRatingsPage(dto: RatingsDto): RatingsPage {
     createdAt: i.createdAt,
   }))
   return {
+    range,
     summary: {
       average: dto.summary.count > 0 ? dto.summary.average : null,
       count: dto.summary.count,

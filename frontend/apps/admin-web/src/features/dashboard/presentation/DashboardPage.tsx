@@ -16,6 +16,7 @@ import { Skeleton } from '@/core/ui/skeleton'
 import { useTargetText } from '@/core/ui/use-target-text'
 import { formatSigned, greetingName, isAllZero, pairSeries, percentChange } from '../application/dashboardStats'
 import { dayMonth, fullDate, periodParts } from '../application/periodLabels'
+import { periodView } from '../application/periodView'
 import { DASHBOARD_RANGES, type DashboardData, type DashboardRange } from '../application/types'
 import { useDashboard } from './useDashboardData'
 import { ChangePill } from './ChangePill'
@@ -35,6 +36,7 @@ export function DashboardPage() {
   const query = useDashboard(range)
   const data = query.data
   const name = greetingName(me?.fullName)
+  const view = periodView(range, data?.range ?? null, { isFetching: query.isFetching, isError: query.isError })
 
   const setRange = (next: DashboardRange) =>
     setParams((prev) => {
@@ -64,7 +66,7 @@ export function DashboardPage() {
           <div className={query.isFetching && query.isPlaceholderData ? 'flex flex-col gap-4.5 opacity-60 transition-opacity' : 'flex flex-col gap-4.5'} aria-busy={query.isFetching}>
             {data.pendingAuthSync > 0 ? <InlineAlert>{t('dashboard.authSync', { count: data.pendingAuthSync })}</InlineAlert> : null}
             <StatCards data={data} />
-            <ChartsHeader data={data} range={range} onRange={setRange} />
+            <ChartsHeader data={data} selected={range} pending={view.pendingRange} onRange={setRange} />
             <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,26rem)] gap-4.5 max-[1279px]:grid-cols-1">
               <NewLearnersCard data={data} />
               <LevelsCard data={data} />
@@ -150,8 +152,10 @@ function rangeText(range: DashboardRange, from: string, to: string, t: (k: strin
     : t('dashboard.charts.rangeDays', { label: t(`dashboard.range.${range}`), from: dayMonth(from), to: fullDate(to) })
 }
 
-function ChartsHeader({ data, range, onRange }: { data: DashboardData; range: DashboardRange; onRange: (r: DashboardRange) => void }) {
+/** Dòng khoảng ngày và "so với …" theo kỳ của dữ liệu đang hiện (`data.range`), không theo kỳ vừa chọn đang tải. */
+function ChartsHeader({ data, selected, pending, onRange }: { data: DashboardData; selected: DashboardRange; pending: DashboardRange | null; onRange: (r: DashboardRange) => void }) {
   const { t } = useTranslation()
+  const range = data.range
   const prev = data.previous?.newLearnerSeries
   const compare =
     prev && prev.length > 0
@@ -167,7 +171,7 @@ function ChartsHeader({ data, range, onRange }: { data: DashboardData; range: Da
         {compare ? ` · ${compare}` : ''}
       </p>
       <div className="ml-auto">
-        <PeriodTabs label={t('dashboard.charts.periodLabel')} value={range} onChange={onRange} options={DASHBOARD_RANGES.map((r) => ({ value: r, label: t(`dashboard.periods.${r}`) }))} />
+        <PeriodTabs label={t('dashboard.charts.periodLabel')} value={selected} pendingValue={pending} onChange={onRange} options={DASHBOARD_RANGES.map((r) => ({ value: r, label: t(`dashboard.periods.${r}`) }))} />
       </div>
     </div>
   )

@@ -64,6 +64,8 @@ export interface RatingTrendPoint {
 }
 
 export interface RatingsPage {
+  /** Kỳ của `trend` (kỳ đã gửi server): nhãn trục và tooltip theo kỳ này, không theo kỳ vừa chọn. */
+  range: RatingRange
   summary: { average: number | null; count: number; distribution: Record<1 | 2 | 3 | 4 | 5, number> }
   trend: RatingTrendPoint[]
   items: AppRating[]

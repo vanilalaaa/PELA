@@ -42,13 +42,14 @@ describe('toRatingsPage', () => {
     total: 1,
   }
   it('không có `reviewer` (trước API-72) → undefined; bình luận rỗng → null; phân bố thiếu → 0', () => {
-    const p = toRatingsPage(base)
+    const p = toRatingsPage(base, 'month')
+    expect(p.range).toBe('month')
     expect(p.items[0]!.reviewer).toBeUndefined()
     expect(p.items[0]!.comment).toBeNull()
     expect(p.summary).toEqual({ average: null, count: 0, distribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } })
   })
   it('có `reviewer` thì đổi sang tên và avatar; null là tài khoản đã xóa', () => {
-    const p = toRatingsPage({ ...base, items: [{ ...base.items[0]!, reviewer: { userId: 'u', fullName: 'A', avatarUrl: null } }, { ...base.items[0]!, ratingId: 'r2', reviewer: null }] })
+    const p = toRatingsPage({ ...base, items: [{ ...base.items[0]!, reviewer: { userId: 'u', fullName: 'A', avatarUrl: null } }, { ...base.items[0]!, ratingId: 'r2', reviewer: null }] }, 'year')
     expect(p.items[0]!.reviewer).toEqual({ fullName: 'A', avatarUrl: null })
     expect(p.items[1]!.reviewer).toBeNull()
   })

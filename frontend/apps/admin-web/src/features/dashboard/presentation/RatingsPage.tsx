@@ -17,6 +17,7 @@ import { PeriodTabs } from '@/core/ui/period-tabs'
 import { Skeleton } from '@/core/ui/skeleton'
 import { filledStars, isAllZero, starDistribution } from '../application/dashboardStats'
 import { dayMonth, periodParts } from '../application/periodLabels'
+import { periodView } from '../application/periodView'
 import { RATING_RANGES, type AppRating, type RatingRange, type RatingsPage as RatingsData } from '../application/types'
 import { useAppRatings } from './useDashboardData'
 
@@ -57,6 +58,7 @@ export function RatingsPage() {
   const result = useAppRatings(query)
   const data = result.data
   const rows = useMemo(() => data?.items ?? [], [data])
+  const view = periodView(range, data?.range ?? null, { isFetching: result.isFetching, isError: result.isError })
 
   const setRange = (next: RatingRange) =>
     setParams(
@@ -119,7 +121,7 @@ export function RatingsPage() {
         ) : (
           <>
             <Summary data={data} />
-            <TrendCard data={data} range={range} ranges={ranges} onRange={setRange} />
+            <TrendCard data={data} selected={range} pending={view.pendingRange} ranges={ranges} onRange={setRange} />
           </>
         )}
       </div>
@@ -189,8 +191,25 @@ function Summary({ data }: { data: RatingsData }) {
   )
 }
 
-function TrendCard({ data, range, ranges, onRange }: { data: RatingsData; range: RatingRange; ranges: readonly RatingRange[]; onRange: (r: RatingRange) => void }) {
+/**
+ * Trục và tooltip theo kỳ của dữ liệu xu hướng (`data.range`), không theo kỳ vừa chọn: trong lúc tải kỳ mới vẫn hiện biểu đồ
+ * kỳ cũ, làm mờ, nút kỳ mới báo đang tải.
+ */
+function TrendCard({
+  data,
+  selected,
+  pending,
+  ranges,
+  onRange,
+}: {
+  data: RatingsData
+  selected: RatingRange
+  pending: RatingRange | null
+  ranges: readonly RatingRange[]
+  onRange: (r: RatingRange) => void
+}) {
   const { t } = useTranslation()
+  const range = data.range
   const label = (period: string) => (range === 'year' ? t('dashboard.monthShort', { month: periodParts(period).month }) : dayMonth(period))
   const long = (period: string) =>
     range === 'year' ? t('dashboard.monthLong', { month: periodParts(period).month, year: periodParts(period).year }) : range === 'month' ? t('ratings.weekOf', { date: dayMonth(period) }) : `${t(`dashboard.weekday.${periodParts(period).weekday}`)}, ${dayMonth(period)}`
@@ -207,25 +226,27 @@ function TrendCard({ data, range, ranges, onRange }: { data: RatingsData; range:
           {t('ratings.trendTitle')}
         </h2>
         <div className="ml-auto">
-          <PeriodTabs label={t('ratings.periodLabel')} value={range} onChange={onRange} options={ranges.map((r) => ({ value: r, label: t(`dashboard.periods.${r}`) }))} />
+          <PeriodTabs label={t('ratings.periodLabel')} value={selected} pendingValue={pending} onChange={onRange} options={ranges.map((r) => ({ value: r, label: t(`dashboard.periods.${r}`) }))} />
         </div>
       </div>
-      {empty ? (
-        <p className="py-8 text-center text-gray-500 compact:py-5">{t('ratings.trendEmpty')}</p>
-      ) : (
-        <LineChart
-          label={t('ratings.trendTitle')}
-          periodLabel={t('dashboard.charts.period')}
-          seriesLabel={t('ratings.trendSeries')}
-          points={data.trend.map((p) => ({ key: p.period, label: label(p.period), value: p.average }))}
-          maxValue={5}
-          area={false}
-          height={compact ? COMPACT_TREND_HEIGHT : TREND_HEIGHT}
-          formatValue={(v) => (v === null ? t('common.dash') : formatNumber(v, 1))}
-          pointText={(_p, i) => pointText(i)}
-          tooltip={(_p, i) => pointText(i)}
-        />
-      )}
+      <div aria-busy={pending !== null} className={cn(pending !== null && 'opacity-60 transition-opacity')}>
+        {empty ? (
+          <p className="py-8 text-center text-gray-500 compact:py-5">{t('ratings.trendEmpty')}</p>
+        ) : (
+          <LineChart
+            label={t('ratings.trendTitle')}
+            periodLabel={t('dashboard.charts.period')}
+            seriesLabel={t('ratings.trendSeries')}
+            points={data.trend.map((p) => ({ key: p.period, label: label(p.period), value: p.average }))}
+            maxValue={5}
+            area={false}
+            height={compact ? COMPACT_TREND_HEIGHT : TREND_HEIGHT}
+            formatValue={(v) => (v === null ? t('common.dash') : formatNumber(v, 1))}
+            pointText={(_p, i) => pointText(i)}
+            tooltip={(_p, i) => pointText(i)}
+          />
+        )}
+      </div>
     </section>
   )
 }

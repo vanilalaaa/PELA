@@ -15,10 +15,10 @@ import { createMockApi } from './mockApi'
 import { useSession } from './session/sessionStore'
 
 /** Dashboard, Đánh giá app và tô sáng ở Nhật ký, đầu-cuối với server giả (cùng client và dữ liệu như khi chạy mock). */
-async function setup(path = '/', opts: { scenario?: string | null; apiMode?: boolean } = {}) {
+async function setup(path = '/', opts: { scenario?: string | null; apiMode?: boolean; latencyMs?: number } = {}) {
   const tokenStore = createMemoryTokenStore()
   await tokenStore.set({ accessToken: 'mock-access:admin@pela.vn:1', refreshToken: 'mock-refresh:admin@pela.vn:1' })
-  const mock = createMockApi({ tokenStore, serverClock: createServerClock(), onSessionExpired: vi.fn(), onBlocked: vi.fn(), storage: null, scenario: opts.scenario ?? null, latencyMs: 0 })
+  const mock = createMockApi({ tokenStore, serverClock: createServerClock(), onSessionExpired: vi.fn(), onBlocked: vi.fn(), storage: null, scenario: opts.scenario ?? null, latencyMs: opts.latencyMs ?? 0 })
   const dash = wireDashboard({ client: mock.client, mock: !opts.apiMode })
   const dir = await wireAdminDirectory({ client: null, loadMock: async () => ({ server: mock.directory, client: mock.client }) })
   const router = createMemoryRouter(
@@ -81,6 +81,18 @@ describe('Dashboard', () => {
     await waitFor(() => expect(within(screen.getByRole('table', { name: t('dashboard.charts.newLearners') })).getAllByRole('row')).toHaveLength(13))
     expect(levels()).toEqual(before)
     expect(screen.getByText(t('dashboard.levels.note'))).toBeInTheDocument()
+  })
+
+  it('đổi Tuần → Năm: trong lúc tải dòng khoảng ngày vẫn của Tuần, nút Năm báo đang tải; tải xong mới đổi nhãn', async () => {
+    const { user } = await setup('/', { latencyMs: 150 })
+    await loaded()
+    expect(screen.getByText(/^7 ngày gần nhất \d{2}\/\d{2} – \d{2}\/\d{2}\/\d{4}/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: t('dashboard.periods.year') }))
+    expect(screen.getByRole('button', { name: t('dashboard.periods.year') })).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByText(/^7 ngày gần nhất /)).toBeInTheDocument()
+    expect(screen.queryByText(/^12 tháng gần nhất /)).not.toBeInTheDocument()
+    expect(await screen.findByText(/^12 tháng gần nhất \d{2}\/\d{4} – \d{2}\/\d{4}/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: t('dashboard.periods.year') })).not.toHaveAttribute('aria-busy')
   })
 
   it('biểu đồ có thể dùng bàn phím: Tab vào thanh trượt, đọc số liệu của điểm', async () => {
@@ -167,6 +179,20 @@ describe('Đánh giá app', () => {
       expect(rows.length).toBeGreaterThan(0)
       for (const r of rows) expect(within(r).getByText(t('ratings.starsAria', { count: 3 }))).toBeInTheDocument()
     })
+  })
+
+  it('đổi Tháng → Năm: trục và tooltip theo kỳ của dữ liệu xu hướng, không ghép nhãn tháng với điểm theo tuần', async () => {
+    const { user } = await setup('/ratings', { latencyMs: 150 })
+    await screen.findByText(t('ratings.count', { formatted: '45' }))
+    const slider = () => screen.getByRole('slider', { name: t('ratings.trendTitle') })
+    expect(slider().getAttribute('aria-valuetext')).toMatch(/^Tuần từ \d{2}\/\d{2}\./)
+    await user.click(screen.getByRole('button', { name: t('dashboard.periods.year') }))
+    expect(screen.getByRole('button', { name: t('dashboard.periods.year') })).toHaveAttribute('aria-busy', 'true')
+    expect(slider().getAttribute('aria-valuetext')).toMatch(/^Tuần từ /)
+    await waitFor(() => expect(slider().getAttribute('aria-valuetext')).toMatch(/^Tháng \d{1,2}\/\d{4}\./))
+    const ticks = within(screen.getByRole('table', { name: t('ratings.trendTitle') })).getAllByRole('row').slice(1).map((r) => r.firstElementChild?.textContent)
+    expect(new Set(ticks).size).toBe(ticks.length)
+    expect(screen.getByRole('button', { name: t('dashboard.periods.year') })).not.toHaveAttribute('aria-busy')
   })
 
   it('bình luận chỉ có ở 1–3 sao; 4–5 sao hiện "—"', async () => {

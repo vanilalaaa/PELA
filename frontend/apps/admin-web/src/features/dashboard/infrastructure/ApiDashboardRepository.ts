@@ -22,7 +22,7 @@ export function createApiAppRatingsRepository(client: PelaClient): AppRatingsPor
       const data = await sendRequired(() =>
         api.GET('/admin/app-ratings', { params: { query: { range: q.range, stars: q.stars ?? undefined, page: q.page, limit: q.pageSize } } }),
       )
-      return toRatingsPage(data)
+      return toRatingsPage(data, q.range)
     },
   }
 }
