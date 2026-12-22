@@ -20,7 +20,8 @@
       "description": "Thay đổi chưa lưu sẽ mất.",
       "leave": "Rời trang",
       "stay": "Ở lại"
-    }
+    },
+    "dash": "—"
   },
   "nav": {
     "label": "Điều hướng chính",
@@ -1100,6 +1101,10 @@
       "valueEmpty": "(trống)",
       "changes": "Các trường đã thay đổi",
       "raw": "Nội dung chi tiết"
+    },
+    "highlight": {
+      "notFound": "Không tìm thấy thao tác trong trang hiện tại. Vui lòng tìm trong Nhật ký.",
+      "close": "Đóng thông báo"
     }
   },
   "admins": {
@@ -1167,6 +1172,119 @@
       "network": "Không thể kết nối tới máy chủ. Vui lòng kiểm tra mạng rồi thử lại.",
       "server": "Máy chủ đang gặp sự cố. Vui lòng thử lại sau.",
       "unknown": "Không thể lưu. Vui lòng thử lại."
+    }
+  },
+  "dashboard": {
+    "greeting": "Chào {{name}}",
+    "updatedAt": "Số liệu cập nhật lúc {{time}} · {{date}}",
+    "authSync": "Còn {{count}} tài khoản chưa đồng bộ trạng thái đình chỉ sang hệ thống đăng nhập. Hệ thống sẽ tự đồng bộ lại; nếu cảnh báo vẫn còn, vui lòng báo nhóm phát triển.",
+    "cards": {
+      "learners": "Tổng người học",
+      "lessons": "Bài học hoàn thành",
+      "rating": "Đánh giá trung bình",
+      "ratingCount": "{{formatted}} lượt đánh giá",
+      "noRating": "Chưa có đánh giá",
+      "vsLastMonth": "so với tháng trước"
+    },
+    "range": {
+      "week": "7 ngày gần nhất",
+      "month": "30 ngày gần nhất",
+      "year": "12 tháng gần nhất"
+    },
+    "previousRange": {
+      "week": "7 ngày trước đó",
+      "month": "30 ngày trước đó",
+      "year": "12 tháng trước đó"
+    },
+    "periods": {
+      "week": "Tuần",
+      "month": "Tháng",
+      "year": "Năm"
+    },
+    "weekday": {
+      "0": "CN",
+      "1": "T2",
+      "2": "T3",
+      "3": "T4",
+      "4": "T5",
+      "5": "T6",
+      "6": "T7"
+    },
+    "monthShort": "T{{month}}",
+    "monthLong": "Tháng {{month}}/{{year}}",
+    "charts": {
+      "title": "Biểu đồ",
+      "periodLabel": "Kỳ của biểu đồ",
+      "period": "Kỳ",
+      "rangeDays": "{{label}} {{from}} – {{to}}",
+      "rangeMonths": "{{label}} {{from}} – {{to}}",
+      "compareDays": "so với {{from}} – {{to}}",
+      "compareMonths": "so với {{from}} – {{to}}",
+      "newLearners": "Người học mới",
+      "newLearnersCount": "{{count}} người · {{range}}",
+      "vsPrevious": "so với {{range}}",
+      "newLearnersEmpty": "Chưa có người học mới trong kỳ này.",
+      "hint": "Rê chuột hoặc dùng phím mũi tên để xem số liệu",
+      "tooltipCurrent": "{{range}}: {{count}} người",
+      "tooltipPrevious": "{{range}} ({{date}}): {{count}}"
+    },
+    "levels": {
+      "title": "Phân bổ theo cấp độ",
+      "note": "Số người học đang hoạt động theo cấp, tại thời điểm xem",
+      "empty": "Chưa có người học đang hoạt động.",
+      "category": "Cấp độ",
+      "series": "Số người học",
+      "label": "{{level}} · {{rank}}",
+      "people": "{{formatted}} người",
+      "unassigned": "Chưa xếp cấp: {{formatted}} người",
+      "rank": {
+        "A1": "Tập sự",
+        "A2": "Học việc",
+        "B1": "Thợ học nghề",
+        "B2": "Thợ lành nghề",
+        "C1": "Chuyên gia",
+        "C2": "Bậc thầy"
+      }
+    },
+    "recent": {
+      "title": "Hoạt động gần đây",
+      "viewAll": "Xem tất cả",
+      "empty": "Chưa có thao tác nào.",
+      "open": "Xem thao tác lúc {{time}} của {{admin}} trong Nhật ký"
+    }
+  },
+  "ratings": {
+    "back": "Về Trang chủ",
+    "caption": "Danh sách đánh giá app",
+    "averageLabel": "Điểm trung bình",
+    "averageAria": "Trung bình {{value}} trên 5 sao",
+    "count": "{{formatted}} lượt đánh giá",
+    "noRating": "Chưa có đánh giá",
+    "distribution": "Phân bố số sao",
+    "distributionRow": "{{stars}} sao: {{formatted}} lượt",
+    "trendTitle": "Trung bình theo thời gian",
+    "trendSeries": "Điểm trung bình",
+    "trendEmpty": "Chưa có đánh giá trong kỳ này.",
+    "trendTooltip": "Trung bình {{average}} · {{count}} lượt",
+    "trendNone": "Chưa có đánh giá",
+    "weekOf": "Tuần từ {{date}}",
+    "periodLabel": "Kỳ của biểu đồ",
+    "filters": {
+      "stars": "Số sao",
+      "allStars": "Số sao: Tất cả",
+      "starsOption": "{{count}} sao"
+    },
+    "cols": {
+      "reviewer": "Học viên",
+      "stars": "Số sao",
+      "comment": "Ghi chú phản hồi",
+      "date": "Ngày đánh giá"
+    },
+    "starsAria": "{{count}} trên 5 sao",
+    "deletedReviewer": "Tài khoản đã xóa",
+    "empty": {
+      "title": "Chưa có đánh giá nào",
+      "body": "Khi người học đánh giá ứng dụng, đánh giá sẽ hiện ở đây."
     }
   }
 }

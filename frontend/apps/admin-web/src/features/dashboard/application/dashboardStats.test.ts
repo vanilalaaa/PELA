@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { filledStars, greetingName, isAllZero, pairSeries, percentChange, starDistribution, toLevelBars } from './dashboardStats'
+import { filledStars, formatSigned, greetingName, isAllZero, pairSeries, percentChange, starDistribution, toLevelBars } from './dashboardStats'
 
 describe('percentChange', () => {
   it('tính phần trăm, làm tròn 1 chữ số', () => {
@@ -73,5 +73,13 @@ describe('starDistribution và filledStars', () => {
     expect(filledStars(4.2)).toBe(4)
     expect(filledStars(4.6)).toBe(5)
     expect(filledStars(null)).toBe(0)
+  })
+})
+
+describe('formatSigned', () => {
+  it('có dấu, dấu phẩy thập phân vi-VN', () => {
+    expect(formatSigned(14.3)).toBe('+14,3')
+    expect(formatSigned(-25)).toBe('−25')
+    expect(formatSigned(0)).toBe('0')
   })
 })

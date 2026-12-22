@@ -1,3 +1,4 @@
+import { formatNumber } from '@/core/format'
 import { CEFR_LEVELS, type CefrLevel, type RatingsPage, type SeriesPoint } from './types'
 
 /** Phần trăm thay đổi so với kỳ trước, làm tròn 1 chữ số; kỳ trước 0 hoặc thiếu → null (không chia cho 0). */
@@ -40,3 +41,8 @@ export function starDistribution(distribution: RatingsPage['summary']['distribut
 
 /** Số sao đầy của một điểm trung bình (4,2 → 4; 4,6 → 5), dùng cho hàng sao ở thẻ điểm trung bình. */
 export const filledStars = (average: number | null): number => (average === null ? 0 : Math.min(5, Math.max(0, Math.round(average))))
+
+/** Phần trăm có dấu theo vi-VN: "+14,3", "−25", "0" (số nguyên không có phần thập phân). */
+export function formatSigned(value: number): string {
+  return `${value > 0 ? '+' : value < 0 ? '−' : ''}${formatNumber(Math.abs(value), Number.isInteger(value) ? 0 : 1)}`
+}
