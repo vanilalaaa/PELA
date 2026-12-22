@@ -70,7 +70,7 @@ public class SyncRecordParser {
                                     .toList())));
             case SyncPushUseCase.DRAFT -> read(id, kind, payload, DraftPayload.class, p -> new WritingDraft(id,
                     new WritingDraftUseCase.DraftCommand(p.draftId(), p.promptSource(), p.promptQuestionId(),
-                            p.ragCacheId(), p.text()), p.baseUpdatedAt()));
+                            p.ragCacheId(), p.title(), p.text()), p.baseUpdatedAt()));
             case SyncPushUseCase.DRAFT_DELETE -> read(id, kind, payload, DraftDeletePayload.class,
                     p -> new WritingDraftDelete(id, p.draftId()));
             case SyncPushUseCase.APP_REPORT -> read(id, kind, payload, AppReportPayload.class,
@@ -147,7 +147,7 @@ public class SyncRecordParser {
     }
 
     record DraftPayload(@NotNull UUID draftId, @Pattern(regexp = "bank|ai_generated|freeform") String promptSource,
-            UUID promptQuestionId, UUID ragCacheId, @NotNull String text, Instant baseUpdatedAt) {
+            UUID promptQuestionId, UUID ragCacheId, @Size(max = 1000) String title, @NotNull String text, Instant baseUpdatedAt) {
 
         @Override
         public String toString() {

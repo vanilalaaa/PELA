@@ -10,6 +10,7 @@ import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -47,14 +48,14 @@ public class WritingDraftController {
     @PostMapping("/drafts")
     public ResponseEntity<DraftView> create(@CurrentUserId UUID userId, @Valid @RequestBody CreateRequest body) {
         var result = drafts.create(userId, new DraftCommand(body.draftId(), body.promptSource(),
-                body.promptQuestionId(), body.ragCacheId(), body.text()));
+                body.promptQuestionId(), body.ragCacheId(), body.title(), body.text()));
         return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK).body(result.draft());
     }
 
     @PutMapping("/drafts/{draftId}")
     public UpdateResponse update(@CurrentUserId UUID userId, @PathVariable UUID draftId,
             @Valid @RequestBody UpdateRequest body) {
-        var result = drafts.update(userId, draftId, body.text(), body.baseUpdatedAt());
+        var result = drafts.update(userId, draftId, body.title(), body.text(), body.baseUpdatedAt());
         return new UpdateResponse(result.draft(), result.conflict());
     }
 
@@ -77,7 +78,7 @@ public class WritingDraftController {
 
     public record CreateRequest(@NotNull UUID draftId,
             @Pattern(regexp = "bank|ai_generated|freeform") String promptSource, UUID promptQuestionId,
-            UUID ragCacheId, String text) {
+            UUID ragCacheId, @Size(max = 1000) String title, String text) {
 
         @Override
         public String toString() {
@@ -88,7 +89,7 @@ public class WritingDraftController {
     public record UpdateResponse(@JsonUnwrapped DraftView draft, boolean conflict) {
     }
 
-    public record UpdateRequest(@NotNull String text, @NotNull Instant baseUpdatedAt) {
+    public record UpdateRequest(@Size(max = 1000) String title, @NotNull String text, @NotNull Instant baseUpdatedAt) {
 
         @Override
         public String toString() {

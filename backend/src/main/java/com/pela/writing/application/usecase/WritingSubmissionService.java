@@ -22,6 +22,7 @@ import com.pela.writing.application.port.out.WritingSubmissionPort.NewSubmission
 import com.pela.writing.application.port.out.WritingSubmissionPort.QuotaUsage;
 import com.pela.writing.application.port.out.WritingSubmissionPort.SuggestionRecord;
 import com.pela.writing.domain.TextAnalysis;
+import com.pela.writing.domain.WritingTitle;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -81,6 +82,7 @@ public class WritingSubmissionService implements SubmitWritingUseCase, WritingQu
         String promptSource = command.promptSource() == null ? "freeform" : command.promptSource();
         PromptResolver.ResolvedPrompt prompt = new PromptResolver(prompts, servedPrompts).resolve(userId, promptSource,
                 command.promptQuestionId(), command.ragCacheId());
+        String title = TitleInput.resolve(promptSource, command.title(), existing == null ? null : existing.title());
         String text = command.text() == null ? "" : command.text().strip();
         int wordCount = TextAnalysis.countWords(text);
         int min = prompt != null && prompt.minWords() != null ? Math.max(MIN_WORDS, prompt.minWords()) : MIN_WORDS;
@@ -101,7 +103,7 @@ public class WritingSubmissionService implements SubmitWritingUseCase, WritingQu
             String next = used.used() >= limit ? "draft" : "pending";
             NewSubmission submission = new NewSubmission(command.submissionId(), userId, promptSource,
                     prompt == null ? null : prompt.questionId(), prompt == null ? null : prompt.ragCacheId(),
-                    prompt == null ? null : prompt.text(), text, wordCount,
+                    prompt == null ? null : prompt.text(), title, WritingTitle.excerpt(text), text, wordCount,
                     next, next.equals("pending") ? now : null);
             return new Attempt(existing == null ? submissions.insert(submission)
                     : submissions.updateDraft(submission, now), next, used);

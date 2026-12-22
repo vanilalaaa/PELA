@@ -79,7 +79,7 @@ class WritingSubmissionServiceTest {
     }
 
     private static SubmitCommand freeform(UUID id, String text) {
-        return new SubmitCommand(id, "freeform", null, null, text);
+        return new SubmitCommand(id, "freeform", null, null, null, text);
     }
 
     @Test
@@ -102,7 +102,7 @@ class WritingSubmissionServiceTest {
     @Test
     void resendingSameIdIsIdempotent() {
         UUID id = UUID.randomUUID();
-        when(submissions.find(id)).thenReturn(Optional.of(new Existing(id, USER, "graded")));
+        when(submissions.find(id)).thenReturn(Optional.of(new Existing(id, USER, "graded", null)));
 
         assertThat(service.submit(USER, freeform(id, TEXT_25_WORDS))).isEqualTo(new SubmitResult(id, "graded"));
         verify(submissions, never()).insert(any());
@@ -112,7 +112,7 @@ class WritingSubmissionServiceTest {
     @Test
     void idOfAnotherUserConflicts() {
         UUID id = UUID.randomUUID();
-        when(submissions.find(id)).thenReturn(Optional.of(new Existing(id, UUID.randomUUID(), "pending")));
+        when(submissions.find(id)).thenReturn(Optional.of(new Existing(id, UUID.randomUUID(), "pending", null)));
 
         assertThatThrownBy(() -> service.submit(USER, freeform(id, TEXT_25_WORDS)))
                 .isInstanceOf(ConflictException.class).hasFieldOrPropertyWithValue("code", "SUBMISSION_ID_CONFLICT");
@@ -132,9 +132,9 @@ class WritingSubmissionServiceTest {
         UUID q = UUID.randomUUID();
         when(prompts.activePrompt(q)).thenReturn(Optional.of(new BankPrompt(q, "Describe your house.", 30, 120, null)));
 
-        assertThatThrownBy(() -> service.submit(USER, new SubmitCommand(UUID.randomUUID(), "bank", q, null, TEXT_25_WORDS)))
+        assertThatThrownBy(() -> service.submit(USER, new SubmitCommand(UUID.randomUUID(), "bank", q, null, null, TEXT_25_WORDS)))
                 .isInstanceOf(ValidationFailedException.class);
-        assertThat(service.submit(USER, new SubmitCommand(UUID.randomUUID(), "bank", q, null, "word ".repeat(40))).status())
+        assertThat(service.submit(USER, new SubmitCommand(UUID.randomUUID(), "bank", q, null, null, "word ".repeat(40))).status())
                 .isEqualTo("pending");
     }
 
@@ -143,7 +143,7 @@ class WritingSubmissionServiceTest {
         when(prompts.activePrompt(any())).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.submit(USER,
-                new SubmitCommand(UUID.randomUUID(), "bank", UUID.randomUUID(), null, TEXT_25_WORDS)))
+                new SubmitCommand(UUID.randomUUID(), "bank", UUID.randomUUID(), null, null, TEXT_25_WORDS)))
                 .isInstanceOf(NotFoundException.class).hasFieldOrPropertyWithValue("code", "PROMPT_NOT_FOUND");
     }
 
@@ -154,10 +154,10 @@ class WritingSubmissionServiceTest {
                 new ServedPrompt(cacheId, "Write an email to a hotel.", "email", 30, 120)));
 
         assertThatThrownBy(() -> service.submit(USER,
-                new SubmitCommand(UUID.randomUUID(), "ai_generated", null, cacheId, TEXT_25_WORDS)))
+                new SubmitCommand(UUID.randomUUID(), "ai_generated", null, cacheId, null, TEXT_25_WORDS)))
                 .hasFieldOrPropertyWithValue("code", "WORD_COUNT_OUT_OF_RANGE");
         UUID id = UUID.randomUUID();
-        assertThat(service.submit(USER, new SubmitCommand(id, "ai_generated", null, cacheId, "word ".repeat(40)))
+        assertThat(service.submit(USER, new SubmitCommand(id, "ai_generated", null, cacheId, null, "word ".repeat(40)))
                 .status()).isEqualTo("pending");
 
         ArgumentCaptor<NewSubmission> stored = ArgumentCaptor.forClass(NewSubmission.class);
@@ -173,14 +173,14 @@ class WritingSubmissionServiceTest {
         when(servedPrompts.servedTo(any(), any())).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.submit(USER,
-                new SubmitCommand(UUID.randomUUID(), "ai_generated", null, UUID.randomUUID(), TEXT_25_WORDS)))
+                new SubmitCommand(UUID.randomUUID(), "ai_generated", null, UUID.randomUUID(), null, TEXT_25_WORDS)))
                 .isInstanceOf(NotFoundException.class).hasFieldOrPropertyWithValue("code", "PROMPT_NOT_FOUND");
     }
 
     @Test
     void aiPromptWithoutACacheIdIsAValidationError() {
         assertThatThrownBy(() -> service.submit(USER,
-                new SubmitCommand(UUID.randomUUID(), "ai_generated", null, null, TEXT_25_WORDS)))
+                new SubmitCommand(UUID.randomUUID(), "ai_generated", null, null, null, TEXT_25_WORDS)))
                 .isInstanceOf(ValidationFailedException.class);
     }
 
@@ -275,7 +275,7 @@ class WritingSubmissionServiceTest {
     @Test
     void draftIsSubmittedLaterWithSameId() {
         UUID id = UUID.randomUUID();
-        when(submissions.find(id)).thenReturn(Optional.of(new Existing(id, USER, "draft")));
+        when(submissions.find(id)).thenReturn(Optional.of(new Existing(id, USER, "draft", null)));
         when(submissions.updateDraft(any(), any())).thenReturn(true);
 
         assertThat(service.submit(USER, freeform(id, TEXT_25_WORDS)).status()).isEqualTo("pending");

@@ -66,11 +66,12 @@ public interface WritingSubmissionPort {
     /** Tối đa 3 loại lỗi (severity error) gặp nhiều nhất. */
     List<CategoryCount> topIssueCategories(UUID userId);
 
-    record Existing(UUID submissionId, UUID userId, String status) {
+    /** @param title tiêu đề đang lưu, null = chưa đặt */
+    record Existing(UUID submissionId, UUID userId, String status, String title) {
     }
 
     record NewSubmission(UUID submissionId, UUID userId, String promptSource, UUID promptQuestionId, UUID ragCacheId,
-            String promptText, String text, int wordCount, String status, Instant submittedAt) {
+            String promptText, String title, String excerpt, String text, int wordCount, String status, Instant submittedAt) {
 
         @Override
         public String toString() {
