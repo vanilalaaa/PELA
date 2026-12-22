@@ -600,7 +600,18 @@
       "network": "Không thể kết nối tới máy chủ. Vui lòng kiểm tra mạng rồi thử lại.",
       "server": "Máy chủ đang gặp sự cố. Vui lòng thử lại sau.",
       "unknown": "Không thể hoàn tất thao tác. Vui lòng thử lại.",
-      "reload": "Tải lại"
+      "reload": "Tải lại",
+      "clipMoved": "Bài nghe vừa được Admin khác chuyển sang nhóm khác. Vui lòng tải lại.",
+      "itemRetired": "Đề đã ngừng sử dụng nên không sửa được. Vui lòng tải lại.",
+      "editViaClip": "Câu hỏi nghe được sửa trong trang bài nghe. Vui lòng mở bài nghe để sửa.",
+      "previewChanged": "Bản xem trước vừa được sửa ở nơi khác. Vui lòng tải lại rồi thử lại.",
+      "sourceDeleted": "Tệp nguồn đã bị xóa sau thời gian lưu giữ nên không xử lý lại được. Vui lòng tải tệp lên lại.",
+      "notReprocessable": "Bản nhập này không còn xử lý lại được. Vui lòng tải lại.",
+      "notCancellable": "Bản nhập này đã lưu hoặc đã hủy nên không hủy được. Vui lòng tải lại.",
+      "objectPathInvalid": "Tệp tải lên không hợp lệ. Vui lòng chọn tệp và tải lên lại.",
+      "embeddingUnavailable": "Chưa lưu được vì dịch vụ AI không phản hồi. Vui lòng thử lại.",
+      "itemInvalid": "Còn lỗi trong nội dung. Vui lòng sửa lỗi rồi lưu lại.",
+      "noItems": "Cần ít nhất một đề."
     },
     "preview": {
       "saving": "Đang lưu thay đổi…",
@@ -840,6 +851,9 @@
       "failedTitle": "Không thể xử lý tệp",
       "failedCode": {
         "EXTRACTION_FAILED": "Không tách được đề nào từ tệp. Vui lòng thử lại, chọn tệp khác hoặc nhập thủ công.",
+        "EXTRACTION_BLOCKED": "Nội dung tệp bị bộ lọc an toàn của AI chặn nên không tách được đề. Vui lòng kiểm tra tệp hoặc nhập thủ công.",
+        "UNSUPPORTED_FILE_TYPE": "Không đọc được tệp. Vui lòng lưu lại thành .docx hoặc .pdf rồi tải lên.",
+        "NO_PROMPTS": "Không tìm thấy đề Writing nào trong tệp. Vui lòng chọn tệp khác hoặc nhập thủ công.",
         "default": "Không thể xử lý tệp. Vui lòng thử lại hoặc chọn tệp khác."
       },
       "retry": "Thử lại",
@@ -862,7 +876,11 @@
       "cancelBody": "Bản xem trước sẽ bị xóa.",
       "cancelConfirm": "Hủy nhập",
       "cancelKeep": "Giữ lại",
-      "cancelPending": "Đang hủy"
+      "cancelPending": "Đang hủy",
+      "waitingAi": {
+        "AI_QUOTA_EXHAUSTED": "Đã hết hạn mức AI trong ngày. Bản nhập sẽ tự chạy lại sau nửa đêm.",
+        "AI_RATE_LIMITED": "Dịch vụ AI đang quá tải. Bản nhập sẽ tự chạy lại sau ít phút."
+      }
     },
     "list": {
       "add": "Thêm đề Writing",
@@ -949,7 +967,15 @@
       "server": "Máy chủ đang gặp sự cố. Vui lòng thử lại sau.",
       "unknown": "Không thể hoàn tất thao tác. Vui lòng thử lại.",
       "embeddingUnavailable": "Chưa lưu được vì dịch vụ AI không phản hồi. Vui lòng thử lại.",
-      "itemInvalid": "Còn {{count}} đề có lỗi. Vui lòng sửa lỗi rồi lưu lại."
+      "itemInvalid": "Còn {{count}} đề có lỗi. Vui lòng sửa lỗi rồi lưu lại.",
+      "clipMoved": "Bài nghe vừa được Admin khác chuyển sang nhóm khác. Vui lòng tải lại.",
+      "itemRetired": "Đề đã ngừng sử dụng nên không sửa được. Vui lòng tải lại.",
+      "editViaClip": "Câu hỏi nghe được sửa trong trang bài nghe. Vui lòng mở bài nghe để sửa.",
+      "previewChanged": "Bản xem trước vừa được sửa ở nơi khác. Vui lòng tải lại rồi thử lại.",
+      "sourceDeleted": "Tệp nguồn đã bị xóa sau thời gian lưu giữ nên không xử lý lại được. Vui lòng tải tệp lên lại.",
+      "notReprocessable": "Bản nhập này không còn xử lý lại được. Vui lòng tải lại.",
+      "notCancellable": "Bản nhập này đã lưu hoặc đã hủy nên không hủy được. Vui lòng tải lại.",
+      "objectPathInvalid": "Tệp tải lên không hợp lệ. Vui lòng chọn tệp và tải lên lại."
     },
     "manual": {
       "title": "Nhập thủ công một đề",
