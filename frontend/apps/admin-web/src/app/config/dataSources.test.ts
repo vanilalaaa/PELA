@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FEATURES, readApiBaseUrl, resolveDataSource, type DataSource, type FeatureName } from './dataSources'
+import { dataSources, FEATURES, readApiBaseUrl, resolveDataSource, type DataSource, type FeatureName } from './dataSources'
 
 const table = Object.fromEntries(FEATURES.map((f) => [f, 'api'])) as Record<FeatureName, DataSource>
 
@@ -16,6 +16,12 @@ describe('resolveDataSource', () => {
   it('có backend và không ép: theo bảng; giá trị lạ ở forced bị bỏ qua', () => {
     expect(resolveDataSource('learners', { forced: undefined, apiBaseUrl: 'http://x/v1' }, table)).toBe('api')
     expect(resolveDataSource('learners', { forced: 'api', apiBaseUrl: 'http://x/v1' }, table)).toBe('api')
+  })
+})
+
+describe('bảng dataSources', () => {
+  it('màn có endpoint trong openapi đều là api (quy tắc thống nhất của P8)', () => {
+    for (const f of ['auth', 'profile', 'admins', 'activityLog', 'learners', 'reports'] as const) expect(dataSources[f]).toBe('api')
   })
 })
 
