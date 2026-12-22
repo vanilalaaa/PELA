@@ -79,6 +79,21 @@ describe('Nhật ký hoạt động', () => {
     await waitFor(() => expect(search(router).get('adminId')).toBeNull())
   })
 
+  it('ô Admin chỉ còn một kết quả: danh sách vẫn là listbox (size ≥ 2) và bấm chuột chọn được', async () => {
+    const { router, user } = await setup()
+    await screen.findByRole('table')
+    const combo = screen.getByRole('combobox', { name: t('activity.filters.admin') })
+    await user.click(combo)
+    await user.type(combo, 'do thanh')
+    const list = await screen.findByRole('listbox', { name: t('activity.filters.adminList') })
+    expect(within(list).getAllByRole('option')).toHaveLength(1)
+    // size 1 làm trình duyệt vẽ dropdown đóng (jsdom không vẽ nên kiểm thuộc tính).
+    expect(list).toHaveAttribute('size', '2')
+    await user.click(within(list).getByRole('option', { name: /Đỗ Thanh Tâm/ }))
+    await waitFor(() => expect(search(router).get('adminId')).toBe('ad000000-0000-4000-8000-000000000005'))
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+  })
+
   it('ô Admin không có kết quả thì báo "Không có kết quả phù hợp"', async () => {
     const { user } = await setup()
     await screen.findByRole('table')

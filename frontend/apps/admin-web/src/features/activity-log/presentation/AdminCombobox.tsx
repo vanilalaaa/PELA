@@ -109,18 +109,19 @@ export function AdminCombobox({ options, value, onChange, loading = false }: { o
           </output>
         ) : (
           // Danh sách gợi ý là <select size> (vai trò listbox và option có sẵn); ô nhập giữ focus và trỏ tới mục đang chọn bằng aria-activedescendant.
+          // size ≥ 2: size 1 làm trình duyệt vẽ dropdown đóng và bấm chuột không chọn được khi chỉ còn một kết quả.
           <select
             id={listId}
-            size={Math.min(matches.length, 8)}
+            size={Math.max(2, Math.min(matches.length, 8))}
             tabIndex={-1}
             aria-label={t('activity.filters.adminList')}
             value={matches[active]?.adminId ?? ''}
             onChange={(e) => choose(e.target.value || null)}
-            onClick={(e) => {
+            // Giữ focus ở ô nhập (onBlur của ô nhập đóng danh sách) và chọn ngay khi nhấn chuột lên một mục.
+            onMouseDown={(e) => {
+              e.preventDefault()
               if (e.target instanceof HTMLOptionElement && e.target.value) choose(e.target.value)
             }}
-            // Giữ focus ở ô nhập khi bấm vào danh sách (onBlur của ô nhập sẽ đóng danh sách).
-            onMouseDown={(e) => e.preventDefault()}
             className="absolute top-12 left-0 z-40 w-72 overflow-auto rounded-xl border border-gray-200 bg-white p-1.5 font-semibold text-gray-700 shadow-md outline-none"
           >
             {matches.map((o) => (
