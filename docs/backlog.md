@@ -134,6 +134,9 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
   (V35). **Còn lại:** tạo bucket riêng tư `app-report-screenshots` (backend/README.md); mobile chụp và tải ảnh. Ảnh đã tải lên
   mà không gửi báo cáo thì chưa có job dọn.
 - **Dọn thông báo cũ (DI-6, xong 22/12/2026):** `NotificationPurgeJob`, 04:00 mỗi ngày.
+- **Triển khai backend bằng Docker (22/12/2026):** `backend/Dockerfile`, profile `prod`, hướng dẫn trong backend/README.md.
+  Đã chạy thử image với Postgres cục bộ, chưa triển khai thật. **Còn lại:** chọn nơi chạy; job nền chưa thử khi chạy nhiều
+  container cùng lúc.
 - **Xoá báo cáo đã đóng quá 12 tháng (DI-7):** có setting `report.closed_retention_days` nhưng chưa có job.
 - **Job nhắc học quét toàn bộ learner mỗi 15 phút:** theo lô 500; quy mô lớn thì lọc theo giờ local trong SQL.
 
