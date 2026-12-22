@@ -87,6 +87,9 @@ class NotificationIT extends PostgresIntegrationTest {
     RecordingPush push;
 
     @Autowired
+    com.pela.notification.application.port.out.DevicePort devices;
+
+    @Autowired
     RecordAchievementUseCase achievements;
 
     @Autowired
@@ -192,6 +195,43 @@ class NotificationIT extends PostgresIntegrationTest {
             assertThat(count(u, "friend_request")).isEqualTo(1);
             assertThat(pushes(u, "friend_request")).isEmpty();
         }
+    }
+
+    /** Người gửi lời mời được báo khi bên kia chấp nhận, kể cả chấp nhận bằng cách mời lại; push theo công tắc lời mời. */
+    @Test
+    void acceptedRequestNotifiesTheRequester() throws Exception {
+        UUID accepter = user();
+        UUID crossing = user();
+        for (UUID u : List.of(accepter, crossing)) {
+            json(userId, post("/v1/friends/requests"), "{\"userId\":\"" + u + "\"}").andExpect(status().isOk());
+        }
+        UUID requestId = jdbc.queryForObject("SELECT friendship_id FROM friendship WHERE user_id = ? AND friend_id = ?",
+                UUID.class, userId, accepter);
+        json(accepter, post("/v1/friends/requests/" + requestId + "/respond"), "{\"action\":\"accept\"}")
+                .andExpect(status().isOk());
+        // Hộp thư còn có huy hiệu Kết bạn vừa nhận
+        String accepted = "$.items[?(@.type == 'friend_accepted')]";
+        call(userId, get("/v1/notifications"))
+                .andExpect(jsonPath(accepted + ".payload.requestId").value(requestId.toString()))
+                .andExpect(jsonPath(accepted + ".actor.userId").value(accepter.toString()));
+        assertThat(pushes(userId, "friend_accepted")).hasSize(1);
+        assertThat(count(accepter, "friend_accepted")).isZero();
+
+        json(userId, patch("/v1/settings/notifications"), "{\"friendRequest\":false}").andExpect(status().isOk());
+        json(crossing, post("/v1/friends/requests"), "{\"userId\":\"" + userId + "\"}").andExpect(status().isOk());
+        assertThat(count(userId, "friend_accepted")).isEqualTo(2);
+        assertThat(pushes(userId, "friend_accepted")).hasSize(1);
+    }
+
+    @Test
+    void iosDevicesGetNoPushAndClearedTokensAreSkipped() throws Exception {
+        jdbc.update("INSERT INTO user_device (device_id, user_id, platform, push_token) VALUES (?, ?, 'ios', 'apns')",
+                "ios-" + userId, userId);
+        assertThat(devices.pushTokens(userId)).containsExactly("tok-" + userId);
+        devices.clearToken("tok-" + userId);
+        assertThat(devices.pushTokens(userId)).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM user_device WHERE user_id = ?", Integer.class, userId))
+                .isEqualTo(2);
     }
 
     @Test

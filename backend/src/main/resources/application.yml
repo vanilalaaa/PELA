@@ -98,6 +98,13 @@ pela:
     # TTS: speech_config (theo hướng dẫn) hoặc structured_speech_config (theo tham chiếu); tạm thời, chờ test external
     tts-variant: ${GEMINI_TTS_VARIANT:SPEECH_CONFIG}
     connect-timeout: PT5S
+  # Push Android qua FCM HTTP v1 (SI-4). Trống = chỉ ghi log, không gửi
+  fcm:
+    # Đường dẫn tệp service account JSON của Firebase; để tệp ngoài repo
+    service-account-path: ${FCM_SERVICE_ACCOUNT_PATH:}
+    base-url: https://fcm.googleapis.com
+    # Máy tắt quá lâu thì bỏ push (nhắc học của hôm qua không còn đúng)
+    ttl: PT6H
   content-filter:
     # Danh sách từ cấm (BR-15), mỗi dòng một từ/cụm từ
     files: classpath:content-filter/blocklist-en.txt,classpath:content-filter/blocklist-vi.txt

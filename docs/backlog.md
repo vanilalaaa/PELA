@@ -66,9 +66,9 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
 
 ## Gamification
 
-- **Leaderboard qua Supabase Realtime (UC-12 bước 3, Leaderboard.Refresh.Realtime):** hiện client đọc
-  `GET /v1/leaderboard` (bảng `leaderboard_entry` tính lại theo `leaderboard.recompute_minutes`). Cần bật publication
-  Realtime cho `leaderboard_entry` (RLS đã có policy đọc công khai) và cho mobile subscribe để cập nhật không cần kéo lại.
+- **Leaderboard qua Supabase Realtime (backend xong 22/12/2026):** V34 thêm `leaderboard_refresh`, mỗi lần tính lại ghi một
+  dòng. **Còn lại ở mobile:** đăng ký INSERT của bảng này rồi gọi lại `GET /v1/leaderboard`; cần thêm thư viện Supabase
+  (mobile chưa có) nên phải chốt trước. Chưa thử với Realtime thật.
 - **Nối các nguồn vào gamification (xong 22/12/2026):** social và srs đã gọi `friendsCountChanged`, `wordsMasteredChanged`;
   V29 điền lại bộ đếm cũ. Huy hiệu của dữ liệu cũ được trao ở lần xét kế tiếp.
 - **Final Test theo chu kỳ mở khoá (BR-20, ADR 0007 mục 4):** khi làm Final Test: chu kỳ 1 tối đa 3 lượt, mỗi chu kỳ
@@ -103,7 +103,7 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
 - **K34, K35 (16/12/2026) - backend xong:** báo cáo nhận với mọi learner đang tồn tại, cùng một kết quả; leaderboard chỉ xếp
   hạng learner `active`, hạng liền mạch. Admin-web cần hiện `allTimeRank` ở chi tiết learner. Xoá hẳn tài khoản thì báo cáo về
   người đó bị xoá theo (`ON DELETE CASCADE`), không còn dòng để xem lại.
-- **Thông báo `friend_accepted`:** chưa tạo (lô F chỉ nối `friend_request`; cài đặt không có công tắc riêng).
+- **Thông báo `friend_accepted` (xong 22/12/2026):** ADR 0009 mục 8.
 - **Tìm kiếm người dùng chưa có index:** so khớp bằng `translate()` + `position()` quét bảng `users`. Đủ cho quy mô đồ
   án; nhiều người dùng thì thêm cột chuẩn hoá + index trigram (`pg_trgm`).
 - **Danh sách bạn và lời mời chưa phân trang:** trả toàn bộ. Cần khi có giới hạn số bạn hoặc danh sách dài.
@@ -112,9 +112,9 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
 
 ## Notification / phản hồi (lô F)
 
-- **Adapter FCM/APNs thật (SI-4):** hiện `LoggingPushAdapter` chỉ ghi loại + số thiết bị. Cần bạn đồng ý cấu hình
-  Firebase (service account chỉ ở backend) trước khi làm. Khi làm cần thêm tiêu đề/nội dung push theo ngôn ngữ của
-  learner (hiện payload chỉ có `type`, `notificationId`) và xoá token FCM trả lỗi "unregistered".
+- **Push FCM Android (SI-4, backend xong 22/12/2026):** ADR 0009 mục 7; mới test bằng máy chủ giả. **Còn lại:** tạo project
+  Firebase và đặt `FCM_SERVICE_ACCOUNT_PATH`; mobile thêm thư viện FCM, gửi token qua `PUT /devices/{deviceId}` và tự hiện
+  thông báo từ tin `data`.
 - **Lô 6 - backend xong K15–K18 (ADR 0009):**
   - K15: công tắc chỉ quyết định push; thông báo sự kiện luôn vào hộp thư. Nhắc học và sắp mất streak chỉ là push,
     chống trùng bằng bảng `reminder_sent` (V26, mỗi loại tối đa 1 lần/ngày local); chưa có thiết bị thì không giữ lượt.
@@ -127,7 +127,7 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
     đang null, cần nội dung thật.
 - **RLS:** V26 bật RLS cho `rag_generation_log`, `reauth_token`, `reauth_otp`, `auth_ban_sync` (bị sót ở V10, V23, V24);
   `FlywayMigrationIT` kiểm mọi bảng `public`.
-- **Chưa nối `friend_overtake` (SI-4):** cần so thứ hạng trước/sau mỗi lần tính lại bảng xếp hạng và chốt tần suất báo.
+- **`friend_overtake` (xong 22/12/2026):** ADR 0009 mục 9.
 - **Mobile - hộp thư:** kiểu `AppNotification` (mock) còn `title`/`body`; khi nối API thì dựng từ `type`, `payload`,
   `actor`.
 - **Ảnh chụp trong báo cáo sự cố (UC-31, `app_report.screenshot_path`):** chưa hỗ trợ tải ảnh. Cần signed upload URL

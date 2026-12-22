@@ -1872,10 +1872,11 @@ paths:
     get:
       summary: Hộp thông báo, mới nhất trước (UC-27)
       description: |
-        `type`: friend_request, writing_graded, new_content, friend_overtake, badge_earned, level_completed (K6: hoàn thành mọi Topic đã phát hành của một cấp; payload {level, nextLevel | null}).
+        `type`: friend_request, friend_accepted, writing_graded, new_content, friend_overtake, badge_earned, level_completed (K6: hoàn thành mọi Topic đã phát hành của một cấp; payload {level, nextLevel | null}).
         Luôn có dù learner tắt công tắc loại đó (công tắc chỉ quyết định push). Nhắc học và sắp mất streak chỉ là push,
         không vào hộp thư (ADR 0009). Nội dung hiển thị do client dựng theo `type`, `payload` (chỉ id: friend_request
-        {requestId, fromUserId}, badge_earned {badgeId}, writing_graded {submissionId}, new_content {topicId, cefrLevel})
+        {requestId, fromUserId}, friend_accepted {requestId, fromUserId = người chấp nhận}, friend_overtake {fromUserId =
+        người vừa vượt, periodStart} (bảng Bạn bè tuần này, tối đa một lần mỗi ngày), badge_earned {badgeId}, writing_graded {submissionId}, new_content {topicId, cefrLevel})
         và `actor`. Thông báo từ người đã chặn nhau, bị khoá hoặc đã xoá bị ẩn, không tính vào `total` và `unreadCount`
         (SAF-2, K18).
       operationId: listNotifications
@@ -3572,6 +3573,9 @@ paths:
         (BR-31) và tài khoản bị đình chỉ/chờ xoá (SAF-2, K11); bạn chưa có Star trong kỳ hiện 0. `global`: Top `leaderboard.global_top_n` (100); `me` luôn là dòng
         của người gọi (null nếu chưa có Star trong kỳ). Tài khoản bị đình chỉ/chờ xoá không được xếp hạng từ lần tính kế
         tiếp, hạng liền mạch; mở khoá thì hiện lại với đủ sao cũ (K35). Mỗi dòng kèm tối đa 3 huy hiệu đang hiển thị (BR-22).
+        Realtime (Leaderboard.Refresh.Realtime): mỗi lần tính lại, backend ghi một dòng vào bảng `leaderboard_refresh`
+        (`period_start`, `computed_at`). App đăng ký sự kiện INSERT của bảng này qua Supabase Realtime (anon key + JWT của
+        người dùng), nhận được thì gọi lại API này; Realtime không mang dữ liệu xếp hạng.
       operationId: getLeaderboard
       tags: [gamification]
       parameters:
