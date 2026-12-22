@@ -37,9 +37,11 @@ class ProfileChangePolicyTest {
     @Test
     void usernameRules() {
         assertThat(Username.normalize("  Van.Huynh_1 ")).isEqualTo("van.huynh_1");
-        assertThat(Username.isValid("van.huynh_1")).isTrue();
-        assertThat(Username.isValid("ab")).isFalse();
-        assertThat(Username.isValid("has space")).isFalse();
-        assertThat(Username.isValid("a".repeat(31))).isFalse();
+        UsernameRules rules = new UsernameRules("^[a-z0-9._]+$", 3, 50);
+        assertThat(rules.maxLength()).isEqualTo(30); // không vượt cột varchar(30)
+        assertThat(rules.accepts("van.huynh_1")).isTrue();
+        assertThat(rules.accepts("ab")).isFalse();
+        assertThat(rules.accepts("has space")).isFalse();
+        assertThat(rules.accepts("a".repeat(31))).isFalse();
     }
 }
