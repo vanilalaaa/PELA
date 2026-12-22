@@ -32,6 +32,8 @@ interface SessionState {
   failCheck: () => void
   recheck: () => void
   clearNotice: () => void
+  /** Cập nhật hồ sơ đang hiện ở Topbar sau khi Admin đổi họ tên hoặc ảnh (Hồ sơ của tôi). */
+  patchMe: (patch: Partial<Pick<AdminSession, 'fullName' | 'avatarUrl'>>) => void
 }
 
 /** Zustand chỉ giữ phiên đăng nhập (và ngôn ngữ sau này), không giữ dữ liệu máy chủ (đó là việc của TanStack Query). */
@@ -46,4 +48,5 @@ export const useSession = create<SessionState>((set) => ({
   failCheck: () => set({ status: 'error', me: null }),
   recheck: () => set((s) => ({ status: 'checking', checkId: s.checkId + 1 })),
   clearNotice: () => set({ notice: null }),
+  patchMe: (patch) => set((s) => (s.me ? { me: { ...s.me, ...patch } } : {})),
 }))

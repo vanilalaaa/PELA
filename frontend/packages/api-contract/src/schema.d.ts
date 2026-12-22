@@ -5857,7 +5857,8 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             /**
              * @description ONBOARDING_INCOMPLETE; COOLDOWN_ACTIVE — details {nextAttemptAt} (trượt thì chờ `level_up.cooldown_days_after_fail` ngày);
-             *     LEVEL_UP_CONFLICT — đang làm lượt cho cấp khác, details {attemptId, targetLevel}
+             *     LEVEL_UP_CONFLICT — đang làm lượt cho cấp khác, details {attemptId, targetLevel};
+             *     LEVEL_UP_RETRY — lượt bắt đầu cùng lúc ở thiết bị khác vừa đóng, không có details; gọi lại là được
              */
             409: {
                 headers: {

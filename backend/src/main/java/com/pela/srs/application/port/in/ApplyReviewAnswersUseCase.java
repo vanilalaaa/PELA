@@ -19,8 +19,11 @@ public interface ApplyReviewAnswersUseCase {
     record ReviewAnswer(UUID vocabId, boolean correct, Instant answeredAt) {
     }
 
-    /** applied: số đáp án đã cập nhật thẻ; notInPool: đáp án của từ chưa ở review pool. */
-    /** @param newBadgeIds huy hiệu Từ vựng vừa đạt (AS-14) */
+    /**
+     * @param applied     số đáp án đã cập nhật thẻ
+     * @param notInPool   số đáp án của từ chưa ở review pool
+     * @param newBadgeIds huy hiệu Từ vựng vừa đạt (AS-14)
+     */
     record ApplyResult(int applied, int notInPool, List<UUID> newBadgeIds) {
 
         public ApplyResult(int applied, int notInPool) {

@@ -94,19 +94,17 @@ public class ReauthService implements ReauthUseCase {
         }
         Instant now = clock.now();
         long resendSeconds = settings.requiredInt(OTP_RESEND);
-        store.findOtp(userId, purpose.code()).ifPresent(previous -> {
-            long waited = Duration.between(previous.sentAt(), now).toSeconds();
-            if (waited < resendSeconds) {
-                throw resendTooSoon(resendSeconds - waited);
-            }
-        });
+        long wait = resendWaitSeconds(userId, purpose, resendSeconds, now);
+        if (wait > 0) {
+            throw resendTooSoon(wait);
+        }
         int ttlMinutes = settings.requiredInt(OTP_TTL);
         Instant expiresAt = now.plus(Duration.ofMinutes(ttlMinutes));
         String code = tokens.newNumericCode(OTP_DIGITS);
         if (!store.saveOtp(userId, purpose.code(), otpHash(userId, purpose, code), now, expiresAt,
                 now.minusSeconds(resendSeconds))) {
             // Hai yêu cầu cùng lúc: chỉ một yêu cầu được gửi mã
-            throw resendTooSoon(resendSeconds);
+            throw resendTooSoon(Math.max(1, resendWaitSeconds(userId, purpose, resendSeconds, clock.now())));
         }
         try {
             email.send(account.email(), "reauth-otp-" + purpose.code(),
@@ -117,6 +115,13 @@ public class ReauthService implements ReauthUseCase {
             throw new ServiceUnavailableException("EMAIL_UNAVAILABLE", "Email could not be sent", null);
         }
         return expiresAt;
+    }
+
+    /** Số giây còn phải chờ tính từ mã đã gửi gần nhất; ≤ 0 = gửi được ngay. */
+    private long resendWaitSeconds(UUID userId, ReauthPurpose purpose, long resendSeconds, Instant now) {
+        return store.findOtp(userId, purpose.code())
+                .map(previous -> resendSeconds - Duration.between(previous.sentAt(), now).toSeconds())
+                .orElse(0L);
     }
 
     private void verifyOtp(UUID userId, ReauthPurpose purpose, String otp) {

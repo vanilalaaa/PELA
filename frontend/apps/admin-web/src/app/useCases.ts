@@ -1,4 +1,7 @@
 import { createContext, useContext } from 'react'
+import type { ActivityLogUseCases } from '@/features/activity-log/application/activityLogUseCases'
+import type { AdminsUseCases } from '@/features/admins/application/adminsUseCases'
+import type { ProfileUseCases } from '@/features/profile/application/profileUseCases'
 import type { AuthUseCases } from '@/features/auth/application/authUseCases'
 import type { LearnersUseCases } from '@/features/learners/application/learnersUseCases'
 import type { ReportsUseCases } from '@/features/reports/application/reportsUseCases'
@@ -33,6 +36,12 @@ export interface UseCases {
   /** Report người dùng và Báo lỗi ứng dụng (UC-29). */
   reports: ReportsUseCases
   writing: WritingUseCases
+  /** Nhật ký thao tác Admin (UC-30). */
+  activityLog: ActivityLogUseCases
+  /** Danh bạ Admin chỉ xem (UC-17). */
+  admins: AdminsUseCases
+  /** Hồ sơ của tôi: họ tên và ảnh (UC-17 bước 3). */
+  profile: ProfileUseCases
   /** Độ lệch giờ server − máy (ms), dùng cho đếm lùi tạm khóa đăng nhập. */
   serverClock: { offsetMs(): number }
 }
