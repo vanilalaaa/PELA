@@ -27,6 +27,14 @@ class ProfileChangePolicyTest {
     }
 
     @Test
+    void adminNameHasNoWaitingTime() {
+        Instant nextDay = changed.plusSeconds(86400);
+        assertThat(policy.forRole(Role.ADMIN).nameChangeableAt(changed, changed)).isNull();
+        assertThat(policy.forRole(Role.ADMIN).usernameChangeableAt(changed, nextDay)).isNotNull();
+        assertThat(policy.forRole(Role.LEARNER).nameChangeableAt(changed, nextDay)).isNotNull();
+    }
+
+    @Test
     void usernameRules() {
         assertThat(Username.normalize("  Van.Huynh_1 ")).isEqualTo("van.huynh_1");
         assertThat(Username.isValid("van.huynh_1")).isTrue();

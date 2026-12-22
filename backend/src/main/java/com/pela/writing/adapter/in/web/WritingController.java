@@ -11,6 +11,7 @@ import com.pela.writing.application.port.in.WritingPromptUseCase;
 import com.pela.writing.application.port.in.WritingPromptUseCase.PromptChoice;
 import com.pela.writing.application.port.in.WritingQueryUseCase;
 import com.pela.writing.application.port.in.WritingQueryUseCase.History;
+import com.pela.writing.application.port.in.WritingQueryUseCase.Quota;
 import com.pela.writing.application.port.in.WritingQueryUseCase.SubmissionView;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -54,6 +55,12 @@ public class WritingController {
     @PostMapping("/prompts/generate")
     public PromptChoice generatePrompt(@CurrentUserId UUID userId, @Valid @RequestBody GeneratePromptRequest request) {
         return prompts.generate(userId, request.topic(), request.taskType());
+    }
+
+    /** API-54, BR-29. */
+    @GetMapping("/quota")
+    public Quota quota(@CurrentUserId UUID userId) {
+        return query.quota(userId);
     }
 
     /** Đề có sẵn gợi ý theo topic ở trình độ hiện tại: đề chưa làm trước. */

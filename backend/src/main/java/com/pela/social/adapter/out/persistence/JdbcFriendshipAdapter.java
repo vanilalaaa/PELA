@@ -71,11 +71,19 @@ public class JdbcFriendshipAdapter implements FriendshipPort {
     }
 
     @Override
-    public void deleteAccepted(UUID a, UUID b) {
-        jdbc.update("""
+    public boolean deleteAccepted(UUID a, UUID b) {
+        return jdbc.update("""
                 DELETE FROM friendship WHERE status = 'accepted'
                   AND ((user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?))
-                """, a, b, b, a);
+                """, a, b, b, a) > 0;
+    }
+
+    @Override
+    public int countAccepted(UUID userId) {
+        Integer n = jdbc.queryForObject(
+                "SELECT count(*) FROM friendship WHERE status = 'accepted' AND (user_id = ? OR friend_id = ?)",
+                Integer.class, userId, userId);
+        return n == null ? 0 : n;
     }
 
     @Override

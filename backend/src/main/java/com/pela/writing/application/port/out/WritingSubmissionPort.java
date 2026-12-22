@@ -24,6 +24,9 @@ public interface WritingSubmissionPort {
     /** Cập nhật bản nháp đã có thành bài nộp/nháp mới (cùng chủ, đang ở trạng thái draft). */
     boolean updateDraft(NewSubmission submission, Instant at);
 
+    /** Khoá theo learner tới hết transaction, để đếm lượt rồi ghi bài không bị đua (BR-29). */
+    void lockQuota(UUID userId);
+
     /**
      * Bài đang giữ lượt chấm (BR-29) trong số bài nộp ([submitted_at]) thuộc khoảng [from, to): đã chấm (graded) và
      * đang chờ chấm (pending, retry_queued). Bài failed trả lượt nên không tính.

@@ -15,6 +15,11 @@ public record ProfileChangePolicy(int nameCooldownDays, int usernameCooldownDays
         }
     }
 
+    /** BR-32 chỉ giới hạn người học: Admin đổi họ tên không phải chờ (UC-17 bước 3). */
+    public ProfileChangePolicy forRole(Role role) {
+        return role == Role.ADMIN ? new ProfileChangePolicy(0, usernameCooldownDays) : this;
+    }
+
     /** Thời điểm được đổi tên tiếp; null = đổi được ngay. */
     public Instant nameChangeableAt(Instant lastChangedAt, Instant now) {
         return changeableAt(lastChangedAt, nameCooldownDays, now);

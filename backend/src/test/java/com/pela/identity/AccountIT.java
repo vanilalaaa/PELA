@@ -39,7 +39,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import com.pela.shared.application.port.out.EmailPort;
+import java.util.List;
 import java.util.Map;
+import com.pela.support.Concurrently;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -375,6 +378,30 @@ class AccountIT extends PostgresIntegrationTest {
                         .content("{\"purpose\":\"delete_account\",\"otp\":\"" + code + "\"}"))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.error.code").value("OTP_EXPIRED"));
+        // Hết lượt không bỏ qua được khoảng chờ gửi lại
+        mvc.perform(as(post("/v1/me/reauth/otp")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"purpose\":\"delete_account\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"))
+                .andExpect(jsonPath("$.error.code").value("OTP_RESEND_TOO_SOON"));
+    }
+
+    @Test
+    void parallelGuessesCannotExceedMaxAttempts() throws Exception {
+        mvc.perform(as(post("/v1/me/reauth/otp")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"purpose\":\"delete_account\"}"))
+                .andExpect(status().isAccepted());
+        ArgumentCaptor<Map<String, String>> vars = ArgumentCaptor.captor();
+        verify(email).send(anyString(), anyString(), vars.capture());
+        String wrong = vars.getValue().get("code").equals("000000") ? "111111" : "000000";
+
+        List<String> bodies = Concurrently.run(12, i -> () -> mvc.perform(as(post("/v1/me/reauth"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"purpose\":\"delete_account\",\"otp\":\"" + wrong + "\"}"))
+                .andReturn().getResponse().getContentAsString());
+
+        assertThat(bodies.stream().filter(b -> b.contains("INVALID_OTP"))).hasSize(5);
+        assertThat(bodies.stream().filter(b -> b.contains("OTP_EXPIRED"))).hasSize(7);
     }
 
     @Test

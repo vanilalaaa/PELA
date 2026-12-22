@@ -10,6 +10,12 @@ public interface WritingQueryUseCase {
 
     SubmissionView submission(UUID userId, UUID submissionId);
 
+    /** BR-29: lượt chấm còn lại hôm nay theo múi giờ learner. */
+    Quota quota(UUID userId);
+
+    record Quota(int dailyGradingLimit, int gradingsLeftToday, Instant resetsAt) {
+    }
+
     History history(UUID userId, int limit);
 
     record SubmissionView(UUID submissionId, String status, String promptSource, String promptText,

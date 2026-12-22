@@ -727,7 +727,7 @@ export interface paths {
          * @description Server chấm lại; câu không gửi tính sai. Đạt (≥ `final_test.pass_percent`) → Topic completed, mọi từ của Topic vào
          *     review pool (từ có error_count ≥ `srs.weak_error_count` nhận EF thấp hơn), mở Topic kế hoặc lên cấp kế nếu là
          *     Topic cuối. Trượt lượt cuối của chu kỳ → khoá tới khi đủ `final_test.unlock_stars` sao (mỗi lần mở 1 lượt).
-         *     Không cho Star (BR-10). Gửi lại lượt đã chấm trả đúng kết quả cũ.
+         *     Không cho Star (BR-10). Gửi lại lượt đã chấm → 200 với đúng kết quả cũ, kể cả khi đáp án gửi lại khác.
          */
         post: operations["submitFinalTest"];
         delete?: never;
@@ -1261,7 +1261,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Sửa hồ sơ Admin (UC-30) - chỉ họ tên; ảnh đại diện dùng /account/avatar */
+        /**
+         * Sửa hồ sơ Admin (UC-30) - chỉ họ tên; ảnh đại diện dùng /account/avatar
+         * @description Admin đổi họ tên không phải chờ; thời gian chờ BR-32 chỉ áp dụng cho người học.
+         */
         patch: operations["updateAdminMe"];
         trace?: never;
     };
@@ -1618,6 +1621,26 @@ export interface paths {
          *     Đề AI chỉ nộp được bởi chính learner đã nhận nó.
          */
         post: operations["generateWritingPrompt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/practice/writing/quota": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lượt chấm Writing còn lại hôm nay (UC-10, Writing.Submit.RateLimit, BR-29)
+         * @description Đếm theo ngày của learner (múi giờ trong hồ sơ). Bài đang chờ chấm cũng giữ một lượt; bài chấm lỗi trả lại lượt.
+         */
+        get: operations["getWritingQuota"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2878,6 +2901,8 @@ export interface components {
                 starsEarnedSinceLock: number;
                 /** @description final_test.unlock_stars (AS-5) */
                 starsRequiredToUnlock: number;
+                /** @description final_test.pass_percent (MNT-3) */
+                passPercent: number;
             };
         };
         FinalTestResult: {
@@ -4483,7 +4508,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Dữ liệu không hợp lệ hoặc vi phạm luật nghiệp vụ. Mã: VALIDATION_FAILED; details là danh sách {field, message} */
+        /** @description Dữ liệu không hợp lệ hoặc vi phạm luật nghiệp vụ. Mã: VALIDATION_FAILED; details là danh sách {field, message}, field là tên thuộc tính của request body (camelCase, vd answers[0].questionId) */
         ValidationFailed: {
             headers: {
                 [name: string]: unknown;
@@ -4504,6 +4529,7 @@ export interface components {
         /** @description Vượt giới hạn số lần. Mã mặc định: TOO_MANY_REQUESTS */
         TooManyRequests: {
             headers: {
+                "Retry-After": components["headers"]["RetryAfter"];
                 [name: string]: unknown;
             };
             content: {
@@ -4544,7 +4570,10 @@ export interface components {
     };
     parameters: never;
     requestBodies: never;
-    headers: never;
+    headers: {
+        /** @description Số giây cần chờ trước khi thử lại; có khi lỗi gắn với một thời điểm (tạm khoá, chờ gửi lại mã, hết hạn mức ngày). */
+        RetryAfter: number;
+    };
     pathItems: never;
 }
 export type $defs = Record<string, never>;
@@ -4656,6 +4685,7 @@ export interface operations {
             /** @description Tạm khoá do sai nhiều lần. Mã: ACCOUNT_LOCKED, details {lockedUntil} */
             423: {
                 headers: {
+                    "Retry-After": components["headers"]["RetryAfter"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -5003,6 +5033,7 @@ export interface operations {
             /** @description Sai mật khẩu quá nhiều lần. Mã: ACCOUNT_LOCKED, details {lockedUntil} */
             423: {
                 headers: {
+                    "Retry-After": components["headers"]["RetryAfter"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -5054,6 +5085,7 @@ export interface operations {
             /** @description OTP_RESEND_TOO_SOON, details {retryAfterSeconds} */
             429: {
                 headers: {
+                    "Retry-After": components["headers"]["RetryAfter"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -5733,7 +5765,8 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             /**
              * @description ONBOARDING_INCOMPLETE; COOLDOWN_ACTIVE — details {nextAttemptAt} (trượt thì chờ `level_up.cooldown_days_after_fail` ngày);
-             *     LEVEL_UP_CONFLICT — đang làm lượt cho cấp khác, details {attemptId, targetLevel}
+             *     LEVEL_UP_CONFLICT — đang làm lượt cho cấp khác, details {attemptId, targetLevel};
+             *     LEVEL_UP_RETRY — lượt bắt đầu cùng lúc ở thiết bị khác vừa đóng, không có details; gọi lại là được
              */
             409: {
                 headers: {
@@ -6242,6 +6275,8 @@ export interface operations {
                             options: string[];
                             hint?: string | null;
                             answerLength?: number | null;
+                            /** @description Audio của từ; chỉ có ở câu listen_choose */
+                            audioUrl?: string | null;
                         }[];
                         /** Format: date-time */
                         deadlineAt: string;
@@ -6399,6 +6434,8 @@ export interface operations {
                         attemptsRemaining: number;
                         starsEarnedSinceLock: number;
                         starsRequiredToUnlock: number;
+                        /** @description final_test.pass_percent (MNT-3) */
+                        passPercent: number;
                         attempts: {
                             /** Format: uuid */
                             attemptId: string;
@@ -8442,6 +8479,37 @@ export interface operations {
             };
         };
     };
+    getWritingQuota: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hạn mức hôm nay */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description writing.daily_limit (MNT-3) */
+                        dailyGradingLimit: number;
+                        gradingsLeftToday: number;
+                        /**
+                         * Format: date-time
+                         * @description Đầu ngày mai theo múi giờ learner
+                         */
+                        resetsAt: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+        };
+    };
     listWritingPrompts: {
         parameters: {
             query: {
@@ -8560,6 +8628,7 @@ export interface operations {
              */
             429: {
                 headers: {
+                    "Retry-After": components["headers"]["RetryAfter"];
                     [name: string]: unknown;
                 };
                 content: {

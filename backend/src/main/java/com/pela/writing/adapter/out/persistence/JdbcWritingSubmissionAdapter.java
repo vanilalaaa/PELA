@@ -70,6 +70,12 @@ public class JdbcWritingSubmissionAdapter implements WritingSubmissionPort {
     }
 
     @Override
+    public void lockQuota(UUID userId) {
+        jdbc.query("SELECT pg_advisory_xact_lock(hashtext(?))", rs -> {
+        }, "writing_quota:" + userId);
+    }
+
+    @Override
     public QuotaUsage quotaUsage(UUID userId, Instant from, Instant to) {
         return jdbc.queryForObject("""
                 SELECT count(*) FILTER (WHERE grading_status = 'graded'),

@@ -242,15 +242,16 @@ class RagEmbeddingIT extends PostgresIntegrationTest {
     }
 
     @Test
-    void reembedStoresVectorAndModelInCallerTransaction() {
+    void storesVectorAndModelInCallerTransaction() {
         UUID id = insertPrompt("Old text", topic, "B1", "active", vec(0, 0, 0, 0, 1));
         String newText = "New text " + topic;
         embeddings.put(newText, vec(0, 0, 0, 0, 0, 1));
+        var vector = embed.embedForStorage(newText);
 
         tx.executeWithoutResult(s -> {
             jdbc.update("UPDATE question_bank SET question_text = ?, embedding_model = 'old-model' WHERE question_id = ?",
                     newText, id);
-            embed.reembed(id);
+            embed.store(id, vector);
         });
 
         assertThat(jdbc.queryForObject("SELECT embedding_model FROM question_bank WHERE question_id = ?", String.class, id))

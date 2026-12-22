@@ -23,9 +23,12 @@ public class BlockService implements BlockUseCase {
     private final GetPublicProfilesUseCase profiles;
     private final ClockPort clock;
     private final TransactionPort tx;
+    private final FriendsCounter counter;
 
     public BlockService(BlockPort blocks, FriendshipPort friendships, UserDirectoryUseCase directory,
-            GetPublicProfilesUseCase profiles, ClockPort clock, TransactionPort tx) {
+            GetPublicProfilesUseCase profiles, ClockPort clock, TransactionPort tx,
+            FriendsCounter counter) {
+        this.counter = counter;
         this.blocks = blocks;
         this.friendships = friendships;
         this.directory = directory;
@@ -49,6 +52,7 @@ public class BlockService implements BlockUseCase {
             blocks.block(userId, targetId, clock.now());
             return null;
         });
+        counter.changed(userId, targetId);
     }
 
     @Override

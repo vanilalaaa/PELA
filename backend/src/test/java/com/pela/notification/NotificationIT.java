@@ -89,6 +89,9 @@ class NotificationIT extends PostgresIntegrationTest {
     @Autowired
     RecordAchievementUseCase achievements;
 
+    @Autowired
+    com.pela.shared.application.port.out.TransactionPort tx;
+
     UUID userId;
 
     @BeforeEach
@@ -226,15 +229,32 @@ class NotificationIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void badgeNotificationWaitsForOuterCommitAndIsDroppedOnRollback() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> tx.inTransaction(() -> {
+            assertThat(achievements.wordsMasteredChanged(userId, () -> 100_000)).isNotEmpty();
+            throw new IllegalStateException("later step failed");
+        })).isInstanceOf(IllegalStateException.class);
+        assertThat(count(userId, "badge_earned")).isZero();
+        assertThat(pushes(userId, "badge_earned")).isEmpty();
+
+        int earned = tx.inTransaction(() -> {
+            int n = achievements.wordsMasteredChanged(userId, () -> 100_000).size();
+            assertThat(count(userId, "badge_earned")).isZero();
+            return n;
+        });
+        assertThat(count(userId, "badge_earned")).isEqualTo(earned);
+    }
+
+    @Test
     void badgeAlwaysLandsInInboxAndPushFollowsMasterSwitch() throws Exception {
         UUID muted = user();
         json(muted, patch("/v1/settings/notifications"), "{\"masterEnabled\":false}").andExpect(status().isOk());
         for (UUID u : List.of(userId, muted)) {
-            List<UUID> earned = achievements.wordsMasteredChanged(u, 100_000);
+            List<UUID> earned = achievements.wordsMasteredChanged(u, () -> 100_000);
             assertThat(earned).isNotEmpty();
             assertThat(count(u, "badge_earned")).isEqualTo(earned.size());
             // Gọi lại không báo lần nữa
-            achievements.wordsMasteredChanged(u, 100_001);
+            achievements.wordsMasteredChanged(u, () -> 100_001);
             assertThat(count(u, "badge_earned")).isEqualTo(earned.size());
             assertThat(pushes(u, "badge_earned")).hasSize(u.equals(muted) ? 0 : earned.size());
         }

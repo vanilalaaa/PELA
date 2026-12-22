@@ -67,9 +67,8 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
 - **Leaderboard qua Supabase Realtime (UC-12 bước 3, Leaderboard.Refresh.Realtime):** hiện client đọc
   `GET /v1/leaderboard` (bảng `leaderboard_entry` tính lại theo `leaderboard.recompute_minutes`). Cần bật publication
   Realtime cho `leaderboard_entry` (RLS đã có policy đọc công khai) và cho mobile subscribe để cập nhật không cần kéo lại.
-- **Nối các nguồn còn thiếu vào gamification:** challenge (Daily/Weekly), Lesson, Final Test đạt
-  (`RecordAchievementUseCase.finalTestPassed`), social (`friendsCountChanged` khi chấp nhận/huỷ kết bạn, chặn) và srs
-  (`wordsMasteredChanged`, AS-14) phải gọi port/in của gamification khi các module đó được làm.
+- **Nối các nguồn vào gamification (xong 22/12/2026):** social và srs đã gọi `friendsCountChanged`, `wordsMasteredChanged`;
+  V29 điền lại bộ đếm cũ. Huy hiệu của dữ liệu cũ được trao ở lần xét kế tiếp.
 - **Final Test theo chu kỳ mở khoá (BR-20, ADR 0007 mục 4):** khi làm Final Test: chu kỳ 1 tối đa 3 lượt, mỗi chu kỳ
   sau đúng 1 lượt với `attempt_number = 1`; trượt lượt cuối của chu kỳ thì `status = 'locked'`, ghi lại `locked_at`.
   API Topic / Final Test trả `remaining_attempts` và tiến độ `stars_earned_since_lock`/`final_test.unlock_stars` (x/30).
@@ -77,10 +76,7 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
 
 ## Identity / Account
 
-- **OTP xác thực lại, review PR 32 (mức vừa, cần access token mới khai thác được):** `ReauthService.verifyOtp` so mã trước khi
-  tăng `attempts`, nên nhiều request song song thử được hơn `reauth.otp_max_attempts`; nhập sai đủ số lần thì xoá dòng OTP, làm
-  mất luôn khoảng chờ `reauth.otp_resend_seconds`. Hướng sửa: tăng `attempts` có điều kiện trước khi so mã, và giữ dòng đã
-  huỷ tới hết thời gian chờ.
+- **OTP xác thực lại, review PR 32 (xong 22/12/2026):** lượt thử được tính trước khi so mã; hết lượt vẫn giữ khoảng chờ gửi lại.
 - **Gọi Supabase/SMTP trong transaction, review PR 32:** cần danh sách chỗ cụ thể từ người review (tìm nhanh theo
   `tx.inTransaction` chưa thấy lời gọi nào). Hướng sửa: chuyển lời gọi ra sau commit, có thử lại như `auth_ban_sync`.
 - **Ban Supabase khi khoá/xoá (lô G):** `SupabaseAuthPort.setBan` (`PUT /admin/users/{id}` với `ban_duration`)

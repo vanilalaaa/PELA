@@ -119,6 +119,12 @@ final class SrsFakes {
         }
 
         @Override
+        public int countLearned(UUID userId) {
+            return (int) poolByVocab.values().stream()
+                    .filter(c -> c.status() == CardStatus.REVIEW || c.status() == CardStatus.MASTERED).count();
+        }
+
+        @Override
         public long countDue(UUID userId, LocalDate today) {
             return 3;
         }

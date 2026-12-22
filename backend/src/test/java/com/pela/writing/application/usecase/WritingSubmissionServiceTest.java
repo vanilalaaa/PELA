@@ -15,6 +15,7 @@ import com.pela.rag.application.port.in.GetServedPromptUseCase;
 import com.pela.rag.application.port.in.ServedPrompt;
 import com.pela.roadmap.application.port.in.VocabularyCatalogUseCase;
 import com.pela.shared.application.port.out.SettingsPort;
+import com.pela.shared.application.port.out.TransactionPort;
 import com.pela.shared.domain.exception.ConflictException;
 import com.pela.shared.domain.exception.NotFoundException;
 import com.pela.shared.domain.exception.TooManyRequestsException;
@@ -27,12 +28,14 @@ import com.pela.writing.application.port.out.WritingPromptPort;
 import com.pela.writing.application.port.out.WritingPromptPort.BankPrompt;
 import com.pela.writing.application.port.out.WritingSubmissionPort;
 import com.pela.writing.application.port.out.WritingSubmissionPort.Existing;
+import com.pela.writing.application.port.in.WritingQueryUseCase.Quota;
 import com.pela.writing.application.port.out.WritingSubmissionPort.NewSubmission;
 import com.pela.writing.application.port.out.WritingSubmissionPort.QuotaUsage;
 import com.pela.writing.application.port.out.WritingSubmissionPort.SuggestionRecord;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -54,12 +57,19 @@ class WritingSubmissionServiceTest {
     private final GetServedPromptUseCase servedPrompts = mock(GetServedPromptUseCase.class);
     private final SettingsPort settings = key -> key.equals("writing.daily_limit") ? Optional.of("5") : Optional.empty();
 
+    private final TransactionPort tx = new TransactionPort() {
+        @Override
+        public <T> T inTransaction(Supplier<T> work) {
+            return work.get();
+        }
+    };
+
     private WritingSubmissionService service;
 
     @BeforeEach
     void setUp() {
         service = new WritingSubmissionService(submissions, prompts, trigger, users, vocabulary, promoteWords, settings,
-                () -> NOW, servedPrompts);
+                () -> NOW, servedPrompts, tx);
         UserAccount learner = mock(UserAccount.class);
         when(learner.timezone()).thenReturn("Asia/Ho_Chi_Minh");
         when(users.currentUser(USER)).thenReturn(learner);
@@ -222,11 +232,11 @@ class WritingSubmissionServiceTest {
         // 23:59:59 ngày 01/11 giờ Việt Nam (UTC+7) → cửa sổ 01/11; 1 giây sau → cửa sổ 02/11
         Instant beforeMidnight = Instant.parse("2026-11-01T16:59:59Z");
         new WritingSubmissionService(submissions, prompts, trigger, users, vocabulary, promoteWords, settings,
-                () -> beforeMidnight, servedPrompts).submit(USER, freeform(UUID.randomUUID(), TEXT_25_WORDS));
+                () -> beforeMidnight, servedPrompts, tx).submit(USER, freeform(UUID.randomUUID(), TEXT_25_WORDS));
         verify(submissions).quotaUsage(USER, Instant.parse("2026-10-31T17:00:00Z"), Instant.parse("2026-11-01T17:00:00Z"));
 
         new WritingSubmissionService(submissions, prompts, trigger, users, vocabulary, promoteWords, settings,
-                () -> beforeMidnight.plusSeconds(1), servedPrompts).submit(USER, freeform(UUID.randomUUID(), TEXT_25_WORDS));
+                () -> beforeMidnight.plusSeconds(1), servedPrompts, tx).submit(USER, freeform(UUID.randomUUID(), TEXT_25_WORDS));
         verify(submissions).quotaUsage(USER, Instant.parse("2026-11-01T17:00:00Z"), Instant.parse("2026-11-02T17:00:00Z"));
     }
 
@@ -241,6 +251,25 @@ class WritingSubmissionServiceTest {
         service.submit(other, freeform(UUID.randomUUID(), TEXT_25_WORDS));
 
         verify(submissions).quotaUsage(other, Instant.parse("2026-11-02T00:00:00Z"), Instant.parse("2026-11-03T00:00:00Z"));
+    }
+
+    @Test
+    void quotaIsLockedBeforeCountingAndInserting() {
+        service.submit(USER, freeform(UUID.randomUUID(), TEXT_25_WORDS));
+
+        var order = org.mockito.Mockito.inOrder(submissions);
+        order.verify(submissions).lockQuota(USER);
+        order.verify(submissions).quotaUsage(any(), any(), any());
+        order.verify(submissions).insert(any());
+    }
+
+    @Test
+    void quotaReportsGradingsLeftToday() {
+        when(submissions.quotaUsage(USER, DAY_START, DAY_START.plusSeconds(86400))).thenReturn(new QuotaUsage(2, 1));
+        assertThat(service.quota(USER)).isEqualTo(new Quota(5, 5 - new QuotaUsage(2, 1).used(),
+                DAY_START.plusSeconds(86400)));
+        when(submissions.quotaUsage(any(), any(), any())).thenReturn(new QuotaUsage(9, 0));
+        assertThat(service.quota(USER).gradingsLeftToday()).isZero();
     }
 
     @Test

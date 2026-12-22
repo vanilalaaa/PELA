@@ -1,6 +1,8 @@
 package com.pela.identity.adapter.out.persistence;
 
 import com.pela.identity.application.port.out.ReauthStorePort;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Optional;
@@ -36,26 +38,42 @@ class JdbcReauthStoreAdapter implements ReauthStorePort {
     @Override
     public Optional<PendingOtp> findOtp(UUID userId, String purpose) {
         return jdbc.query("SELECT code_hash, attempts, sent_at, expires_at FROM reauth_otp WHERE user_id = ? AND purpose = ?",
-                (rs, i) -> new PendingOtp(rs.getString("code_hash"), rs.getInt("attempts"),
-                        rs.getTimestamp("sent_at").toInstant(), rs.getTimestamp("expires_at").toInstant()),
-                userId, purpose).stream().findFirst();
+                JdbcReauthStoreAdapter::otp, userId, purpose).stream().findFirst();
+    }
+
+    private static PendingOtp otp(ResultSet rs, int row) throws SQLException {
+        return new PendingOtp(rs.getString("code_hash"), rs.getInt("attempts"),
+                rs.getTimestamp("sent_at").toInstant(), rs.getTimestamp("expires_at").toInstant());
     }
 
     @Override
-    public void saveOtp(UUID userId, String purpose, String codeHash, Instant sentAt, Instant expiresAt) {
-        jdbc.update("""
+    public boolean saveOtp(UUID userId, String purpose, String codeHash, Instant sentAt, Instant expiresAt,
+            Instant resendAllowedBefore) {
+        return jdbc.update("""
                 INSERT INTO reauth_otp (user_id, purpose, code_hash, attempts, sent_at, expires_at)
                 VALUES (?, ?, ?, 0, ?, ?)
                 ON CONFLICT (user_id, purpose) DO UPDATE
                    SET code_hash = EXCLUDED.code_hash, attempts = 0, sent_at = EXCLUDED.sent_at,
                        expires_at = EXCLUDED.expires_at
-                """, userId, purpose, codeHash, Timestamp.from(sentAt), Timestamp.from(expiresAt));
+                 WHERE reauth_otp.sent_at <= ?
+                """, userId, purpose, codeHash, Timestamp.from(sentAt), Timestamp.from(expiresAt),
+                Timestamp.from(resendAllowedBefore)) == 1;
     }
 
     @Override
-    public int incrementOtpAttempts(UUID userId, String purpose) {
-        return jdbc.query("UPDATE reauth_otp SET attempts = attempts + 1 WHERE user_id = ? AND purpose = ? RETURNING attempts",
-                (rs, i) -> rs.getInt(1), userId, purpose).stream().findFirst().orElse(Integer.MAX_VALUE);
+    public Optional<PendingOtp> claimOtpAttempt(UUID userId, String purpose, int maxAttempts, Instant now) {
+        return jdbc.query("""
+                UPDATE reauth_otp SET attempts = attempts + 1
+                 WHERE user_id = ? AND purpose = ? AND attempts < ? AND expires_at > ?
+                RETURNING code_hash, attempts, sent_at, expires_at
+                """, JdbcReauthStoreAdapter::otp, userId, purpose, maxAttempts, Timestamp.from(now))
+                .stream().findFirst();
+    }
+
+    @Override
+    public boolean consumeOtp(UUID userId, String purpose, String codeHash) {
+        return jdbc.update("DELETE FROM reauth_otp WHERE user_id = ? AND purpose = ? AND code_hash = ?", userId,
+                purpose, codeHash) == 1;
     }
 
     @Override

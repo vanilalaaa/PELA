@@ -2,6 +2,8 @@ package com.pela.shared.adapter.in.web;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -9,7 +11,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.pela.identity.application.port.in.AccountStatusGuardUseCase;
+import com.pela.platform.config.CorsConfig;
 import com.pela.platform.config.SecurityConfig;
+import com.pela.shared.application.port.out.ClockPort;
 import com.pela.shared.domain.exception.ConflictException;
 import com.pela.shared.domain.exception.ForbiddenException;
 import com.pela.shared.domain.exception.LockedException;
@@ -18,6 +22,7 @@ import com.pela.shared.domain.exception.TooManyRequestsException;
 import com.pela.shared.domain.exception.ValidationFailedException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -29,6 +34,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -39,13 +45,17 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @WebMvcTest(controllers = WebErrorHandlingTest.TestController.class)
-@Import({SecurityConfig.class, WebErrorHandlingTest.TestController.class})
+@TestPropertySource(properties = "pela.cors.allowed-origins=https://admin.example.com, http://localhost:5173")
+@Import({SecurityConfig.class, CorsConfig.class, WebErrorHandlingTest.TestController.class})
 class WebErrorHandlingTest {
 
     private static final String USER_ID = "7d3c5a2e-1b4f-4c8a-9e6d-2f1a0b3c4d5e";
 
     @Autowired
     MockMvc mvc;
+
+    @MockitoBean
+    ClockPort clock;
 
     /** AccountStatusFilter từ chối nếu thiếu bean; mock mặc định (không làm gì) = tài khoản dùng được. */
     @MockitoBean
@@ -65,6 +75,11 @@ class WebErrorHandlingTest {
                 case "forbidden" -> throw new ForbiddenException("Not your resource");
                 case "locked" -> throw new LockedException("FINAL_TEST_LOCKED", "Final test is locked",
                         Map.of("starsToUnlock", 30));
+                case "locked-until" -> throw new LockedException("ACCOUNT_LOCKED", "Locked",
+                        Map.of("lockedUntil", "2026-12-01T00:01:30.500Z"));
+                case "bad-date" -> throw new TooManyRequestsException("QUOTA", "Wait", Map.of("resetsAt", "2026-12-02"));
+                case "resend" -> throw new TooManyRequestsException("OTP_RESEND_TOO_SOON", "Wait",
+                        Map.of("retryAfterSeconds", 42L));
                 case "too-many" -> throw new TooManyRequestsException("Daily limit reached");
                 case "invalid" -> throw new ValidationFailedException("Rule violated");
                 case "access-denied" -> throw new AccessDeniedException("denied");
@@ -105,6 +120,43 @@ class WebErrorHandlingTest {
     void detailsAreReturnedWhenPresent() throws Exception {
         mvc.perform(get("/test/throw/locked").with(jwt()))
                 .andExpect(jsonPath("$.error.details.starsToUnlock").value(30));
+    }
+
+    @Test
+    void retryAfterHeaderFollowsWaitTime() throws Exception {
+        when(clock.now()).thenReturn(Instant.parse("2026-12-01T00:00:00Z"));
+        mvc.perform(get("/test/throw/resend").with(jwt())).andExpect(header().string("Retry-After", "42"));
+        mvc.perform(get("/test/throw/locked-until").with(jwt())).andExpect(header().string("Retry-After", "91"));
+        mvc.perform(get("/test/throw/bad-date").with(jwt())).andExpect(status().isTooManyRequests())
+                .andExpect(header().doesNotExist("Retry-After"));
+        // Khoá Final Test chờ đủ sao, không theo thời gian
+        mvc.perform(get("/test/throw/locked").with(jwt())).andExpect(header().doesNotExist("Retry-After"));
+    }
+
+    @Test
+    void preflightAllowsConfiguredOriginWithoutToken() throws Exception {
+        mvc.perform(options("/v1/anything").header("Origin", "https://admin.example.com")
+                        .header("Access-Control-Request-Method", "PATCH")
+                        .header("Access-Control-Request-Headers", "authorization, content-type"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "https://admin.example.com"))
+                .andExpect(header().doesNotExist("Access-Control-Allow-Credentials"));
+    }
+
+    @Test
+    void unauthenticatedResponseStillCarriesCorsHeaders() throws Exception {
+        mvc.perform(get("/v1/anything").header("Origin", "http://localhost:5173"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"))
+                .andExpect(header().string("Access-Control-Expose-Headers", "Date, Retry-After"));
+    }
+
+    @Test
+    void unknownOriginIsRejected() throws Exception {
+        mvc.perform(options("/v1/anything").header("Origin", "https://evil.example")
+                        .header("Access-Control-Request-Method", "GET"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
     }
 
     @Test
