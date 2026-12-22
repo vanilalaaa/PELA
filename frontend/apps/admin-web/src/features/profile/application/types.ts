@@ -8,3 +8,6 @@ export interface MyProfile {
   /** Ngày tham gia (`createdAt`). */
   joinedAt: string
 }
+
+/** "Tài khoản đăng nhập": username nếu có, không thì email (GAP-117). */
+export const loginAccountOf = (p: Pick<MyProfile, 'username' | 'email'>): string => p.username?.trim() || p.email || ''

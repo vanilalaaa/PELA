@@ -27,3 +27,11 @@ describe('profileSchema', () => {
     expect(profileSchema.parse({ fullName: '  Ha  ' }).fullName).toBe('Ha')
   })
 })
+
+describe('loginAccountOf', () => {
+  it('username nếu có, không thì email', async () => {
+    const { loginAccountOf } = await import('./types')
+    expect(loginAccountOf({ username: 'admin.ha', email: 'a@x' })).toBe('admin.ha')
+    expect(loginAccountOf({ username: null, email: 'a@x' })).toBe('a@x')
+  })
+})

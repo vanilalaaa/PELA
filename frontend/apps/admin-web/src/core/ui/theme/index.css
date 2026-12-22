@@ -49,6 +49,8 @@
   --text-body--line-height: 1.3125rem;
   --text-caption: 0.75rem;
   --text-caption--line-height: 1.0625rem;
+  --text-avatar-lg: 2.9167rem; /* chữ cái đầu trong avatar 112 (42% kích thước, Figma 979:68198) */
+  --text-avatar-lg--line-height: 1;
   --text-label: 0.6875rem;
   --text-label--line-height: 0.875rem;
   --tracking-label: 0.06em;
