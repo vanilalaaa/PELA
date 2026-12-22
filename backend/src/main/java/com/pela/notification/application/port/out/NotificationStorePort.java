@@ -25,6 +25,9 @@ public interface NotificationStorePort {
 
     void markAllRead(UUID userId, Instant at);
 
+    /** @return số dòng đã xoá */
+    int deleteCreatedBefore(Instant cutoff);
+
     record Stored(UUID notificationId, String type, Map<String, Object> payload, Instant readAt, Instant createdAt) {
     }
 }

@@ -87,6 +87,9 @@ class NotificationIT extends PostgresIntegrationTest {
     RecordingPush push;
 
     @Autowired
+    com.pela.notification.application.port.in.PurgeNotificationsUseCase purge;
+
+    @Autowired
     com.pela.notification.application.port.out.DevicePort devices;
 
     @Autowired
@@ -232,6 +235,20 @@ class NotificationIT extends PostgresIntegrationTest {
         assertThat(devices.pushTokens(userId)).isEmpty();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM user_device WHERE user_id = ?", Integer.class, userId))
                 .isEqualTo(2);
+    }
+
+    @Test
+    void notificationsOlderThanNinetyDaysArePurged() {
+        insertNotification("old", EVENING.minus(java.time.Duration.ofDays(91)));
+        insertNotification("kept", EVENING.minus(java.time.Duration.ofDays(89)));
+        purge.purgeExpired();
+        assertThat(jdbc.queryForList("SELECT dedupe_key FROM notification WHERE user_id = ?", String.class, userId))
+                .containsExactly("kept");
+    }
+
+    private void insertNotification(String key, Instant at) {
+        jdbc.update("INSERT INTO notification (user_id, type, dedupe_key, created_at) VALUES (?, 'new_content', ?, ?)",
+                userId, key, java.sql.Timestamp.from(at));
     }
 
     @Test
