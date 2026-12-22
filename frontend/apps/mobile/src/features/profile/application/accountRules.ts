@@ -67,6 +67,13 @@ export function deletionSummary(p: Pick<Profile, 'starTotal' | 'currentStreak' |
   ];
 }
 
+/**
+ * Số giây còn lại để hiện. `tickNow` là mốc của lần đếm gần nhất (state) và có thể cũ hơn `realNow` (vừa đặt `availableAt`
+ * trong cùng lượt render): lấy mốc mới hơn để không hiện số lớn hơn thời gian chờ thật.
+ */
+export const countdownSeconds = (availableAt: number | null, tickNow: number, realNow: number): number =>
+  availableAt === null ? 0 : resendSecondsLeft(availableAt, Math.max(tickNow, realNow));
+
 /** Khoảng chờ gửi lại OTP khi server không cho biết (`reauth.otp_resend_seconds`, V23). */
 export const DEFAULT_OTP_RESEND_SEC = 60;
 

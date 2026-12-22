@@ -6,7 +6,7 @@ import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useSnapshotResource } from '../../../app/hooks/useSnapshotResource';
 import { useSession } from '../../../app/session/sessionStore';
 import { createSingleFlight } from '../../../core/ui/logic/singleFlight';
-import { canDelete, deletionSummary, mapAccountError, passwordChangeFailure, resendSecondsLeft, sendDeleteOtp, type AccountError } from '../application/accountRules';
+import { canDelete, countdownSeconds, deletionSummary, mapAccountError, passwordChangeFailure, resendSecondsLeft, sendDeleteOtp, type AccountError } from '../application/accountRules';
 import type { PendingEmailChange } from '../application/AccountRepository';
 import { learnerOutboxes, prepareLogout, type LogoutCheck } from '../application/logoutFlow';
 import {
@@ -32,7 +32,7 @@ export function useSecondsLeft(availableAt: number | null): number {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, [availableAt]);
-  return availableAt === null ? 0 : resendSecondsLeft(availableAt, now);
+  return countdownSeconds(availableAt, now, Date.now());
 }
 
 export type AlertState = { kind: AccountAlert; retryAfterSec?: number | null; lockedUntil?: string | null };

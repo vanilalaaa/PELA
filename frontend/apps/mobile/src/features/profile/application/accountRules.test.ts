@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { passwordChangeFailure, canDelete, isDeleteWord, deletionSummary, mapAccountError, resendSecondsLeft, sendDeleteOtp } from './accountRules';
+import { countdownSeconds, passwordChangeFailure, canDelete, isDeleteWord, deletionSummary, mapAccountError, resendSecondsLeft, sendDeleteOtp } from './accountRules';
 
 const e = (status: number, code = '', retryAfterSec: number | null = null) => ({ status, code, retryAfterSec });
 
@@ -37,6 +37,17 @@ describe('passwordChangeFailure (44, bước 2)', () => {
     expect(passwordChangeFailure({ kind: 'wrongPassword' })).toEqual({ step: 1, field: 'wrongPassword' });
     expect(passwordChangeFailure({ kind: 'samePassword' })).toEqual({ step: 2, field: 'samePassword' });
     expect(passwordChangeFailure({ kind: 'offline' })).toEqual({ step: 2, alert: { kind: 'offline' } });
+  });
+});
+
+describe('countdownSeconds', () => {
+  it('mốc đếm cũ hơn giờ thật (mở màn từ 100 giây trước): không hiện quá thời gian chờ 60 giây', () => {
+    const real = 100_000;
+    expect(countdownSeconds(real + 60_000, real - 100_000, real)).toBe(60);
+  });
+  it('mốc đếm mới hơn thì dùng mốc đếm; không có mốc thì 0', () => {
+    expect(countdownSeconds(160_000, 130_000, 120_000)).toBe(30);
+    expect(countdownSeconds(null, 0, 0)).toBe(0);
   });
 });
 
