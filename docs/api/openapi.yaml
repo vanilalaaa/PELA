@@ -2019,6 +2019,7 @@ paths:
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
     patch:
       summary: Sửa hồ sơ Admin (UC-30) - chỉ họ tên; ảnh đại diện dùng /account/avatar
+      description: Admin đổi họ tên không phải chờ; thời gian chờ BR-32 chỉ áp dụng cho người học.
       operationId: updateAdminMe
       tags: [admin]
       requestBody:

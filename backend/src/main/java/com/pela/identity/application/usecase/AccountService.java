@@ -65,7 +65,7 @@ public class AccountService implements AccountUseCase {
     public AccountView updateProfile(UUID userId, String rawFullName, String rawUsername) {
         UserAccount account = load(userId);
         Instant now = clock.now();
-        ProfileChangePolicy policy = policy();
+        ProfileChangePolicy policy = policy().forRole(account.role());
         ProfileChangeTimes times = profiles.changeTimes(userId);
 
         String fullName = rawFullName == null ? null : rawFullName.trim();
@@ -137,7 +137,7 @@ public class AccountService implements AccountUseCase {
     }
 
     private AccountView view(UserAccount account, Instant now) {
-        ProfileChangePolicy policy = policy();
+        ProfileChangePolicy policy = policy().forRole(account.role());
         ProfileChangeTimes times = profiles.changeTimes(account.userId());
         return new AccountView(account.userId(), account.email(), account.fullName(), account.username(),
                 avatars.displayUrl(account.avatarUrl()), account.status().dbValue(), account.cefrLevel(),

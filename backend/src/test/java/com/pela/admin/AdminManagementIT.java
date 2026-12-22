@@ -20,6 +20,7 @@ import com.pela.identity.application.port.in.UserAdministrationUseCase;
 import com.pela.identity.application.port.out.SupabaseAuthPort;
 import com.pela.shared.application.port.out.EmailPort;
 import com.pela.shared.application.port.out.StoragePort;
+import java.util.List;
 import java.util.Map;
 import com.pela.support.PostgresIntegrationTest;
 import java.util.UUID;
@@ -176,6 +177,16 @@ class AdminManagementIT extends PostgresIntegrationTest {
         call(admin, delete("/v1/admin/users/" + admin)).andExpect(status().isForbidden());
         call(admin, get("/v1/admin/users").param("q", "second " + tag))
                 .andExpect(jsonPath("$.items[0].user.deletionScheduledAt").isNotEmpty());
+    }
+
+    @Test
+    void adminRenamesTwiceWithoutWaiting() throws Exception {
+        // BR-32 chỉ áp dụng cho người học
+        for (String name : List.of("Tên Một " + tag, "Tên Hai " + tag)) {
+            json(admin, patch("/v1/admin/me"), "{\"fullName\":\"" + name + "\"}")
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.fullName").value(name));
+        }
+        assertThat(logs("admin.update_profile", admin)).isEqualTo(2);
     }
 
     @Test

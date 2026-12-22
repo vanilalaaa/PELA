@@ -1261,7 +1261,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Sửa hồ sơ Admin (UC-30) - chỉ họ tên; ảnh đại diện dùng /account/avatar */
+        /**
+         * Sửa hồ sơ Admin (UC-30) - chỉ họ tên; ảnh đại diện dùng /account/avatar
+         * @description Admin đổi họ tên không phải chờ; thời gian chờ BR-32 chỉ áp dụng cho người học.
+         */
         patch: operations["updateAdminMe"];
         trace?: never;
     };
