@@ -101,11 +101,14 @@ export interface DetailChange {
   after: string | null
 }
 
-/** Nội dung hộp Chi tiết: bảng trước/sau và lý do nếu `detail` có; không thì danh sách khóa–giá trị (đến khi có API-70). */
+/**
+ * Nội dung hộp Chi tiết: bảng trước/sau và lý do nếu `detail` có, cùng danh sách khóa–giá trị của mọi khóa còn lại
+ * (vd. `ragCacheExpired`, `duplicates` nằm cạnh `before`/`after`); `detail` không có trước/sau thì mọi khóa vào danh sách (đến khi có API-70).
+ */
 export interface DetailView {
   changes: DetailChange[]
   reason: string | null
-  /** Chỉ có khi không đọc được trước/sau lẫn lý do. */
+  /** Các khóa của `detail` chưa hiện ở bảng trước/sau hay lý do. */
   rows: { key: string; value: string }[]
 }
 
@@ -122,10 +125,13 @@ export function stringifyValue(v: unknown): string | null {
 export function toDetailView(detail: Record<string, unknown>): DetailView {
   const reason = typeof detail.reason === 'string' && detail.reason.trim() !== '' ? detail.reason : null
   let changes: DetailChange[] = []
+  // Khóa đã hiện ở bảng trước/sau hoặc dòng lý do; mọi khóa khác vào danh sách khóa–giá trị.
+  const shown = new Set<string>(typeof detail.reason === 'string' ? ['reason'] : [])
 
   if (Array.isArray(detail.changes)) {
     // Hình dạng đề xuất ở API-70: changes [{field, before, after}].
     changes = detail.changes.filter(isRecord).map((c) => ({ field: String(c.field ?? ''), before: stringifyValue(c.before), after: stringifyValue(c.after) }))
+    shown.add('changes')
   } else if (isRecord(detail.before) || isRecord(detail.after)) {
     const before = isRecord(detail.before) ? detail.before : {}
     const after = isRecord(detail.after) ? detail.after : {}
@@ -133,13 +139,14 @@ export function toDetailView(detail: Record<string, unknown>): DetailView {
     changes = keys
       .map((field) => ({ field, before: stringifyValue(before[field]), after: stringifyValue(after[field]) }))
       .filter((c) => c.before !== c.after)
+    shown.add('before').add('after')
   } else if ('before' in detail || 'after' in detail) {
     changes = [{ field: '', before: stringifyValue(detail.before), after: stringifyValue(detail.after) }]
+    shown.add('before').add('after')
   }
 
-  const rows =
-    changes.length === 0 && reason === null
-      ? Object.entries(detail).map(([key, value]) => ({ key, value: stringifyValue(value) ?? '' }))
-      : []
+  const rows = Object.entries(detail)
+    .filter(([key]) => !shown.has(key))
+    .map(([key, value]) => ({ key, value: stringifyValue(value) ?? '' }))
   return { changes, reason, rows }
 }

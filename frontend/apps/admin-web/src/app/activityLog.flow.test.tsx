@@ -160,6 +160,17 @@ describe('Nhật ký hoạt động', () => {
     expect(within(dialog).getByText('12')).toBeInTheDocument()
   })
 
+  it('hộp Chi tiết hiện cả khóa nằm cạnh before/after (ragCacheExpired khi ngừng sử dụng đề)', async () => {
+    const { user } = await setup('/activity-log?actionType=question.retire')
+    await screen.findByRole('table')
+    await waitFor(() => expect(dataRows().length).toBeGreaterThan(0))
+    await user.click(within(dataRows()[0]!).getByRole('button', { name: /Xem chi tiết/ }))
+    const dialog = await screen.findByRole('dialog', { name: t('activity.detail.title') })
+    expect(within(dialog).getByRole('columnheader', { name: t('activity.detail.before') })).toBeInTheDocument()
+    expect(within(dialog).getByRole('rowheader', { name: 'ragCacheExpired' })).toBeInTheDocument()
+    expect(within(dialog).getByText('4')).toBeInTheDocument()
+  })
+
   it('không có dữ liệu: trạng thái rỗng; lọc ra rỗng: "Xóa bộ lọc"', async () => {
     await setup('/activity-log', { scenario: 'empty' })
     expect(await screen.findByText(t('activity.empty.title'))).toBeInTheDocument()

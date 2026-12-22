@@ -111,7 +111,10 @@
      "purpose": "writing_prompt",
      "topic": "Travel",
      "level": "A1"
-    }
+    },
+    "duplicates": [
+     "9b000000-0000-4000-8000-001005000000"
+    ]
    }
   },
   {
@@ -139,7 +142,8 @@
     },
     "after": {
      "status": "retired"
-    }
+    },
+    "ragCacheExpired": 4
    }
   },
   {

@@ -85,6 +85,18 @@ describe('toDetailView', () => {
       { key: 'note', value: '' },
     ])
   })
+  it('luôn hiện các khóa còn lại ngoài before/after/changes/reason (vd. ragCacheExpired, duplicates)', () => {
+    const view = toDetailView({ before: { status: 'active' }, after: { status: 'retired' }, ragCacheExpired: 3 })
+    expect(view.changes).toEqual([{ field: 'status', before: 'active', after: 'retired' }])
+    expect(view.rows).toEqual([{ key: 'ragCacheExpired', value: '3' }])
+    const created = toDetailView({ after: { level: 'A1' }, duplicates: ['q1'], reason: 'x' })
+    expect(created.rows).toEqual([{ key: 'duplicates', value: '["q1"]' }])
+    const changed = toDetailView({ changes: [{ field: 'a', before: 1, after: 2 }], note: 'n' })
+    expect(changed.rows).toEqual([{ key: 'note', value: 'n' }])
+  })
+  it('lý do rỗng không hiện thành dòng khóa–giá trị', () => {
+    expect(toDetailView({ before: { a: 1 }, after: { a: 2 }, reason: ' ' }).rows).toEqual([])
+  })
   it('detail rỗng: không có gì để hiện', () => {
     expect(toDetailView({})).toEqual({ changes: [], reason: null, rows: [] })
   })
