@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react'
 import type { ActivityLogUseCases } from '@/features/activity-log/application/activityLogUseCases'
 import type { AdminsUseCases } from '@/features/admins/application/adminsUseCases'
 import type { ProfileUseCases } from '@/features/profile/application/profileUseCases'
+import type { AppRatingsUseCases, DashboardUseCases } from '@/features/dashboard/application/dashboardUseCases'
 import type { AuthUseCases } from '@/features/auth/application/authUseCases'
 import type { LearnersUseCases } from '@/features/learners/application/learnersUseCases'
 import type { ReportsUseCases } from '@/features/reports/application/reportsUseCases'
@@ -42,6 +43,10 @@ export interface UseCases {
   admins: AdminsUseCases
   /** Hồ sơ của tôi: họ tên và ảnh (UC-17 bước 3). */
   profile: ProfileUseCases
+  /** Dashboard (UC-20). */
+  dashboard: DashboardUseCases
+  /** Đánh giá app (UC-20 A1). */
+  appRatings: AppRatingsUseCases
   /** Độ lệch giờ server − máy (ms), dùng cho đếm lùi tạm khóa đăng nhập. */
   serverClock: { offsetMs(): number }
 }

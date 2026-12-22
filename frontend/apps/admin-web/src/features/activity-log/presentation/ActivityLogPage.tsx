@@ -1,4 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router'
+import { X } from '@phosphor-icons/react'
+import { InlineAlert } from '@/core/ui/inline-alert'
+import { HIGHLIGHT_MS, HIGHLIGHT_PARAM, highlightOutcome } from '../application/highlight'
 import { useTranslation } from 'react-i18next'
 import { Lock } from '@phosphor-icons/react'
 import { ACTION_GROUPS, ACTION_TYPES, actionTypeKey, actionTypesOf, groupFilterValue, type ActivityEntry } from '@/core/application/adminActivity'
@@ -41,6 +45,42 @@ export function ActivityLogPage() {
   const targetText = useTargetText()
   const [open, setOpen] = useState<ActivityEntry | null>(null)
   const rows = useMemo(() => result.data?.items ?? [], [result.data])
+  const [params, setParams] = useSearchParams()
+  const highlight = params.get(HIGHLIGHT_PARAM)
+  // logId không thấy trên trang (giữ sau khi bỏ tham số để còn hiện thông báo) và logId người dùng đã đóng thông báo.
+  const [missingId, setMissingId] = useState<string | null>(null)
+  const [dismissedId, setDismissedId] = useState<string | null>(null)
+  const dropHighlight = useCallback(
+    () =>
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          next.delete(HIGHLIGHT_PARAM)
+          return next
+        },
+        { replace: true },
+      ),
+    [setParams],
+  )
+  // Mở từ Dashboard (`?highlight=<logId>`): bỏ mọi bộ lọc và về trang 1 để tìm dòng trên trang mới nhất.
+  const clean = !url.hasFilters && url.state.page === 1
+  useEffect(() => {
+    if (highlight && !clean) setParams(new URLSearchParams({ [HIGHLIGHT_PARAM]: highlight }), { replace: true })
+  }, [highlight, clean, setParams])
+  const ready = clean && result.data && !result.isPlaceholderData && !result.isFetching
+  const outcome = highlightOutcome(highlight, ready ? rows : null)
+  // Không thấy dòng: nhớ id để hiện thông báo (cập nhật trong lúc render, không qua effect).
+  if (outcome === 'missing' && highlight && missingId !== highlight) setMissingId(highlight)
+  // Tô sáng rồi tự tắt sau HIGHLIGHT_MS (Figma AFTER_DELAY); không thấy dòng thì bỏ tham số ngay. Bỏ tham số luôn bằng replace.
+  useEffect(() => {
+    if (outcome === 'found') {
+      const timer = window.setTimeout(dropHighlight, HIGHLIGHT_MS)
+      return () => window.clearTimeout(timer)
+    }
+    if (outcome === 'missing') dropHighlight()
+    return undefined
+  }, [outcome, dropHighlight])
+  const missing = missingId !== null && missingId !== dismissedId
 
   const groupSupported = activityLog.capabilities.actionGroupFilter
   const actionFilter = useMemo<SelectFilter>(
@@ -113,6 +153,18 @@ export function ActivityLogPage() {
           </span>
         }
       />
+      {missing ? (
+        <div className="px-7 pt-4">
+          <InlineAlert tone="info">
+            <span className="flex items-start gap-3">
+              {t('activity.highlight.notFound')}
+              <button type="button" aria-label={t('activity.highlight.close')} onClick={() => setDismissedId(missingId)} className="-my-1 ml-auto flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-blue-100">
+                <X aria-hidden="true" size={14} weight="bold" />
+              </button>
+            </span>
+          </InlineAlert>
+        </div>
+      ) : null}
       <DataTable
         caption={t('activity.caption')}
         columns={columns}
@@ -125,6 +177,7 @@ export function ActivityLogPage() {
         onRetry={() => void result.refetch()}
         url={url}
         onRowOpen={setOpen}
+        highlightedRowId={outcome === 'found' ? highlight : null}
         emptyState={<EmptyState title={t('activity.empty.title')} description={t('activity.empty.body')} />}
         toolbar={
           <DataTableToolbar
