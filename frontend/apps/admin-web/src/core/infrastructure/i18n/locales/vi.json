@@ -1033,7 +1033,8 @@
       "adminList": "Danh sách Admin",
       "action": "Hành động",
       "allActions": "Tất cả",
-      "wholeGroup": "Cả nhóm {{group}}"
+      "wholeGroup": "Cả nhóm {{group}}",
+      "adminLoadFailed": "Không tải được danh sách Admin."
     },
     "empty": {
       "title": "Chưa có thao tác nào",

@@ -1,8 +1,9 @@
+import { ApiRequestError } from '@pela/api-contract'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createActivityLogUseCases } from '@/features/activity-log/application/activityLogUseCases'
+import { createActivityLogUseCases, type ActivityLogUseCases } from '@/features/activity-log/application/activityLogUseCases'
 import { createApiActivityLogRepository } from '@/features/activity-log/infrastructure/ApiActivityLogRepository'
 import { ActivityLogPage } from '@/features/activity-log/presentation/ActivityLogPage'
 import { createMockAdminDirectory } from '@/features/admins/infrastructure/mock/createMockAdminDirectory'
@@ -13,10 +14,11 @@ import { wireAdminDirectory } from './adminDirectoryWiring'
 /** Nhật ký đầu-cuối với server giả (app/ vì nối hạ tầng mock vào giao diện). Hôm nay = 20/12/2026. */
 const NOW = Date.parse('2026-12-20T05:00:00Z')
 
-async function setup(path = '/activity-log', opts: { scenario?: string | null; apiMode?: boolean } = {}) {
+async function setup(path = '/activity-log', opts: { scenario?: string | null; apiMode?: boolean; overrides?: Partial<ActivityLogUseCases> } = {}) {
   const mock = createMockAdminDirectory({ now: () => NOW, scenario: opts.scenario ?? null })
   const uc = await wireAdminDirectory({ client: null, loadMock: async () => mock })
-  const activityLog = opts.apiMode ? createActivityLogUseCases(createApiActivityLogRepository(mock.client), { actionGroupFilter: false }) : uc.activityLog
+  const base = opts.apiMode ? createActivityLogUseCases(createApiActivityLogRepository(mock.client), { actionGroupFilter: false }) : uc.activityLog
+  const activityLog = { ...base, ...opts.overrides }
   const router = createMemoryRouter([{ path: '/activity-log', element: <ActivityLogPage /> }], { initialEntries: [path] })
   render(
     <TestProviders activityLog={activityLog}>
@@ -92,6 +94,21 @@ describe('Nhật ký hoạt động', () => {
     await user.click(within(list).getByRole('option', { name: /Đỗ Thanh Tâm/ }))
     await waitFor(() => expect(search(router).get('adminId')).toBe('ad000000-0000-4000-8000-000000000005'))
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+  })
+
+  it('tải danh sách Admin lỗi: ô Admin báo "Không tải được danh sách Admin." kèm Thử lại, không báo không có kết quả', async () => {
+    const options = [{ adminId: 'ad000000-0000-4000-8000-000000000005', fullName: 'Đỗ Thanh Tâm', email: 'tam@pela.vn' }]
+    const admins = vi.fn().mockRejectedValueOnce(new ApiRequestError(500, 'INTERNAL_ERROR', 'x')).mockResolvedValue(options)
+    const { user } = await setup('/activity-log', { overrides: { admins } })
+    await screen.findByRole('table')
+    const combo = screen.getByRole('combobox', { name: t('activity.filters.admin') })
+    await user.click(combo)
+    expect(await screen.findByText(t('activity.filters.adminLoadFailed'))).toBeInTheDocument()
+    expect(screen.queryByText(t('activity.filters.adminNone'))).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: t('common.retry') }))
+    await waitFor(() => expect(admins).toHaveBeenCalledTimes(2))
+    expect(await screen.findByRole('option', { name: /Đỗ Thanh Tâm/ })).toBeInTheDocument()
+    expect(screen.queryByText(t('activity.filters.adminLoadFailed'))).not.toBeInTheDocument()
   })
 
   it('ô Admin không có kết quả thì báo "Không có kết quả phù hợp"', async () => {

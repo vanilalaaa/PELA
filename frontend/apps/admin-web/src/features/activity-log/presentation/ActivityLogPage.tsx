@@ -133,7 +133,16 @@ export function ActivityLogPage() {
             dateRange
             periods
             periodOptions={PERIOD_OPTIONS}
-            leading={<AdminCombobox options={admins.data ?? []} loading={admins.isLoading} value={url.state.selects.adminId ?? null} onChange={(id) => url.setSelect('adminId', id)} />}
+            leading={
+              <AdminCombobox
+                options={admins.data ?? []}
+                loading={admins.isLoading || (admins.isError && admins.isFetching)}
+                error={admins.isError && !admins.isFetching}
+                onRetry={() => void admins.refetch()}
+                value={url.state.selects.adminId ?? null}
+                onChange={(id) => url.setSelect('adminId', id)}
+              />
+            }
           />
         }
       />

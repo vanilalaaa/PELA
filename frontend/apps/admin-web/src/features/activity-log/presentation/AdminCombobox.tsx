@@ -9,7 +9,22 @@ import type { AdminOption } from '../application/types'
  * Ô lọc Admin dạng combobox (Figma Admin/Combobox, ADMIN-FLOW-23): gõ để tìm không phân biệt dấu, chọn từ danh sách;
  * không có kết quả thì hiện "Không có kết quả phù hợp". Bàn phím: mũi tên, Enter, Esc.
  */
-export function AdminCombobox({ options, value, onChange, loading = false }: { options: readonly AdminOption[]; value: string | null; onChange: (adminId: string | null) => void; loading?: boolean }) {
+export function AdminCombobox({
+  options,
+  value,
+  onChange,
+  loading = false,
+  error = false,
+  onRetry,
+}: {
+  options: readonly AdminOption[]
+  value: string | null
+  onChange: (adminId: string | null) => void
+  loading?: boolean
+  /** Tải danh sách Admin lỗi: báo không tải được kèm Thử lại (không báo "không có kết quả"). */
+  error?: boolean
+  onRetry?: () => void
+}) {
   const { t } = useTranslation()
   const id = useId()
   const listId = `${id}-list`
@@ -103,7 +118,22 @@ export function AdminCombobox({ options, value, onChange, loading = false }: { o
         <CaretDown aria-hidden="true" size={16} weight="bold" className="shrink-0 text-blue-500" />
       </div>
       {open ? (
-        loading || matches.length === 0 ? (
+        error ? (
+          <div className="absolute top-12 left-0 z-40 flex w-72 items-center justify-between gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 shadow-md">
+            <output className="text-coral-700">{t('activity.filters.adminLoadFailed')}</output>
+            {onRetry ? (
+              <button
+                type="button"
+                // onMouseDown: giữ focus ở ô nhập để danh sách không đóng trước khi bấm.
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={onRetry}
+                className="shrink-0 cursor-pointer rounded-md px-2 py-1 font-extrabold text-blue-700 hover:bg-blue-50"
+              >
+                {t('common.retry')}
+              </button>
+            ) : null}
+          </div>
+        ) : loading || matches.length === 0 ? (
           <output className="absolute top-12 left-0 z-40 block w-72 rounded-xl border border-gray-200 bg-white px-3 py-2 text-gray-500 shadow-md">
             {loading ? t('common.loading') : t('activity.filters.adminNone')}
           </output>
