@@ -120,8 +120,9 @@ public class LevelChangeService implements LevelChangeUseCase {
         LevelUpAttempt attempt = new LevelUpAttempt(attemptId, userId, current, target, AttemptStatus.IN_PROGRESS,
                 questions, now, now.plus(Duration.ofMinutes(settings.requiredInt(DURATION_MINUTES))), null, null, null);
         if (!attempts.insert(attempt)) {
-            // Hai thiết bị bấm bắt đầu cùng lúc: trả lượt đã tạo
-            return resumed(attempts.findOpen(userId).orElseThrow(() -> new ConflictException("LEVEL_UP_CONFLICT",
+            // Hai thiết bị bấm bắt đầu cùng lúc: trả lượt đã tạo. Lượt đó vừa đóng thì không có attemptId để trả,
+            // nên dùng mã riêng thay cho LEVEL_UP_CONFLICT
+            return resumed(attempts.findOpen(userId).orElseThrow(() -> new ConflictException("LEVEL_UP_RETRY",
                     "Level-up test was started elsewhere, please retry", null)), target);
         }
         return started(attempt, false);

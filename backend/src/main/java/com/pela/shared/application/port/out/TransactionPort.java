@@ -12,7 +12,7 @@ public interface TransactionPort {
 
     /**
      * Việc phụ (thông báo, push…) chạy sau khi transaction ngoài cùng đã commit và trả kết nối; rollback thì bỏ. Không có
-     * transaction thì chạy ngay.
+     * transaction thì chạy ngay. Việc ném lỗi chỉ bị ghi log, các việc sau vẫn chạy.
      */
     default void afterCommit(Runnable work) {
         work.run();
