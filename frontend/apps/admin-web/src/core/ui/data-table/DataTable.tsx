@@ -68,6 +68,8 @@ export interface DataTableProps<T extends RowData> {
   reorder?: ReorderConfig
   /** Ẩn chân trang phân trang (chế độ đổi thứ tự: cả nhóm hiện cùng lúc). */
   hidePagination?: boolean
+  /** Dòng chữ ở chân bảng thay cho phân trang khi `hidePagination` (vd. "5 Admin · bấm một dòng để xem hồ sơ"). */
+  footer?: ReactNode
 }
 
 const features = tableFeatures({})
@@ -86,7 +88,7 @@ const INTERACTIVE = 'a,button,input,select,textarea,label,[role="menuitem"],[rol
  * Bố cục (UI-4): đặt trong cha `flex min-h-0 flex-1 flex-col`; thanh lọc và chân trang cố định, thân bảng cuộn trong
  * vùng của nó (dọc và ngang), tiêu đề cột dính khi cuộn dọc.
  */
-export function DataTable<T extends RowData>({ caption, columns, rows, total, getRowId, status, isFetching = false, onRetry, url, toolbar, emptyState, onRowOpen, selection, bulkActions, getRowLabel, rowActions, reorder, hidePagination = false }: DataTableProps<T>) {
+export function DataTable<T extends RowData>({ caption, columns, rows, total, getRowId, status, isFetching = false, onRetry, url, toolbar, emptyState, onRowOpen, selection, bulkActions, getRowLabel, rowActions, reorder, hidePagination = false, footer }: DataTableProps<T>) {
   const { t } = useTranslation()
   const { page, pageSize, sort } = url.state
   const { attach: attachScroll, onScroll, left: scrolledLeft, right: scrolledRight } = useHorizontalScroll<HTMLDivElement>()
@@ -276,6 +278,7 @@ export function DataTable<T extends RowData>({ caption, columns, rows, total, ge
         <div ref={attachScroll} onScroll={onScroll} className="min-h-0 flex-1 overflow-auto">
           {body}
         </div>
+        {status === 'ready' && total > 0 && hidePagination && footer ? <div className="shrink-0 border-t border-gray-100 px-5 py-3 font-semibold text-gray-500">{footer}</div> : null}
         {showFooter ? <Pagination page={page} pageSize={pageSize} total={total} onPage={url.setPage} onPageSize={url.setPageSize} /> : null}
       </div>
     </section>
