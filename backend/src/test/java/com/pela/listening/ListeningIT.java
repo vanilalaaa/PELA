@@ -346,6 +346,11 @@ class ListeningIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$[?(@.topic == '" + topic + "')].bestStars").value(5));
         mvc.perform(get("/v1/practice/listening/topics").param("level", "A1").with(as(other)))
                 .andExpect(jsonPath("$[?(@.topic == '" + topic + "')].completedCount").value(0));
+        // SRS 4.2.3: Trang chủ đếm bài khác nhau đã nghe ở cấp hiện tại
+        jdbc.update("UPDATE users SET cefr_level = 'A1' WHERE user_id = ?", learner);
+        mvc.perform(get("/v1/home/summary").with(as(learner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.listening.done").value(1));
     }
 
     @Test
