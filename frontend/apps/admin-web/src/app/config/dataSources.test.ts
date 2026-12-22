@@ -21,7 +21,7 @@ describe('resolveDataSource', () => {
 
 describe('bảng dataSources', () => {
   it('màn có endpoint trong openapi đều là api (quy tắc thống nhất của P8)', () => {
-    for (const f of ['auth', 'profile', 'admins', 'activityLog', 'learners', 'reports'] as const) expect(dataSources[f]).toBe('api')
+    for (const f of ['auth', 'profile', 'admins', 'activityLog', 'learners', 'reports', 'dashboard', 'appRatings'] as const) expect(dataSources[f]).toBe('api')
   })
 })
 
