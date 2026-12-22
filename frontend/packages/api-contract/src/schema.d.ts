@@ -288,10 +288,31 @@ export interface paths {
          * Đổi tên hiển thị / username (UC-04, Profile.Edit, BR-32)
          * @description Trường bỏ trống hoặc trùng giá trị hiện tại thì không đổi và không tính thời gian chờ.
          *     Tên hiển thị đổi tối đa một lần mỗi `profile.name_cooldown_days` ngày, username mỗi
-         *     `profile.username_cooldown_days` ngày; lần đặt đầu tiên không phải chờ. Username lưu chữ thường,
-         *     3–30 ký tự `a-z 0-9 . _`, duy nhất. Hai trường được kiểm tra trước khi ghi: vi phạm một trường thì không đổi gì.
+         *     `profile.username_cooldown_days` ngày; lần đặt đầu tiên không phải chờ. Username lưu chữ thường, duy nhất, theo
+         *     `GET /account/profile-rules`. Hai trường được kiểm tra trước khi ghi: vi phạm một trường thì không đổi gì.
          */
         patch: operations["updateAccount"];
+        trace?: never;
+    };
+    "/account/profile-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quy tắc sửa hồ sơ, đọc từ system_setting (UC-04, BR-32, BR-33, API-68)
+         * @description Để app báo trước thời gian chờ và kiểm tại chỗ; server vẫn kiểm lại khi lưu. Hạn đổi cụ thể nằm ở
+         *     `fullNameChangeableAt` / `usernameChangeableAt` của `GET /account`.
+         */
+        get: operations["getProfileRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/account/avatar": {
@@ -1639,6 +1660,27 @@ export interface paths {
          * @description Đếm theo ngày của learner (múi giờ trong hồ sơ). Bài đang chờ chấm cũng giữ một lượt; bài chấm lỗi trả lại lượt.
          */
         get: operations["getWritingQuota"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/practice/writing/topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Chủ đề để chọn đề Writing (UC-10 bước 1, Writing.Prompt.Select, API-55)
+         * @description Chủ đề có ít nhất một đề đang dùng ở trình độ hiện tại của learner. Chủ đề hợp sở thích trong khảo sát đứng trước
+         *     (theo thứ tự sở thích), còn lại theo tên. Dùng `topic` cho `GET /practice/writing/prompts` và tạo đề AI.
+         */
+        get: operations["listWritingTopics"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3281,6 +3323,8 @@ export interface components {
             promptQuestionId?: string | null;
             /** Format: uuid */
             ragCacheId?: string | null;
+            /** @description Tiêu đề bài tự do, tối đa 100 ký tự (API-56). Không gửi hoặc null = giữ tiêu đề đang có; chuỗi rỗng = bỏ tiêu đề; đề có sẵn/AI thì bỏ qua */
+            title?: string | null;
             text?: string;
         };
         /** @description Một dòng outbox; `kind` quyết định dạng của `payload`. */
@@ -3748,6 +3792,8 @@ export interface components {
             /** Format: uuid */
             ragCacheId?: string | null;
             promptText?: string | null;
+            /** @description Tiêu đề learner đã đặt; null = chưa đặt */
+            title?: string | null;
             text: string;
             wordCount: number;
             /** Format: date-time */
@@ -3793,6 +3839,8 @@ export interface components {
             /** Format: uuid */
             ragCacheId?: string | null;
             promptText?: string | null;
+            /** @description Tiêu đề learner đã đặt; null = chưa đặt */
+            title?: string | null;
             text: string;
             wordCount: number;
             /** Format: date-time */
@@ -3976,6 +4024,8 @@ export interface components {
              * @description Bắt buộc khi promptSource = ai_generated; đề phải đã được phát cho người gọi (UC-24)
              */
             ragCacheId?: string | null;
+            /** @description Tiêu đề bài tự do, tối đa 100 ký tự (API-56). Không gửi hoặc null = giữ tiêu đề đang có; chuỗi rỗng = bỏ tiêu đề; đề có sẵn/AI thì bỏ qua */
+            title?: string | null;
             text: string;
         };
         GenerateWritingPromptRequest: {
@@ -4072,6 +4122,10 @@ export interface components {
             /** @enum {string} */
             promptSource: "bank" | "ai_generated" | "freeform";
             promptText?: string | null;
+            /** @description Bài tự do: tiêu đề đã đặt, không có thì 8 từ đầu của bài. Đề có sẵn/AI: null, dùng promptText (API-56) */
+            title?: string | null;
+            /** @description 140 ký tự đầu của bài */
+            excerpt?: string | null;
             submittedText: string;
             wordCount: number;
             score?: number | null;
@@ -5214,6 +5268,44 @@ export interface operations {
             422: components["responses"]["ValidationFailed"];
         };
     };
+    getProfileRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Quy tắc áp cho người gọi */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description 0 với Admin (đổi lúc nào cũng được) */
+                        nameCooldownDays: number;
+                        usernameCooldownDays: number;
+                        username: {
+                            /** @description Biểu thức chính quy cho username đã đổi sang chữ thường */
+                            pattern: string;
+                            minLength: number;
+                            maxLength: number;
+                        };
+                        avatar: {
+                            maxBytes: number;
+                            contentTypes: string[];
+                        };
+                        /** @description Số ngày giữ dữ liệu trước khi xoá hẳn tài khoản (BR-33) */
+                        deletionGraceDays: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+        };
+    };
     uploadAvatar: {
         parameters: {
             query?: never;
@@ -5877,6 +5969,16 @@ export interface operations {
                             done: number;
                             total: number;
                         };
+                        /** @description SRS 4.2.3: số bài nghe khác nhau đã hoàn thành ÷ số bài nghe đang mở của cấp; null khi cấp chưa có bài nghe (ẩn) */
+                        listening?: {
+                            done: number;
+                            total: number;
+                        } | null;
+                        /** @description SRS 4.2.3: số đề của cấp có bài đã chấm ÷ số đề đang dùng của cấp; null khi cấp chưa có đề (ẩn) */
+                        writing?: {
+                            done: number;
+                            total: number;
+                        } | null;
                         continueLesson?: {
                             /** Format: uuid */
                             topicId: string;
@@ -6045,6 +6147,18 @@ export interface operations {
                                 hint?: string | null;
                                 answerLength?: number | null;
                                 correctAnswer?: string;
+                                /**
+                                 * @description API-62: dữ liệu của từ đang hỏi. App ghép lời giải thích từ mẫu câu i18n theo `type` và đúng/sai
+                                 *     (vd. "Đáp án đúng là X vì …"); server không trả câu văn và không dùng AI.
+                                 */
+                                wordInfo?: {
+                                    word: string;
+                                    meaning: string;
+                                    partOfSpeech?: string | null;
+                                    ipa?: string | null;
+                                    exampleSentence?: string | null;
+                                    exampleMeaning?: string | null;
+                                };
                             } | null;
                         }[];
                     };
@@ -8509,6 +8623,44 @@ export interface operations {
             403: components["responses"]["AccountBlocked"];
         };
     };
+    listWritingTopics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Danh sách chủ đề; rỗng khi cấp chưa có đề */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        topic: string;
+                        promptCount: number;
+                        /** @description Số đề learner đã có bài được chấm */
+                        doneCount: number;
+                        /** @description Khớp sở thích của learner */
+                        preferred: boolean;
+                    }[];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AccountBlocked"];
+            /** @description LEVEL_REQUIRED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     listWritingPrompts: {
         parameters: {
             query: {
@@ -8759,6 +8911,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @description Tiêu đề bài tự do, tối đa 100 ký tự (API-56). Không gửi hoặc null = giữ tiêu đề đang có; chuỗi rỗng = bỏ tiêu đề; đề có sẵn/AI thì bỏ qua */
+                    title?: string | null;
                     text: string;
                     /**
                      * Format: date-time
@@ -8865,6 +9019,10 @@ export interface operations {
                             status: "pending" | "graded" | "retry_queued" | "failed";
                             promptSource: string;
                             promptText?: string | null;
+                            /** @description Bài tự do: tiêu đề đã đặt, không có thì 8 từ đầu của bài. Đề có sẵn/AI: null, dùng promptText (API-56) */
+                            title?: string | null;
+                            /** @description 140 ký tự đầu của bài */
+                            excerpt?: string | null;
                             wordCount: number;
                             score?: number | null;
                             starsEarned?: number | null;

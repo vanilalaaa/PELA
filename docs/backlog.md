@@ -56,9 +56,11 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
   - API-60: backend xong. `POST /challenge/{id}/complete` trả `reviewWords` (từ của câu sai), `GET /challenge/daily|weekly` cũng
     trả khi phiên đã xong. App dùng danh sách này thay vì tự lập từ câu sai.
   - API-61: backend xong. `LeaderboardEntry.cefrLevel`; `featuredBadges` giữ nguyên vì BR-22 và UC-04 POST-2 yêu cầu huy hiệu
-    đã chọn hiện trên Xếp hạng. Mobile đang bỏ huy hiệu (GAP-95), cần hiện lại hoặc sửa SRS.
-- **Home summary chưa có tiến độ kỹ năng Listening/Writing (SRS 4.2.3, API-23):** đã có trạng thái Challenge (lô D);
-  công thức `skills` theo SRS 4.2.3 cần dữ liệu Listening/Writing theo cấp, chưa làm.
+    đã chọn hiện trên Xếp hạng. Chốt 22/12/2026: mobile hiện lại huy hiệu (GAP-95).
+- **Home summary: Từ vựng chưa theo SRS 4.2.3 (API-23):** Listening/Writing xong 22/12/2026. `vocabulary` đang đếm Lesson hoàn
+  thành, SRS yêu cầu số từ của cấp trong kho ôn ÷ số từ trong Topic đã publish; tiến độ `overall` (Topic) cũng chưa có.
+- **Chủ đề Writing theo sở thích (API-55):** khớp khi một từ của tên chủ đề bắt đầu bằng khoá sở thích (tech → Technology). Khoá
+  không trùng tên chủ đề (vd. school với "Education") thì không được ưu tiên.
 - **Giới hạn 20–300 từ (Writing) và tối đa 3 huy hiệu hiển thị (BR-22):** giữ CHECK/trigger trong DB, không có
   setting; use case kiểm tra trước để trả 422 rõ ràng thay vì lỗi ràng buộc DB.
 

@@ -395,8 +395,8 @@ paths:
       description: |
         Trường bỏ trống hoặc trùng giá trị hiện tại thì không đổi và không tính thời gian chờ.
         Tên hiển thị đổi tối đa một lần mỗi `profile.name_cooldown_days` ngày, username mỗi
-        `profile.username_cooldown_days` ngày; lần đặt đầu tiên không phải chờ. Username lưu chữ thường,
-        3–30 ký tự `a-z 0-9 . _`, duy nhất. Hai trường được kiểm tra trước khi ghi: vi phạm một trường thì không đổi gì.
+        `profile.username_cooldown_days` ngày; lần đặt đầu tiên không phải chờ. Username lưu chữ thường, duy nhất, theo
+        `GET /account/profile-rules`. Hai trường được kiểm tra trước khi ghi: vi phạm một trường thì không đổi gì.
       operationId: updateAccount
       tags: [identity]
       requestBody:
@@ -457,6 +457,41 @@ paths:
           description: "Mã: ACCOUNT_NOT_DELETABLE"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422': {$ref: '#/components/responses/ValidationFailed'}
+  /account/profile-rules:
+    get:
+      summary: Quy tắc sửa hồ sơ, đọc từ system_setting (UC-04, BR-32, BR-33, API-68)
+      description: |
+        Để app báo trước thời gian chờ và kiểm tại chỗ; server vẫn kiểm lại khi lưu. Hạn đổi cụ thể nằm ở
+        `fullNameChangeableAt` / `usernameChangeableAt` của `GET /account`.
+      operationId: getProfileRules
+      tags: [identity]
+      responses:
+        '200':
+          description: Quy tắc áp cho người gọi
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [nameCooldownDays, usernameCooldownDays, username, avatar, deletionGraceDays]
+                properties:
+                  nameCooldownDays: {type: integer, minimum: 0, description: 0 với Admin (đổi lúc nào cũng được)}
+                  usernameCooldownDays: {type: integer, minimum: 0}
+                  username:
+                    type: object
+                    required: [pattern, minLength, maxLength]
+                    properties:
+                      pattern: {type: string, description: 'Biểu thức chính quy cho username đã đổi sang chữ thường'}
+                      minLength: {type: integer}
+                      maxLength: {type: integer}
+                  avatar:
+                    type: object
+                    required: [maxBytes, contentTypes]
+                    properties:
+                      maxBytes: {type: integer}
+                      contentTypes: {type: array, items: {type: string}}
+                  deletionGraceDays: {type: integer, description: Số ngày giữ dữ liệu trước khi xoá hẳn tài khoản (BR-33)}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
   /account/avatar:
     post:
       summary: Tải ảnh đại diện (UC-04, Profile.Edit.Avatar)
@@ -918,6 +953,8 @@ paths:
                     properties:
                       done: {type: integer}
                       total: {type: integer}
+                  listening: {type: [object, 'null'], required: [done, total], description: 'SRS 4.2.3: số bài nghe khác nhau đã hoàn thành ÷ số bài nghe đang mở của cấp; null khi cấp chưa có bài nghe (ẩn)', properties: {done: {type: integer}, total: {type: integer}}}
+                  writing: {type: [object, 'null'], required: [done, total], description: 'SRS 4.2.3: số đề của cấp có bài đã chấm ÷ số đề đang dùng của cấp; null khi cấp chưa có đề (ẩn)', properties: {done: {type: integer}, total: {type: integer}}}
                   continueLesson:
                     type: [object, 'null']
                     required: [topicId, topicName, topicOrder, lessonId, lessonOrder, lessonCount]
@@ -1048,6 +1085,19 @@ paths:
                             hint: {type: [string, 'null']}
                             answerLength: {type: [integer, 'null']}
                             correctAnswer: {type: string}
+                            wordInfo:
+                              type: object
+                              description: |
+                                API-62: dữ liệu của từ đang hỏi. App ghép lời giải thích từ mẫu câu i18n theo `type` và đúng/sai
+                                (vd. "Đáp án đúng là X vì …"); server không trả câu văn và không dùng AI.
+                              required: [word, meaning]
+                              properties:
+                                word: {type: string}
+                                meaning: {type: string}
+                                partOfSpeech: {type: [string, 'null']}
+                                ipa: {type: [string, 'null']}
+                                exampleSentence: {type: [string, 'null']}
+                                exampleMeaning: {type: [string, 'null']}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404':
           description: "Mã: LESSON_NOT_FOUND"
@@ -2737,6 +2787,34 @@ paths:
                   resetsAt: {type: string, format: date-time, description: Đầu ngày mai theo múi giờ learner}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/AccountBlocked'}
+  /practice/writing/topics:
+    get:
+      summary: Chủ đề để chọn đề Writing (UC-10 bước 1, Writing.Prompt.Select, API-55)
+      description: |
+        Chủ đề có ít nhất một đề đang dùng ở trình độ hiện tại của learner. Chủ đề hợp sở thích trong khảo sát đứng trước
+        (theo thứ tự sở thích), còn lại theo tên. Dùng `topic` cho `GET /practice/writing/prompts` và tạo đề AI.
+      operationId: listWritingTopics
+      tags: [writing]
+      responses:
+        '200':
+          description: Danh sách chủ đề; rỗng khi cấp chưa có đề
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [topic, promptCount, doneCount, preferred]
+                  properties:
+                    topic: {type: string}
+                    promptCount: {type: integer, minimum: 1}
+                    doneCount: {type: integer, description: Số đề learner đã có bài được chấm}
+                    preferred: {type: boolean, description: Khớp sở thích của learner}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '422':
+          description: LEVEL_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /practice/writing/prompts:
     get:
       summary: Đề có sẵn gợi ý theo topic (UC-10, Writing.Prompt.Select)
@@ -2917,6 +2995,7 @@ paths:
               type: object
               required: [text, baseUpdatedAt]
               properties:
+                title: {type: [string, 'null'], maxLength: 100, description: 'Tiêu đề bài tự do, tối đa 100 ký tự (API-56). Không gửi hoặc null = giữ tiêu đề đang có; chuỗi rỗng = bỏ tiêu đề; đề có sẵn/AI thì bỏ qua'}
                 text: {type: string}
                 baseUpdatedAt: {type: string, format: date-time, description: '`updatedAt` của bản nháp client đã thấy'}
       responses:
@@ -2992,6 +3071,8 @@ paths:
                         status: {type: string, enum: [pending, graded, retry_queued, failed]}
                         promptSource: {type: string}
                         promptText: {type: [string, 'null']}
+                        title: {type: [string, 'null'], maxLength: 100, description: 'Bài tự do: tiêu đề đã đặt, không có thì 8 từ đầu của bài. Đề có sẵn/AI: null, dùng promptText (API-56)'}
+                        excerpt: {type: [string, 'null'], maxLength: 140, description: 140 ký tự đầu của bài}
                         wordCount: {type: integer}
                         score: {type: [integer, 'null']}
                         starsEarned: {type: [integer, 'null']}
@@ -5028,6 +5109,7 @@ components:
         promptSource: {type: string, enum: [bank, ai_generated, freeform], default: freeform}
         promptQuestionId: {type: [string, 'null'], format: uuid}
         ragCacheId: {type: [string, 'null'], format: uuid}
+        title: {type: [string, 'null'], maxLength: 100, description: 'Tiêu đề bài tự do, tối đa 100 ký tự (API-56). Không gửi hoặc null = giữ tiêu đề đang có; chuỗi rỗng = bỏ tiêu đề; đề có sẵn/AI thì bỏ qua'}
         text: {type: string}
     SyncRecord:
       description: Một dòng outbox; `kind` quyết định dạng của `payload`.
@@ -5457,6 +5539,7 @@ components:
         promptQuestionId: {type: [string, 'null'], format: uuid}
         ragCacheId: {type: [string, 'null'], format: uuid}
         promptText: {type: [string, 'null']}
+        title: {type: [string, 'null'], maxLength: 100, description: 'Tiêu đề learner đã đặt; null = chưa đặt'}
         text: {type: string}
         wordCount: {type: integer}
         createdAt: {type: string, format: date-time}
@@ -5498,6 +5581,7 @@ components:
         promptQuestionId: {type: [string, 'null'], format: uuid}
         ragCacheId: {type: [string, 'null'], format: uuid}
         promptText: {type: [string, 'null']}
+        title: {type: [string, 'null'], maxLength: 100, description: 'Tiêu đề learner đã đặt; null = chưa đặt'}
         text: {type: string}
         wordCount: {type: integer}
         createdAt: {type: string, format: date-time}
@@ -5637,6 +5721,7 @@ components:
         promptSource: {type: string, enum: [bank, ai_generated, freeform]}
         promptQuestionId: {type: [string, 'null'], format: uuid, description: Bắt buộc khi promptSource = bank}
         ragCacheId: {type: [string, 'null'], format: uuid, description: 'Bắt buộc khi promptSource = ai_generated; đề phải đã được phát cho người gọi (UC-24)'}
+        title: {type: [string, 'null'], maxLength: 100, description: 'Tiêu đề bài tự do, tối đa 100 ký tự (API-56). Không gửi hoặc null = giữ tiêu đề đang có; chuỗi rỗng = bỏ tiêu đề; đề có sẵn/AI thì bỏ qua'}
         text: {type: string, maxLength: 5000}
     GenerateWritingPromptRequest:
       type: object
@@ -5708,6 +5793,8 @@ components:
         status: {type: string, enum: [draft, pending, retry_queued, graded, failed]}
         promptSource: {type: string, enum: [bank, ai_generated, freeform]}
         promptText: {type: [string, 'null']}
+        title: {type: [string, 'null'], maxLength: 100, description: 'Bài tự do: tiêu đề đã đặt, không có thì 8 từ đầu của bài. Đề có sẵn/AI: null, dùng promptText (API-56)'}
+        excerpt: {type: [string, 'null'], maxLength: 140, description: 140 ký tự đầu của bài}
         submittedText: {type: string}
         wordCount: {type: integer}
         score: {type: [integer, 'null'], minimum: 0, maximum: 100}
