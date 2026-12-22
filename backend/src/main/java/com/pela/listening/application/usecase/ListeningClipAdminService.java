@@ -1,7 +1,5 @@
 package com.pela.listening.application.usecase;
 
-import com.pela.shared.application.usecase.AdminInputs;
-import com.pela.shared.domain.Paging;
 import com.pela.listening.application.port.in.ListeningClipAdminUseCase;
 import com.pela.listening.application.port.in.ListeningDrafts.GeneratedAudio;
 import com.pela.listening.application.port.in.ListeningDrafts.LineDraft;
@@ -21,6 +19,8 @@ import com.pela.shared.application.port.out.ClockPort;
 import com.pela.shared.application.port.out.SettingsPort;
 import com.pela.shared.application.port.out.StoragePort;
 import com.pela.shared.application.port.out.TransactionPort;
+import com.pela.shared.application.usecase.AdminInputs;
+import com.pela.shared.domain.Paging;
 import com.pela.shared.domain.exception.ConflictException;
 import com.pela.shared.domain.exception.NotFoundException;
 import com.pela.shared.domain.exception.ValidationFailedException;
@@ -36,6 +36,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.springframework.stereotype.Service;
 
 /** UC-19: sửa / retire bài nghe đã lưu (BR-14, BR-34, BR-35, BR-37). */
@@ -85,7 +86,8 @@ public class ListeningClipAdminService implements ListeningClipAdminUseCase {
     @Override
     public AudioPreview previewAudio(UUID adminId, UUID clipId, AudioRequest request) {
         StoredClip stored = load(clipId);
-        ClipSpec clip = merged(stored, request.voices(), request.lines(), null, null);
+        ClipSpec clip = merged(stored, null, request.cefrLevel(), request.voices(), request.lines(), null,
+                null);
         requireValid(clip);
         GeneratedAudio audio = synthesizer.synthesize(clip);
         storage.upload(StoragePort.IMPORTS_BUCKET, previewPath(clipId, audio.fingerprint()), audio.wav(), "audio/wav");
@@ -99,7 +101,8 @@ public class ListeningClipAdminService implements ListeningClipAdminUseCase {
         if (stored.status().equals("retired")) {
             throw new ConflictException("CLIP_RETIRED", "Retired clips cannot be edited", null);
         }
-        ClipSpec clip = merged(stored, command.voices(), command.lines(), command.title(), command.questions());
+        ClipSpec clip = merged(stored, command.topic(), command.cefrLevel(), command.voices(), command.lines(),
+                command.title(), command.questions());
         requireValid(clip);
 
         String currentFingerprint = AudioFingerprint.of(spec(stored));
@@ -108,10 +111,10 @@ public class ListeningClipAdminService implements ListeningClipAdminUseCase {
         Integer duration = null;
         String model = null;
         if (!newFingerprint.equals(currentFingerprint)) {
-            // BR-37: lời thoại hoặc giọng đổi thì audio phải được sinh lại và nghe thử trước khi lưu
+            // BR-37: lời thoại, giọng hoặc cấp đổi thì audio phải được sinh lại và nghe thử trước khi lưu
             if (command.audioToken() == null || !command.audioToken().equals(newFingerprint)) {
                 throw new ConflictException("AUDIO_REGENERATION_REQUIRED",
-                        "Transcript or voices changed: generate the audio again before saving",
+                        "Transcript, voices or level changed: generate the audio again before saving",
                         Map.of("fingerprint", newFingerprint));
             }
             byte[] wav = storage.download(StoragePort.IMPORTS_BUCKET, previewPath(clipId, newFingerprint));
@@ -147,11 +150,40 @@ public class ListeningClipAdminService implements ListeningClipAdminUseCase {
 
         ClipDetail before = toDetail(stored);
         return tx.inTransaction(() -> {
+            // Chuyển nhóm trước: khoá nhóm rồi mới khoá dòng, cùng thứ tự với reorder
+            if (!clip.topic().equals(stored.topic()) || !clip.cefrLevel().equals(stored.cefrLevel())) {
+                clips.move(clipId, clip.topic(), clip.cefrLevel());
+            }
             clips.update(clipId, change, questionChanges);
             ClipDetail after = toDetail(load(clipId));
             audit.record(adminId, "listening_clip.update", TARGET, clipId.toString(),
                     Map.of("before", auditView(before), "after", auditView(after)));
             return after;
+        });
+    }
+
+    @Override
+    public List<ClipPosition> reorder(UUID adminId, String topic, String cefrLevel, List<UUID> clipIds) {
+        if (topic == null || topic.isBlank()) {
+            throw AdminInputs.invalid("topic", "topic is required");
+        }
+        if (cefrLevel == null || !ListeningClipValidator.CEFR_LEVELS.contains(cefrLevel)) {
+            throw AdminInputs.invalid("cefrLevel", "unknown CEFR level");
+        }
+        if (clipIds == null || clipIds.isEmpty() || clipIds.contains(null)) {
+            throw AdminInputs.invalid("clipIds", "clipIds is required");
+        }
+        String group = topic.strip();
+        return tx.inTransaction(() -> {
+            List<UUID> before = clips.reorder(group, cefrLevel, clipIds)
+                    .orElseThrow(() -> new ValidationFailedException("CLIP_ORDER_MISMATCH",
+                            "clipIds must be exactly the published clips of this topic and level", null));
+            if (!before.equals(clipIds)) {
+                audit.record(adminId, "listening_clip.reorder", TARGET, clipIds.getFirst().toString(),
+                        Map.of("topic", group, "cefrLevel", cefrLevel, "before", Map.of("clipIds", before), "after",
+                                Map.of("clipIds", clipIds)));
+            }
+            return IntStream.range(0, clipIds.size()).mapToObj(i -> new ClipPosition(clipIds.get(i), i + 1)).toList();
         });
     }
 
@@ -170,7 +202,7 @@ public class ListeningClipAdminService implements ListeningClipAdminUseCase {
     }
 
     /** Ghép bản sửa vào bài đã lưu; trường null giữ nguyên. Câu hỏi được nhận diện bằng questionId. */
-    private static ClipSpec merged(StoredClip stored, Map<String, String> voices, List<LineDraft> lines, String title,
+    private static ClipSpec merged(StoredClip stored, String topic, String cefrLevel, Map<String, String> voices, List<LineDraft> lines, String title,
             List<QuestionEdit> edits) {
         ClipSpec base = spec(stored);
         Map<UUID, QuestionEdit> byId = edits == null ? Map.of()
@@ -196,7 +228,9 @@ public class ListeningClipAdminService implements ListeningClipAdminUseCase {
                             e != null ? e.evidenceLine() : relocated(q.evidenceLine(), stored, lines));
                 })
                 .toList();
-        return new ClipSpec(null, null, title != null ? title : base.title(), base.topic(), base.cefrLevel(),
+        return new ClipSpec(null, null, title != null ? title : base.title(),
+                topic != null ? topic.strip() : base.topic(),
+                cefrLevel != null ? cefrLevel.strip().toUpperCase(Locale.ROOT) : base.cefrLevel(),
                 voices != null ? voices : base.voices(),
                 lines != null ? ListeningDraftMapper.lines(lines) : base.lines(), questions);
     }
@@ -257,6 +291,9 @@ public class ListeningClipAdminService implements ListeningClipAdminUseCase {
     private static Map<String, Object> auditView(ClipDetail d) {
         Map<String, Object> view = new HashMap<>();
         view.put("title", d.title());
+        view.put("topic", d.topic());
+        view.put("cefrLevel", d.cefrLevel());
+        view.put("orderIndex", d.orderIndex());
         view.put("voices", d.voices());
         view.put("lines", d.lines());
         view.put("questions", d.questions());

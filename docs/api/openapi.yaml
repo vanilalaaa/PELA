@@ -2530,6 +2530,48 @@ paths:
           description: "REPORT_ALREADY_CLOSED; ACCOUNT_PENDING_DELETION; REPORTED_USER_DELETED (tài khoản đã xoá hẳn, báo cáo tự đóng, UC-29 E1)"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422': {$ref: '#/components/responses/ValidationFailed'}
+  /admin/reports/ignore-batch:
+    post:
+      summary: Bỏ qua nhiều báo cáo (UC-29, API-33)
+      description: |
+        Mỗi báo cáo xử lý riêng (một transaction, một dòng nhật ký `report.ignore`); báo cáo không xử lý được vào
+        `skipped`, các báo cáo khác vẫn xong. Id trùng chỉ tính một lần. Tối đa `admin.bulk_max_reports` (100).
+      operationId: ignoreUserReports
+      tags: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reportIds]
+              properties:
+                reportIds: {type: array, minItems: 1, items: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Kết quả từng báo cáo
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [succeeded, skipped]
+                properties:
+                  succeeded: {type: array, items: {type: string, format: uuid}}
+                  skipped:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, reason]
+                      properties:
+                        id: {type: string, format: uuid}
+                        reason: {type: string, enum: [not_found, already_closed]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "VALIDATION_FAILED (reportIds trống hoặc quá số lượng)"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /admin/reports/{reportId}/ignore:
     post:
       summary: Bỏ qua báo cáo (UC-17)
@@ -3197,7 +3239,7 @@ paths:
       summary: Tạo đề Writing thủ công (UC-19 E2, ADR 0012, C6)
       description: |
         Dùng chung luật kiểm với bản xem trước khi nhập tệp (`packages/domain` writingImport, test vector
-        `packages/fixtures/writing-import-cases.json`): nội dung, ghi chú chấm (`rubricHint`), 20 ≤ minWords ≤ maxWords
+        `packages/fixtures/writing-import-cases.json`): nội dung, ghi chú chấm (`rubricHint`), 20 ≤ minWords < maxWords
         ≤ 300, topic, cefrLevel, taskType ∈ paragraph, email, essay. Lỗi 422 `VALIDATION_FAILED`,
         details `[{field, code}]` với mã như writingImport (TEXT_REQUIRED, SCORING_NOTE_REQUIRED, MIN_WORDS_TOO_LOW,
         MAX_WORDS_TOO_HIGH, WORD_RANGE_INVERTED, TOPIC_REQUIRED, CEFR_INVALID, QUESTION_TYPE_INVALID).
@@ -3661,6 +3703,44 @@ paths:
         '403': {$ref: '#/components/responses/AccountBlocked'}
         '422': {$ref: '#/components/responses/ValidationFailed'}
   /admin/imports:
+    get:
+      summary: Danh sách job nhập (UC-19 bước 0, Admin.QuestionBank.Background, API-31)
+      description: Job của mọi Admin. Mở một job bằng `GET /admin/imports/{jobId}` (lộ trình thì thêm `/roadmap`).
+      operationId: listImports
+      tags: [admin]
+      parameters:
+        - {name: kind, in: query, schema: {type: string, enum: [listening_csv, writing_file, roadmap_csv]}}
+        - name: status
+          in: query
+          description: Một hoặc nhiều trạng thái, cách nhau bằng dấu phẩy
+          style: form
+          explode: false
+          schema:
+            type: array
+            items: {type: string, enum: [queued, processing, preview_ready, saved, failed, cancelled]}
+        - {name: sort, in: query, description: "createdAt | finishedAt, kèm :asc | :desc", schema: {type: string, default: 'createdAt:desc'}}
+        - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200':
+          description: Một trang job
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, limit, total]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/ImportJobSummary'}}
+                  page: {type: integer}
+                  limit: {type: integer}
+                  total: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "VALIDATION_FAILED (kind, status, sort, page, limit)"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
     post:
       summary: Tạo job nhập Listening / lộ trình / tệp đề Writing (UC-18, UC-19, API-34)
       description: |
@@ -4304,6 +4384,75 @@ paths:
         '503':
           description: "Writing: không tạo được embedding (BR-14). Mã: EMBEDDING_UNAVAILABLE; job vẫn preview_ready"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /admin/listening/options:
+    get:
+      summary: Giọng TTS, topic và giới hạn cho màn nhập / sửa (UC-19, BR-37, API-30)
+      description: |
+        Mọi giá trị lấy từ `system_setting`. `topics` là topic đang có trong kho đề Writing, dùng chung cho Listening.
+      operationId: getListeningOptions
+      tags: [admin, listening]
+      responses:
+        '200':
+          description: Danh sách chọn và giới hạn
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [voices, topics, limits]
+                properties:
+                  voices: {type: array, items: {type: string}, description: "`ai.tts.voices`"}
+                  topics: {type: array, items: {type: string}}
+                  limits:
+                    type: object
+                    required: [maxSpeakers, maxTranscriptChars, maxCsvBytes, maxFileBytes]
+                    properties:
+                      maxSpeakers: {type: integer, example: 2}
+                      maxTranscriptChars: {type: integer, example: 3000}
+                      maxCsvBytes: {type: integer, description: File CSV Listening, example: 2097152}
+                      maxFileBytes: {type: integer, description: Tệp đề Writing, example: 5242880}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /admin/listening/clips/order:
+    patch:
+      summary: Đổi thứ tự bài nghe trong một topic + cấp (DE-5, API-26)
+      description: |
+        `clipIds` là đúng tập bài đang phát hành của nhóm, theo thứ tự mới. Bài đã retire xếp sau. Đổi trong một
+        transaction, ghi nhật ký `listening_clip.reorder`.
+      operationId: reorderListeningClips
+      tags: [admin, listening]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [topic, cefrLevel, clipIds]
+              properties:
+                topic: {type: string}
+                cefrLevel: {$ref: '#/components/schemas/CefrLevel'}
+                clipIds: {type: array, minItems: 1, items: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Thứ tự mới
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [clipId, orderIndex]
+                  properties:
+                    clipId: {type: string, format: uuid}
+                    orderIndex: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "CLIP_ORDER_MISMATCH (thiếu, thừa, trùng hoặc lẫn nhóm khác) hoặc VALIDATION_FAILED"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /admin/listening/clips/{clipId}:
     get:
       summary: Chi tiết bài nghe đã lưu, kèm đáp án (UC-19)
@@ -4329,9 +4478,9 @@ paths:
       description: |
         Trường bỏ trống giữ nguyên; câu hỏi nhận diện bằng `questionId`. **Ngoại lệ:** với câu hỏi có trong `questions`,
         `evidenceLine` bỏ trống hoặc null sẽ **xoá** câu căn cứ, nên luôn gửi kèm giá trị hiện tại nếu không muốn xoá;
-        câu hỏi không gửi thì giữ câu căn cứ. Đổi `evidenceLine` không cần sinh lại audio. Đổi `lines` hoặc `voices` thì phải gửi
-        `audioToken` lấy từ `POST /admin/listening/clips/{clipId}/tts` với đúng lời thoại + giọng mới. Ghi nhật ký
-        trước/sau.
+        câu hỏi không gửi thì giữ câu căn cứ. Đổi `evidenceLine` không cần sinh lại audio. Đổi `lines`, `voices` hoặc `cefrLevel` thì phải gửi
+        `audioToken` lấy từ `POST /admin/listening/clips/{clipId}/tts` với đúng lời thoại + giọng + cấp mới. Đổi `topic` hoặc
+        `cefrLevel` thì bài xuống cuối nhóm mới, nhóm cũ dồn `orderIndex` liền mạch (API-40). Ghi nhật ký trước/sau.
       operationId: updateAdminListeningClip
       tags: [admin, listening]
       parameters:
@@ -4344,6 +4493,8 @@ paths:
               type: object
               properties:
                 title: {type: string}
+                topic: {type: string}
+                cefrLevel: {$ref: '#/components/schemas/CefrLevel'}
                 voices: {type: object, additionalProperties: {type: string}}
                 lines:
                   type: array
@@ -4375,7 +4526,7 @@ paths:
           description: "Mã: CLIP_NOT_FOUND"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '409':
-          description: "AUDIO_REGENERATION_REQUIRED (details.fingerprint) hoặc CLIP_RETIRED"
+          description: "AUDIO_REGENERATION_REQUIRED (details.fingerprint), CLIP_RETIRED, hoặc CLIP_MOVED (Admin khác vừa chuyển nhóm bài này)"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422':
           description: "LISTENING_CLIP_INVALID (details.issues) hoặc QUESTION_NOT_IN_CLIP"
@@ -4395,6 +4546,7 @@ paths:
               type: object
               required: [voices, lines]
               properties:
+                cefrLevel: {$ref: '#/components/schemas/CefrLevel', description: "Cấp mới khi đang đổi cấp; bỏ trống = cấp hiện tại"}
                 voices: {type: object, additionalProperties: {type: string}}
                 lines:
                   type: array
@@ -6191,7 +6343,7 @@ components:
         maxWords: {type: [integer, 'null']}
         topic: {type: string}
         cefrLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
-        questionType: {type: string, enum: [sentence, paragraph, email, essay]}
+        questionType: {type: string, enum: [paragraph, email, essay]}
         duplicates:
           type: array
           items:
@@ -6229,6 +6381,19 @@ components:
                 description: "PROMPT_TEXT_EMPTY, TOO_MANY_PROMPTS, TOPIC_UNKNOWN, DUPLICATE_IN_FILE, DUPLICATE_CHECK_UNAVAILABLE, và mã luật đề Writing"
               message: {type: [string, 'null']}
         savedItemIds: {type: array, items: {type: string, format: uuid}}
+    ImportJobSummary:
+      type: object
+      required: [jobId, kind, status, attempts, itemCount, createdAt]
+      properties:
+        jobId: {type: string, format: uuid}
+        kind: {type: string, enum: [listening_csv, writing_file, roadmap_csv]}
+        status: {type: string, enum: [queued, processing, preview_ready, saved, failed, cancelled]}
+        attempts: {type: integer}
+        error: {type: [string, 'null']}
+        fileName: {type: [string, 'null']}
+        itemCount: {type: integer, description: "Số bài nghe / đề / topic trong bản xem trước; 0 khi chưa có"}
+        createdAt: {type: string, format: date-time}
+        finishedAt: {type: [string, 'null'], format: date-time}
     ImportJob:
       type: object
       required: [jobId, kind, status, attempts, createdAt, clips, warnings]
@@ -6244,9 +6409,13 @@ components:
           type: array
           items:
             type: object
-            required: [clip]
+            required: [clip, audioStatus]
             properties:
               clip: {$ref: '#/components/schemas/ListeningClipDraft'}
+              audioStatus:
+                type: string
+                enum: [missing, ready, out_of_date]
+                description: "Chưa có audio | khớp nội dung hiện tại (lưu được) | nội dung đã đổi, cần sinh lại (API-39)"
               audio:
                 type: [object, 'null']
                 properties:
@@ -6254,7 +6423,11 @@ components:
                   durationSec: {type: integer}
                   ttsModel: {type: string}
                   format: {type: string}
-                  current: {type: boolean, description: Audio khớp lời thoại + giọng hiện tại (lưu được)}
+                  current: {type: boolean, description: Audio khớp lời thoại + giọng + cấp hiện tại (lưu được)}
+                  audioUrl:
+                    type: [string, 'null']
+                    format: uri
+                    description: "URL ký tạm để nghe lại; null khi job không còn preview_ready hoặc tạm thời không ký được"
               savedClipId: {type: [string, 'null'], format: uuid}
         warnings:
           type: array

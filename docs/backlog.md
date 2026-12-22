@@ -189,7 +189,11 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
   - **Admin-web cần đổi theo:** tên tham số/response ở các dòng "admin-web cần đổi" trong `docs/api-requests.md`.
   - **Cần nhóm làm:** tạo bucket `vocabulary-media` (ADR 0010).
 - **Lệch so với yêu cầu admin-web (API-34, 36, 41–49):** xem mục "Đối chiếu lô G" trong `docs/api-requests.md`.
-- **Ánh xạ khảo sát (UC-18 bước 4, API-32):** chưa làm. Job `writing_file` xong ở P15 (ADR 0015, V29); V29 chưa chạy trên Supabase dev. Xoá ảnh báo lỗi (DI-7) đã làm ở lô 2.
+- **Ánh xạ khảo sát (UC-18 bước 4, API-32):** chưa làm. Job `writing_file` xong ở P15 (ADR 0015, V32); V31, V32 chưa chạy trên Supabase dev. Xoá ảnh báo lỗi (DI-7) đã làm ở lô 2.
+- **Luồng B (22/12/2026):** API-26, 30, 31, 33, 34, 35, 39, 40 xong backend. Dấu vân tay audio nay gồm cả cấp CEFR (AS-16), nên
+  audio nháp của job `preview_ready` tạo trước bản này sẽ báo `out_of_date` và phải sinh lại; bài đã lưu không bị ảnh hưởng.
+- **BR-14, sửa đề đồng thời:** `PATCH /admin/question-bank/{id}` và retire khoá dòng, kiểm lại trạng thái / số từ / nội dung theo bản
+  đang lưu, nên nội dung và embedding luôn khớp nhau.
 
 ## Writing (lô H)
 

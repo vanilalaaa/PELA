@@ -1,5 +1,6 @@
 package com.pela.admin.application.port.out;
 
+import com.pela.admin.application.port.in.ImportJobAdminUseCase.JobSummary;
 import com.pela.listening.application.port.in.ListeningDrafts.ClipDraft;
 import com.pela.listening.application.port.in.ListeningDrafts.Issue;
 import java.time.Instant;
@@ -27,6 +28,12 @@ public interface ImportJobPort {
     void insert(UUID jobId, String kind, SourceFile file, UUID createdBy, Instant createdAt);
 
     Optional<StoredJob> find(UUID jobId);
+
+    /** {@code kind} null / {@code statuses} rỗng = không lọc. {@code sortField}: createdAt | finishedAt. */
+    List<JobSummary> page(String kind, List<String> statuses, String sortField, boolean ascending, int offset,
+            int limit);
+
+    long count(String kind, List<String> statuses);
 
     /** queued → processing; false nếu job không còn queued (đã có worker khác nhận). */
     boolean claim(UUID jobId);

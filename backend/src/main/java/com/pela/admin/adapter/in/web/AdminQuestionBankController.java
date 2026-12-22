@@ -4,14 +4,17 @@ import com.pela.admin.application.port.in.AdminUploadUseCase;
 import com.pela.admin.application.port.in.AdminUploadUseCase.SignedUpload;
 import com.pela.admin.application.port.in.AdminUploadUseCase.UploadRequest;
 import com.pela.admin.application.port.in.ImportJobAdminUseCase;
-import com.pela.admin.application.port.in.WritingImportJobUseCase;
+import com.pela.admin.application.port.in.ImportJobAdminUseCase.JobPage;
+import com.pela.admin.application.port.in.ImportJobAdminUseCase.JobQuery;
 import com.pela.admin.application.port.in.ImportJobAdminUseCase.JobStatus;
 import com.pela.admin.application.port.in.QuestionBankAdminUseCase;
 import com.pela.admin.application.port.in.QuestionBankAdminUseCase.BankItemDetail;
 import com.pela.admin.application.port.in.QuestionBankAdminUseCase.BankPage;
 import com.pela.admin.application.port.in.QuestionBankAdminUseCase.BankQuery;
+import com.pela.admin.application.port.in.WritingImportJobUseCase;
 import com.pela.shared.adapter.in.web.CurrentUserId;
 import com.pela.writing.application.port.in.WritingPromptAdminUseCase.PromptEdit;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -67,6 +70,14 @@ public class AdminQuestionBankController {
     @PostMapping("/v1/admin/question-bank/{itemId}/retire")
     public BankItemDetail retire(@CurrentUserId UUID adminId, @PathVariable UUID itemId) {
         return bank.retire(adminId, itemId);
+    }
+
+    /** {@code status} nhận nhiều giá trị: {@code status=queued,processing} hoặc lặp tham số. */
+    @GetMapping("/v1/admin/imports")
+    public JobPage importJobs(@RequestParam(required = false) String kind,
+            @RequestParam(required = false) List<String> status, @RequestParam(required = false) String sort,
+            @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int limit) {
+        return imports.list(new JobQuery(kind, status, sort, page, limit));
     }
 
     /**

@@ -6,7 +6,7 @@ import type { PendingAudioFields, QuestionBankListItemDto } from './pendingContr
 /** Hàm chuyển DTO → domain DUY NHẤT: ApiRepository và mock (qua cùng ApiRepository) đều đi qua đây. */
 
 type JobDto = Schemas['ImportJob']
-type JobClipDto = Omit<JobDto['clips'][number], 'audio'> & { audio?: (NonNullable<JobDto['clips'][number]['audio']> & PendingAudioFields) | null }
+type JobClipDto = Omit<JobDto['clips'][number], 'audio' | 'audioStatus'> & { audio?: (NonNullable<JobDto['clips'][number]['audio']> & PendingAudioFields) | null }
 export type ImportJobDto = Omit<JobDto, 'clips'> & { clips: JobClipDto[] }
 type ClipDraftDto = Schemas['ListeningClipDraft']
 type LineDto = Schemas['ListeningLineDraft']

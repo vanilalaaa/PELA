@@ -46,6 +46,9 @@ public interface StoragePort {
     /** URL tải trực tiếp, hết hạn sau {@code ttl}. */
     String signedUrl(String bucket, String path, Duration ttl);
 
+    /** Ký nhiều object trong một lần gọi; object không ký được thì không có trong kết quả ({@code path → URL}). */
+    java.util.Map<String, String> signedUrls(String bucket, java.util.Collection<String> paths, Duration ttl);
+
     class StorageException extends RuntimeException {
         public StorageException(String message, Throwable cause) {
             super(message, cause);

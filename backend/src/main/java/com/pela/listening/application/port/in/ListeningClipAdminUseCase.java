@@ -25,7 +25,8 @@ public interface ListeningClipAdminUseCase {
     record AudioPreview(String audioToken, String fingerprint, String audioUrl, int durationSec) {
     }
 
-    record AudioRequest(Map<String, String> voices, List<LineDraft> lines) {
+    /** @param cefrLevel cấp mới khi Admin đang đổi cấp (cách đọc theo cấp, AS-16); null = cấp hiện tại */
+    record AudioRequest(Map<String, String> voices, List<LineDraft> lines, String cefrLevel) {
     }
 
     /**
@@ -36,10 +37,11 @@ public interface ListeningClipAdminUseCase {
     }
 
     /**
-     * Trường null = giữ nguyên. Đổi {@code lines}/{@code voices} thì bắt buộc có {@code audioToken} của bản nghe thử
-     * sinh từ đúng lời thoại + giọng mới.
+     * Trường null = giữ nguyên. Đổi {@code lines}/{@code voices}/{@code cefrLevel} thì bắt buộc có {@code audioToken} của
+     * bản nghe thử sinh từ đúng lời thoại + giọng + cấp mới. Đổi {@code topic} hoặc {@code cefrLevel} thì bài xuống cuối
+     * nhóm mới (API-40).
      */
-    record UpdateCommand(String title, Map<String, String> voices, List<LineDraft> lines, List<QuestionEdit> questions,
+    record UpdateCommand(String title, String topic, String cefrLevel, Map<String, String> voices, List<LineDraft> lines, List<QuestionEdit> questions,
             String audioToken) {
     }
 
@@ -61,6 +63,15 @@ public interface ListeningClipAdminUseCase {
     AudioPreview previewAudio(UUID adminId, UUID clipId, AudioRequest request);
 
     ClipDetail update(UUID adminId, UUID clipId, UpdateCommand command);
+
+    record ClipPosition(UUID clipId, int orderIndex) {
+    }
+
+    /**
+     * API-26, DE-5: đặt lại thứ tự bài nghe của một topic + cấp. {@code clipIds} phải là đúng tập bài đang phát hành của
+     * nhóm, theo thứ tự mới; thiếu, thừa, trùng hoặc lẫn nhóm khác → 422 CLIP_ORDER_MISMATCH.
+     */
+    List<ClipPosition> reorder(UUID adminId, String topic, String cefrLevel, List<UUID> clipIds);
 
     ClipDetail retire(UUID adminId, UUID clipId);
 }

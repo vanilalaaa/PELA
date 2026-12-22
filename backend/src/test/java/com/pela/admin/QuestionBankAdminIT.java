@@ -330,4 +330,54 @@ class QuestionBankAdminIT extends PostgresIntegrationTest {
                 """, p), () -> json(patch("/v1/admin/question-bank/" + p), "{\"minWords\":100}"))
                 .andExpect(status().isUnprocessableEntity());
     }
+
+    @Test
+    void importJobsAreFilteredSortedAndPaged() throws Exception {
+        // Thời điểm riêng để các job này luôn đứng đầu, không phụ thuộc job của test khác
+        UUID[] jobs = {UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID()};
+        String[] kinds = {"listening_csv", "writing_file", "writing_file"};
+        String[] states = {"queued", "failed", "preview_ready"};
+        for (int i = 0; i < 3; i++) {
+            jdbc.update("""
+                    INSERT INTO import_job (job_id, kind, files, total_bytes, status, preview, created_by, created_at)
+                    VALUES (?, ?, '[{"path":"x","bytes":10,"filename":"tep.txt"}]'::jsonb, 10, ?, ?::jsonb, ?,
+                            now() + make_interval(years => 1, secs => ?))
+                    """, jobs[i], kinds[i], states[i], i == 2 ? "{\"items\":[{},{}]}" : null, admin, i);
+        }
+        try {
+            call(get("/v1/admin/imports").param("kind", "writing_file").param("limit", "1")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items.length()").value(1))
+                    .andExpect(jsonPath("$.items[0].jobId").value(jobs[2].toString()))
+                    .andExpect(jsonPath("$.items[0].fileName").value("tep.txt"))
+                    .andExpect(jsonPath("$.items[0].itemCount").value(2))
+                    .andExpect(jsonPath("$.page").value(1));
+            call(get("/v1/admin/imports").param("kind", "writing_file").param("limit", "1").param("page", "2"))
+                    .andExpect(jsonPath("$.items[0].jobId").value(jobs[1].toString()))
+                    .andExpect(jsonPath("$.items[0].itemCount").value(0));
+            call(get("/v1/admin/imports").param("status", "queued,failed").param("limit", "2"))
+                    .andExpect(jsonPath("$.items[0].jobId").value(jobs[1].toString()))
+                    .andExpect(jsonPath("$.items[1].jobId").value(jobs[0].toString()));
+            call(get("/v1/admin/imports").param("sort", "createdAt:asc").param("limit", "1"))
+                    .andExpect(jsonPath("$.items[0].jobId").value(org.hamcrest.Matchers.not(jobs[2].toString())));
+        } finally {
+            jdbc.update("DELETE FROM import_job WHERE job_id = ANY (?)", (Object) jobs);
+        }
+        for (String[] bad : new String[][] {{"kind", "listening_audio"}, {"status", "done"}, {"sort", "error:asc"},
+                {"limit", "0"}}) {
+            call(get("/v1/admin/imports").param(bad[0], bad[1])).andExpect(status().isUnprocessableEntity());
+        }
+    }
+
+    @Test
+    void listeningOptionsComeFromSettings() throws Exception {
+        prompt("Describe your street");
+        call(get("/v1/admin/listening/options")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.voices.length()").value(30))
+                .andExpect(jsonPath("$.voices[?(@ == 'Kore')]").exists())
+                .andExpect(jsonPath("$.topics[?(@ == '" + topic + "')]").exists())
+                .andExpect(jsonPath("$.limits.maxSpeakers").value(2))
+                .andExpect(jsonPath("$.limits.maxTranscriptChars").value(3000))
+                .andExpect(jsonPath("$.limits.maxCsvBytes").value(2 * 1024 * 1024))
+                .andExpect(jsonPath("$.limits.maxFileBytes").value(5 * 1024 * 1024));
+    }
 }

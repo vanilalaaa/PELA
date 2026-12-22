@@ -4,6 +4,7 @@ import com.pela.listening.application.port.in.ListeningClipAdminUseCase;
 import com.pela.listening.application.port.in.ListeningClipAdminUseCase.AudioPreview;
 import com.pela.listening.application.port.in.ListeningClipAdminUseCase.AudioRequest;
 import com.pela.listening.application.port.in.ListeningClipAdminUseCase.ClipDetail;
+import com.pela.listening.application.port.in.ListeningClipAdminUseCase.ClipPosition;
 import com.pela.listening.application.port.in.ListeningClipAdminUseCase.QuestionEdit;
 import com.pela.listening.application.port.in.ListeningClipAdminUseCase.UpdateCommand;
 import com.pela.listening.application.port.in.ListeningDrafts.LineDraft;
@@ -44,15 +45,25 @@ public class AdminListeningClipController {
     @PostMapping("/{clipId}/tts")
     public AudioPreview previewAudio(@CurrentUserId UUID adminId, @PathVariable UUID clipId,
             @Valid @RequestBody AudioPreviewRequest request) {
-        return clips.previewAudio(adminId, clipId, new AudioRequest(request.voices(), request.lines()));
+        return clips.previewAudio(adminId, clipId, new AudioRequest(request.voices(), request.lines(),
+                request.cefrLevel()));
     }
 
     /** Sửa lời thoại / giọng cần audioToken khớp (409 AUDIO_REGENERATION_REQUIRED nếu thiếu, BR-37). */
     @PatchMapping("/{clipId}")
     public ClipDetail update(@CurrentUserId UUID adminId, @PathVariable UUID clipId,
             @RequestBody UpdateRequest request) {
-        return clips.update(adminId, clipId, new UpdateCommand(request.title(), request.voices(), request.lines(),
-                request.questions(), request.audioToken()));
+        return clips.update(adminId, clipId, new UpdateCommand(request.title(), request.topic(), request.cefrLevel(),
+                request.voices(), request.lines(), request.questions(), request.audioToken()));
+    }
+
+    /** DE-5: learner thấy bài theo đúng thứ tự này. */
+    @PatchMapping("/order")
+    public List<ClipPosition> reorder(@CurrentUserId UUID adminId, @RequestBody OrderRequest request) {
+        return clips.reorder(adminId, request.topic(), request.cefrLevel(), request.clipIds());
+    }
+
+    public record OrderRequest(String topic, String cefrLevel, List<UUID> clipIds) {
     }
 
     /** Ẩn khỏi learner; không xoá bài, câu hỏi hay lịch sử làm bài (BR-34). */
@@ -61,10 +72,11 @@ public class AdminListeningClipController {
         return clips.retire(adminId, clipId);
     }
 
-    public record AudioPreviewRequest(@NotNull Map<String, String> voices, @NotEmpty List<LineDraft> lines) {
+    public record AudioPreviewRequest(@NotNull Map<String, String> voices, @NotEmpty List<LineDraft> lines,
+            String cefrLevel) {
     }
 
-    public record UpdateRequest(String title, Map<String, String> voices, List<LineDraft> lines,
+    public record UpdateRequest(String title, String topic, String cefrLevel, Map<String, String> voices, List<LineDraft> lines,
             List<QuestionEdit> questions, String audioToken) {
     }
 }

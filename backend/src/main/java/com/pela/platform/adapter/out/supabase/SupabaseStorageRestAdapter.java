@@ -155,6 +155,34 @@ public class SupabaseStorageRestAdapter implements StoragePort {
         return signed.startsWith("http") ? signed : storageBaseUrl + (signed.startsWith("/") ? "" : "/") + signed;
     }
 
+    /** Storage API {@code POST /object/sign/{bucket}}: trả [{path, signedURL, error}]. */
+    @Override
+    public Map<String, String> signedUrls(String bucket, java.util.Collection<String> paths, Duration ttl) {
+        if (paths.isEmpty()) {
+            return Map.of();
+        }
+        JsonNode body = call("sign", () -> client.post()
+                .uri(URI.create(storageBaseUrl + "/object/sign/" + encodeSegment(bucket)))
+                .headers(this::auth)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("expiresIn", Math.max(1, ttl.toSeconds()), "paths", java.util.List.copyOf(paths)))
+                .retrieve().onStatus(HttpStatusCode::isError, (req, res) -> {
+                    throw failure("sign", res.getStatusCode());
+                })
+                .body(JsonNode.class));
+        Map<String, String> urls = new java.util.HashMap<>();
+        if (body != null && body.isArray()) {
+            for (JsonNode item : body) {
+                String signed = item.path("signedURL").asText("");
+                if (item.hasNonNull("path") && item.hasNonNull("signedURL") && !signed.isEmpty()) {
+                    urls.put(item.get("path").asText(), signed.startsWith("http") ? signed
+                            : storageBaseUrl + (signed.startsWith("/") ? "" : "/") + signed);
+                }
+            }
+        }
+        return urls;
+    }
+
     private URI objectUri(String bucket, String path) {
         return URI.create(storageBaseUrl + "/object/" + encodeSegment(bucket) + "/" + encodePath(path));
     }

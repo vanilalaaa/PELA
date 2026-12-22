@@ -1504,6 +1504,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/reports/ignore-batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bỏ qua nhiều báo cáo (UC-29, API-33)
+         * @description Mỗi báo cáo xử lý riêng (một transaction, một dòng nhật ký `report.ignore`); báo cáo không xử lý được vào
+         *     `skipped`, các báo cáo khác vẫn xong. Id trùng chỉ tính một lần. Tối đa `admin.bulk_max_reports` (100).
+         */
+        post: operations["ignoreUserReports"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/reports/{reportId}/ignore": {
         parameters: {
             query?: never;
@@ -1886,7 +1907,7 @@ export interface paths {
         /**
          * Tạo đề Writing thủ công (UC-19 E2, ADR 0012, C6)
          * @description Dùng chung luật kiểm với bản xem trước khi nhập tệp (`packages/domain` writingImport, test vector
-         *     `packages/fixtures/writing-import-cases.json`): nội dung, ghi chú chấm (`rubricHint`), 20 ≤ minWords ≤ maxWords
+         *     `packages/fixtures/writing-import-cases.json`): nội dung, ghi chú chấm (`rubricHint`), 20 ≤ minWords < maxWords
          *     ≤ 300, topic, cefrLevel, taskType ∈ paragraph, email, essay. Lỗi 422 `VALIDATION_FAILED`,
          *     details `[{field, code}]` với mã như writingImport (TEXT_REQUIRED, SCORING_NOTE_REQUIRED, MIN_WORDS_TOO_LOW,
          *     MAX_WORDS_TOO_HIGH, WORD_RANGE_INVERTED, TOPIC_REQUIRED, CEFR_INVALID, QUESTION_TYPE_INVALID).
@@ -2246,7 +2267,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Danh sách job nhập (UC-19 bước 0, Admin.QuestionBank.Background, API-31)
+         * @description Job của mọi Admin. Mở một job bằng `GET /admin/imports/{jobId}` (lộ trình thì thêm `/roadmap`).
+         */
+        get: operations["listImports"];
         put?: never;
         /**
          * Tạo job nhập Listening / lộ trình / tệp đề Writing (UC-18, UC-19, API-34)
@@ -2592,6 +2617,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/listening/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Giọng TTS, topic và giới hạn cho màn nhập / sửa (UC-19, BR-37, API-30)
+         * @description Mọi giá trị lấy từ `system_setting`. `topics` là topic đang có trong kho đề Writing, dùng chung cho Listening.
+         */
+        get: operations["getListeningOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/listening/clips/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Đổi thứ tự bài nghe trong một topic + cấp (DE-5, API-26)
+         * @description `clipIds` là đúng tập bài đang phát hành của nhóm, theo thứ tự mới. Bài đã retire xếp sau. Đổi trong một
+         *     transaction, ghi nhật ký `listening_clip.reorder`.
+         */
+        patch: operations["reorderListeningClips"];
+        trace?: never;
+    };
     "/admin/listening/clips/{clipId}": {
         parameters: {
             query?: never;
@@ -2610,9 +2676,9 @@ export interface paths {
          * Sửa bài nghe đã lưu (UC-19, BR-35, BR-37)
          * @description Trường bỏ trống giữ nguyên; câu hỏi nhận diện bằng `questionId`. **Ngoại lệ:** với câu hỏi có trong `questions`,
          *     `evidenceLine` bỏ trống hoặc null sẽ **xoá** câu căn cứ, nên luôn gửi kèm giá trị hiện tại nếu không muốn xoá;
-         *     câu hỏi không gửi thì giữ câu căn cứ. Đổi `evidenceLine` không cần sinh lại audio. Đổi `lines` hoặc `voices` thì phải gửi
-         *     `audioToken` lấy từ `POST /admin/listening/clips/{clipId}/tts` với đúng lời thoại + giọng mới. Ghi nhật ký
-         *     trước/sau.
+         *     câu hỏi không gửi thì giữ câu căn cứ. Đổi `evidenceLine` không cần sinh lại audio. Đổi `lines`, `voices` hoặc `cefrLevel` thì phải gửi
+         *     `audioToken` lấy từ `POST /admin/listening/clips/{clipId}/tts` với đúng lời thoại + giọng + cấp mới. Đổi `topic` hoặc
+         *     `cefrLevel` thì bài xuống cuối nhóm mới, nhóm cũ dồn `orderIndex` liền mạch (API-40). Ghi nhật ký trước/sau.
          */
         patch: operations["updateAdminListeningClip"];
         trace?: never;
@@ -4477,7 +4543,7 @@ export interface components {
             /** @enum {string} */
             cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
             /** @enum {string} */
-            questionType: "sentence" | "paragraph" | "email" | "essay";
+            questionType: "paragraph" | "email" | "essay";
             duplicates?: {
                 /** Format: uuid */
                 itemId: string;
@@ -4511,6 +4577,23 @@ export interface components {
             }[];
             savedItemIds?: string[];
         };
+        ImportJobSummary: {
+            /** Format: uuid */
+            jobId: string;
+            /** @enum {string} */
+            kind: "listening_csv" | "writing_file" | "roadmap_csv";
+            /** @enum {string} */
+            status: "queued" | "processing" | "preview_ready" | "saved" | "failed" | "cancelled";
+            attempts: number;
+            error?: string | null;
+            fileName?: string | null;
+            /** @description Số bài nghe / đề / topic trong bản xem trước; 0 khi chưa có */
+            itemCount: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            finishedAt?: string | null;
+        };
         ImportJob: {
             /** Format: uuid */
             jobId: string;
@@ -4527,13 +4610,23 @@ export interface components {
             finishedAt?: string | null;
             clips: {
                 clip: components["schemas"]["ListeningClipDraft"];
+                /**
+                 * @description Chưa có audio | khớp nội dung hiện tại (lưu được) | nội dung đã đổi, cần sinh lại (API-39)
+                 * @enum {string}
+                 */
+                audioStatus: "missing" | "ready" | "out_of_date";
                 audio?: {
                     fingerprint?: string;
                     durationSec?: number;
                     ttsModel?: string;
                     format?: string;
-                    /** @description Audio khớp lời thoại + giọng hiện tại (lưu được) */
+                    /** @description Audio khớp lời thoại + giọng + cấp hiện tại (lưu được) */
                     current?: boolean;
+                    /**
+                     * Format: uri
+                     * @description URL ký tạm để nghe lại; null khi job không còn preview_ready hoặc tạm thời không ký được
+                     */
+                    audioUrl?: string | null;
                 } | null;
                 /** Format: uuid */
                 savedClipId?: string | null;
@@ -8288,6 +8381,59 @@ export interface operations {
             422: components["responses"]["ValidationFailed"];
         };
     };
+    ignoreUserReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reportIds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Kết quả từng báo cáo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        succeeded: string[];
+                        skipped: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            reason: "not_found" | "already_closed";
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description ADMIN_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description VALIDATION_FAILED (reportIds trống hoặc quá số lượng) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     ignoreUserReport: {
         parameters: {
             query?: never;
@@ -9932,6 +10078,58 @@ export interface operations {
             422: components["responses"]["ValidationFailed"];
         };
     };
+    listImports: {
+        parameters: {
+            query?: {
+                kind?: "listening_csv" | "writing_file" | "roadmap_csv";
+                /** @description Một hoặc nhiều trạng thái, cách nhau bằng dấu phẩy */
+                status?: ("queued" | "processing" | "preview_ready" | "saved" | "failed" | "cancelled")[];
+                /** @description createdAt | finishedAt, kèm :asc | :desc */
+                sort?: string;
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Một trang job */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ImportJobSummary"][];
+                        page: number;
+                        limit: number;
+                        total: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description ADMIN_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description VALIDATION_FAILED (kind, status, sort, page, limit) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     uploadImport: {
         parameters: {
             query?: never;
@@ -10954,6 +11152,107 @@ export interface operations {
             };
         };
     };
+    getListeningOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Danh sách chọn và giới hạn */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description `ai.tts.voices` */
+                        voices: string[];
+                        topics: string[];
+                        limits: {
+                            /** @example 2 */
+                            maxSpeakers: number;
+                            /** @example 3000 */
+                            maxTranscriptChars: number;
+                            /**
+                             * @description File CSV Listening
+                             * @example 2097152
+                             */
+                            maxCsvBytes: number;
+                            /**
+                             * @description Tệp đề Writing
+                             * @example 5242880
+                             */
+                            maxFileBytes: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description ADMIN_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    reorderListeningClips: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    topic: string;
+                    cefrLevel: components["schemas"]["CefrLevel"];
+                    clipIds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Thứ tự mới */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        clipId: string;
+                        orderIndex: number;
+                    }[];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description ADMIN_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description CLIP_ORDER_MISMATCH (thiếu, thừa, trùng hoặc lẫn nhóm khác) hoặc VALIDATION_FAILED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getAdminListeningClip: {
         parameters: {
             query?: never;
@@ -11008,6 +11307,8 @@ export interface operations {
             content: {
                 "application/json": {
                     title?: string;
+                    topic?: string;
+                    cefrLevel?: components["schemas"]["CefrLevel"];
                     voices?: {
                         [key: string]: string;
                     };
@@ -11056,7 +11357,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description AUDIO_REGENERATION_REQUIRED (details.fingerprint) hoặc CLIP_RETIRED */
+            /** @description AUDIO_REGENERATION_REQUIRED (details.fingerprint), CLIP_RETIRED, hoặc CLIP_MOVED (Admin khác vừa chuyển nhóm bài này) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11088,6 +11389,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @description Cấp mới khi đang đổi cấp; bỏ trống = cấp hiện tại */
+                    cefrLevel?: components["schemas"]["CefrLevel"];
                     voices: {
                         [key: string]: string;
                     };

@@ -207,6 +207,46 @@ class AdminManagementIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.items[0].detail.after.fullName").value("Quản Trị Mới " + tag));
     }
 
+    /** API-33. */
+    @Test
+    void ignoreBatchHandlesEachReportSeparately() throws Exception {
+        UUID open1 = UUID.randomUUID();
+        UUID open2 = UUID.randomUUID();
+        UUID closed = UUID.randomUUID();
+        UUID missing = UUID.randomUUID();
+        UUID other = user("learner", "Reporter " + tag);
+        UUID third = user("learner", "Third " + tag);
+        String insert = "INSERT INTO user_report (report_id, reporter_id, target_id, reason) VALUES (?, ?, ?, 'spam')";
+        jdbc.update(insert, open1, other, learner);
+        jdbc.update(insert, open2, third, learner);
+        jdbc.update(insert, closed, learner, other);
+        call(admin, post("/v1/admin/reports/" + closed + "/ignore")).andExpect(status().isOk());
+
+        json(admin, post("/v1/admin/reports/ignore-batch"), "{\"reportIds\":[\"" + open1 + "\",\"" + closed + "\",\""
+                + missing + "\",\"" + open2 + "\",\"" + open1 + "\"]}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.succeeded.length()").value(2))
+                .andExpect(jsonPath("$.succeeded[0]").value(open1.toString()))
+                .andExpect(jsonPath("$.succeeded[1]").value(open2.toString()))
+                .andExpect(jsonPath("$.skipped.length()").value(2))
+                .andExpect(jsonPath("$.skipped[0].id").value(closed.toString()))
+                .andExpect(jsonPath("$.skipped[0].reason").value("already_closed"))
+                .andExpect(jsonPath("$.skipped[1].id").value(missing.toString()))
+                .andExpect(jsonPath("$.skipped[1].reason").value("not_found"));
+        assertThat(jdbc.queryForObject("SELECT status FROM user_report WHERE report_id = ?", String.class, open2))
+                .isEqualTo("dismissed");
+        assertThat(logs("report.ignore", open1)).isEqualTo(1);
+        assertThat(logs("report.ignore", closed)).isEqualTo(1);
+        json(admin, post("/v1/admin/reports/ignore-batch"), "{\"reportIds\":[]}")
+                .andExpect(status().isUnprocessableEntity());
+        String many = java.util.stream.Stream.generate(() -> "\"" + UUID.randomUUID() + "\"").limit(101)
+                .collect(java.util.stream.Collectors.joining(","));
+        json(admin, post("/v1/admin/reports/ignore-batch"), "{\"reportIds\":[" + many + "]}")
+                .andExpect(status().isUnprocessableEntity());
+        call(learner, post("/v1/admin/reports/ignore-batch").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reportIds\":[\"" + open1 + "\"]}")).andExpect(status().isForbidden());
+    }
+
     @Test
     void banClosesAllOpenReportsAboutTarget() throws Exception {
         UUID r1 = UUID.randomUUID();

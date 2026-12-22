@@ -64,6 +64,16 @@ public interface ListeningClipPort {
     /** Thêm bài nghe + câu hỏi với order_index = max + 1 trong (cefr_level, topic); trả order_index. */
     int insert(NewClip clip);
 
+    /**
+     * Đặt lại {@code order_index} = 1..n theo {@code clipIds} cho các bài published của nhóm; bài retired xếp sau, giữ thứ tự
+     * cũ. Khoá nhóm trong transaction. Trả thứ tự published trước khi đổi; rỗng (không ghi gì) khi {@code clipIds} không
+     * đúng bằng tập bài published của nhóm.
+     */
+    Optional<List<UUID>> reorder(String topic, String cefrLevel, List<UUID> clipIds);
+
+    /** Chuyển bài (kèm câu hỏi) sang cuối nhóm {@code topic + cefrLevel}; nhóm cũ dồn {@code order_index} liền mạch. */
+    void move(UUID clipId, String topic, String cefrLevel);
+
     void update(UUID clipId, ClipChange change, List<QuestionChange> questions);
 
     /** Retire bài nghe và câu hỏi của nó; không xoá gì (BR-34). */

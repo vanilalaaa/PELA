@@ -116,6 +116,13 @@ class ListeningIT extends PostgresIntegrationTest {
                 .when(storage).delete(anyString(), anyString());
         when(storage.signedUrl(anyString(), anyString(), any(Duration.class)))
                 .thenAnswer(inv -> "https://storage.test/" + inv.getArgument(0) + "/" + inv.getArgument(1) + "?token=t");
+        when(storage.signedUrls(anyString(), any(), any(Duration.class))).thenAnswer(inv -> {
+            Map<String, String> urls = new java.util.HashMap<>();
+            for (Object path : inv.<java.util.Collection<?>>getArgument(1)) {
+                urls.put((String) path, "https://storage.test/" + inv.getArgument(0) + "/" + path + "?token=t");
+            }
+            return urls;
+        });
         when(tts.synthesize(any(), any(), any(), anyInt())).thenAnswer(inv -> {
             ttsCalls.incrementAndGet();
             return new SynthesizedAudio(wav(24000, 48000 * 3), Duration.ofSeconds(3));
@@ -449,6 +456,130 @@ class ListeningIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.questions[0].evidenceLine").value(1))
                 // Câu căn cứ không được đọc thành audio: không cần audioToken, dấu vân tay giữ nguyên (BR-37)
                 .andExpect(jsonPath("$.audioFingerprint").value(updated.path("audioFingerprint").asText()));
+    }
+
+    /** API-39: missing → ready → out_of_date, kèm URL nghe lại; audio đi theo nội dung khi xoá bài phía trước. */
+    @Test
+    void previewReportsAudioStatusAndKeepsAudioWithItsClip() throws Exception {
+        UUID jobId = uploadAndProcess(templateCsv());
+        assertThat(getJob(jobId).at("/clips/0/audioStatus").asText()).isEqualTo("missing");
+        tts(jobId, 1);
+        JsonNode job = getJob(jobId);
+        assertThat(job.at("/clips/0/audioStatus").asText()).isEqualTo("missing");
+        assertThat(job.at("/clips/1/audioStatus").asText()).isEqualTo("ready");
+        assertThat(job.at("/clips/1/audio/audioUrl").asText()).contains("imports/jobs/" + jobId + "/clip-1-");
+
+        ArrayNode onlySecond = JSON.createArrayNode().add(job.at("/clips/1/clip").deepCopy());
+        JsonNode moved = patchPreview(jobId, onlySecond);
+        assertThat(moved.at("/clips/0/audioStatus").asText()).isEqualTo("ready");
+
+        // AS-16: đổi cấp đổi cách đọc
+        ((ObjectNode) onlySecond.get(0)).put("cefrLevel", "B1");
+        JsonNode stale = patchPreview(jobId, onlySecond);
+        assertThat(stale.at("/clips/0/audioStatus").asText()).isEqualTo("out_of_date");
+        assertThat(stale.at("/clips/0/audio/current").asBoolean()).isFalse();
+
+        // Storage lỗi thì bản xem trước vẫn mở được
+        when(storage.signedUrls(anyString(), any(), any(Duration.class)))
+                .thenThrow(new StoragePort.StorageException("down", null));
+        assertThat(getJob(jobId).at("/clips/0/audio/audioUrl").isNull()).isTrue();
+    }
+
+    private List<UUID> order(String level) {
+        return jdbc.queryForList("SELECT clip_id FROM listening_clip WHERE topic = ? AND cefr_level = ? ORDER BY order_index",
+                UUID.class, topic, level);
+    }
+
+    private org.springframework.test.web.servlet.ResultActions reorder(List<UUID> ids) throws Exception {
+        ObjectNode body = JSON.createObjectNode().put("topic", topic).put("cefrLevel", "A1");
+        ArrayNode list = body.putArray("clipIds");
+        ids.forEach(id -> list.add(id.toString()));
+        return mvc.perform(admin(patch("/v1/admin/listening/clips/order")).contentType(MediaType.APPLICATION_JSON)
+                .content(body.toString()));
+    }
+
+    /** API-26, DE-5. */
+    @Test
+    void adminReordersPublishedClipsOfAGroup() throws Exception {
+        List<UUID> first = importTemplate();
+        List<UUID> second = importTemplate();
+        UUID a = first.get(0);
+        UUID b = first.get(1);
+        UUID c = second.get(0);
+        UUID retired = second.get(1);
+        mvc.perform(admin(post("/v1/admin/listening/clips/{id}/retire", retired))).andExpect(status().isOk());
+
+        reorder(List.of(c, a, b)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].clipId").value(c.toString()))
+                .andExpect(jsonPath("$[0].orderIndex").value(1))
+                .andExpect(jsonPath("$[2].orderIndex").value(3));
+        assertThat(order("A1")).containsExactly(c, a, b, retired);
+        mvc.perform(get("/v1/practice/listening/clips").param("topic", topic).param("level", "A1").with(as(learner)))
+                .andExpect(jsonPath("$[0].clipId").value(c.toString()));
+
+        for (List<UUID> bad : List.of(List.of(c, a), List.of(c, a, b, retired), List.of(c, a, a),
+                List.of(c, a, UUID.randomUUID()))) {
+            reorder(bad).andExpect(status().isUnprocessableEntity())
+                    .andExpect(jsonPath("$.error.code").value("CLIP_ORDER_MISMATCH"));
+        }
+        reorder(List.of()).andExpect(status().isUnprocessableEntity());
+        // Gửi lại đúng thứ tự cũ không sinh thêm nhật ký
+        reorder(List.of(c, a, b)).andExpect(status().isOk());
+        assertThat(order("A1")).containsExactly(c, a, b, retired);
+        assertThat(jdbc.queryForList("SELECT detail ->> 'cefrLevel' FROM admin_action_log WHERE admin_id = ? "
+                + "AND action_type = 'listening_clip.reorder'", String.class, admin)).containsExactly("A1");
+    }
+
+    /** API-40. */
+    @Test
+    void movingAClipPutsItLastInTheNewGroupAndClosesTheGap() throws Exception {
+        List<UUID> first = importTemplate();
+        List<UUID> second = importTemplate();
+        UUID moved = first.get(0);
+        String oldTopic = topic;
+        String newTopic = topic + "-new";
+        JsonNode before = json(mvc.perform(admin(get("/v1/admin/listening/clips/{id}", moved)))
+                .andReturn().getResponse().getContentAsString());
+
+        // Đổi topic: audio không đổi nên không cần sinh lại
+        mvc.perform(admin(patch("/v1/admin/listening/clips/{id}", moved)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"topic\":\"" + newTopic + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.topic").value(newTopic))
+                .andExpect(jsonPath("$.orderIndex").value(1));
+        assertThat(order("A1")).containsExactly(first.get(1), second.get(0), second.get(1));
+        assertThat(jdbc.queryForList("SELECT order_index FROM listening_clip WHERE topic = ? ORDER BY 1", Integer.class,
+                oldTopic)).containsExactly(1, 2, 3);
+        assertThat(jdbc.queryForList("SELECT DISTINCT topic FROM question_bank WHERE clip_id = ?", String.class, moved))
+                .containsExactly(newTopic);
+        // Chuyển về nhóm cũ: đứng cuối
+        mvc.perform(admin(patch("/v1/admin/listening/clips/{id}", moved)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"topic\":\"" + oldTopic + "\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.orderIndex").value(4));
+
+        // Đổi cấp: cách đọc khác nên phải sinh lại audio (BR-37, AS-16)
+        mvc.perform(admin(patch("/v1/admin/listening/clips/{id}", moved)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"cefrLevel\":\"B1\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("AUDIO_REGENERATION_REQUIRED"));
+        assertThat(order("A1")).hasSize(4);
+        ObjectNode ttsRequest = JSON.createObjectNode().put("cefrLevel", "B1");
+        ttsRequest.set("voices", before.path("voices"));
+        ttsRequest.set("lines", before.path("lines"));
+        String token = json(mvc.perform(admin(post("/v1/admin/listening/clips/{id}/tts", moved))
+                .contentType(MediaType.APPLICATION_JSON).content(ttsRequest.toString()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("audioToken").asText();
+        mvc.perform(admin(patch("/v1/admin/listening/clips/{id}", moved)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"cefrLevel\":\"B1\",\"audioToken\":\"" + token + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cefrLevel").value("B1"))
+                .andExpect(jsonPath("$.orderIndex").value(1));
+        assertThat(order("B1")).containsExactly(moved);
+        assertThat(jdbc.queryForObject("SELECT detail #>> '{after,cefrLevel}' FROM admin_action_log WHERE target_id = ? "
+                + "AND action_type = 'listening_clip.update' ORDER BY acted_at DESC LIMIT 1", String.class,
+                moved.toString())).isEqualTo("B1");
+        mvc.perform(admin(patch("/v1/admin/listening/clips/{id}", moved)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"cefrLevel\":\"Z9\"}")).andExpect(status().isUnprocessableEntity());
     }
 
     private List<UUID> importTemplate() throws Exception {
