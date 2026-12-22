@@ -31,7 +31,7 @@ export interface MockDashboardOptions {
   recentActivity: (limit: number) => LogEntry[]
   now?: () => number
   latencyMs?: number
-  /** `empty`, `error`, `forbidden`, `authsync` (có tài khoản chưa đồng bộ đình chỉ). */
+  /** `empty`, `error`, `forbidden`, `authsync` (có tài khoản chưa đồng bộ đình chỉ), `noprevious` (như backend chưa có API-71: không trả `previous`). */
   scenario?: string | null
 }
 
@@ -140,7 +140,7 @@ export function createMockDashboardServer(options: MockDashboardOptions) {
       recentActivity: empty ? [] : options.recentActivity(RECENT),
       pendingAuthSync: scenario === 'authsync' ? 2 : 0,
       // PENDING API-71
-      previous: {
+      previous: scenario === 'noprevious' ? undefined : {
         newLearners: prev.reduce((s, p) => s + p.count, 0),
         newLearnerSeries: prev,
         totalLearners: created.filter((d) => d <= monthAgo).length,
