@@ -1,0 +1,323 @@
+{
+ "_comment": "Đánh giá app cho server giả (UC-20 A1, UC-28). 5 dòng `seed` theo dev seed của Văn (R__dev_seed_learners.sql: rating de5ea700-…n của người học de5e0000-…n, 21:00 cách anchor n ngày). 40 dòng `sample` là DỮ LIỆU MẪU CỐ ĐỊNH do FE tạo (không random), người đánh giá là 40 người học mẫu 5a3d0000-…k của learners-admin.json. Bình luận chỉ có ở 1–3 sao (UC-28 bước 2).",
+ "appVersion": "0.1.0",
+ "seed": [
+  {
+   "n": 1,
+   "stars": 5,
+   "comment": null,
+   "daysAgo": 1,
+   "time": "21:00"
+  },
+  {
+   "n": 2,
+   "stars": 4,
+   "comment": null,
+   "daysAgo": 2,
+   "time": "21:00"
+  },
+  {
+   "n": 3,
+   "stars": 3,
+   "comment": "Muốn có thêm bài nghe ở cấp A2.",
+   "daysAgo": 3,
+   "time": "21:00"
+  },
+  {
+   "n": 4,
+   "stars": 2,
+   "comment": "Final Test khó quá, bị khoá mất rồi.",
+   "daysAgo": 4,
+   "time": "21:00"
+  },
+  {
+   "n": 5,
+   "stars": 1,
+   "comment": "App hay bị văng khi mất mạng.",
+   "daysAgo": 5,
+   "time": "21:00"
+  }
+ ],
+ "sample": [
+  {
+   "sample": 1,
+   "stars": 4,
+   "comment": null,
+   "daysAgo": 10,
+   "time": "13:17"
+  },
+  {
+   "sample": 2,
+   "stars": 5,
+   "comment": null,
+   "daysAgo": 20,
+   "time": "18:34"
+  },
+  {
+   "sample": 3,
+   "stars": 3,
+   "comment": "App thoát khi mở bảng xếp hạng tuần.",
+   "daysAgo": 27,
+   "time": "10:51"
+  },
+  {
+   "sample": 4,
+   "stars": 4,
+   "comment": null,
+   "daysAgo": 37,
+   "time": "15:08"
+  },
+  {
+   "sample": 5,
+   "stars": 5,
+   "comment": null,
+   "daysAgo": 47,
+   "time": "20:25"
+  },
+  {
+   "sample": 6,
+   "stars": 2,
+   "comment": "Muốn có thêm Topic về du lịch.",
+   "daysAgo": 54,
+   "time": "12:42"
+  },
+  {
+   "sample": 7,
+   "stars": 4,
+   "comment": null,
+   "daysAgo": 64,
+   "time": "17:59"
+  },
+  {
+   "sample": 8,
+   "stars": 5,
+   "comment": null,
+   "daysAgo": 74,
+   "time": "09:16"
+  },
+  {
+   "sample": 9,
+   "stars": 1,
+   "comment": "Câu hỏi nghe hơi nhanh so với cấp A1.",
+   "daysAgo": 81,
+   "time": "14:33"
+  },
+  {
+   "sample": 10,
+   "stars": 5,
+   "comment": null,
+   "daysAgo": 91,
+   "time": "19:50"
+  },
+  {
+   "sample": 11,
+   "stars": 4,
+   "comment": null,
+   "daysAgo": 101,
+   "time": "11:07"
+  },
+  {
+   "sample": 12,
+   "stars": 5,
+   "comment": null,
+   "daysAgo": 108,
+   "time": "16:24"
+  },
+  {
+   "sample": 13,
+   "stars": 3,
+   "comment": "Giao diện Bài học bị lệch trên máy nhỏ.",
+   "daysAgo": 118,
+   "time": "08:41"
+  },
+  {
+   "sample": 14,
+   "stars": 4,
+   "comment": null,
+   "daysAgo": 128,
+   "time": "13:58"
+  },
+  {
+   "sample": 15,
+   "stars": 5,
+   "comment": null,
+   "daysAgo": 135,
+   "time": "18:15"
+  },
+  {
+   "sample": 16,
+   "stars": 2,
+   "comment": "Audio bài nghe hay bị rè, mong sửa sớm.",
+   "daysAgo": 145,
+   "time": "10:32"
+  },
+  {
+   "sample": 17,
+   "stars": 4,
+   "comment": null,
+   "daysAgo": 155,
+   "time": "15:49"
+  },
+  {
+   "sample": 18,
+   "stars": 5,
+   "comment": null,
+   "daysAgo": 162,
+   "time": "20:06"
+  },
+  {
+   "sample": 19,
+   "stars": 1,
+   "comment": "App thoát khi mở bảng xếp hạng tuần.",
+   "daysAgo": 172,
+   "time": "12:23"
+  },
+  {
+   "sample": 20,
+   "stars": 5,
+   "comment": null,
+   "daysAgo": 182,
+   "time": "17:40"
+  },
+  {
+   "sample": 21,
+   "stars": 4,
+   "comment": null,
+   "daysAgo": 189,
+   "time": "09:57"
+  },
+  {
+   "sample": 22,
+   "stars": 5,
+   "comment": null,
+   "daysAgo": 199,
+   "time": "14:14"
+  },
+  {
+   "sample": 23,
+   "stars": 3,
+   "comment": "Nên có chế độ tối.",
+   "daysAgo": 209,
+   "time": "19:31"
+  },
+  {
+   "sample": 24,
+   "stars": 4,
+   "comment": null,
+   "daysAgo": 216,
+   "time": "11:48"
+  },
+  {
+   "sample": 25,
+   "stars": 5,
+   "comment": null,
+   "daysAgo": 226,
+   "time": "16:05"
+  },
+  {
+   "sample": 26,
+   "stars": 2,
+   "comment": "Chấm bài viết hơi lâu.",
+   "daysAgo": 236,
+   "time": "08:22"
+  },
+  {
+   "sample": 27,
+   "stars": 4,
+   "comment": null,
+   "daysAgo": 243,
+   "time": "13:39"
+  },
+  {
+   "sample": 28,
+   "stars": 5,
+   "comment": null,
+   "daysAgo": 253,
+   "time": "18:56"
+  },
+  {
+   "sample": 29,
+   "stars": 1,
+   "comment": "Giao diện Bài học bị lệch trên máy nhỏ.",
+   "daysAgo": 263,
+   "time": "10:13"
+  },
+  {
+   "sample": 30,
+   "stars": 5,
+   "comment": null,
+   "daysAgo": 270,
+   "time": "15:30"
+  },
+  {
+   "sample": 31,
+   "stars": 4,
+   "comment": null,
+   "daysAgo": 280,
+   "time": "20:47"
+  },
+  {
+   "sample": 32,
+   "stars": 5,
+   "comment": null,
+   "daysAgo": 290,
+   "time": "12:04"
+  },
+  {
+   "sample": 33,
+   "stars": 3,
+   "comment": "Câu hỏi nghe hơi nhanh so với cấp A1.",
+   "daysAgo": 297,
+   "time": "17:21"
+  },
+  {
+   "sample": 34,
+   "stars": 4,
+   "comment": null,
+   "daysAgo": 307,
+   "time": "09:38"
+  },
+  {
+   "sample": 35,
+   "stars": 5,
+   "comment": null,
+   "daysAgo": 317,
+   "time": "14:55"
+  },
+  {
+   "sample": 36,
+   "stars": 2,
+   "comment": "Thông báo nhắc học đến muộn.",
+   "daysAgo": 324,
+   "time": "19:12"
+  },
+  {
+   "sample": 37,
+   "stars": 4,
+   "comment": null,
+   "daysAgo": 334,
+   "time": "11:29"
+  },
+  {
+   "sample": 38,
+   "stars": 5,
+   "comment": null,
+   "daysAgo": 344,
+   "time": "16:46"
+  },
+  {
+   "sample": 39,
+   "stars": 1,
+   "comment": "Nên có chế độ tối.",
+   "daysAgo": 351,
+   "time": "08:03"
+  },
+  {
+   "sample": 40,
+   "stars": 5,
+   "comment": null,
+   "daysAgo": 1,
+   "time": "13:20"
+  }
+ ]
+}

@@ -202,6 +202,8 @@ export function createMockAdminDirectoryServer(options: MockAdminDirectoryOption
     },
     /** Id của Admin đang đăng nhập trong mock (khớp `admin-auth.json`). */
     meId: ME,
+    /** `limit` thao tác mới nhất kèm tên Admin, cho server giả Dashboard (Hoạt động gần đây dẫn sang đúng dòng ở Nhật ký). */
+    recentActivity: (limit: number): LogEntry[] => sorted().slice(0, limit).map(withName),
     reset() {
       admins = base()
       log = seedLog()

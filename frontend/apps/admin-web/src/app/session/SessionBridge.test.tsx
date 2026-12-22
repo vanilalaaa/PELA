@@ -3,7 +3,7 @@ import { act, render, waitFor } from '@testing-library/react'
 import { ApiRequestError } from '@pela/api-contract'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthUseCases } from '@/features/auth/application/authUseCases'
-import { stubActivityLog, stubAdmins, stubProfile } from '@/test/stubAdminDirectory'
+import { stubActivityLog, stubAdmins, stubAppRatings, stubDashboard, stubProfile } from '@/test/stubAdminDirectory'
 import { stubLearners } from '@/test/stubLearners'
 import { stubWriting } from '@/test/stubWriting'
 import { stubListening } from '@/test/stubListening'
@@ -19,7 +19,7 @@ function setup(loadSession: AuthUseCases['loadSession']) {
   queryClient.setQueryData(['x'], 1)
   const auth = { loadSession } as AuthUseCases
   render(
-    <UseCasesContext.Provider value={{ auth, listening: stubListening(), learners: stubLearners(), reports: stubReports(), writing: stubWriting(), activityLog: stubActivityLog(), admins: stubAdmins(), profile: stubProfile(), serverClock: { offsetMs: () => 0 } }}>
+    <UseCasesContext.Provider value={{ auth, listening: stubListening(), learners: stubLearners(), reports: stubReports(), writing: stubWriting(), activityLog: stubActivityLog(), admins: stubAdmins(), profile: stubProfile(), dashboard: stubDashboard(), appRatings: stubAppRatings(), serverClock: { offsetMs: () => 0 } }}>
       <QueryClientProvider client={queryClient}>
         <SessionBridge />
       </QueryClientProvider>

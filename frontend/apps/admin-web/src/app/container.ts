@@ -12,6 +12,7 @@ import { createLocalStorageTokenStore } from '@/core/infrastructure/storage/loca
 import type { ReportsUseCases } from '@/features/reports/application/reportsUseCases'
 import { createSignedFileUploader } from '@/core/infrastructure/http/signedUpload'
 import { wireAdminDirectory, type AdminDirectoryUseCases } from './adminDirectoryWiring'
+import { wireDashboard, type DashboardWiringUseCases } from './dashboardWiring'
 import { wireLearners } from './learnersWiring'
 import { wireListening } from './listeningWiring'
 import { wireReports } from './reportsWiring'
@@ -63,6 +64,7 @@ export async function bootstrap(): Promise<UseCases> {
   let reports: ReportsUseCases
   let writing: WritingUseCases
   let adminDir: AdminDirectoryUseCases
+  let dash: DashboardWiringUseCases
   if (USE_MOCK) {
     // Xác thực và Danh bạ/Hồ sơ/Nhật ký chạy trên một fetch giả (server giả), qua client thật (Bearer, làm mới phiên, chặn 403).
     const { createMockApi } = await import('./mockApi')
@@ -75,6 +77,7 @@ export async function bootstrap(): Promise<UseCases> {
       scenario: new URLSearchParams(window.location.search).get('mockScenario'),
     })
     repo = createApiAuthRepository(mockApi.client)
+    dash = wireDashboard({ client: mockApi.client, mock: true })
     // Server giả Listening (cùng ApiRepository chạy trên một fetch giả); kho lưu localStorage để sống qua lần tải lại trang.
     listening = await wireListening({
       client: null,
@@ -89,7 +92,7 @@ export async function bootstrap(): Promise<UseCases> {
       client: null,
       loadMock: async () => {
         const { createMockLearners } = await import('@/features/learners/infrastructure/mock/createMockLearners')
-        const mock = createMockLearners({ storage: safeLocalStorage(), latencyMs: 350 })
+        const mock = createMockLearners({ store: mockApi.learnerStore, latencyMs: 350 })
         learnerAccounts = mock.accounts
         return mock
       },
@@ -126,8 +129,9 @@ export async function bootstrap(): Promise<UseCases> {
     reports = await wireReports({ client: apiClient })
     writing = await wireWriting({ client: apiClient, uploader: createSignedFileUploader(apiClient) })
     adminDir = await wireAdminDirectory({ client: apiClient })
+    dash = wireDashboard({ client: apiClient, mock: false })
   }
-  return { auth: createAuthUseCases(repo, tokenStore), listening, learners, reports, writing, ...adminDir, serverClock }
+  return { auth: createAuthUseCases(repo, tokenStore), listening, learners, reports, writing, ...adminDir, ...dash, serverClock }
 }
 
 function safeLocalStorage(): Storage | null {
