@@ -7,6 +7,8 @@ export type AccountError =
   | { kind: 'samePassword' }
   | { kind: 'wrongConfirmation' }
   | { kind: 'emailTaken' }
+  /** 401 REAUTH_REQUIRED: `reauthToken` thiếu, hết hạn (5 phút), đã dùng hoặc sai mục đích: phải xác thực lại. */
+  | { kind: 'reauthRequired' }
   /** 409 PASSWORD_NOT_SET: tài khoản chỉ đăng nhập Google, chưa có mật khẩu để xác thực lại. */
   | { kind: 'passwordNotSet' }
   /** 422 OTP_EXPIRED: mã hết hạn, đã bị hủy (nhập sai quá số lần) hoặc chưa từng gửi: phải gửi lại mã. */
@@ -23,6 +25,7 @@ export function mapAccountError(e: unknown, nowMs: number = Date.now()): Account
   if (err?.status === 0) return { kind: 'offline' };
   if (err?.code === 'INVALID_CURRENT_PASSWORD' || err?.code === 'INVALID_CREDENTIALS') return { kind: 'wrongPassword' };
   if (err?.code === 'INVALID_CONFIRMATION' || err?.code === 'INVALID_OTP') return { kind: 'wrongConfirmation' };
+  if (err?.code === 'REAUTH_REQUIRED') return { kind: 'reauthRequired' };
   if (err?.code === 'PASSWORD_NOT_SET') return { kind: 'passwordNotSet' };
   if (err?.code === 'OTP_EXPIRED') return { kind: 'otpExpired' };
   if (err?.code === 'OTP_RESEND_TOO_SOON') return { kind: 'otpResendTooSoon', retryAfterSec: readErrorWait(e, nowMs).retryAfterSec };
@@ -31,6 +34,21 @@ export function mapAccountError(e: unknown, nowMs: number = Date.now()): Account
   // 423 ACCOUNT_LOCKED: sai mật khẩu quá nhiều lần (SEC-5), chờ rồi thử lại.
   if (err?.status === 429 || err?.status === 423) return { kind: 'tooMany', ...readErrorWait(e, nowMs) };
   return { kind: 'unknown' };
+}
+
+/** Kết quả xử lý lỗi khi bấm "Cập nhật mật khẩu" (bước 2 của 44). */
+export type PasswordChangeFailure =
+  /** Quay về bước 1; mật khẩu mới đã nhập được giữ lại. */
+  | { step: 1; field: 'wrongPassword' | 'reauthExpired' }
+  | { step: 2; field: 'samePassword' }
+  | { step: 2; alert: AccountError };
+
+/** Sai mật khẩu hiện tại hoặc reauthToken hết hạn: về bước 1; mật khẩu mới trùng cũ: ở bước 2; còn lại là banner chung. */
+export function passwordChangeFailure(m: AccountError): PasswordChangeFailure {
+  if (m.kind === 'wrongPassword') return { step: 1, field: 'wrongPassword' };
+  if (m.kind === 'reauthRequired') return { step: 1, field: 'reauthExpired' };
+  if (m.kind === 'samePassword') return { step: 2, field: 'samePassword' };
+  return { step: 2, alert: m };
 }
 
 export type DeletionRow =

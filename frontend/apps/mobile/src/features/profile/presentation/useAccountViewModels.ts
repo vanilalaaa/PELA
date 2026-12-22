@@ -6,7 +6,7 @@ import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useSnapshotResource } from '../../../app/hooks/useSnapshotResource';
 import { useSession } from '../../../app/session/sessionStore';
 import { createSingleFlight } from '../../../core/ui/logic/singleFlight';
-import { canDelete, deletionSummary, mapAccountError, resendSecondsLeft, sendDeleteOtp, type AccountError } from '../application/accountRules';
+import { canDelete, deletionSummary, mapAccountError, passwordChangeFailure, resendSecondsLeft, sendDeleteOtp, type AccountError } from '../application/accountRules';
 import type { PendingEmailChange } from '../application/AccountRepository';
 import { learnerOutboxes, prepareLogout, type LogoutCheck } from '../application/logoutFlow';
 import {
@@ -39,10 +39,10 @@ export type AlertState = { kind: AccountAlert; retryAfterSec?: number | null; lo
 /** Thời gian chờ đi kèm banner "thử quá nhiều lần" (429 giây chờ, 423 thời điểm mở khóa). */
 const waitOf = (m: AccountError) => (m.kind === 'tooMany' ? { retryAfterSec: m.retryAfterSec, lockedUntil: m.lockedUntil } : {});
 
-export type AccountAlert = Exclude<AccountError['kind'], 'wrongPassword' | 'samePassword' | 'emailTaken' | 'wrongConfirmation' | 'otpExpired' | 'otpResendTooSoon'> | null;
+export type AccountAlert = Exclude<AccountError['kind'], 'wrongPassword' | 'samePassword' | 'emailTaken' | 'wrongConfirmation' | 'otpExpired' | 'otpResendTooSoon' | 'reauthRequired'> | null;
 /** Lỗi theo ô hoặc theo mã OTP không có banner riêng: màn không xử lý thì báo lỗi chung. */
 const alertKind = (m: AccountError): NonNullable<AccountAlert> =>
-  m.kind === 'wrongPassword' || m.kind === 'samePassword' || m.kind === 'emailTaken' || m.kind === 'wrongConfirmation' || m.kind === 'otpExpired' || m.kind === 'otpResendTooSoon' ? 'unknown' : m.kind;
+  m.kind === 'wrongPassword' || m.kind === 'samePassword' || m.kind === 'emailTaken' || m.kind === 'wrongConfirmation' || m.kind === 'otpExpired' || m.kind === 'otpResendTooSoon' || m.kind === 'reauthRequired' ? 'unknown' : m.kind;
 
 /**
  * ViewModel 44 Đổi mật khẩu (Profile.Edit.Password): bước 1 kiểm mật khẩu hiện tại, bước 2 đặt mật khẩu mới.
@@ -54,7 +54,7 @@ export function useChangePasswordViewModel(onChanged: () => void, onForgot: (ema
   const email = useSession((s) => s.me?.email ?? '');
   const [step, setStep] = useState<1 | 2>(1);
   const [current, setCurrent] = useState('');
-  const [fieldError, setFieldError] = useState<'wrongPassword' | 'samePassword' | null>(null);
+  const [fieldError, setFieldError] = useState<'wrongPassword' | 'samePassword' | 'reauthExpired' | null>(null);
   const [alert, setAlert] = useState<AlertState | null>(null);
   const [busy, setBusy] = useState(false);
   const [once] = useState(createSingleFlight);
@@ -98,12 +98,16 @@ export function useChangePasswordViewModel(onChanged: () => void, onForgot: (ema
         await account.changePassword({ currentPassword: current, newPassword: v.password });
         onChanged();
       } catch (e) {
-        handle(e, (k) => {
-          if (k === 'wrongPassword') {
+        const f = passwordChangeFailure(mapAccountError(e));
+        if ('alert' in f) setAlert({ kind: alertKind(f.alert), ...waitOf(f.alert) });
+        else {
+          // Về bước 1 giữ nguyên mật khẩu mới đã nhập (form2 không bị reset); ô mật khẩu hiện tại nhập lại.
+          if (f.step === 1) {
+            form1.reset({ currentPassword: '' });
             setStep(1);
-            setFieldError('wrongPassword');
-          } else setFieldError('samePassword');
-        });
+          }
+          setFieldError(f.field);
+        }
       } finally {
         setBusy(false);
       }

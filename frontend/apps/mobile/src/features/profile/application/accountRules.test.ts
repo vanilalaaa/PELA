@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canDelete, isDeleteWord, deletionSummary, mapAccountError, resendSecondsLeft, sendDeleteOtp } from './accountRules';
+import { passwordChangeFailure, canDelete, isDeleteWord, deletionSummary, mapAccountError, resendSecondsLeft, sendDeleteOtp } from './accountRules';
 
 const e = (status: number, code = '', retryAfterSec: number | null = null) => ({ status, code, retryAfterSec });
 
@@ -11,6 +11,7 @@ describe('mapAccountError (API-25)', () => {
     expect(mapAccountError(e(422, 'SAME_PASSWORD'))).toEqual({ kind: 'samePassword' });
     expect(mapAccountError(e(409, 'EMAIL_TAKEN'))).toEqual({ kind: 'emailTaken' });
     expect(mapAccountError(e(409, 'PASSWORD_NOT_SET'))).toEqual({ kind: 'passwordNotSet' });
+    expect(mapAccountError(e(401, 'REAUTH_REQUIRED'))).toEqual({ kind: 'reauthRequired' });
     expect(mapAccountError(e(429, 'TOO_MANY_REQUESTS', 30))).toEqual({ kind: 'tooMany', retryAfterSec: 30, lockedUntil: null });
     expect(mapAccountError(e(500))).toEqual({ kind: 'unknown' });
   });
@@ -25,6 +26,17 @@ describe('mapAccountError: OTP (ADR 0013)', () => {
     expect(mapAccountError({ status: 429, code: 'OTP_RESEND_TOO_SOON', details: { retryAfterSeconds: 40 }, retryAfterSec: 60 })).toEqual({ kind: 'otpResendTooSoon', retryAfterSec: 40 });
     expect(mapAccountError(e(429, 'OTP_RESEND_TOO_SOON', 55))).toEqual({ kind: 'otpResendTooSoon', retryAfterSec: 55 });
     expect(mapAccountError(e(429, 'OTP_RESEND_TOO_SOON'))).toEqual({ kind: 'otpResendTooSoon', retryAfterSec: null });
+  });
+});
+
+describe('passwordChangeFailure (44, bước 2)', () => {
+  it('reauthToken hết hạn: về bước 1 với thông báo riêng, không phải lỗi chung', () => {
+    expect(passwordChangeFailure(mapAccountError(e(401, 'REAUTH_REQUIRED')))).toEqual({ step: 1, field: 'reauthExpired' });
+  });
+  it('sai mật khẩu hiện tại về bước 1; trùng mật khẩu cũ ở lại bước 2; lỗi khác là banner', () => {
+    expect(passwordChangeFailure({ kind: 'wrongPassword' })).toEqual({ step: 1, field: 'wrongPassword' });
+    expect(passwordChangeFailure({ kind: 'samePassword' })).toEqual({ step: 2, field: 'samePassword' });
+    expect(passwordChangeFailure({ kind: 'offline' })).toEqual({ step: 2, alert: { kind: 'offline' } });
   });
 });
 

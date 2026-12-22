@@ -1167,6 +1167,7 @@
       "invalidEmail": "Email chưa đúng định dạng. Hãy kiểm tra lại.",
       "emailTooLong": "Email tối đa 150 ký tự",
       "sameEmail": "Email mới phải khác email hiện tại.",
+      "reauthExpired": "Phiên xác thực đã hết hạn. Vui lòng nhập lại mật khẩu hiện tại.",
       "wrongPassword": "Mật khẩu chưa đúng. Vui lòng nhập lại.",
       "emailTaken": "Email này đã được sử dụng. Vui lòng dùng email khác.",
       "confirmWord": "Chưa đúng. Vui lòng gõ XÓA để xác nhận.",

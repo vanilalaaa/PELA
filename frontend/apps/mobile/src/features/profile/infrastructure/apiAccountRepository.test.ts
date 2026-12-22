@@ -78,6 +78,15 @@ describe('ApiAccountRepository (server giả, reauth)', () => {
     await expect(profile.getProfile()).rejects.toMatchObject({ status: 401 });
   });
 
+  it('đổi mật khẩu sau khi reauthToken hết hạn (5 phút): 401 REAUTH_REQUIRED; xác thực lại thì đổi được', async () => {
+    const { account, clock } = await setup();
+    await account.verifyPassword('Abcdef12');
+    clock.now += 5 * 60_000 + 1000;
+    await expect(account.changePassword({ currentPassword: 'Abcdef12', newPassword: 'Newpass123' })).rejects.toMatchObject({ status: 401, code: 'REAUTH_REQUIRED' });
+    await account.verifyPassword('Abcdef12');
+    await expect(account.changePassword({ currentPassword: 'Abcdef12', newPassword: 'Newpass123' })).resolves.toBeUndefined();
+  });
+
   describe('OTP xóa tài khoản Google (ADR 0013)', () => {
     it('mã hạn 5 phút: quá hạn → 422 OTP_EXPIRED', async () => {
       const { account, clock } = await setup();

@@ -1175,6 +1175,7 @@
       "invalidEmail": "Invalid email format. Please check again.",
       "emailTooLong": "Email must be at most 150 characters",
       "sameEmail": "The new email must differ from the current one.",
+      "reauthExpired": "The verification session has expired. Please enter your current password again.",
       "wrongPassword": "Incorrect password. Please try again.",
       "emailTaken": "This email is already in use. Please use another email.",
       "confirmWord": "Incorrect. Please type DELETE to confirm.",
