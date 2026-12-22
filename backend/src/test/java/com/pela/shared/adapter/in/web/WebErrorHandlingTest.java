@@ -77,6 +77,7 @@ class WebErrorHandlingTest {
                         Map.of("starsToUnlock", 30));
                 case "locked-until" -> throw new LockedException("ACCOUNT_LOCKED", "Locked",
                         Map.of("lockedUntil", "2026-12-01T00:01:30.500Z"));
+                case "bad-date" -> throw new TooManyRequestsException("QUOTA", "Wait", Map.of("resetsAt", "2026-12-02"));
                 case "resend" -> throw new TooManyRequestsException("OTP_RESEND_TOO_SOON", "Wait",
                         Map.of("retryAfterSeconds", 42L));
                 case "too-many" -> throw new TooManyRequestsException("Daily limit reached");
@@ -126,6 +127,8 @@ class WebErrorHandlingTest {
         when(clock.now()).thenReturn(Instant.parse("2026-12-01T00:00:00Z"));
         mvc.perform(get("/test/throw/resend").with(jwt())).andExpect(header().string("Retry-After", "42"));
         mvc.perform(get("/test/throw/locked-until").with(jwt())).andExpect(header().string("Retry-After", "91"));
+        mvc.perform(get("/test/throw/bad-date").with(jwt())).andExpect(status().isTooManyRequests())
+                .andExpect(header().doesNotExist("Retry-After"));
         // Khoá Final Test chờ đủ sao, không theo thời gian
         mvc.perform(get("/test/throw/locked").with(jwt())).andExpect(header().doesNotExist("Retry-After"));
     }

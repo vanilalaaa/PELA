@@ -91,7 +91,7 @@ public class RecordSessionCompletedService implements RecordSessionCompletedUseC
             List<UUID> newBadges = badges.evaluate(c.userId(), today, now);
             return new Result(false, starsAdded, today, newBadges, unlocked);
         });
-        notifier.earned(c.userId(), result.newBadgeIds());
+        tx.afterCommit(() -> notifier.earned(c.userId(), result.newBadgeIds()));
         return result;
     }
 

@@ -99,12 +99,7 @@ public class LevelChangeService implements LevelChangeUseCase {
         Instant now = clock.now();
         Optional<LevelUpAttempt> open = openAttempt(userId, now);
         if (open.isPresent()) {
-            LevelUpAttempt a = open.get();
-            if (a.targetLevel() != target) {
-                throw new ConflictException("LEVEL_UP_CONFLICT", "Another level-up test is in progress",
-                        Map.of("attemptId", a.attemptId().toString(), "targetLevel", a.targetLevel().name()));
-            }
-            return started(a, true);
+            return resumed(open.get(), target);
         }
         if (!target.isAbove(current)) {
             throw invalidTarget("must be above the current level");
@@ -126,9 +121,18 @@ public class LevelChangeService implements LevelChangeUseCase {
                 questions, now, now.plus(Duration.ofMinutes(settings.requiredInt(DURATION_MINUTES))), null, null, null);
         if (!attempts.insert(attempt)) {
             // Hai thiết bị bấm bắt đầu cùng lúc: trả lượt đã tạo
-            return startLevelUp(userId, target);
+            return resumed(attempts.findOpen(userId).orElseThrow(() -> new ConflictException("LEVEL_UP_CONFLICT",
+                    "Level-up test was started elsewhere, please retry", null)), target);
         }
         return started(attempt, false);
+    }
+
+    private StartedLevelUp resumed(LevelUpAttempt a, CefrLevel target) {
+        if (a.targetLevel() != target) {
+            throw new ConflictException("LEVEL_UP_CONFLICT", "Another level-up test is in progress",
+                    Map.of("attemptId", a.attemptId().toString(), "targetLevel", a.targetLevel().name()));
+        }
+        return started(a, true);
     }
 
     @Override

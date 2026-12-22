@@ -13,6 +13,7 @@ import com.pela.shared.domain.exception.ValidationFailedException;
 import jakarta.validation.ConstraintViolationException;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
@@ -79,9 +80,14 @@ public class GlobalExceptionHandler {
         }
         for (String field : RETRY_AT_FIELDS) {
             if (map.get(field) != null) {
-                Duration wait = Duration.between(clock.now(), Instant.parse(map.get(field).toString()));
-                // Làm tròn lên để client không gọi lại sớm hơn một giây
-                return OptionalLong.of(Math.max(1, wait.plusMillis(999).toSeconds()));
+                try {
+                    Duration wait = Duration.between(clock.now(), Instant.parse(map.get(field).toString()));
+                    // Làm tròn lên để client không gọi lại sớm hơn một giây
+                    return OptionalLong.of(Math.max(1, wait.plusMillis(999).toSeconds()));
+                } catch (DateTimeParseException ex) {
+                    // Không để header phụ làm hỏng phản hồi lỗi chính
+                    return OptionalLong.empty();
+                }
             }
         }
         return OptionalLong.empty();

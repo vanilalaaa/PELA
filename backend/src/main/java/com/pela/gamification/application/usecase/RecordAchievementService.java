@@ -69,7 +69,8 @@ public class RecordAchievementService implements RecordAchievementUseCase {
     }
 
     private List<UUID> notified(UUID userId, List<UUID> newBadges) {
-        notifier.earned(userId, newBadges);
+        // Có thể đang lồng trong transaction của người gọi (challenge, final test)
+        tx.afterCommit(() -> notifier.earned(userId, newBadges));
         return newBadges;
     }
 

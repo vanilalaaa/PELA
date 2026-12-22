@@ -89,6 +89,9 @@ class NotificationIT extends PostgresIntegrationTest {
     @Autowired
     RecordAchievementUseCase achievements;
 
+    @Autowired
+    com.pela.shared.application.port.out.TransactionPort tx;
+
     UUID userId;
 
     @BeforeEach
@@ -223,6 +226,23 @@ class NotificationIT extends PostgresIntegrationTest {
         jdbc.update("DELETE FROM users WHERE user_id = ?", sender);
         call(userId, get("/v1/notifications")).andExpect(jsonPath("$.total").value(0))
                 .andExpect(jsonPath("$.unreadCount").value(0));
+    }
+
+    @Test
+    void badgeNotificationWaitsForOuterCommitAndIsDroppedOnRollback() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> tx.inTransaction(() -> {
+            assertThat(achievements.wordsMasteredChanged(userId, () -> 100_000)).isNotEmpty();
+            throw new IllegalStateException("later step failed");
+        })).isInstanceOf(IllegalStateException.class);
+        assertThat(count(userId, "badge_earned")).isZero();
+        assertThat(pushes(userId, "badge_earned")).isEmpty();
+
+        int earned = tx.inTransaction(() -> {
+            int n = achievements.wordsMasteredChanged(userId, () -> 100_000).size();
+            assertThat(count(userId, "badge_earned")).isZero();
+            return n;
+        });
+        assertThat(count(userId, "badge_earned")).isEqualTo(earned);
     }
 
     @Test
