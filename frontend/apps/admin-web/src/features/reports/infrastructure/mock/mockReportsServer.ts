@@ -1,4 +1,5 @@
 import { todayVn } from '@/core/format'
+import type { UserReportSortParam } from '../../application/types'
 import { SUSPEND_REASON_MAX } from '@/core/ui/lib/suspension'
 import type { AccountDirectory, DirectoryEntry } from './accountDirectory'
 import { createFixtureDirectory, createMockStore, type MockStore, type StorageLike, type StoredAppReport, type StoredUserReport } from './mockReportsStore'
@@ -31,6 +32,8 @@ const fail = (status: number, code: string, details: unknown = {}) => reply(stat
 const sleep = (ms: number) => (ms > 0 ? new Promise<void>((r) => setTimeout(r, ms)) : Promise.resolve())
 
 const REASONS = ['spam', 'offensive_name', 'impersonation', 'inappropriate_avatar', 'other']
+/** Enum `sort` của `GET /admin/reports` (openapi); giá trị khác → 422. `/admin/app-reports` không có tham số sắp xếp. */
+const USER_REPORT_SORTS: readonly string[] = ['createdAt:asc', 'createdAt:desc'] satisfies readonly UserReportSortParam[]
 const CATEGORIES = ['bug', 'wrong_content', 'suggestion', 'other']
 const SOURCES = ['settings', 'shake']
 const DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -125,6 +128,8 @@ export function createMockReportsServer(options: MockServerOptions = {}) {
     if (!g || (reason && !REASONS.includes(reason))) return fail(422, 'VALIDATION_FAILED', [{ field: g ? 'reason' : 'status', code: 'INVALID' }])
     const bad = badQuery(q)
     if (bad) return bad
+    const sort = q.get('sort')
+    if (sort !== null && !USER_REPORT_SORTS.includes(sort)) return fail(422, 'VALIDATION_FAILED', [{ field: 'sort', code: 'INVALID' }])
     await autoCloseDeleted()
     const rows = empty ? [] : d().userReports.filter((r) => (g === 'open' ? r.status === 'open' : r.status !== 'open') && (!reason || r.reason === reason) && inRange(r.createdAt, q))
     const page = sortAndPage(rows, q)

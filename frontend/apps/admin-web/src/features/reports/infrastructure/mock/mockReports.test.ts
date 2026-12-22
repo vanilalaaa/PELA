@@ -22,6 +22,13 @@ describe('mock Report người dùng: danh sách', () => {
     expect(asc.items[0]!.reportId).toBe(page.items.at(-1)!.reportId)
   })
 
+  it('sắp xếp ngoài enum openapi (createdAt:asc|desc) → 422 VALIDATION_FAILED', async () => {
+    for (const field of ['reason', 'reportedName']) {
+      const e = await reject(make().listUser(uq({ sort: { field, dir: 'asc' } })))
+      expect([e.status, e.code, e.details]).toEqual([422, 'VALIDATION_FAILED', [{ field: 'sort', code: 'INVALID' }]])
+    }
+  })
+
   it('Đã xử lý: có kết quả (đình chỉ N ngày, vĩnh viễn, bỏ qua) và report về tài khoản đã xóa', async () => {
     const page = await make().listUser(uq({ group: 'closed' }))
     expect(page.total).toBe(12)

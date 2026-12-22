@@ -1,6 +1,7 @@
 import type { PelaClient } from '@pela/api-contract'
 import { sendRequired } from '@/core/infrastructure/http/send'
 import type { ReportsPort } from '../application/ports'
+import type { UserReportSortParam } from '../application/types'
 import { toAppReport, toAppReportPage, toBanResult, toTargetAccount, toUserReport, toUserReportPage } from './reportsMappers'
 import type { UserReportDto, UserReportListDto } from './pendingContracts'
 
@@ -20,7 +21,8 @@ export function createApiReportsRepository(client: PelaClient): ReportsPort {
               reason: q.reason ?? undefined,
               from: q.from ?? undefined,
               to: q.to ?? undefined,
-              sort: q.sort ? (`createdAt:${q.sort.dir}` as const) : undefined,
+              // Use case đã lọc trường theo enum; gửi nguyên trường để server (thật hoặc giả) là nơi kiểm.
+              sort: q.sort ? (`${q.sort.field}:${q.sort.dir}` as UserReportSortParam) : undefined,
               include: 'counts',
               page: q.page,
               limit: q.pageSize,
