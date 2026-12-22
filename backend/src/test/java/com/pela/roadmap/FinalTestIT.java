@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.pela.shared.application.port.out.TransactionPort;
 import com.pela.support.LearningContentFixture;
 import com.pela.support.PostgresIntegrationTest;
 import java.util.UUID;
@@ -34,6 +35,9 @@ class FinalTestIT extends PostgresIntegrationTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    TransactionPort tx;
 
     UUID userId;
 
@@ -202,6 +206,28 @@ class FinalTestIT extends PostgresIntegrationTest {
         // K6: thông báo level_completed
         assertThat(jdbc.queryForObject("SELECT payload ->> 'nextLevel' FROM notification WHERE user_id = ? "
                 + "AND type = 'level_completed'", String.class, userId)).isEqualTo("B2");
+    }
+
+    @Test
+    void levelCompletedNotificationWaitsForCommit() throws Exception {
+        completeOtherB1Topics(topic2);
+        completeAllLessons(topic2);
+        UUID attemptId = UUID.fromString(start(topic2).get("attemptId").asText());
+        int beforeCommit = tx.inTransaction(() -> {
+            try {
+                assertThat(submit(topic2, attemptId, 20).get("newLevel").asText()).isEqualTo("B2");
+            } catch (Exception ex) {
+                throw new IllegalStateException(ex);
+            }
+            return levelCompletedCount();
+        });
+        assertThat(beforeCommit).isZero();
+        assertThat(levelCompletedCount()).isEqualTo(1);
+    }
+
+    int levelCompletedCount() {
+        return jdbc.queryForObject("SELECT count(*) FROM notification WHERE user_id = ? AND type = 'level_completed'",
+                Integer.class, userId);
     }
 
     @Test

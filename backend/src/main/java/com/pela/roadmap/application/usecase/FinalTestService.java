@@ -41,10 +41,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 @Service
 public class FinalTestService implements FinalTestUseCase {
+
+    private static final Logger log = LoggerFactory.getLogger(FinalTestService.class);
 
     static final String PASS_PERCENT = "final_test.pass_percent";
     static final String ABANDON_MINUTES = "assessment.abandon_timeout_minutes";
@@ -228,8 +232,18 @@ public class FinalTestService implements FinalTestUseCase {
         Map<String, Object> payload = new HashMap<>();
         payload.put("level", current.name());
         payload.put("nextLevel", nextLevel == null ? null : nextLevel.name());
-        notify.notify(userId, NotificationType.LEVEL_COMPLETED, payload, "level_completed:" + current.name());
+        // Đang trong transaction chấm bài: chỉ báo khi đã ghi xong
+        tx.afterCommit(() -> notifyLevelCompleted(userId, current, payload));
         return new Outcome(null, added, nextLevel);
+    }
+
+    private void notifyLevelCompleted(UUID userId, CefrLevel level, Map<String, Object> payload) {
+        try {
+            notify.notify(userId, NotificationType.LEVEL_COMPLETED, payload, "level_completed:" + level.name());
+        } catch (RuntimeException ex) {
+            // Kết quả đã ghi; thông báo lỗi không làm hỏng phản hồi
+            log.warn("level_completed notification failed: {}", ex.getClass().getSimpleName());
+        }
     }
 
     private FinalTestResult result(FinalTestAttempt a, TopicView topic, UnlockedTopic unlocked, int wordsAdded,
