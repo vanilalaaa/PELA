@@ -31,6 +31,9 @@ public interface StoragePort {
     /** Xoá; không có object thì bỏ qua. */
     void delete(String bucket, String path);
 
+    /** Đường dẫn đầy đủ của các object nằm ngay trong thư mục {@code folder} (không đệ quy, không gồm thư mục con). */
+    java.util.List<String> list(String bucket, String folder);
+
     /**
      * URL để client tải file thẳng lên Storage (PUT, không qua backend); Supabase cho URL này hiệu lực 2 giờ, chỉ dùng
      * một lần cho đúng {@code path}.

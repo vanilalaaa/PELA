@@ -74,8 +74,12 @@ pela:
     sync-conflict-purge-cron: "0 45 3 * * *"
     # DI-2: xoá sync_log quá sync.log_retention_days và dấu xoá quá sync.tombstone_retention_days (mặc định 03:50)
     sync-log-purge-cron: "0 50 3 * * *"
-    # Nhận job nhập Listening còn queued (khoảng nghỉ giữa 2 lần chạy)
+    # Nhận job nhập (Listening, lộ trình, tệp Writing) còn queued (khoảng nghỉ giữa 2 lần chạy)
     import-queue-delay: PT1M
+    # RetryPendingGradings (Bảng 3.6): chấm bài pending/retry_queued đã tới next_retry_at, mỗi phút
+    writing-grading-delay: PT60S
+    # DI-9: xoá tệp nguồn của job nhập quá import.source_retention_days ngày (mặc định 04:30 mỗi ngày)
+    import-source-purge-cron: "0 30 4 * * *"
     # BR-12: kiểm tra mỗi phút; chỉ tính lại leaderboard_entry khi quá system_setting leaderboard.recompute_minutes
     leaderboard-check-delay: PT1M
     # CI-2: nhắc học hằng ngày và "sắp mất streak" theo giờ local (mỗi loại tối đa 1 lần/ngày/learner)
@@ -94,8 +98,6 @@ pela:
     # TTS: speech_config (theo hướng dẫn) hoặc structured_speech_config (theo tham chiếu); tạm thời, chờ test external
     tts-variant: ${GEMINI_TTS_VARIANT:SPEECH_CONFIG}
     connect-timeout: PT5S
-    # Chờ tối đa cho embedding/TTS; LLM dùng timeout do use case truyền vào
-    request-timeout: PT60S
   content-filter:
     # Danh sách từ cấm (BR-15), mỗi dòng một từ/cụm từ
     files: classpath:content-filter/blocklist-en.txt,classpath:content-filter/blocklist-vi.txt

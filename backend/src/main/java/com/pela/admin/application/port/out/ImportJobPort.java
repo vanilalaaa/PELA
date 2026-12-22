@@ -49,6 +49,11 @@ public interface ImportJobPort {
     /** queued | processing | transcript_ready | preview_ready | failed → cancelled; false nếu trạng thái khác. */
     boolean cancel(UUID jobId, Instant at);
 
+    /** Job đã kết thúc (saved | failed | cancelled) trước {@code finishedBefore} mà tệp nguồn chưa bị xoá (DI-9). */
+    List<StoredJob> sourcesToPurge(Instant finishedBefore, int limit);
+
+    void markSourceDeleted(UUID jobId, Instant at);
+
     /** preview_ready → saved, ghi clip_id đã tạo; false nếu job không còn preview_ready. */
     boolean markSaved(UUID jobId, List<StoredClip> clips, Instant at);
 }

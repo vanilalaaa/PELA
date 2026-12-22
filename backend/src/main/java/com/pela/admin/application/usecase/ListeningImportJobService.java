@@ -60,9 +60,12 @@ public class ListeningImportJobService implements ListeningImportJobUseCase {
     private final ClockPort clock;
     private final IdGeneratorPort ids;
 
+    private final ImportFileCleaner cleaner;
+
     public ListeningImportJobService(ImportJobPort jobs, ImportTriggerPort trigger, ListeningImportUseCase listening,
             StoragePort storage, AdminAuditPort audit, TransactionPort tx, SettingsPort settings, ClockPort clock,
-            IdGeneratorPort ids) {
+            IdGeneratorPort ids, ImportFileCleaner cleaner) {
+        this.cleaner = cleaner;
         this.jobs = jobs;
         this.trigger = trigger;
         this.listening = listening;
@@ -252,6 +255,8 @@ public class ListeningImportJobService implements ListeningImportJobUseCase {
             }
             throw e;
         }
+        // DI-9: audio đã chép sang listening-audio, WAV nháp không còn cần
+        cleaner.deleteDraftAudio(jobId);
         return new SaveResult(jobId, clipIds);
     }
 

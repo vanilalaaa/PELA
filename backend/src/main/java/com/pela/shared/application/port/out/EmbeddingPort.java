@@ -6,7 +6,13 @@ package com.pela.shared.application.port.out;
  */
 public interface EmbeddingPort {
 
+    /** Thời gian chờ đọc từ {@code ai.embedding_timeout_ms}. */
     float[] embed(String text, TaskType taskType);
+
+    /** Chờ tối đa {@code timeout} (vd phần ngân sách còn lại khi tạo đề). Bản giả bỏ qua timeout. */
+    default float[] embed(String text, TaskType taskType, java.time.Duration timeout) {
+        return embed(text, taskType);
+    }
 
     enum TaskType {
         /** Văn bản được lưu để tìm kiếm (đề Writing trong question_bank). */

@@ -19,6 +19,16 @@ public interface FindDuplicateWritingPromptsUseCase {
      */
     List<DuplicateWarning> checkImport(List<NewPrompt> prompts);
 
+    /**
+     * Như {@link #checkImport} và trả cả embedding của từng đề (RETRIEVAL_DOCUMENT) để lưu lại khi Admin bấm Lưu mà
+     * không phải gọi AI lần nữa (BR-14).
+     */
+    ImportCheck checkImportWithEmbeddings(List<NewPrompt> prompts);
+
+    /** @param embeddings cùng thứ tự với đề nhập; {@code model} = ai.model.embedding lúc tính */
+    record ImportCheck(List<DuplicateWarning> warnings, List<float[]> embeddings, String model) {
+    }
+
     record NewPrompt(String text, String topic, String cefrLevel) {
     }
 

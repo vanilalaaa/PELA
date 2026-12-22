@@ -82,6 +82,38 @@ public class SupabaseStorageRestAdapter implements StoragePort {
                 .toBodilessEntity());
     }
 
+    /** Storage API {@code POST /object/list/{bucket}}: thư mục con trả về có {@code id = null}, bị bỏ qua. */
+    @Override
+    public java.util.List<String> list(String bucket, String folder) {
+        String prefix = folder.endsWith("/") ? folder.substring(0, folder.length() - 1) : folder;
+        java.util.List<String> paths = new java.util.ArrayList<>();
+        int page = 1000;
+        for (int offset = 0; ; offset += page) {
+            int from = offset;
+            JsonNode body = call("list", () -> client.post()
+                    .uri(URI.create(storageBaseUrl + "/object/list/" + encodeSegment(bucket)))
+                    .headers(this::auth)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("prefix", prefix, "limit", page, "offset", from))
+                    .retrieve().onStatus(HttpStatusCode::isError, (req, res) -> {
+                        throw failure("list", res.getStatusCode());
+                    })
+                    .body(JsonNode.class));
+            int count = 0;
+            if (body != null && body.isArray()) {
+                for (JsonNode item : body) {
+                    count++;
+                    if (item.hasNonNull("id") && item.hasNonNull("name")) {
+                        paths.add(prefix + "/" + item.get("name").asText());
+                    }
+                }
+            }
+            if (count < page) {
+                return paths;
+            }
+        }
+    }
+
     @Override
     public String signedUploadUrl(String bucket, String path) {
         JsonNode body = call("sign upload", () -> client.post()

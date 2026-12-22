@@ -23,9 +23,11 @@ public class ImportJobAdminService implements ImportJobAdminUseCase {
     private final AdminAuditPort audit;
     private final TransactionPort tx;
     private final ClockPort clock;
+    private final ImportFileCleaner cleaner;
 
     public ImportJobAdminService(ImportJobPort jobs, ImportTriggerPort trigger, AdminAuditPort audit,
-            TransactionPort tx, ClockPort clock) {
+            TransactionPort tx, ClockPort clock, ImportFileCleaner cleaner) {
+        this.cleaner = cleaner;
         this.jobs = jobs;
         this.trigger = trigger;
         this.audit = audit;
@@ -45,6 +47,8 @@ public class ImportJobAdminService implements ImportJobAdminUseCase {
                     "before", Map.of("status", before.status()), "after", Map.of("status", "queued")));
             return view(load(jobId));
         });
+        // Bản xem trước cũ bị bỏ: WAV nháp của nó cũng vậy (DI-9)
+        cleaner.deleteDraftAudio(jobId);
         trigger.processSoon(jobId);
         return after;
     }
@@ -52,7 +56,7 @@ public class ImportJobAdminService implements ImportJobAdminUseCase {
     @Override
     public JobStatus cancel(UUID adminId, UUID jobId) {
         StoredJob before = load(jobId);
-        return tx.inTransaction(() -> {
+        JobStatus after = tx.inTransaction(() -> {
             if (!jobs.cancel(jobId, clock.now())) {
                 throw new ConflictException("IMPORT_NOT_CANCELLABLE", "Saved or cancelled imports cannot be cancelled",
                         Map.of("status", before.status()));
@@ -61,6 +65,9 @@ public class ImportJobAdminService implements ImportJobAdminUseCase {
                     "before", Map.of("status", before.status()), "after", Map.of("status", "cancelled")));
             return view(load(jobId));
         });
+        // DI-9: audio nháp chưa lưu bị xoá cùng job nhập
+        cleaner.deleteDraftAudio(jobId);
+        return after;
     }
 
     private StoredJob load(UUID jobId) {

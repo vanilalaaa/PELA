@@ -125,4 +125,13 @@ public class JdbcWritingPromptAdminAdapter implements WritingPromptAdminPort {
     private static Instant instant(Timestamp t) {
         return t == null ? null : t.toInstant();
     }
+
+    @Override
+    public List<String> topics() {
+        return jdbc.getJdbcTemplate().queryForList("""
+                SELECT DISTINCT topic FROM question_bank
+                WHERE question_purpose = 'writing_prompt' AND topic IS NOT NULL
+                ORDER BY topic
+                """, String.class);
+    }
 }

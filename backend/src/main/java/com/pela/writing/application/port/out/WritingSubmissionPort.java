@@ -46,6 +46,9 @@ public interface WritingSubmissionPort {
 
     void markFailed(UUID submissionId);
 
+    /** Bị giới hạn hạn mức AI: về retry_queued và hoàn lại lượt chấm vừa nhận (không tính vào writing.grading_max_attempts). */
+    void markRateLimited(UUID submissionId, Instant nextRetryAt);
+
     /**
      * Lưu kết quả chấm trong một transaction: bài → graded, các issue và từ đáng học. false nếu bài đã được chấm ở
      * nơi khác (không lưu gì).

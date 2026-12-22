@@ -2249,8 +2249,15 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Tải file nhập Listening (UC-19, Admin.QuestionBank.ImportListening)
-         * @description `kind = roadmap_csv` (UC-18): trả `RoadmapImportJob`, theo dõi bằng `GET /admin/imports/{jobId}/roadmap`.
+         * Tạo job nhập Listening / lộ trình / tệp đề Writing (UC-18, UC-19, API-34)
+         * @description `kind = writing_file` (UC-19, API-34, ADR 0015): gửi JSON `{kind, objectPath, fileName}` sau khi tải tệp lên bằng
+         *     URL ký từ `POST /admin/uploads` (`purpose = writing_file`). `objectPath` phải nằm trong
+         *     `uploads/writing_file/{adminId}/`. Kiểu tệp kiểm theo magic bytes (PDF, DOCX, TXT UTF-8), không theo đuôi;
+         *     `.doc` cũ bị từ chối kèm gợi ý lưu lại thành .docx hoặc .pdf. Dung lượng tối đa `import.max_file_mb`.
+         *     Job xử lý nền: AI trích đề (`prompt_template` `writing_extraction`) → kiểm luật + kiểm trùng (BR-14) →
+         *     `preview_ready`; lỗi AI → `failed` (`EXTRACTION_FAILED`, `EXTRACTION_BLOCKED`); hết hạn mức AI → giữ `queued`
+         *     với `error = AI_QUOTA_EXHAUSTED` / `AI_RATE_LIMITED` và tự chạy lại sau (hết hạn mức ngày: sang ngày hôm sau).
+         *     `kind = roadmap_csv` (UC-18): trả `RoadmapImportJob`, theo dõi bằng `GET /admin/imports/{jobId}/roadmap`.
          *     `kind = listening_csv`: kiểm đuôi `.csv` + kiểu MIME và dung lượng (`import.max_csv_mb`), lưu file vào
          *     bucket `imports`, tạo job `queued` rồi xử lý nền: đọc + kiểm theo mẫu và BR-37 → `preview_ready` (preview
          *     theo bài + `warnings` theo dòng/cột), hoặc `failed` khi sai cột / không phải UTF-8 / không có bài nào.
@@ -2450,6 +2457,8 @@ export interface paths {
          * Xử lý lại job nhập (UC-18, UC-19)
          * @description Job failed hoặc preview_ready về queued, bỏ bản xem trước đã sửa, attempts + 1, xử lý lại từ file gốc.
          *     Sinh lại audio một bài nghe dùng `/admin/imports/{jobId}/clips/{clipIndex}/tts`. Ghi nhật ký `import.reprocess`.
+         *     Job `writing_file` gửi `{itemIndex}`: chỉ kiểm lại luật + đề trùng của một thẻ (không gọi lại AI trích đề),
+         *     trả `WritingImportJob`. Không gửi body thì xử lý lại cả job như trên.
          */
         post: operations["reprocessImport"];
         delete?: never;
@@ -2573,6 +2582,8 @@ export interface paths {
          *     `listening-audio`; mỗi bài tạo `listening_clip` (voice_config, tts_model, audio_format, duration_sec,
          *     order_index tiếp theo trong topic + cấp) và `question_bank` (question_purpose = listening) trong một
          *     transaction cùng nhật ký Admin và trạng thái job `saved`. Lỗi thì không lưu gì.
+         *     Job writing_file: mọi thẻ phải qua luật đề Writing và topic có sẵn; mỗi thẻ thành một đề `active` kèm
+         *     embedding (BR-14; dùng lại vector lúc kiểm trùng nếu chữ không đổi). Trả `{jobId, itemIds}`.
          */
         post: operations["saveImport"];
         delete?: never;
@@ -4450,6 +4461,55 @@ export interface components {
             column?: string | null;
             code: string;
             message: string;
+        };
+        /** @description Một thẻ đề trích từ tệp (API-35). `duplicates` và `edited` do server tính; gửi lên bị bỏ qua. */
+        WritingImportItem: {
+            text: string;
+            scoringNote?: string | null;
+            /**
+             * @description Ghi chú chấm lấy từ tệp hay do AI đề xuất
+             * @enum {string}
+             */
+            noteSource: "file" | "ai";
+            minWords?: number | null;
+            maxWords?: number | null;
+            topic: string;
+            /** @enum {string} */
+            cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            /** @enum {string} */
+            questionType: "sentence" | "paragraph" | "email" | "essay";
+            duplicates?: {
+                /** Format: uuid */
+                itemId: string;
+                similarity: number;
+            }[];
+            edited?: boolean;
+        };
+        WritingImportJob: {
+            /** Format: uuid */
+            jobId: string;
+            /** @enum {string} */
+            kind: "writing_file";
+            /** @enum {string} */
+            status: "queued" | "processing" | "preview_ready" | "saved" | "failed" | "cancelled";
+            attempts: number;
+            /** @description EXTRACTION_FAILED, EXTRACTION_BLOCKED, UNSUPPORTED_FILE_TYPE, NO_PROMPTS, AI_QUOTA_EXHAUSTED, AI_RATE_LIMITED */
+            error?: string | null;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            finishedAt?: string | null;
+            fileName?: string | null;
+            items: components["schemas"]["WritingImportItem"][];
+            warnings: {
+                /** @description null: cảnh báo của cả tệp */
+                itemIndex?: number | null;
+                field: string | null;
+                /** @description PROMPT_TEXT_EMPTY, TOO_MANY_PROMPTS, TOPIC_UNKNOWN, DUPLICATE_IN_FILE, DUPLICATE_CHECK_UNAVAILABLE, và mã luật đề Writing */
+                code: string;
+                message?: string | null;
+            }[];
+            savedItemIds?: string[];
         };
         ImportJob: {
             /** Format: uuid */
@@ -9887,6 +9947,13 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                 };
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "writing_file";
+                    /** @description Đường dẫn trong bucket imports do POST /admin/uploads trả */
+                    objectPath: string;
+                    fileName: string;
+                };
             };
         };
         responses: {
@@ -9896,7 +9963,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ImportJob"] | components["schemas"]["RoadmapImportJob"];
+                    "application/json": components["schemas"]["ImportJob"] | components["schemas"]["RoadmapImportJob"] | components["schemas"]["WritingImportJob"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -9909,7 +9976,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description UNSUPPORTED_IMPORT_KIND, UNSUPPORTED_FILE_TYPE, FILE_EMPTY, FILE_TOO_LARGE (details {maxBytes, bytes}) */
+            /** @description UNSUPPORTED_IMPORT_KIND, UNSUPPORTED_FILE_TYPE (writing_file: details.hint với .doc), FILE_EMPTY, FILE_TOO_LARGE (details {maxBytes, bytes}), VALIDATION_FAILED (OBJECT_PATH_INVALID) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -10471,9 +10538,15 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    itemIndex?: number;
+                };
+            };
+        };
         responses: {
-            /** @description Trạng thái job */
+            /** @description Trạng thái job (writing_file trả WritingImportJob) */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -10649,7 +10722,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ImportJob"];
+                    "application/json": components["schemas"]["ImportJob"] | components["schemas"]["WritingImportJob"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -10685,7 +10758,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    clips: components["schemas"]["ListeningClipDraft"][];
+                    clips?: components["schemas"]["ListeningClipDraft"][];
+                    items?: components["schemas"]["WritingImportItem"][];
                 };
             };
         };
@@ -10696,7 +10770,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ImportJob"];
+                    "application/json": components["schemas"]["ImportJob"] | components["schemas"]["WritingImportJob"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -10826,7 +10900,9 @@ export interface operations {
                     "application/json": {
                         /** Format: uuid */
                         jobId: string;
-                        clipIds: string[];
+                        clipIds?: string[];
+                        /** @description Job writing_file */
+                        itemIds?: string[];
                     };
                 };
             };
@@ -10858,8 +10934,17 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Còn lỗi BR-37. Mã: IMPORT_HAS_ERRORS (details.issues) */
+            /** @description Còn lỗi BR-37. Mã: IMPORT_HAS_ERRORS (details.issues). Writing: VALIDATION_FAILED (details [{itemIndex, field, code}]) */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Writing: không tạo được embedding (BR-14). Mã: EMBEDDING_UNAVAILABLE; job vẫn preview_ready */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

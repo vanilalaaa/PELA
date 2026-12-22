@@ -22,4 +22,7 @@ public interface WritingPromptAdminPort {
             String embeddingModel);
 
     boolean retire(UUID questionId, Instant at);
+
+    /** Topic khác nhau của đề Writing trong kho (mọi trạng thái), sắp theo tên. */
+    java.util.List<String> topics();
 }

@@ -27,7 +27,10 @@ class PromptEmbeddingServiceTest {
     private static final Map<String, String> SETTINGS = Map.of(
             "ai.model.embedding", "\"gemini-embedding-001\"",
             "rag.embedding.backfill_batch_size", "2",
-            "rag.embedding.backfill_pause_ms", "1500");
+            "rag.embedding.backfill_pause_ms", "1500",
+            "ai.rate_limit.max_retries", "2",
+            "ai.rate_limit.backoff_ms", "1000",
+            "ai.rate_limit.max_retry_after_ms", "30000");
 
     /** Bộ nhớ thay question_bank: id → (text, pendingActivation); đề đã xử lý thì bị xoá khỏi danh sách cần làm. */
     static final class FakePrompts implements WritingPromptVectorPort {
@@ -76,7 +79,8 @@ class PromptEmbeddingServiceTest {
     private final SettingsPort settings = key -> Optional.ofNullable(SETTINGS.get(key));
 
     private PromptEmbeddingService service(EmbeddingPort embedding) {
-        return new PromptEmbeddingService(prompts, embedding, settings, pauses::add);
+        return new PromptEmbeddingService(prompts, embedding, settings, pauses::add,
+                new com.pela.shared.application.usecase.AiRetry(settings, pauses::add, () -> java.time.Instant.EPOCH, () -> 0.0));
     }
 
     @Test

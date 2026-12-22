@@ -81,4 +81,25 @@ public class WritingPromptAdminService implements WritingPromptAdminUseCase {
     public boolean retire(UUID questionId, Instant at) {
         return port.retire(questionId, at);
     }
+
+    @Override
+    public java.util.List<String> topics() {
+        return port.topics();
+    }
+
+    @Override
+    public java.util.List<FieldIssue> check(NewPrompt p, java.util.List<String> topics) {
+        var issues = new java.util.ArrayList<FieldIssue>();
+        com.pela.writing.domain.WritingPromptRules.validate(new com.pela.writing.domain.WritingPromptRules.Draft(
+                        p.text(), p.rubricHint(), p.minWords(), p.maxWords(), p.topic(), p.cefrLevel(), p.taskType()),
+                topics == null ? java.util.List.of() : topics)
+                .forEach(i -> issues.add(new FieldIssue(i.field(), i.code())));
+        if (p.text() != null && p.text().strip().length() > TEXT_MAX) {
+            issues.add(new FieldIssue("text", "TEXT_TOO_LONG"));
+        }
+        if (p.rubricHint() != null && p.rubricHint().length() > HINT_MAX) {
+            issues.add(new FieldIssue("scoringNote", "SCORING_NOTE_TOO_LONG"));
+        }
+        return issues;
+    }
 }

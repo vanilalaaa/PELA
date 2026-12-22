@@ -4,6 +4,7 @@ import com.pela.admin.application.port.in.AdminUploadUseCase;
 import com.pela.admin.application.port.in.AdminUploadUseCase.SignedUpload;
 import com.pela.admin.application.port.in.AdminUploadUseCase.UploadRequest;
 import com.pela.admin.application.port.in.ImportJobAdminUseCase;
+import com.pela.admin.application.port.in.WritingImportJobUseCase;
 import com.pela.admin.application.port.in.ImportJobAdminUseCase.JobStatus;
 import com.pela.admin.application.port.in.QuestionBankAdminUseCase;
 import com.pela.admin.application.port.in.QuestionBankAdminUseCase.BankItemDetail;
@@ -27,12 +28,14 @@ public class AdminQuestionBankController {
     private final QuestionBankAdminUseCase bank;
     private final ImportJobAdminUseCase imports;
     private final AdminUploadUseCase uploads;
+    private final WritingImportJobUseCase writingImports;
 
     public AdminQuestionBankController(QuestionBankAdminUseCase bank, ImportJobAdminUseCase imports,
-            AdminUploadUseCase uploads) {
+            AdminUploadUseCase uploads, WritingImportJobUseCase writingImports) {
         this.bank = bank;
         this.imports = imports;
         this.uploads = uploads;
+        this.writingImports = writingImports;
     }
 
     @GetMapping("/v1/admin/question-bank")
@@ -66,9 +69,24 @@ public class AdminQuestionBankController {
         return bank.retire(adminId, itemId);
     }
 
+    /**
+     * Writing (API-35): {@code {itemIndex}} kiểm lại một thẻ, không có thì xử lý lại cả tệp; trả job Writing đầy đủ.
+     * Loại khác: xử lý lại cả job, trả trạng thái.
+     */
     @PostMapping("/v1/admin/imports/{jobId}/reprocess")
-    public JobStatus reprocess(@CurrentUserId UUID adminId, @PathVariable UUID jobId) {
+    public Object reprocess(@CurrentUserId UUID adminId, @PathVariable UUID jobId,
+            @RequestBody(required = false) ReprocessRequest body) {
+        if (writingImports.isWritingJob(jobId)) {
+            if (body != null && body.itemIndex() != null) {
+                return WritingImportJobDto.of(writingImports.recheck(adminId, jobId, body.itemIndex()));
+            }
+            imports.reprocess(adminId, jobId);
+            return WritingImportJobDto.of(writingImports.get(jobId));
+        }
         return imports.reprocess(adminId, jobId);
+    }
+
+    public record ReprocessRequest(Integer itemIndex, Integer clipIndex) {
     }
 
     @PostMapping("/v1/admin/imports/{jobId}/cancel")

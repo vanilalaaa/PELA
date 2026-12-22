@@ -139,9 +139,8 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
 
 - **Câu căn cứ cho nội dung đã có:** `docs/content/listening/PELA-Listening-Import.csv` và các bài đã nhập chưa có `evidence_line`;
   thêm cột rồi nhập lại, hoặc chọn ở màn sửa bài. Chưa có thì app không tô câu nào.
-- **Dọn WAV tạm trong Storage:** xoá WAV tạm trong `imports/jobs/*` và `imports/clips/*` sau khi lưu. Hai bucket riêng
-  tư `imports` và `listening-audio` đã được tạo trên Supabase (17/11/2026; Flyway không quản lý schema storage).
-- **Đổi model TTS (ADR 0005):** job sinh lại audio cho clip có `tts_model` cũ.
+- **Đổi model TTS (ADR 0005), ngoài R1.0:** sinh lại audio cho clip có `tts_model` cũ. Hướng đã chốt (P15): Admin bấm chạy;
+  job theo lô có giới hạn số clip mỗi ngày; giữ audio cũ tới khi audio mới sẵn sàng rồi mới đổi; lỗi thì giữ audio cũ.
 
 ## RAG
 
@@ -190,7 +189,7 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
   - **Admin-web cần đổi theo:** tên tham số/response ở các dòng "admin-web cần đổi" trong `docs/api-requests.md`.
   - **Cần nhóm làm:** tạo bucket `vocabulary-media` (ADR 0010).
 - **Lệch so với yêu cầu admin-web (API-34, 36, 41–49):** xem mục "Đối chiếu lô G" trong `docs/api-requests.md`.
-- **Ánh xạ khảo sát (UC-18 bước 4, API-32), job `writing_file` (P15):** chưa làm. Xoá ảnh báo lỗi (DI-7) đã làm ở lô 2.
+- **Ánh xạ khảo sát (UC-18 bước 4, API-32):** chưa làm. Job `writing_file` xong ở P15 (ADR 0015, V29); V29 chưa chạy trên Supabase dev. Xoá ảnh báo lỗi (DI-7) đã làm ở lô 2.
 
 ## Writing (lô H)
 

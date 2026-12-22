@@ -42,7 +42,7 @@ public class JdbcImportJobAdapter implements ImportJobPort {
     public boolean requeue(UUID jobId) {
         return jdbc.update("""
                 UPDATE import_job SET status = 'queued', preview = NULL, warnings = NULL, error = NULL,
-                    finished_at = NULL, attempts = attempts + 1
+                    finished_at = NULL, retry_at = NULL, attempts = attempts + 1
                 WHERE job_id = ? AND status IN ('failed', 'preview_ready')
                 """, jobId) > 0;
     }
@@ -53,6 +53,21 @@ public class JdbcImportJobAdapter implements ImportJobPort {
                 UPDATE import_job SET status = 'cancelled', finished_at = ?
                 WHERE job_id = ? AND status IN ('queued', 'processing', 'transcript_ready', 'preview_ready', 'failed')
                 """, java.sql.Timestamp.from(at), jobId) > 0;
+    }
+
+    @Override
+    public List<StoredJob> sourcesToPurge(Instant finishedBefore, int limit) {
+        List<UUID> ids = jdbc.queryForList("""
+                SELECT job_id FROM import_job
+                WHERE source_deleted_at IS NULL AND status IN ('saved', 'failed', 'cancelled') AND finished_at < ?
+                ORDER BY finished_at LIMIT ?
+                """, UUID.class, Timestamp.from(finishedBefore), limit);
+        return ids.stream().map(this::find).flatMap(Optional::stream).toList();
+    }
+
+    @Override
+    public void markSourceDeleted(UUID jobId, Instant at) {
+        jdbc.update("UPDATE import_job SET source_deleted_at = ? WHERE job_id = ?", Timestamp.from(at), jobId);
     }
 
     @Override
@@ -81,8 +96,12 @@ public class JdbcImportJobAdapter implements ImportJobPort {
 
     @Override
     public List<UUID> queued(String kind, int limit) {
-        return jdbc.queryForList("SELECT job_id FROM import_job WHERE kind = ? AND status = 'queued' ORDER BY created_at LIMIT ?",
-                UUID.class, kind, limit);
+        // retry_at: job chờ hạn mức AI (V29) chưa tới giờ chạy lại
+        return jdbc.queryForList("""
+                SELECT job_id FROM import_job
+                WHERE kind = ? AND status = 'queued' AND (retry_at IS NULL OR retry_at <= now())
+                ORDER BY created_at LIMIT ?
+                """, UUID.class, kind, limit);
     }
 
     @Override

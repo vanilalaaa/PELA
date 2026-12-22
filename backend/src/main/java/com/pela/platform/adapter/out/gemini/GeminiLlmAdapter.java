@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.pela.shared.application.port.out.AiCallException;
 import com.pela.shared.application.port.out.AiCallException.Kind;
 import com.pela.shared.application.port.out.LlmPort;
 import com.pela.shared.application.port.out.PromptTemplatePort;
@@ -14,11 +15,10 @@ import com.pela.shared.application.port.out.SettingsPort;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import java.time.Duration;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
 
@@ -41,8 +41,6 @@ public class GeminiLlmAdapter implements LlmPort {
     /** finishReason cho biết output bị chặn vì an toàn/chính sách. */
     private static final Set<String> BLOCKING_FINISH_REASONS = Set.of("SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII");
 
-    private static final Logger log = LoggerFactory.getLogger(GeminiLlmAdapter.class);
-
     private final RestClient client;
     private final PromptTemplatePort prompts;
     private final SettingsPort settings;
@@ -63,23 +61,52 @@ public class GeminiLlmAdapter implements LlmPort {
     @Override
     public <T> LlmResult<T> generateJson(String templateName, Map<String, String> vars, Class<T> responseType,
             Duration timeout) {
+        return generateJson(templateName, vars, List.of(), responseType, timeout);
+    }
+
+    @Override
+    public <T> LlmResult<T> generateJson(String templateName, Map<String, String> vars, List<Attachment> attachments,
+            Class<T> responseType, Duration timeout) {
         PromptTemplate template = prompts.active(templateName)
                 .orElseThrow(() -> new IllegalStateException("No active prompt_template: " + templateName));
         RenderedPrompt prompt = template.render(vars);
         String model = settings.requiredString(MODEL_SETTING);
         ObjectNode body = requestBody(prompt, settings.requiredString(SAFETY_THRESHOLD_SETTING));
+        addAttachments(body, attachments);
 
-        JsonNode response = GeminiHttp.call("generateContent", timeout, () -> client.post()
-                .uri("/models/{model}:generateContent", model)
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(body)
-                .retrieve()
-                .body(JsonNode.class));
+        String feature = AiCallLog.featureOf(templateName);
+        long start = AiCallLog.start();
+        JsonNode response = null;
+        try {
+            response = GeminiHttp.call("generateContent", timeout, () -> client.post()
+                    .uri("/models/{model}:generateContent", model)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(body)
+                    .retrieve()
+                    .body(JsonNode.class));
+            String text = outputText(response);
+            T value = parse(text, responseType);
+            AiCallLog.ok(feature, model, start, response);
+            return new LlmResult<>(value, template.version(), model);
+        } catch (AiCallException e) {
+            AiCallLog.failed(feature, model, start, response, e);
+            throw e;
+        }
+    }
 
-        String text = outputText(response);
-        T value = parse(text, responseType);
-        log.info("Gemini generateContent ok: template={} v{}, model={}", templateName, template.version(), model);
-        return new LlmResult<>(value, template.version(), model);
+    /** Tệp đi trước phần chữ trong cùng lượt user (Gemini "Document understanding", inline_data base64). */
+    private void addAttachments(ObjectNode body, List<Attachment> attachments) {
+        if (attachments == null || attachments.isEmpty()) {
+            return;
+        }
+        ArrayNode parts = (ArrayNode) body.path("contents").path(0).path("parts");
+        for (int i = attachments.size() - 1; i >= 0; i--) {
+            Attachment a = attachments.get(i);
+            ObjectNode part = json.createObjectNode();
+            part.putObject("inlineData").put("mimeType", a.mimeType())
+                    .put("data", Base64.getEncoder().encodeToString(a.data()));
+            parts.insert(0, part);
+        }
     }
 
     ObjectNode requestBody(RenderedPrompt prompt, String safetyThreshold) {

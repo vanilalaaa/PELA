@@ -124,6 +124,15 @@ public class JdbcWritingSubmissionAdapter implements WritingSubmissionPort {
     }
 
     @Override
+    public void markRateLimited(UUID submissionId, Instant nextRetryAt) {
+        jdbc.update("""
+                UPDATE writing_submission
+                SET grading_status = 'retry_queued', next_retry_at = ?, grading_attempts = GREATEST(grading_attempts - 1, 0)
+                WHERE submission_id = ?
+                """, timestamp(nextRetryAt), submissionId);
+    }
+
+    @Override
     public void markFailed(UUID submissionId) {
         jdbc.update("UPDATE writing_submission SET grading_status = 'failed', next_retry_at = NULL WHERE submission_id = ?",
                 submissionId);

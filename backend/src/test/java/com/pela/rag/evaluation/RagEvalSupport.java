@@ -103,7 +103,7 @@ final class RagEvalSupport implements AutoCloseable {
         factory.setReadTimeout(Duration.ofSeconds(60));
         RestClient client = RestClient.builder().baseUrl(GEMINI_BASE_URL).requestFactory(factory)
                 .defaultHeader("x-goog-api-key", apiKey).build();
-        return new GeminiEmbeddingAdapter(client, settings, Duration.ofSeconds(60));
+        return new GeminiEmbeddingAdapter(client, settings);
     }
 
     /** Chạy trong transaction READ ONLY rồi rollback, kể cả khi thành công. */
@@ -163,7 +163,9 @@ final class RagEvalSupport implements AutoCloseable {
     static String config(String name) throws IOException {
         String value = System.getenv(name);
         if (value == null || value.isBlank()) {
-            Path env = Path.of(".env");
+            // PELA_ENV_FILE: đường dẫn .env khi chạy từ worktree khác (không in giá trị)
+            String envFile = System.getenv("PELA_ENV_FILE");
+            Path env = envFile == null || envFile.isBlank() ? Path.of(".env") : Path.of(envFile);
             if (Files.exists(env)) {
                 Properties properties = new Properties();
                 try (InputStream in = Files.newInputStream(env)) {
@@ -283,7 +285,8 @@ final class RagEvalSupport implements AutoCloseable {
             filterPort = timer.wrap(ContentFilterPort.class, filterPort, StageTimer.FILTER);
         }
         GenerateWritingPromptService generate = new GenerateWritingPromptService(learners, cachePort, vectorPort,
-                detailsPort, logPort, embeddingPort, llmPort, filterPort, evalSettings, clock, UUID::randomUUID);
+                detailsPort, logPort, embeddingPort, llmPort, filterPort, evalSettings, clock, UUID::randomUUID,
+                new com.pela.shared.application.usecase.AiRetry(evalSettings, d -> { }, clock));
         return new Pipeline(user, writable, interests, generate, new PickCuratedPromptService(new JdbcCuratedPromptAdapter(jdbc)),
                 cache, embedding, settings);
     }
