@@ -3,7 +3,7 @@ import { countWords } from '@pela/domain';
 import writingFixture from '@pela/fixtures/mock/writing.json';
 import type { CefrLevel } from '../../../../domain/types';
 import type { WritingHistoryPageDto, WritingSubmissionDto, WritingSubmitRequestDto } from '../../../../core/infrastructure/http/contractTypes';
-import { EMPTY_SCENARIO, fail, reply, type FakeRequest, type FakeServer } from '../../../../core/infrastructure/fakeServer';
+import { EMPTY_SCENARIO, fail, intParam, missingParam, reply, type FakeRequest, type FakeServer } from '../../../../core/infrastructure/fakeServer';
 import { learnerStats } from '../../../../core/infrastructure/fakeServer/learnerStats';
 
 /**
@@ -359,9 +359,13 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
 
   server.on('GET /practice/writing/prompts', (req) => {
     const topic = req.query.get('topic');
-    if (!topic) return invalid('topic', 'required');
-    const limit = Number(req.query.get('limit') ?? 10);
-    if (!Number.isInteger(limit) || limit < 1 || limit > 20) return invalid('limit', 'must be 1-20');
+    if (topic === null) return missingParam();
+    // Như WritingPromptService.cleanTopic: rỗng hoặc quá 100 ký tự → 422 không details.
+    if (!topic.trim() || topic.trim().length > 100) return fail(422, 'VALIDATION_FAILED');
+    const rawLimit = intParam(req.query, 'limit', 10);
+    if (rawLimit instanceof Response) return rawLimit;
+    // Như WritingPromptService: limit ngoài 1..20 bị chặn vào khoảng, không báo lỗi.
+    const limit = Math.min(Math.max(rawLimit, 1), 20);
     if (!deps.learnerLevel()) return fail(422, 'LEVEL_REQUIRED');
     if (server.isScenario(EMPTY_SCENARIO)) return reply<Schemas['WritingBankPrompt'][]>(200, []);
     const items = promptsForLearner(topic)
@@ -503,10 +507,12 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
   });
 
   server.on('GET /practice/writing/history', (req) => {
-    const page = Number(req.query.get('page') ?? 1);
-    const limit = Number(req.query.get('limit') ?? 20);
-    if (!Number.isInteger(page) || page < 1) return invalid('page', 'must be >= 1');
-    if (!Number.isInteger(limit) || limit < 1 || limit > 100) return invalid('limit', 'must be 1-100');
+    const page = intParam(req.query, 'page', 1);
+    if (page instanceof Response) return page;
+    const limit = intParam(req.query, 'limit', 20);
+    if (limit instanceof Response) return limit;
+    if (page < 1) return invalid('page', 'must be >= 1');
+    if (limit < 1 || limit > 100) return invalid('limit', 'must be 1-100');
     const all = server.isScenario(EMPTY_SCENARIO)
       ? []
       : userSubmissions(req.userId!)

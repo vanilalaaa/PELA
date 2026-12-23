@@ -1,6 +1,6 @@
 import type { Schemas } from '@pela/api-contract';
 import type { CefrLevel } from '../../../../domain/types';
-import { fail, reply, type FakeServer } from '../../../../core/infrastructure/fakeServer';
+import { fail, reply, typeMismatch, type FakeServer } from '../../../../core/infrastructure/fakeServer';
 import {
   LEARNING_SCENARIOS,
   LEVELS,
@@ -48,7 +48,8 @@ export function registerRoadmapHandlers(server: FakeServer, deps: RoadmapHandler
     const current = await deps.learnerLevel();
     if (!current) return fail(409, 'ONBOARDING_INCOMPLETE');
     const asked = req.query.get('level');
-    if (asked && !LEVELS.includes(asked as CefrLevel)) return fail(422, 'VALIDATION_FAILED', { details: [{ field: 'level', message: 'invalid' }] });
+    // Backend nhận `level` là enum Java (CefrLevel): giá trị lạ → 400 BAD_REQUEST.
+    if (asked !== null && !LEVELS.includes(asked as CefrLevel)) return typeMismatch('level');
     const level = (asked as CefrLevel | null) ?? current;
     const topics = empty() ? [] : deps.model.levelView(req.userId!, level, current).map(roadmapTopicDto);
     return reply(200, { level, currentLevel: current, topics } satisfies { level: CefrLevel; currentLevel: CefrLevel; topics: Schemas['RoadmapTopic'][] });
