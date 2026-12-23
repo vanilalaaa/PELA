@@ -3,6 +3,7 @@ import authFixture from '@pela/fixtures/mock/auth.json';
 import credentials from '@pela/fixtures/mock/credentials.json';
 import { fail, noContent, reply, type FakeServer } from '../../../../core/infrastructure/fakeServer';
 import type { CefrLevel } from '../../../../domain/types';
+import { MOCK_GOOGLE_TOKEN_PREFIX } from './mockGoogleIdentity';
 
 /**
  * Handler của server giả cho /auth/* và /me (Bảng 6.3; DTO theo openapi). `ApiAuthRepository` chạy nguyên vẹn trên đó.
@@ -43,6 +44,21 @@ export interface AuthHandlerDeps {
   username?: () => Promise<string | null>;
   /** Trạng thái onboarding và cấp hiện tại của server giả (một nguồn cho `/me`, khảo sát, Placement, đổi cấp). */
   learnerState?: () => { onboardingStatus: 'surveyPending' | 'placementPending' | 'done'; orientedLevel: CefrLevel | null; cefrLevel: CefrLevel | null };
+  /** Đăng nhập Google lần đầu (tạo tài khoản mới, CO-6): server giả về đầu onboarding và đánh dấu tài khoản Google. */
+  onNewGoogleAccount?: () => Promise<void>;
+}
+
+/** ID token Google giả → email mẫu trong `errorAccounts` để dùng lại đúng lỗi của đăng nhập email (UC-01 2.0.E4, BR-33). */
+const GOOGLE_BLOCKED: Record<string, string> = { suspended: 'suspended@example.com', pendingDeletion: 'deleting@example.com' };
+
+/** Lỗi Bean Validation của body như backend (`SocialLoginRequest`): 422 `VALIDATION_FAILED` kèm danh sách ô. */
+function socialLoginViolations(body: { provider?: unknown; idToken?: unknown; nonce?: unknown }): { field: string; message: string }[] {
+  const out: { field: string; message: string }[] = [];
+  if (body.provider == null) out.push({ field: 'provider', message: 'must not be null' });
+  if (typeof body.idToken !== 'string' || body.idToken.trim() === '') out.push({ field: 'idToken', message: 'must not be blank' });
+  else if (body.idToken.length > 4096) out.push({ field: 'idToken', message: 'size must be between 0 and 4096' });
+  if (typeof body.nonce === 'string' && body.nonce.length > 255) out.push({ field: 'nonce', message: 'size must be between 0 and 255' });
+  return out;
 }
 
 const emailOf = (body: unknown) => String((body as { email?: unknown } | undefined)?.email ?? '').trim().toLowerCase();
@@ -85,6 +101,31 @@ export function registerAuthHandlers(server: FakeServer, deps: AuthHandlerDeps =
       if (blocked) return blocked;
       if ((req.body as { password?: string }).password === CREDENTIALS.wrongPassword) return fail(401, 'INVALID_CREDENTIALS');
       return reply(200, server.sessions.issue(data.me.userId));
+    },
+    { public: true },
+  );
+
+  // UC-01 3.0 (API-3): đổi ID token Google lấy phiên. Token giả `mock-google.<ca>` (mockGoogleIdentity); token khác → 401.
+  server.on(
+    'POST /auth/social-login',
+    async (req) => {
+      const body = (req.body ?? {}) as { provider?: unknown; idToken?: unknown; nonce?: unknown };
+      // Giá trị lạ của enum `provider` không đọc được thành JSON hợp lệ ở backend (HttpMessageNotReadable).
+      if (body.provider != null && body.provider !== 'google') return fail(400, 'MALFORMED_REQUEST', { message: 'Request body is missing or malformed' });
+      const violations = socialLoginViolations(body);
+      if (violations.length > 0) return fail(422, 'VALIDATION_FAILED', { details: violations });
+      const token = String(body.idToken);
+      const kind = token.startsWith(MOCK_GOOGLE_TOKEN_PREFIX) ? token.slice(MOCK_GOOGLE_TOKEN_PREFIX.length) : '';
+      if (kind === 'newUser') {
+        await deps.onNewGoogleAccount?.();
+        return reply<Schemas['TokenResponse']>(200, server.sessions.issue(data.me.userId));
+      }
+      if (kind === 'existing') {
+        return (await deletedAccount(data.me.email)) ?? reply<Schemas['TokenResponse']>(200, server.sessions.issue(data.me.userId));
+      }
+      const blocked = GOOGLE_BLOCKED[kind];
+      if (blocked) return errorFor(blocked, 'login')!;
+      return fail(401, 'INVALID_SOCIAL_TOKEN', { message: 'Social sign-in token is invalid or expired' });
     },
     { public: true },
   );

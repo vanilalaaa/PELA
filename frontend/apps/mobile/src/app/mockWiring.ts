@@ -14,6 +14,7 @@ import { registerChallengeHandlers } from '../features/challenge/infrastructure/
 import { registerProfileHandlers } from '../features/profile/infrastructure/mock/profileHandlers';
 import { communityModel } from '../core/infrastructure/fakeServer/communityModel';
 import { AUTH_FIXTURE, registerAuthHandlers } from '../features/auth/infrastructure/mock/authHandlers';
+import { MOCK_GOOGLE_CASES, createMockGoogleIdentity, useMockGoogleSettings } from '../features/auth/infrastructure/mock/mockGoogleIdentity';
 import { registerListeningHandlers } from '../features/listening/infrastructure/mock/listeningHandlers';
 import { registerWritingHandlers } from '../features/writing/infrastructure/mock/writingHandlers';
 import { registerRoadmapHandlers } from '../features/roadmap/infrastructure/mock/roadmapHandlers';
@@ -45,7 +46,22 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
   const community = communityModel(server);
   const learning = learningModel(server);
   const levels = levelModel(server, learning);
-  registerAuthHandlers(server, { learnerState: () => levels.me(), deletionScheduledAt: async () => community.self().deletionScheduledAt, fullName: async () => community.selfName(), username: async () => community.selfUsername() });
+  // Đăng nhập Google lần đầu: tài khoản mới chưa có mật khẩu (CO-6), bắt đầu từ khảo sát (UC-01 3.0 bước 3 → UC-02).
+  const onNewGoogleAccount = async () => {
+    levels.resetOnboarding();
+    community.setGoogle(true);
+    community.commit();
+    await server.flush();
+    await createWatermelonSurveyDraftStore(getDatabase).clear();
+    await createWatermelonPlacementProgressStore(getDatabase).clear();
+  };
+  registerAuthHandlers(server, {
+    learnerState: () => levels.me(),
+    deletionScheduledAt: async () => community.self().deletionScheduledAt,
+    fullName: async () => community.selfName(),
+    username: async () => community.selfUsername(),
+    onNewGoogleAccount,
+  });
   registerAccountHandlers(server);
   registerProfileHandlers(server, { learnerLevel: async () => levels.currentLevel() });
   registerOnboardingHandlers(server, levels);
@@ -85,6 +101,7 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
 
   return {
     client,
+    googleIdentity: createMockGoogleIdentity(),
     learnerStats: (userId) => learnerStatsPort(server, userId),
     issueSession() {
       const { accessToken, refreshToken } = server.sessions.issue(AUTH_FIXTURE.me.userId);
@@ -130,6 +147,10 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
         await getUseCases().profile.snapshots.clear();
         resetSnapshotResources();
         return next;
+      },
+      googleAccount: {
+        options: MOCK_GOOGLE_CASES,
+        useValue: () => [useMockGoogleSettings((s) => s.value), (next) => useMockGoogleSettings.getState().set(next as (typeof MOCK_GOOGLE_CASES)[number])],
       },
       scenarios: () => server.scenarios(),
       setScenario: (id, active) => server.setScenario(id, active),

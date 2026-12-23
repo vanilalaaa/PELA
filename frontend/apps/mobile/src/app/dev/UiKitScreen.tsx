@@ -97,6 +97,7 @@ function MockSection({ dev }: { dev: DevMockTools }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const [mockMode, setMockMode] = dev.mockMode.useValue();
+  const [googleAccount, setGoogleAccount] = dev.googleAccount.useValue();
   // Kịch bản của server giả (vd. writing.aiFallback); `empty` đi theo nút chế độ Rỗng ở trên nên không liệt kê.
   const [scenarios, setScenarios] = useState(() => dev.scenarios().filter((s) => s.id !== 'empty'));
   const toggleScenario = (id: string, active: boolean) => {
@@ -146,6 +147,19 @@ function MockSection({ dev }: { dev: DevMockTools }) {
         <Button size="sm" variant="soft" label={t('uiKit.resetAccount')} onPress={() => void dev.resetAccount()} testID="uikit-account-reset" />
         <Button size="sm" variant="soft" label={t('uiKit.toggleGoogle')} onPress={() => void dev.toggleGoogleAccount()} testID="uikit-google-toggle" />
         <Button size="sm" variant="soft" label={t('uiKit.resetSocial')} onPress={() => void dev.resetSocial()} testID="uikit-social-reset" />
+      </View>
+      <Text style={{ color: theme.colors.textSecondary, ...theme.typeScale.caption }}>{t('uiKit.googleAccount')}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
+        {dev.googleAccount.options.map((c) => (
+          <Button
+            key={c}
+            size="sm"
+            label={c}
+            variant={googleAccount === c ? 'primary' : 'secondary'}
+            onPress={() => setGoogleAccount(c)}
+            testID={`uikit-google-${c}`}
+          />
+        ))}
       </View>
       <Text style={{ color: theme.colors.textSecondary, ...theme.typeScale.caption }}>{t('uiKit.scenariosHint')}</Text>
       <View style={{ gap: theme.spacing.xs }}>
