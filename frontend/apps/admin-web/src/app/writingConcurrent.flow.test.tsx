@@ -36,6 +36,23 @@ const ready = () => screen.findByText(t('writing.card.heading', { n: 1 }))
 const saveButton = () => screen.getByRole('button', { name: t('writing.save.action') })
 const wait = (ms: number) => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)))
 const reloadButton = () => screen.queryByRole('button', { name: t('writing.preview.reload') })
+/**
+ * Cổng do test mở: yêu cầu giả dừng ở `pass()` tới khi test gọi `open()`. Không dùng hẹn giờ để test không phụ thuộc tốc độ
+ * máy (máy chậm thì 409 về trước khi test kịp gõ hoặc mở hộp thoại).
+ */
+function gate() {
+  let release!: () => void
+  const opened = new Promise<void>((resolve) => (release = resolve))
+  const reached = vi.fn()
+  return {
+    reached,
+    pass: async () => {
+      reached()
+      await opened
+    },
+    open: () => act(async () => release()),
+  }
+}
 const fromB = 'Admin B rewrote this prompt about a weekend trip with friends.'
 /** Admin B sửa thẻ 2 trên server (phiên khác). */
 async function editByB(mock: ReturnType<typeof setup>['mock'], jobId: string) {
@@ -122,17 +139,19 @@ describe('409 trong lúc Admin A đang sửa: không lần tự lưu nào đè b
     await editByB(mock, jobId)
     patch.mockClear()
     const save = mock.import.save.bind(mock.import)
+    const slowSave = gate()
     vi.spyOn(mock.import, 'save').mockImplementation(async (id) => {
-      await new Promise((resolve) => setTimeout(resolve, 400))
+      await slowSave.pass()
       return save(id)
     })
 
     await waitFor(() => expect(saveButton()).toBeEnabled(), { timeout: 4000 })
     fireEvent.click(saveButton())
     // Server chưa trả lời: thẻ đã khóa để chữ gõ thêm không bị bỏ qua khi lưu.
-    await wait(100)
+    await waitFor(() => expect(slowSave.reached).toHaveBeenCalled())
     expect(reloadButton()).not.toBeInTheDocument()
     expect(textBox(0)).toBeDisabled()
+    await slowSave.open()
 
     const reload = await screen.findByRole('button', { name: t('writing.preview.reload') })
     await wait(AUTOSAVE_MS + 300)
@@ -146,17 +165,19 @@ describe('409 trong lúc Admin A đang sửa: không lần tự lưu nào đè b
     await ready()
     await editByB(mock, jobId)
     patch.mockClear()
+    const checking = gate()
     vi.spyOn(mock.import, 'reprocess').mockImplementation(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 300))
+      await checking.pass()
       throw new ApiRequestError(409, 'IMPORT_PREVIEW_CHANGED', 'changed')
     })
 
     fireEvent.click(within(card(1)).getByRole('button', { name: t('writing.card.reprocessAria', { n: 2 }) }))
     // Đang chờ server kiểm lại thẻ 2 (thẻ 1 vẫn sửa được) thì A gõ vào thẻ 1.
-    await wait(100)
+    await waitFor(() => expect(checking.reached).toHaveBeenCalled())
     expect(textBox(0)).toBeEnabled()
     const fromA = 'Admin A typed this while card 2 was being checked.'
     fireEvent.change(textBox(0), { target: { value: fromA } })
+    await checking.open()
     await screen.findByRole('button', { name: t('writing.preview.reload') })
     expect(textBox(0)).toBeDisabled()
     expect(textBox(0)).toHaveValue(fromA)
@@ -180,17 +201,19 @@ describe('Hộp thoại Xóa đang mở khi thẻ bị khóa (review PR #50 lầ
     await ready()
     await editByB(mock, jobId)
     patch.mockClear()
+    const checking = gate()
     vi.spyOn(mock.import, 'reprocess').mockImplementation(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 300))
+      await checking.pass()
       throw new ApiRequestError(409, 'IMPORT_PREVIEW_CHANGED', 'changed')
     })
     const firstText = (textBox(0) as HTMLTextAreaElement).value
 
     fireEvent.click(within(card(1)).getByRole('button', { name: t('writing.card.reprocessAria', { n: 2 }) }))
-    await wait(100)
+    await waitFor(() => expect(checking.reached).toHaveBeenCalled())
     // Trong lúc chờ, A mở hộp thoại Xóa thẻ 1.
     fireEvent.click(within(card(0)).getByRole('button', { name: t('writing.card.deleteAria', { n: 1 }) }))
     expect(await screen.findByText(t('writing.card.deleteTitle'))).toBeInTheDocument()
+    await checking.open()
 
     await screen.findByRole('button', { name: t('writing.preview.reload') })
     await waitFor(() => expect(screen.queryByText(t('writing.card.deleteTitle'))).not.toBeInTheDocument())
