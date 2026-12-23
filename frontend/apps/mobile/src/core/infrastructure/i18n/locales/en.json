@@ -676,6 +676,23 @@
     }
   },
   "lesson": {
+    "explain": {
+      "wordToMeaning": "“{{word}}” means “{{meaning}}”.",
+      "wordToMeaningWrong": "“{{word}}” means “{{meaning}}”, not “{{chosen}}”.",
+      "meaningToWord": "The English word for “{{meaning}}” is “{{word}}”.",
+      "meaningToWordWrong": "The English word for “{{meaning}}” is “{{word}}”, not “{{chosen}}”.",
+      "fillBlank": "The blank needs “{{word}}” ({{meaning}}).",
+      "fillBlankWrong": "The blank needs “{{word}}” ({{meaning}}), not “{{chosen}}”.",
+      "spelling": "“{{meaning}}” is spelled “{{word}}”.",
+      "listen": "The word you heard is “{{word}}” ({{meaning}}).",
+      "listenWrong": "The word you heard is “{{word}}” ({{meaning}}), not “{{chosen}}”.",
+      "wordOnly": "The correct word is “{{word}}”.",
+      "detail": "{{word}} {{extra}}",
+      "example": "Example: {{sentence}}",
+      "exampleWithMeaning": "Example: {{sentence}} ({{meaning}})",
+      "fullSentence": "Full sentence: {{sentence}}",
+      "fullSentenceWithMeaning": "Full sentence: {{sentence}} ({{meaning}})"
+    },
     "exit": "Exit lesson",
     "exitTitle": "Exit the lesson?",
     "exitMessage": "Your progress is saved. Next time you continue from the current question.",

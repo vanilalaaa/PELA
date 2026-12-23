@@ -62,7 +62,7 @@ describe('Api*Repository (server giả): Home, Lộ trình', () => {
 });
 
 describe('Api*Repository (server giả): Bài học', () => {
-  it('nội dung: thẻ và câu hỏi, câu nghe lấy audio từ thẻ, ngưỡng sao 5 mức, giải thích tạm API-62', async () => {
+  it('nội dung: thẻ và câu hỏi, câu nghe lấy audio từ thẻ, ngưỡng sao 5 mức, dữ liệu từ để giải thích (API-62)', async () => {
     const { lesson } = await setup();
     const c = await lesson.getLesson(lessonId(1));
     expect(c).toMatchObject({ topicName: 'Daily Life', lessonOrder: 1, lessonCount: 3, starBands: [20, 40, 60, 80, 100], bestStars: null });
@@ -70,7 +70,7 @@ describe('Api*Repository (server giả): Bài học', () => {
     expect(c.vocabulary).toHaveLength(8);
     const questions = c.items.filter((i) => i.kind === 'question');
     expect(questions).toHaveLength(8);
-    expect(questions.every((q) => q.kind === 'question' && q.correctAnswer && q.explanation)).toBe(true);
+    expect(questions.every((q) => q.kind === 'question' && q.correctAnswer && q.wordInfo?.word && q.wordInfo.meaning)).toBe(true);
     const listen = questions.find((q) => q.kind === 'question' && q.type === 'listen_choose');
     if (listen?.kind === 'question') expect(listen.audioUrl).toMatch(/^mock:\/\/audio\//);
   });

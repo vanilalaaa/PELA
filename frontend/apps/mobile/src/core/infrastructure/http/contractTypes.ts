@@ -14,6 +14,8 @@ type OkBody<K extends keyof operations> = operations[K]['responses'] extends { 2
 export type HomeSummaryDto = OkBody<'getHomeSummary'>;
 export type LessonDto = OkBody<'getLesson'>;
 export type LessonCompleteDto = OkBody<'completeLesson'>;
+/** Câu hỏi của Lesson, kèm `wordInfo` (API-62). */
+export type LessonQuestionDto = NonNullable<LessonDto['items'][number]['question']>;
 
 /** Final Test: `passPercent` (API-50) và `audioUrl` câu nghe (API-63) đã có trong openapi. */
 export type RoadmapTopicDto = Schemas['RoadmapTopic'];

@@ -38,7 +38,7 @@ export const dataSources: Record<FeatureName, DataSource> = {
   onboarding: 'api',
   // /placement-test/* (openapi).
   placement: 'api',
-  // GET /home/summary, /roadmap*, /lessons/*, /topics/{id}/final-test/* (Bảng 6.5, openapi); trường tạm API-62.
+  // GET /home/summary, /roadmap*, /lessons/*, /topics/{id}/final-test/* (Bảng 6.5, openapi); openapi.
   home: 'api',
   roadmap: 'api',
   lesson: 'api',

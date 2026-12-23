@@ -676,6 +676,23 @@
     }
   },
   "lesson": {
+    "explain": {
+      "wordToMeaning": "“{{word}}” nghĩa là “{{meaning}}”.",
+      "wordToMeaningWrong": "“{{word}}” nghĩa là “{{meaning}}”, không phải “{{chosen}}”.",
+      "meaningToWord": "Từ tiếng Anh của “{{meaning}}” là “{{word}}”.",
+      "meaningToWordWrong": "Từ tiếng Anh của “{{meaning}}” là “{{word}}”, không phải “{{chosen}}”.",
+      "fillBlank": "Chỗ trống cần từ “{{word}}” ({{meaning}}).",
+      "fillBlankWrong": "Chỗ trống cần từ “{{word}}” ({{meaning}}), không phải “{{chosen}}”.",
+      "spelling": "“{{meaning}}” viết đúng là “{{word}}”.",
+      "listen": "Từ bạn vừa nghe là “{{word}}” ({{meaning}}).",
+      "listenWrong": "Từ bạn vừa nghe là “{{word}}” ({{meaning}}), không phải “{{chosen}}”.",
+      "wordOnly": "Từ đúng là “{{word}}”.",
+      "detail": "{{word}} {{extra}}",
+      "example": "Ví dụ: {{sentence}}",
+      "exampleWithMeaning": "Ví dụ: {{sentence}} ({{meaning}})",
+      "fullSentence": "Câu đầy đủ: {{sentence}}",
+      "fullSentenceWithMeaning": "Câu đầy đủ: {{sentence}} ({{meaning}})"
+    },
     "exit": "Thoát bài học",
     "exitTitle": "Thoát bài học?",
     "exitMessage": "Tiến độ được giữ. Lần sau bạn học tiếp từ câu đang làm.",

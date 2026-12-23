@@ -12,15 +12,19 @@ const lesson = (items: unknown[]) =>
   ({ lessonId: 'l', topicId: 't', topicName: 'T', topicOrder: 1, lessonOrder: 1, lessonCount: 3, starBands: [20, 40, 60, 80, 100], bestStars: null, items }) as unknown as LessonDto;
 
 describe('toLessonContent (API-62)', () => {
-  it('có explanation thì giữ lại, câu nghe lấy audio của thẻ cùng từ', () => {
-    const c = toLessonContent(lesson([card, question({ explanation: 'ghi chú' })]));
+  it('giữ wordInfo (trường tùy chọn thành null), câu nghe lấy audio của thẻ cùng từ', () => {
+    const wordInfo = { word: 'mother', meaning: 'mẹ', partOfSpeech: 'noun' };
+    const c = toLessonContent(lesson([card, question({ wordInfo })]));
     const q = c.items.find((i) => i.kind === 'question');
-    expect(q).toMatchObject({ explanation: 'ghi chú', audioUrl: 'https://x/mother.mp3' });
+    expect(q).toMatchObject({
+      wordInfo: { word: 'mother', meaning: 'mẹ', partOfSpeech: 'noun', ipa: null, exampleSentence: null, exampleMeaning: null },
+      audioUrl: 'https://x/mother.mp3',
+    });
   });
 
-  it('thiếu explanation thì để null (ẩn dòng Giải thích), vẫn có đáp án đúng', () => {
+  it('thiếu wordInfo thì để null (ẩn dòng Giải thích), vẫn có đáp án đúng', () => {
     const c = toLessonContent(lesson([card, question({})]));
     const q = c.items.find((i) => i.kind === 'question');
-    expect(q).toMatchObject({ explanation: null, correctAnswer: 'a' });
+    expect(q).toMatchObject({ wordInfo: null, correctAnswer: 'a' });
   });
 });

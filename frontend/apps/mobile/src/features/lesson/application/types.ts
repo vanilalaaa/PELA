@@ -1,5 +1,6 @@
 import type { StarBands } from '@pela/domain';
 import type { IsoDateTime, QuestionType, RawAnswer, Uuid, Vocabulary } from '../../../domain/types';
+import type { LessonWordInfo } from './explanation';
 
 /** UC-06 học một Lesson (SRS 4.1.7 Lesson vocab, 4.1.8 Lesson progress). Khuôn đề xuất ở API-9. */
 export interface LessonCardItem {
@@ -22,7 +23,8 @@ export interface LessonQuestionItem {
   prompt: string;
   options: string[];
   correctAnswer: string;
-  explanation: string | null;
+  /** Dữ liệu của từ đang hỏi (API-62); app ghép lời giải thích bằng `lessonExplanation`. */
+  wordInfo: LessonWordInfo | null;
   /** Câu nghe chọn (listen_choose). */
   audioUrl: string | null;
   /** Gợi ý dưới câu điền từ (vd. nghĩa tiếng Việt). */

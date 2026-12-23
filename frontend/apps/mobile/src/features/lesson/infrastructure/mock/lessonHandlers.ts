@@ -3,13 +3,12 @@ import type { CefrLevel } from '../../../../domain/types';
 import { fail, noContent, reply, stableStringify, type FakeServer } from '../../../../core/infrastructure/fakeServer';
 import { learnerStats } from '../../../../core/infrastructure/fakeServer/learnerStats';
 import { LEARNING_SCENARIOS, LEARNING_SETTINGS, type LearningModel } from '../../../../core/infrastructure/fakeServer/learningModel';
-import type { LessonCompleteDto, LessonDto } from '../../../../core/infrastructure/http/contractTypes';
-import type { LessonQuestionDto } from '../../../../core/infrastructure/http/pendingContracts';
+import type { LessonCompleteDto, LessonDto, LessonQuestionDto } from '../../../../core/infrastructure/http/contractTypes';
 
 /**
  * `GET /lessons/{id}`, `PUT …/progress`, `POST …/complete` của server giả (UC-06, BR-21, BR-23, BR-36). Câu hỏi sinh theo
  * luật (`generateItems`, seed = lessonId) từ từ vựng seed; chấm lại từ đáp án thô, sao theo `star.bands`, làm lại chỉ cộng
- * phần tăng; gửi lại cùng `sessionId` trả kết quả cũ (`duplicate`). `explanation` là trường tạm API-62.
+ * phần tăng; gửi lại cùng `sessionId` trả kết quả cũ (`duplicate`). `wordInfo` của câu theo API-62.
  */
 
 export interface LessonHandlerDeps {
@@ -69,7 +68,15 @@ export function registerLessonHandlers(server: FakeServer, deps: LessonHandlerDe
         hint: q.hint,
         answerLength: q.answerLength,
         correctAnswer: q.correctAnswer,
-        explanation: `“${word.word}” nghĩa là ${word.meaning}.`,
+        // API-62: như backend, chỉ trả dữ liệu của từ; app tự ghép câu giải thích.
+        wordInfo: {
+          word: word.word,
+          meaning: word.meaning,
+          partOfSpeech: word.partOfSpeech,
+          ipa: word.ipa,
+          exampleSentence: word.exampleSentence,
+          exampleMeaning: word.exampleMeaning,
+        },
       };
       return { kind: 'question', itemId: q.questionId, question };
     });
