@@ -1,6 +1,6 @@
 /** Bản xem trước Writing khi Admin khác sửa cùng job, và khi xử lý lại từng thẻ (review PR #47). */
 import { ApiRequestError } from '@pela/api-contract'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import sampleTxt from '@pela/fixtures/mock/writing-import.txt?raw'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -9,24 +9,39 @@ import { TestProviders } from '@/test/TestProviders'
 import { vi as t } from '@/test/viText'
 import { createMockWriting } from '@/features/question-bank/infrastructure/mock/createMockWriting'
 import { WritingImportPage } from '@/features/question-bank/presentation/WritingImportPage'
+import { AUTOSAVE_MS } from '@/features/question-bank/presentation/useJobDraft'
 
 function setup(name: string, text = sampleTxt) {
   const mock = createMockWriting()
   const jobId = mock.createJob(name, text)
   const patch = vi.spyOn(mock.import, 'patchPreview')
-  const router = createMemoryRouter([{ path: '/new', element: <WritingImportPage /> }], { initialEntries: [`/new?job=${jobId}`] })
+  const router = createMemoryRouter(
+    [
+      { path: '/new', element: <WritingImportPage /> },
+      { path: '/question-bank', element: <div /> },
+    ],
+    { initialEntries: [`/new?job=${jobId}`] },
+  )
   render(
     <TestProviders writing={{ import: mock.import, catalog: mock.catalog }}>
       <RouterProvider router={router} />
     </TestProviders>,
   )
-  return { mock, jobId, patch, user: userEvent.setup({ pointerEventsCheck: 0 }) }
+  return { mock, jobId, patch, router, user: userEvent.setup({ pointerEventsCheck: 0 }) }
 }
 
 const card = (n: number) => document.getElementById(`writing-card-${n}`)!
 const textBox = (n: number) => within(card(n)).getByLabelText(t('writing.fields.text'))
 const ready = () => screen.findByText(t('writing.card.heading', { n: 1 }))
 const saveButton = () => screen.getByRole('button', { name: t('writing.save.action') })
+const wait = (ms: number) => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)))
+const reloadButton = () => screen.queryByRole('button', { name: t('writing.preview.reload') })
+const fromB = 'Admin B rewrote this prompt about a weekend trip with friends.'
+/** Admin B sửa thẻ 2 trên server (phiên khác). */
+async function editByB(mock: ReturnType<typeof setup>['mock'], jobId: string) {
+  const server = await mock.import.getImport(jobId)
+  await mock.import.patchPreview(jobId, server.items.map((item, i) => (i === 1 ? { ...item, text: fromB } : item)))
+}
 
 describe('409 IMPORT_PREVIEW_CHANGED: Tải lại lấy bản của server', () => {
   it('Admin B sửa thẻ 2 → A Lưu gặp 409 → Tải lại thấy chữ của B → A sửa thẻ 1, PATCH giữ bản của B ở thẻ 2', async () => {
@@ -97,6 +112,65 @@ describe('409 IMPORT_PREVIEW_CHANGED: Tải lại lấy bản của server', () 
     expect(textBox(0)).toBeEnabled()
     expect(textBox(0)).toHaveValue(fromA)
     expect(screen.queryByRole('button', { name: t('writing.preview.reload') })).not.toBeInTheDocument()
+  })
+})
+
+describe('409 trong lúc Admin A đang sửa: không lần tự lưu nào đè bản của Admin B (review PR #50)', () => {
+  it('đang lưu thì các thẻ khóa; lưu trả 409 thì không còn PATCH nào, Tải lại thấy bản của B', async () => {
+    const { mock, jobId, patch } = setup('Writing-previewchanged.txt')
+    await ready()
+    await editByB(mock, jobId)
+    patch.mockClear()
+    const save = mock.import.save.bind(mock.import)
+    vi.spyOn(mock.import, 'save').mockImplementation(async (id) => {
+      await new Promise((resolve) => setTimeout(resolve, 400))
+      return save(id)
+    })
+
+    await waitFor(() => expect(saveButton()).toBeEnabled(), { timeout: 4000 })
+    fireEvent.click(saveButton())
+    // Server chưa trả lời: thẻ đã khóa để chữ gõ thêm không bị bỏ qua khi lưu.
+    await wait(100)
+    expect(reloadButton()).not.toBeInTheDocument()
+    expect(textBox(0)).toBeDisabled()
+
+    const reload = await screen.findByRole('button', { name: t('writing.preview.reload') })
+    await wait(AUTOSAVE_MS + 300)
+    expect(patch).not.toHaveBeenCalled()
+    fireEvent.click(reload)
+    await waitFor(() => expect(textBox(1)).toHaveValue(fromB))
+  })
+
+  it('Xử lý lại trả 409 khi A đang gõ thẻ khác: không gửi bản nháp cũ, chữ của A còn trên thẻ, rời trang vẫn hỏi', async () => {
+    const { mock, jobId, patch, router, user } = setup('Writing-reprocessconflict.txt')
+    await ready()
+    await editByB(mock, jobId)
+    patch.mockClear()
+    vi.spyOn(mock.import, 'reprocess').mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      throw new ApiRequestError(409, 'IMPORT_PREVIEW_CHANGED', 'changed')
+    })
+
+    fireEvent.click(within(card(1)).getByRole('button', { name: t('writing.card.reprocessAria', { n: 2 }) }))
+    // Đang chờ server kiểm lại thẻ 2 (thẻ 1 vẫn sửa được) thì A gõ vào thẻ 1.
+    await wait(100)
+    expect(textBox(0)).toBeEnabled()
+    const fromA = 'Admin A typed this while card 2 was being checked.'
+    fireEvent.change(textBox(0), { target: { value: fromA } })
+    await screen.findByRole('button', { name: t('writing.preview.reload') })
+    expect(textBox(0)).toBeDisabled()
+    expect(textBox(0)).toHaveValue(fromA)
+
+    // Lần tự lưu hẹn 800 ms sau khi gõ không được gửi.
+    await wait(AUTOSAVE_MS + 300)
+    expect(patch).not.toHaveBeenCalled()
+    expect((await mock.import.getImport(jobId)).items[1]!.text).toBe(fromB)
+
+    // Chữ của A chưa lưu: rời trang vẫn hỏi.
+    void act(() => void router.navigate('/question-bank'))
+    expect(await screen.findByText(t('common.unsaved.description'))).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: t('common.unsaved.stay') }))
+    expect(router.state.location.pathname).toBe('/new')
   })
 })
 

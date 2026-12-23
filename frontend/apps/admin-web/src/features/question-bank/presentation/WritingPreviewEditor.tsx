@@ -31,7 +31,7 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
   const { t } = useTranslation()
   const { writing } = useUseCases()
   const invalidate = useInvalidateWriting()
-  const { drafts, update, replace, reset, flush, status, failure: syncFailure, hasUnsaved } = useWritingDraft(job)
+  const { drafts, update, replace, reset, discardPending, flush, status, failure: syncFailure, hasUnsaved } = useWritingDraft(job)
   const qc = useQueryClient()
   const [serverIssues, setServerIssues] = useState<WritingIssue[]>([])
   const [banner, setBanner] = useState<ImportFailure | null>(null)
@@ -39,10 +39,16 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
   const [reprocessing, setReprocessing] = useState<number | null>(null)
   // Khóa thẻ vì bản trên server đã đổi: chỉ mở khi tải lại thành công (tải lại lỗi, vd. mất mạng, vẫn giữ khóa).
   const [staleLock, setStaleLock] = useState(false)
-  const fail = useCallback((failure: ImportFailure) => {
-    setBanner(failure)
-    if (needsReload(failure)) setStaleLock(true)
-  }, [])
+  const fail = useCallback(
+    (failure: ImportFailure) => {
+      setBanner(failure)
+      if (!needsReload(failure)) return
+      setStaleLock(true)
+      // Lần tự lưu đã hẹn (chữ gõ trước khi khóa) sẽ gửi bản nháp cũ đè lên bản của Admin khác: hủy.
+      discardPending()
+    },
+    [discardPending],
+  )
 
   const rules = useMemo(() => ({ topics: options.topics }), [options.topics])
   const clientIssues = useMemo(() => validateWritingItems(drafts, rules), [drafts, rules])
@@ -194,7 +200,8 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
           draft={draft}
           issues={issuesByCard.get(index) ?? NO_ISSUES}
           topics={options.topics}
-          locked={stale || reprocessing === index}
+          // Khóa cả lúc đang lưu: chữ gõ trong lúc chờ server sẽ không được lưu vào kho.
+          locked={stale || save.isPending || reprocessing === index}
           reprocessing={reprocessing === index}
           inFileDuplicate={inSync && hasInFileDuplicate(job.warnings, index)}
           onChange={onChange}
