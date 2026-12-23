@@ -1,14 +1,29 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnswerSheet } from '../../../core/ui/components';
-import type { ExplanationLine } from '../application/explanation';
+import { lessonExplanation } from '../application/explanation';
+import type { LessonQuestionItem } from '../application/types';
 import type { AnswerOutcome } from '../application/lessonSession';
 
 /** Sheet đúng/sai của Lesson. Sai lần 3: chữ riêng (FLOW-18). */
-export function FeedbackSheet({ outcome, explanation, onContinue }: { outcome: AnswerOutcome; explanation: readonly ExplanationLine[]; onContinue: () => void }) {
+export function FeedbackSheet({
+  outcome,
+  item,
+  answer,
+  onContinue,
+}: {
+  outcome: AnswerOutcome;
+  item: LessonQuestionItem;
+  answer: string;
+  onContinue: () => void;
+}) {
   const { t } = useTranslation();
   const ok = outcome.kind === 'correct';
-  const explanationText = explanation.map((l) => t(`lesson.explain.${l.key}`, l.params)).join('\n');
+  // Lời giải thích (API-62): loại từ dịch như thẻ từ (`lesson.pos.*`).
+  const posLabel = (pos: string) => t(`lesson.pos.${pos}`, { defaultValue: pos });
+  const explanationText = lessonExplanation(item, ok, answer, posLabel)
+    .map((l) => t(`lesson.explain.${l.key}`, l.params))
+    .join('\n');
   return (
     <AnswerSheet
       correct={ok}

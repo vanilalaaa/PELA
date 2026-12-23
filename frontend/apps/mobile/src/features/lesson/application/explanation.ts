@@ -47,7 +47,13 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
  * Trường thiếu thì bỏ cả phần đó; không có `wordInfo` hoặc thiếu từ thì không có lời giải thích. Khi sai, câu đầu nhắc lựa
  * chọn của người học (`chosen`) nếu khác đáp án; đáp án đúng đã hiện ở dòng riêng của bảng phản hồi.
  */
-export function lessonExplanation(q: ExplanationInput, correct: boolean, chosen: string | null = null): ExplanationLine[] {
+export function lessonExplanation(
+  q: ExplanationInput,
+  correct: boolean,
+  chosen: string | null = null,
+  /** Tên loại từ theo ngôn ngữ giao diện (server trả `noun`, `verb`…); mặc định giữ nguyên. */
+  posLabel: (pos: string) => string = (pos) => pos,
+): ExplanationLine[] {
   const info = q.wordInfo;
   const word = text(info?.word);
   if (!info || !word) return [];
@@ -81,7 +87,8 @@ export function lessonExplanation(q: ExplanationInput, correct: boolean, chosen:
   }
 
   const ipa = text(info.ipa);
-  const pos = text(info.partOfSpeech);
+  const rawPos = text(info.partOfSpeech);
+  const pos = rawPos ? text(posLabel(rawPos)) : '';
   const extra = [ipa ? `/${ipa.replace(/^\/+|\/+$/g, '')}/` : '', pos].filter(Boolean).join(' · ');
   if (extra) lines.push({ key: 'detail', params: { word, extra } });
 

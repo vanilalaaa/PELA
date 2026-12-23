@@ -182,7 +182,7 @@ export function LessonScreen() {
         <QuestionBody vm={vm} item={item} contentVocab={vocabOf(content, item.vocabId)} />
       </Screen>
       {vm.feedback ? (
-        <FeedbackSheet outcome={vm.feedback.outcome} explanation={vm.feedback.explanation} onContinue={vm.continueAfterFeedback} />
+        <FeedbackSheet outcome={vm.feedback.outcome} item={vm.feedback.item} answer={vm.feedback.answer} onContinue={vm.continueAfterFeedback} />
       ) : null}
       {exitDialog}
     </View>

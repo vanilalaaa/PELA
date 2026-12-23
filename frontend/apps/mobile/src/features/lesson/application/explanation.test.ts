@@ -50,6 +50,12 @@ describe('lessonExplanation', () => {
     expect(keys(noDetail)).toEqual(['wordToMeaning', 'exampleWithMeaning']);
   });
 
+  it('loại từ đổi theo ngôn ngữ giao diện qua posLabel; nhãn rỗng thì bỏ', () => {
+    const q = { type: 'mcq' as const, correctAnswer: 'du lich', wordInfo: INFO };
+    expect(lessonExplanation(q, true, null, (p) => (p === 'verb' ? 'dong tu' : p))[1]).toEqual({ key: 'detail', params: { word: 'travel', extra: '/ˈtræv.əl/ · dong tu' } });
+    expect(lessonExplanation(q, true, null, () => ' ')[1]).toEqual({ key: 'detail', params: { word: 'travel', extra: '/ˈtræv.əl/' } });
+  });
+
   it('không có câu ví dụ thì bỏ dòng ví dụ; không có nghĩa câu thì chỉ câu', () => {
     const q = { type: 'mcq' as const, correctAnswer: 'du lich', wordInfo: { ...INFO, exampleMeaning: null } };
     expect(lessonExplanation(q, true).at(-1)).toEqual({ key: 'example', params: { sentence: 'I travel to Hue every summer.' } });

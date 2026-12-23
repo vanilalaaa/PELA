@@ -14,7 +14,6 @@ import {
   type AnswerOutcome,
   type LessonSessionState,
 } from '../application/lessonSession';
-import { lessonExplanation, type ExplanationLine } from '../application/explanation';
 import { questionNumber, spellingState } from '../application/lessonView';
 import type { LessonContent, LessonItem, LessonQuestionItem } from '../application/types';
 
@@ -27,8 +26,6 @@ export interface Feedback {
   item: LessonQuestionItem;
   answer: string;
   outcome: AnswerOutcome;
-  /** Lời giải thích (API-62), ghép từ `wordInfo` theo loại câu và đúng/sai. */
-  explanation: ExplanationLine[];
 }
 
 /**
@@ -169,7 +166,7 @@ export function useLessonViewModel(lessonId: string, onFinished: (content: Lesso
       const r = answerCurrent(session, content, answer, new Date().toISOString());
       // Lưu ngay đáp án thô; mục kế tiếp hiện sau khi đóng sheet.
       if (userId) void lesson.saveProgress(userId, r.state);
-      setFeedback({ item, answer, outcome: r.outcome, explanation: lessonExplanation(item, r.outcome.kind === 'correct', answer) });
+      setFeedback({ item, answer, outcome: r.outcome });
       pendingRef.current = r.state;
     },
     continueAfterFeedback: () => {
