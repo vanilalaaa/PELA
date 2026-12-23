@@ -891,6 +891,7 @@
       "staleTarget": "Your level has just changed. Please choose the level again.",
       "inProgress": "You have an unfinished level-up test for {{level}}.",
       "resume": "Continue",
+      "chooseAgain": "Choose another level",
       "network": "Could not connect. Check your connection and try again.",
       "unknown": "The service is busy. Try again in a few minutes."
     },

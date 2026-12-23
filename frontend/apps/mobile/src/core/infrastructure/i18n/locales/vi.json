@@ -891,6 +891,7 @@
       "staleTarget": "Cấp của bạn vừa thay đổi. Vui lòng chọn lại cấp muốn đổi.",
       "inProgress": "Bạn đang làm dở bài lên cấp {{level}}.",
       "resume": "Làm tiếp",
+      "chooseAgain": "Chọn lại cấp",
       "network": "Không kết nối được. Kiểm tra mạng rồi thử lại.",
       "unknown": "Hệ thống đang bận. Vui lòng thử lại sau ít phút."
     },

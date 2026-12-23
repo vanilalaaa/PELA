@@ -10,7 +10,7 @@ import { resetSnapshotResources } from '../../../app/hooks/useSnapshotResource';
 import { createSingleFlight } from '../../../core/ui/logic/singleFlight';
 import { isWarning, remainingMs } from '../../../core/application/countdown';
 import type { CefrLevel } from '../../../domain/types';
-import { canStartLevelUp, inCooldown, isConflict, isCooldown, sortedOptions, startErrorOf, type StartError } from '../application/levelUseCases';
+import { canStartLevelUp, inCooldown, isConflict, isCooldown, pickTarget, sortedOptions, startErrorOf, type StartError } from '../application/levelUseCases';
 import { choose, currentQuestion, isLast, next, type LevelUpProgress } from '../application/levelUpProgress';
 import type { LevelOverview, LevelUpResult } from '../application/types';
 
@@ -41,7 +41,7 @@ export function useChangeLevelViewModel() {
     try {
       const o = await level.getOverview();
       setOverview(o);
-      setTarget((t) => t ?? o.inProgress?.targetLevel ?? sortedOptions(o)[0]?.cefrLevel ?? null);
+      setTarget((t) => pickTarget(t, o));
     } catch (e) {
       setError(errKind(e));
     }

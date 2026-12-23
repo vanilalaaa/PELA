@@ -36,6 +36,15 @@ export function sortedOptions(overview: LevelOverview) {
   return [...up, ...down];
 }
 
+/**
+ * Cấp đang chọn sau mỗi lần tải tổng quan: giữ cấp cũ nếu server còn cho chọn; không còn (cấp vừa đổi ở nơi khác,
+ * `INVALID_TARGET_LEVEL`) thì lấy cấp của lượt đang dở, rồi cấp đầu danh sách.
+ */
+export function pickTarget(prev: CefrLevel | null, overview: LevelOverview): CefrLevel | null {
+  if (prev && overview.options.some((o) => o.cefrLevel === prev)) return prev;
+  return overview.inProgress?.targetLevel ?? sortedOptions(overview)[0]?.cefrLevel ?? null;
+}
+
 const code = (e: unknown) => (e as { code?: string } | null)?.code;
 export const isCooldown = (e: unknown) => code(e) === COOLDOWN_ACTIVE;
 export const isConflict = (e: unknown) => (e as { status?: number } | null)?.status === 409;

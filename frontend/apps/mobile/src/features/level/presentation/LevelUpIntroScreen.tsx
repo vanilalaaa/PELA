@@ -7,6 +7,7 @@ import { Button, ChatBubble, IconButton, InlineAlert, Mascot, RankBadge, Screen 
 import { PelaIcon, UIIcon } from '../../../core/ui/icons';
 import { useTheme } from '../../../core/ui/theme';
 import type { RootStackParamList } from '../../../app/navigation/types';
+import { toChangeLevel } from '../../../app/navigation/crossTab';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
 import { TIER } from './tier';
 import { LevelActionError } from './LevelActionError';
@@ -87,7 +88,13 @@ export function LevelUpIntroScreen() {
       </View>
       {!vm.online ? <InlineAlert tone="info" message={t('level.change.offline')} /> : null}
       {vm.actionError ? (
-        <LevelActionError error={vm.actionError} busy={vm.busy === 'start'} onResume={(l) => void vm.start(() => nav.replace('LevelUpTest'), l)} />
+        <LevelActionError
+          error={vm.actionError}
+          busy={vm.busy === 'start'}
+          onResume={(l) => void vm.start(() => nav.replace('LevelUpTest'), l)}
+          // Màn này không có ô chọn cấp: về "Đổi cấp" (tự tải lại tùy chọn khi focus).
+          onChooseAgain={() => nav.popTo(...toChangeLevel())}
+        />
       ) : null}
     </Screen>
   );

@@ -12,9 +12,30 @@ const MESSAGE: Record<Exclude<StartError['kind'], 'inProgress'>, string> = {
   staleTarget: 'level.error.staleTarget',
 };
 
-/** Lỗi khi bắt đầu hoặc xuống cấp (47, 47b). Đang dở bài của cấp khác: kèm nút "Làm tiếp" mở lượt đó. */
-export function LevelActionError({ error, busy, onResume }: { error: StartError; busy: boolean; onResume: (level: CefrLevel) => void }) {
+/**
+ * Lỗi khi bắt đầu hoặc xuống cấp (47, 47b). Đang dở bài của cấp khác: kèm nút "Làm tiếp" mở lượt đó. Cấp vừa đổi ở nơi
+ * khác mà màn không có ô chọn cấp (47b): kèm nút "Chọn lại cấp" khi có `onChooseAgain`.
+ */
+export function LevelActionError({
+  error,
+  busy,
+  onResume,
+  onChooseAgain,
+}: {
+  error: StartError;
+  busy: boolean;
+  onResume: (level: CefrLevel) => void;
+  onChooseAgain?: () => void;
+}) {
   const { t } = useTranslation();
+  if (error.kind === 'staleTarget' && onChooseAgain) {
+    return (
+      <View style={styles.stack}>
+        <InlineAlert message={t(MESSAGE.staleTarget)} />
+        <Button label={t('level.error.chooseAgain')} variant="secondary" onPress={onChooseAgain} testID="level-choose-again" />
+      </View>
+    );
+  }
   if (error.kind !== 'inProgress') return <InlineAlert message={t(MESSAGE[error.kind])} />;
   return (
     <View style={styles.stack}>

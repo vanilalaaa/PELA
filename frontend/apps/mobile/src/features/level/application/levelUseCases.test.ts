@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canStartLevelUp, createLevelUseCases, inCooldown, levelChangeKind, levelGap, levelUpConflictOf, sortedOptions, startErrorOf } from './levelUseCases';
+import { canStartLevelUp, createLevelUseCases, inCooldown, levelChangeKind, levelGap, levelUpConflictOf, pickTarget, sortedOptions, startErrorOf } from './levelUseCases';
 import { choose, next, newLevelUpProgress, parseLevelUpProgress, toSubmitAnswers } from './levelUpProgress';
 import type { LevelOverview, LevelUpTest } from './types';
 
@@ -35,6 +35,16 @@ describe('level rules (BR-28, UC-25)', () => {
   });
   it('Select: cấp cao hơn trước (gần nhất lên đầu), rồi cấp thấp hơn', () => {
     expect(sortedOptions(overview).map((o) => o.cefrLevel)).toEqual(['B2', 'C2', 'A2', 'A1']);
+  });
+  it('pickTarget: giữ cấp còn trong danh sách; cấp không còn thì lấy lượt dở, rồi cấp đầu danh sách', () => {
+    expect(pickTarget('A2', overview)).toBe('A2');
+    expect(pickTarget(null, overview)).toBe('B2');
+    // Cấp đã lên B2 ở thiết bị khác: B2 không còn trong tùy chọn mới.
+    const moved: LevelOverview = { ...overview, currentLevel: 'B2', options: [{ cefrLevel: 'C1', direction: 'up' }, { cefrLevel: 'B1', direction: 'down' }] };
+    expect(pickTarget('B2', moved)).toBe('C1');
+    expect(pickTarget('B2', { ...moved, inProgress: { attemptId: 'x', targetLevel: 'C1' } })).toBe('C1');
+    expect(pickTarget('A1', { ...moved, inProgress: { attemptId: 'x', targetLevel: 'B1' } })).toBe('B1');
+    expect(pickTarget('B2', { ...moved, options: [] })).toBeNull();
   });
 });
 
