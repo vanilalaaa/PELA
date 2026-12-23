@@ -17,6 +17,7 @@ import { ImportSteps } from './ImportSteps'
 import { audioFailureText, failureText } from './listeningErrorText'
 import { SaveBar } from './SaveBar'
 import { useClipsDraft } from './useClipsDraft'
+import { usePreviewLock } from './usePreviewLock'
 import { listeningKeys, useInvalidateListening } from './useListeningData'
 
 /**
@@ -28,14 +29,31 @@ export function PreviewEditor({ job, options }: { job: ImportJob; options: Liste
   const { listening } = useUseCases()
   const qc = useQueryClient()
   const invalidate = useInvalidateListening()
-  const { drafts, update, flush, status, failure: syncFailure, hasUnsaved } = useClipsDraft(job)
+  const { drafts, update, reset, discardPending, flush, status, failure: syncFailure, hasUnsaved } = useClipsDraft(job)
 
   const [generating, setGenerating] = useState<ReadonlySet<string>>(new Set())
   const [audioErrors, setAudioErrors] = useState<Record<string, ImportFailure>>({})
   const [staleMarks, setStaleMarks] = useState<ReadonlySet<string>>(new Set())
   const [serverIssues, setServerIssues] = useState<ImportIssue[]>([])
-  const [banner, setBanner] = useState<ImportFailure | null>(null)
   const [deleteIndex, setDeleteIndex] = useState<number | null>(null)
+  // Bản xem trước vừa bị sửa ở nơi khác (409 IMPORT_PREVIEW_CHANGED từ #51, job không còn sửa được…): khóa các bài tới khi tải lại
+  // thành công, để không lần gửi nào mang bản nháp cũ đè lên bản của Admin khác (dùng chung với Writing).
+  const { banner, setBanner, fail, stale, reload, reloading } = usePreviewLock({
+    status,
+    syncFailure,
+    discardPending,
+    reset,
+    fetchItems: async () =>
+      (await qc.fetchQuery({ queryKey: listeningKeys.job(job.jobId), queryFn: () => listening.import.getImport(job.jobId), staleTime: 0 })).clips.map((c) => c.draft),
+    // Hộp thoại Xóa đang mở từ trước khi khóa: đóng, để không xác nhận xóa trên bản nháp cũ.
+    onLock: () => setDeleteIndex(null),
+    // Lỗi server, đánh dấu "cần tạo lại audio" và lỗi tạo audio gắn với bản nháp cũ.
+    onReloaded: () => {
+      setServerIssues([])
+      setStaleMarks(new Set())
+      setAudioErrors({})
+    },
+  })
 
   // Phản hồi của PATCH …/preview mang trạng thái audio từng bài của server: bỏ các đánh dấu "cần tạo lại" cũ do client giữ (API-39).
   useEffect(() => {
@@ -62,7 +80,6 @@ export function PreviewEditor({ job, options }: { job: ImportJob; options: Liste
   const block = saveBlock(blockJob, issues)
 
   const setJob = (out: ImportJob) => qc.setQueryData(listeningKeys.job(job.jobId), out)
-  const bannerFor = (f: ImportFailure) => setBanner(f)
 
   const generate = async (index: number) => {
     const code = drafts[index]!.clipCode
@@ -77,7 +94,10 @@ export function PreviewEditor({ job, options }: { job: ImportJob; options: Liste
         return next
       })
     } catch (error) {
-      setAudioErrors((e) => ({ ...e, [code]: mapImportError(error) }))
+      const failure = mapImportError(error)
+      // Lỗi cần tải lại (job đã đổi, không còn sửa được): khóa cả bản xem trước thay vì báo ở một bài.
+      if (needsReload(failure)) fail(failure)
+      else setAudioErrors((e) => ({ ...e, [code]: failure }))
     } finally {
       setGenerating((s) => {
         const next = new Set(s)
@@ -97,7 +117,7 @@ export function PreviewEditor({ job, options }: { job: ImportJob; options: Liste
       setJob(out)
       notify.success(t('listening.clip.reprocessed'))
     },
-    onError: (error) => bannerFor(mapImportError(error)),
+    onError: (error) => fail(mapImportError(error)),
   })
 
   const save = useMutation({
@@ -106,6 +126,7 @@ export function PreviewEditor({ job, options }: { job: ImportJob; options: Liste
       return listening.import.save(job.jobId)
     },
     onSuccess: (result) => {
+      setBanner(null)
       notify.success(t('listening.save.done', { count: result.clipIds.length }))
       void invalidate()
     },
@@ -116,13 +137,13 @@ export function PreviewEditor({ job, options }: { job: ImportJob; options: Liste
         setStaleMarks((s) => new Set([...s, ...f.clipIndexes.map((i) => drafts[i]?.clipCode).filter((c): c is string => !!c)]))
       }
       if (f.kind === 'hasErrors') setServerIssues(f.issues)
-      setBanner(f)
+      fail(f)
       void qc.invalidateQueries({ queryKey: listeningKeys.job(job.jobId) })
     },
   })
 
   const confirmDelete = async () => {
-    if (deleteIndex === null) return
+    if (deleteIndex === null || stale) return
     update(drafts.filter((_, i) => i !== deleteIndex))
     setDeleteIndex(null)
     setServerIssues([])
@@ -141,16 +162,9 @@ export function PreviewEditor({ job, options }: { job: ImportJob; options: Liste
         <div className="mx-7 mt-5">
           <InlineAlert>
             <span>{failureText(banner, t)}</span>
-            {needsReload(banner) ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                className="ml-3"
-                onClick={() => {
-                  setBanner(null)
-                  void invalidate()
-                }}
-              >
+            {/* Lỗi nào cũng giữ nút Tải lại khi bản xem trước đang khóa (vd. tải lại vừa lỗi mạng). */}
+            {stale ? (
+              <Button variant="secondary" size="sm" className="ml-3" disabled={reloading} onClick={() => void reload()}>
                 {t('listening.preview.reload')}
               </Button>
             ) : null}
@@ -163,13 +177,25 @@ export function PreviewEditor({ job, options }: { job: ImportJob; options: Liste
           <InlineAlert tone="info">{t('listening.preview.staleAudio', { count: staleCount })}</InlineAlert>
         </div>
       ) : null}
-      {status === 'failed' && syncFailure ? (
+      {status === 'failed' && syncFailure && !banner ? (
         <div className="mx-7 mt-5">
           <InlineAlert>
-            <span>{t('listening.preview.failed')}</span>
-            <Button variant="secondary" size="sm" className="ml-3" onClick={() => void flush()}>
-              {t('listening.preview.retry')}
-            </Button>
+            {needsReload(syncFailure) ? (
+              // Tự lưu bị từ chối vì bản trên server đã đổi: "Thử lại" sẽ gửi lại bản cũ, nên chỉ cho tải lại.
+              <>
+                <span>{failureText(syncFailure, t)}</span>
+                <Button variant="secondary" size="sm" className="ml-3" disabled={reloading} onClick={() => void reload()}>
+                  {t('listening.preview.reload')}
+                </Button>
+              </>
+            ) : (
+              <>
+                <span>{t('listening.preview.failed')}</span>
+                <Button variant="secondary" size="sm" className="ml-3" onClick={() => void flush()}>
+                  {t('listening.preview.retry')}
+                </Button>
+              </>
+            )}
           </InlineAlert>
         </div>
       ) : null}
@@ -177,7 +203,13 @@ export function PreviewEditor({ job, options }: { job: ImportJob; options: Liste
       {viewClips.map(({ draft, audio, state }, index) => {
         const mine = clipIssues(index)
         const code = draft.clipCode
-        const blockedReason = mine.length > 0 ? t('listening.audio.blockedIssues', { count: mine.length }) : status === 'dirty' || status === 'saving' ? t('listening.audio.blockedSaving') : null
+        const blockedReason = stale
+          ? t('listening.audio.blockedReload')
+          : mine.length > 0
+            ? t('listening.audio.blockedIssues', { count: mine.length })
+            : status === 'dirty' || status === 'saving'
+              ? t('listening.audio.blockedSaving')
+              : null
         const error = audioErrors[code]
         return (
           <ClipCard
@@ -188,7 +220,8 @@ export function PreviewEditor({ job, options }: { job: ImportJob; options: Liste
             audio={audio}
             audioState={state}
             generating={generating.has(code)}
-            locked={generating.has(code)}
+            // Khóa khi bản xem trước cần tải lại và trong lúc đang lưu (chữ gõ lúc chờ server sẽ không được lưu vào kho).
+            locked={stale || save.isPending || generating.has(code)}
             issues={mine}
             voices={options.voices}
             topics={options.topics}
@@ -206,9 +239,10 @@ export function PreviewEditor({ job, options }: { job: ImportJob; options: Liste
         )
       })}
       <div className="h-6" />
-      <SaveBar ns="listening" block={block} sync={status} saving={save.isPending} onSave={() => save.mutate()} />
+      <SaveBar ns="listening" block={stale ? { kind: 'readOnly' } : block} sync={status} saving={save.isPending} onSave={() => save.mutate()} />
       <ConfirmDialog
-        open={deleteIndex !== null}
+        // Bản xem trước bị khóa (kể cả do tự lưu bị từ chối) thì hộp thoại không mở.
+        open={deleteIndex !== null && !stale}
         onOpenChange={(open) => !open && setDeleteIndex(null)}
         title={t('listening.clip.deleteTitle')}
         description={t('listening.clip.deleteBody')}
