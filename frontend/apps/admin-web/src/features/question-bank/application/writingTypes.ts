@@ -85,3 +85,9 @@ export interface WritingOptions {
   /** null = chưa biết, client bỏ qua kiểm dung lượng và để server quyết (`FILE_TOO_LARGE`). */
   limits: { maxFileBytes: number | null }
 }
+
+/** Kết quả nhập thủ công (`POST /admin/question-bank`): đề đã tạo và các đề có sẵn giống nó (server tính, không chặn lưu). */
+export interface WritingCreated {
+  item: SavedWritingItem
+  duplicates: WritingDuplicate[]
+}

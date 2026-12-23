@@ -975,6 +975,10 @@
       "objectPathInvalid": "Tệp tải lên không hợp lệ. Vui lòng chọn tệp và tải lên lại."
     },
     "manual": {
+      "createdDuplicateTitle": "Đề vừa tạo giống đề có sẵn",
+      "createdDuplicateBody": "Đề đã được lưu. Vui lòng kiểm tra đề giống bên dưới; nếu trùng, có thể sửa hoặc Ngừng sử dụng một trong hai đề.",
+      "openCreated": "Mở đề vừa tạo",
+      "backToList": "Về danh sách",
       "title": "Nhập thủ công một đề",
       "subtitle": "Nhập một đề Writing trực tiếp, không qua tệp.",
       "done": "Đã lưu đề vào kho."

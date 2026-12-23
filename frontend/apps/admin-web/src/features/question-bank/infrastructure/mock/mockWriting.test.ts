@@ -240,13 +240,22 @@ describe('mock Writing: danh sách, sửa, ngừng sử dụng', () => {
 
   it('ngừng sử dụng đặt retired kèm retiredAt, gọi lại vẫn 200; nhập thủ công tạo đề active', async () => {
     const m = createMockWriting()
-    const created = await m.import.createItem(input())
+    const { item: created, duplicates } = await m.import.createItem(input())
     expect(created.status).toBe('active')
+    expect(duplicates).toEqual([])
     const retired = await m.import.retireItem(created.itemId)
     expect(retired).toMatchObject({ status: 'retired' })
     expect(retired.retiredAt).not.toBeNull()
     expect((await m.import.retireItem(created.itemId)).retiredAt).toBe(retired.retiredAt)
     expect((await m.import.getItem(created.itemId)).status).toBe('retired')
+  })
+
+  it('nhập thủ công đề giống đề có sẵn: trả duplicates (không tính chính đề vừa tạo)', async () => {
+    const m = createMockWriting()
+    const seed = adminData.seedItems[1]!
+    const { item, duplicates } = await m.import.createItem(input({ text: seed.text }))
+    expect(duplicates.map((d) => d.itemId)).toContain(seed.itemId)
+    expect(duplicates.map((d) => d.itemId)).not.toContain(item.itemId)
   })
 
   it('options và dải job từ kho giả', async () => {
@@ -262,7 +271,7 @@ describe('mock Writing: danh sách, sửa, ngừng sử dụng', () => {
     const mem = new Map<string, string>()
     const storage: StorageLike = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => void mem.set(k, v) }
     const a = createMockWriting({ storage })
-    const created = await a.import.createItem(input())
+    const { item: created } = await a.import.createItem(input())
     const b = createMockWriting({ storage })
     expect((await b.import.getItem(created.itemId)).text).toBe(created.text)
     b.reset()

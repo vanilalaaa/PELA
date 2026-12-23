@@ -1,5 +1,5 @@
 import type { Page } from './types'
-import type { SavedWritingItem, WritingItemDraft, WritingItemInput, WritingJob, WritingListItem, WritingListQuery, WritingOptions, WritingSaveResult } from './writingTypes'
+import type { SavedWritingItem, WritingCreated, WritingItemDraft, WritingItemInput, WritingJob, WritingListItem, WritingListQuery, WritingOptions, WritingSaveResult } from './writingTypes'
 
 /** Nhập, xem trước, lưu và sửa đề Writing (openapi, PR #45). */
 export interface WritingImportPort {
@@ -18,7 +18,7 @@ export interface WritingImportPort {
   /** Không hoàn tác; làm hết hạn cache AI của Writing (BR-25). */
   retireItem(itemId: string): Promise<SavedWritingItem>
   /** Nhập thủ công một đề (UC-19 E2; API-37, chỉ có khi `capabilities.manualEntry`). */
-  createItem(input: WritingItemInput): Promise<SavedWritingItem>
+  createItem(input: WritingItemInput): Promise<WritingCreated>
 }
 
 /** Phần catalog có thể thiếu endpoint: giao diện ẩn phần không có (chế độ API). */

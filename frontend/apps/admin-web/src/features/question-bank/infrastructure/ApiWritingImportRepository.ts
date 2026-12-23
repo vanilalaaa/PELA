@@ -51,7 +51,7 @@ export function createApiWritingImportRepository(client: PelaClient, uploader: F
     },
     async createItem(input) {
       const out = await sendRequired(() => client.POST('/admin/question-bank', { body: toCreateBody(input) }))
-      return toSavedItem(out.item)
+      return { item: toSavedItem(out.item), duplicates: out.duplicates.map((d) => ({ itemId: d.itemId, similarity: d.similarity })) }
     },
   }
 }
