@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../theme';
 import { PelaIcon } from '../icons';
+import { joinSentences } from '../logic/joinSentences';
 
 export type InlineAlertTone = 'warn' | 'info';
 
@@ -34,7 +35,7 @@ export function InlineAlert({ tone = 'warn', message, title, large = false, deta
       accessible={!action}
       accessibilityRole={warn ? 'alert' : 'text'}
       accessibilityLiveRegion={warn ? 'assertive' : 'polite'}
-      accessibilityLabel={[title, message, detail].filter(Boolean).join('. ')}
+      accessibilityLabel={joinSentences([title, message, detail])}
       style={[
         styles.box,
         large ? styles.boxLarge : null,
