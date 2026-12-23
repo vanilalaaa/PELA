@@ -62,3 +62,38 @@ describe('409 IMPORT_PREVIEW_CHANGED: Tải lại lấy bản của server', () 
     expect(after.items[1]!.text).toBe(fromB)
   })
 })
+
+describe('Xử lý lại từng thẻ: cảnh báo cả job cập nhật theo server', () => {
+  const THREE = [
+    '1. [Travel - email] Write an email to a friend about your last holiday at the beach and what you did there. (~20-40 words)',
+    '2. [Travel - email] Write an email to a friend about your last holiday at the beach and what you did. (~20-40 words)',
+    '3. [Work - paragraph] Describe a typical morning at your office and the first tasks you usually do. (~20-40 words)',
+  ].join('\n')
+  const unavailable = () => screen.queryByText(t('writing.warnings.DUPLICATE_CHECK_UNAVAILABLE'))
+  const inFile = (n: number) => within(card(n)).queryByText(t('writing.warnings.DUPLICATE_IN_FILE'))
+  const reprocess = async (n: number) => {
+    fireEvent.click(within(card(n)).getByRole('button', { name: t('writing.card.reprocessAria', { n: n + 1 }) }))
+    await waitFor(() => expect(within(card(n)).getByRole('button', { name: t('writing.card.reprocessAria', { n: n + 1 }) })).toBeEnabled())
+  }
+
+  it('dupcheckfail: banner còn tới khi thẻ cuối kiểm xong; trùng trong tệp hiện khi cả hai thẻ giống nhau đã được kiểm', async () => {
+    setup('Writing-dupcheckfail.txt', THREE)
+    await ready()
+    expect(unavailable()).toBeInTheDocument()
+    expect(inFile(0)).not.toBeInTheDocument()
+
+    await reprocess(0)
+    expect(unavailable()).toBeInTheDocument()
+    expect(inFile(0)).not.toBeInTheDocument()
+
+    await reprocess(1)
+    expect(unavailable()).toBeInTheDocument()
+    await waitFor(() => expect(inFile(0)).toBeInTheDocument())
+    expect(inFile(1)).toBeInTheDocument()
+    expect(inFile(2)).not.toBeInTheDocument()
+
+    await reprocess(2)
+    await waitFor(() => expect(unavailable()).not.toBeInTheDocument())
+    expect(inFile(0)).toBeInTheDocument()
+  })
+})

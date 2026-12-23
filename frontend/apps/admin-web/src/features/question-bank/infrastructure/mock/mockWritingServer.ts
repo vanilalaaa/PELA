@@ -143,13 +143,14 @@ export function createMockWritingServer(options: MockWritingServerOptions) {
   /** Cảnh báo của job (openapi `warnings`): lỗi luật theo thẻ, trùng trong tệp, cảnh báo cả tệp. */
   function warningsOf(j: StoredWritingJob): WritingWarningDto[] {
     const out: WritingWarningDto[] = validateWritingItems(j.items.map(toDraft), rules()).map((i) => ({ itemIndex: i.itemIndex, field: i.field, code: i.code, message: i.code }))
-    if (j.fileName.toLowerCase().includes(markers.duplicateCheckUnavailable)) {
+    // Như backend: thẻ chưa có embedding thì không so được; cảnh báo cả tệp chỉ hết khi mọi thẻ đã kiểm.
+    const checked = (text: string) => !j.checkedTexts || j.checkedTexts.includes(text)
+    if (!j.items.every((item) => checked(item.text))) {
       out.push({ itemIndex: null, field: 'text', code: 'DUPLICATE_CHECK_UNAVAILABLE', message: 'Duplicate check is unavailable; recheck each prompt later' })
-      return out
     }
     j.items.forEach((a, i) =>
       j.items.forEach((b, k) => {
-        if (i === k) return
+        if (i === k || !checked(a.text) || !checked(b.text)) return
         const sim = similarity(a.text, b.text)
         if (sim >= adminData.duplicateThreshold) out.push({ itemIndex: i, field: 'text', code: 'DUPLICATE_IN_FILE', message: `Similar to prompt #${k + 1} in this file (similarity ${sim.toFixed(2)})` })
       }),
@@ -274,6 +275,8 @@ export function createMockWritingServer(options: MockWritingServerOptions) {
       originals: items.map((i) => ({ ...i })),
       embedFailLeft: lower.includes(markers.embedFailOnce) ? 1 : 0,
       previewChangedLeft: lower.includes(markers.previewChangedOnce) ? 1 : 0,
+      // Mốc dupcheckfail: dịch vụ embedding lỗi lúc trích, chưa thẻ nào được kiểm trùng.
+      ...(lower.includes(markers.duplicateCheckUnavailable) ? { checkedTexts: [] } : {}),
       savedItemIds: [],
     }
     d().jobs[job.jobId] = job
@@ -325,6 +328,7 @@ export function createMockWritingServer(options: MockWritingServerOptions) {
       // Kiểm lại một thẻ: quay về bản trích gốc, AI đề xuất lại ghi chú chấm nếu bản gốc không có ghi chú từ tệp.
       const fresh: StoredItem = original.noteSource === 'file' ? { ...original } : { ...original, scoringNote: aiNoteFor(original.questionType), noteSource: 'ai' }
       j.items[body.itemIndex] = withDuplicates(fresh)
+      if (j.checkedTexts && !j.checkedTexts.includes(fresh.text)) j.checkedTexts = [...j.checkedTexts, fresh.text]
       j.attempts += 1
       store.save()
       return reply(200, jobDto(j))

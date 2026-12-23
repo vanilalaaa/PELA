@@ -53,6 +53,8 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
     },
     onMutate: (index) => setReprocessing(index),
     onSuccess: (out, index) => {
+      // Cảnh báo cả job (chưa kiểm trùng, trùng trong tệp) do server tính lại: đưa job mới vào cache.
+      qc.setQueryData(writingKeys.job(job.jobId), out)
       replace(out.items)
       notify.success(t('writing.card.reprocessed', { n: index + 1 }))
     },

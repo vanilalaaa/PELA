@@ -48,6 +48,11 @@ export interface StoredWritingJob {
   embedFailLeft: number
   /** Số lần lưu đầu còn bị 409 IMPORT_PREVIEW_CHANGED (mốc `previewchanged`). */
   previewChangedLeft?: number
+  /**
+   * Mốc `dupcheckfail`: nội dung các thẻ đã kiểm trùng xong (như embedding đã có ở backend). Thẻ đổi nội dung thì coi như chưa
+   * kiểm. Không có trường này = mọi thẻ đã kiểm.
+   */
+  checkedTexts?: string[]
   savedItemIds: string[]
 }
 
