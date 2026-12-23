@@ -1,5 +1,5 @@
-import type { Schemas } from '@pela/api-contract'
-import { sortFields, type SortDir } from '@/core/application/sortContract'
+import type { operations } from '@pela/api-contract'
+import { sortFields, type QuerySortField, type SortDir } from '@/core/application/sortContract'
 
 export const CEFR_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const
 export type CefrLevel = (typeof CEFR_LEVELS)[number]
@@ -26,12 +26,10 @@ export interface Learner {
 }
 
 /**
- * Trường sắp xếp `GET /admin/users` (openapi listLearners): tham số `sort` chỉ khai `string` kèm pattern, danh sách trường nằm ở mô
- * tả ("trường ∈ fullName, email, createdAt, cefrLevel, status"; trường khác → 422) nên chưa sinh được kiểu; API-78 đề nghị đổi
- * thành enum. Tới lúc đó giới hạn bằng khóa của `AdminUserRow` để không gõ nhầm tên trường. Không có `lessonsCompleted`.
+ * Trường sắp xếp `GET /admin/users`, rút từ enum `sort` của openapi (API-78, PR #48). `Record` buộc khai đủ: openapi đổi enum thì
+ * báo lỗi biên dịch. Không có `lessonsCompleted`.
  */
-type UserRowKey<K extends keyof Schemas['AdminUserRow']> = K
-export type LearnerSortField = UserRowKey<'fullName' | 'email' | 'createdAt' | 'cefrLevel' | 'status'>
+export type LearnerSortField = QuerySortField<NonNullable<operations['listLearners']['parameters']['query']>>
 export const LEARNER_SORT_FIELDS = sortFields<LearnerSortField>({ fullName: true, email: true, createdAt: true, cefrLevel: true, status: true })
 
 export interface LearnerListQuery {
@@ -54,15 +52,23 @@ export interface LearnerPage {
 }
 
 /** Nguồn của một hoạt động học (`star_event.source`, openapi). */
-export const ACTIVITY_SOURCES = ['lesson', 'daily', 'weekly', 'writing', 'listening'] as const
-export type ActivitySource = (typeof ACTIVITY_SOURCES)[number]
+type ApiActivitySource = NonNullable<operations['getLearner']['responses'][200]['content']['application/json']['activity'][number]['source']>
+/** Nguồn của enum openapi (API-76); `Record` buộc khai đủ, openapi thêm nguồn thì báo lỗi biên dịch tới khi có nhãn. */
+const SOURCE_SET: Record<ApiActivitySource, true> = { lesson: true, daily: true, weekly: true, writing: true, listening: true, final_test: true }
+export const ACTIVITY_SOURCES = Object.keys(SOURCE_SET) as ApiActivitySource[]
+/** `other`: nguồn server trả mà bản này chưa biết; hiện nhãn chung trung tính. */
+export type ActivitySource = ApiActivitySource | 'other'
 
 export interface LearnerActivity {
   /** Khóa ổn định cho danh sách (server không có id riêng). */
   key: string
   source: ActivitySource
-  /** Tên Lesson / bài nghe / đề Writing; null khi server chưa trả (API-76): giao diện chỉ ghi nhãn theo nguồn. */
+  /** Bài học, Final Test: tên Topic; bài nghe; đề Writing. null khi server không trả: chỉ ghi nhãn theo nguồn. */
   title: string | null
+  /** Chỉ Bài học: thứ tự Lesson trong Topic. */
+  lessonOrder: number | null
+  /** Chỉ Final Test: đạt hay không (Final Test không cộng sao). */
+  passed: boolean | null
   stars: number
   occurredAt: string
 }

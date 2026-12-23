@@ -3,6 +3,7 @@ import data from '@pela/fixtures/mock/learners-admin.json'
 import { describe, expect, it } from 'vitest'
 import type { LearnerListQuery } from '../../application/types'
 import { createMockLearners } from './createMockLearners'
+import { createMockLearnersServer } from './mockLearnersServer'
 import { sampleId, seedId } from './mockLearnersStore'
 
 const NOW = Date.parse('2026-12-03T05:00:00Z') // 12:00 ngày 03/12/2026 giờ Việt Nam
@@ -26,9 +27,12 @@ describe('mock Tài khoản người học: danh sách', () => {
     for (const field of ['fullName', 'email', 'createdAt', 'cefrLevel', 'status']) {
       expect((await learners.list(query({ sort: { field, dir: 'asc' } }))).total).toBe(48)
     }
-    for (const field of ['lessonsCompleted', 'username', '']) {
-      const e = await reject(learners.list(query({ sort: { field, dir: 'desc' } })))
-      expect([e.status, e.code, e.details]).toEqual([422, 'VALIDATION_FAILED', [{ field: 'sort', code: 'INVALID' }]])
+    // Gọi thẳng server giả: repository đã lọc trường theo enum trước khi gửi.
+    const server = createMockLearnersServer({ now: () => NOW })
+    for (const sort of ['lessonsCompleted:desc', 'username:asc', ':desc', 'fullName:up']) {
+      const res = await server.fetch(new Request(`http://mock.pela.local/v1/admin/users?sort=${sort}`))
+      expect(res.status, sort).toBe(422)
+      expect((await res.json()).error).toMatchObject({ code: 'VALIDATION_FAILED', details: [{ field: 'sort', code: 'INVALID' }] })
     }
   })
 

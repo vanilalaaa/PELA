@@ -23,6 +23,8 @@ export interface WritingItemFormProps {
   readOnly?: boolean
   /** Tắt nút lưu (kèm lý do) khi chưa có thay đổi so với `initial` (sửa đề đã lưu). */
   requireChange?: boolean
+  /** Loại bài, topic, level chỉ xem (sửa đề đã lưu). */
+  classifyReadOnly?: boolean
   /** Lỗi theo trường do server báo (422) và lỗi chung (503, mất mạng…). */
   serverIssues?: readonly WritingIssue[]
   banner?: ReactNode
@@ -40,7 +42,7 @@ const same = (a: WritingItemInput, b: WritingItemInput) => JSON.stringify(a) ===
  * Form một đề Writing đã có hoặc nhập thủ công (UC-19 E2, A1). Kiểm bằng `validateWritingItem` (dùng chung với server); lỗi hiện
  * dưới ô sau lần bấm lưu đầu tiên, rồi cập nhật theo từng thay đổi. Server vẫn là nguồn đúng: lỗi 422 gộp vào.
  */
-export function WritingItemForm({ initial, topics, saveLabel, pendingLabel, saving, saved = false, readOnly = false, requireChange = false, serverIssues = [], banner, cancelTo, headerActions, heading, onSave }: WritingItemFormProps) {
+export function WritingItemForm({ initial, topics, saveLabel, pendingLabel, saving, saved = false, readOnly = false, requireChange = false, classifyReadOnly = false, serverIssues = [], banner, cancelTo, headerActions, heading, onSave }: WritingItemFormProps) {
   const { t } = useTranslation()
   const [value, setValue] = useState<WritingItemInput>(initial)
   const [attempted, setAttempted] = useState(false)
@@ -92,6 +94,7 @@ export function WritingItemForm({ initial, topics, saveLabel, pendingLabel, savi
           issues={attempted || serverIssues.length > 0 ? issues : []}
           topics={topics}
           disabled={readOnly || saving}
+          classifyReadOnly={classifyReadOnly}
         />
         {readOnly ? (
           <InlineAlert tone="info">{t('writing.edit.retiredNote')}</InlineAlert>

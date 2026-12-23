@@ -1,7 +1,7 @@
 /** Chế độ API của Listening: phần không có trong thiết kế (đổi thứ tự API-26, giọng và giới hạn API-30, dải job API-31) bị ẩn. */
 import { createPelaClient } from '@pela/api-contract'
 import sampleCsv from '@pela/fixtures/mock/listening-import.csv?raw'
-import { render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { createApiListeningCatalogRepository } from '@/features/question-bank/infrastructure/ApiListeningCatalogRepository'
@@ -20,20 +20,37 @@ const ONE_CLIP_CSV = sampleCsv
   .filter((line, i) => i === 0 || line.startsWith('A1-DLF-01,'))
   .join('\n')
 
-const ROWS = [1, 2, 3].map((n) => ({ clipId: `c${n}`, title: `Bài nghe ${n}`, topic: 'Daily Life', cefrLevel: 'A1', questionCount: 2, durationSec: 30, orderIndex: n, status: 'published', audioStatus: 'ready', createdAt: '2026-12-01T00:00:00Z' }))
+// Dòng theo openapi sau PR #48 (API-77): có thời lượng, thứ tự, trạng thái audio; bài 3 chưa có audio.
+const ROWS = [1, 2, 3].map((n) => ({
+  itemId: `c${n}`,
+  skill: 'listening',
+  title: `Bài nghe ${n}`,
+  topic: 'Daily Life',
+  cefrLevel: 'A1',
+  questionCount: 2,
+  status: 'active',
+  createdAt: '2026-12-01T00:00:00Z',
+  durationSec: 60 + n,
+  orderIndex: n,
+  audioStatus: n === 3 ? 'missing' : 'ready',
+}))
+const OPTIONS = { voices: ['Kore', 'Puck'], topics: ['Daily Life', 'Travel'], limits: { maxSpeakers: 2, maxTranscriptChars: 3000, maxCsvBytes: 2097152, maxFileBytes: 5242880 } }
 
-/** Catalog thật chạy trên fetch giả; mọi lời gọi được ghi lại để chứng minh không có request nào cho phần bị ẩn. */
+/** Catalog thật chạy trên fetch giả theo openapi (PR #45); mọi lời gọi được ghi lại. */
 function apiCatalog() {
   const calls: string[] = []
+  const urls: URL[] = []
   const fetchFn = vi.fn(async (req: Request) => {
-    calls.push(`${req.method} ${new URL(req.url).pathname}`)
-    return new Response(JSON.stringify({ items: ROWS, total: ROWS.length }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    const path = new URL(req.url).pathname
+    calls.push(`${req.method} ${path}`)
+    urls.push(new URL(req.url))
+    const body = path.endsWith('/admin/listening/options') ? OPTIONS : path.endsWith('/admin/imports') ? { items: [], page: 1, limit: 20, total: 0 } : { items: ROWS, page: 1, limit: 20, total: ROWS.length }
+    return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
   })
-  return { catalog: createApiListeningCatalogRepository(createPelaClient('https://api.example.test/v1', [], { fetch: fetchFn })), calls }
+  return { catalog: createApiListeningCatalogRepository(createPelaClient('https://api.example.test/v1', [], { fetch: fetchFn })), calls, urls }
 }
 
-const ORDER_HINTS = ['needTopicLevel', 'needPublished', 'needNoSearch', 'active'] as const
-// Lọc đủ điều kiện để đổi thứ tự bật nếu có API-26 (topic + level + đã đăng, không tìm kiếm).
+// Lọc đủ điều kiện để đổi thứ tự bật nếu danh sách có `orderIndex` (topic + level + đang dùng, không tìm kiếm).
 const SORTABLE_URL = '/question-bank?tab=listening&topic=Daily+Life&cefrLevel=A1&status=published'
 
 function renderList(path: string, catalog: ReturnType<typeof apiCatalog>['catalog'] | ReturnType<typeof createMockListening>['catalog'], importPort = createMockListening().import) {
@@ -45,42 +62,47 @@ function renderList(path: string, catalog: ReturnType<typeof apiCatalog>['catalo
   )
 }
 
-describe('Listening ở chế độ API: phần ngoài thiết kế bị ẩn', () => {
-  it('danh sách: không có đổi thứ tự (API-26): không tay nắm, không nút Lên/Xuống, không gợi ý hay nhãn "đang bật"', async () => {
-    const { catalog, calls } = apiCatalog()
-    expect(catalog.capabilities.reorder).toBe(false)
+describe('Listening ở chế độ API (openapi sau PR #48, API-77)', () => {
+  it('danh sách: có cột thời lượng, sắp xếp theo cột, nhãn "Chưa có audio" theo audioStatus; lọc đủ điều kiện thì đổi thứ tự được', async () => {
+    const { catalog, urls } = apiCatalog()
+    expect(catalog.capabilities).toMatchObject({ reorder: true, listExtras: true, clipReprocess: false })
     renderList(SORTABLE_URL, catalog)
-    expect(await screen.findByText('Bài nghe 1')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Chuyển .* (lên|xuống)/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: new RegExp(t('table.reorderHandle', { name: '' }).trim()) })).not.toBeInTheDocument()
-    expect(screen.queryByRole('columnheader', { name: t('table.orderColumn') })).not.toBeInTheDocument()
-    for (const key of ORDER_HINTS) expect(screen.queryByText(t(`listening.list.order.${key}`, { count: 3, max: 50 }))).not.toBeInTheDocument()
-    expect(new Set(calls)).toEqual(new Set(['GET /v1/admin/question-bank']))
-  })
-
-  it('đối chứng: cùng đường dẫn với mock (có API-26) thì có nhãn đổi thứ tự, nên các khẳng định ẩn ở trên có ý nghĩa', async () => {
-    const mock = createMockListening()
-    renderList('/question-bank?topic=Daily+Life&cefrLevel=A1&status=published', mock.catalog, mock.import)
+    await waitFor(() => expect(screen.getByText('Bài nghe 1')).toBeInTheDocument())
     expect(await screen.findByText(t('listening.list.order.active'))).toBeInTheDocument()
+    expect(screen.getAllByText(t('listening.list.noAudio'))).toHaveLength(1)
+    // Chế độ đổi thứ tự: tải cả nhóm theo orderIndex.
+    const last = urls.filter((u) => u.pathname.endsWith('/admin/question-bank')).at(-1)!
+    expect(last.searchParams.get('sort')).toBe('orderIndex:asc')
+    expect(last.searchParams.get('limit')).toBe('51')
   })
 
-  it('danh sách: không có dải "Bản nhập đang chạy" (API-31) và không gọi job; không có bộ lọc topic (API-30)', async () => {
+  it('danh sách thường: sắp xếp trên URL được gửi theo enum; trường không thuộc bài nghe (taskType) bị bỏ', async () => {
+    const a = apiCatalog()
+    renderList('/question-bank?tab=listening&sort=title%3Aasc', a.catalog)
+    await waitFor(() => expect(screen.getByText('Bài nghe 1')).toBeInTheDocument())
+    expect(screen.getByRole('columnheader', { name: new RegExp(t('listening.list.cols.duration')) })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: new RegExp(t('listening.list.cols.title')) })).toBeInTheDocument()
+    const sent = a.urls.filter((u) => u.pathname.endsWith('/admin/question-bank')).map((u) => u.searchParams.get('sort'))
+    expect(sent).toContain('title:asc')
+    cleanup()
+    const b = apiCatalog()
+    renderList('/question-bank?tab=listening&sort=taskType%3Aasc', b.catalog)
+    await waitFor(() => expect(screen.getByText('Bài nghe 1')).toBeInTheDocument())
+    for (const u of b.urls.filter((x) => x.pathname.endsWith('/admin/question-bank'))) expect(u.searchParams.get('sort')).not.toBe('taskType:asc')
+  })
+
+  it('danh sách: giọng, topic (API-30) và dải job (API-31) đọc từ server thật', async () => {
     const { catalog, calls } = apiCatalog()
-    const listJobs = vi.spyOn(catalog, 'listJobs')
     renderList('/question-bank?tab=listening', catalog)
     expect(await screen.findByText('Bài nghe 1')).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: t('listening.list.jobs.title') })).not.toBeInTheDocument()
-    expect(screen.queryByText(t('listening.list.jobs.title'))).not.toBeInTheDocument()
-    expect(listJobs).not.toHaveBeenCalled()
-    expect(screen.queryByLabelText(t('listening.list.topic'))).not.toBeInTheDocument()
-    expect(screen.getByLabelText(t('listening.list.level'))).toBeInTheDocument()
-    expect(calls.every((c) => c === 'GET /v1/admin/question-bank')).toBe(true)
+    expect(await screen.findByLabelText(t('listening.list.topic'))).toBeInTheDocument()
+    await waitFor(() => expect(calls).toEqual(expect.arrayContaining(['GET /v1/admin/listening/options', 'GET /v1/admin/imports'])))
   })
 
-  it('trang nhập: không có danh sách giọng (API-30): ô giọng là ô nhập chữ; giới hạn dùng mặc định; không có request nào cho giọng, giới hạn, job', async () => {
+  it('trang nhập: ô giọng là danh sách chọn từ server (API-30); không có nút "Xử lý lại" từng bài (không có trong thiết kế)', async () => {
     const mock = createMockListening({ ttsMs: 0 })
     const jobId = mock.createJob(ONE_CLIP_CSV)
-    const { catalog, calls } = apiCatalog()
+    const { catalog } = apiCatalog()
     const router = createMemoryRouter([{ path: '/new', element: <ListeningImportPage /> }], { initialEntries: [`/new?job=${jobId}`] })
     render(
       <TestProviders listening={{ import: mock.import, catalog }}>
@@ -88,8 +110,7 @@ describe('Listening ở chế độ API: phần ngoài thiết kế bị ẩn', 
       </TestProviders>,
     )
     const voice = await screen.findAllByLabelText(t('listening.clip.voiceOf', { speaker: 'A' }))
-    expect(voice[0]!.tagName).toBe('INPUT')
-    expect(screen.queryByRole('option', { name: t('listening.clip.chooseVoice') })).not.toBeInTheDocument()
-    await waitFor(() => expect(calls).toEqual([]))
+    await waitFor(() => expect(voice[0]!.tagName).toBe('SELECT'))
+    expect(screen.queryByRole('button', { name: t('listening.clip.reprocessAria', { n: 1 }) })).not.toBeInTheDocument()
   })
 })

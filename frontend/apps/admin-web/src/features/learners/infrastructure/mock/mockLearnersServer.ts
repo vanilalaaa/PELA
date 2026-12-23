@@ -1,15 +1,16 @@
 import { normalizeVi, todayVn } from '@/core/format'
 import { SUSPEND_REASON_MAX } from '@/core/ui/lib/suspension'
 import data from '@pela/fixtures/mock/learners-admin.json'
-import type { AccountStatusChangeDto, AdminLearnerRowDto, AdminUserDetailDto, AdminUserListDto, AdminUserReportDto, AdminUserRowDto, SuspendBodyDto, SuspendResultDto, UnsuspendBodyDto, UnsuspendResultDto } from '../pendingContracts'
+import type { AccountStatusChangeDto, AdminLearnerRowDto, AdminUserDetailDto, AdminUserListDto, AdminUserReportDto, AdminUserRowDto, SuspendBodyDto, SuspendResultDto, UnsuspendBodyDto, UnsuspendResultDto } from '../learnersDtos'
 import { createMockStore, type MockStore, type StorageLike, type StoredLearner, type StoredReport } from './mockLearnersStore'
 
 /**
  * SERVER GIẢ cho Tài khoản người học: một `fetch` mô phỏng `/admin/users` theo openapi (PR #45) với mã trạng thái và body lỗi
  * `{"error":{code,message,details}}` để `ApiLearnersRepository` chạy nguyên vẹn, kể cả bộ chuyển DTO → domain.
- * Chỗ khác server thật: trả thêm `deletionGraceDays` (API-73) và `activity[].title` (API-76), liệt kê ở `MOCK_PENDING_FIELDS`.
+ * Trả đủ `deletionGraceDays` (API-73) và `activity[].title`, `lessonOrder`, `passed` (API-76) như openapi sau PR #48.
  */
-export const MOCK_PENDING_FIELDS = ['GET /admin/users, /admin/users/{userId}: deletionGraceDays (API-73)', 'GET /admin/users/{userId}: activity[].title (API-76)'] as const
+/** Trường server giả trả mà openapi chưa có: không còn (API-73, API-76 đã có ở PR #48). */
+export const MOCK_PENDING_FIELDS = [] as const
 
 export interface MockServerOptions {
   storage?: StorageLike | null
@@ -149,7 +150,7 @@ export function createMockLearnersServer(options: MockServerOptions = {}) {
       ...(q.get('include') === 'counts'
         ? { counts: { active: all.filter((r) => r.dto.status === 'active').length, suspended: all.filter((r) => r.dto.status === 'suspended').length, pending_deletion: all.filter((r) => r.dto.status === 'pending_deletion').length } }
         : {}),
-      // PENDING API-73
+      // API-73
       deletionGraceDays: grace,
     }
     return reply(200, body)
@@ -174,7 +175,7 @@ export function createMockLearnersServer(options: MockServerOptions = {}) {
       activity: r.activity.slice(0, 20),
       reportsAbout: { ...reportBlock((x) => x.targetId === id), openCount: openAbout(id) },
       reportsBy: reportBlock((x) => x.reporterId === id),
-      // PENDING API-73
+      // API-73
       deletionGraceDays: grace,
     }
     return reply(200, body)

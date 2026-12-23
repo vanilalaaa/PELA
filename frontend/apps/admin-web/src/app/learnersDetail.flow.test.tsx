@@ -57,6 +57,18 @@ describe('Chi tiết Tài khoản người học', () => {
     expect(items[0]).toHaveTextContent(/\d{2}:\d{2} \d{2}\/\d{2}\/\d{4}/)
   })
 
+  it('hoạt động theo openapi sau #48: Bài học kèm Topic và thứ tự Lesson; Final Test kèm Đạt hoặc Chưa đạt, không có sao', async () => {
+    setup(`/learners/${seedId(1)}`)
+    const list = await screen.findByRole('list', { name: t('learners.detail.tabs.activity') })
+    const items = within(list).getAllByRole('listitem')
+    const finalTest = items.find((li) => li.textContent?.startsWith(t('learners.detail.source.final_test')))
+    expect(finalTest).toBeDefined()
+    expect(finalTest!.textContent).toMatch(new RegExp(`${t('learners.detail.finalTestPassed')}|${t('learners.detail.finalTestFailed')}`))
+    expect(finalTest!.textContent).not.toMatch(/sao/)
+    const lesson = items.find((li) => li.textContent?.startsWith(t('learners.detail.source.lesson')))
+    expect(lesson?.textContent).toMatch(new RegExp(`${t('learners.detail.lessonOrder', { n: 1 }).replace('1', '\\d')}`))
+  })
+
   it('tab Report nằm trên URL: report về họ (kèm số đang mở) và report do họ gửi; ở tab Hoạt động không hiện', async () => {
     const { user, router } = setup(`/learners/${seedId(6)}`)
     await screen.findByRole('region', { name: t('learners.detail.profile') })

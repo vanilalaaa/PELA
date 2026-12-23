@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { toBulkResult, toLearner, toLearnerDetail, toLearnerPage } from './learnersMappers'
-import type { AdminLearnerRowDto, AdminUserDetailDto, AdminUserReportDto, AdminUserRowDto } from './pendingContracts'
+import type { AdminLearnerRowDto, AdminUserDetailDto, AdminUserReportDto, AdminUserRowDto } from './learnersDtos'
 
 const user = (patch: Partial<AdminUserRowDto> = {}): AdminUserRowDto => ({
   userId: 'u1',
@@ -59,7 +59,9 @@ describe('learnersMappers (openapi AdminLearnerRow, getLearner)', () => {
       finalTestsPassed: 0,
       activity: [
         { source: 'daily', refId: null, stars: 3, occurredAt: '2026-12-02T00:00:00Z' },
-        { source: 'lesson', refId: null, stars: 2, occurredAt: '2026-12-01T00:00:00Z', title: 'Bai 1' },
+        { source: 'lesson', refId: null, stars: 2, occurredAt: '2026-12-01T00:00:00Z', title: 'Bai 1', lessonOrder: 2 },
+        { source: 'final_test', refId: null, stars: 0, occurredAt: '2026-11-30T00:00:00Z', title: 'Work', passed: false },
+        { source: 'streak_bonus' as 'lesson', refId: null, stars: 1, occurredAt: '2026-11-29T00:00:00Z' },
       ],
       reportsAbout: { total: 12, openCount: 3, items: [report(), report({ reportId: 'r2', reason: 'la' })] },
       reportsBy: { total: 0, items: [] },
@@ -68,7 +70,13 @@ describe('learnersMappers (openapi AdminLearnerRow, getLearner)', () => {
     expect(d.progress).toEqual({ stars: 5, streakDays: 2, lessonsCompleted: 4 })
     expect(d.username).toBe('ten')
     expect(d.deletionGraceDays).toBeNull()
-    expect(d.activity.map((a) => [a.source, a.title, a.stars])).toEqual([['daily', null, 3], ['lesson', 'Bai 1', 2]])
+    expect(d.activity.map((a) => [a.source, a.title, a.lessonOrder, a.passed, a.stars])).toEqual([
+      ['daily', null, null, null, 3],
+      ['lesson', 'Bai 1', 2, null, 2],
+      ['final_test', 'Work', null, false, 0],
+      // Nguồn server mới hơn bản này: nhãn chung, không đoán là Bài học.
+      ['other', null, null, null, 1],
+    ])
     expect(d.reportsAbout).toMatchObject({ total: 12, openCount: 3, items: [{ reportId: 'r1', reason: 'spam', status: 'open' }, { reason: 'other' }] })
     expect(d.reportsBy).toEqual({ total: 0, items: [] })
   })

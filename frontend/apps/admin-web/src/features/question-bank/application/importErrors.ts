@@ -15,6 +15,14 @@ export type ImportFailure =
   | { kind: 'notFound' }
   | { kind: 'regenerationRequired' }
   | { kind: 'clipRetired' }
+  | { kind: 'clipMoved' }
+  | { kind: 'itemRetired' }
+  | { kind: 'editViaClip' }
+  | { kind: 'previewChanged' }
+  | { kind: 'sourceDeleted' }
+  | { kind: 'notReprocessable' }
+  | { kind: 'notCancellable' }
+  | { kind: 'objectPathInvalid' }
   | { kind: 'embeddingUnavailable' }
   | { kind: 'itemInvalid'; issues: WritingIssue[] }
   | { kind: 'noItems' }
@@ -53,15 +61,21 @@ function issuesOf(details: unknown): ImportIssue[] {
 
 const WRITING_FIELDS: readonly string[] = ['text', 'scoringNote', 'minWords', 'maxWords', 'wordRange', 'topic', 'cefrLevel', 'questionType']
 
-/** Lỗi theo thẻ Writing trong `details.issues` (UC-19 bước lưu): giữ (itemIndex, field, code); phần tử sai khuôn bị bỏ. */
+/**
+ * Lỗi theo thẻ Writing (UC-19 bước lưu): openapi trả `details` là mảng `[{itemIndex, field, code}]` (VALIDATION_FAILED); bản cũ để
+ * trong `details.issues`. Giữ (itemIndex, field, code); phần tử sai khuôn bị bỏ.
+ */
 export function writingIssuesOf(details: unknown): WritingIssue[] {
-  const raw = field<unknown[]>(details, 'issues')
+  const raw = Array.isArray(details) ? details : field<unknown[]>(details, 'issues')
   if (!Array.isArray(raw)) return []
   return raw.flatMap((r) => {
     if (typeof r !== 'object' || r === null) return []
     const i = r as Record<string, unknown>
-    if (typeof i.code !== 'string' || typeof i.itemIndex !== 'number') return []
-    return [{ itemIndex: i.itemIndex, field: (WRITING_FIELDS.includes(String(i.field)) ? i.field : 'text') as WritingField, code: i.code, message: typeof i.message === 'string' ? i.message : undefined }]
+    if (typeof i.code !== 'string') return []
+    // Sửa một đề (`PATCH /admin/question-bank/{itemId}`) trả `[{field, code}]` không có itemIndex: thuộc về đề duy nhất (0).
+    const itemIndex = typeof i.itemIndex === 'number' ? i.itemIndex : typeof i.field === 'string' && WRITING_FIELDS.includes(i.field) ? 0 : null
+    if (itemIndex === null) return []
+    return [{ itemIndex, field: (WRITING_FIELDS.includes(String(i.field)) ? i.field : 'text') as WritingField, code: i.code, message: typeof i.message === 'string' ? i.message : undefined }]
   })
 }
 
@@ -76,6 +90,12 @@ export function mapImportError(error: unknown): ImportFailure {
     return { kind: 'fileTooLarge', maxMb: typeof maxBytes === 'number' ? Math.round((maxBytes / MB) * 10) / 10 : null }
   }
   if (status === 415 || code === 'UNSUPPORTED_FILE_TYPE' || code === 'UNSUPPORTED_IMPORT_KIND') return { kind: 'unsupportedType' }
+  if (code === 'VALIDATION_FAILED') {
+    // `objectPath` không thuộc thư mục tải lên của Admin này (API-34).
+    if (Array.isArray(details) && details.some((d) => typeof d === 'object' && d !== null && (d as Record<string, unknown>).code === 'OBJECT_PATH_INVALID')) return { kind: 'objectPathInvalid' }
+    const issues = writingIssuesOf(details)
+    if (issues.length > 0) return { kind: 'itemInvalid', issues }
+  }
   switch (code) {
     case 'FILE_EMPTY':
       return { kind: 'fileEmpty' }
@@ -98,13 +118,29 @@ export function mapImportError(error: unknown): ImportFailure {
     case 'NO_CLIPS':
       return { kind: 'noClips' }
     case 'IMPORT_JOB_NOT_FOUND':
+    case 'IMPORT_NOT_FOUND':
     case 'CLIP_NOT_FOUND':
     case 'ITEM_NOT_FOUND':
+    case 'QUESTION_NOT_FOUND':
       return { kind: 'notFound' }
     case 'AUDIO_REGENERATION_REQUIRED':
       return { kind: 'regenerationRequired' }
     case 'CLIP_RETIRED':
       return { kind: 'clipRetired' }
+    case 'CLIP_MOVED':
+      return { kind: 'clipMoved' }
+    case 'QUESTION_RETIRED':
+      return { kind: 'itemRetired' }
+    case 'EDIT_LISTENING_VIA_CLIP':
+      return { kind: 'editViaClip' }
+    case 'IMPORT_PREVIEW_CHANGED':
+      return { kind: 'previewChanged' }
+    case 'IMPORT_SOURCE_DELETED':
+      return { kind: 'sourceDeleted' }
+    case 'IMPORT_NOT_REPROCESSABLE':
+      return { kind: 'notReprocessable' }
+    case 'IMPORT_NOT_CANCELLABLE':
+      return { kind: 'notCancellable' }
   }
   if (status === 429) return { kind: 'rateLimited' }
   if (status === 409) return { kind: 'conflict' }
@@ -113,5 +149,6 @@ export function mapImportError(error: unknown): ImportFailure {
   return { kind: 'unknown' }
 }
 
-/** Lỗi nên có nút tải lại (dữ liệu đã đổi bởi người khác). */
-export const needsReload = (f: ImportFailure) => f.kind === 'conflict' || f.kind === 'notEditable' || f.kind === 'notFound'
+/** Lỗi nên có nút tải lại (dữ liệu đã đổi bởi người khác hoặc ở tab khác). */
+export const needsReload = (f: ImportFailure) =>
+  f.kind === 'conflict' || f.kind === 'notEditable' || f.kind === 'notFound' || f.kind === 'previewChanged' || f.kind === 'clipMoved' || f.kind === 'itemRetired' || f.kind === 'clipRetired'

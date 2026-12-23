@@ -39,12 +39,15 @@ const saveButton = () => screen.getByRole('button', { name: t('writing.edit.save
 const textBox = () => screen.getByLabelText(t('writing.fields.text'))
 
 describe('Sửa đề Writing đã lưu', () => {
-  it('hiện đủ trường của đề, không có Độ khó và không có tag "AI đề xuất"; lưu tắt kèm lý do khi chưa đổi gì', async () => {
+  it('hiện đủ trường của đề, không có Độ khó và không có tag "AI đề xuất"; loại bài, topic, level chỉ xem; lưu tắt khi chưa đổi gì', async () => {
     setup(ACTIVE.itemId)
     expect(await screen.findByDisplayValue(ACTIVE.text)).toBeInTheDocument()
+    // PATCH chỉ nhận nội dung, ghi chú chấm và khoảng số từ (openapi): ba trường phân loại là ô chỉ đọc.
     expect(screen.getByLabelText(t('writing.fields.topic'))).toHaveValue(ACTIVE.topic)
+    expect(screen.getByLabelText(t('writing.fields.topic'))).toHaveAttribute('readonly')
     expect(screen.getByLabelText(t('writing.fields.level'))).toHaveValue(ACTIVE.cefrLevel)
-    expect(screen.getByLabelText(t('writing.fields.questionType'))).toHaveValue(ACTIVE.questionType)
+    expect(screen.getByLabelText(t('writing.fields.questionType'))).toHaveValue(t(`writing.types.${ACTIVE.questionType}`))
+    expect(screen.getByText(t('writing.fields.classifyLocked'))).toBeInTheDocument()
     expect(screen.getByLabelText(t('writing.fields.minWords'))).toHaveValue(ACTIVE.minWords)
     expect(screen.getByLabelText(t('writing.fields.scoringNote'))).toHaveValue(ACTIVE.scoringNote)
     expect(screen.queryByText(t('writing.fields.aiSuggested'))).not.toBeInTheDocument()
@@ -53,20 +56,19 @@ describe('Sửa đề Writing đã lưu', () => {
     expect(screen.getByText(t('writing.edit.nothingChanged'))).toBeInTheDocument()
   })
 
-  it('sửa rồi lưu: gọi updateItem với toàn bộ trường, báo đã lưu, danh sách thấy bản mới; nút lưu tắt lại', async () => {
+  it('sửa rồi lưu: gọi updateItem, server chỉ đổi nội dung, ghi chú, số từ; báo đã lưu; nút lưu tắt lại', async () => {
     const { mock, user } = setup(ACTIVE.itemId)
     const update = vi.spyOn(mock.import, 'updateItem')
     await screen.findByDisplayValue(ACTIVE.text)
     await user.clear(textBox())
     await user.type(textBox(), 'A brand new prompt about rivers and lakes.')
-    await user.selectOptions(screen.getByLabelText(t('writing.fields.topic')), 'Environment')
     expect(saveButton()).toBeEnabled()
     await user.click(saveButton())
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
-    expect(update).toHaveBeenCalledWith(ACTIVE.itemId, { text: 'A brand new prompt about rivers and lakes.', scoringNote: ACTIVE.scoringNote, topic: 'Environment', cefrLevel: ACTIVE.cefrLevel, questionType: ACTIVE.questionType, minWords: ACTIVE.minWords, maxWords: ACTIVE.maxWords })
+    expect(update).toHaveBeenCalledWith(ACTIVE.itemId, expect.objectContaining({ text: 'A brand new prompt about rivers and lakes.', scoringNote: ACTIVE.scoringNote, minWords: ACTIVE.minWords, maxWords: ACTIVE.maxWords }))
     await waitFor(() => expect(saveButton()).toBeDisabled())
     expect(await screen.findByDisplayValue('A brand new prompt about rivers and lakes.')).toBeInTheDocument()
-    expect((await mock.import.getItem(ACTIVE.itemId)).topic).toBe('Environment')
+    expect(await mock.import.getItem(ACTIVE.itemId)).toMatchObject({ text: 'A brand new prompt about rivers and lakes.', topic: ACTIVE.topic })
   })
 
   it('sai luật: lỗi dưới ô khi bấm lưu, không gọi server, focus về ô lỗi', async () => {
@@ -93,13 +95,13 @@ describe('Sửa đề Writing đã lưu', () => {
 
   it('server báo lỗi theo trường (422): hiện dưới ô và mất khi sửa ô', async () => {
     const { mock, user } = setup(ACTIVE.itemId)
-    vi.spyOn(mock.import, 'updateItem').mockRejectedValueOnce(new ApiRequestError(422, 'WRITING_ITEM_INVALID', 'x', { issues: [{ itemIndex: 0, field: 'topic', code: 'TOPIC_UNKNOWN' }] }))
+    vi.spyOn(mock.import, 'updateItem').mockRejectedValueOnce(new ApiRequestError(422, 'VALIDATION_FAILED', 'x', [{ field: 'scoringNote', code: 'SCORING_NOTE_REQUIRED' }]))
     await screen.findByDisplayValue(ACTIVE.text)
     await user.type(textBox(), ' more')
     await user.click(saveButton())
-    expect(await screen.findByText(t('writing.issues.TOPIC_UNKNOWN'))).toBeInTheDocument()
+    expect(await screen.findByText(t('writing.issues.SCORING_NOTE_REQUIRED'))).toBeInTheDocument()
     await user.type(textBox(), '!')
-    await waitFor(() => expect(screen.queryByText(t('writing.issues.TOPIC_UNKNOWN'))).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByText(t('writing.issues.SCORING_NOTE_REQUIRED'))).not.toBeInTheDocument())
   })
 
   it('đề đã ngừng sử dụng: chỉ xem, mọi ô bị khóa, không có nút lưu, có ghi chú', async () => {
@@ -110,13 +112,13 @@ describe('Sửa đề Writing đã lưu', () => {
     expect(screen.getByRole('heading', { level: 1, name: t('writing.edit.view') })).toBeInTheDocument()
   })
 
-  it('đề bị ngừng ở nơi khác khi đang sửa (409): báo dữ liệu đã thay đổi kèm nút Tải lại', async () => {
+  it('đề bị ngừng ở nơi khác khi đang sửa (409 QUESTION_RETIRED): báo rõ kèm nút Tải lại', async () => {
     const { mock, user } = setup(ACTIVE.itemId)
     await screen.findByDisplayValue(ACTIVE.text)
     await mock.import.retireItem(ACTIVE.itemId)
     await user.type(textBox(), ' x')
     await user.click(saveButton())
-    expect(await screen.findByText(t('writing.errors.conflict'))).toBeInTheDocument()
+    expect(await screen.findByText(t('writing.errors.itemRetired'))).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: t('writing.preview.reload') }))
     expect(await screen.findByText(t('writing.edit.retiredNote'))).toBeInTheDocument()
   })

@@ -1,10 +1,11 @@
-import type { PelaClient, operations } from '@pela/api-contract'
+import type { PelaClient } from '@pela/api-contract'
+import { toSortParam } from '@/core/application/sortContract'
 import { sendRequired } from '@/core/infrastructure/http/send'
+import { LEARNER_SORT_FIELDS } from '../application/types'
 import type { LearnersPort } from '../application/ports'
 import { toBulkResult, toLearnerDetail, toLearnerPage } from './learnersMappers'
-import type { AdminUserDetailDto, AdminUserListDto } from './pendingContracts'
+import type { AdminUserDetailDto, AdminUserListDto } from './learnersDtos'
 
-type LearnerSortParam = NonNullable<NonNullable<operations['listLearners']['parameters']['query']>['sort']>
 
 /**
  * Tài khoản người học qua `/admin/users` (openapi, PR #45). Lọc ngày gửi `from`/`to` dạng yyyy-mm-dd theo giờ Việt Nam, tính cả
@@ -22,7 +23,7 @@ export function createApiLearnersRepository(client: PelaClient): LearnersPort {
               cefrLevel: q.cefrLevel ?? undefined,
               from: q.from ?? undefined,
               to: q.to ?? undefined,
-              sort: q.sort ? (`${q.sort.field}:${q.sort.dir}` as LearnerSortParam) : undefined,
+              sort: toSortParam(q.sort, LEARNER_SORT_FIELDS),
               page: q.page,
               limit: q.pageSize,
             },

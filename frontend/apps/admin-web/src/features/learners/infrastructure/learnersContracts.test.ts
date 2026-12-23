@@ -4,7 +4,7 @@ import { createMockLearners } from './mock/createMockLearners'
 import { seedId } from './mock/mockLearnersStore'
 import { toLearnerDetail, toLearnerPage } from './learnersMappers'
 import { createMockLearnersServer } from './mock/mockLearnersServer'
-import type { AdminUserDetailDto, AdminUserListDto } from './pendingContracts'
+import type { AdminUserDetailDto, AdminUserListDto } from './learnersDtos'
 
 describe('hợp đồng fixture Tài khoản người học', () => {
   it('8 học viên seed theo dev seed: id de5e0000-…, email learnerN@pela.local, chỉ Khoa bị đình chỉ', () => {

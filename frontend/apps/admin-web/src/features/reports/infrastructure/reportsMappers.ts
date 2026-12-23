@@ -1,5 +1,5 @@
 import { APP_CATEGORIES, APP_SOURCES, REPORT_REASONS, type AppCategory, type AppReport, type AppReportPage, type AppSource, type ReportPerson, type ReportReason, type TargetAccount, type TargetStatus, type UserReport, type UserReportPage } from '../application/types'
-import type { AppReportDto, AppReportListDto, BanResultDto, LearnerDetailDto, ReportPartyDto, UserReportDto, UserReportListDto } from './pendingContracts'
+import type { AppReportDto, AppReportListDto, BanResultDto, LearnerDetailDto, ReportPartyDto, UserReportDto, UserReportListDto } from './reportsDtos'
 
 const pick = <T extends string>(list: readonly T[], v: string | null | undefined, fallback: T): T => ((list as readonly string[]).includes(v ?? '') ? (v as T) : fallback)
 const TARGET_STATUSES: readonly TargetStatus[] = ['active', 'suspended', 'pending_deletion', 'deleted']

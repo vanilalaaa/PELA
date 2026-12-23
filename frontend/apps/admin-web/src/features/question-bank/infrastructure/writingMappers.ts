@@ -1,16 +1,15 @@
-import type { WritingField } from '@pela/domain'
-import type { SavedWritingItem, WritingIssue, WritingItemDraft, WritingItemInput, WritingJob, WritingListItem } from '../application/writingTypes'
-import type { WritingImportJobDto, WritingItemDto, WritingItemInputDto, WritingListItemDto, WritingSavedItemDto } from './pendingContracts'
-
-const FIELDS: readonly WritingField[] = ['text', 'scoringNote', 'minWords', 'maxWords', 'wordRange', 'topic', 'cefrLevel', 'questionType']
+import type { SavedWritingItem, WritingItemDraft, WritingItemInput, WritingJob, WritingListItem } from '../application/writingTypes'
+import { splitWritingWarnings } from '../application/writingWarnings'
+import type { AdminWritingPromptDto, CreateWritingPromptBodyDto, ImportJobSummaryDto, QuestionBankItemDetailDto, QuestionBankRowDto, UpdateQuestionBankItemBodyDto, WritingImportJobDto, WritingItemDto } from './writingDtos'
 
 export function toItemDraft(dto: WritingItemDto): WritingItemDraft {
   return {
     text: dto.text ?? '',
     scoringNote: dto.scoringNote ?? '',
     noteSource: dto.noteSource === 'file' ? 'file' : 'ai',
-    minWords: dto.minWords,
-    maxWords: dto.maxWords,
+    // Thiếu khoảng số từ (openapi cho null): 0 để luật đề báo lỗi dưới ô, Admin điền trước khi lưu.
+    minWords: dto.minWords ?? 0,
+    maxWords: dto.maxWords ?? 0,
     topic: dto.topic ?? '',
     cefrLevel: dto.cefrLevel ?? '',
     questionType: dto.questionType ?? '',
@@ -19,6 +18,7 @@ export function toItemDraft(dto: WritingItemDto): WritingItemDraft {
   }
 }
 
+/** Thẻ gửi lên khi sửa bản xem trước; `duplicates` và `edited` do server tính nên không gửi. */
 export function fromItemDraft(draft: WritingItemDraft): WritingItemDto {
   return {
     text: draft.text,
@@ -27,48 +27,93 @@ export function fromItemDraft(draft: WritingItemDraft): WritingItemDto {
     minWords: draft.minWords,
     maxWords: draft.maxWords,
     topic: draft.topic,
-    cefrLevel: draft.cefrLevel,
-    questionType: draft.questionType,
-    duplicates: draft.duplicates.map((d) => ({ ...d })),
+    cefrLevel: draft.cefrLevel as WritingItemDto['cefrLevel'],
+    questionType: draft.questionType as WritingItemDto['questionType'],
   }
 }
 
-/** Lỗi theo thẻ của server; lỗi cả file (itemIndex null) đi qua `error` của job nên bỏ ở đây. Trường lạ thành `text`. */
-export function toIssues(warnings: WritingImportJobDto['warnings'] | undefined): WritingIssue[] {
-  return (warnings ?? []).flatMap((w) => {
-    if (w.itemIndex === null || typeof w.itemIndex !== 'number') return []
-    const field = (FIELDS as readonly string[]).includes(w.field) ? (w.field as WritingField) : 'text'
-    return [{ itemIndex: w.itemIndex, field, code: w.code, message: w.message }]
-  })
-}
-
 export function toWritingJob(dto: WritingImportJobDto): WritingJob {
+  const { issues, warnings } = splitWritingWarnings(dto.warnings ?? [])
   return {
     jobId: dto.jobId,
     status: dto.status,
     attempts: dto.attempts,
-    error: dto.error,
-    createdAt: dto.createdAt,
-    finishedAt: dto.finishedAt,
+    error: dto.error ?? null,
+    createdAt: dto.createdAt ?? '',
+    finishedAt: dto.finishedAt ?? null,
     fileName: dto.fileName ?? '',
     items: (dto.items ?? []).map(toItemDraft),
-    issues: toIssues(dto.warnings),
+    itemCount: (dto.items ?? []).length,
+    issues,
+    warnings,
     savedItemIds: dto.savedItemIds ?? [],
   }
 }
 
-export const toListItem = (dto: WritingListItemDto): WritingListItem => ({
+/** Dòng của `GET /admin/imports` (không có nội dung thẻ): đủ cho dải "Bản nhập đang chạy". */
+export function summaryToWritingJob(dto: ImportJobSummaryDto): WritingJob {
+  return {
+    jobId: dto.jobId,
+    status: dto.status,
+    attempts: dto.attempts,
+    error: dto.error ?? null,
+    createdAt: dto.createdAt,
+    finishedAt: dto.finishedAt ?? null,
+    fileName: dto.fileName ?? '',
+    items: [],
+    itemCount: dto.itemCount,
+    issues: [],
+    warnings: [],
+    savedItemIds: [],
+  }
+}
+
+/** Dòng danh sách Question Bank (skill = writing): `title` là nội dung đề, `taskType` là loại bài. */
+export const toListItem = (dto: QuestionBankRowDto): WritingListItem => ({
   itemId: dto.itemId,
-  text: dto.text,
+  text: dto.title,
   topic: dto.topic,
   cefrLevel: dto.cefrLevel,
-  questionType: dto.questionType,
-  minWords: dto.minWords,
-  maxWords: dto.maxWords,
+  questionType: dto.taskType ?? '',
+  minWords: dto.minWords ?? null,
+  maxWords: dto.maxWords ?? null,
   status: dto.status,
   createdAt: dto.createdAt,
 })
 
-export const toSavedItem = (dto: WritingSavedItemDto): SavedWritingItem => ({ ...toListItem(dto), scoringNote: dto.scoringNote ?? '', retiredAt: dto.retiredAt ?? null })
+const fromPrompt = (itemId: string, w: AdminWritingPromptDto): SavedWritingItem => ({
+  itemId,
+  text: w.text,
+  topic: w.topic,
+  cefrLevel: w.cefrLevel,
+  questionType: w.taskType,
+  minWords: w.minWords ?? null,
+  maxWords: w.maxWords ?? null,
+  status: w.status,
+  createdAt: w.createdAt,
+  scoringNote: w.rubricHint ?? '',
+  retiredAt: w.retiredAt ?? null,
+})
 
-export const fromItemInput = (input: WritingItemInput): WritingItemInputDto => ({ ...input })
+/** `QuestionBankItemDetail` của một đề Writing; mục không phải Writing là lỗi (đường dẫn sai loại). */
+export function toSavedItem(dto: QuestionBankItemDetailDto): SavedWritingItem {
+  if (!dto.writing) throw new Error(`Question bank item ${dto.itemId} is not a Writing prompt`)
+  return fromPrompt(dto.itemId, dto.writing)
+}
+
+export const toCreateBody = (input: WritingItemInput): CreateWritingPromptBodyDto => ({
+  text: input.text,
+  rubricHint: input.scoringNote,
+  minWords: input.minWords,
+  maxWords: input.maxWords,
+  topic: input.topic,
+  cefrLevel: input.cefrLevel as CreateWritingPromptBodyDto['cefrLevel'],
+  taskType: input.questionType as CreateWritingPromptBodyDto['taskType'],
+})
+
+export const toUpdateBody = (input: Pick<WritingItemInput, 'text' | 'scoringNote' | 'minWords' | 'maxWords'>): UpdateQuestionBankItemBodyDto => ({
+  text: input.text,
+  rubricHint: input.scoringNote,
+  minWords: input.minWords,
+  maxWords: input.maxWords,
+})

@@ -14,11 +14,12 @@ import { DropdownMenuItem } from '@/core/ui/dropdown-menu'
 import { EmptyState } from '@/core/ui/empty-state'
 import { notify } from '@/core/ui/notify'
 import { mapImportError } from '../application/importErrors'
+import { listeningSortFields } from '../application/listSort'
 import { reorderMode } from '../application/reorderMode'
 import type { ListeningListItem, Page } from '../application/types'
 import { ActiveJobs } from './ActiveJobs'
 import { failureText } from './listeningErrorText'
-import { LIST_SCHEMA_SORTABLE, useListeningList } from './useListeningList'
+import { useListeningList } from './useListeningList'
 import { listeningKeys, useInvalidateListening, useListeningOptions } from './useListeningData'
 
 /**
@@ -33,13 +34,15 @@ export function ListeningListView() {
   const invalidate = useInvalidateListening()
   const options = useListeningOptions()
 
+  // Thời lượng, trạng thái audio và sắp xếp chỉ có khi server trả / nhận (API-77); chế độ API hiện luôn mới nhất trước.
+  const extras = listening.catalog.capabilities.listExtras
+  const sortFields = listeningSortFields(listening.catalog.capabilities)
   const schema = useMemo<TableUrlSchema>(
     () => ({
-      sortable: LIST_SCHEMA_SORTABLE,
-      defaultSort: { field: 'createdAt', dir: 'desc' },
+      ...(sortFields.length > 0 ? { sortable: sortFields, defaultSort: { field: 'createdAt', dir: 'desc' } as const } : {}),
       selects: { topic: options.topics, cefrLevel: LISTENING_CEFR_LEVELS, status: ['published', 'retired'] },
     }),
-    [options.topics],
+    [options.topics, sortFields],
   )
   const url = useTableUrlState(schema)
   const { query, result } = useListeningList(url.state)
@@ -49,6 +52,7 @@ export function ListeningListView() {
   const items = data?.items ?? []
   const mode = reorderMode({ topic: query.topic, cefrLevel: query.cefrLevel, status: query.status, q: query.q }, data?.total ?? 0)
   const orderable = listening.catalog.capabilities.reorder && mode.enabled
+  const sortable = sortFields.length > 0 && !orderable
 
   const retire = useMutation({
     mutationFn: (item: ListeningListItem) => listening.import.retireClip(item.clipId),
@@ -84,22 +88,22 @@ export function ListeningListView() {
   })
 
   const columns: Column<ListeningListItem>[] = [
-    { id: 'title', header: t('listening.list.cols.title'), cell: (r) => <span className="font-bold">{r.title}</span>, sortable: !orderable, truncate: true, width: '22rem', titleText: (r) => r.title, pinned: 'left' },
-    { id: 'topic', header: t('listening.list.cols.topic'), cell: (r) => r.topic, sortable: !orderable, truncate: true, width: '9rem', titleText: (r) => r.topic },
-    { id: 'cefrLevel', header: t('listening.list.cols.level'), cell: (r) => r.cefrLevel, sortable: !orderable },
-    { id: 'questionCount', header: t('listening.list.cols.questions'), cell: (r) => formatNumber(r.questionCount), sortable: !orderable, align: 'right' },
-    { id: 'durationSec', header: t('listening.list.cols.duration'), cell: (r) => formatDuration(r.durationSec), sortable: !orderable },
+    { id: 'title', header: t('listening.list.cols.title'), cell: (r) => <span className="font-bold">{r.title}</span>, sortable, truncate: true, width: '22rem', titleText: (r) => r.title, pinned: 'left' },
+    { id: 'topic', header: t('listening.list.cols.topic'), cell: (r) => r.topic, sortable, truncate: true, width: '9rem', titleText: (r) => r.topic },
+    { id: 'cefrLevel', header: t('listening.list.cols.level'), cell: (r) => r.cefrLevel, sortable },
+    { id: 'questionCount', header: t('listening.list.cols.questions'), cell: (r) => formatNumber(r.questionCount), sortable, align: 'right' },
+    ...(extras ? [{ id: 'durationSec', header: t('listening.list.cols.duration'), cell: (r: ListeningListItem) => formatDuration(r.durationSec), sortable }] : []),
     {
       id: 'status',
       header: t('listening.list.cols.status'),
       cell: (r) => (
         <span className="flex flex-wrap gap-1.5">
           <Badge tone={r.status === 'published' ? 'success' : 'neutral'}>{t(`listening.list.status.${r.status}`)}</Badge>
-          {!r.hasAudio ? <Badge tone="warning">{t('listening.list.noAudio')}</Badge> : null}
+          {r.hasAudio === false ? <Badge tone="warning">{t('listening.list.noAudio')}</Badge> : null}
         </span>
       ),
     },
-    { id: 'createdAt', header: t('listening.list.cols.created'), cell: (r) => formatDate(r.createdAt), sortable: !orderable },
+    { id: 'createdAt', header: t('listening.list.cols.created'), cell: (r) => formatDate(r.createdAt), sortable },
   ]
 
   const status: 'loading' | 'error' | 'ready' = result.isError ? 'error' : result.data ? 'ready' : 'loading'

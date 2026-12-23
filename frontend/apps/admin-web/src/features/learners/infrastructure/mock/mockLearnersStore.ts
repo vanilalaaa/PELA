@@ -1,7 +1,7 @@
 import data from '@pela/fixtures/mock/learners-admin.json'
 import { addDays, normalizeVi, todayVn } from '@/core/format'
 import type { ActivitySource, CefrLevel } from '../../application/types'
-import type { LearnerActivityDto } from '../pendingContracts'
+import type { LearnerActivityDto } from '../learnersDtos'
 
 /** Lý do report (5 lý do theo SRS), dùng chung với kho Report giả. */
 export type ReportReasonDto = 'spam' | 'offensive_name' | 'impersonation' | 'inappropriate_avatar' | 'other'
@@ -58,7 +58,7 @@ export interface StorageLike {
 
 const KEY = 'pela.admin.mock.learners.v2'
 const DAY = 86_400_000
-const SOURCES: ActivitySource[] = ['lesson', 'daily', 'listening', 'writing', 'weekly']
+const SOURCES: Exclude<ActivitySource, 'other'>[] = ['lesson', 'daily', 'listening', 'writing', 'weekly', 'final_test']
 const STATUSES: StoredReport['status'][] = ['open', 'actioned', 'dismissed']
 const REASONS: ReportReasonDto[] = ['spam', 'offensive_name', 'impersonation', 'inappropriate_avatar', 'other']
 
@@ -78,9 +78,11 @@ function activityFor(userSeq: number, lessons: number, nowMs: number): LearnerAc
     return {
       source,
       refId: refId(userSeq, j),
-      // PENDING API-76: server thật chưa trả tiêu đề
+      // API-76: tiêu đề theo nguồn; Bài học có thứ tự Lesson; Final Test có đạt/chưa và không cộng sao.
       title: data.activityTitles[source],
-      stars: ((userSeq + j) % 5) + 1,
+      lessonOrder: source === 'lesson' ? ((userSeq + j) % 3) + 1 : null,
+      passed: source === 'final_test' ? (userSeq + j) % 2 === 0 : null,
+      stars: source === 'final_test' ? 0 : ((userSeq + j) % 5) + 1,
       occurredAt: new Date(nowMs - (j + 1) * DAY - userSeq * 3_600_000).toISOString(),
     }
   })

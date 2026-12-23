@@ -1,7 +1,6 @@
 import adminData from '@pela/fixtures/mock/writing-admin.json'
 import sampleText from '@pela/fixtures/mock/writing-import.txt?raw'
-import { WRITING_QUESTION_TYPES } from '@pela/domain'
-import type { WritingItemDto } from '../pendingContracts'
+import type { StoredItem } from './mockWritingStore'
 
 /**
  * Mô phỏng bước trích đề của server: đọc dòng dạng `N. [Topic - loại] đề (~min-max words)` (tệp mẫu ở docs/content/writing).
@@ -16,8 +15,8 @@ export function levelOf(fileName: string, text: string): string {
   return (LEVEL_IN_TEXT.exec(text)?.[1] ?? LEVEL_IN_NAME.exec(fileName)?.[1] ?? 'A1').toUpperCase()
 }
 
-export function parsePromptLines(text: string, cefrLevel: string): WritingItemDto[] {
-  const out: WritingItemDto[] = []
+export function parsePromptLines(text: string, cefrLevel: string): StoredItem[] {
+  const out: StoredItem[] = []
   for (const line of text.split(/\r?\n/)) {
     const m = LINE.exec(line)
     if (!m) continue
@@ -41,14 +40,10 @@ export function parsePromptLines(text: string, cefrLevel: string): WritingItemDt
 }
 
 /** Trích đề từ tệp đã tải lên. Rỗng = không trích được đề nào (EXTRACTION_FAILED). */
-export function extractItems(fileName: string, text: string | null): WritingItemDto[] {
+export function extractItems(fileName: string, text: string | null): StoredItem[] {
   const source = text ?? sampleText
   return parsePromptLines(source, levelOf(fileName, source))
 }
-
-/** AI đề xuất lại ghi chú chấm theo loại bài (dùng khi "Xử lý lại"). */
-export const aiNoteFor = (questionType: string): string =>
-  (WRITING_QUESTION_TYPES as readonly string[]).includes(questionType) ? (adminData.aiNotes as Record<string, string>)[questionType]! : adminData.aiNotes.paragraph
 
 /** Độ giống giữa hai đề theo tập từ (Jaccard); server thật dùng embedding, mock chỉ cần một số ổn định. */
 export function similarity(a: string, b: string): number {

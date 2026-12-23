@@ -101,7 +101,21 @@ export function useJobDraft<T, J>({ jobId, initial, jobKey, patch, onSynced }: O
     setDrafts(next)
   }, [])
 
+  /**
+   * Bỏ mọi thay đổi chưa lưu và lấy bản của server (vd. "Tải lại" sau 409 IMPORT_PREVIEW_CHANGED): hủy lần tự lưu đang chờ,
+   * xóa lỗi, về trạng thái sạch. Sau đó không còn yêu cầu nào gửi bản nháp cũ.
+   */
+  const reset = useCallback((next: T[]) => {
+    window.clearTimeout(timer.current)
+    dirty.current = false
+    current.current = next
+    latest.current = next
+    setDrafts(next)
+    setFailure(null)
+    setStatus('idle')
+  }, [])
+
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
-  return { drafts, update, replace, flush, status, failure, hasUnsaved: status === 'dirty' || status === 'saving' || status === 'failed' }
+  return { drafts, update, replace, reset, flush, status, failure, hasUnsaved: status === 'dirty' || status === 'saving' || status === 'failed' }
 }

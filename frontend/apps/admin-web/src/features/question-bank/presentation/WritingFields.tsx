@@ -23,6 +23,11 @@ export interface WritingFieldsProps {
   disabled?: boolean
   /** Tag cạnh nhãn "Ghi chú chấm" (vd. "AI đề xuất"). */
   noteTag?: boolean
+  /**
+   * Loại bài, topic và level chỉ xem: sửa đề đã lưu (`PATCH /admin/question-bank/{itemId}` chỉ nhận nội dung, ghi chú chấm và
+   * khoảng số từ).
+   */
+  classifyReadOnly?: boolean
   /** Phần phụ dưới các ô (vd. cảnh báo đề trùng). */
   children?: ReactNode
 }
@@ -31,7 +36,7 @@ export interface WritingFieldsProps {
  * Các ô của một đề Writing (UC-19): đề, ghi chú chấm, loại bài, topic, level, khoảng số từ. Dùng chung cho thẻ ở bản xem trước,
  * trang sửa đề đã lưu và nhập thủ công; lỗi hiện ngay dưới ô (UI-2). Không có Độ khó (ADMIN-FLOW-2).
  */
-export function WritingFields({ idPrefix, value, onChange, issues, topics, disabled = false, noteTag = false, children }: WritingFieldsProps) {
+export function WritingFields({ idPrefix, value, onChange, issues, topics, disabled = false, noteTag = false, classifyReadOnly = false, children }: WritingFieldsProps) {
   const { t } = useTranslation()
   const id = (field: WritingField) => writingFieldId(idPrefix, field)
   const err = (field: WritingField) => {
@@ -68,6 +73,22 @@ export function WritingFields({ idPrefix, value, onChange, issues, topics, disab
         )}
       </div>
 
+      {classifyReadOnly ? (
+        <div className="flex flex-col gap-1.5">
+          <div className="grid grid-cols-3 gap-4">
+            <FormField label={t('writing.fields.questionType')} htmlFor={id('questionType')}>
+              <Input id={id('questionType')} readOnly value={typeKnown ? t(`writing.types.${value.questionType}`) : value.questionType} />
+            </FormField>
+            <FormField label={t('writing.fields.topic')} htmlFor={id('topic')}>
+              <Input id={id('topic')} readOnly value={value.topic} />
+            </FormField>
+            <FormField label={t('writing.fields.level')} htmlFor={id('cefrLevel')}>
+              <Input id={id('cefrLevel')} readOnly value={value.cefrLevel} />
+            </FormField>
+          </div>
+          <p className="text-caption font-bold text-gray-500">{t('writing.fields.classifyLocked')}</p>
+        </div>
+      ) : (
       <div className="grid grid-cols-3 gap-4">
         <FormField label={t('writing.fields.questionType')} htmlFor={id('questionType')} error={err('questionType')}>
           <select id={id('questionType')} className={selectClass} aria-invalid={!!err('questionType') || undefined} aria-describedby={described('questionType')} value={value.questionType} onChange={(e) => onChange({ questionType: e.target.value })}>
@@ -104,6 +125,7 @@ export function WritingFields({ idPrefix, value, onChange, issues, topics, disab
           </select>
         </FormField>
       </div>
+      )}
 
       <div className="grid grid-cols-3 gap-4">
         <FormField label={t('writing.fields.minWords')} htmlFor={id('minWords')} error={err('minWords')}>

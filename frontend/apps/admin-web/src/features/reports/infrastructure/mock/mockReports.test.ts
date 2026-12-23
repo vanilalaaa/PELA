@@ -2,6 +2,7 @@ import { ApiRequestError } from '@pela/api-contract'
 import { describe, expect, it } from 'vitest'
 import type { UserReportQuery, AppReportQuery } from '../../application/types'
 import { createMockReports } from './createMockReports'
+import { createMockReportsServer } from './mockReportsServer'
 import { appReportId, refId, userReportId } from './mockReportsStore'
 
 const NOW = Date.parse('2026-12-03T05:00:00Z') // 12:00 ngày 03/12/2026 giờ Việt Nam
@@ -23,9 +24,12 @@ describe('mock Report người dùng: danh sách', () => {
   })
 
   it('sắp xếp ngoài enum openapi (createdAt:asc|desc) → 422 VALIDATION_FAILED', async () => {
+    // Gọi thẳng server giả: repository đã lọc trường theo enum trước khi gửi.
+    const server = createMockReportsServer({ now: () => NOW })
     for (const field of ['reason', 'reportedName']) {
-      const e = await reject(make().listUser(uq({ sort: { field, dir: 'asc' } })))
-      expect([e.status, e.code, e.details]).toEqual([422, 'VALIDATION_FAILED', [{ field: 'sort', code: 'INVALID' }]])
+      const res = await server.fetch(new Request(`http://mock.pela.local/v1/admin/reports?status=open&sort=${field}:asc`))
+      expect(res.status, field).toBe(422)
+      expect((await res.json()).error).toMatchObject({ code: 'VALIDATION_FAILED', details: [{ field: 'sort', code: 'INVALID' }] })
     }
   })
 
