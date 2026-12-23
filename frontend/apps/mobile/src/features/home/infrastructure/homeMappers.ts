@@ -3,14 +3,19 @@ import type { HomeSummaryDto } from '../../../core/infrastructure/http/contractT
 import type { HomeSummary } from '../application/types';
 
 /**
- * `GET /home/summary` → `HomeSummary`. openapi chỉ có tiến độ Từ vựng (API-23 chưa có Nghe, Viết), nên tổng quan lấy theo
- * kỹ năng duy nhất đang có; kỹ năng thiếu thì không hiện (SRS 4.2.3).
+ * `GET /home/summary` → `HomeSummary`: Từ vựng, Nghe, Viết (API-23); kỹ năng null thì không hiện (SRS 4.2.3). Tổng quan
+ * không có trong phản hồi (API-79), Home tính từ Lộ trình (`overallProgress`).
  */
 export const toHomeSummary = (dto: HomeSummaryDto): HomeSummary => ({
   cefrLevel: dto.cefrLevel as CefrLevel,
   starTotal: dto.starTotal,
   currentStreak: dto.currentStreak,
-  skills: { overall: dto.vocabulary, vocabulary: dto.vocabulary },
+  skills: {
+    vocabulary: dto.vocabulary,
+    // null = cấp chưa có bài nghe / đề Writing: ẩn kỹ năng đó.
+    ...(dto.listening ? { listening: dto.listening } : {}),
+    ...(dto.writing ? { writing: dto.writing } : {}),
+  },
   dueReviewCount: dto.dueReviewCount,
   continueLesson: dto.continueLesson
     ? {

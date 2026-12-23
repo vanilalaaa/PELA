@@ -11,9 +11,11 @@ export interface Ratio {
 
 export type SkillKey = 'vocabulary' | 'listening' | 'writing';
 
+/**
+ * Tiến độ từng kỹ năng ở cấp hiện tại (`GET /home/summary`); thiếu = cấp chưa có nội dung kỹ năng đó (ẩn, SRS 4.2.3).
+ * Tiến độ tổng quan (Topic đã xong ÷ Topic của cấp) không có trong phản hồi (API-79): tính bằng `overallProgress` từ Lộ trình.
+ */
 export interface SkillProgress {
-  /** Topic đã xong ÷ Topic của cấp. */
-  overall: Ratio;
   vocabulary?: Ratio;
   listening?: Ratio;
   writing?: Ratio;

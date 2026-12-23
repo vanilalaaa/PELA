@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import homeFixture from '@pela/fixtures/mock/home.json';
-import { challengeCard, dayPart, parseHomeSummary, percent, visibleSkills } from './homeUseCases';
+import { challengeCard, dayPart, overallProgress, parseHomeSummary, percent, visibleSkills } from './homeUseCases';
 import type { HomeSummary } from './types';
 
 const base = homeFixture as HomeSummary;
@@ -22,12 +22,28 @@ describe('home.percent', () => {
 
 describe('home.visibleSkills (SRS 4.2.3)', () => {
   it('ẩn kỹ năng chưa có nội dung ở cấp, giữ thứ tự Từ vựng · Nghe · Viết', () => {
-    const s: HomeSummary = { ...base, skills: { overall: { done: 1, total: 3 }, writing: { done: 1, total: 2 }, listening: { done: 0, total: 0 }, vocabulary: { done: 4, total: 5 } } };
+    const s: HomeSummary = { ...base, skills: { writing: { done: 1, total: 2 }, listening: { done: 0, total: 0 }, vocabulary: { done: 4, total: 5 } } };
     expect(visibleSkills(s)).toEqual([
       { key: 'vocabulary', percent: 80 },
       { key: 'writing', percent: 50 },
     ]);
-    expect(visibleSkills({ ...base, skills: { overall: { done: 0, total: 0 } } })).toEqual([]);
+    expect(visibleSkills({ ...base, skills: {} })).toEqual([]);
+  });
+});
+
+describe('home.overallProgress (SRS 4.2.3, D2)', () => {
+  const topic = (status: string) => ({ status });
+  it('Topic completed ÷ Topic của cấp hiện tại', () => {
+    expect(overallProgress({ cefrLevel: 'A2' }, { cefrLevel: 'A2', topics: [topic('completed'), topic('in_progress'), topic('locked')] })).toEqual({ done: 1, total: 3 });
+    expect(overallProgress({ cefrLevel: 'A2' }, { cefrLevel: 'A2', topics: [topic('completed'), topic('completed')] })).toEqual({ done: 2, total: 2 });
+  });
+  it('cấp mới (chưa xong Topic nào) → 0/n', () => {
+    expect(overallProgress({ cefrLevel: 'B1' }, { cefrLevel: 'B1', topics: [topic('available'), topic('locked')] })).toEqual({ done: 0, total: 2 });
+  });
+  it('0 Topic, chưa có Lộ trình hoặc Lộ trình của cấp khác (vừa đổi cấp) → null', () => {
+    expect(overallProgress({ cefrLevel: 'A2' }, { cefrLevel: 'A2', topics: [] })).toBeNull();
+    expect(overallProgress({ cefrLevel: 'A2' }, null)).toBeNull();
+    expect(overallProgress({ cefrLevel: 'B1' }, { cefrLevel: 'A2', topics: [topic('completed')] })).toBeNull();
   });
 });
 

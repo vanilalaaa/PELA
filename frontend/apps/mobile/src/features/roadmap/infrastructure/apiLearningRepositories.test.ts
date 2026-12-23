@@ -11,13 +11,15 @@ import { createApiLessonRepository } from '../../lesson/infrastructure/ApiLesson
 import { registerLessonHandlers } from '../../lesson/infrastructure/mock/lessonHandlers';
 import { createApiRoadmapRepository } from './ApiRoadmapRepository';
 import { registerRoadmapHandlers } from './mock/roadmapHandlers';
+import { registerListeningHandlers } from '../../listening/infrastructure/mock/listeningHandlers';
+import { registerWritingHandlers } from '../../writing/infrastructure/mock/writingHandlers';
 
 const ME = 'de5e0000-0000-4000-8000-000000000001';
 const DAILY_A2 = '70000000-0000-4000-8000-000000000006';
 const NOW = Date.parse('2026-12-18T03:00:00Z');
 const lessonId = (order: number) => `1e550000-0000-4000-8000-00000000006${order}`;
 
-async function setup(level: 'A2' | 'B1' = 'A2') {
+async function setup(level: 'A2' | 'B1' = 'A2', skills = false) {
   const server = createFakeServer({ now: () => NOW });
   defineLearningScenarios(server);
   const model = learningModel(server);
@@ -26,6 +28,10 @@ async function setup(level: 'A2' | 'B1' = 'A2') {
   registerHomeHandlers(server, deps);
   registerLessonHandlers(server, deps);
   registerFinalTestHandlers(server, deps);
+  if (skills) {
+    registerListeningHandlers(server);
+    registerWritingHandlers(server, { learnerLevel: () => level });
+  }
   const tokenStore = createMemoryTokenStore();
   const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: server.fetch });
   await tokenStore.set(server.sessions.issue(ME));
@@ -42,11 +48,22 @@ describe('Api*Repository (server giả): Home, Lộ trình', () => {
   it('Home: chuyển DTO sang domain, không có tên bài, thử thách có thể null', async () => {
     const { home, server } = await setup();
     const s = await home.getSummary();
-    expect(s).toMatchObject({ cefrLevel: 'A2', skills: { overall: { done: 3, total: 9 } }, continueLesson: { topicName: 'Daily Life', lessonOrder: 1, lessonCount: 3 } });
+    expect(s).toMatchObject({ cefrLevel: 'A2', skills: { vocabulary: { done: 3, total: 9 } }, continueLesson: { topicName: 'Daily Life', lessonOrder: 1, lessonCount: 3 } });
+    // Không đăng ký server giả Nghe, Viết: cấp coi như chưa có nội dung → kỹ năng vắng (ẩn).
+    expect(s.skills).not.toHaveProperty('listening');
+    expect(s.skills).not.toHaveProperty('writing');
     expect(s.continueLesson).not.toHaveProperty('lessonTitle');
     expect(s.challenge).toBeNull();
     server.setScenario(LEARNING_SCENARIOS.homeNoChallenge, true);
     expect((await home.getSummary()).challenge).toBeNull();
+  });
+
+  it('Home: Nghe, Viết theo SRS 4.2.3 (API-23) khi cấp có bài nghe và đề Writing; chưa làm thì done 0', async () => {
+    const { home } = await setup('A2', true);
+    const s = await home.getSummary();
+    expect(s.skills.listening?.total).toBeGreaterThan(0);
+    expect(s.skills.writing).toEqual({ done: 0, total: expect.any(Number) });
+    expect(s.skills.writing!.total).toBeGreaterThan(0);
   });
 
   it('Lộ trình: cấp, topic, bài không có tên, sao tốt nhất, lý do khóa', async () => {
