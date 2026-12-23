@@ -1,4 +1,5 @@
 /** Bản xem trước Writing khi Admin khác sửa cùng job, và khi xử lý lại từng thẻ (review PR #47). */
+import { ApiRequestError } from '@pela/api-contract'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import sampleTxt from '@pela/fixtures/mock/writing-import.txt?raw'
@@ -61,6 +62,41 @@ describe('409 IMPORT_PREVIEW_CHANGED: Tải lại lấy bản của server', () 
     expect(sent[1]!.text).toBe(fromB)
     const after = await mock.import.getImport(jobId)
     expect(after.items[1]!.text).toBe(fromB)
+  })
+
+  it('409 → Tải lại lỗi mạng: thẻ vẫn khóa, nút Tải lại còn, chữ của A còn → Tải lại thành công: mở khóa, nội dung theo server', async () => {
+    const { mock, jobId, patch } = setup('Writing-previewchanged.txt')
+    await ready()
+
+    // A sửa thẻ 1 (đã tự lưu), rồi Admin B sửa thẻ 2 trên server.
+    const fromA = 'Admin A edited the first prompt before saving.'
+    fireEvent.change(textBox(0), { target: { value: fromA } })
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1), { timeout: 3000 })
+    const server = await mock.import.getImport(jobId)
+    const fromB = 'Admin B rewrote this prompt about a weekend trip with friends.'
+    await mock.import.patchPreview(jobId, server.items.map((item, i) => (i === 1 ? { ...item, text: fromB } : item)))
+
+    await waitFor(() => expect(saveButton()).toBeEnabled(), { timeout: 4000 })
+    fireEvent.click(saveButton())
+    const reload = await screen.findByRole('button', { name: t('writing.preview.reload') })
+    expect(textBox(0)).toBeDisabled()
+
+    // Tải lại gặp mất mạng: chỉ báo lỗi, không mở khóa và không xóa chữ đang có trên thẻ.
+    const getImport = vi.spyOn(mock.import, 'getImport').mockRejectedValueOnce(new ApiRequestError(0, 'NETWORK', 'offline'))
+    fireEvent.click(reload)
+    await screen.findByText(t('writing.errors.network'))
+    expect(getImport).toHaveBeenCalledTimes(1)
+    expect(textBox(0)).toBeDisabled()
+    expect(textBox(0)).toHaveValue(fromA)
+    expect(saveButton()).toBeDisabled()
+    const again = screen.getByRole('button', { name: t('writing.preview.reload') })
+
+    // Tải lại lần hai thành công: thẻ mở khóa, nội dung theo server (thẻ 1 của A đã tự lưu, thẻ 2 của B).
+    fireEvent.click(again)
+    await waitFor(() => expect(textBox(1)).toHaveValue(fromB))
+    expect(textBox(0)).toBeEnabled()
+    expect(textBox(0)).toHaveValue(fromA)
+    expect(screen.queryByRole('button', { name: t('writing.preview.reload') })).not.toBeInTheDocument()
   })
 })
 
