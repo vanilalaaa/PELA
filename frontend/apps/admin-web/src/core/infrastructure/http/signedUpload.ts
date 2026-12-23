@@ -1,9 +1,6 @@
-import { toApiRequestError, toNetworkError, type PelaClient } from '@pela/api-contract'
-import type { FileUploader } from '@/core/application/fileUploader'
+import { ApiRequestError, toApiRequestError, toNetworkError, type PelaClient } from '@pela/api-contract'
+import { uploadContentType, type FileUploader } from '@/core/application/fileUploader'
 import { sendRequired } from './send'
-
-/** Mặc định khi trình duyệt không biết loại tệp (vd. .docx trên một số máy). */
-const FALLBACK_TYPE = 'application/octet-stream'
 
 /**
  * Hiện thực `FileUploader`: xin URL ký qua `POST /admin/uploads` (openapi, API-34: `{purpose, filename, contentType, bytes}` →
@@ -13,7 +10,9 @@ const FALLBACK_TYPE = 'application/octet-stream'
 export function createSignedFileUploader(client: PelaClient, putFetch: typeof fetch = (input, init) => fetch(input, init)): FileUploader {
   return {
     async upload(file, purpose) {
-      const contentType = file.type || FALLBACK_TYPE
+      // Trình duyệt không biết loại tệp (vd. .docx trên một số máy) thì suy từ đuôi; không suy được thì không gửi (backend sẽ 422).
+      const contentType = uploadContentType(file.name, file.type)
+      if (!contentType) throw new ApiRequestError(422, 'UNSUPPORTED_FILE_TYPE', 'Unsupported file type')
       const signed = await sendRequired(() => client.POST('/admin/uploads', { body: { purpose, filename: file.name, contentType, bytes: file.size } }))
       let response: Response
       try {

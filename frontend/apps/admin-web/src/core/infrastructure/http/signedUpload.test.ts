@@ -28,10 +28,19 @@ describe('createSignedFileUploader', () => {
     expect(putFetch).toHaveBeenCalledWith('https://storage.test/u?sig=1', expect.objectContaining({ method: 'PUT', body: file }))
   })
 
-  it('tệp không rõ loại thì gửi application/octet-stream', async () => {
-    const { api, uploader } = setup(json({ bucket: 'imports', path: 'p', uploadUrl: 'https://s.test/u', expiresAt: 'x' }))
+  it('trình duyệt không biết loại tệp (.docx): suy từ đuôi, gửi và PUT đúng loại', async () => {
+    const { api, putFetch, uploader } = setup(json({ bucket: 'imports', path: 'p', uploadUrl: 'https://s.test/u', expiresAt: 'x' }))
     await uploader.upload(new File(['x'], 'de.docx'), 'writing_file')
-    expect((await api.mock.calls[0]![0].json()).contentType).toBe('application/octet-stream')
+    const docx = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    expect((await api.mock.calls[0]![0].json()).contentType).toBe(docx)
+    expect(putFetch.mock.calls[0]![1]).toMatchObject({ headers: { 'Content-Type': docx } })
+  })
+
+  it('đuôi không hỗ trợ và trình duyệt không biết loại: lỗi UNSUPPORTED_FILE_TYPE, không gọi server', async () => {
+    const { api, putFetch, uploader } = setup(json({}))
+    await expect(uploader.upload(new File(['x'], 'de.doc', { type: 'application/octet-stream' }), 'writing_file')).rejects.toMatchObject({ code: 'UNSUPPORTED_FILE_TYPE' })
+    expect(api).not.toHaveBeenCalled()
+    expect(putFetch).not.toHaveBeenCalled()
   })
 
   it('lỗi từ API (422) giữ nguyên mã lỗi, không PUT', async () => {
