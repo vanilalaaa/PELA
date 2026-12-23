@@ -676,6 +676,10 @@
     }
   },
   "lesson": {
+    "error": {
+      "locked": "This lesson is not open yet. Please finish the previous lesson in your roadmap.",
+      "notFound": "This lesson could not be found. Please go back to your roadmap."
+    },
     "explain": {
       "wordToMeaning": "“{{word}}” means “{{meaning}}”.",
       "wordToMeaningWrong": "“{{word}}” means “{{meaning}}”, not “{{chosen}}”.",
@@ -811,6 +815,10 @@
       "backToRoadmap": "Back to roadmap"
     },
     "error": {
+      "passed": "You have already passed this Topic's Final Test.",
+      "lessonsIncomplete": "Please finish every lesson of this Topic before taking the Final Test.",
+      "locked": "The Final Test is locked. Please check the unlock conditions above.",
+      "unavailable": "This Topic's Final Test does not have enough questions yet. Please try again later.",
       "network": "Could not connect. Check your connection and try again.",
       "unknown": "The service is busy. Try again in a few minutes."
     },
@@ -1023,6 +1031,7 @@
       "unknown": "Unable to save changes. Please try again."
     },
     "avatarError": {
+      "storage": "The photo could not be saved because storage is busy. Please try again in a few minutes.",
       "format": "Only JPG or PNG images are supported.",
       "tooLarge": "The image is larger than 5 MB. Please choose another image.",
       "denied": "The app does not have access to photos or the camera. Please turn it on in the device settings.",
@@ -1115,6 +1124,9 @@
       "cancelled": "Request cancelled"
     },
     "error": {
+      "alreadyFriends": "You are already friends.",
+      "requestHandled": "This request has already been handled elsewhere.",
+      "notAllowed": "You cannot do this with this request.",
       "duplicate": "A request has already been sent.",
       "notFound": "User not found.",
       "unknown": "Unable to complete the action. Please try again."
@@ -1356,6 +1368,7 @@
         "saveFailed": "Could not save the draft. Please try again."
       },
       "error": {
+        "submissionNotFound": "This piece of writing is no longer available. Please check your submitted list.",
         "offline": "Please connect to the internet to submit.",
         "network": "Could not connect. Your work is saved as a draft; please try again.",
         "unknown": "Could not submit. Your work is saved as a draft; please try again in a few minutes.",
@@ -1376,6 +1389,7 @@
       "resetsLater": "You can submit again when new gradings are available."
     },
     "grading": {
+      "notFound": "This piece of writing could not be found. Please check your submitted list.",
       "title": "PELA is grading your writing",
       "body": "This usually takes about a minute. You can see the result under Submitted.",
       "later": "Later, write something else",

@@ -14,12 +14,15 @@ export function LearningStateView({
   onRetry,
   retrying = false,
   offlineBody,
+  errorBody,
 }: {
   kind: 'loading' | 'empty' | LoadError;
   onRetry?: () => void;
   retrying?: boolean;
   /** Chữ riêng cho trạng thái offline (mặc định nói về lộ trình). */
   offlineBody?: string;
+  /** Chữ riêng cho trạng thái lỗi (thay câu lỗi chung), vd. bài học chưa mở. */
+  errorBody?: string;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -37,9 +40,7 @@ export function LearningStateView({
       ? t('learning.state.emptyBody')
       : kind === 'offline'
         ? (offlineBody ?? t('learning.state.offlineBody'))
-        : kind === 'network'
-          ? t('learning.state.errorNetwork')
-          : t('learning.state.errorUnknown');
+        : (errorBody ?? (kind === 'network' ? t('learning.state.errorNetwork') : t('learning.state.errorUnknown')));
   return (
     <View style={styles.box} testID={`learning-${kind}`}>
       <Mascot pose={kind === 'empty' ? 'reassure' : 'comfort'} width={100} />

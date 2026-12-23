@@ -15,7 +15,9 @@ export type WritingError =
   /** 404 PROMPT_NOT_FOUND: đề đã ngừng dùng hoặc đề AI không còn hợp lệ. */
   | { kind: 'promptNotFound' }
   /** 409 SUBMISSION_ID_CONFLICT. */
-  | { kind: 'conflict' };
+  | { kind: 'conflict' }
+  /** 404 SUBMISSION_NOT_FOUND: bài không còn (vd. tài khoản khác trên cùng máy). */
+  | { kind: 'submissionNotFound' };
 
 interface ErrorLike {
   status?: unknown;
@@ -43,6 +45,8 @@ export function toWritingError(e: unknown): WritingError {
       return { kind: 'promptNotFound' };
     case 'SUBMISSION_ID_CONFLICT':
       return { kind: 'conflict' };
+    case 'SUBMISSION_NOT_FOUND':
+      return { kind: 'submissionNotFound' };
     default:
       return { kind: 'unknown' };
   }

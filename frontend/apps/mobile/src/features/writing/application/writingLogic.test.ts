@@ -218,3 +218,9 @@ describe('buildSubmitInput: tiêu đề bài tự do (API-56)', () => {
     expect(buildSubmitInput('s1', prompt, 'text', 'x')).toEqual({ submissionId: 's1', promptSource: 'bank', promptQuestionId: 'q1', text: 'text' });
   });
 });
+
+describe('toWritingError: bài không còn', () => {
+  it('404 SUBMISSION_NOT_FOUND → submissionNotFound', () => {
+    expect(toWritingError({ status: 404, code: 'SUBMISSION_NOT_FOUND' })).toEqual({ kind: 'submissionNotFound' });
+  });
+});

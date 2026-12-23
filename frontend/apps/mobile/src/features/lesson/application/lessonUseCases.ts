@@ -17,7 +17,8 @@ const OFFLINE_SESSION_EXPIRED = 'OFFLINE_SESSION_EXPIRED';
 /** 422 `LESSON_INCOMPLETE`: còn câu chưa qua. Mọi 422 khác cũng là lỗi vĩnh viễn (gửi lại cùng đáp án vẫn bị từ chối). */
 const LESSON_INCOMPLETE = 'LESSON_INCOMPLETE';
 
-export type OpenError = 'offline' | 'network' | 'unknown';
+/** `locked`: LESSON_LOCKED (bài chưa mở); `notFound`: 404 (bài không còn). */
+export type OpenError = 'offline' | 'network' | 'locked' | 'notFound' | 'unknown';
 
 export interface OpenedLesson {
   content: LessonContent;
@@ -57,7 +58,13 @@ export interface LessonUseCases {
   localProgress(userId: string, lessonIds: readonly string[]): Promise<Record<string, { passed: number; total: number }>>;
 }
 
-const errorKind = (e: unknown): OpenError => ((e as { status?: number } | null)?.status === 0 ? 'network' : 'unknown');
+export function errorKind(e: unknown): OpenError {
+  const err = e as { status?: number; code?: string } | null;
+  if (err?.status === 0) return 'network';
+  if (err?.code === 'LESSON_LOCKED') return 'locked';
+  if (err?.status === 404 || err?.code === 'LESSON_NOT_FOUND') return 'notFound';
+  return 'unknown';
+}
 
 export class LessonOpenError extends Error {
   constructor(readonly kind: OpenError) {

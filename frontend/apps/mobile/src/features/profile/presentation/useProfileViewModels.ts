@@ -8,13 +8,7 @@ import { useSnapshotResource } from '../../../app/hooks/useSnapshotResource';
 import { useLogoutFlow } from './useLogoutFlow';
 import { createSingleFlight } from '../../../core/ui/logic/singleFlight';
 import { CEFR_ORDER, CEFR_TIER } from '../../../core/ui/logic/cefrTier';
-import {
-  FULL_NAME_MAX,
-  changedFields,
-  cooldownDaysFor,
-  fieldLockedUntil,
-  type ProfileFormValues,
-} from '../application/profileUseCases';
+import { FULL_NAME_MAX, avatarUploadError, changedFields, cooldownDaysFor, fieldLockedUntil, type ProfileFormValues } from '../application/profileUseCases';
 import type { FieldSaveError, Profile, ProfileField } from '../application/types';
 
 /** Hồ sơ dùng chung giữa 28 và 43 (cùng khoá ảnh chụp). */
@@ -51,7 +45,7 @@ export function useProfileViewModel() {
   };
 }
 
-export type AvatarError = 'format' | 'tooLarge' | 'denied' | 'upload';
+export type AvatarError = 'format' | 'tooLarge' | 'denied' | 'storage' | 'upload';
 
 /** ViewModel 43 Sửa hồ sơ (UC-04, BR-32, Profile.Edit.*). */
 export function useEditProfileViewModel() {
@@ -139,8 +133,8 @@ export function useEditProfileViewModel() {
         await uc.uploadAvatar(checked.file);
         await res.refresh();
         setToast((t) => ({ nonce: (t?.nonce ?? 0) + 1 }));
-      } catch {
-        setAvatarError('upload');
+      } catch (e) {
+        setAvatarError(avatarUploadError(e));
       } finally {
         setUploading(false);
       }

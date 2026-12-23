@@ -6,7 +6,7 @@ import { useSession } from '../../../app/session/sessionStore';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { createSingleFlight } from '../../../core/ui/logic/singleFlight';
 import { answer, isLast, next, type FinalTestProgress } from '../application/finalTestProgress';
-import { isConflict } from '../application/finalTestUseCases';
+import { finalTestStartError, isConflict, type FinalTestStartError } from '../application/finalTestUseCases';
 import type { FinalTestResult, FinalTestStatus } from '../application/types';
 
 type LoadError = 'offline' | 'network' | 'unknown';
@@ -20,7 +20,7 @@ export function useFinalTestIntroViewModel(topicId: string) {
   const [status, setStatus] = useState<FinalTestStatus | null>(null);
   const [resumeAvailable, setResumeAvailable] = useState(false);
   const [error, setError] = useState<LoadError | null>(null);
-  const [startError, setStartError] = useState<LoadError | null>(null);
+  const [startError, setStartError] = useState<FinalTestStartError | null>(null);
   const [busy, setBusy] = useState(false);
   const [singleFlight] = useState(createSingleFlight);
 
@@ -63,7 +63,7 @@ export function useFinalTestIntroViewModel(topicId: string) {
           await finalTest.start(userId, topicId);
           onStarted();
         } catch (e) {
-          setStartError(errKind(e));
+          setStartError(finalTestStartError(e));
           void load();
         } finally {
           setBusy(false);

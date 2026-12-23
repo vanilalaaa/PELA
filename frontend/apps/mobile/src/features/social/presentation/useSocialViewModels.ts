@@ -6,6 +6,7 @@ import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import type { FriendsSnapshot } from '../application/socialUseCases';
 import {
   mapSocialError,
+  needsRefresh,
   relationAction,
   searchQueryValid,
   validateReport,
@@ -96,7 +97,9 @@ export function useFriendsViewModel(initialTab: Tab = 'friends') {
       await afterWrite();
     } catch (e) {
       rollback?.();
-      show({ key: 'error', error: mapSocialError(e) });
+      const kind = mapSocialError(e);
+      show({ key: 'error', error: kind });
+      if (needsRefresh(kind)) await afterWrite();
     } finally {
       setBusy(false);
     }
@@ -154,7 +157,11 @@ export function useFriendsViewModel(initialTab: Tab = 'friends') {
         show(r.relation === 'friend' ? { key: 'nowFriends', name: card.fullName } : { key: 'sent' });
         await afterWrite();
       })
-      .catch((e) => show({ key: 'error', error: mapSocialError(e) }))
+      .catch(async (e) => {
+        const kind = mapSocialError(e);
+        show({ key: 'error', error: kind });
+        if (needsRefresh(kind)) await afterWrite();
+      })
       .finally(() => setBusy(false));
   };
 
@@ -244,7 +251,9 @@ export function useUserProfileViewModel(userId: string) {
       await myProfile.snapshots.clear().catch(() => undefined);
       await social.snapshots.clear().catch(() => undefined);
     } catch (e) {
-      show({ key: 'error', error: mapSocialError(e) });
+      const kind = mapSocialError(e);
+      show({ key: 'error', error: kind });
+      if (needsRefresh(kind)) void load();
     } finally {
       setBusy(false);
     }
@@ -272,7 +281,9 @@ export function useUserProfileViewModel(userId: string) {
           await myProfile.snapshots.clear().catch(() => undefined);
           await social.snapshots.clear().catch(() => undefined);
         } catch (e) {
-          show({ key: 'error', error: mapSocialError(e) });
+          const kind = mapSocialError(e);
+          show({ key: 'error', error: kind });
+          if (needsRefresh(kind)) void load();
         } finally {
           setBusy(false);
         }
