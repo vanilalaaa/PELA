@@ -161,11 +161,11 @@ describe('authMiddleware', () => {
       readonly headers = new Headers({ 'Content-Type': 'application/json', 'X-Trace': 't1' });
       constructor(
         readonly status: number,
-        private readonly text: string,
+        private readonly body: string,
         readonly statusText = 'OK',
       ) {}
-      async arrayBuffer() {
-        return new TextEncoder().encode(this.text).buffer;
+      async text() {
+        return this.body;
       }
     }
     const me = { userId: 'u1', email: 'a@b.c', fullName: 'A', role: 'learner', status: 'active', timezone: 'Asia/Ho_Chi_Minh' };
@@ -183,7 +183,7 @@ describe('authMiddleware', () => {
   it('toStandardResponse: giữ nguyên Response chuẩn; status không có body (204) thì body rỗng', async () => {
     const standard = new Response('{}', { status: 200 });
     expect(await toStandardResponse(standard)).toBe(standard);
-    const noContent = { status: 204, statusText: 'No Content', headers: new Headers(), arrayBuffer: vi.fn() } as unknown as Response;
+    const noContent = { status: 204, statusText: 'No Content', headers: new Headers(), text: vi.fn() } as unknown as Response;
     const out = await toStandardResponse(noContent);
     expect(out).toBeInstanceOf(Response);
     expect(out.status).toBe(204);
