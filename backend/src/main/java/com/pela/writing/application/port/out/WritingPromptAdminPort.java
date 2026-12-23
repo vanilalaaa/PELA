@@ -19,6 +19,9 @@ public interface WritingPromptAdminPort {
 
     long count(Filter filter);
 
+    /** id → chữ của đề Writing (nhãn đối tượng ở nhật ký, API-70); id không còn thì không có khoá. */
+    java.util.Map<UUID, String> texts(java.util.Collection<UUID> questionIds);
+
     Optional<PromptRow> find(UUID questionId);
 
     /** Như {@link #find} nhưng khoá dòng (FOR UPDATE) tới hết transaction của người gọi. */

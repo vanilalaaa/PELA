@@ -10,6 +10,19 @@ export function percent(ratio: Ratio): number {
 
 const SKILL_ORDER: readonly SkillKey[] = ['vocabulary', 'listening', 'writing'];
 
+/**
+ * Tiến độ tổng quan theo SRS 4.2.3: Topic đã hoàn thành ÷ Topic của cấp hiện tại, đếm theo trạng thái server trả ở Lộ trình
+ * (API-79 xin đưa vào `/home/summary`). Không có Lộ trình, Lộ trình của cấp khác (vừa đổi cấp, ảnh chụp cũ) hoặc cấp chưa có
+ * Topic thì null (ẩn vòng tiến độ).
+ */
+export function overallProgress(
+  summary: Pick<HomeSummary, 'cefrLevel'>,
+  roadmap: { cefrLevel: string; topics: readonly { status: string }[] } | null,
+): Ratio | null {
+  if (!roadmap || roadmap.cefrLevel !== summary.cefrLevel || roadmap.topics.length === 0) return null;
+  return { done: roadmap.topics.filter((t) => t.status === 'completed').length, total: roadmap.topics.length };
+}
+
 /** Kỹ năng hiển thị trên Home: bỏ kỹ năng chưa có nội dung ở cấp (SRS 4.2.3), giữ thứ tự Từ vựng, Nghe, Viết. */
 export function visibleSkills(summary: HomeSummary): { key: SkillKey; percent: number }[] {
   return SKILL_ORDER.flatMap((key) => {
@@ -60,7 +73,7 @@ export function dayPart(hour: number): DayPart {
 export function parseHomeSummary(raw: unknown): HomeSummary | null {
   if (!raw || typeof raw !== 'object') return null;
   const s = raw as Partial<HomeSummary>;
-  if (typeof s.cefrLevel !== 'string' || typeof s.starTotal !== 'number' || !s.skills?.overall || s.challenge === undefined) return null;
+  if (typeof s.cefrLevel !== 'string' || typeof s.starTotal !== 'number' || !s.skills || typeof s.skills !== 'object' || s.challenge === undefined) return null;
   return s as HomeSummary;
 }
 

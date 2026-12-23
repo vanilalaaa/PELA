@@ -30,6 +30,7 @@ import org.springframework.stereotype.Service;
 public class UserReportAdminService implements UserReportAdminUseCase {
 
     static final String MAX_DAYS = "admin.suspend_max_days";
+    static final String RETENTION_DAYS = "report.closed_retention_days";
     static final String BULK_MAX = "admin.bulk_max_reports";
 
     private final UserReportPort reports;
@@ -204,6 +205,16 @@ public class UserReportAdminService implements UserReportAdminUseCase {
 
     private static ConflictException notOpen() {
         return new ConflictException("REPORT_ALREADY_CLOSED", "Report is already closed", null);
+    }
+
+    @Override
+    public int purgeClosed() {
+        return reports.deleteClosedBefore(clock.now().minus(Duration.ofDays(settings.requiredInt(RETENTION_DAYS))));
+    }
+
+    @Override
+    public Map<UUID, UUID> reportedUsers(java.util.Collection<UUID> reportIds) {
+        return reportIds.isEmpty() ? Map.of() : reports.targets(reportIds);
     }
 
     private static boolean closed(String status) {

@@ -2,7 +2,7 @@ import type { Schemas } from '@pela/api-contract';
 import listeningFixture from '@pela/fixtures/mock/listening.json';
 import type { CefrLevel } from '../../../../domain/types';
 import type { ListeningTopicsResponse } from '../listeningMappers';
-import { EMPTY_SCENARIO, fail, reply, type FakeServer } from '../../../../core/infrastructure/fakeServer';
+import { EMPTY_SCENARIO, fail, missingParam, reply, type FakeServer } from '../../../../core/infrastructure/fakeServer';
 import { learnerStats } from '../../../../core/infrastructure/fakeServer/learnerStats';
 
 /**
@@ -82,8 +82,11 @@ export function registerListeningHandlers(server: FakeServer): void {
   };
 
   server.on('GET /practice/listening/topics', (req) => {
-    const level = req.query.get('level');
-    if (!level || !LEVELS.includes(level)) return invalid('level', 'invalid');
+    const rawLevel = req.query.get('level');
+    // Thiếu `@RequestParam` → 400; có mà sai cấp → 422 không details (ListeningPracticeService.requireLevel nhận cả chữ thường).
+    if (rawLevel === null) return missingParam();
+    const level = rawLevel.trim().toUpperCase();
+    if (!LEVELS.includes(level)) return fail(422, 'VALIDATION_FAILED');
     if (server.isScenario(EMPTY_SCENARIO)) return reply<ListeningTopicsResponse>(200, []);
     const byTopic = new Map<string, FixtureClip[]>();
     for (const c of clipsAt(level)) byTopic.set(c.topic, [...(byTopic.get(c.topic) ?? []), c]);
@@ -98,9 +101,11 @@ export function registerListeningHandlers(server: FakeServer): void {
 
   server.on('GET /practice/listening/clips', (req) => {
     const topic = req.query.get('topic');
-    const level = req.query.get('level');
-    if (!topic) return invalid('topic', 'required');
-    if (!level || !LEVELS.includes(level)) return invalid('level', 'invalid');
+    const rawLevel = req.query.get('level');
+    if (topic === null || rawLevel === null) return missingParam();
+    if (!topic.trim()) return fail(422, 'VALIDATION_FAILED');
+    const level = rawLevel.trim().toUpperCase();
+    if (!LEVELS.includes(level)) return fail(422, 'VALIDATION_FAILED');
     if (server.isScenario(EMPTY_SCENARIO)) return reply<Schemas['ListeningClipItem'][]>(200, []);
     const items = clipsAt(level)
       .filter((c) => c.topic.toLowerCase() === topic.trim().toLowerCase())

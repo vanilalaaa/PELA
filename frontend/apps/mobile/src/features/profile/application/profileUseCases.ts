@@ -96,6 +96,22 @@ export async function saveProfile(repo: ProfileRepository, changes: Partial<Prof
   return result;
 }
 
+/** Lỗi server khi tải ảnh đại diện (openapi `POST /account/avatar`): kiểm ở máy đã qua nhưng server vẫn có thể từ chối. */
+export type AvatarUploadError = 'format' | 'tooLarge' | 'storage' | 'upload';
+
+export function avatarUploadError(e: unknown): AvatarUploadError {
+  switch ((e as { code?: string } | null)?.code) {
+    case 'AVATAR_TOO_LARGE':
+      return 'tooLarge';
+    case 'AVATAR_UNSUPPORTED_TYPE':
+      return 'format';
+    case 'STORAGE_UNAVAILABLE':
+      return 'storage';
+    default:
+      return 'upload';
+  }
+}
+
 export type AvatarCheck = { ok: true; file: AvatarUpload } | { ok: false; reason: 'format' | 'tooLarge' };
 
 /** Thứ tự: kiểm định dạng → thu nhỏ 512px JPEG 0.8 → kiểm ≤ 5 MB trên file đã nén. Ảnh gốc > 5 MB vẫn nhận. */

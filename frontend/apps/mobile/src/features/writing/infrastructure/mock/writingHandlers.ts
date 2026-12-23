@@ -2,19 +2,14 @@ import type { Schemas, paths } from '@pela/api-contract';
 import { countWords } from '@pela/domain';
 import writingFixture from '@pela/fixtures/mock/writing.json';
 import type { CefrLevel } from '../../../../domain/types';
-import type {
-  WritingBankPromptDto,
-  WritingHistoryPageDto,
-  WritingSubmissionDto,
-  WritingSubmitRequestDto,
-} from '../../../../core/infrastructure/http/pendingContracts';
-import { EMPTY_SCENARIO, fail, reply, type FakeRequest, type FakeServer } from '../../../../core/infrastructure/fakeServer';
+import type { WritingHistoryPageDto, WritingSubmissionDto, WritingSubmitRequestDto } from '../../../../core/infrastructure/http/contractTypes';
+import { EMPTY_SCENARIO, fail, intParam, missingParam, reply, type FakeRequest, type FakeServer } from '../../../../core/infrastructure/fakeServer';
 import { learnerStats } from '../../../../core/infrastructure/fakeServer/learnerStats';
 
 /**
  * Handler của server giả cho /practice/writing/* (openapi).
  * Bài nộp đi qua `pending` rồi tự thành `graded` sau `settings.gradeDelayMs` (chấm khi đọc lại); điểm, sao, lượt/ngày do
- * server giả quyết như server thật (BR-23, BR-29). Trường tạm: lượt chấm còn lại trên từng đề (API-54), tiêu đề (API-56).
+ * server giả quyết như server thật (BR-23, BR-29). Lượt chấm còn lại: `GET /practice/writing/quota` (API-54).
  * Nháp chỉ lưu trên máy (mobile chưa nối /drafts, K30) nên không có handler.
  */
 
@@ -87,7 +82,7 @@ interface StoredSubmission {
   promptSource: Schemas['WritingSubmitRequest']['promptSource'];
   promptQuestionId: string | null;
   promptText: string | null;
-  /** Tiêu đề bài tự do (API-56, tạm). */
+  /** Tiêu đề bài tự do (API-56). */
   title: string | null;
   text: string;
   wordCount: number;
@@ -116,6 +111,24 @@ interface WritingState {
 export interface WritingHandlerDeps {
   /** Trình độ của người học (đề lọc theo topic + trình độ). */
   learnerLevel: () => CefrLevel | null;
+  /** Sở thích trong khảo sát; thiếu thì không chủ đề nào hợp sở thích. */
+  learnerInterests?: () => readonly string[];
+}
+
+type WritingTopicsDto = paths['/practice/writing/topics']['get']['responses'][200]['content']['application/json'];
+type WritingQuotaDto = paths['/practice/writing/quota']['get']['responses'][200]['content']['application/json'];
+
+/**
+ * Như `TopicPreference.rank` của backend: vị trí của sở thích đầu tiên khớp một từ của chủ đề (từ bắt đầu bằng khóa:
+ * tech → "Technology"); không khớp thì vô cực.
+ */
+export function topicPreferenceRank(topic: string, interests: readonly string[]): number {
+  const words = topic.toLowerCase().split(/[^\p{L}\p{N}]+/u);
+  for (let i = 0; i < interests.length; i += 1) {
+    const key = (interests[i] ?? '').trim().toLowerCase();
+    if (key && words.some((w) => w.startsWith(key))) return i;
+  }
+  return Number.POSITIVE_INFINITY;
 }
 
 /** Múi giờ của người học mặc định (`Me.timezone` = Asia/Ho_Chi_Minh, không có giờ mùa hè). */
@@ -143,8 +156,8 @@ function sentenceAt(text: string, offset: number): { index: number; start: numbe
   return { index, start, end: text.length };
 }
 
-/** Tiêu đề tối đa (API-56) và số từ đầu bài server giả gửi làm `excerpt`. */
-const TITLE_MAX = 80;
+/** Tiêu đề tối đa (openapi `maxLength: 100`, API-56) và số từ đầu bài server giả gửi làm `excerpt`. */
+const TITLE_MAX = 100;
 const EXCERPT_WORDS_SENT = 20;
 
 const invalid = (field: string, message: string) => fail(422, 'VALIDATION_FAILED', { details: [{ field, message }] });
@@ -322,21 +335,50 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
     };
   }
 
+  /** Đề đã có bài được chấm (backend đếm `doneCount` theo bài đã chấm). */
+  const hasGraded = (userId: string, questionId: string) =>
+    userSubmissions(userId).some((s) => s.promptQuestionId === questionId && settle(s).status === 'graded');
+
+  server.on('GET /practice/writing/topics', (req) => {
+    const level = deps.learnerLevel();
+    if (!level) return fail(422, 'LEVEL_REQUIRED');
+    if (server.isScenario(EMPTY_SCENARIO)) return reply<WritingTopicsDto>(200, []);
+    const liked = deps.learnerInterests?.() ?? [];
+    const groups = new Map<string, FixturePrompt[]>();
+    for (const p of data.prompts.filter((x) => x.cefrLevel === level)) groups.set(p.topic, [...(groups.get(p.topic) ?? []), p]);
+    const items: WritingTopicsDto = [...groups.entries()]
+      .map(([topic, list]) => ({
+        topic,
+        promptCount: list.length,
+        doneCount: list.filter((p) => hasGraded(req.userId!, p.questionId)).length,
+        preferred: topicPreferenceRank(topic, liked) !== Number.POSITIVE_INFINITY,
+      }))
+      .sort((a, b) => topicPreferenceRank(a.topic, liked) - topicPreferenceRank(b.topic, liked) || a.topic.localeCompare(b.topic));
+    return reply<WritingTopicsDto>(200, items);
+  });
+
   server.on('GET /practice/writing/prompts', (req) => {
     const topic = req.query.get('topic');
-    if (!topic) return invalid('topic', 'required');
-    const limit = Number(req.query.get('limit') ?? 10);
-    if (!Number.isInteger(limit) || limit < 1 || limit > 20) return invalid('limit', 'must be 1-20');
+    if (topic === null) return missingParam();
+    // Như WritingPromptService.cleanTopic: rỗng hoặc quá 100 ký tự → 422 không details.
+    if (!topic.trim() || topic.trim().length > 100) return fail(422, 'VALIDATION_FAILED');
+    const rawLimit = intParam(req.query, 'limit', 10);
+    if (rawLimit instanceof Response) return rawLimit;
+    // Như WritingPromptService: limit ngoài 1..20 bị chặn vào khoảng, không báo lỗi.
+    const limit = Math.min(Math.max(rawLimit, 1), 20);
     if (!deps.learnerLevel()) return fail(422, 'LEVEL_REQUIRED');
-    if (server.isScenario(EMPTY_SCENARIO)) return reply<WritingBankPromptDto[]>(200, []);
-    // API-54 (tạm): lượt chấm còn lại hôm nay gắn trên từng đề.
-    const left = server.isScenario(WRITING_SCENARIOS.quotaExceeded) ? 0 : Math.max(0, data.settings.dailyLimit - usedToday(req.userId!));
-    const quota = { gradingsLeftToday: left, dailyGradingLimit: data.settings.dailyLimit };
+    if (server.isScenario(EMPTY_SCENARIO)) return reply<Schemas['WritingBankPrompt'][]>(200, []);
     const items = promptsForLearner(topic)
-      .map((p) => ({ questionId: p.questionId, text: p.text, taskType: p.taskType, minWords: p.minWords, maxWords: p.maxWords, done: hasDone(req.userId!, p.questionId), ...quota }))
+      .map((p) => ({ questionId: p.questionId, text: p.text, taskType: p.taskType, minWords: p.minWords, maxWords: p.maxWords, done: hasDone(req.userId!, p.questionId) }))
       .sort((a, b) => Number(a.done) - Number(b.done))
       .slice(0, limit);
-    return reply<WritingBankPromptDto[]>(200, items);
+    return reply<Schemas['WritingBankPrompt'][]>(200, items);
+  });
+
+  // API-54: hạn mức chấm hôm nay theo ngày của người học; bài chờ chấm cũng giữ một lượt.
+  server.on('GET /practice/writing/quota', (req) => {
+    const left = server.isScenario(WRITING_SCENARIOS.quotaExceeded) ? 0 : Math.max(0, data.settings.dailyLimit - usedToday(req.userId!));
+    return reply<WritingQuotaDto>(200, { dailyGradingLimit: data.settings.dailyLimit, gradingsLeftToday: left, resetsAt: nextMidnightIso(server.now()) });
   });
 
   server.on('POST /practice/writing/prompts/generate', (req) => {
@@ -418,10 +460,10 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
       range = { minWords: rag.minWords, maxWords: rag.maxWords };
     }
 
-    // PENDING API-56: tiêu đề chỉ cho bài tự do, tối đa 80 ký tự.
+    // API-56: tiêu đề chỉ cho bài tự do, tối đa 100 ký tự.
     let title: string | null = null;
     if (body.promptSource === 'freeform' && body.title != null) {
-      if (typeof body.title !== 'string' || body.title.length > TITLE_MAX) return invalid('title', 'max 80 characters');
+      if (typeof body.title !== 'string' || body.title.length > TITLE_MAX) return invalid('title', 'max 100 characters');
       title = body.title.trim() || null;
     }
 
@@ -465,10 +507,12 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
   });
 
   server.on('GET /practice/writing/history', (req) => {
-    const page = Number(req.query.get('page') ?? 1);
-    const limit = Number(req.query.get('limit') ?? 20);
-    if (!Number.isInteger(page) || page < 1) return invalid('page', 'must be >= 1');
-    if (!Number.isInteger(limit) || limit < 1 || limit > 100) return invalid('limit', 'must be 1-100');
+    const page = intParam(req.query, 'page', 1);
+    if (page instanceof Response) return page;
+    const limit = intParam(req.query, 'limit', 20);
+    if (limit instanceof Response) return limit;
+    if (page < 1) return invalid('page', 'must be >= 1');
+    if (limit < 1 || limit > 100) return invalid('limit', 'must be 1-100');
     const all = server.isScenario(EMPTY_SCENARIO)
       ? []
       : userSubmissions(req.userId!)

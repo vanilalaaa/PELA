@@ -7,14 +7,13 @@ import {
   type LearningModel,
   type TopicView,
 } from '../../../../core/infrastructure/fakeServer/learningModel';
-import type { FinalTestAttemptsPendingDto, FinalTestPaperDto } from '../../../../core/infrastructure/http/pendingContracts';
+import type { FinalTestAttemptsDto, FinalTestPaperDto } from '../../../../core/infrastructure/http/contractTypes';
 import { learnerStats } from '../../../../core/infrastructure/fakeServer/learnerStats';
 
 /**
  * `/topics/{id}/final-test/*` của server giả (UC-07, BR-10, BR-20, BR-23): 20 câu rút từ từ vựng của Topic, chấm lại từ
  * đáp án thô, đạt từ 80% thì mở Topic kế, trượt hết 3 lượt thì khóa tới khi kiếm đủ 30 sao (mỗi chu kỳ mở khóa chỉ 1 lượt).
- * Final Test không cộng sao (BR-10). `passPercent` và `audioUrl` của câu là trường tạm API-50, API-63; nộp lại lượt đã chấm trả 200 kèm
- * kết quả cũ (idempotent, như FinalTestService.submit).
+ * Final Test không cộng sao (BR-10). Nộp lại lượt đã chấm trả 200 kèm kết quả cũ (idempotent, như FinalTestService.submit).
  */
 
 export interface FinalTestHandlerDeps {
@@ -42,7 +41,7 @@ export function registerFinalTestHandlers(server: FakeServer, deps: FinalTestHan
     const level = (await deps.learnerLevel())!;
     const progress = deps.model.view(userId, level).topics[topicId];
     const ft = view.finalTest;
-    const body: FinalTestAttemptsPendingDto = {
+    const body: FinalTestAttemptsDto = {
       topicId,
       finalTestStatus: ft.status,
       lockReason: ft.lockReason ?? null,

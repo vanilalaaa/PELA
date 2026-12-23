@@ -55,6 +55,8 @@ interface LevelState {
   orientedLevel: CefrLevel | null;
   cefrLevel: CefrLevel | null;
   surveyAnswered: boolean;
+  /** Sở thích trong khảo sát (`learner_profile.interests`), dùng xếp chủ đề Writing hợp sở thích lên trước. */
+  interests: string[];
   placement: AssessmentAttempt | null;
   levelUp: { current: AssessmentAttempt | null; nextAttemptAt: string | null; history: AssessmentAttempt[] };
 }
@@ -64,6 +66,7 @@ const initial = (): LevelState => ({
   orientedLevel: null,
   cefrLevel: null,
   surveyAnswered: false,
+  interests: [],
   placement: null,
   levelUp: { current: null, nextAttemptAt: null, history: [] },
 });

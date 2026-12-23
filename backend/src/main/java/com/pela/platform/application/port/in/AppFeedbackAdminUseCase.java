@@ -34,6 +34,9 @@ public interface AppFeedbackAdminUseCase {
     /** K29: thử xoá lại ảnh của báo cáo đã đóng mà lần trước Storage lỗi; trả số ảnh đã xoá. */
     int purgeClosedScreenshots();
 
+    /** DI-7: xoá báo cáo sự cố đã đóng quá {@code report.closed_retention_days} ngày; trả số báo cáo đã xoá. */
+    int purgeClosedReports();
+
     /** status: open | closed; category, source: null = tất cả; from/to: ngày theo múi giờ Admin (C15). */
     record ReportQuery(String status, String category, String source, LocalDate from, LocalDate to,
             boolean includeCounts, int page, int limit) {

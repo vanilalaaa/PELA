@@ -41,6 +41,17 @@ public class JdbcListeningClipAdapter implements ListeningClipPort {
         this.tx = tx;
     }
 
+    @Override
+    public Map<UUID, String> titles(java.util.Collection<UUID> clipIds) {
+        Map<UUID, String> found = new java.util.HashMap<>();
+        jdbc.query("SELECT clip_id, title FROM listening_clip WHERE clip_id = ANY (?)",
+                ps -> ps.setArray(1, ps.getConnection().createArrayOf("uuid", clipIds.toArray())),
+                rs -> {
+                    found.put(rs.getObject(1, UUID.class), rs.getString(2));
+                });
+        return found;
+    }
+
     private static final String ADMIN_FILTER = """
              WHERE (CAST(? AS text) IS NULL OR c.status = ?)
                AND (CAST(? AS text) IS NULL OR c.topic = ?)

@@ -104,7 +104,7 @@ export function FinalTestIntroScreen() {
       {s.passed ? <InlineAlert tone="info" message={t('finalTest.intro.passed')} testID="ft-passed" /> : null}
       {notOpen && !s.passed ? <InlineAlert tone="info" message={t('finalTest.intro.notOpen')} testID="ft-not-open" /> : null}
       {!vm.online && !s.passed ? <InlineAlert tone="info" message={t('finalTest.intro.offline')} testID="ft-offline" /> : null}
-      {vm.startError ? <InlineAlert message={t(vm.startError === 'network' ? 'finalTest.error.network' : 'finalTest.error.unknown')} /> : null}
+      {vm.startError ? <InlineAlert message={t(`finalTest.error.${vm.startError}`)} /> : null}
     </Screen>
   );
 }

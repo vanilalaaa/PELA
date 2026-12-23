@@ -33,6 +33,27 @@ export function missingToPass(correct: number, total: number, passPercent: numbe
   return Math.max(need - correct, 0);
 }
 
+/** Lỗi khi bắt đầu Final Test (openapi: 409 FINAL_TEST_PASSED, LESSONS_INCOMPLETE, TOPIC_LOCKED; 423 FINAL_TEST_LOCKED; 503 FINAL_TEST_UNAVAILABLE). */
+export type FinalTestStartError = 'network' | 'passed' | 'lessonsIncomplete' | 'locked' | 'unavailable' | 'unknown';
+
+export function finalTestStartError(e: unknown): FinalTestStartError {
+  const err = e as { status?: number; code?: string } | null;
+  if (err?.status === 0) return 'network';
+  switch (err?.code) {
+    case 'FINAL_TEST_PASSED':
+      return 'passed';
+    case 'LESSONS_INCOMPLETE':
+      return 'lessonsIncomplete';
+    case 'TOPIC_LOCKED':
+    case 'FINAL_TEST_LOCKED':
+      return 'locked';
+    case 'FINAL_TEST_UNAVAILABLE':
+      return 'unavailable';
+    default:
+      return 'unknown';
+  }
+}
+
 export const isConflict = (e: unknown) =>
   typeof e === 'object' && e !== null && ((e as { status?: number }).status === 409 || (e as { code?: string }).code === FINAL_TEST_CONFLICT);
 

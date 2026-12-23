@@ -78,6 +78,15 @@ public interface ImportJobPort {
 
     void markDraftAudioDeleted(UUID jobId, Instant at);
 
+    /**
+     * Job Listening đang preview_ready, khoá dòng tới hết transaction (sửa và lưu bản xem trước không chạy chồng nhau). Rỗng
+     * khi job không ở preview_ready.
+     */
+    Optional<StoredJob> lockPreviewReady(UUID jobId);
+
+    /** Tên tệp nguồn theo job; job không còn hoặc không có tên thì không có khoá. */
+    java.util.Map<UUID, String> fileNames(java.util.Collection<UUID> jobIds);
+
     /** preview_ready → saved, ghi clip_id đã tạo; false nếu job không còn preview_ready. */
     boolean markSaved(UUID jobId, List<StoredClip> clips, Instant at);
 }

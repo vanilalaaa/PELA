@@ -3,7 +3,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useUseCases } from '../../../app/UseCasesContext';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useSession } from '../../../app/session/sessionStore';
-import { assistantView, choiceFromBankPrompt, nextQuota, toWritingError } from '../application';
+import { assistantView, choiceFromBankPrompt, nextQuota, toWritingError, visibleWritingTopics } from '../application';
 import type {
   GradingQuota,
   WritingBankPrompt,
@@ -51,7 +51,6 @@ export function useWritingHubViewModel() {
       try {
         const data = await writing.listPrompts(name);
         lastPrompts.current.set(name, data);
-        setQuota((q) => nextQuota(q, data));
         if (topicRef.current === name) setPrompts({ kind: 'ready', data });
       } catch (e) {
         if (topicRef.current !== name) return;
@@ -64,13 +63,13 @@ export function useWritingHubViewModel() {
 
   const loadTopics = useCallback(async () => {
     try {
-      const data = await writing.listTopics();
+      const data = visibleWritingTopics(await writing.listTopics());
       lastTopics.current = data;
       setTopics({ kind: 'ready', data });
       const keep = data.find((x) => x.name === topicRef.current)?.name ?? data[0]?.name ?? null;
       setTopic(keep);
       if (keep) void loadPrompts(keep);
-      else setPrompts({ kind: 'ready', data: { items: [], gradingsLeft: null, dailyLimit: null } });
+      else setPrompts({ kind: 'ready', data: { items: [] } });
     } catch (e) {
       if (lastTopics.current) setStale(true);
       else setTopics({ kind: 'error', error: failed(e, online) });
@@ -82,11 +81,18 @@ export function useWritingHubViewModel() {
     setDrafts(await writingDrafts.listDrafts(userId).catch(() => []));
   }, [writingDrafts, userId]);
 
+  // Lượt chấm tải riêng, không chặn danh sách đề; lỗi thì giữ số cũ (lần đầu lỗi: chip ẩn).
+  const loadQuota = useCallback(async () => {
+    const snapshot = await writing.readQuota();
+    setQuota((q) => nextQuota(q, snapshot));
+  }, [writing]);
+
   const reload = useCallback(() => {
     setStale(false);
     void loadDrafts();
+    void loadQuota();
     void loadTopics();
-  }, [loadDrafts, loadTopics]);
+  }, [loadDrafts, loadQuota, loadTopics]);
 
   // Quay lại từ Soạn bài/Kết quả: nháp và lượt chấm có thể đã đổi. `reload` đổi theo `online`
   // nên có mạng lại thì tự tải lại.

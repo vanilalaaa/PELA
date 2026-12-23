@@ -48,6 +48,9 @@ public interface WritingPromptAdminUseCase {
     /** UC-19 E2: lưu đề active kèm embedding (BR-14, cùng transaction của người gọi). */
     PromptRow create(NewPrompt prompt, float[] embedding, String embeddingModel);
 
+    /** id → chữ của đề Writing (nhãn đối tượng ở nhật ký, API-70); id không còn thì không có khoá. */
+    java.util.Map<UUID, String> texts(java.util.Collection<UUID> questionIds);
+
     Optional<PromptRow> find(UUID questionId);
 
     /**

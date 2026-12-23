@@ -25,4 +25,5 @@ export type { PromptSource, PromptSourceBadge } from './display';
 export { assistantView } from './assistant';
 export type { AssistantInput, AssistantKind, AssistantMessage, AssistantPose, AssistantView } from './assistant';
 export { HUB_TABS, resolveHubTab, shouldLoadMore } from './hubTabs';
+export { topicProgress, visibleWritingTopics } from './topics';
 export type { HubTab, LoadMoreState } from './hubTabs';

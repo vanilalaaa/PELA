@@ -46,6 +46,11 @@ public class WritingPromptAdminService implements WritingPromptAdminUseCase {
     }
 
     @Override
+    public java.util.Map<UUID, String> texts(java.util.Collection<UUID> questionIds) {
+        return questionIds.isEmpty() ? java.util.Map.of() : port.texts(questionIds);
+    }
+
+    @Override
     public Optional<PromptRow> find(UUID questionId) {
         return port.find(questionId);
     }
