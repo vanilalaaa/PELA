@@ -11,6 +11,15 @@ import { QuestionBankPage } from '@/features/question-bank/presentation/Question
 import { TestProviders } from '@/test/TestProviders'
 import { vi as t } from '@/test/viText'
 
+/**
+ * Một bài nghe của CSV mẫu là đủ để kiểm ô giọng: cả tệp (~115 KB, nhiều bài) làm trang xem trước dựng hàng trăm ô nhập và
+ * vượt 5 giây khi máy tải nặng (test chập chờn).
+ */
+const ONE_CLIP_CSV = sampleCsv
+  .split('\n')
+  .filter((line, i) => i === 0 || line.startsWith('A1-DLF-01,'))
+  .join('\n')
+
 const ROWS = [1, 2, 3].map((n) => ({ clipId: `c${n}`, title: `Bài nghe ${n}`, topic: 'Daily Life', cefrLevel: 'A1', questionCount: 2, durationSec: 30, orderIndex: n, status: 'published', audioStatus: 'ready', createdAt: '2026-12-01T00:00:00Z' }))
 
 /** Catalog thật chạy trên fetch giả; mọi lời gọi được ghi lại để chứng minh không có request nào cho phần bị ẩn. */
@@ -70,7 +79,7 @@ describe('Listening ở chế độ API: phần ngoài thiết kế bị ẩn', 
 
   it('trang nhập: không có danh sách giọng (API-30): ô giọng là ô nhập chữ; giới hạn dùng mặc định; không có request nào cho giọng, giới hạn, job', async () => {
     const mock = createMockListening({ ttsMs: 0 })
-    const jobId = mock.createJob(sampleCsv)
+    const jobId = mock.createJob(ONE_CLIP_CSV)
     const { catalog, calls } = apiCatalog()
     const router = createMemoryRouter([{ path: '/new', element: <ListeningImportPage /> }], { initialEntries: [`/new?job=${jobId}`] })
     render(

@@ -15,11 +15,11 @@ import { createMockApi } from './mockApi'
 import { useSession } from './session/sessionStore'
 
 /** Dashboard, Đánh giá app và tô sáng ở Nhật ký, đầu-cuối với server giả (cùng client và dữ liệu như khi chạy mock). */
-async function setup(path = '/', opts: { scenario?: string | null; apiMode?: boolean; latencyMs?: number } = {}) {
+async function setup(path = '/', opts: { scenario?: string | null; latencyMs?: number } = {}) {
   const tokenStore = createMemoryTokenStore()
   await tokenStore.set({ accessToken: 'mock-access:admin@pela.vn:1', refreshToken: 'mock-refresh:admin@pela.vn:1' })
   const mock = createMockApi({ tokenStore, serverClock: createServerClock(), onSessionExpired: vi.fn(), onBlocked: vi.fn(), storage: null, scenario: opts.scenario ?? null, latencyMs: opts.latencyMs ?? 0 })
-  const dash = wireDashboard({ client: mock.client, mock: !opts.apiMode })
+  const dash = wireDashboard({ client: mock.client })
   const dir = await wireAdminDirectory({ client: null, loadMock: async () => ({ server: mock.directory, client: mock.client }) })
   const router = createMemoryRouter(
     [
@@ -250,13 +250,13 @@ describe('Đánh giá app', () => {
     }
   })
 
-  it('chế độ API (chưa có API-72): không có lọc số sao, không có Tuần, không có cột Học viên', async () => {
-    await setup('/ratings', { apiMode: true })
+  it('server không trả `reviewer` (trường tùy chọn): ẩn cột Học viên, vẫn có lọc Số sao và kỳ Tuần', async () => {
+    await setup('/ratings', { scenario: 'noreviewer' })
     await screen.findByRole('table', { name: t('ratings.caption') })
-    expect(screen.queryByLabelText(t('ratings.filters.stars'))).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: t('dashboard.periods.week') })).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getAllByText(t('ratings.starsAria', { count: 5 })).length).toBeGreaterThan(0))
     expect(screen.queryByRole('columnheader', { name: t('ratings.cols.reviewer') })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: t('dashboard.periods.month') })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText(t('ratings.filters.stars'))).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: t('dashboard.periods.week') })).toBeInTheDocument()
   })
 
   it('không có đánh giá: "—", "Chưa có đánh giá", bảng rỗng', async () => {

@@ -18,10 +18,10 @@ vi.mock('@/core/ui/notify', () => ({ notify }))
 const NOW = Date.parse('2026-12-03T05:00:00Z')
 const name = (ref: string) => data.accounts.find((a) => a.ref === ref)!.fullName
 
-function setup(path: string, directoryOf?: (base: AccountDirectory) => AccountDirectory) {
+function setup(path: string, directoryOf?: (base: AccountDirectory) => AccountDirectory, omitPending = false) {
   const store = createMockStore({ now: () => NOW })
   const base = createFixtureDirectory(store, () => NOW)
-  const mock = createMockReports({ now: () => NOW, store, directory: directoryOf ? directoryOf(base) : base })
+  const mock = createMockReports({ now: () => NOW, store, directory: directoryOf ? directoryOf(base) : base, omitPending })
   const router = createMemoryRouter([{ path: '/reports', element: <ReportsPage /> }, { path: '/learners/:userId', element: <p>trang tài khoản</p> }], { initialEntries: [path] })
   render(
     <TestProviders reports={createReportsUseCases(mock.reports, { bulkIgnore: false })}>
@@ -51,6 +51,18 @@ describe('Báo lỗi và Report: drawer report người dùng', () => {
     expect(within(d).getByRole('button', { name: t('reports.drawer.ignore') })).toBeInTheDocument()
     expect(within(d).getByRole('button', { name: t('reports.drawer.suspend') })).toBeInTheDocument()
     expect(within(d).getByRole('link', { name: t('reports.user.viewAccount') })).toBeInTheDocument()
+  })
+
+  it('server chưa trả ngày hết hạn trong report (API-74): drawer lấy từ chi tiết tài khoản', async () => {
+    setup(`/reports?report=${userReportId(5)}`, undefined, true)
+    const d = await drawer()
+    expect(await within(d).findByText('Đang bị đình chỉ đến 09/12/2026')).toBeInTheDocument()
+  })
+
+  it('server chưa trả ngày hết hạn (API-74): dòng bảng chỉ ghi "Đang bị đình chỉ"', async () => {
+    setup('/reports', undefined, true)
+    expect((await screen.findAllByText(t('reports.user.targetSuspended'))).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/^Đang bị đình chỉ đến/)).not.toBeInTheDocument()
   })
 
   it('người bị report đang bị đình chỉ: không có nút Đình chỉ, hiện trạng thái hiện tại, vẫn Bỏ qua', async () => {

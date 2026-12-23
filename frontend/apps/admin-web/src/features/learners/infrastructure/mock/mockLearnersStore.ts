@@ -1,13 +1,33 @@
 import data from '@pela/fixtures/mock/learners-admin.json'
 import { addDays, normalizeVi, todayVn } from '@/core/format'
-import type { AdminUserListItemDto, LearnerActivityDto, LearnerActivityKindDto, ReportReasonDto } from '../pendingContracts'
+import type { ActivitySource, CefrLevel } from '../../application/types'
+import type { LearnerActivityDto } from '../pendingContracts'
+
+/** Lý do report (5 lý do theo SRS), dùng chung với kho Report giả. */
+export type ReportReasonDto = 'spam' | 'offensive_name' | 'impersonation' | 'inappropriate_avatar' | 'other'
+
+/** Bản ghi tài khoản trong kho giả (phẳng, như một dòng bảng `users` + số bài); server giả đổi sang `AdminUserRow` khi trả. */
+export interface StoredUserDto {
+  userId: string
+  fullName: string
+  email: string
+  avatarUrl: string | null
+  createdAt: string
+  cefrLevel: CefrLevel | null
+  lessonsCompleted: number
+  status: 'active' | 'suspended' | 'pending_deletion'
+  /** Chỉ khi `suspended`; null = vĩnh viễn. */
+  suspendedUntil: string | null
+  suspendReason: string | null
+  /** Chỉ khi `pending_deletion`: ngày xóa vĩnh viễn (BR-33). */
+  deletionScheduledAt: string | null
+}
 
 /** Kho trong bộ nhớ của server giả Tài khoản người học; có thể lưu vào localStorage để sống qua lần tải lại trang. */
 
 export interface StoredLearner {
-  dto: AdminUserListItemDto
+  dto: StoredUserDto
   username: string | null
-  nativeLanguage: string | null
   stars: number
   streakDays: number
   activity: LearnerActivityDto[]
@@ -36,16 +56,16 @@ export interface StorageLike {
   setItem(key: string, value: string): void
 }
 
-const KEY = 'pela.admin.mock.learners.v1'
+const KEY = 'pela.admin.mock.learners.v2'
 const DAY = 86_400_000
-const KINDS: LearnerActivityKindDto[] = ['lesson_completed', 'challenge_completed', 'listening_completed', 'writing_graded', 'final_test_passed', 'final_test_failed']
+const SOURCES: ActivitySource[] = ['lesson', 'daily', 'listening', 'writing', 'weekly']
 const STATUSES: StoredReport['status'][] = ['open', 'actioned', 'dismissed']
 const REASONS: ReportReasonDto[] = ['spam', 'offensive_name', 'impersonation', 'inappropriate_avatar', 'other']
 
 const pad = (n: number) => String(n).padStart(12, '0')
 export const seedId = (n: number) => `de5e0000-0000-4000-8000-${pad(n)}`
 export const sampleId = (n: number) => `5a3d0000-0000-4000-8000-${pad(n)}`
-const activityId = (userSeq: number, j: number) => `ac710000-0000-4000-8000-${pad(userSeq * 100 + j)}`
+const refId = (userSeq: number, j: number) => `ac710000-0000-4000-8000-${pad(userSeq * 100 + j)}`
 const reportId = (k: number) => `de5e7e00-0000-4000-8000-${pad(k)}`
 
 /** Mốc 08:00 (giờ Việt Nam) của ngày cách hôm nay `daysAgo` ngày; âm = tương lai. */
@@ -54,12 +74,13 @@ const dayAt = (nowMs: number, daysAgo: number, time = '08:00') => `${addDays(tod
 function activityFor(userSeq: number, lessons: number, nowMs: number): LearnerActivityDto[] {
   if (lessons === 0) return []
   return Array.from({ length: Math.min(6, lessons) }, (_, j) => {
-    const kind = KINDS[(userSeq + j) % KINDS.length]!
+    const source = SOURCES[(userSeq + j) % SOURCES.length]!
     return {
-      activityId: activityId(userSeq, j),
-      kind,
-      title: data.activityTitles[kind],
-      stars: kind === 'final_test_failed' ? 0 : ((userSeq + j) % 5) + 1,
+      source,
+      refId: refId(userSeq, j),
+      // PENDING API-76: server thật chưa trả tiêu đề
+      title: data.activityTitles[source],
+      stars: ((userSeq + j) % 5) + 1,
       occurredAt: new Date(nowMs - (j + 1) * DAY - userSeq * 3_600_000).toISOString(),
     }
   })
@@ -82,7 +103,7 @@ export function seedData(nowMs: number): MockData {
         email: `learner${s.n}@pela.local`,
         avatarUrl: null,
         createdAt: dayAt(nowMs, s.registeredDaysAgo),
-        cefrLevel: s.cefrLevel as AdminUserListItemDto['cefrLevel'],
+        cefrLevel: s.cefrLevel as CefrLevel | null,
         lessonsCompleted: s.lessonsCompleted,
         status: suspended ? 'suspended' : 'active',
         suspendedUntil: suspended ? dayAt(nowMs, -suspended.daysLeft) : null,
@@ -90,7 +111,6 @@ export function seedData(nowMs: number): MockData {
         deletionScheduledAt: null,
       },
       username: s.username,
-      nativeLanguage: 'vi',
       stars: s.stars,
       streakDays: s.streakDays,
       activity: activityFor(s.n, s.lessonsCompleted, nowMs),
@@ -123,7 +143,7 @@ export function seedData(nowMs: number): MockData {
         email: `${slug(first)}.${slug(last)}@example.com`,
         avatarUrl: null,
         createdAt: dayAt(nowMs, sm.registeredDaysAgo[i % sm.registeredDaysAgo.length]!),
-        cefrLevel: level as AdminUserListItemDto['cefrLevel'],
+        cefrLevel: level as CefrLevel | null,
         lessonsCompleted: lessons,
         status,
         suspendedUntil: timedSuspend ? dayAt(nowMs, -sm.suspendDaysLeft[i % sm.suspendDaysLeft.length]!) : null,
@@ -131,7 +151,6 @@ export function seedData(nowMs: number): MockData {
         deletionScheduledAt: pendingDeletion ? dayAt(nowMs, -(data.deletionGraceDays - ((i % 5) + 1))) : null,
       },
       username: `${slug(first)}_${slug(last)}`,
-      nativeLanguage: i % 2 === 0 ? 'vi' : 'en',
       stars: hasData ? lessons * 4 + (i % 7) : 0,
       streakDays: hasData && status === 'active' ? 1 + (i % 12) : 0,
       activity: hasData ? activityFor(100 + i, lessons, nowMs) : [],

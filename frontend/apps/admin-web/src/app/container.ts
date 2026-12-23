@@ -68,16 +68,18 @@ export async function bootstrap(): Promise<UseCases> {
   if (USE_MOCK) {
     // Xác thực và Danh bạ/Hồ sơ/Nhật ký chạy trên một fetch giả (server giả), qua client thật (Bearer, làm mới phiên, chặn 403).
     const { createMockApi } = await import('./mockApi')
+    // `?mockScenario=` ở lần tải trang: thử trạng thái rỗng, lỗi, không có quyền… (chỉ có ở bản mock).
+    const scenario = new URLSearchParams(window.location.search).get('mockScenario')
     const mockApi = createMockApi({
       tokenStore,
       serverClock,
       onSessionExpired,
       onBlocked,
       storage: safeLocalStorage(),
-      scenario: new URLSearchParams(window.location.search).get('mockScenario'),
+      scenario,
     })
     repo = createApiAuthRepository(mockApi.client)
-    dash = wireDashboard({ client: mockApi.client, mock: true })
+    dash = wireDashboard({ client: mockApi.client })
     // Server giả Listening (cùng ApiRepository chạy trên một fetch giả); kho lưu localStorage để sống qua lần tải lại trang.
     listening = await wireListening({
       client: null,
@@ -92,7 +94,7 @@ export async function bootstrap(): Promise<UseCases> {
       client: null,
       loadMock: async () => {
         const { createMockLearners } = await import('@/features/learners/infrastructure/mock/createMockLearners')
-        const mock = createMockLearners({ store: mockApi.learnerStore, latencyMs: 350 })
+        const mock = createMockLearners({ store: mockApi.learnerStore, latencyMs: 350, scenario })
         learnerAccounts = mock.accounts
         return mock
       },
@@ -103,7 +105,7 @@ export async function bootstrap(): Promise<UseCases> {
       accounts: learnerAccounts,
       loadMock: async (directory) => {
         const { createMockReports } = await import('@/features/reports/infrastructure/mock/createMockReports')
-        return createMockReports({ storage: safeLocalStorage(), latencyMs: 350, directory })
+        return createMockReports({ storage: safeLocalStorage(), latencyMs: 350, directory, scenario })
       },
     })
     writing = await wireWriting({
@@ -129,7 +131,7 @@ export async function bootstrap(): Promise<UseCases> {
     reports = await wireReports({ client: apiClient })
     writing = await wireWriting({ client: apiClient, uploader: createSignedFileUploader(apiClient) })
     adminDir = await wireAdminDirectory({ client: apiClient })
-    dash = wireDashboard({ client: apiClient, mock: false })
+    dash = wireDashboard({ client: apiClient })
   }
   return { auth: createAuthUseCases(repo, tokenStore), listening, learners, reports, writing, ...adminDir, ...dash, serverClock }
 }

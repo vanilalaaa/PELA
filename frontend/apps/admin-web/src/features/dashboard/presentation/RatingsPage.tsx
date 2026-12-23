@@ -2,7 +2,6 @@ import { ArrowLeft, Star } from '@phosphor-icons/react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
-import { useUseCases } from '@/app/useCases'
 import { formatDate, formatNumber } from '@/core/format'
 import { useDocumentTitle } from '@/core/hooks/useDocumentTitle'
 import { useLastSuccess } from '@/core/hooks/useLastSuccess'
@@ -17,7 +16,7 @@ import { ErrorState } from '@/core/ui/error-state'
 import { cn } from '@/core/ui/lib/cn'
 import { PeriodTabs } from '@/core/ui/period-tabs'
 import { Skeleton } from '@/core/ui/skeleton'
-import { filledStars, isAllZero, starDistribution } from '../application/dashboardStats'
+import { filledStars, hasReviewerField, isAllZero, starDistribution } from '../application/dashboardStats'
 import { dayMonth, periodParts } from '../application/periodLabels'
 import { periodView, ratingsFailure } from '../application/periodView'
 import { RATING_RANGES, type AppRating, type RatingRange, type RatingsPage as RatingsData } from '../application/types'
@@ -44,19 +43,17 @@ function Stars({ value, size = 16, label }: { value: number; size?: number; labe
 
 /**
  * Đánh giá app (UC-20 A1, Figma 976:57643): điểm trung bình, phân bố số sao, trung bình theo thời gian (SRS; Figma chưa có,
- * GAP-122), danh sách đánh giá mới nhất trước. Lọc số sao, kỳ Tuần, cột Học viên chỉ có khi server hỗ trợ (API-72).
+ * GAP-122), danh sách đánh giá mới nhất trước. Cột Học viên chỉ hiện khi server trả `reviewer` (tùy chọn, API-72).
  * Lần tải sau lỗi thì giữ dữ liệu đã có: lỗi khi đổi trang/lọc chỉ báo ở khung bảng, lỗi khi đổi kỳ chỉ báo ở khung biểu đồ.
  */
 export function RatingsPage() {
   const { t } = useTranslation()
   useDocumentTitle(t('pages.ratings'))
-  const { appRatings } = useUseCases()
-  const caps = appRatings.capabilities
   const [params, setParams] = useSearchParams()
-  const ranges = RATING_RANGES.filter((r) => r !== 'week' || caps.weekRange)
+  const ranges = RATING_RANGES
   const range: RatingRange = ranges.find((r) => r === params.get('range')) ?? 'month'
   const url = useTableUrlState(SCHEMA)
-  const stars = caps.starsFilter && url.state.selects.stars ? Number(url.state.selects.stars) : null
+  const stars = url.state.selects.stars ? Number(url.state.selects.stars) : null
   const query = useMemo(() => ({ range, stars, page: url.state.page, pageSize: url.state.pageSize }), [range, stars, url.state.page, url.state.pageSize])
   const result = useAppRatings(query)
   const data = useLastSuccess(result.data, result.dataUpdatedAt, result.isPlaceholderData).data
@@ -78,7 +75,7 @@ export function RatingsPage() {
     )
 
   const columns: Column<AppRating>[] = [
-    ...(caps.reviewer
+    ...(hasReviewerField(rows)
       ? [
           {
             id: 'reviewer',
@@ -145,12 +142,10 @@ export function RatingsPage() {
           url={url}
           emptyState={<EmptyState title={t('ratings.empty.title')} description={t('ratings.empty.body')} />}
           toolbar={
-            caps.starsFilter ? (
-              <DataTableToolbar
-                url={url}
-                selects={[{ key: 'stars', label: t('ratings.filters.stars'), allLabel: t('ratings.filters.allStars'), options: [...STAR_VALUES].reverse().map((v) => ({ value: v, label: t('ratings.filters.starsOption', { count: Number(v) }) })) }]}
-              />
-            ) : undefined
+            <DataTableToolbar
+              url={url}
+              selects={[{ key: 'stars', label: t('ratings.filters.stars'), allLabel: t('ratings.filters.allStars'), options: [...STAR_VALUES].reverse().map((v) => ({ value: v, label: t('ratings.filters.starsOption', { count: Number(v) }) })) }]}
+            />
           }
         />
       </div>

@@ -1,4 +1,4 @@
-import type { AppReport, UserReport } from './types'
+import type { AppReport, ReportTarget, UserReport } from './types'
 
 /**
  * Luật thao tác theo trạng thái, một chỗ cho dòng, drawer và thanh hàng loạt (UC-29, ADMIN-FLOW-6).
@@ -18,6 +18,13 @@ export const isOpenAppReport = (r: AppReport) => r.status === 'open'
 /** Đường dẫn Question Bank của câu hỏi hoặc clip liên quan; `null` khi loại đó chưa có trang (ẩn nút). */
 export function relatedItemPath(related: AppReport['related']): string | null {
   if (!related) return null
-  if (related.kind === 'listening_clip') return `/question-bank/listening/${related.id}`
+  // Chỉ bài nghe có trang mở theo id; `question` (một câu trong bài nghe hoặc đề) chưa biết mở trang nào nên ẩn nút.
+  if (related.kind === 'clip') return `/question-bank/listening/${related.id}`
   return null
 }
+
+/**
+ * Người bị report đang bị đình chỉ mà report không kèm ngày hết hạn (server chưa có API-74): drawer hỏi chi tiết tài khoản để
+ * biết "đến ngày nào" hay "vĩnh viễn".
+ */
+export const needsTargetLookup = (target: Pick<ReportTarget, 'status' | 'suspendedUntil'>): boolean => target.status === 'suspended' && target.suspendedUntil === undefined

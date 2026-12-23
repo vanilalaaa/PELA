@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { filledStars, formatSigned, greetingName, isAllZero, pairSeries, percentChange, starDistribution, toLevelBars } from './dashboardStats'
+import { filledStars, formatSigned, greetingName, hasReviewerField, isAllZero, pairSeries, percentChange, starDistribution, toLevelBars } from './dashboardStats'
 
 describe('percentChange', () => {
   it('tính phần trăm, làm tròn 1 chữ số', () => {
@@ -81,5 +81,13 @@ describe('formatSigned', () => {
     expect(formatSigned(14.3)).toBe('+14,3')
     expect(formatSigned(-25)).toBe('−25')
     expect(formatSigned(0)).toBe('0')
+  })
+})
+
+describe('hasReviewerField', () => {
+  it('có trường reviewer (kể cả null) thì hiện cột; server chưa trả thì ẩn', () => {
+    expect(hasReviewerField([{ reviewer: undefined }, { reviewer: null }])).toBe(true)
+    expect(hasReviewerField([{ reviewer: undefined }])).toBe(false)
+    expect(hasReviewerField([])).toBe(false)
   })
 })

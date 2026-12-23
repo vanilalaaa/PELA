@@ -10,7 +10,7 @@ import { DropdownMenuItem } from '@/core/ui/dropdown-menu'
 import { EmptyState } from '@/core/ui/empty-state'
 import { PageHeader } from '@/core/ui/page-header'
 import { isOpenAppReport } from '../application/reportActions'
-import { APP_CATEGORIES, APP_SOURCES, REPORT_SORT_FIELDS, type AppReport } from '../application/types'
+import { APP_CATEGORIES, APP_SOURCES, type AppReport } from '../application/types'
 import { AppReportDrawer } from './AppReportDrawer'
 import { DismissAppReportDialog } from './DismissAppReportDialog'
 import { ReportPersonCell } from './ReportTargetCell'
@@ -18,10 +18,11 @@ import { ReportTabs } from './ReportTabs'
 import { ResolveAppReportDialog } from './ResolveAppReportDialog'
 import { useAppReportsList, useReportsParams } from './useReportsData'
 
-/** Khai báo URL của bảng báo lỗi: hằng số ngoài component. Mặc định mới nhất lên đầu; lọc theo loại, nguồn và ngày gửi. */
+/**
+ * Khai báo URL của bảng báo lỗi: hằng số ngoài component. Luôn mới nhất lên đầu (openapi không có tham số sắp xếp cho
+ * `/admin/app-reports`); lọc theo loại, nguồn và ngày gửi.
+ */
 const SCHEMA: TableUrlSchema = {
-  sortable: REPORT_SORT_FIELDS,
-  defaultSort: { field: 'createdAt', dir: 'desc' },
   selects: { category: APP_CATEGORIES, source: APP_SOURCES },
   dateRange: true,
 }
@@ -39,14 +40,14 @@ export function AppReportsView() {
   const url = useTableUrlState(SCHEMA)
   const { result } = useAppReportsList(url.state, group)
   const rows = useMemo(() => result.data?.items ?? [], [result.data])
-  const counts = result.data?.counts
+  const counts = result.data?.counts ?? undefined
 
   const columns: Column<AppReport>[] = [
     { id: 'category', header: t('reports.app.cols.category'), cell: (r) => <span className="whitespace-nowrap font-bold">{t(`reports.app.categories.${r.category}`)}</span>, pinned: 'left' },
     { id: 'message', header: t('reports.app.cols.message'), cell: (r) => r.message, truncate: true, width: '24rem', titleText: (r) => r.message },
     { id: 'reporter', header: t('reports.app.cols.reporter'), cell: (r) => (r.reporter ? <ReportPersonCell person={r.reporter} /> : <span className="font-semibold text-gray-500 italic">{t('reports.app.reporterDeleted')}</span>), truncate: true, width: '16rem', titleText: (r) => r.reporter?.fullName ?? '' },
     { id: 'source', header: t('reports.app.cols.source'), cell: (r) => t(`reports.app.sources.${r.source}`) },
-    { id: 'createdAt', header: t('reports.app.cols.sent'), cell: (r) => <span className="whitespace-nowrap">{formatDate(r.createdAt)}</span>, sortable: true },
+    { id: 'createdAt', header: t('reports.app.cols.sent'), cell: (r) => <span className="whitespace-nowrap">{formatDate(r.createdAt)}</span> },
     ...(group === 'closed' ? [{ id: 'result', header: t('reports.app.cols.result'), cell: (r: AppReport) => <Badge tone={STATUS_TONE[r.status]}>{t(`reports.app.status.${r.status}`)}</Badge> }] : []),
     {
       id: 'open',

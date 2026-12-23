@@ -69,7 +69,7 @@ describe('Báo lỗi và Report: báo lỗi ứng dụng', () => {
   it('drawer báo lỗi có ảnh chụp và clip liên quan: hiện ảnh, nút mở Question Bank', async () => {
     const { user, router } = setup(`/reports?tab=app&report=${appReportId(1)}`)
     const d = await drawer()
-    expect(await within(d).findByRole('img', { name: /man-hinh-luyen-nghe\.png/ })).toBeInTheDocument()
+    expect(await within(d).findByRole('img', { name: t('reports.app.drawer.screenshotAlt') })).toBeInTheDocument()
     expect(within(d).getByText('Clip nghe: Nhận phòng khách sạn')).toBeInTheDocument()
     await user.click(within(d).getByRole('link', { name: t('reports.app.drawer.openQuestionBank') }))
     expect(router.state.location.pathname).toBe('/question-bank/listening/c1c00000-0000-4000-8000-000000000001')
