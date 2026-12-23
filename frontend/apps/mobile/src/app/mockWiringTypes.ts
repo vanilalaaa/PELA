@@ -4,6 +4,7 @@ import type { TokenStore } from '../core/infrastructure/http/tokenStore';
 import type { LearnerStatsPort } from '../core/application/learnerStatsPort';
 import type { KeyValueStore } from '../core/infrastructure/storage/keyValueStore';
 import type { UseCases } from './UseCasesContext';
+import type { GoogleIdentityPort } from '../features/auth/application';
 
 /**
  * Hợp đồng giữa container và phần mock chỉ có ở bản dev. `mockWiring.ts` (dev) và `mockWiring.stub.ts` (production,
@@ -34,6 +35,8 @@ export interface DevMockTools {
   resetAccount(): Promise<void>;
   /** Bật/tắt tài khoản Google chưa có mật khẩu (CO-6); trả trạng thái mới. */
   toggleGoogleAccount(): Promise<boolean>;
+  /** Kết quả của hộp chọn tài khoản Google giả (người mới, người cũ, bị chặn, hủy, lỗi). */
+  googleAccount: DevChoice<string>;
   /** Kịch bản của server giả. */
   scenarios(): DevFakeScenario[];
   setScenario(id: string, active: boolean): void;
@@ -58,6 +61,8 @@ export interface MockWiring {
   client: PelaClient;
   /** Cấp phiên mới của server giả cho người học mặc định (mock tài khoản kiểu cũ dùng sau khi đổi mật khẩu). */
   issueSession(): { accessToken: string; refreshToken: string };
+  /** Google Sign-In giả: không gọi Google thật, trả ID token giả cho `/auth/social-login` của server giả. */
+  googleIdentity: GoogleIdentityPort;
   dev: DevMockTools;
   /** Sao và streak dùng chung của server giả cho mock kiểu cũ (Trang chủ, Hồ sơ, Bài học). */
   learnerStats(userId: () => string): LearnerStatsPort;
