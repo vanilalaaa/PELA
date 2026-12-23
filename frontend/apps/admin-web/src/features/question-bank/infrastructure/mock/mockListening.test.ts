@@ -266,6 +266,24 @@ describe('mock Listening: lưu vào kho (một giao dịch)', () => {
     expect((await m.import.getImport(job.jobId)).status).toBe('preview_ready')
   })
 
+  it('bản xem trước bị sửa trong lúc lưu → 409 IMPORT_PREVIEW_CHANGED, không lưu gì; lưu lại thì được (#51)', async () => {
+    let editByB: (() => Promise<unknown>) | null = null
+    const m = createMockListening({ whileSaving: async () => void (await editByB?.()) })
+    const job = await ready(m, firstClips(2))
+    await voiceAndGenerate(m, job, 0)
+    const withAudio = await voiceAndGenerate(m, await m.import.getImport(job.jobId), 1).then(() => m.import.getImport(job.jobId))
+    const total = (await m.catalog.listClips(query())).total
+    // Phiên khác sửa câu hỏi (không đổi audio) trong lúc đang lưu.
+    const edited = withAudio.clips.map((c) => c.draft)
+    edited[1] = { ...edited[1]!, questions: edited[1]!.questions.map((q, i) => (i === 0 ? { ...q, text: `${q.text} (B)` } : q)) }
+    editByB = () => m.import.patchPreview(job.jobId, edited)
+    expect((await failureOf(m.import.save(job.jobId))).failure).toEqual({ kind: 'previewChanged' })
+    editByB = null
+    expect((await m.import.getImport(job.jobId)).status).toBe('preview_ready')
+    expect((await m.catalog.listClips(query())).total).toBe(total)
+    expect((await m.import.save(job.jobId)).clipIds).toHaveLength(2)
+  })
+
   it('đủ audio → lưu cả job, bài mới vào cuối nhóm topic + level, job saved và không sửa được nữa', async () => {
     const m = createMockListening()
     const job = await ready(m, firstClips(2))
