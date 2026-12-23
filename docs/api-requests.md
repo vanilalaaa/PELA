@@ -197,6 +197,7 @@ Backend xong ngày 23/12/2026 (PR #48).
   - `sort` khai một `enum` chung cho hai kỹ năng. Trường của kỹ năng kia, hoặc `taskType` khi `skill=listening` → 422, nên admin-web cần bỏ các tham số này khi chuyển tab.
   - Giá trị trống luôn xếp cuối. Với đề Writing, `title` xếp theo nội dung đề.
 - **API-78**: `sort` của `GET /admin/users` và `GET /admin/imports` khai bằng `enum`; cách chạy không đổi.
+- Server luôn trả các trường mới; openapi tạm để tuỳ chọn cho khớp kiểu tạm của admin-web, sẽ chuyển thành bắt buộc khi admin-web bỏ DTO tạm.
 - **Admin-web cần làm**: thêm nhãn cho nguồn `final_test` (hiện nguồn lạ rơi về "Bài học"), khai trường sắp xếp của Question Bank trong `listSort.ts`, bỏ các DTO tạm API-73, 74, 76, 77 trong `pendingContracts.ts`.
 
 ## Đối chiếu lô G (backend đã làm) với yêu cầu admin-web

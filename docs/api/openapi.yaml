@@ -1980,7 +1980,9 @@ paths:
         Gửi lại cùng `reportId` trả lại báo cáo cũ (200). `context` chỉ nhận các khoá screen, appVersion, device, os
         (mỗi giá trị ≤ 100 ký tự). `questionId`/`clipId` không tồn tại thì bỏ qua. Ảnh chụp: gọi
         `POST /app-reports/screenshot-upload`, PUT ảnh lên `uploadUrl`, rồi gửi `path` ở `screenshotPath`. 422 nếu `path`
-        không phải của người gọi, đã dùng cho báo cáo khác, hoặc tệp sai kiểu / quá lớn. Đóng báo cáo thì ảnh bị xoá (DI-7).
+        không phải của người gọi, đã dùng cho báo cáo khác, tệp chưa được tải lên, hoặc tệp sai kiểu / quá lớn; app bỏ ảnh rồi gửi lại
+        cùng `reportId`. Ảnh không gắn vào báo cáo nào bị xoá sau `report.screenshot_unused_days` (7 ngày). Đóng báo cáo
+        thì ảnh bị xoá (DI-7).
       operationId: reportAppIssue
       tags: [feedback]
       requestBody:
@@ -2201,7 +2203,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items, page, limit, total, deletionGraceDays]
+                required: [items, page, limit, total]
                 properties:
                   items: {type: array, items: {$ref: '#/components/schemas/AdminLearnerRow'}}
                   deletionGraceDays: {type: integer, description: 'Số ngày giữ dữ liệu trước khi xoá hẳn tài khoản (BR-33, API-73)'}
@@ -2235,7 +2237,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [user, starTotal, allTimeRank, currentStreak, lessonsCompleted, wordsLearned, finalTestsPassed, reportsAbout, reportsBy, activity, deletionGraceDays]
+                required: [user, starTotal, allTimeRank, currentStreak, lessonsCompleted, wordsLearned, finalTestsPassed, reportsAbout, reportsBy, activity]
                 properties:
                   deletionGraceDays: {type: integer, description: 'Số ngày giữ dữ liệu trước khi xoá hẳn tài khoản (BR-33, API-73)'}
                   user: {$ref: '#/components/schemas/AdminUserRow'}
@@ -2265,7 +2267,7 @@ paths:
                     description: Hoạt động học gần đây (≤ 20, mới nhất trước) - các lần được cộng Star và các lượt Final Test đã nộp (API-76)
                     items:
                       type: object
-                      required: [source, title, lessonOrder, passed, stars, occurredAt]
+                      required: [source, stars, occurredAt]
                       properties:
                         source: {type: string, enum: [lesson, daily, weekly, writing, listening, final_test], description: 'final_test luôn có stars = 0'}
                         refId: {type: [string, 'null'], format: uuid, description: 'Id phiên học, bài viết hoặc lượt Final Test'}

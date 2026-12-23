@@ -66,6 +66,8 @@ pela:
     auth-ban-sync-delay: PT1M
     # DI-7, K29: xoá lại ảnh báo lỗi của báo cáo đã đóng khi lần trước Storage lỗi
     screenshot-cleanup-delay: PT15M
+    # UC-31: xoá ảnh chụp tải lên quá report.screenshot_unused_days ngày mà không báo cáo nào dùng (mặc định 04:45 mỗi ngày)
+    unused-screenshot-purge-cron: "0 45 4 * * *"
     # Dọn reset token quá hạn và thu hồi phiên khôi phục (khoảng nghỉ giữa 2 lần chạy)
     password-reset-cleanup-delay: PT1M
     # BR-25: hết hạn cache đề Writing do AI tạo quá 30 ngày (mặc định 03:30 mỗi ngày)

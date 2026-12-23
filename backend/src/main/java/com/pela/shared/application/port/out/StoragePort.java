@@ -25,6 +25,7 @@ public interface StoragePort {
     /** Ghi đè nếu đã có. */
     void upload(String bucket, String path, byte[] content, String contentType);
 
+    /** @throws ObjectNotFoundException tệp không tồn tại; lỗi khác là {@link StorageException} */
     byte[] download(String bucket, String path);
 
     /** Sao chép object (có thể khác bucket); ghi đè nếu đích đã có. */
@@ -54,6 +55,13 @@ public interface StoragePort {
     class StorageException extends RuntimeException {
         public StorageException(String message, Throwable cause) {
             super(message, cause);
+        }
+    }
+
+    /** Storage trả lời rõ là không có tệp này (khác với Storage không phản hồi hoặc thiếu bucket). */
+    class ObjectNotFoundException extends StorageException {
+        public ObjectNotFoundException(String message) {
+            super(message, null);
         }
     }
 }

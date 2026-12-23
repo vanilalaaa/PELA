@@ -131,8 +131,9 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
 - **Mobile - hộp thư:** kiểu `AppNotification` (mock) còn `title`/`body`; khi nối API thì dựng từ `type`, `payload`,
   `actor`.
 - **Ảnh chụp trong báo cáo sự cố (UC-31, backend xong 22/12/2026):** `POST /app-reports/screenshot-upload` + `screenshotPath`
-  (V35). **Còn lại:** tạo bucket riêng tư `app-report-screenshots` (backend/README.md); mobile chụp và tải ảnh. Ảnh đã tải lên
-  mà không gửi báo cáo thì chưa có job dọn.
+  (V35). **Còn lại:** tạo bucket riêng tư `app-report-screenshots` (backend/README.md); mobile chụp và tải ảnh. Ảnh không gắn vào báo cáo
+  nào được xoá sau `report.screenshot_unused_days` (7 ngày, V36). Tệp chưa được tải lên → 422 `screenshotPath`: app bỏ ảnh rồi gửi
+  lại cùng `reportId`, kể cả khi báo cáo nằm trong hàng đợi đồng bộ.
 - **Dọn thông báo cũ (DI-6, xong 22/12/2026):** `NotificationPurgeJob`, 04:00 mỗi ngày.
 - **Triển khai backend bằng Docker (22/12/2026):** `backend/Dockerfile`, profile `prod`, hướng dẫn trong backend/README.md.
   Đã chạy thử image với Postgres cục bộ, chưa triển khai thật. **Còn lại:** chọn nơi chạy; job nền chưa thử khi chạy nhiều

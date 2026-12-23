@@ -15,6 +15,9 @@ public interface AppFeedbackUseCase {
      */
     ScreenshotUpload signScreenshotUpload(UUID userId, String contentType, Long bytes);
 
+    /** Xoá ảnh đã cấp URL quá {@code report.screenshot_unused_days} ngày mà không báo cáo nào dùng. Trả số ảnh đã xoá. */
+    int purgeUnusedScreenshots();
+
     /**
      * 409 REPORT_ID_CONFLICT nếu reportId đã là của người khác; 422 VALIDATION_FAILED, gồm cả screenshotPath không do
      * server cấp cho người này, đã dùng cho báo cáo khác, hoặc tệp sai kiểu/quá lớn.

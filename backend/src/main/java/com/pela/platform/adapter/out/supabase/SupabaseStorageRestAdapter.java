@@ -21,6 +21,9 @@ import org.springframework.web.util.UriUtils;
  */
 public class SupabaseStorageRestAdapter implements StoragePort {
 
+    private static final com.fasterxml.jackson.databind.ObjectMapper JSON =
+            new com.fasterxml.jackson.databind.ObjectMapper();
+
     private final RestClient client;
     private final String storageBaseUrl;
     private final String serviceRoleKey;
@@ -49,6 +52,9 @@ public class SupabaseStorageRestAdapter implements StoragePort {
         return call("download", () -> client.get().uri(objectUri(bucket, path))
                 .headers(this::auth)
                 .retrieve().onStatus(HttpStatusCode::isError, (req, res) -> {
+                    if (objectMissing(res.getStatusCode().value(), res.getBody().readAllBytes())) {
+                        throw new ObjectNotFoundException("Storage object not found");
+                    }
                     throw failure("download", res.getStatusCode());
                 })
                 .body(byte[].class));
@@ -206,6 +212,25 @@ public class SupabaseStorageRestAdapter implements StoragePort {
         } catch (RestClientException e) {
             throw new StorageException("Storage " + operation + " failed: " + e.getClass().getSimpleName(), e);
         }
+    }
+
+    /**
+     * Storage báo thiếu tệp bằng HTTP 404, hoặc HTTP 400 kèm {@code "statusCode":"404"} trong body. Thiếu bucket cũng có
+     * dạng này nhưng là lỗi cấu hình, không phải lỗi của người gửi.
+     */
+    private static boolean objectMissing(int status, byte[] body) {
+        if (status != 404 && status != 400) {
+            return false;
+        }
+        JsonNode error;
+        try {
+            error = JSON.readTree(body);
+        } catch (java.io.IOException e) {
+            return false;
+        }
+        String text = (error.path("error").asText("") + " " + error.path("message").asText("") + " "
+                + error.path("code").asText("")).toLowerCase(java.util.Locale.ROOT);
+        return !text.contains("bucket") && (status == 404 || "404".equals(error.path("statusCode").asText("")));
     }
 
     private static StorageException failure(String operation, HttpStatusCode status) {

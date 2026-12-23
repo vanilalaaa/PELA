@@ -1222,7 +1222,9 @@ export interface paths {
          * @description Gửi lại cùng `reportId` trả lại báo cáo cũ (200). `context` chỉ nhận các khoá screen, appVersion, device, os
          *     (mỗi giá trị ≤ 100 ký tự). `questionId`/`clipId` không tồn tại thì bỏ qua. Ảnh chụp: gọi
          *     `POST /app-reports/screenshot-upload`, PUT ảnh lên `uploadUrl`, rồi gửi `path` ở `screenshotPath`. 422 nếu `path`
-         *     không phải của người gọi, đã dùng cho báo cáo khác, hoặc tệp sai kiểu / quá lớn. Đóng báo cáo thì ảnh bị xoá (DI-7).
+         *     không phải của người gọi, đã dùng cho báo cáo khác, tệp chưa được tải lên, hoặc tệp sai kiểu / quá lớn; app bỏ ảnh rồi gửi lại
+         *     cùng `reportId`. Ảnh không gắn vào báo cáo nào bị xoá sau `report.screenshot_unused_days` (7 ngày). Đóng báo cáo
+         *     thì ảnh bị xoá (DI-7).
          */
         post: operations["reportAppIssue"];
         delete?: never;
@@ -7932,7 +7934,7 @@ export interface operations {
                     "application/json": {
                         items: components["schemas"]["AdminLearnerRow"][];
                         /** @description Số ngày giữ dữ liệu trước khi xoá hẳn tài khoản (BR-33, API-73) */
-                        deletionGraceDays: number;
+                        deletionGraceDays?: number;
                         page: number;
                         limit: number;
                         total: number;
@@ -7977,7 +7979,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** @description Số ngày giữ dữ liệu trước khi xoá hẳn tài khoản (BR-33, API-73) */
-                        deletionGraceDays: number;
+                        deletionGraceDays?: number;
                         user: components["schemas"]["AdminUserRow"];
                         starTotal: number;
                         /** @description Hạng All-time theo số sao thật, có cả khi tài khoản bị ẩn khỏi bảng xếp hạng (K35); null nếu chưa có sao */
@@ -8010,11 +8012,11 @@ export interface operations {
                              */
                             refId?: string | null;
                             /** @description lesson, final_test: tên Topic; listening: tên bài nghe; writing: nội dung đề, bài tự do thì là tiêu đề learner đặt. null với daily, weekly, bài tự do không đặt tiêu đề, hoặc bản ghi gốc đã bị xoá */
-                            title: string | null;
+                            title?: string | null;
                             /** @description Chỉ lesson: thứ tự Lesson trong Topic (Lesson không có tên riêng) */
-                            lessonOrder: number | null;
+                            lessonOrder?: number | null;
                             /** @description Chỉ final_test: đạt hay không */
-                            passed: boolean | null;
+                            passed?: boolean | null;
                             stars: number;
                             /** Format: date-time */
                             occurredAt: string;

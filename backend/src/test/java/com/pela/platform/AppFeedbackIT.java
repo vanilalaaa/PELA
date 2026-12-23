@@ -37,6 +37,9 @@ class AppFeedbackIT extends PostgresIntegrationTest {
     @Autowired
     JdbcTemplate jdbc;
 
+    @Autowired
+    com.pela.platform.application.port.in.AppFeedbackUseCase feedback;
+
     @MockitoBean
     StoragePort storage;
 
@@ -156,6 +159,74 @@ class AppFeedbackIT extends PostgresIntegrationTest {
         UUID reportId = UUID.randomUUID();
         reportWith(userId, reportId, unchecked).andExpect(status().isOk());
         assertThat(storedPath(reportId)).isEqualTo(unchecked);
+    }
+
+    /** Lần tải lên đã hỏng: tệp không tồn tại khác với Storage không phản hồi. */
+    @Test
+    void screenshotThatWasNeverUploadedIsRejected() throws Exception {
+        String path = uploadPath(userId);
+        when(storage.download(BUCKET, path)).thenThrow(new StoragePort.ObjectNotFoundException("missing"));
+        UUID reportId = UUID.randomUUID();
+        reportWith(userId, reportId, path).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.details[0].field").value("screenshotPath"));
+        assertThat(storedPath(reportId)).isEqualTo("no report");
+        // App gửi lại cùng báo cáo, bỏ ảnh
+        postJson(userId, "/v1/app-reports", "{\"reportId\":\"" + reportId
+                + "\",\"category\":\"bug\",\"message\":\"m\",\"source\":\"shake\"}").andExpect(status().isOk());
+    }
+
+    private int sendTogether(UUID first, UUID second, String path) throws Exception {
+        var start = new java.util.concurrent.CyclicBarrier(2);
+        // Cả hai cùng qua bước kiểm trước khi ghi
+        when(storage.download(BUCKET, path)).thenAnswer(i -> {
+            try {
+                start.await(3, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (java.util.concurrent.TimeoutException | java.util.concurrent.BrokenBarrierException e) {
+                // request kia đã được trả lời trước khi tới đây
+            }
+            return PNG;
+        });
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var a = pool.submit(() -> reportWith(userId, first, path).andReturn().getResponse().getStatus());
+            var b = pool.submit(() -> reportWith(userId, second, path).andReturn().getResponse().getStatus());
+            return a.get() + b.get();
+        }
+    }
+
+    @Test
+    void concurrentReportsNeverShareAScreenshotOrFail() throws Exception {
+        UUID same = UUID.randomUUID();
+        assertThat(sendTogether(same, same, uploadPath(userId))).isEqualTo(200 + 200);
+        String path = uploadPath(userId);
+        assertThat(sendTogether(UUID.randomUUID(), UUID.randomUUID(), path)).isEqualTo(200 + 422);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM app_report WHERE screenshot_path = ?", Integer.class, path))
+                .isEqualTo(1);
+    }
+
+    private boolean tracked(String path) {
+        return !jdbc.queryForList("SELECT 1 FROM app_report_screenshot_upload WHERE path = ?", Integer.class, path)
+                .isEmpty();
+    }
+
+    @Test
+    void screenshotsNoReportUsesAreDeletedAfterTheGracePeriod() throws Exception {
+        String unused = uploadPath(userId);
+        String stuck = uploadPath(userId);
+        String used = uploadPath(userId);
+        String recent = uploadPath(userId);
+        when(storage.download(BUCKET, used)).thenReturn(PNG);
+        reportWith(userId, UUID.randomUUID(), used).andExpect(status().isOk());
+        jdbc.update("UPDATE app_report_screenshot_upload SET signed_at = now() - interval '8 days' WHERE path IN (?, ?, ?)",
+                unused, stuck, used);
+        org.mockito.Mockito.doThrow(new StoragePort.StorageException("down", null)).when(storage).delete(BUCKET, stuck);
+        feedback.purgeUnusedScreenshots();
+        verify(storage).delete(BUCKET, unused);
+        verify(storage, never()).delete(BUCKET, used);
+        verify(storage, never()).delete(BUCKET, recent);
+        assertThat(tracked(unused)).isFalse();
+        assertThat(tracked(used)).isFalse();
+        assertThat(tracked(stuck)).isTrue();
+        assertThat(tracked(recent)).isTrue();
     }
 
     @Test

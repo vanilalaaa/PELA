@@ -193,9 +193,27 @@ public class JdbcAppFeedbackAdapter implements AppFeedbackPort {
                 VALUES (?, ?, ?, ?, ?, ?::jsonb,
                     (SELECT question_id FROM question_bank WHERE question_id = ?),
                     (SELECT clip_id FROM listening_clip WHERE clip_id = ?), ?, ?)
-                ON CONFLICT (report_id) DO NOTHING
+                ON CONFLICT DO NOTHING
                 """, r.reportId(), r.userId(), r.category(), r.message(), r.source(), context, r.questionId(),
                 r.clipId(), r.screenshotPath(), Timestamp.from(r.createdAt())) == 1;
+    }
+
+    @Override
+    public void recordScreenshotUpload(String path, Instant signedAt) {
+        jdbc.update("INSERT INTO app_report_screenshot_upload (path, signed_at) VALUES (?, ?)", path,
+                Timestamp.from(signedAt));
+    }
+
+    @Override
+    public List<String> screenshotUploadsBefore(Instant before, String afterPath, int limit) {
+        return jdbc.queryForList("""
+                SELECT path FROM app_report_screenshot_upload WHERE signed_at < ? AND path > ? ORDER BY path LIMIT ?
+                """, String.class, Timestamp.from(before), afterPath == null ? "" : afterPath, limit);
+    }
+
+    @Override
+    public void forgetScreenshotUpload(String path) {
+        jdbc.update("DELETE FROM app_report_screenshot_upload WHERE path = ?", path);
     }
 
     @Override
