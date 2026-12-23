@@ -8,6 +8,8 @@ export interface CompleteSignInDeps {
   getOnboardingStatus: () => Promise<OnboardingStatus>;
   /** Xóa token đã lưu (secure-store). */
   clearTokens: () => Promise<void>;
+  /** Đăng nhập Google: quên tài khoản vừa chọn khi bước sau hỏng (trừ lỗi mạng), để lần sau chọn lại được. */
+  forgetAccount?: (error: unknown) => Promise<void>;
 }
 
 /**
@@ -21,6 +23,7 @@ export async function completeSignIn(deps: CompleteSignInDeps): Promise<{ me: Me
     return { me, onboardingEntry: onboardingEntry(await deps.getOnboardingStatus()) };
   } catch (error) {
     await deps.clearTokens().catch(() => undefined);
+    await deps.forgetAccount?.(error).catch(() => undefined);
     throw error;
   }
 }

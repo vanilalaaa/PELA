@@ -141,3 +141,23 @@ describe('completeSignIn: chỉ đăng nhập xong khi đủ bước (đăng nh�
   });
 });
 
+describe('completeSignIn: bước onboarding hỏng thì quên tài khoản Google (review #52)', () => {
+  it('lỗi khác lỗi mạng → xóa phiên và gọi forgetAccount với lỗi gốc', async () => {
+    const forgetAccount = vi.fn(async () => undefined);
+    const boom = new ApiRequestError(500, 'INTERNAL_ERROR', 'x');
+    await expect(
+      completeSignIn({ signIn: async () => ME, getOnboardingStatus: () => Promise.reject(boom), clearTokens: async () => undefined, forgetAccount }),
+    ).rejects.toBe(boom);
+    expect(forgetAccount).toHaveBeenCalledWith(boom);
+  });
+  it('forgetAccount lỗi thì vẫn ném lỗi gốc; đủ bước thì không gọi', async () => {
+    const boom = new ApiRequestError(500, 'INTERNAL_ERROR', 'x');
+    await expect(
+      completeSignIn({ signIn: async () => ME, getOnboardingStatus: () => Promise.reject(boom), clearTokens: async () => undefined, forgetAccount: () => Promise.reject(new Error('gms')) }),
+    ).rejects.toBe(boom);
+    const forgetAccount = vi.fn();
+    await completeSignIn({ signIn: async () => ME, getOnboardingStatus: async () => DONE, clearTokens: async () => undefined, forgetAccount });
+    expect(forgetAccount).not.toHaveBeenCalled();
+  });
+});
+

@@ -18,6 +18,8 @@ export interface AuthUseCases {
   loginWithGoogle(options?: { remember?: boolean }): Promise<Me | null>;
   /** Quên tài khoản Google đã chọn (best-effort, không ném lỗi). */
   signOutGoogle(): Promise<void>;
+  /** Như `signOutGoogle` nhưng giữ tài khoản khi lỗi là lỗi mạng (status 0): dùng khi đăng nhập hỏng ở bước sau Google. */
+  forgetGoogleAfterFailure(error: unknown): Promise<void>;
   /**
    * Gọi /auth/logout rồi LUÔN xoá token, kể cả khi server lỗi hoặc mất mạng. Lỗi server bị bỏ qua
    * (best-effort): người dùng vẫn đăng xuất trên thiết bị, không ném ra cho nút đăng xuất.
@@ -41,6 +43,14 @@ export function createAuthUseCases(repo: AuthRepository, tokens: SessionTokenPor
       throw error;
     }
   };
+  /**
+   * Google đã chọn tài khoản nhưng bước sau bị từ chối (đình chỉ, token sai, /me lỗi…): quên tài khoản đó để lần sau hộp chọn hiện
+   * lại và người dùng đổi được tài khoản. Lỗi mạng (status 0) thì giữ, để thử lại không phải chọn lại.
+   */
+  const forgetGoogleUnlessOffline = async (error: unknown) => {
+    if ((error as { status?: unknown } | null)?.status === 0) return;
+    await google?.signOut().catch(() => undefined);
+  };
   return {
     register: (input) => repo.register(input),
     async login(input, options) {
@@ -53,13 +63,19 @@ export function createAuthUseCases(repo: AuthRepository, tokens: SessionTokenPor
       if (!google) throw new GoogleSignInError('config');
       const outcome = await google.signIn();
       if (outcome.kind === 'cancelled') return null;
-      const session = await repo.socialLogin({ provider: 'google', idToken: outcome.idToken });
-      await tokens.set(session, { persist: options?.remember ?? true });
-      return meOrDiscard();
+      try {
+        const session = await repo.socialLogin({ provider: 'google', idToken: outcome.idToken });
+        await tokens.set(session, { persist: options?.remember ?? true });
+        return await meOrDiscard();
+      } catch (error) {
+        await forgetGoogleUnlessOffline(error);
+        throw error;
+      }
     },
     async signOutGoogle() {
       await google?.signOut().catch(() => undefined);
     },
+    forgetGoogleAfterFailure: (error) => forgetGoogleUnlessOffline(error),
     async logout(allDevices = false) {
       try {
         await repo.logout(allDevices);

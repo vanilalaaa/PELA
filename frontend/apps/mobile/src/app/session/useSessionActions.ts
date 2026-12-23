@@ -83,11 +83,12 @@ export function useSessionActions() {
   const { auth, onboarding } = useUseCases();
 
   const finish = useCallback(
-    async (signIn: () => Promise<Me | null>) => {
+    async (signIn: () => Promise<Me | null>, forgetAccount?: (error: unknown) => Promise<void>) => {
       const done = await completeSignIn({
         signIn,
         getOnboardingStatus: () => onboarding.getStatus(),
         clearTokens: () => infrastructure.tokenStore.clear(),
+        forgetAccount,
       });
       if (done) useSession.getState().signIn(done.me, done.onboardingEntry);
     },
@@ -97,7 +98,10 @@ export function useSessionActions() {
   const login = useCallback((input: LoginInput, remember = true) => finish(() => auth.login(input, { remember })), [auth, finish]);
 
   /** Đăng nhập Google (UC-01 3.0): người dùng hủy thì không đổi gì; người mới vào khảo sát như đăng nhập thường. */
-  const loginWithGoogle = useCallback((remember = true) => finish(() => auth.loginWithGoogle({ remember })), [auth, finish]);
+  const loginWithGoogle = useCallback(
+    (remember = true) => finish(() => auth.loginWithGoogle({ remember }), (error) => auth.forgetGoogleAfterFailure(error)),
+    [auth, finish],
+  );
 
   const logout = useCallback(async () => {
     try {

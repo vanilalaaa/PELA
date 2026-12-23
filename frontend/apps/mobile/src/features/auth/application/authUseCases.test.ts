@@ -140,3 +140,37 @@ describe('/me hỏng sau khi đã lưu token: xóa phiên dở dang', () => {
   });
 });
 
+describe('Google đã chọn tài khoản mà bước sau hỏng: quên tài khoản để lần sau chọn lại (review #52)', () => {
+  const reject = (status: number, code: string) => () => Promise.reject(Object.assign(new Error(code), { status, code }));
+  it.each([
+    ['ACCOUNT_SUSPENDED', { socialLogin: reject(403, 'ACCOUNT_SUSPENDED') }],
+    ['ACCOUNT_PENDING_DELETION', { socialLogin: reject(403, 'ACCOUNT_PENDING_DELETION') }],
+    ['INVALID_SOCIAL_TOKEN', { socialLogin: reject(401, 'INVALID_SOCIAL_TOKEN') }],
+    ['/me lỗi', { getMe: reject(401, 'INVALID_TOKEN') }],
+  ] as const)('%s → gọi google.signOut một lần, ném lại lỗi gốc', async (code, over) => {
+    const g = google();
+    const auth = createAuthUseCases(repo(over), createMemoryTokenStore(), g);
+    await expect(auth.loginWithGoogle()).rejects.toMatchObject({ code: code === '/me lỗi' ? 'INVALID_TOKEN' : code });
+    expect(g.signOut).toHaveBeenCalledTimes(1);
+  });
+  it('lỗi mạng (status 0) → giữ tài khoản Google để thử lại không phải chọn lại', async () => {
+    const g = google();
+    const auth = createAuthUseCases(repo({ socialLogin: reject(0, 'NETWORK_ERROR') }), createMemoryTokenStore(), g);
+    await expect(auth.loginWithGoogle()).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
+    expect(g.signOut).not.toHaveBeenCalled();
+  });
+  it('signOut của Google lỗi thì vẫn ném lỗi gốc', async () => {
+    const g = google({ signOut: () => Promise.reject(new Error('gms')) });
+    const auth = createAuthUseCases(repo({ socialLogin: reject(403, 'ACCOUNT_SUSPENDED') }), createMemoryTokenStore(), g);
+    await expect(auth.loginWithGoogle()).rejects.toMatchObject({ code: 'ACCOUNT_SUSPENDED' });
+  });
+  it('forgetGoogleAfterFailure: quên khi lỗi khác lỗi mạng, giữ khi lỗi mạng', async () => {
+    const g = google();
+    const auth = createAuthUseCases(repo(), createMemoryTokenStore(), g);
+    await auth.forgetGoogleAfterFailure({ status: 0, code: 'NETWORK_ERROR' });
+    expect(g.signOut).not.toHaveBeenCalled();
+    await auth.forgetGoogleAfterFailure({ status: 500, code: 'INTERNAL_ERROR' });
+    expect(g.signOut).toHaveBeenCalledTimes(1);
+  });
+});
+
