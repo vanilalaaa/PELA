@@ -1,5 +1,5 @@
-import type { Schemas, operations } from '@pela/api-contract'
-import { sortFields, type SortDir } from '@/core/application/sortContract'
+import type { operations } from '@pela/api-contract'
+import { sortFields, type QuerySortField, type SortDir } from '@/core/application/sortContract'
 
 export const CEFR_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const
 export type CefrLevel = (typeof CEFR_LEVELS)[number]
@@ -26,12 +26,10 @@ export interface Learner {
 }
 
 /**
- * Trường sắp xếp `GET /admin/users` (openapi listLearners): tham số `sort` chỉ khai `string` kèm pattern, danh sách trường nằm ở mô
- * tả ("trường ∈ fullName, email, createdAt, cefrLevel, status"; trường khác → 422) nên chưa sinh được kiểu; API-78 đề nghị đổi
- * thành enum. Tới lúc đó giới hạn bằng khóa của `AdminUserRow` để không gõ nhầm tên trường. Không có `lessonsCompleted`.
+ * Trường sắp xếp `GET /admin/users`, rút từ enum `sort` của openapi (API-78, PR #48). `Record` buộc khai đủ: openapi đổi enum thì
+ * báo lỗi biên dịch. Không có `lessonsCompleted`.
  */
-type UserRowKey<K extends keyof Schemas['AdminUserRow']> = K
-export type LearnerSortField = UserRowKey<'fullName' | 'email' | 'createdAt' | 'cefrLevel' | 'status'>
+export type LearnerSortField = QuerySortField<NonNullable<operations['listLearners']['parameters']['query']>>
 export const LEARNER_SORT_FIELDS = sortFields<LearnerSortField>({ fullName: true, email: true, createdAt: true, cefrLevel: true, status: true })
 
 export interface LearnerListQuery {
