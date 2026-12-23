@@ -1,9 +1,9 @@
 import { useCallback, useEffect } from 'react';
 import { onlineManager } from '@tanstack/react-query';
-import type { LoginInput } from '../../features/auth/application';
-import { onboardingEntry } from '../../features/onboarding/application/onboardingUseCases';
+import type { LoginInput, Me } from '../../features/auth/application';
 import { infrastructure, onSessionExpired, sessionSnapshots } from '../container';
 import { bootstrapSession, isSessionRejected } from './bootstrapSession';
+import { completeSignIn } from './completeSignIn';
 import { useUseCases } from '../UseCasesContext';
 import { useSession } from './sessionStore';
 
@@ -82,25 +82,22 @@ export function useSessionBootstrap() {
 export function useSessionActions() {
   const { auth, onboarding } = useUseCases();
 
-  const login = useCallback(
-    async (input: LoginInput, remember = true) => {
-      const me = await auth.login(input, { remember });
-      const status = await onboarding.getStatus();
-      useSession.getState().signIn(me, onboardingEntry(status));
+  const finish = useCallback(
+    async (signIn: () => Promise<Me | null>) => {
+      const done = await completeSignIn({
+        signIn,
+        getOnboardingStatus: () => onboarding.getStatus(),
+        clearTokens: () => infrastructure.tokenStore.clear(),
+      });
+      if (done) useSession.getState().signIn(done.me, done.onboardingEntry);
     },
-    [auth, onboarding],
+    [onboarding],
   );
 
+  const login = useCallback((input: LoginInput, remember = true) => finish(() => auth.login(input, { remember })), [auth, finish]);
+
   /** Đăng nhập Google (UC-01 3.0): người dùng hủy thì không đổi gì; người mới vào khảo sát như đăng nhập thường. */
-  const loginWithGoogle = useCallback(
-    async (remember = true) => {
-      const me = await auth.loginWithGoogle({ remember });
-      if (!me) return;
-      const status = await onboarding.getStatus();
-      useSession.getState().signIn(me, onboardingEntry(status));
-    },
-    [auth, onboarding],
-  );
+  const loginWithGoogle = useCallback((remember = true) => finish(() => auth.loginWithGoogle({ remember })), [auth, finish]);
 
   const logout = useCallback(async () => {
     try {

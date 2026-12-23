@@ -32,12 +32,21 @@ export interface AuthUseCases {
 }
 
 export function createAuthUseCases(repo: AuthRepository, tokens: SessionTokenPort, google: GoogleIdentityPort | null = null): AuthUseCases {
+  /** Token vừa lưu mà /me hỏng: xóa token, để không còn phiên dở dang (màn vẫn ở Đăng nhập, mở lại app không vào thẳng). */
+  const meOrDiscard = async () => {
+    try {
+      return await repo.getMe();
+    } catch (error) {
+      await tokens.clear().catch(() => undefined);
+      throw error;
+    }
+  };
   return {
     register: (input) => repo.register(input),
     async login(input, options) {
       const session = await repo.login(input);
       await tokens.set(session, { persist: options?.remember ?? true });
-      return repo.getMe();
+      return meOrDiscard();
     },
     googleAvailable: google !== null,
     async loginWithGoogle(options) {
@@ -46,7 +55,7 @@ export function createAuthUseCases(repo: AuthRepository, tokens: SessionTokenPor
       if (outcome.kind === 'cancelled') return null;
       const session = await repo.socialLogin({ provider: 'google', idToken: outcome.idToken });
       await tokens.set(session, { persist: options?.remember ?? true });
-      return repo.getMe();
+      return meOrDiscard();
     },
     async signOutGoogle() {
       await google?.signOut().catch(() => undefined);

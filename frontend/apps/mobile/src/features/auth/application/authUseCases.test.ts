@@ -123,3 +123,20 @@ describe('đăng nhập Google (UC-01 3.0)', () => {
     await expect(failing.signOutGoogle()).resolves.toBeUndefined();
   });
 });
+
+describe('/me hỏng sau khi đã lưu token: xóa phiên dở dang', () => {
+  const failingMe = () => Promise.reject(Object.assign(new Error('x'), { status: 401, code: 'INVALID_TOKEN' }));
+  it('đăng nhập email: lỗi ném ra, không còn token lưu', async () => {
+    const tokens = createMemoryTokenStore();
+    const auth = createAuthUseCases(repo({ getMe: failingMe }), tokens);
+    await expect(auth.login({ email: 'a@b.c', password: 'Abcdef12' })).rejects.toMatchObject({ code: 'INVALID_TOKEN' });
+    expect(await tokens.get()).toBeNull();
+  });
+  it('đăng nhập Google: lỗi ném ra, không còn token lưu', async () => {
+    const tokens = createMemoryTokenStore();
+    const auth = createAuthUseCases(repo({ getMe: failingMe }), tokens, google());
+    await expect(auth.loginWithGoogle()).rejects.toMatchObject({ code: 'INVALID_TOKEN' });
+    expect(await tokens.get()).toBeNull();
+  });
+});
+
