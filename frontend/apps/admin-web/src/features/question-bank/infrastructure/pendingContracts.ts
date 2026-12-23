@@ -2,9 +2,7 @@ import type { Schemas } from '@pela/api-contract'
 import type { QuestionBankListQueryDto, QuestionBankRowDto } from './writingDtos'
 
 /**
- * Phần TẠM của Question Bank · Listening chưa có trong `docs/api/openapi.yaml` (chỉ server giả trả hoặc nhận):
- * - dòng `GET /admin/question-bank?skill=listening` thêm `durationSec`, `orderIndex`, `audioStatus`; tham số `sort` (// PENDING API-77).
- *   Chế độ API ẩn thời lượng, trạng thái audio, sắp xếp và đổi thứ tự (`catalog.capabilities.listExtras`, `reorder`);
+ * Phần TẠM của Question Bank · Listening chưa có trong `docs/api/openapi.yaml` (chỉ server giả nhận):
  * - `POST /admin/imports/{jobId}/reprocess {clipIndex}`: kiểm lại một bài nghe (không có trong thiết kế; openapi chỉ có `itemIndex` cho
  *   Writing). Chế độ API ẩn nút (`clipReprocess`).
  * Khi openapi có: xóa phần tương ứng ở đây.
@@ -12,14 +10,8 @@ import type { QuestionBankListQueryDto, QuestionBankRowDto } from './writingDtos
 
 export type ImportJobDto = Schemas['ImportJob']
 
-export type ListeningRowDto = QuestionBankRowDto & {
-  /** PENDING API-77 */
-  durationSec?: number | null
-  /** PENDING API-77 */
-  orderIndex?: number | null
-  /** PENDING API-77 */
-  audioStatus?: 'ready' | 'missing'
-}
+/** Dòng bài nghe của danh sách (openapi; `durationSec`, `orderIndex`, `audioStatus` từ PR #48, API-77). */
+export type ListeningRowDto = QuestionBankRowDto
 
 export type ListeningListQueryDto = QuestionBankListQueryDto
 

@@ -25,3 +25,12 @@ export function sanitizeSort<F extends string>(
   if (!sort || (sort.dir !== 'asc' && sort.dir !== 'desc')) return null
   return (allowed as readonly string[]).includes(sort.field) ? { field: sort.field as F, dir: sort.dir } : null
 }
+
+/**
+ * Tham số `sort` gửi server, đúng kiểu enum `field:asc|desc` của openapi: chỉ trả khi trường nằm trong `allowed` (kiểm, không ép
+ * kiểu); ngoài danh sách hoặc không sắp xếp thì `undefined` (server dùng thứ tự mặc định).
+ */
+export function toSortParam<F extends string>(sort: { field: string; dir: SortDir } | null, allowed: readonly F[]): `${F}:${SortDir}` | undefined {
+  const s = sanitizeSort(sort, allowed)
+  return s ? `${s.field}:${s.dir}` : undefined
+}

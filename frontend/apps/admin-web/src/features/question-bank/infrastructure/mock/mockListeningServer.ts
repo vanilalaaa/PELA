@@ -13,13 +13,12 @@ import { beepDataUri } from './wav'
 /**
  * SERVER GIẢ cho Question Bank · Listening: một `fetch` mô phỏng các endpoint openapi (PR #45; mã trạng thái 202/409/422/429…,
  * body lỗi `{"error":{code,message,details}}`) để `ApiListeningImportRepository` và `ApiListeningCatalogRepository` chạy nguyên vẹn.
- * Chỗ khác server thật (`MOCK_PENDING_ENDPOINTS`): dòng danh sách có thêm `durationSec`, `orderIndex`, `audioStatus` và nhận `sort`
- * (API-77); xử lý lại một bài `{clipIndex}` (không có trong thiết kế).
+ * Chỗ khác server thật (`MOCK_PENDING_ENDPOINTS`): xử lý lại một bài `{clipIndex}` (không có trong thiết kế).
  */
-/** PENDING API-77: trường `sort` server giả nhận ở `GET /admin/question-bank?skill=listening`. */
+/** Trường `sort` của bài nghe trong enum openapi (API-77); danh sách riêng của server giả, không dùng hằng của app. */
 const LISTENING_LIST_SORT_FIELDS: readonly string[] = ['title', 'topic', 'cefrLevel', 'questionCount', 'durationSec', 'orderIndex', 'createdAt']
 
-export const MOCK_PENDING_ENDPOINTS = ['GET /admin/question-bank?skill=listening: durationSec, orderIndex, audioStatus, sort (API-77)', 'POST /admin/imports/{jobId}/reprocess {clipIndex}'] as const
+export const MOCK_PENDING_ENDPOINTS = ['POST /admin/imports/{jobId}/reprocess {clipIndex}'] as const
 
 /**
  * Cách backend gán audio đã tạo cho từng bài sau `PATCH …/preview`. Hiện tại backend gán theo VỊ TRÍ (index): sửa bài thì audio ở lại
@@ -433,8 +432,8 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
       if (status && c.status !== status) return false
       return true
     })
-    // PENDING API-77: sort theo tên trường của dòng (cộng `durationSec`, `orderIndex`); trường hoặc dạng khác → 422. Mặc định mới
-    // nhất trước như server thật. Danh sách riêng của server giả (không dùng hằng của app).
+    // openapi: `taskType` chỉ dùng với skill=writing; trường sắp xếp của Writing hoặc trường lạ → 422. Mặc định mới nhất trước.
+    if (q.get('taskType') !== null) return fail(422, 'VALIDATION_FAILED', 'VALIDATION_FAILED', [{ field: 'taskType', code: 'INVALID' }])
     const rawSort = q.get('sort') ?? 'createdAt:desc'
     if (!/^[A-Za-z]+:(asc|desc)$/.test(rawSort) || !LISTENING_LIST_SORT_FIELDS.includes(rawSort.split(':')[0]!)) return fail(422, 'VALIDATION_FAILED', 'VALIDATION_FAILED', [{ field: 'sort', code: 'INVALID' }])
     const [field, dir] = rawSort.split(':')
@@ -471,7 +470,7 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
       questionCount: s.dto.questions.length,
       createdAt: new Date(s.createdAtMs).toISOString(),
       retiredAt: s.dto.retiredAt ?? null,
-      // PENDING API-77
+      // API-77
       durationSec: s.dto.durationSec ?? null,
       orderIndex: s.dto.orderIndex,
       audioStatus: hasAudio(s.dto) ? 'ready' : 'missing',

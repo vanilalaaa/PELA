@@ -4,17 +4,29 @@ import type { CatalogCapabilities } from './ports'
 import type { WritingCapabilities } from './writingPorts'
 
 type QuestionBankQuery = NonNullable<operations['listQuestionBank']['parameters']['query']>
-type QuestionBankRow = operations['listQuestionBank']['responses'][200]['content']['application/json']['items'][number]
-type RowKey<K extends keyof QuestionBankRow> = K
+/** Trường của enum `sort` của `GET /admin/question-bank` (openapi, API-77). */
+export type QuestionBankSortField = QuerySortField<QuestionBankQuery>
+/** Tập con của enum: tên trường không có trong enum là lỗi biên dịch. */
+type Fields<K extends QuestionBankSortField> = K
 
 /**
- * Trường sắp xếp `GET /admin/question-bank` theo openapi: chưa có tham số `sort` nên rỗng (chế độ API không sắp xếp, luôn mới nhất
- * trước). Openapi thêm enum (API-77) thì kiểu đổi và `{}` báo lỗi biên dịch tới khi khai đủ trường.
+ * Mọi trường của enum `sort` (một enum chung cho hai kỹ năng). `Record` buộc khai đủ: openapi thêm hoặc bớt trường thì báo lỗi
+ * biên dịch tới khi sửa ở đây.
  */
-export const QUESTION_BANK_SORT_FIELDS = sortFields<QuerySortField<QuestionBankQuery>>({})
+export const QUESTION_BANK_SORT_FIELDS = sortFields<QuestionBankSortField>({
+  title: true,
+  taskType: true,
+  topic: true,
+  cefrLevel: true,
+  minWords: true,
+  questionCount: true,
+  durationSec: true,
+  orderIndex: true,
+  createdAt: true,
+})
 
-/** PENDING API-77: trường đề xuất cho Writing (tên trường của dòng openapi), chỉ server giả nhận (`listFilters`). */
-export const WRITING_PENDING_SORT_FIELDS = sortFields<RowKey<'title' | 'taskType' | 'topic' | 'cefrLevel' | 'minWords' | 'createdAt'>>({
+/** Trường sắp xếp của Writing (openapi: trường của kỹ năng kia → 422). */
+export const WRITING_SORT_FIELDS = sortFields<Fields<'title' | 'taskType' | 'topic' | 'cefrLevel' | 'minWords' | 'createdAt'>>({
   title: true,
   taskType: true,
   topic: true,
@@ -23,8 +35,8 @@ export const WRITING_PENDING_SORT_FIELDS = sortFields<RowKey<'title' | 'taskType
   createdAt: true,
 })
 
-/** PENDING API-77: trường đề xuất cho Listening, gồm `durationSec` (trường mới của API-77); chỉ server giả nhận (`listExtras`). */
-export const LISTENING_PENDING_SORT_FIELDS = sortFields<RowKey<'title' | 'topic' | 'cefrLevel' | 'questionCount' | 'createdAt'> | 'durationSec'>({
+/** Trường sắp xếp theo cột của danh sách bài nghe; `orderIndex` chỉ dùng khi đổi thứ tự (`LISTENING_ORDER_FIELD`). */
+export const LISTENING_SORT_FIELDS = sortFields<Fields<'title' | 'topic' | 'cefrLevel' | 'questionCount' | 'durationSec' | 'createdAt'>>({
   title: true,
   topic: true,
   cefrLevel: true,
@@ -33,8 +45,14 @@ export const LISTENING_PENDING_SORT_FIELDS = sortFields<RowKey<'title' | 'topic'
   createdAt: true,
 })
 
-/** Trường sắp xếp được dùng cho danh sách Writing ở chế độ hiện tại. */
-export const writingSortFields = (c: WritingCapabilities): readonly string[] => (c.listFilters ? WRITING_PENDING_SORT_FIELDS : QUESTION_BANK_SORT_FIELDS)
+/** Thứ tự do Admin đặt (DE-5), dùng khi danh sách ở chế độ đổi thứ tự. */
+export const LISTENING_ORDER_FIELD: Fields<'orderIndex'> = 'orderIndex'
 
-/** Trường sắp xếp được dùng cho danh sách bài nghe ở chế độ hiện tại (thứ tự `orderIndex` khi đổi thứ tự đi đường riêng). */
-export const listeningSortFields = (c: CatalogCapabilities): readonly string[] => (c.listExtras ? LISTENING_PENDING_SORT_FIELDS : QUESTION_BANK_SORT_FIELDS)
+/** Mọi trường bài nghe server nhận, kể cả thứ tự đổi bằng kéo thả. */
+export const LISTENING_REQUEST_SORT_FIELDS = [...LISTENING_SORT_FIELDS, LISTENING_ORDER_FIELD] as const
+
+/** Trường sắp xếp được dùng cho danh sách Writing; catalog không khai `listFilters` thì không sắp xếp. */
+export const writingSortFields = (c: WritingCapabilities): readonly string[] => (c.listFilters ? WRITING_SORT_FIELDS : [])
+
+/** Trường sắp xếp theo cột cho danh sách bài nghe; catalog không khai `listExtras` thì không sắp xếp. */
+export const listeningSortFields = (c: CatalogCapabilities): readonly string[] => (c.listExtras ? LISTENING_SORT_FIELDS : [])

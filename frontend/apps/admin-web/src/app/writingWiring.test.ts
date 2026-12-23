@@ -33,18 +33,22 @@ describe('wireWriting', () => {
     await expect(wireWriting({ client })).rejects.toThrow()
   })
 
-  it('API: không gọi mock; danh sách, topic, dải job, nhập thủ công theo openapi; chỉ lọc loại bài và sắp xếp bị ẩn (API-77)', async () => {
+  it('API: không gọi mock; danh sách, topic, dải job, nhập thủ công theo openapi; lọc loại bài và sắp xếp theo enum (API-77)', async () => {
     const { client, calls } = fakeApi({ items: [], page: 1, limit: 20, total: 0, voices: [], topics: ['Work'], limits: { maxSpeakers: 2, maxTranscriptChars: 3000, maxCsvBytes: 1, maxFileBytes: 5242880 } }, 200)
     const loadMock = vi.fn()
     const out = await wireWriting({ client, uploader, loadMock })
     expect(loadMock).not.toHaveBeenCalled()
-    expect(out.catalog.capabilities).toEqual({ options: true, jobs: true, manualEntry: true, listFilters: false })
+    expect(out.catalog.capabilities).toEqual({ options: true, jobs: true, manualEntry: true, listFilters: true })
     expect(await out.catalog.listJobs()).toEqual([])
     expect(calls[0]).toBe('GET /v1/admin/imports?kind=writing_file&status=queued,processing,preview_ready,failed&sort=createdAt%3Adesc&limit=20')
     expect(await out.catalog.getOptions()).toEqual({ topics: ['Work'], limits: { maxFileBytes: 5242880 } })
     await out.catalog.listItems({ ...query, questionType: 'essay', sort: { field: 'topic', dir: 'asc' } })
     expect(calls[2]).toMatch(/^GET \/v1\/admin\/question-bank\?.*skill=writing/)
-    expect(calls[2]).not.toMatch(/taskType|sort=/)
+    expect(calls[2]).toContain('taskType=essay')
+    expect(calls[2]).toContain('sort=topic%3Aasc')
+    // Trường của Listening hoặc loại bài lạ: không gửi (server sẽ 422).
+    await out.catalog.listItems({ ...query, questionType: 'poem', sort: { field: 'durationSec', dir: 'asc' } })
+    expect(calls[3]).not.toMatch(/taskType|sort=/)
     const bad = fakeApi()
     const failing = await wireWriting({ client: bad.client, uploader })
     await expect(failing.import.getImport('00000000-0000-4000-8000-000000000000')).rejects.toMatchObject({ status: 404 })

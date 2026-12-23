@@ -10,7 +10,7 @@ import { mapImportError } from '../../application/importErrors'
 import { saveBlock } from '../../application/saveReadiness'
 import type { ImportJob, ListeningListQuery } from '../../application/types'
 import { createMockListening, type MockListening } from './createMockListening'
-import { AUDIO_MATCH } from './mockListeningServer'
+import { AUDIO_MATCH, createMockListeningServer } from './mockListeningServer'
 import type { StorageLike } from './mockListeningStore'
 
 const header = sampleCsv.split(/\r?\n/)[0]!
@@ -301,13 +301,22 @@ describe('mock Listening: lưu vào kho (một giao dịch)', () => {
 })
 
 describe('mock Listening: danh sách, thứ tự và bài đã lưu', () => {
-  it('sắp xếp (PENDING API-77): nhận trường của dòng cùng durationSec, orderIndex; trường lạ → 422', async () => {
+  it('sắp xếp (enum openapi, API-77): nhận trường bài nghe kể cả orderIndex; trường Writing, trường lạ hoặc taskType → 422', async () => {
     const m = createMockListening()
     for (const field of ['title', 'topic', 'cefrLevel', 'questionCount', 'durationSec', 'orderIndex', 'createdAt']) {
       expect((await m.catalog.listClips(query({ sort: { field, dir: 'asc' } }))).total).toBeGreaterThan(0)
     }
-    const e = await m.catalog.listClips(query({ sort: { field: 'audioStatus', dir: 'asc' } })).then(() => null, (x: unknown) => x as ApiRequestError)
-    expect([e?.status, e?.code, e?.details]).toEqual([422, 'VALIDATION_FAILED', [{ field: 'sort', code: 'INVALID' }]])
+    // Gọi thẳng server giả: repository đã lọc trường trước khi gửi.
+    const server = createMockListeningServer()
+    const get = (q: string) => server.fetch(new Request(`http://mock.pela.local/v1/admin/question-bank?skill=listening&${q}`))
+    for (const field of ['taskType', 'minWords', 'audioStatus']) {
+      const res = await get(`sort=${field}:asc`)
+      expect(res.status, field).toBe(422)
+      expect((await res.json()).error).toMatchObject({ code: 'VALIDATION_FAILED', details: [{ field: 'sort', code: 'INVALID' }] })
+    }
+    const withTaskType = await get('taskType=email')
+    expect(withTaskType.status).toBe(422)
+    expect((await withTaskType.json()).error).toMatchObject({ code: 'VALIDATION_FAILED', details: [{ field: 'taskType', code: 'INVALID' }] })
   })
 
   it('2 bài seed chưa có audio (pending://) hiện hasAudio=false, các bài còn lại có audio; lọc, tìm không dấu, sắp xếp, phân trang', async () => {

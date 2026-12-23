@@ -1,15 +1,20 @@
 import type { PelaClient } from '@pela/api-contract'
+import { toSortParam } from '@/core/application/sortContract'
 import { sendRequired } from '@/core/infrastructure/http/send'
+import { LISTENING_REQUEST_SORT_FIELDS } from '../application/listSort'
 import type { CatalogCapabilities, ListeningCatalogPort } from '../application/ports'
 import type { ImportJob } from '../application/types'
 import { toListItem } from './listeningMappers'
-import type { ListeningListQueryDto, ListeningRowDto } from './pendingContracts'
+import type { ListeningListQueryDto } from './pendingContracts'
 
 /** Trạng thái job còn hiện ở dải "Bản nhập đang chạy". */
 const OPEN_JOB_STATUSES = ['queued', 'processing', 'preview_ready', 'failed'] as const
 
-/** Chế độ API thật hiện nay (PR #45): API-77 chưa có nên không sắp xếp, không đổi thứ tự, không kiểm lại từng bài. */
-export const API_LISTENING_CAPABILITIES: CatalogCapabilities = { options: true, jobs: true, reorder: false, listExtras: false, clipReprocess: false }
+/**
+ * Chế độ API thật (PR #48, API-77): danh sách có thời lượng, trạng thái audio, sắp xếp và `orderIndex` nên bật đổi thứ tự; kiểm
+ * lại một bài nghe không có trong thiết kế nên vẫn tắt.
+ */
+export const API_LISTENING_CAPABILITIES: CatalogCapabilities = { options: true, jobs: true, reorder: true, listExtras: true, clipReprocess: false }
 
 /**
  * Catalog Listening theo openapi: danh sách `GET /admin/question-bank?skill=listening`, giọng / topic / giới hạn
@@ -30,11 +35,11 @@ export function createApiListeningCatalogRepository(client: PelaClient, capabili
         status: q.status === 'published' ? 'active' : (q.status ?? undefined),
         page: q.page,
         limit: q.pageSize,
-        // PENDING API-77
-        ...(capabilities.listExtras && q.sort ? { sort: `${q.sort.field}:${q.sort.dir}` } : {}),
+        // Sắp xếp (API-77): chỉ trường bài nghe có trong enum openapi; trường của Writing sẽ bị 422.
+        ...(capabilities.listExtras ? { sort: toSortParam(q.sort, LISTENING_REQUEST_SORT_FIELDS) } : {}),
       }
       const data = await sendRequired(() => client.GET('/admin/question-bank', { params: { query } }))
-      return { items: data.items.map((r) => toListItem(r as ListeningRowDto)), total: data.total }
+      return { items: data.items.map(toListItem), total: data.total }
     },
     async getOptions() {
       const data = await sendRequired(() => client.GET('/admin/listening/options'))

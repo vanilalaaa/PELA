@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import { sanitizeSort, sortFields, type QuerySortField, type SortFieldOf } from './sortContract'
+import { sanitizeSort, sortFields, toSortParam, type QuerySortField, type SortFieldOf } from './sortContract'
 
 describe('sortContract', () => {
   it('SortFieldOf rút tên trường từ enum field:dir của openapi', () => {
@@ -24,5 +24,12 @@ describe('sortContract', () => {
     expect(sanitizeSort({ field: 'lessonsCompleted', dir: 'desc' }, allowed)).toBeNull()
     expect(sanitizeSort({ field: 'fullName', dir: 'up' as 'asc' }, allowed)).toBeNull()
     expect(sanitizeSort(null, allowed)).toBeNull()
+  })
+
+  it('toSortParam: field:dir khi trường hợp lệ, undefined khi không', () => {
+    const allowed = ['title', 'createdAt'] as const
+    expect(toSortParam({ field: 'title', dir: 'desc' }, allowed)).toBe('title:desc')
+    expect(toSortParam({ field: 'durationSec', dir: 'asc' }, allowed)).toBeUndefined()
+    expect(toSortParam(null, allowed)).toBeUndefined()
   })
 })

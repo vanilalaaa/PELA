@@ -25,8 +25,8 @@ import type { StorageLike } from './mockListeningStore'
 
 /**
  * SERVER GIẢ cho Question Bank · Writing: một `fetch` mô phỏng các endpoint openapi (PR #45) để `ApiWritingImportRepository` và
- * `ApiWritingCatalogRepository` chạy nguyên vẹn, kể cả bộ chuyển DTO → domain. Chỗ khác server thật (`MOCK_WRITING_PENDING`): lọc
- * `taskType` và `sort` của danh sách (API-77).
+ * `ApiWritingCatalogRepository` chạy nguyên vẹn, kể cả bộ chuyển DTO → domain. Lọc `taskType` và `sort` của danh sách theo enum
+ * openapi (API-77, PR #48); trường sắp xếp của Listening → 422.
  *
  * Mốc mô phỏng theo tên tệp (xem `writing-admin.json`): `extractfail` → lần xử lý đầu lỗi EXTRACTION_FAILED (xử lý lại thì qua);
  * `embedfail` → lần lưu đầu 503 EMBEDDING_UNAVAILABLE; đề chứa `EMBEDFAIL` → luôn 503; `dupcheckfail` → cảnh báo cả tệp
@@ -34,10 +34,11 @@ import type { StorageLike } from './mockListeningStore'
  * IMPORT_SOURCE_DELETED; `extractblocked` / `noprompts` / `unsupportedfile` → job lỗi EXTRACTION_BLOCKED / NO_PROMPTS /
  * UNSUPPORTED_FILE_TYPE; `aiquota` / `ailimited` → job đứng ở queued với `error` AI_QUOTA_EXHAUSTED / AI_RATE_LIMITED.
  */
-/** PENDING API-77: trường `sort` server giả nhận ở `GET /admin/question-bank?skill=writing`. */
+/** Trường `sort` của Writing trong enum openapi (API-77); danh sách riêng của server giả, không dùng hằng của app. */
 const WRITING_LIST_SORT_FIELDS: readonly string[] = ['title', 'taskType', 'topic', 'cefrLevel', 'minWords', 'createdAt']
 
-export const MOCK_WRITING_PENDING = ['GET /admin/question-bank: taskType, sort (API-77)'] as const
+/** Endpoint server giả mô phỏng mà openapi chưa có: không còn (API-77 đã có ở PR #48). */
+export const MOCK_WRITING_PENDING = [] as const
 
 export interface MockWritingServerOptions {
   storage?: StorageLike | null
@@ -478,13 +479,12 @@ export function createMockWritingServer(options: MockWritingServerOptions) {
       if (needle && !normalizeVi(c.text).includes(needle)) return false
       if (q.get('topic') && c.topic !== q.get('topic')) return false
       if (q.get('cefrLevel') && c.cefrLevel !== q.get('cefrLevel')) return false
-      // PENDING API-77
+      // API-77: lọc loại bài
       if (q.get('taskType') && c.questionType !== q.get('taskType')) return false
       if (q.get('status') && c.status !== q.get('status')) return false
       return true
     })
-    // PENDING API-77: sort theo tên trường của dòng openapi; trường hoặc dạng khác → 422. Mặc định mới nhất trước như server thật.
-    // Danh sách riêng của server giả (không dùng hằng của app) để test bắt được khi app gửi trường không có trong đề xuất.
+    // Sắp xếp theo enum openapi (API-77): trường của Listening hoặc dạng khác → 422. Mặc định mới nhất trước như server thật.
     const rawSort = q.get('sort') ?? 'createdAt:desc'
     if (!/^[A-Za-z]+:(asc|desc)$/.test(rawSort) || !WRITING_LIST_SORT_FIELDS.includes(rawSort.split(':')[0]!)) return invalid([{ field: 'sort', code: 'INVALID' }])
     const [field, dir] = rawSort.split(':')

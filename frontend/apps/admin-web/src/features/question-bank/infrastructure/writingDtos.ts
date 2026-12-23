@@ -1,8 +1,8 @@
 import type { components, operations } from '@pela/api-contract'
 
 /**
- * Kiểu DTO của Question Bank · Writing theo openapi (UC-19, PR #45). Phần TẠM duy nhất: tham số `taskType` và `sort` của
- * `GET /admin/question-bank` (// PENDING API-77), chỉ server giả nhận; chế độ API ẩn lọc loại bài và sắp xếp (`listFilters`).
+ * Kiểu DTO của Question Bank · Writing theo openapi (UC-19, PR #45; lọc `taskType` và `sort` của danh sách từ PR #48, API-77).
+ * Không còn phần tạm.
  */
 
 type Json<T> = T extends { content: { 'application/json': infer B } } ? B : never
@@ -16,12 +16,7 @@ export type ImportJobListDto = Json<operations['listImports']['responses'][200]>
 
 export type QuestionBankListDto = Json<operations['listQuestionBank']['responses'][200]>
 export type QuestionBankRowDto = QuestionBankListDto['items'][number]
-export type QuestionBankListQueryDto = NonNullable<operations['listQuestionBank']['parameters']['query']> & {
-  /** PENDING API-77 */
-  taskType?: string
-  /** PENDING API-77: `field:asc|desc` */
-  sort?: string
-}
+export type QuestionBankListQueryDto = NonNullable<operations['listQuestionBank']['parameters']['query']>
 
 export type QuestionBankItemDetailDto = components['schemas']['QuestionBankItemDetail']
 export type AdminWritingPromptDto = components['schemas']['AdminWritingPrompt']

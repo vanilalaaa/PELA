@@ -1,8 +1,15 @@
 import type { PelaClient } from '@pela/api-contract'
+import { WRITING_QUESTION_TYPES, type WritingQuestionType } from '@pela/domain'
+import { toSortParam } from '@/core/application/sortContract'
 import { sendRequired } from '@/core/infrastructure/http/send'
+import { WRITING_SORT_FIELDS } from '../application/listSort'
 import type { WritingCatalogPort } from '../application/writingPorts'
 import type { QuestionBankListQueryDto } from './writingDtos'
 import { summaryToWritingJob, toListItem } from './writingMappers'
+
+/** Loại bài trong enum `taskType` của openapi; giá trị khác không gửi. */
+const writingTaskType = (v: string | null): WritingQuestionType | undefined =>
+  v && (WRITING_QUESTION_TYPES as readonly string[]).includes(v) ? (v as WritingQuestionType) : undefined
 
 /** Trạng thái của job còn hiện ở dải "Bản nhập đang chạy" (chưa lưu, chưa hủy). */
 const OPEN_JOB_STATUSES = ['queued', 'processing', 'preview_ready', 'failed'] as const
@@ -10,9 +17,9 @@ const OPEN_JOB_STATUSES = ['queued', 'processing', 'preview_ready', 'failed'] as
 /**
  * Catalog Writing theo openapi (PR #45): danh sách `GET /admin/question-bank?skill=writing`, topic và giới hạn tệp
  * `GET /admin/listening/options` (API-30, topic dùng chung), dải job `GET /admin/imports?kind=writing_file` (API-31), nhập thủ công
- * `POST /admin/question-bank` (API-37). `listFilters` (lọc loại bài, sắp xếp: API-77) chỉ bật khi server nhận các tham số đó.
+ * `POST /admin/question-bank` (API-37). Lọc loại bài và sắp xếp (API-77, PR #48) bật mặc định; `listFilters: false` để tắt.
  */
-export function createApiWritingCatalogRepository(client: PelaClient, options: { listFilters: boolean } = { listFilters: false }): WritingCatalogPort {
+export function createApiWritingCatalogRepository(client: PelaClient, options: { listFilters: boolean } = { listFilters: true }): WritingCatalogPort {
   return {
     capabilities: { options: true, jobs: true, manualEntry: true, listFilters: options.listFilters },
     async listItems(q) {
@@ -24,8 +31,8 @@ export function createApiWritingCatalogRepository(client: PelaClient, options: {
         status: q.status ?? undefined,
         page: q.page,
         limit: q.pageSize,
-        // PENDING API-77: chỉ gửi khi server nhận.
-        ...(options.listFilters ? { taskType: q.questionType ?? undefined, sort: q.sort ? `${q.sort.field}:${q.sort.dir}` : undefined } : {}),
+        // Lọc loại bài và sắp xếp (API-77): chỉ giá trị có trong enum openapi.
+        ...(options.listFilters ? { taskType: writingTaskType(q.questionType), sort: toSortParam(q.sort, WRITING_SORT_FIELDS) } : {}),
       }
       const data = await sendRequired(() => client.GET('/admin/question-bank', { params: { query } }))
       return { items: data.items.map(toListItem), total: data.total }

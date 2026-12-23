@@ -3,7 +3,7 @@ import { useMemo } from 'react'
 import { useUseCases } from '@/app/useCases'
 import { sanitizeSort } from '@/core/application/sortContract'
 import type { TableState } from '@/core/hooks/useTableUrlState'
-import { listeningSortFields } from '../application/listSort'
+import { LISTENING_ORDER_FIELD, listeningSortFields } from '../application/listSort'
 import type { CatalogCapabilities } from '../application/ports'
 import { isOrderableFilter } from '../application/reorderMode'
 import type { ListeningListQuery } from '../application/types'
@@ -15,7 +15,7 @@ import { listeningKeys } from './useListeningData'
  */
 export function toListQuery(state: TableState, capabilities: CatalogCapabilities): ListeningListQuery {
   const filter = { topic: state.selects.topic ?? null, cefrLevel: state.selects.cefrLevel ?? null, status: (state.selects.status as 'published' | 'retired' | null) ?? null, q: state.q }
-  if (capabilities.reorder && isOrderableFilter(filter)) return { ...filter, sort: { field: 'orderIndex', dir: 'asc' }, page: 1, pageSize: 51 }
+  if (capabilities.reorder && isOrderableFilter(filter)) return { ...filter, sort: { field: LISTENING_ORDER_FIELD, dir: 'asc' }, page: 1, pageSize: 51 }
   return { ...filter, sort: sanitizeSort(state.sort, listeningSortFields(capabilities)), page: state.page, pageSize: state.pageSize }
 }
 

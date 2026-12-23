@@ -26,12 +26,12 @@ describe('wireListening', () => {
     await expect(wireListening({ client: null })).rejects.toThrow()
   })
 
-  it('API: không gọi mock; danh sách, giọng và dải job theo openapi; sắp xếp, đổi thứ tự, kiểm lại một bài bị ẩn (API-77)', async () => {
+  it('API: không gọi mock; danh sách, giọng và dải job theo openapi; sắp xếp, thời lượng, đổi thứ tự bật (API-77), kiểm lại một bài vẫn ẩn', async () => {
     const { client, calls } = fakeApi()
     const loadMock = vi.fn()
     const out = await wireListening({ client, loadMock })
     expect(loadMock).not.toHaveBeenCalled()
-    expect(out.catalog.capabilities).toEqual({ options: true, jobs: true, reorder: false, listExtras: false, clipReprocess: false })
+    expect(out.catalog.capabilities).toEqual({ options: true, jobs: true, reorder: true, listExtras: true, clipReprocess: false })
     await expect(out.catalog.listClips({ q: 'abc', topic: 'Travel', cefrLevel: 'A2', status: 'published', sort: { field: 'title', dir: 'asc' }, page: 2, pageSize: 50 })).rejects.toMatchObject({ status: 404 })
     await expect(out.catalog.getOptions()).rejects.toMatchObject({ status: 404 })
     await expect(out.catalog.listJobs()).rejects.toMatchObject({ status: 404 })

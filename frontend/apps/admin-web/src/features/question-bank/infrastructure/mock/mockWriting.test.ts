@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { mapImportError } from '../../application/importErrors'
 import type { WritingItemInput, WritingJob, WritingListQuery } from '../../application/writingTypes'
 import { createMockWriting, type MockWriting } from './createMockWriting'
+import { createMockWritingServer } from './mockWritingServer'
 import type { StorageLike } from '../mock/mockListeningStore'
 
 const file = (text: string, name = 'Writing-Prompts-A1.txt') => new File([text], name, { type: 'text/plain' })
@@ -200,14 +201,17 @@ describe('mock Writing: lưu', () => {
 })
 
 describe('mock Writing: danh sách, sửa, ngừng sử dụng', () => {
-  it('sắp xếp (PENDING API-77): nhận tên trường của dòng openapi; tên domain cũ (text, questionType) hoặc trường lạ → 422', async () => {
+  it('sắp xếp (enum openapi, API-77): nhận trường Writing; trường của Listening, tên domain cũ hoặc trường lạ → 422', async () => {
     const m = createMockWriting()
     for (const field of ['title', 'taskType', 'topic', 'cefrLevel', 'minWords', 'createdAt']) {
       expect((await m.catalog.listItems(query({ sort: { field, dir: 'asc' } }))).total).toBeGreaterThan(0)
     }
-    for (const field of ['text', 'questionType', 'maxWords']) {
-      const e = await m.catalog.listItems(query({ sort: { field, dir: 'asc' } })).then(() => null, (x: unknown) => x as ApiRequestError)
-      expect([e?.status, e?.code, e?.details]).toEqual([422, 'VALIDATION_FAILED', [{ field: 'sort', code: 'INVALID' }]])
+    // Gọi thẳng server giả: repository đã lọc trường trước khi gửi.
+    const server = createMockWritingServer({ uploads: new Map() })
+    for (const field of ['durationSec', 'orderIndex', 'text', 'questionType', 'maxWords']) {
+      const res = await server.fetch(new Request(`http://mock.pela.local/v1/admin/question-bank?skill=writing&sort=${field}:asc`))
+      expect(res.status, field).toBe(422)
+      expect((await res.json()).error).toMatchObject({ code: 'VALIDATION_FAILED', details: [{ field: 'sort', code: 'INVALID' }] })
     }
   })
 

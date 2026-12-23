@@ -102,7 +102,7 @@ describe('Danh sách đề Writing', () => {
     expect(screen.getByRole('button', { name: t('table.sortBy', { column: t('writing.list.cols.text') }) })).toBeInTheDocument()
   })
 
-  it('chế độ API (openapi chưa có sort, API-77): không cột nào sắp xếp được, sort trên URL không được gửi', async () => {
+  it('catalog không khai listFilters: không cột nào sắp xếp được, sort trên URL không được gửi', async () => {
     const mock = createMockWriting()
     const catalog = { ...mock.catalog, capabilities: { ...mock.catalog.capabilities, listFilters: false } }
     const { list } = setup('/question-bank?tab=writing&sort=cefrLevel%3Aasc', { writing: { import: mock.import, catalog } })
