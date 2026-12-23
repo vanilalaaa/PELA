@@ -56,11 +56,15 @@ export interface WritingTopic {
   preferred: boolean;
 }
 
-/** Danh sách đề gợi ý kèm lượt chấm còn lại hôm nay (Bảng 6.8; trường tạm API-54, có thể thiếu). */
+/** Danh sách đề gợi ý theo topic (Bảng 6.8). Lượt chấm tải riêng (`WritingQuotaSnapshot`). */
 export interface WritingPromptList {
   items: WritingBankPrompt[];
-  gradingsLeft: number | null;
-  dailyLimit: number | null;
+}
+
+/** Lượt chấm AI còn lại hôm nay (`GET /practice/writing/quota`, API-54). */
+export interface WritingQuotaSnapshot {
+  gradingsLeft: number;
+  dailyLimit: number;
 }
 
 export interface DismissVocabSuggestionResult {

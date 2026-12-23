@@ -1,5 +1,5 @@
 import type { WritingDraft } from './drafts';
-import type { WritingPromptList } from './types';
+import type { WritingQuotaSnapshot } from './types';
 
 /** Lượt chấm AI còn lại hôm nay (BR-29); `limit` null khi server không trả hạn mức. */
 export interface GradingQuota {
@@ -8,12 +8,12 @@ export interface GradingQuota {
 }
 
 /**
- * Số lượt mới nhất đã biết. Không đọc được hạn mức (`GET /practice/writing/quota` lỗi) thì danh sách không mang số: giữ
- * số cũ thay vì ẩn đi.
+ * Số lượt mới nhất đã biết. Không đọc được hạn mức (`snapshot` null, `GET /practice/writing/quota` lỗi) thì giữ số cũ;
+ * lỗi ngay lần đầu thì vẫn null, chip lượt chấm ẩn (không hiện 0).
  */
-export function nextQuota(prev: GradingQuota | null, list: Pick<WritingPromptList, 'gradingsLeft' | 'dailyLimit'>): GradingQuota | null {
-  if (list.gradingsLeft == null) return prev;
-  return { left: list.gradingsLeft, limit: list.dailyLimit ?? prev?.limit ?? null };
+export function nextQuota(prev: GradingQuota | null, snapshot: WritingQuotaSnapshot | null): GradingQuota | null {
+  if (!snapshot) return prev;
+  return { left: snapshot.gradingsLeft, limit: snapshot.dailyLimit };
 }
 
 /**

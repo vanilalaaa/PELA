@@ -1,6 +1,6 @@
 import type { Schemas, paths } from '@pela/api-contract';
 import type { WritingHistoryPageDto } from '../../../core/infrastructure/http/contractTypes';
-import type { WritingHistoryPage, WritingPromptList, WritingTopic } from '../application';
+import type { WritingHistoryPage, WritingPromptList, WritingQuotaSnapshot, WritingTopic } from '../application';
 
 /** Nguồn đề lạ (openapi khai `string`) coi như viết tự do. */
 const toPromptSource = (value: string): 'bank' | 'ai_generated' | 'freeform' => (value === 'bank' || value === 'ai_generated' ? value : 'freeform');
@@ -17,13 +17,11 @@ export const toWritingHistoryPage = (dto: WritingHistoryPageDto): WritingHistory
 
 export type WritingQuotaDto = paths['/practice/writing/quota']['get']['responses'][200]['content']['application/json'];
 
-/**
- * `GET /practice/writing/prompts` + `GET /practice/writing/quota` (API-54) → danh sách đề và lượt chấm còn lại. Không đọc
- * được hạn mức thì lượt chấm là null (app giữ số cũ, hết lượt vẫn biết qua 429).
- */
-export function toWritingPromptList(prompts: Schemas['WritingBankPrompt'][], quota: WritingQuotaDto | null): WritingPromptList {
-  return { items: prompts, gradingsLeft: quota?.gradingsLeftToday ?? null, dailyLimit: quota?.dailyGradingLimit ?? null };
-}
+/** `GET /practice/writing/prompts` → danh sách đề gợi ý. */
+export const toWritingPromptList = (prompts: Schemas['WritingBankPrompt'][]): WritingPromptList => ({ items: prompts });
+
+/** `GET /practice/writing/quota` (API-54) → lượt chấm còn lại hôm nay. */
+export const toWritingQuota = (dto: WritingQuotaDto): WritingQuotaSnapshot => ({ gradingsLeft: dto.gradingsLeftToday, dailyLimit: dto.dailyGradingLimit });
 
 export type WritingTopicsDto = paths['/practice/writing/topics']['get']['responses'][200]['content']['application/json'];
 
