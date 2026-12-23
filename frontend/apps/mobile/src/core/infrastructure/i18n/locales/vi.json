@@ -322,7 +322,7 @@
       "pendingDeletion": "Tài khoản đang chờ xóa nên không thể đăng nhập.",
       "deletionDate": "Dữ liệu sẽ bị xóa vĩnh viễn vào ngày {{date}}.",
       "invalidInput": "Thông tin chưa hợp lệ. Hãy kiểm tra lại các ô được đánh dấu.",
-      "network": "Không kết nối được máy chủ. Hãy kiểm tra kết nối mạng và thử lại.",
+      "network": "Không kết nối được máy chủ. Vui lòng kiểm tra kết nối mạng rồi thử lại.",
       "tooManyRequests": "Bạn đã thử quá nhiều lần. Hãy đợi một lát và thử lại.",
       "providerUnavailable": "Dịch vụ đăng nhập đang tạm gián đoạn. Vui lòng thử lại sau ít phút.",
       "unknown": "Đã có lỗi xảy ra. Vui lòng thử lại sau.",
