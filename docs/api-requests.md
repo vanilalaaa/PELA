@@ -291,3 +291,11 @@ Mobile theo thứ tự ưu tiên ở đầu file. Server giả của mobile (`co
 | API-79 | Home · tiến độ tổng quan (`GET /home/summary`) | SRS 4.2.3, UC-06 | Thêm `overall {done, total}` = Topic đã hoàn thành ÷ Topic đã phát hành của cấp hiện tại | Phản hồi hiện chỉ có Từ vựng, Nghe, Viết; mobile phải đếm Topic `completed` từ `/roadmap` (Home đã tải sẵn). Có trường này thì Home không phụ thuộc ảnh chụp Lộ trình, đổi cấp không lệch | nên có; không chặn |
 | API-80 | Tham số query: openapi chặt hơn backend | – | Openapi và backend khớp nhau ở: `lang` của `/settings/help`, `/settings/about` (openapi `enum [vi, en]`, backend nhận mọi chuỗi, lạ thì tiếng Việt); `limit` của `/practice/writing/prompts` (openapi 1–20, backend tự chặn vào khoảng, không 422); `level` của `/practice/listening/*` (openapi enum chữ hoa, backend nhận cả chữ thường) | Client sinh theo openapi nên không gửi sai, nhưng server giả của mobile phải chọn theo bên nào; M5 theo backend | cần thống nhất (sửa openapi hoặc backend) |
 
+## Mobile M6: đăng nhập Google (#52)
+
+Thử đăng nhập Google thật (24/12/2026): `POST /auth/social-login` thành công (Supabase nhận ID token, kid khớp JWKS), nhưng mọi API cần đăng nhập sau đó (`GET /me`) trả 401 `INVALID_TOKEN`. Nguyên nhân: Supabase JWT Signing Keys ký access token bằng ES256, còn `application.yml` không khai `jws-algorithms` nên Spring Resource Server mặc định chỉ nhận RS256. Chạy backend với `spring.security.oauth2.resourceserver.jwt.jws-algorithms=ES256` (tham số dòng lệnh) thì đăng nhập qua.
+
+| Id | Chỗ | UC/BR | Cần gì | Vì sao | Trạng thái |
+|---|---|---|---|---|---|
+| API-81 | Backend · xác thực JWT (mọi API cần đăng nhập) | UC-01, SEC-3 | Khai `spring.security.oauth2.resourceserver.jwt.jws-algorithms: ES256` trong `application.yml` và `application-prod.yml`; thêm test backend có một ca token ký ES256 (khóa trong JWKS) | Supabase JWT Signing Keys dùng ES256; thiếu cấu hình thì Spring chỉ nhận RS256 và mọi API cần đăng nhập trả 401 `INVALID_TOKEN` (đăng nhập email lẫn Google), dù chữ ký và kid đúng | cần Văn; chặn chạy với Supabase thật |
+
