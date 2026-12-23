@@ -15,10 +15,16 @@ export function ReportPersonCell({ person }: { person: ReportPerson }) {
   )
 }
 
-/** Dòng phụ về trạng thái hiện tại của người bị report; null khi tài khoản đang hoạt động hoặc đã xóa. Đúng giá trị server trả, không suy từ ngày. */
+/**
+ * Dòng phụ về trạng thái hiện tại của người bị report; null khi tài khoản đang hoạt động hoặc đã xóa. Đúng giá trị server trả, không
+ * suy từ ngày; server không trả ngày hết hạn (API-74) thì chỉ ghi "Đang bị đình chỉ".
+ */
 export function useTargetNotice(target: ReportTarget): string | null {
   const { t } = useTranslation()
-  if (target.status === 'suspended') return target.suspendedUntil ? t('reports.user.targetSuspendedUntil', { date: formatDate(target.suspendedUntil) }) : t('reports.user.targetSuspendedPermanent')
+  if (target.status === 'suspended') {
+    if (target.suspendedUntil === undefined) return t('reports.user.targetSuspended')
+    return target.suspendedUntil ? t('reports.user.targetSuspendedUntil', { date: formatDate(target.suspendedUntil) }) : t('reports.user.targetSuspendedPermanent')
+  }
   if (target.status === 'pending_deletion') return t('reports.user.targetPendingDeletion')
   return null
 }

@@ -22,6 +22,13 @@ describe('mock Report người dùng: danh sách', () => {
     expect(asc.items[0]!.reportId).toBe(page.items.at(-1)!.reportId)
   })
 
+  it('sắp xếp ngoài enum openapi (createdAt:asc|desc) → 422 VALIDATION_FAILED', async () => {
+    for (const field of ['reason', 'reportedName']) {
+      const e = await reject(make().listUser(uq({ sort: { field, dir: 'asc' } })))
+      expect([e.status, e.code, e.details]).toEqual([422, 'VALIDATION_FAILED', [{ field: 'sort', code: 'INVALID' }]])
+    }
+  })
+
   it('Đã xử lý: có kết quả (đình chỉ N ngày, vĩnh viễn, bỏ qua) và report về tài khoản đã xóa', async () => {
     const page = await make().listUser(uq({ group: 'closed' }))
     expect(page.total).toBe(12)
@@ -114,7 +121,7 @@ describe('mock Report người dùng: đình chỉ và bỏ qua', () => {
     expect((await reports.getUser(userReportId(5))).status).toBe('dismissed')
     const e = await reject(reports.ignore(userReportId(5)))
     expect([e.status, e.code]).toEqual([409, 'REPORT_ALREADY_CLOSED'])
-    expect(await reports.ignoreMany([userReportId(6), userReportId(7), userReportId(5), 'khong-co'])).toEqual({ ignored: 2 })
+    expect(await reports.ignoreMany([userReportId(6), userReportId(7), userReportId(5), 'khong-co'])).toEqual({ succeeded: 2, skipped: 2 })
     expect((await reports.listUser(uq())).total).toBe(11)
   })
 })
@@ -135,7 +142,7 @@ describe('mock Báo lỗi ứng dụng', () => {
     const reports = make()
     const a = await reports.getApp(appReportId(1))
     expect(a.context).toMatchObject({ screen: expect.any(String), appVersion: '1.4.2', platform: 'Android' })
-    expect(a.related?.kind).toBe('listening_clip')
+    expect(a.related?.kind).toBe('clip')
     expect(a.screenshot?.url.startsWith('data:image/svg+xml')).toBe(true)
     expect(a.reporter?.fullName).toBeTruthy()
     expect((await reports.getApp(appReportId(4))).reporter).toBeNull()
@@ -145,10 +152,10 @@ describe('mock Báo lỗi ứng dụng', () => {
     const reports = make()
     await reports.resolveApp(appReportId(1), 'Đã sửa')
     const a = await reports.getApp(appReportId(1))
-    expect([a.status, a.resolutionNote, a.screenshot, a.screenshotRemoved]).toEqual(['resolved', 'Đã sửa', null, true])
+    expect([a.status, a.resolutionNote, a.screenshot]).toEqual(['resolved', 'Đã sửa', null])
     await reports.dismissApp(appReportId(4))
     const b = await reports.getApp(appReportId(4))
-    expect([b.status, b.resolutionNote, b.screenshotRemoved]).toEqual(['dismissed', null, true])
+    expect([b.status, b.resolutionNote, b.screenshot]).toEqual(['dismissed', null, null])
     const e = await reject(reports.resolveApp(appReportId(1), null))
     expect([e.status, e.code]).toEqual([409, 'REPORT_ALREADY_CLOSED'])
     const long = await reject(reports.resolveApp(appReportId(2), 'x'.repeat(501)))
@@ -177,5 +184,18 @@ describe('mock Report: nối danh bạ ngoài', () => {
     const out = await reports.ban(page.items[0]!.reportId, { days: 30, reason: 'x' })
     expect(out.closedReports).toBe(1)
     expect(calls).toEqual([`${refId('sample:9')}:30`])
+  })
+})
+
+describe('mock Report: kịch bản (?mockScenario=)', () => {
+  const q = { group: 'open' as const, reason: null, from: null, to: null, sort: null, page: 1, pageSize: 20 }
+  it('empty: hai danh sách rỗng, số trên tab 0; error: 500; forbidden: 403 ADMIN_REQUIRED', async () => {
+    const empty = createMockReports({ now: () => NOW, scenario: 'empty' }).reports
+    expect(await empty.listUser(q)).toMatchObject({ total: 0, items: [], counts: { open: 0, closed: 0 } })
+    expect((await empty.listApp({ ...q, category: null, source: null })).total).toBe(0)
+    const err = await reject(createMockReports({ now: () => NOW, scenario: 'error' }).reports.listUser(q))
+    expect([err.status, err.code]).toEqual([500, 'INTERNAL_ERROR'])
+    const forbidden = await reject(createMockReports({ now: () => NOW, scenario: 'forbidden' }).reports.listUser(q))
+    expect([forbidden.status, forbidden.code]).toEqual([403, 'ADMIN_REQUIRED'])
   })
 })

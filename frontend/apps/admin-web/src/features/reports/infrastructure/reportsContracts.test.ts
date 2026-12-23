@@ -39,6 +39,6 @@ describe('hợp đồng fixture Report', () => {
     expect(app.items.every((a) => a.message.length > 0 && a.context.screen.length > 0)).toBe(true)
     // Báo lỗi đã đóng không còn ảnh (DI-7).
     const closed = toAppReportPage((await get(server, '/admin/app-reports?status=closed')) as AppReportListDto)
-    expect(closed.items.every((a) => a.screenshot === null && a.screenshotRemoved)).toBe(true)
+    expect(closed.items.every((a) => a.screenshot === null)).toBe(true)
   })
 })

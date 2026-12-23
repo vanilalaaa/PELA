@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { toDashboard, toRatingsPage } from './dashboardMappers'
-import type { DashboardDto, RatingsDto } from './pendingContracts'
+import type { DashboardDto, RatingsDto } from './dashboardDtos'
 
 const dash: DashboardDto = {
   range: 'week',

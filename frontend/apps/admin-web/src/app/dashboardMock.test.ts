@@ -12,7 +12,7 @@ async function setup(scenario: string | null = null) {
   const tokenStore = createMemoryTokenStore()
   await tokenStore.set({ accessToken: 'mock-access:admin@pela.vn:1', refreshToken: 'mock-refresh:admin@pela.vn:1' })
   const mock = createMockApi({ tokenStore, serverClock: createServerClock(), onSessionExpired: vi.fn(), onBlocked: vi.fn(), storage: null, scenario, latencyMs: 0 })
-  return { mock, uc: wireDashboard({ client: mock.client, mock: true }), api: wireDashboard({ client: mock.client, mock: false }) }
+  return { mock, uc: wireDashboard({ client: mock.client }) }
 }
 
 describe('server giả Dashboard', () => {
@@ -25,7 +25,7 @@ describe('server giả Dashboard', () => {
     const active = all.filter((id) => mock.learnerStore.data.learners[id]!.dto.status === 'active').length
     expect(d.learnersByLevel.reduce((s, b) => s + b.count, 0) + d.unassignedLearners).toBe(active)
   })
-  it('chuỗi theo kỳ: 7 ngày, 30 ngày, 12 tháng; tổng chuỗi = newLearners; kỳ trước cùng số điểm (PENDING API-71)', async () => {
+  it('chuỗi theo kỳ: 7 ngày, 30 ngày, 12 tháng; tổng chuỗi = newLearners; kỳ trước cùng số điểm (API-71)', async () => {
     const { uc } = await setup()
     for (const [range, n] of [['week', 7], ['month', 30], ['year', 12]] as const) {
       const d = await uc.dashboard.get(range)
@@ -71,7 +71,7 @@ describe('server giả Đánh giá app', () => {
     for (const r of all) if (r.stars >= 4) expect(r.comment).toBeNull()
     expect(all.some((r) => r.stars <= 3 && r.comment)).toBe(true)
   })
-  it('lọc số sao và người đánh giá có tên (PENDING API-72); kỳ: tháng 12 tuần, năm 12 tháng, tuần 7 ngày', async () => {
+  it('lọc số sao và người đánh giá có tên (API-72); kỳ: tháng 12 tuần, năm 12 tháng, tuần 7 ngày', async () => {
     const { uc } = await setup()
     const three = await uc.appRatings.list({ range: 'month', stars: 3, page: 1, pageSize: 50 })
     expect(three.items.every((i) => i.stars === 3)).toBe(true)
@@ -80,12 +80,10 @@ describe('server giả Đánh giá app', () => {
     expect((await uc.appRatings.list({ range: 'year', stars: null, page: 1, pageSize: 5 })).trend).toHaveLength(12)
     expect((await uc.appRatings.list({ range: 'week', stars: null, page: 1, pageSize: 5 })).trend).toHaveLength(7)
   })
-  it('chế độ API (chưa có API-72): không gửi lọc số sao, kỳ tuần đổi về tháng', async () => {
-    const { api } = await setup()
-    const p = await api.appRatings.list({ range: 'week', stars: 3, page: 1, pageSize: 50 })
-    expect(p.trend).toHaveLength(12)
-    expect(p.items.some((i) => i.stars !== 3)).toBe(true)
-    expect(api.appRatings.capabilities).toEqual({ starsFilter: false, weekRange: false, reviewer: false })
+  it('server chưa trả `reviewer` (noreviewer): mapper để undefined, giao diện ẩn cột Học viên', async () => {
+    const p = await (await setup('noreviewer')).uc.appRatings.list({ range: 'month', stars: null, page: 1, pageSize: 5 })
+    expect(p.items.length).toBeGreaterThan(0)
+    expect(p.items.every((i) => i.reviewer === undefined)).toBe(true)
   })
   it('phân bố khớp tổng; empty → không có đánh giá', async () => {
     const p = await (await setup()).uc.appRatings.list({ range: 'month', stars: null, page: 1, pageSize: 1 })
