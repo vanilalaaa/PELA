@@ -75,4 +75,25 @@ describe('useJobDraft.discardPending (409 IMPORT_PREVIEW_CHANGED)', () => {
     })
     expect(patch).toHaveBeenCalledTimes(1)
   })
+
+  it('bị khóa đúng lúc flush đang chờ một PATCH: flush trả false, người gọi không đi tiếp', async () => {
+    let finish: (() => void) | undefined
+    const patch = vi.fn((_: string, drafts: Item[]) => new Promise<{ items: Item[] }>((resolve) => (finish = () => resolve({ items: drafts }))))
+    const { result } = setup(patch)
+    act(() => result.current.update([{ text: 'typed' }]))
+    let flushed: boolean | undefined
+    let pending: Promise<void> | undefined
+    act(() => {
+      pending = result.current.flush().then((ok) => void (flushed = ok))
+    })
+    expect(patch).toHaveBeenCalledTimes(1)
+    // Xử lý lại trả 409 trong lúc PATCH của flush đang chạy.
+    act(() => result.current.discardPending())
+    await act(async () => {
+      finish!()
+      await pending
+    })
+    expect(flushed).toBe(false)
+    expect(patch).toHaveBeenCalledTimes(1)
+  })
 })

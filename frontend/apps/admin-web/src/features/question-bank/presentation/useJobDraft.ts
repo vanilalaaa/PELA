@@ -80,7 +80,8 @@ export function useJobDraft<T, J>({ jobId, initial, jobKey, patch, onSynced }: O
     if (held.current) return false
     if (dirty.current && !inflight.current) inflight.current = run().finally(() => (inflight.current = null))
     await inflight.current
-    return !dirty.current && statusRef.current !== 'failed'
+    // Bị khóa trong lúc chờ PATCH đang chạy: người gọi (Lưu, Xử lý lại, Tạo audio) không được đi tiếp.
+    return !held.current && !dirty.current && statusRef.current !== 'failed'
   }, [run])
 
   useEffect(() => {

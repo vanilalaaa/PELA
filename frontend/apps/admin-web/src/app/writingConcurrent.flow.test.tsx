@@ -224,6 +224,46 @@ describe('Hộp thoại Xóa đang mở khi thẻ bị khóa (review PR #50 lầ
   })
 })
 
+describe('Bị khóa đúng lúc flush đang chờ tự lưu (review PR #50, approve)', () => {
+  it('Xử lý lại thẻ 2 trả 409 trong lúc tự lưu đang chạy: lần Xử lý lại thẻ 3 đang chờ tự lưu đó không được gửi', async () => {
+    const { mock, jobId, patch } = setup('Writing-flushconflict.txt')
+    await ready()
+    await editByB(mock, jobId)
+    expect(card(2)).toBeTruthy()
+    const checking = gate()
+    const reprocess = vi.spyOn(mock.import, 'reprocess').mockImplementation(async () => {
+      await checking.pass()
+      throw new ApiRequestError(409, 'IMPORT_PREVIEW_CHANGED', 'changed')
+    })
+    // Tự lưu dừng ở cổng `flushing` (spy lại trên hàm gốc, không gọi lại chính spy).
+    patch.mockRestore()
+    const patchPreview = mock.import.patchPreview.bind(mock.import)
+    const flushing = gate()
+    const slowPatch = vi.spyOn(mock.import, 'patchPreview').mockImplementation(async (...args) => {
+      await flushing.pass()
+      return patchPreview(...args)
+    })
+
+    fireEvent.click(within(card(1)).getByRole('button', { name: t('writing.card.reprocessAria', { n: 2 }) }))
+    await waitFor(() => expect(checking.reached).toHaveBeenCalled())
+    // Đang xử lý lại thẻ 2: A gõ thẻ 1, tự lưu bắt đầu PATCH (đang chờ).
+    fireEvent.change(textBox(0), { target: { value: 'Admin A edited card 1.' } })
+    await waitFor(() => expect(flushing.reached).toHaveBeenCalled(), { timeout: AUTOSAVE_MS * 4 })
+    // A bấm Xử lý lại thẻ 3: lần này phải chờ PATCH đang chạy (flush).
+    fireEvent.click(within(card(2)).getByRole('button', { name: t('writing.card.reprocessAria', { n: 3 }) }))
+    // Xử lý lại thẻ 2 trả 409 trong lúc PATCH còn chạy: màn khóa; rồi PATCH xong.
+    await checking.open()
+    await screen.findByRole('button', { name: t('writing.preview.reload') })
+    await flushing.open()
+
+    await wait(AUTOSAVE_MS + 300)
+    expect(reprocess).toHaveBeenCalledTimes(1)
+    expect(reprocess).toHaveBeenCalledWith(jobId, 1)
+    expect(slowPatch).toHaveBeenCalledTimes(1)
+    expect(textBox(0)).toBeDisabled()
+  })
+})
+
 describe('Xử lý lại từng thẻ: cảnh báo cả job cập nhật theo server', () => {
   const THREE = [
     '1. [Travel - email] Write an email to a friend about your last holiday at the beach and what you did there. (~20-40 words)',
