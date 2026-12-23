@@ -44,10 +44,18 @@ export interface AddVocabSuggestionResult {
   reviewCardId?: string | null;
 }
 
-/** Chủ đề để chọn đề (lấy từ lộ trình ở cấp hiện tại; endpoint riêng cho Writing chờ API-55). */
+/**
+ * Chủ đề để chọn đề (`GET /practice/writing/topics`, API-55): chủ đề của kho đề Writing ở cấp hiện tại, không phải Topic
+ * của lộ trình. Thứ tự do server quyết (hợp sở thích trước, rồi theo tên).
+ */
 export interface WritingTopic {
-  topicId: string;
   name: string;
+  /** Số đề đang dùng của chủ đề ở cấp hiện tại. */
+  promptCount: number;
+  /** Số đề người học đã có bài được chấm. */
+  doneCount: number;
+  /** Khớp một sở thích trong khảo sát. */
+  preferred: boolean;
 }
 
 /** Danh sách đề gợi ý kèm lượt chấm còn lại hôm nay (Bảng 6.8; trường tạm API-54, có thể thiếu). */

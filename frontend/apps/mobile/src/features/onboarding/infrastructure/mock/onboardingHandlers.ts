@@ -27,6 +27,7 @@ export function registerOnboardingHandlers(server: FakeServer, model: LevelModel
       const forced = server.isScenario(LEVEL_SCENARIOS.surveyToA1) ? 'A1' : server.isScenario(LEVEL_SCENARIOS.surveyToPlacement) ? 'B1' : null;
       const oriented = forced ?? mapSurveyToLevel(a);
       s.surveyAnswered = true;
+      s.interests = a.interests ?? [];
       s.orientedLevel = oriented;
       if (oriented === 'A1') {
         s.cefrLevel = 'A1';

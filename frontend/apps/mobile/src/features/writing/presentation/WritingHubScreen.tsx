@@ -10,7 +10,7 @@ import { UIIcon } from '../../../core/ui/icons';
 import { formatDayMonth } from '../../../core/ui/logic/dateFormat';
 import { useTheme } from '../../../core/ui/theme';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
-import { draftPromptSource, promptSourceBadge, quotaLabel, showQuotaHeld, submissionTarget, submissionTitle, wordRangeOf } from '../application';
+import { draftPromptSource, promptSourceBadge, quotaLabel, showQuotaHeld, submissionTarget, submissionTitle, topicProgress, wordRangeOf } from '../application';
 import type { HistoryItem, HubTab, WritingBankPrompt, WritingDraft, WritingError } from '../application';
 import { PromptSourceChip } from './PromptSourceChip';
 import { WritingSubmittedTab } from './WritingSubmittedTab';
@@ -115,15 +115,24 @@ export function WritingHubScreen() {
     return (
       <>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tags} accessibilityRole="tablist">
-          {vm.topics.data.map((x) => (
-            <Tag
-              key={x.topicId}
-              label={x.name}
-              selected={x.name === vm.topic}
-              onPress={() => vm.selectTopic(x.name)}
-              testID={`writing-topic-${x.topicId}`}
-            />
-          ))}
+          {vm.topics.data.map((x) => {
+            const { done, total } = topicProgress(x);
+            return (
+              <Tag
+                key={x.name}
+                label={t('writing.hub.topicTag', { name: x.name, done, total })}
+                accessibilityLabel={t(x.preferred ? 'writing.hub.topicA11yPreferred' : 'writing.hub.topicA11y', { name: x.name, done, total })}
+                renderIcon={
+                  x.preferred
+                    ? (selected) => <UIIcon name="StarOutline" size={16} color={selected ? theme.colors.textBrand : theme.colors.textSecondary} />
+                    : undefined
+                }
+                selected={x.name === vm.topic}
+                onPress={() => vm.selectTopic(x.name)}
+                testID={`writing-topic-${x.name}`}
+              />
+            );
+          })}
         </ScrollView>
         {section(t('writing.hub.suggested'))}
         {vm.prompts.kind === 'loading' ? <LearningStateView kind="loading" /> : null}

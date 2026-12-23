@@ -116,6 +116,23 @@ interface WritingState {
 export interface WritingHandlerDeps {
   /** Trình độ của người học (đề lọc theo topic + trình độ). */
   learnerLevel: () => CefrLevel | null;
+  /** Sở thích trong khảo sát; thiếu thì không chủ đề nào hợp sở thích. */
+  learnerInterests?: () => readonly string[];
+}
+
+type WritingTopicsDto = paths['/practice/writing/topics']['get']['responses'][200]['content']['application/json'];
+
+/**
+ * Như `TopicPreference.rank` của backend: vị trí của sở thích đầu tiên khớp một từ của chủ đề (từ bắt đầu bằng khóa:
+ * tech → "Technology"); không khớp thì vô cực.
+ */
+export function topicPreferenceRank(topic: string, interests: readonly string[]): number {
+  const words = topic.toLowerCase().split(/[^\p{L}\p{N}]+/u);
+  for (let i = 0; i < interests.length; i += 1) {
+    const key = (interests[i] ?? '').trim().toLowerCase();
+    if (key && words.some((w) => w.startsWith(key))) return i;
+  }
+  return Number.POSITIVE_INFINITY;
 }
 
 /** Múi giờ của người học mặc định (`Me.timezone` = Asia/Ho_Chi_Minh, không có giờ mùa hè). */
@@ -321,6 +338,28 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
       nextRetryAt: sub.nextRetryAt,
     };
   }
+
+  /** Đề đã có bài được chấm (backend đếm `doneCount` theo bài đã chấm). */
+  const hasGraded = (userId: string, questionId: string) =>
+    userSubmissions(userId).some((s) => s.promptQuestionId === questionId && settle(s).status === 'graded');
+
+  server.on('GET /practice/writing/topics', (req) => {
+    const level = deps.learnerLevel();
+    if (!level) return fail(422, 'LEVEL_REQUIRED');
+    if (server.isScenario(EMPTY_SCENARIO)) return reply<WritingTopicsDto>(200, []);
+    const liked = deps.learnerInterests?.() ?? [];
+    const groups = new Map<string, FixturePrompt[]>();
+    for (const p of data.prompts.filter((x) => x.cefrLevel === level)) groups.set(p.topic, [...(groups.get(p.topic) ?? []), p]);
+    const items: WritingTopicsDto = [...groups.entries()]
+      .map(([topic, list]) => ({
+        topic,
+        promptCount: list.length,
+        doneCount: list.filter((p) => hasGraded(req.userId!, p.questionId)).length,
+        preferred: topicPreferenceRank(topic, liked) !== Number.POSITIVE_INFINITY,
+      }))
+      .sort((a, b) => topicPreferenceRank(a.topic, liked) - topicPreferenceRank(b.topic, liked) || a.topic.localeCompare(b.topic));
+    return reply<WritingTopicsDto>(200, items);
+  });
 
   server.on('GET /practice/writing/prompts', (req) => {
     const topic = req.query.get('topic');

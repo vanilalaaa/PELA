@@ -3,7 +3,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useUseCases } from '../../../app/UseCasesContext';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useSession } from '../../../app/session/sessionStore';
-import { assistantView, choiceFromBankPrompt, nextQuota, toWritingError } from '../application';
+import { assistantView, choiceFromBankPrompt, nextQuota, toWritingError, visibleWritingTopics } from '../application';
 import type {
   GradingQuota,
   WritingBankPrompt,
@@ -64,7 +64,7 @@ export function useWritingHubViewModel() {
 
   const loadTopics = useCallback(async () => {
     try {
-      const data = await writing.listTopics();
+      const data = visibleWritingTopics(await writing.listTopics());
       lastTopics.current = data;
       setTopics({ kind: 'ready', data });
       const keep = data.find((x) => x.name === topicRef.current)?.name ?? data[0]?.name ?? null;

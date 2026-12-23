@@ -5,7 +5,7 @@ import { createMemoryTokenStore } from '../../../../core/infrastructure/http/tok
 import { createMemoryKeyValueStore } from '../../../../core/infrastructure/storage/keyValueStore';
 import type { CefrLevel } from '../../../../domain/types';
 import { createApiWritingRepository } from '../ApiWritingRepository';
-import { LONG_HISTORY_COUNT, WRITING_FIXTURE, WRITING_SCENARIOS, registerWritingHandlers } from './writingHandlers';
+import { LONG_HISTORY_COUNT, WRITING_FIXTURE, WRITING_SCENARIOS, registerWritingHandlers, topicPreferenceRank } from './writingHandlers';
 
 const ME = 'de5e0000-0000-4000-8000-000000000001';
 const OTHER = 'de5e0000-0000-4000-8000-000000000002';
@@ -19,10 +19,10 @@ const ESSAY =
   'The beach was clean and the food was delicious. My favourite thing was swimming in the sea every morning. ' +
   'In the evening we walked along the river and watched the dragon bridge. I want to visit Da Nang again next year with my friends.';
 
-async function setup(level: CefrLevel | null = 'A2', userId = ME, store = createMemoryKeyValueStore()) {
+async function setup(level: CefrLevel | null = 'A2', userId = ME, store = createMemoryKeyValueStore(), interests: string[] = []) {
   let now = START;
   const server = createFakeServer({ store, now: () => now });
-  registerWritingHandlers(server, { learnerLevel: () => level });
+  registerWritingHandlers(server, { learnerLevel: () => level, learnerInterests: () => interests });
   const tokenStore = createMemoryTokenStore();
   const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: server.fetch });
   await tokenStore.set(server.sessions.issue(userId));
@@ -38,6 +38,35 @@ async function setup(level: CefrLevel | null = 'A2', userId = ME, store = create
 }
 
 const bankSubmit = (submissionId: string, text = ESSAY) => ({ submissionId, promptSource: 'bank' as const, promptQuestionId: TRAVEL_1, text });
+
+describe('server giả: chủ đề Writing (GET /practice/writing/topics, API-55)', () => {
+  it('chủ đề của kho đề ở cấp hiện tại kèm số đề; chưa làm thì doneCount 0; không ai hợp sở thích thì theo tên', async () => {
+    const { repo } = await setup('A2');
+    const count = WRITING_FIXTURE.prompts.filter((p) => p.cefrLevel === 'A2' && p.topic === 'Travel').length;
+    expect(await repo.listTopics()).toEqual([{ name: 'Travel', promptCount: count, doneCount: 0, preferred: false }]);
+  });
+
+  it('doneCount chỉ tính đề có bài đã chấm', async () => {
+    const { repo, advance } = await setup('A2');
+    await repo.submit(bankSubmit('5d000000-0000-4000-8000-0000000000b1'));
+    expect((await repo.listTopics())[0]?.doneCount).toBe(0);
+    advance(WRITING_FIXTURE.settings.gradeDelayMs);
+    expect((await repo.listTopics())[0]?.doneCount).toBe(1);
+  });
+
+  it('khớp sở thích như backend: từ bắt đầu bằng khóa sở thích', async () => {
+    const { repo } = await setup('A2', ME, createMemoryKeyValueStore(), ['travel']);
+    expect((await repo.listTopics())[0]).toMatchObject({ name: 'Travel', preferred: true });
+    expect(topicPreferenceRank('Technology', ['sport', 'tech'])).toBe(1);
+    expect(topicPreferenceRank('Daily Life', ['tech'])).toBe(Number.POSITIVE_INFINITY);
+    expect(topicPreferenceRank('Sports', ['', 'sport'])).toBe(1);
+  });
+
+  it('chưa có cấp → 422 LEVEL_REQUIRED', async () => {
+    const { repo } = await setup(null);
+    await expect(repo.listTopics()).rejects.toMatchObject({ status: 422, code: 'LEVEL_REQUIRED' });
+  });
+});
 
 describe('server giả: Writing (ApiWritingRepository)', () => {
   it('mở lại app (server mới, cùng store): bài nộp, kết quả chấm và lượt đã dùng vẫn còn', async () => {

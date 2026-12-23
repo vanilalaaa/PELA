@@ -11,11 +11,11 @@ import { toWritingHistoryPage, toWritingPromptList, toWritingTopics } from './wr
 
 /**
  * Writing qua backend /v1/practice/writing/* (openapi). Trường tạm: lượt chấm còn lại trên danh sách đề (API-54), tiêu đề
- * bài tự do (API-56). Chủ đề lấy từ `GET /roadmap` (API-55).
+ * bài tự do (API-56). Chủ đề lấy từ `GET /practice/writing/topics` (API-55).
  */
 export function createApiWritingRepository(client: PelaClient): WritingRepository {
   return {
-    listTopics: () => call(async () => toWritingTopics(unwrap(await client.GET('/roadmap')))),
+    listTopics: () => call(async () => toWritingTopics(unwrap(await client.GET('/practice/writing/topics')))),
     listPrompts: (topic, limit) =>
       call(async () =>
         toWritingPromptList(unwrap(await client.GET('/practice/writing/prompts', { params: { query: { topic, limit } } })) as WritingBankPromptDto[]),

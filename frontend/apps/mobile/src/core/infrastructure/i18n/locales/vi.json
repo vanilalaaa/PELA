@@ -1275,6 +1275,9 @@
       "failed": "Chưa chấm được"
     },
     "hub": {
+      "topicTag": "{{name}} · {{done}}/{{total}}",
+      "topicA11y": "{{name}}, đã làm {{done}} trên {{total}} đề",
+      "topicA11yPreferred": "{{name}}, hợp sở thích của bạn, đã làm {{done}} trên {{total}} đề",
       "quota": "Còn {{left}}/{{limit}} lượt chấm hôm nay",
       "quotaLeft": "Còn {{left}} lượt chấm hôm nay",
       "offline": "Không có kết nối mạng. Bạn vẫn mở được bài nháp; vui lòng kết nối mạng để lấy đề và nộp bài.",

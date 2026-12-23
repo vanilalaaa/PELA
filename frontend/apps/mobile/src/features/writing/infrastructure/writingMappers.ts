@@ -1,4 +1,4 @@
-import type { Schemas } from '@pela/api-contract';
+import type { paths } from '@pela/api-contract';
 import type { WritingBankPromptDto, WritingHistoryPageDto } from '../../../core/infrastructure/http/pendingContracts';
 import type { WritingHistoryPage, WritingPromptList, WritingTopic } from '../application';
 
@@ -28,8 +28,8 @@ export function toWritingPromptList(dto: WritingBankPromptDto[]): WritingPromptL
   };
 }
 
-type RoadmapDto = { currentLevel: string; level: string; topics: Schemas['RoadmapTopic'][] };
+export type WritingTopicsDto = paths['/practice/writing/topics']['get']['responses'][200]['content']['application/json'];
 
-/** `GET /roadmap` (cấp hiện tại) → chủ đề để chọn đề Writing, theo thứ tự lộ trình (API-55 xin endpoint riêng). */
-export const toWritingTopics = (dto: RoadmapDto): WritingTopic[] =>
-  [...dto.topics].sort((a, b) => a.orderIndex - b.orderIndex).map((t) => ({ topicId: t.topicId, name: t.name }));
+/** `GET /practice/writing/topics` (API-55) → chủ đề của kho đề ở cấp hiện tại, giữ thứ tự server. */
+export const toWritingTopics = (dto: WritingTopicsDto): WritingTopic[] =>
+  dto.map((t) => ({ name: t.topic, promptCount: t.promptCount, doneCount: t.doneCount, preferred: t.preferred }));

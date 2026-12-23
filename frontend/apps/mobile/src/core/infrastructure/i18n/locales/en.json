@@ -1283,6 +1283,9 @@
       "failed": "Not graded"
     },
     "hub": {
+      "topicTag": "{{name}} · {{done}}/{{total}}",
+      "topicA11y": "{{name}}, {{done}} of {{total}} prompts done",
+      "topicA11yPreferred": "{{name}}, matches your interests, {{done}} of {{total}} prompts done",
       "quota": "{{left}}/{{limit}} gradings left today",
       "quotaLeft": "{{left}} gradings left today",
       "offline": "No network connection. You can still open your drafts; please connect to get prompts and submit.",
