@@ -17,6 +17,22 @@ export function isPublicAuthPath(schemaPath: string): boolean {
   );
 }
 
+const NO_BODY_STATUSES = new Set([101, 204, 205, 304]);
+
+/** Phần của `Response` cần để chép sang `Response` chuẩn (FetchResponse của expo/fetch có đủ). */
+type ResponseLike = Pick<Response, 'status' | 'statusText' | 'headers' | 'arrayBuffer'>;
+
+/**
+ * openapi-fetch chỉ nhận `Response` toàn cục từ `onResponse`. Trên React Native (Expo SDK 52+), `fetch` toàn cục là
+ * `expo/fetch` và trả `FetchResponse` (không phải `instanceof Response`), nên request thử lại sau refresh bị openapi-fetch
+ * từ chối ("onResponse: must return new Response()"). Chép sang `Response` chuẩn: cùng status, header, body.
+ */
+export async function toStandardResponse(response: ResponseLike): Promise<Response> {
+  if (response instanceof Response) return response;
+  const body = NO_BODY_STATUSES.has(response.status) ? null : await response.arrayBuffer();
+  return new Response(body, { status: response.status, statusText: response.statusText, headers: new Headers(response.headers) });
+}
+
 export interface AuthMiddlewareDeps {
   tokenStore: TokenStore;
   coordinator: RefreshCoordinator;
@@ -53,7 +69,7 @@ export function createAuthMiddleware({ tokenStore, coordinator, fetchFn }: AuthM
 
       const retry = new Request(original);
       retry.headers.set('Authorization', `Bearer ${tokens.accessToken}`);
-      return doFetch(retry);
+      return toStandardResponse(await doFetch(retry));
     },
 
     onError({ id }) {

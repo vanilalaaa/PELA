@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Middleware } from '../index';
 import { ApiRequestError, parseRetryAfter, toApiRequestError, toNetworkError } from './ApiRequestError';
-import { createAuthMiddleware, isPublicAuthPath } from './authMiddleware';
+import { createPelaClient } from '../index';
+import { createAuthMiddleware, isPublicAuthPath, toStandardResponse } from './authMiddleware';
 import { createRefreshCoordinator } from './refreshCoordinator';
 import { createMemoryTokenStore, type SessionTokens } from './tokenStore';
 
@@ -153,6 +154,40 @@ describe('authMiddleware', () => {
     expect(await res.json()).toMatchObject({ error: { code: 'INVALID_SOCIAL_TOKEN' } });
     expect(refresh).not.toHaveBeenCalled();
     expect(fetchFn).not.toHaveBeenCalled();
+  });
+  it('fetch thử lại trả response không phải Response chuẩn (expo/fetch): openapi-fetch vẫn nhận, đúng status, header, body', async () => {
+    /** Giống FetchResponse của expo/fetch: đủ thuộc tính nhưng không `instanceof Response`. */
+    class ExpoLikeResponse {
+      readonly headers = new Headers({ 'Content-Type': 'application/json', 'X-Trace': 't1' });
+      constructor(
+        readonly status: number,
+        private readonly text: string,
+        readonly statusText = 'OK',
+      ) {}
+      async arrayBuffer() {
+        return new TextEncoder().encode(this.text).buffer;
+      }
+    }
+    const me = { userId: 'u1', email: 'a@b.c', fullName: 'A', role: 'learner', status: 'active', timezone: 'Asia/Ho_Chi_Minh' };
+    const first = vi.fn(async () => new Response(null, { status: 401 }));
+    const retry = vi.fn(async () => new ExpoLikeResponse(200, JSON.stringify(me)) as unknown as Response);
+    const m = createAuthMiddleware({ tokenStore: createMemoryTokenStore(OLD), coordinator: { refresh: async () => NEW }, fetchFn: retry as unknown as typeof fetch });
+    const client = createPelaClient('http://api/v1', [m], { fetch: first as unknown as typeof fetch });
+    const { data, response } = await client.GET('/me');
+    expect(response).toBeInstanceOf(Response);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('X-Trace')).toBe('t1');
+    expect(data).toEqual(me);
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+  it('toStandardResponse: giữ nguyên Response chuẩn; status không có body (204) thì body rỗng', async () => {
+    const standard = new Response('{}', { status: 200 });
+    expect(await toStandardResponse(standard)).toBe(standard);
+    const noContent = { status: 204, statusText: 'No Content', headers: new Headers(), arrayBuffer: vi.fn() } as unknown as Response;
+    const out = await toStandardResponse(noContent);
+    expect(out).toBeInstanceOf(Response);
+    expect(out.status).toBe(204);
+    expect(await out.text()).toBe('');
   });
   it('/auth/logout cần token (không công khai)', () => {
     expect(isPublicAuthPath('/auth/logout')).toBe(false);
