@@ -52,4 +52,27 @@ describe('useJobDraft.discardPending (409 IMPORT_PREVIEW_CHANGED)', () => {
     act(() => result.current.reset([{ text: 'server' }]))
     expect(result.current.hasUnsaved).toBe(false)
   })
+
+  it('sau khi khóa: sửa tiếp (vd. xác nhận Xóa thẻ) không hẹn tự lưu, flush trả false và không gửi; reset thì gửi lại được', async () => {
+    const patch = vi.fn(async (_: string, drafts: Item[]) => ({ items: drafts }))
+    const { result } = setup(patch)
+    act(() => result.current.discardPending())
+    act(() => result.current.update([]))
+    let flushed: boolean | undefined
+    await act(async () => {
+      flushed = await result.current.flush()
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_MS * 3)
+    })
+    expect(flushed).toBe(false)
+    expect(patch).not.toHaveBeenCalled()
+    expect(result.current.drafts).toEqual([])
+    expect(result.current.hasUnsaved).toBe(true)
+
+    act(() => result.current.reset([{ text: 'server' }]))
+    act(() => result.current.update([{ text: 'after reload' }]))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_MS)
+    })
+    expect(patch).toHaveBeenCalledTimes(1)
+  })
 })

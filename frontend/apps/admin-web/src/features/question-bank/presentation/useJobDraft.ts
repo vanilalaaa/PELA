@@ -45,7 +45,8 @@ export function useJobDraft<T, J>({ jobId, initial, jobKey, patch, onSynced }: O
   })
 
   const run = useCallback(async () => {
-    while (dirty.current) {
+    // Đang khóa (`discardPending`): không gửi gì, kể cả thay đổi đến sau khi khóa.
+    while (dirty.current && !held.current) {
       dirty.current = false
       setStatus('saving')
       try {
@@ -73,9 +74,10 @@ export function useJobDraft<T, J>({ jobId, initial, jobKey, patch, onSynced }: O
     }
   }, [jobId, qc])
 
-  /** Đẩy ngay các thay đổi chưa lưu (trước khi tạo audio, xử lý lại, lưu vào kho). Trả false nếu lưu thất bại. */
+  /** Đẩy ngay các thay đổi chưa lưu (trước khi tạo audio, xử lý lại, lưu vào kho). Trả false nếu lưu thất bại hoặc đang khóa. */
   const flush = useCallback(async (): Promise<boolean> => {
     window.clearTimeout(timer.current)
+    if (held.current) return false
     if (dirty.current && !inflight.current) inflight.current = run().finally(() => (inflight.current = null))
     await inflight.current
     return !dirty.current && statusRef.current !== 'failed'
@@ -90,9 +92,11 @@ export function useJobDraft<T, J>({ jobId, initial, jobKey, patch, onSynced }: O
       const next = typeof change === 'function' ? change(current.current) : change
       current.current = next
       latest.current = next
-      dirty.current = true
       setDrafts(next)
       setStatus('dirty')
+      // Đang khóa: chỉ đổi trên màn, không hẹn tự lưu (bản nháp cũ không được đè bản trên server).
+      if (held.current) return
+      dirty.current = true
       window.clearTimeout(timer.current)
       timer.current = window.setTimeout(() => {
         if (!inflight.current) inflight.current = run().finally(() => (inflight.current = null))
@@ -124,8 +128,9 @@ export function useJobDraft<T, J>({ jobId, initial, jobKey, patch, onSynced }: O
   }, [])
 
   /**
-   * Không gửi thêm bản nháp nào (bản trên server vừa đổi ở nơi khác, 409 IMPORT_PREVIEW_CHANGED): hủy lần tự lưu đang chờ và
-   * dừng vòng lưu sau yêu cầu đang chạy. Giữ chữ trên thẻ và trạng thái chưa lưu (rời trang vẫn hỏi) tới khi `reset`.
+   * Không gửi thêm bản nháp nào (bản trên server vừa đổi ở nơi khác, 409 IMPORT_PREVIEW_CHANGED): hủy lần tự lưu đang chờ,
+   * dừng vòng lưu sau yêu cầu đang chạy; sau đó `update` không hẹn tự lưu và `flush` trả false. Giữ chữ trên thẻ và trạng thái
+   * chưa lưu (rời trang vẫn hỏi) tới khi `reset`.
    */
   const discardPending = useCallback(() => {
     window.clearTimeout(timer.current)
