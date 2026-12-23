@@ -88,8 +88,27 @@ describe('server giả: Writing (ApiWritingRepository)', () => {
     expect(list.items.map((p) => p.questionId)).toEqual(WRITING_FIXTURE.prompts.filter((p) => p.topic === 'Travel').map((p) => p.questionId));
     expect(list.items[0]).toEqual({ questionId: TRAVEL_1, text: expect.stringContaining('holiday'), taskType: 'email', minWords: 50, maxWords: 100, done: false });
     expect(list).toMatchObject({ gradingsLeft: 5, dailyLimit: 5 });
-    expect(await repo.listPrompts('Work')).toEqual({ items: [], gradingsLeft: null, dailyLimit: null });
+    // Hạn mức đọc từ GET /practice/writing/quota nên chủ đề không có đề vẫn biết lượt còn lại.
+    expect(await repo.listPrompts('Work')).toEqual({ items: [], gradingsLeft: 5, dailyLimit: 5 });
     expect((await repo.listPrompts('Travel', 2)).items).toHaveLength(2);
+  });
+
+  it('GET /practice/writing/quota đúng khuôn openapi; lỗi quota thì vẫn trả danh sách đề, lượt chấm null', async () => {
+    const { server } = await setup();
+    const tokenStore = createMemoryTokenStore();
+    const failing: typeof server.fetch = (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      return url.includes('/practice/writing/quota') ? Promise.resolve(new Response('{}', { status: 503 })) : server.fetch(input, init);
+    };
+    const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: failing });
+    await tokenStore.set(server.sessions.issue(ME));
+    const list = await createApiWritingRepository(client).listPrompts('Travel');
+    expect(list.items.length).toBeGreaterThan(0);
+    expect(list).toMatchObject({ gradingsLeft: null, dailyLimit: null });
+
+    const ok = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: server.fetch }).client;
+    const { data } = await ok.GET('/practice/writing/quota');
+    expect(data).toEqual({ dailyGradingLimit: 5, gradingsLeftToday: 5, resetsAt: '2026-12-10T17:00:00.000Z' });
   });
 
   it('đề đã làm xuống cuối danh sách, lượt còn lại giảm; chưa có trình độ → 422 LEVEL_REQUIRED', async () => {

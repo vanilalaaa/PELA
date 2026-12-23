@@ -8,8 +8,8 @@ export interface GradingQuota {
 }
 
 /**
- * Số lượt mới nhất đã biết. Trường tạm API-54 nằm trên từng đề nên danh sách rỗng (hoặc server chưa trả) không mang số:
- * giữ số cũ thay vì ẩn đi.
+ * Số lượt mới nhất đã biết. Không đọc được hạn mức (`GET /practice/writing/quota` lỗi) thì danh sách không mang số: giữ
+ * số cũ thay vì ẩn đi.
  */
 export function nextQuota(prev: GradingQuota | null, list: Pick<WritingPromptList, 'gradingsLeft' | 'dailyLimit'>): GradingQuota | null {
   if (list.gradingsLeft == null) return prev;

@@ -3,14 +3,13 @@ import { countWords } from '@pela/domain';
 import writingFixture from '@pela/fixtures/mock/writing.json';
 import type { CefrLevel } from '../../../../domain/types';
 import type { WritingHistoryPageDto, WritingSubmissionDto, WritingSubmitRequestDto } from '../../../../core/infrastructure/http/contractTypes';
-import type { WritingBankPromptDto } from '../../../../core/infrastructure/http/pendingContracts';
 import { EMPTY_SCENARIO, fail, reply, type FakeRequest, type FakeServer } from '../../../../core/infrastructure/fakeServer';
 import { learnerStats } from '../../../../core/infrastructure/fakeServer/learnerStats';
 
 /**
  * Handler của server giả cho /practice/writing/* (openapi).
  * Bài nộp đi qua `pending` rồi tự thành `graded` sau `settings.gradeDelayMs` (chấm khi đọc lại); điểm, sao, lượt/ngày do
- * server giả quyết như server thật (BR-23, BR-29). Trường tạm: lượt chấm còn lại trên từng đề (API-54).
+ * server giả quyết như server thật (BR-23, BR-29). Lượt chấm còn lại: `GET /practice/writing/quota` (API-54).
  * Nháp chỉ lưu trên máy (mobile chưa nối /drafts, K30) nên không có handler.
  */
 
@@ -117,6 +116,7 @@ export interface WritingHandlerDeps {
 }
 
 type WritingTopicsDto = paths['/practice/writing/topics']['get']['responses'][200]['content']['application/json'];
+type WritingQuotaDto = paths['/practice/writing/quota']['get']['responses'][200]['content']['application/json'];
 
 /**
  * Như `TopicPreference.rank` của backend: vị trí của sở thích đầu tiên khớp một từ của chủ đề (từ bắt đầu bằng khóa:
@@ -363,15 +363,18 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
     const limit = Number(req.query.get('limit') ?? 10);
     if (!Number.isInteger(limit) || limit < 1 || limit > 20) return invalid('limit', 'must be 1-20');
     if (!deps.learnerLevel()) return fail(422, 'LEVEL_REQUIRED');
-    if (server.isScenario(EMPTY_SCENARIO)) return reply<WritingBankPromptDto[]>(200, []);
-    // API-54 (tạm): lượt chấm còn lại hôm nay gắn trên từng đề.
-    const left = server.isScenario(WRITING_SCENARIOS.quotaExceeded) ? 0 : Math.max(0, data.settings.dailyLimit - usedToday(req.userId!));
-    const quota = { gradingsLeftToday: left, dailyGradingLimit: data.settings.dailyLimit };
+    if (server.isScenario(EMPTY_SCENARIO)) return reply<Schemas['WritingBankPrompt'][]>(200, []);
     const items = promptsForLearner(topic)
-      .map((p) => ({ questionId: p.questionId, text: p.text, taskType: p.taskType, minWords: p.minWords, maxWords: p.maxWords, done: hasDone(req.userId!, p.questionId), ...quota }))
+      .map((p) => ({ questionId: p.questionId, text: p.text, taskType: p.taskType, minWords: p.minWords, maxWords: p.maxWords, done: hasDone(req.userId!, p.questionId) }))
       .sort((a, b) => Number(a.done) - Number(b.done))
       .slice(0, limit);
-    return reply<WritingBankPromptDto[]>(200, items);
+    return reply<Schemas['WritingBankPrompt'][]>(200, items);
+  });
+
+  // API-54: hạn mức chấm hôm nay theo ngày của người học; bài chờ chấm cũng giữ một lượt.
+  server.on('GET /practice/writing/quota', (req) => {
+    const left = server.isScenario(WRITING_SCENARIOS.quotaExceeded) ? 0 : Math.max(0, data.settings.dailyLimit - usedToday(req.userId!));
+    return reply<WritingQuotaDto>(200, { dailyGradingLimit: data.settings.dailyLimit, gradingsLeftToday: left, resetsAt: nextMidnightIso(server.now()) });
   });
 
   server.on('POST /practice/writing/prompts/generate', (req) => {
