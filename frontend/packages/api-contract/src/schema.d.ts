@@ -6185,11 +6185,11 @@ export interface operations {
                             done: number;
                             total: number;
                         } | null;
-                        /** @description SRS 4.2.3: số từ của cấp đang ở kho ôn ÷ số từ khác nhau trong các Topic đã phát hành của cấp; total = 0 thì ẩn */
+                        /** @description SRS 4.2.3: số từ của cấp đang ở kho ôn ÷ số từ khác nhau trong các Topic đã phát hành của cấp; null khi cấp chưa có từ (ẩn) */
                         vocabulary: {
                             done: number;
                             total: number;
-                        };
+                        } | null;
                         /** @description SRS 4.2.3: số bài nghe khác nhau đã hoàn thành ÷ số bài nghe đang mở của cấp; null khi cấp chưa có bài nghe (ẩn) */
                         listening?: {
                             done: number;

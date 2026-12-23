@@ -78,7 +78,7 @@ public class HomeSummaryService implements HomeSummaryUseCase {
     private Progress vocabularyProgress(UUID userId, CefrLevel level) {
         List<UUID> words = vocabulary.publishedLevelVocabIds(level.name());
         Set<UUID> pool = new HashSet<>(reviewPool.poolVocabIds(userId));
-        return new Progress((int) words.stream().filter(pool::contains).count(), words.size());
+        return progress((int) words.stream().filter(pool::contains).count(), words.size());
     }
 
     /** SRS 4.2.3: kỹ năng không có nội dung ở cấp thì ẩn. */

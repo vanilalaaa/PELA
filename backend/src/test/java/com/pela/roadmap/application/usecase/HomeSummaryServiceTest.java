@@ -43,12 +43,16 @@ class HomeSummaryServiceTest {
         when(vocabulary.publishedLevelVocabIds("B1")).thenReturn(List.of(known, UUID.randomUUID(), UUID.randomUUID()));
         when(pool.poolVocabIds(user)).thenReturn(List.of(known, UUID.randomUUID()));
 
-        var summary = new HomeSummaryService(roadmap, stats, due, mock(NotificationInboxUseCase.class),
-                mock(ChallengeStatusUseCase.class), listening, writing, vocabulary, pool).summary(user);
+        var service = new HomeSummaryService(roadmap, stats, due, mock(NotificationInboxUseCase.class),
+                mock(ChallengeStatusUseCase.class), listening, writing, vocabulary, pool);
+        var summary = service.summary(user);
 
         assertThat(summary.listening()).isNull();
         assertThat(summary.writing()).isEqualTo(new Progress(2, 5));
         assertThat(summary.vocabulary()).isEqualTo(new Progress(1, 3));
         assertThat(summary.overall()).isNull();
+
+        when(vocabulary.publishedLevelVocabIds("B1")).thenReturn(List.of());
+        assertThat(service.summary(user).vocabulary()).isNull();
     }
 }

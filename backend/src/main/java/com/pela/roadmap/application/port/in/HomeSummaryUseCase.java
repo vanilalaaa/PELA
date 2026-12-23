@@ -12,7 +12,7 @@ public interface HomeSummaryUseCase {
     /**
      * SRS 4.2.3: {@code vocabulary} = từ của cấp đang ở kho ôn ÷ từ trong Topic đã phát hành của cấp; {@code overall} = Topic
      * hoàn thành ÷ Topic của cấp, null khi cấp chưa có Topic.
-     * {@code continueLesson} null khi không còn Lesson nào để học ở cấp hiện tại. {@code listening}, {@code writing} null
+     * {@code continueLesson} null khi không còn Lesson nào để học ở cấp hiện tại. {@code vocabulary}, {@code listening}, {@code writing} null
      * khi cấp hiện tại chưa có nội dung của kỹ năng đó.
      */
     record HomeSummary(CefrLevel cefrLevel, int starTotal, int currentStreak, long dueReviewCount,

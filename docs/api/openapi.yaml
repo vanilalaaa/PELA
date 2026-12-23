@@ -950,13 +950,7 @@ paths:
                   dueReviewCount: {type: integer}
                   unreadNotificationCount: {type: integer}
                   overall: {type: [object, 'null'], required: [done, total], description: 'SRS 4.2.3 (API-79): số Topic đã hoàn thành ÷ số Topic đã phát hành của cấp; null khi cấp chưa có Topic', properties: {done: {type: integer}, total: {type: integer}}}
-                  vocabulary:
-                    type: object
-                    description: 'SRS 4.2.3: số từ của cấp đang ở kho ôn ÷ số từ khác nhau trong các Topic đã phát hành của cấp; total = 0 thì ẩn'
-                    required: [done, total]
-                    properties:
-                      done: {type: integer}
-                      total: {type: integer}
+                  vocabulary: {type: [object, 'null'], required: [done, total], description: 'SRS 4.2.3: số từ của cấp đang ở kho ôn ÷ số từ khác nhau trong các Topic đã phát hành của cấp; null khi cấp chưa có từ (ẩn)', properties: {done: {type: integer}, total: {type: integer}}}
                   listening: {type: [object, 'null'], required: [done, total], description: 'SRS 4.2.3: số bài nghe khác nhau đã hoàn thành ÷ số bài nghe đang mở của cấp; null khi cấp chưa có bài nghe (ẩn)', properties: {done: {type: integer}, total: {type: integer}}}
                   writing: {type: [object, 'null'], required: [done, total], description: 'SRS 4.2.3: số đề của cấp có bài đã chấm ÷ số đề đang dùng của cấp; null khi cấp chưa có đề (ẩn)', properties: {done: {type: integer}, total: {type: integer}}}
                   continueLesson:
