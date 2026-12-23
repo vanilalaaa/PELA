@@ -59,12 +59,31 @@ export function unwrap<T>(result: { data?: T; error?: unknown; response: Respons
   return result.data as T;
 }
 
-/** Bọc lời gọi để lỗi mạng (fetch reject) thành ApiRequestError NETWORK_ERROR/TIMEOUT. */
+const NETWORK_MESSAGES = /network request failed|failed to fetch|load failed|^fetch failed|networkerror/i;
+
+/**
+ * Lỗi do không tới được server: fetch bị từ chối (`TypeError` mạng của RN / trình duyệt / Node, `FetchError` của expo/fetch
+ * "fetch failed: …"), hoặc bị hủy / quá thời gian chờ. Lỗi khác (lỗi JavaScript khi đọc phản hồi…) không phải lỗi mạng.
+ */
+export function isFetchFailure(cause: unknown): boolean {
+  if (!(cause instanceof Error)) return false;
+  if (cause.name === 'AbortError' || cause.name === 'TimeoutError' || cause.name === 'FetchError') return true;
+  return NETWORK_MESSAGES.test(cause.message);
+}
+
+/**
+ * Bọc lời gọi API: lỗi mạng thật thành ApiRequestError NETWORK_ERROR/TIMEOUT (status 0, "không kết nối được máy chủ").
+ * Lỗi khác ném nguyên để màn hiện câu lỗi chung; bản dev ghi tên và thông báo lỗi (không ghi dữ liệu phản hồi).
+ */
 export async function call<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (cause) {
     if (cause instanceof Error && cause.name === 'ApiRequestError') throw cause;
-    throw toNetworkError(cause);
+    if (isFetchFailure(cause)) throw toNetworkError(cause);
+    if (typeof __DEV__ !== 'undefined' && __DEV__) {
+      console.warn('[api] lỗi khi xử lý lời gọi API', (cause as Error | null)?.name, (cause as Error | null)?.message);
+    }
+    throw cause;
   }
 }

@@ -185,5 +185,8 @@ describe('mapGoogleLoginError (UC-01 3.0, POST /auth/social-login)', () => {
     expect(mapGoogleLoginError({ status: 429, code: 'TOO_MANY_REQUESTS' })).toMatchObject({ key: 'tooManyRequests' });
     expect(mapGoogleLoginError({ status: 503, code: 'AUTH_PROVIDER_UNAVAILABLE' })).toEqual({ key: 'providerUnavailable' });
     expect(mapGoogleLoginError({ status: 422, code: 'VALIDATION_FAILED' })).toEqual({ key: 'unknown' });
+    // Lỗi JavaScript (call() không còn đổi thành lỗi mạng): câu lỗi chung, không phải "không kết nối được máy chủ".
+    expect(mapGoogleLoginError(new TypeError("Cannot read property 'x' of undefined"))).toEqual({ key: 'unknown' });
+    expect(mapLoginError(new TypeError('x')).alert).toEqual({ key: 'unknown' });
   });
 });
