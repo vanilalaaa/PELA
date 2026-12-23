@@ -189,12 +189,35 @@ public class JdbcAppFeedbackAdapter implements AppFeedbackPort {
         }
         return jdbc.update("""
                 INSERT INTO app_report (report_id, user_id, category, message, source, context, question_id, clip_id,
-                    created_at)
+                    screenshot_path, created_at)
                 VALUES (?, ?, ?, ?, ?, ?::jsonb,
                     (SELECT question_id FROM question_bank WHERE question_id = ?),
-                    (SELECT clip_id FROM listening_clip WHERE clip_id = ?), ?)
-                ON CONFLICT (report_id) DO NOTHING
+                    (SELECT clip_id FROM listening_clip WHERE clip_id = ?), ?, ?)
+                ON CONFLICT DO NOTHING
                 """, r.reportId(), r.userId(), r.category(), r.message(), r.source(), context, r.questionId(),
-                r.clipId(), Timestamp.from(r.createdAt())) == 1;
+                r.clipId(), r.screenshotPath(), Timestamp.from(r.createdAt())) == 1;
+    }
+
+    @Override
+    public void recordScreenshotUpload(String path, Instant signedAt) {
+        jdbc.update("INSERT INTO app_report_screenshot_upload (path, signed_at) VALUES (?, ?)", path,
+                Timestamp.from(signedAt));
+    }
+
+    @Override
+    public List<String> screenshotUploadsBefore(Instant before, String afterPath, int limit) {
+        return jdbc.queryForList("""
+                SELECT path FROM app_report_screenshot_upload WHERE signed_at < ? AND path > ? ORDER BY path LIMIT ?
+                """, String.class, Timestamp.from(before), afterPath == null ? "" : afterPath, limit);
+    }
+
+    @Override
+    public void forgetScreenshotUpload(String path) {
+        jdbc.update("DELETE FROM app_report_screenshot_upload WHERE path = ?", path);
+    }
+
+    @Override
+    public boolean screenshotInUse(String path) {
+        return !jdbc.queryForList("SELECT 1 FROM app_report WHERE screenshot_path = ?", Integer.class, path).isEmpty();
     }
 }

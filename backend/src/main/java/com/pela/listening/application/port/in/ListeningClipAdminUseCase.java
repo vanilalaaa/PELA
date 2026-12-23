@@ -45,11 +45,17 @@ public interface ListeningClipAdminUseCase {
             String audioToken) {
     }
 
-    record ClipFilter(String status, String topic, String cefrLevel, String q, int page, int limit) {
+    /** Trường sắp xếp được phép (API-77). */
+    java.util.Set<String> SORT_FIELDS = java.util.Set.of("title", "topic", "cefrLevel", "questionCount", "durationSec",
+            "orderIndex", "createdAt");
+
+    /** {@code sort}: trường:asc|desc; null = createdAt:desc. */
+    record ClipFilter(String status, String topic, String cefrLevel, String q, String sort, int page, int limit) {
     }
 
+    /** {@code hasAudio}: false = chưa có audio, learner chưa thấy bài. */
     record ClipSummary(UUID clipId, String title, String topic, String cefrLevel, int orderIndex, String status,
-            Integer durationSec, int questionCount, Instant createdAt, Instant retiredAt) {
+            Integer durationSec, boolean hasAudio, int questionCount, Instant createdAt, Instant retiredAt) {
     }
 
     record ClipPage(List<ClipSummary> items, int page, int limit, long total) {

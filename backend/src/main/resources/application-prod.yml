@@ -1,0 +1,48 @@
+# Môi trường triển khai (SPRING_PROFILES_ACTIVE=prod, Dockerfile đặt sẵn). Mọi giá trị riêng của môi trường lấy từ biến
+# môi trường; biến không có giá trị mặc định ở đây là bắt buộc, thiếu thì backend không khởi động.
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+  # Đứng sau reverse proxy: lấy scheme và địa chỉ gốc từ X-Forwarded-*
+  forward-headers-strategy: framework
+  error:
+    include-message: never
+    include-stacktrace: never
+
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:5}
+  flyway:
+    # Chỉ migration thật, không có seed dev
+    locations: ${FLYWAY_LOCATIONS:filesystem:/app/db/migrations}
+    fail-on-missing-locations: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${SUPABASE_JWT_ISSUER}
+          jwk-set-uri: ${SUPABASE_JWKS_URL}
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+pela:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS}
+  supabase:
+    url: ${SUPABASE_URL}
+    anon-key: ${SUPABASE_ANON_KEY}
+    service-role-key: ${SUPABASE_SERVICE_ROLE_KEY}
+  gemini:
+    api-key: ${GEMINI_API_KEY}
+
+logging:
+  level:
+    root: INFO

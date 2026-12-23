@@ -2,14 +2,14 @@ import type { AppNotification } from './types';
 
 /** Đích khi chạm một thông báo; tên route khớp RootStackParamList (lớp application không import navigation). */
 export type NotificationTarget =
-  | { route: 'Friends'; params: { tab: 'requests' } }
+  | { route: 'Friends'; params: { tab: 'requests' } | undefined }
   | { route: 'Main'; params: { screen: 'Leaderboard' | 'Roadmap'; params?: { topicId: string } } }
   | { route: 'WritingResult'; params: { submissionId: string } }
   | { route: 'Badges'; params: undefined };
 
 export interface NotificationContent {
   /** Khóa i18n `settings.inbox.type.<kind>`; loại lạ dùng `generic`. */
-  kind: 'friend_request' | 'friend_overtake' | 'writing_graded' | 'badge_earned' | 'new_content' | 'level_completed' | 'generic';
+  kind: 'friend_request' | 'friend_accepted' | 'friend_overtake' | 'writing_graded' | 'badge_earned' | 'new_content' | 'level_completed' | 'generic';
   /** Tham số nội suy cho bản dịch; `name` null thì màn dùng chữ "một người bạn". */
   params: { name: string | null; level: string | null; nextLevel: string | null };
   target: NotificationTarget | null;
@@ -29,6 +29,8 @@ export function describeNotification(n: Pick<AppNotification, 'type' | 'payload'
   switch (n.type) {
     case 'friend_request':
       return { kind: 'friend_request', params, target: { route: 'Friends', params: { tab: 'requests' } }, hasActor: true };
+    case 'friend_accepted':
+      return { kind: 'friend_accepted', params, target: { route: 'Friends', params: undefined }, hasActor: true };
     case 'friend_overtake':
       return { kind: 'friend_overtake', params, target: { route: 'Main', params: { screen: 'Leaderboard' } }, hasActor: true };
     case 'writing_graded': {

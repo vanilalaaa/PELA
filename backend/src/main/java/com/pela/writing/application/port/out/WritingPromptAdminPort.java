@@ -10,9 +10,14 @@ import java.util.UUID;
 /** question_bank (writing_prompt) cho Admin. */
 public interface WritingPromptAdminPort {
 
-    List<PromptRow> page(String status, String topic, String cefrLevel, String q, int offset, int limit);
+    /** Trường null = không lọc. */
+    record Filter(String status, String topic, String cefrLevel, String taskType, String q) {
+    }
 
-    long count(String status, String topic, String cefrLevel, String q);
+    /** @param sortField thuộc WritingPromptAdminUseCase.SORT_FIELDS; giá trị trống luôn xếp cuối */
+    List<PromptRow> page(Filter filter, String sortField, boolean ascending, int offset, int limit);
+
+    long count(Filter filter);
 
     Optional<PromptRow> find(UUID questionId);
 

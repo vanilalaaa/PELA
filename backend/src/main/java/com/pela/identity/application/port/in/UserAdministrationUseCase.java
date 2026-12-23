@@ -46,6 +46,9 @@ public interface UserAdministrationUseCase {
     /** BR-33: ẩn và đăng xuất ngay, xoá hẳn sau account.deletion_grace_days ngày. */
     StatusChange deleteByAdmin(UUID userId);
 
+    /** BR-33: số ngày giữ dữ liệu trước khi xoá hẳn (account.deletion_grace_days). */
+    int deletionGraceDays();
+
     LearnerCounts learnerCounts(Instant from, Instant to, ZoneId zone);
 
     /** Số learner đăng ký theo ngày ở {@code zone}, created_at trong [from, to); ngày không có ai thì không có khoá. */

@@ -120,6 +120,85 @@ class QuestionBankAdminIT extends PostgresIntegrationTest {
         call(get("/v1/admin/question-bank/" + UUID.randomUUID())).andExpect(status().isNotFound());
     }
 
+    private org.springframework.test.web.servlet.ResultMatcher order(Object... ids) {
+        return jsonPath("$.items[*].itemId").value(org.hamcrest.Matchers.contains(
+                java.util.Arrays.stream(ids).map(Object::toString).toArray(String[]::new)));
+    }
+
+    private MockHttpServletRequestBuilder bank(String skill, String sort) {
+        return get("/v1/admin/question-bank").param("skill", skill).param("topic", topic).param("sort", sort);
+    }
+
+    @Test
+    void writingListFiltersByTaskTypeAndSorts() throws Exception {
+        UUID a = prompt("apple");
+        UUID b = prompt("Banana");
+        UUID c = prompt("cherry");
+        jdbc.update("UPDATE question_bank SET question_type = 'essay', payload = '{\"min_words\":20}'::jsonb, cefr_level = 'A1',"
+                + " created_at = now() - interval '2 days' WHERE question_id = ?", b);
+        jdbc.update("UPDATE question_bank SET payload = '{}'::jsonb, question_type = 'email', cefr_level = 'C1',"
+                + " created_at = now() - interval '1 day' WHERE question_id = ?", c);
+        call(get("/v1/admin/question-bank").param("topic", topic)).andExpect(order(a, c, b));
+        call(bank("writing", "title:asc")).andExpect(status().isOk()).andExpect(order(a, b, c))
+                .andExpect(jsonPath("$.items[0].audioStatus").value(org.hamcrest.Matchers.nullValue()));
+        call(bank("writing", "title:desc")).andExpect(order(c, b, a));
+        call(bank("writing", "taskType:asc")).andExpect(order(c, b, a));
+        call(bank("writing", "cefrLevel:asc")).andExpect(order(b, a, c));
+        call(bank("writing", "createdAt:asc")).andExpect(order(b, c, a));
+        // Giá trị trống luôn xếp cuối
+        call(bank("writing", "minWords:asc")).andExpect(order(b, a, c));
+        call(bank("writing", "minWords:desc")).andExpect(order(a, b, c));
+        call(bank("writing", "topic:asc")).andExpect(jsonPath("$.items.length()").value(3));
+        call(bank("writing", "title:asc").param("taskType", "essay")).andExpect(order(b))
+                .andExpect(jsonPath("$.total").value(1));
+        for (String sort : new String[] {"durationSec:asc", "title", "title:up", "question_text:asc"}) {
+            call(bank("writing", sort)).andExpect(status().isUnprocessableEntity());
+        }
+        call(bank("writing", "title:asc").param("taskType", "mcq")).andExpect(status().isUnprocessableEntity());
+    }
+
+    private UUID clip(String title, String level, int order, String audio, Integer duration, int questions) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO listening_clip (clip_id, topic, title, cefr_level, order_index, audio_url, duration_sec,
+                                            transcript, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, '[]'::jsonb, now() + make_interval(secs => ?))
+                """, id, topic, title, level, order, audio, duration, order);
+        for (int i = 0; i < questions; i++) {
+            jdbc.update("""
+                    INSERT INTO question_bank (question_id, clip_id, question_text, question_type, question_purpose,
+                                               payload, topic, cefr_level, created_by)
+                    VALUES (?, ?, 'Q', 'mcq', 'listening', '{"options":["a","b"],"answer":"a"}'::jsonb, ?, ?, ?)
+                    """, UUID.randomUUID(), id, topic, level, admin);
+        }
+        return id;
+    }
+
+    @Test
+    void listeningListReturnsDurationOrderAudioStatusAndSorts() throws Exception {
+        UUID a = clip("alpha", "B1", 1, "b1/a.wav", 90, 1);
+        UUID b = clip("Beta", "A2", 2, "pending://b", null, 3);
+        UUID c = clip("gamma", "B1", 3, "b1/c.wav", 30, 2);
+        call(bank("listening", "title:asc")).andExpect(status().isOk()).andExpect(order(a, b, c))
+                .andExpect(jsonPath("$.items[0].durationSec").value(90))
+                .andExpect(jsonPath("$.items[0].orderIndex").value(1))
+                .andExpect(jsonPath("$.items[0].audioStatus").value("ready"))
+                .andExpect(jsonPath("$.items[0].questionCount").value(1))
+                .andExpect(jsonPath("$.items[1].durationSec").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.items[1].audioStatus").value("missing"));
+        call(get("/v1/admin/question-bank").param("skill", "listening").param("topic", topic))
+                .andExpect(order(c, b, a));
+        call(bank("listening", "durationSec:asc")).andExpect(order(c, a, b));
+        call(bank("listening", "durationSec:desc")).andExpect(order(a, c, b));
+        call(bank("listening", "questionCount:desc")).andExpect(order(b, c, a));
+        call(bank("listening", "orderIndex:desc")).andExpect(order(c, b, a));
+        call(bank("listening", "createdAt:asc")).andExpect(order(a, b, c));
+        call(bank("listening", "cefrLevel:asc")).andExpect(jsonPath("$.items[0].itemId").value(b.toString()));
+        call(bank("listening", "topic:desc")).andExpect(jsonPath("$.items.length()").value(3));
+        call(bank("listening", "minWords:asc")).andExpect(status().isUnprocessableEntity());
+        call(bank("listening", "title:asc").param("taskType", "essay")).andExpect(status().isUnprocessableEntity());
+    }
+
     @Test
     void editingTextReembedsAndExpiresCacheThenRetireExpiresCache() throws Exception {
         UUID p = prompt("Old text");

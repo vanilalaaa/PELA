@@ -336,6 +336,10 @@ public class WritingImportJobService implements WritingImportJobUseCase {
         return e != null && e.vector() != null && item.text().equals(e.text());
     }
 
+    private static boolean matches(StoredEmbedding e, WritingImportItem item, String model) {
+        return matches(e, item) && model.equals(e.model());
+    }
+
     private static FindDuplicateWritingPromptsUseCase.NewPrompt toCheck(WritingImportItem item) {
         return new FindDuplicateWritingPromptsUseCase.NewPrompt(item.text(), item.topic(), item.cefrLevel());
     }
@@ -356,7 +360,7 @@ public class WritingImportJobService implements WritingImportJobUseCase {
         tx.inTransaction(() -> {
             // Đọc dưới khoá: embedding và cảnh báo lấy từ đúng bản đang bị thay
             WritingPreview before = lock(jobId).preview();
-            previews.replace(jobId, edited(before, items, topics));
+            replace(jobId, edited(before, items, topics));
             audit.record(adminId, "import.update_preview", TARGET, jobId.toString(), Map.of("items", items.size()));
             return null;
         });
@@ -409,8 +413,9 @@ public class WritingImportJobService implements WritingImportJobUseCase {
         List<StoredEmbedding> embeddings = new ArrayList<>(padded(before.embeddings(), items.size()));
         embeddings.set(itemIndex, new StoredEmbedding(item.text(), check.embeddings().getFirst(), check.model()));
         // Trùng trong tệp tính lại cho mọi thẻ (cả thẻ trỏ tới thẻ này). Cảnh báo "không kiểm trùng được" của cả tệp
-        // chỉ hết khi mọi thẻ đã có embedding.
-        boolean allChecked = IntStream.range(0, items.size()).allMatch(i -> matches(embeddings.get(i), items.get(i)));
+        // chỉ hết khi mọi thẻ đã có embedding của model đang dùng (đổi model giữa chừng thì vector cũ không so được).
+        boolean allChecked = IntStream.range(0, items.size())
+                .allMatch(i -> matches(embeddings.get(i), items.get(i), check.model()));
         List<Issue> issues = new ArrayList<>(before.issues().stream()
                 .filter(i -> !IN_FILE.equals(i.code()) && !(allChecked && CHECK_UNAVAILABLE.equals(i.code())))
                 .toList());
@@ -418,7 +423,7 @@ public class WritingImportJobService implements WritingImportJobUseCase {
         WritingPreview after = new WritingPreview(items, before.originals(), embeddings, issues, List.of());
         tx.inTransaction(() -> {
             requireUnchanged(lock(jobId), read);
-            previews.replace(jobId, after);
+            replace(jobId, after);
             audit.record(adminId, "import.reprocess", TARGET, jobId.toString(), Map.of("itemIndex", itemIndex,
                     "duplicates", found.size()));
             return null;
@@ -453,7 +458,7 @@ public class WritingImportJobService implements WritingImportJobUseCase {
         for (int i = 0; i < preview.items().size(); i++) {
             WritingImportItem item = preview.items().get(i);
             StoredEmbedding e = stored.get(i);
-            if (matches(e, item) && model.equals(e.model())) {
+            if (matches(e, item, model)) {
                 vectors.add(new EmbedWritingPromptUseCase.PromptEmbedding(e.vector(), e.model()));
                 continue;
             }
@@ -530,6 +535,13 @@ public class WritingImportJobService implements WritingImportJobUseCase {
 
     private Snapshot lock(UUID jobId) {
         return previews.lockPreviewReady(jobId).orElseThrow(() -> notEditable(jobId));
+    }
+
+    /** Job không còn preview_ready thì 409, transaction rollback: không báo thành công cho bản sửa không được ghi. */
+    private void replace(UUID jobId, WritingPreview preview) {
+        if (!previews.replace(jobId, preview)) {
+            throw notEditable(jobId);
+        }
     }
 
     private static void requireUnchanged(Snapshot now, Snapshot read) {

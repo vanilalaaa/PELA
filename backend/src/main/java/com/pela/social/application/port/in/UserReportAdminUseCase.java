@@ -46,7 +46,9 @@ public interface UserReportAdminUseCase {
             boolean includeCounts, int page, int limit) {
     }
 
-    record Party(UUID userId, String fullName, String username, String avatarUrl, String status) {
+    /** {@code suspendedUntil}: chỉ khi status = suspended; null = vĩnh viễn (API-74). */
+    record Party(UUID userId, String fullName, String username, String avatarUrl, String status,
+            Instant suspendedUntil) {
     }
 
     record ReportView(UUID reportId, Party reporter, Party reported, String reason, String note, String status,

@@ -73,9 +73,10 @@ public class ListeningClipAdminService implements ListeningClipAdminUseCase {
         if (f.status() != null && !f.status().equals("published") && !f.status().equals("retired")) {
             throw AdminInputs.invalid("status", "status must be published or retired");
         }
+        var sort = AdminInputs.sort(f.sort(), SORT_FIELDS, new AdminInputs.Sort("createdAt", false));
         String q = f.q() == null || f.q().isBlank() ? null : f.q().strip();
-        return new ClipPage(clips.page(f.status(), f.topic(), f.cefrLevel(), q, Paging.offset(f.page(), f.limit()),
-                f.limit()), f.page(), f.limit(), clips.count(f.status(), f.topic(), f.cefrLevel(), q));
+        return new ClipPage(clips.page(f.status(), f.topic(), f.cefrLevel(), q, sort.field(), sort.ascending(),
+                Paging.offset(f.page(), f.limit()), f.limit()), f.page(), f.limit(), clips.count(f.status(), f.topic(), f.cefrLevel(), q));
     }
 
     @Override

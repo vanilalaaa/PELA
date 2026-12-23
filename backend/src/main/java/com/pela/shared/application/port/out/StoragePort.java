@@ -16,6 +16,8 @@ public interface StoragePort {
     String AVATARS_BUCKET = "avatars";
     /** Ảnh/audio từ vựng, đọc công khai, chỉ backend ghi (ADR 0010). */
     String VOCABULARY_MEDIA_BUCKET = "vocabulary-media";
+    /** Ảnh chụp đính kèm báo cáo sự cố (UC-31, SEC-7); learner tải lên bằng URL ký, chỉ Admin xem. */
+    String APP_REPORT_SCREENSHOTS_BUCKET = "app-report-screenshots";
 
     /** Thời hạn URL tải lên của {@link #signedUploadUrl} (Supabase cố định 2 giờ). */
     java.time.Duration SIGNED_UPLOAD_TTL = java.time.Duration.ofHours(2);
@@ -23,6 +25,7 @@ public interface StoragePort {
     /** Ghi đè nếu đã có. */
     void upload(String bucket, String path, byte[] content, String contentType);
 
+    /** @throws ObjectNotFoundException tệp không tồn tại; lỗi khác là {@link StorageException} */
     byte[] download(String bucket, String path);
 
     /** Sao chép object (có thể khác bucket); ghi đè nếu đích đã có. */
@@ -52,6 +55,13 @@ public interface StoragePort {
     class StorageException extends RuntimeException {
         public StorageException(String message, Throwable cause) {
             super(message, cause);
+        }
+    }
+
+    /** Storage trả lời rõ là không có tệp này (khác với Storage không phản hồi hoặc thiếu bucket). */
+    class ObjectNotFoundException extends StorageException {
+        public ObjectNotFoundException(String message) {
+            super(message, null);
         }
     }
 }

@@ -86,6 +86,11 @@ public class JdbcNotificationStoreAdapter implements NotificationStorePort {
                 userId);
     }
 
+    @Override
+    public int deleteCreatedBefore(Instant cutoff) {
+        return jdbc.update("DELETE FROM notification WHERE created_at < ?", Timestamp.from(cutoff));
+    }
+
     private String write(Map<String, Object> payload) {
         try {
             return json.writeValueAsString(payload == null ? Map.of() : payload);

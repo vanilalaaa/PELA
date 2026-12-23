@@ -14,14 +14,22 @@ import java.util.UUID;
  */
 public interface QuestionBankAdminUseCase {
 
-    /** {@code skill}: writing | listening. {@code status}: active | retired (listening: active = published). */
-    record BankQuery(String skill, String status, String topic, String cefrLevel, String q, int page, int limit) {
+    /**
+     * {@code skill}: writing | listening. {@code status}: active | retired (listening: active = published).
+     * {@code taskType}: chỉ Writing. {@code sort}: trường:asc|desc, trường theo từng kỹ năng (API-77).
+     */
+    record BankQuery(String skill, String status, String topic, String cefrLevel, String taskType, String q,
+            String sort, int page, int limit) {
     }
 
-    /** {@code title}: nội dung đề Writing hoặc tiêu đề bài nghe. */
+    /**
+     * {@code title}: nội dung đề Writing hoặc tiêu đề bài nghe. {@code durationSec}, {@code orderIndex},
+     * {@code audioStatus} (ready | missing): chỉ bài nghe, đề Writing thì null.
+     */
     record BankItem(UUID itemId, String skill, String title, String taskType, Integer minWords, Integer maxWords,
             String topic, String cefrLevel,
-            String status, int questionCount, Instant createdAt, Instant retiredAt) {
+            String status, int questionCount, Integer durationSec, Integer orderIndex, String audioStatus,
+            Instant createdAt, Instant retiredAt) {
     }
 
     record BankPage(List<BankItem> items, int page, int limit, long total) {

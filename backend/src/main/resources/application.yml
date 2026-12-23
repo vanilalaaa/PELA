@@ -66,6 +66,8 @@ pela:
     auth-ban-sync-delay: PT1M
     # DI-7, K29: xoá lại ảnh báo lỗi của báo cáo đã đóng khi lần trước Storage lỗi
     screenshot-cleanup-delay: PT15M
+    # UC-31: xoá ảnh chụp tải lên quá report.screenshot_unused_days ngày mà không báo cáo nào dùng (mặc định 04:45 mỗi ngày)
+    unused-screenshot-purge-cron: "0 45 4 * * *"
     # Dọn reset token quá hạn và thu hồi phiên khôi phục (khoảng nghỉ giữa 2 lần chạy)
     password-reset-cleanup-delay: PT1M
     # BR-25: hết hạn cache đề Writing do AI tạo quá 30 ngày (mặc định 03:30 mỗi ngày)
@@ -80,6 +82,10 @@ pela:
     writing-grading-delay: PT60S
     # DI-9: xoá tệp nguồn của job nhập quá import.source_retention_days ngày (mặc định 04:30 mỗi ngày)
     import-source-purge-cron: "0 30 4 * * *"
+    # DI-9: xoá WAV nháp còn sót của job nhập đã lưu hoặc huỷ (khoảng nghỉ giữa 2 lần chạy)
+    import-draft-audio-purge-delay: PT15M
+    # DI-6: xoá thông báo trong app quá notification.retention_days ngày (mặc định 04:00 mỗi ngày)
+    notification-purge-cron: "0 0 4 * * *"
     # BR-12: kiểm tra mỗi phút; chỉ tính lại leaderboard_entry khi quá system_setting leaderboard.recompute_minutes
     leaderboard-check-delay: PT1M
     # CI-2: nhắc học hằng ngày và "sắp mất streak" theo giờ local (mỗi loại tối đa 1 lần/ngày/learner)
@@ -98,6 +104,13 @@ pela:
     # TTS: speech_config (theo hướng dẫn) hoặc structured_speech_config (theo tham chiếu); tạm thời, chờ test external
     tts-variant: ${GEMINI_TTS_VARIANT:SPEECH_CONFIG}
     connect-timeout: PT5S
+  # Push Android qua FCM HTTP v1 (SI-4). Trống = chỉ ghi log, không gửi
+  fcm:
+    # Đường dẫn tệp service account JSON của Firebase; để tệp ngoài repo
+    service-account-path: ${FCM_SERVICE_ACCOUNT_PATH:}
+    base-url: https://fcm.googleapis.com
+    # Máy tắt quá lâu thì bỏ push (nhắc học của hôm qua không còn đúng)
+    ttl: PT6H
   content-filter:
     # Danh sách từ cấm (BR-15), mỗi dòng một từ/cụm từ
     files: classpath:content-filter/blocklist-en.txt,classpath:content-filter/blocklist-vi.txt

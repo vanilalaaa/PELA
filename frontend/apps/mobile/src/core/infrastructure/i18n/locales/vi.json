@@ -1757,6 +1757,7 @@
       "actionFailed": "Không thực hiện được. Vui lòng kiểm tra kết nối và thử lại.",
       "type": {
         "friend_request": "{{name}} đã gửi lời mời kết bạn",
+        "friend_accepted": "{{name}} đã chấp nhận lời mời kết bạn",
         "friend_overtake": "{{name}} đã vượt hạng của bạn",
         "writing_graded": "Bài viết của bạn đã được chấm xong",
         "badge_earned": "Bạn đã đạt huy hiệu mới",
