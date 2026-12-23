@@ -86,6 +86,7 @@
     "resetSocial": "Đặt lại bạn bè",
     "resetAccount": "Đặt lại tài khoản",
     "toggleGoogle": "Bật/tắt tài khoản Google (mock)",
+    "googleAccount": "Kết quả khi bấm nút Google (mock)",
     "textAreaPlaceholder": "Viết bài của bạn tại đây",
     "textAreaCounter": "{{n}}/{{max}} từ",
     "textAreaOver": "Đoạn mẫu vượt giới hạn số từ.",
@@ -275,6 +276,8 @@
     "fullName": "Họ và tên",
     "confirmPassword": "Xác nhận mật khẩu",
     "googleUnavailable": "Đăng nhập bằng Google, chưa hỗ trợ",
+    "googleSignIn": "Đăng nhập bằng Google",
+    "googleSigningIn": "Đang đăng nhập bằng Google",
     "offline": "Thiết bị đang ngoại tuyến. Hãy kết nối mạng để tiếp tục.",
     "welcome": {
       "tagline": "Personalized English Learning App"
@@ -319,11 +322,14 @@
       "pendingDeletion": "Tài khoản đang chờ xóa nên không thể đăng nhập.",
       "deletionDate": "Dữ liệu sẽ bị xóa vĩnh viễn vào ngày {{date}}.",
       "invalidInput": "Thông tin chưa hợp lệ. Hãy kiểm tra lại các ô được đánh dấu.",
-      "network": "Không kết nối được máy chủ. Hãy kiểm tra kết nối mạng và thử lại.",
+      "network": "Không kết nối được máy chủ. Vui lòng kiểm tra kết nối mạng rồi thử lại.",
       "tooManyRequests": "Bạn đã thử quá nhiều lần. Hãy đợi một lát và thử lại.",
       "providerUnavailable": "Dịch vụ đăng nhập đang tạm gián đoạn. Vui lòng thử lại sau ít phút.",
       "unknown": "Đã có lỗi xảy ra. Vui lòng thử lại sau.",
       "tooManyRequestsWait": "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau {{seconds}} giây.",
+      "googlePlayServices": "Thiết bị chưa có Google Play Services phù hợp. Vui lòng cập nhật Google Play Services rồi thử lại.",
+      "googleRejected": "Không thể xác thực tài khoản Google. Vui lòng thử lại.",
+      "googleConfig": "Đăng nhập bằng Google đang gặp sự cố. Vui lòng thử lại sau.",
       "invalidOtp": "Mã chưa đúng hoặc đã hết hạn. Hãy kiểm tra email hoặc gửi lại mã.",
       "resetExpired": "Phiên đặt lại mật khẩu đã hết hạn. Hãy gửi lại mã để tiếp tục."
     },

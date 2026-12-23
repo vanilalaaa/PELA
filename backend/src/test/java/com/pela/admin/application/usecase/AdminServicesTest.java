@@ -392,7 +392,8 @@ class AdminServicesTest {
     class DashboardAndLog {
         final AdminActionLogPort log = mock(AdminActionLogPort.class);
         final GetPublicProfilesUseCase profiles = mock(GetPublicProfilesUseCase.class);
-        final AdminActivityLogService activity = new AdminActivityLogService(log, profiles, settings);
+        final AdminActivityLogService activity = new AdminActivityLogService(log, profiles,
+                mock(AuditTargetLabels.class), settings);
 
         @Test
         void logShowsTheAdminNameAndChecksTheRange() {
@@ -404,7 +405,7 @@ class AdminServicesTest {
             assertThat(activity.search(null, " ", LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 2), 1, 20).items()
                     .getFirst().adminName()).isEqualTo("An");
             // Hết ngày 02/12 theo giờ Việt Nam
-            verify(log).count(new AdminActionLogPort.Filter(null, null, Instant.parse("2026-11-30T17:00:00Z"),
+            verify(log).count(new AdminActionLogPort.Filter(null, List.of(), Instant.parse("2026-11-30T17:00:00Z"),
                     Instant.parse("2026-12-02T17:00:00Z")));
             assertThat(activity.list(null, null, null, null, 1, 20).items().getFirst().adminName()).isNull();
             assertThatThrownBy(() -> activity.list(null, null, NOW, NOW, 1, 20))

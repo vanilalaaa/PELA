@@ -4,7 +4,9 @@ import { createFakeServer } from '../../../../core/infrastructure/fakeServer';
 import { createApiClient } from '../../../../core/infrastructure/http/createApiClient';
 import { createMemoryTokenStore } from '../../../../core/infrastructure/http/tokenStore';
 import { createApiAuthRepository } from '../ApiAuthRepository';
+import { createAuthUseCases } from '../../application';
 import { AUTH_FIXTURE, registerAuthHandlers } from './authHandlers';
+import { createMockGoogleIdentity, type MockGoogleCase } from './mockGoogleIdentity';
 
 const NOW = Date.parse('2026-12-10T08:00:00Z');
 
@@ -121,5 +123,64 @@ describe('server giả: auth (ApiAuthRepository)', () => {
     await tokenStore.set(second);
     await repo.logout(true);
     expect(server.sessions.rotate(second.refreshToken)).toBeNull();
+  });
+});
+
+describe('server giả: đăng nhập Google (POST /auth/social-login, UC-01 3.0)', () => {
+  function google(googleCase: MockGoogleCase, deletionScheduledAt?: string) {
+    const server = createFakeServer({ now: () => NOW });
+    let newAccounts = 0;
+    registerAuthHandlers(server, {
+      deletionScheduledAt: deletionScheduledAt ? async () => deletionScheduledAt : undefined,
+      onNewGoogleAccount: async () => {
+        newAccounts += 1;
+      },
+    });
+    const tokenStore = createMemoryTokenStore();
+    const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: server.fetch });
+    const repo = createApiAuthRepository(client);
+    const auth = createAuthUseCases(repo, tokenStore, createMockGoogleIdentity(() => googleCase));
+    return { auth, repo, tokenStore, client, newAccounts: () => newAccounts };
+  }
+
+  it('người mới: tạo tài khoản (về đầu onboarding), lưu phiên, /me trả tài khoản; người cũ: không tạo tài khoản', async () => {
+    const fresh = google('newUser');
+    expect(await fresh.auth.loginWithGoogle()).toEqual(AUTH_FIXTURE.me);
+    expect(fresh.newAccounts()).toBe(1);
+    expect(await fresh.tokenStore.get()).not.toBeNull();
+
+    const old = google('existing');
+    expect(await old.auth.loginWithGoogle()).toEqual(AUTH_FIXTURE.me);
+    expect(old.newAccounts()).toBe(0);
+  });
+
+  it('đình chỉ, chờ xóa (kể cả người cũ đã yêu cầu xóa), token sai: lỗi như backend, không lưu phiên', async () => {
+    const suspended = google('suspended');
+    await expect(suspended.auth.loginWithGoogle()).rejects.toMatchObject({ status: 403, code: 'ACCOUNT_SUSPENDED', details: { suspendedUntil: expect.any(String) } });
+    expect(await suspended.tokenStore.get()).toBeNull();
+    await expect(google('pendingDeletion').auth.loginWithGoogle()).rejects.toMatchObject({ status: 403, code: 'ACCOUNT_PENDING_DELETION' });
+    await expect(google('existing', '2026-12-30T00:00:00Z').auth.loginWithGoogle()).rejects.toMatchObject({
+      code: 'ACCOUNT_PENDING_DELETION',
+      details: { deletionScheduledAt: '2026-12-30T00:00:00Z' },
+    });
+    await expect(google('invalidToken').auth.loginWithGoogle()).rejects.toMatchObject({ status: 401, code: 'INVALID_SOCIAL_TOKEN' });
+  });
+
+  it('ca dừng ở phía Google: hủy → null; Play Services, mạng, cấu hình → GoogleSignInError', async () => {
+    expect(await google('cancelled').auth.loginWithGoogle()).toBeNull();
+    for (const kind of ['playServices', 'network', 'config'] as const) {
+      await expect(google(kind).auth.loginWithGoogle()).rejects.toMatchObject({ name: 'GoogleSignInError', kind });
+    }
+  });
+
+  it('body sai như Bean Validation: thiếu provider hoặc idToken, quá dài → 422; provider lạ → 400', async () => {
+    const { client } = google('existing');
+    const post = (body: Record<string, unknown>) =>
+      client.POST('/auth/social-login', { body: body as { provider: 'google'; idToken: string } }).then((r) => ({ status: r.response.status, error: r.error }));
+    expect(await post({ idToken: 'x' })).toMatchObject({ status: 422, error: { error: { code: 'VALIDATION_FAILED', details: [{ field: 'provider' }] } } });
+    expect(await post({ provider: 'google', idToken: ' ' })).toMatchObject({ status: 422, error: { error: { details: [{ field: 'idToken' }] } } });
+    expect(await post({ provider: 'google', idToken: 'x'.repeat(4097) })).toMatchObject({ status: 422 });
+    expect(await post({ provider: 'google', idToken: 'x', nonce: 'n'.repeat(256) })).toMatchObject({ status: 422, error: { error: { details: [{ field: 'nonce' }] } } });
+    expect(await post({ provider: 'facebook', idToken: 'x' })).toMatchObject({ status: 400, error: { error: { code: 'MALFORMED_REQUEST' } } });
   });
 });

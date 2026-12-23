@@ -746,6 +746,7 @@
       "noPreview": "Chưa nghe thử được. Audio vẫn được lưu bình thường.",
       "blockedIssues": "Còn {{count}} lỗi cần sửa",
       "blockedSaving": "Đang lưu thay đổi…",
+      "blockedReload": "Bản xem trước vừa đổi ở nơi khác. Vui lòng tải lại rồi tạo audio.",
       "pending": "Đang tạo"
     },
     "save": {

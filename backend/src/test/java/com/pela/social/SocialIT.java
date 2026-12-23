@@ -36,6 +36,33 @@ class SocialIT extends PostgresIntegrationTest {
     @Autowired
     JdbcTemplate jdbc;
 
+    @Autowired
+    com.pela.social.application.port.in.UserReportAdminUseCase reportAdmin;
+
+    /** DI-7: chỉ xoá báo cáo đã đóng quá 365 ngày; báo cáo đang mở giữ lại dù cũ. */
+    @Test
+    void closedReportsAreDeletedAfterTheRetentionPeriod() {
+        String tag = UUID.randomUUID().toString().substring(0, 8);
+        UUID reporter = user("Purge A " + tag, "purgea" + tag);
+        UUID target = user("Purge B " + tag, "purgeb" + tag);
+        UUID old = UUID.randomUUID();
+        UUID recent = UUID.randomUUID();
+        UUID open = UUID.randomUUID();
+        String closed = """
+                INSERT INTO user_report (report_id, reporter_id, target_id, reason, status, created_at, resolved_at)
+                VALUES (?, ?, ?, 'spam', 'dismissed', now() - interval '500 days', now() - CAST(? AS interval))
+                """;
+        jdbc.update(closed, old, reporter, target, "366 days");
+        jdbc.update(closed, recent, reporter, target, "364 days");
+        jdbc.update("INSERT INTO user_report (report_id, reporter_id, target_id, reason, created_at) "
+                + "VALUES (?, ?, ?, 'spam', now() - interval '500 days')", open, reporter, target);
+
+        assertThat(reportAdmin.purgeClosed()).isEqualTo(1);
+
+        assertThat(jdbc.queryForList("SELECT report_id FROM user_report WHERE target_id = ?", UUID.class, target))
+                .containsExactlyInAnyOrder(recent, open);
+    }
+
     UUID alice;
     UUID bob;
     UUID carol;

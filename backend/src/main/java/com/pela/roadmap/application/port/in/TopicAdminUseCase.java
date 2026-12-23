@@ -38,6 +38,9 @@ public interface TopicAdminUseCase {
     record TopicEdit(String name, List<WordEdit> words) {
     }
 
+    /** id → tên Topic (nhãn đối tượng ở nhật ký, API-70); id không còn thì không có khoá. */
+    java.util.Map<UUID, String> names(java.util.Collection<UUID> topicIds);
+
     TopicPage list(TopicFilter filter);
 
     TopicDetail detail(UUID topicId);

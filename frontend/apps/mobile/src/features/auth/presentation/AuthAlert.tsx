@@ -2,9 +2,9 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, InlineAlert } from '../../../core/ui/components';
 import { formatDate, formatDateTime } from '../../../core/ui/logic/dateFormat';
-import type { ForgotAlert, LoginAlert, OtpAlert, RegisterAlert, ResetAlert } from './authForms';
+import type { ForgotAlert, GoogleLoginAlert, LoginAlert, OtpAlert, RegisterAlert, ResetAlert } from './authForms';
 
-export type AnyAuthAlert = LoginAlert | RegisterAlert | ForgotAlert | OtpAlert | ResetAlert;
+export type AnyAuthAlert = LoginAlert | RegisterAlert | ForgotAlert | OtpAlert | ResetAlert | GoogleLoginAlert;
 
 /**
  * Banner lỗi của form Auth (Figma 03/06; các lỗi GAP-6 dùng cùng mẫu). `onLogin`: nút "Đăng nhập" khi
@@ -25,6 +25,7 @@ export function AuthAlert({
     case 'emailTaken':
       return (
         <InlineAlert
+          plain
           testID="auth-alert"
           message={t('auth.error.emailTaken')}
           action={onLogin ? <Button label={t('auth.login')} size="sm" variant="warn" onPress={onLogin} /> : undefined}
@@ -34,6 +35,7 @@ export function AuthAlert({
       const time = formatDateTime(alert.lockedUntil, i18n.language);
       return (
         <InlineAlert
+          plain
           testID="auth-alert"
           message={t('auth.error.locked')}
           detail={time ? t('auth.error.lockedUntil', { time }) : t('auth.error.lockedLater')}
@@ -43,6 +45,7 @@ export function AuthAlert({
     case 'unverified':
       return (
         <InlineAlert
+          plain
           testID="auth-alert"
           message={t('auth.error.unverified')}
           detail={t('auth.error.resendUnavailable')}
@@ -56,6 +59,7 @@ export function AuthAlert({
       const end = until ? t('auth.error.suspendedUntil', { date: until }) : '';
       return (
         <InlineAlert
+          plain
           testID="auth-alert"
           message={t(until ? 'auth.error.suspended' : 'auth.error.suspendedForever')}
           detail={[reason, end].filter(Boolean).join(' ') || undefined}
@@ -66,6 +70,7 @@ export function AuthAlert({
       const day = formatDate(alert.deletionScheduledAt, i18n.language);
       return (
         <InlineAlert
+          plain
           testID="auth-alert"
           message={t('auth.error.pendingDeletion')}
           detail={day ? t('auth.error.deletionDate', { date: day }) : undefined}
@@ -75,6 +80,7 @@ export function AuthAlert({
     case 'tooManyRequests':
       return (
         <InlineAlert
+          plain
           testID="auth-alert"
           message={
             alert.retryAfterSec
@@ -86,6 +92,7 @@ export function AuthAlert({
     case 'resetExpired':
       return (
         <InlineAlert
+          plain
           testID="auth-alert"
           message={t('auth.error.resetExpired')}
           action={
@@ -96,6 +103,6 @@ export function AuthAlert({
         />
       );
     default:
-      return <InlineAlert testID="auth-alert" message={t(`auth.error.${alert.key}`)} />;
+      return <InlineAlert plain testID="auth-alert" message={t(`auth.error.${alert.key}`)} />;
   }
 }

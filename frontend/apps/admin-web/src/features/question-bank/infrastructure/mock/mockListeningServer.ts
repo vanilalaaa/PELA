@@ -35,6 +35,11 @@ export interface MockServerOptions {
   latencyMs?: number
   /** Thời gian tạo audio (ms): chỉ làm chậm phản hồi của POST …/tts, server không có trạng thái "đang tạo" (API-39). */
   ttsMs?: number
+  /**
+   * Chạy trong lúc lưu đang chép audio (trước khi khóa job). Bản xem trước bị sửa trong lúc này (PATCH …/preview từ phiên khác)
+   * thì lưu trả 409 `IMPORT_PREVIEW_CHANGED` và không lưu gì, như backend (#51). Test dùng để chen bản sửa vào đúng lúc.
+   */
+  whileSaving?: () => Promise<void>
   /** Mặc định `AUDIO_MATCH`. */
   audioMatch?: AudioMatch
   /** Job chuyển queued → processing → preview_ready theo từng mốc này (ms). */
@@ -50,6 +55,7 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
   const store = options.store ?? createMockStore({ storage: options.storage ?? null, now })
   const latency = options.latencyMs ?? 0
   const ttsMs = options.ttsMs ?? 0
+  const whileSaving = options.whileSaving
   const audioMatch = options.audioMatch ?? AUDIO_MATCH
   const queuedMs = options.jobQueuedMs ?? 0
   const processingMs = options.jobProcessingMs ?? 0
@@ -126,7 +132,7 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
     }
     if ((m = path.match(/^\/admin\/imports\/([^/]+)\/preview$/)) && method === 'PATCH') return patchPreview(m[1]!, (await req.json()) as { clips?: Schemas['ListeningClipDraft'][] })
     if ((m = path.match(/^\/admin\/imports\/([^/]+)\/clips\/(\d+)\/tts$/)) && method === 'POST') return generateTts(m[1]!, Number(m[2]))
-    if ((m = path.match(/^\/admin\/imports\/([^/]+)\/save$/)) && method === 'POST') return saveJob(m[1]!)
+    if ((m = path.match(/^\/admin\/imports\/([^/]+)\/save$/)) && method === 'POST') return await saveJob(m[1]!)
     if ((m = path.match(/^\/admin\/imports\/([^/]+)\/reprocess$/)) && method === 'POST') return reprocess(m[1]!, (await req.json().catch(() => ({}))) as { clipIndex?: number | null })
     if ((m = path.match(/^\/admin\/imports\/([^/]+)\/cancel$/)) && method === 'POST') return cancelJob(m[1]!)
 
@@ -253,7 +259,7 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
     return reply(200, { clipIndex, audioUrl, durationSec, fingerprint, attempts: j!.attempts })
   }
 
-  function saveJob(id: string): Response {
+  async function saveJob(id: string): Promise<Response> {
     const j = getJob(id)
     const blocked = editable(j)
     if (blocked) return blocked
@@ -261,6 +267,16 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
     if (issues.length > 0) return fail(422, 'IMPORT_HAS_ERRORS', 'IMPORT_HAS_ERRORS', { issues })
     const stale = j!.clips.flatMap((c, i) => (c.audio?.state === 'ready' && c.audio.fingerprint === fingerprintOf(c.draft) ? [] : [i]))
     if (stale.length > 0) return fail(409, 'AUDIO_OUT_OF_DATE', 'AUDIO_OUT_OF_DATE', { clipIndexes: stale })
+    // Chép audio rồi khóa job và so lại bản xem trước: bị sửa ở phiên khác trong lúc chép thì không lưu gì (#51).
+    if (whileSaving) {
+      const before = JSON.stringify(j!.clips)
+      await whileSaving()
+      const again = editable(getJob(id))
+      if (again) return again
+      if (JSON.stringify(getJob(id)!.clips) !== before) {
+        return fail(409, 'IMPORT_PREVIEW_CHANGED', 'The preview was edited while this request was running; reload it and try again')
+      }
+    }
     // Một giao dịch: mọi kiểm tra đã qua nên mới tạo bài.
     const ids: string[] = []
     for (const c of j!.clips) {

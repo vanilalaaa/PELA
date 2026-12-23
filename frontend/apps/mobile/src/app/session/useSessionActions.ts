@@ -1,9 +1,9 @@
 import { useCallback, useEffect } from 'react';
 import { onlineManager } from '@tanstack/react-query';
-import type { LoginInput } from '../../features/auth/application';
-import { onboardingEntry } from '../../features/onboarding/application/onboardingUseCases';
+import type { LoginInput, Me } from '../../features/auth/application';
 import { infrastructure, onSessionExpired, sessionSnapshots } from '../container';
 import { bootstrapSession, isSessionRejected } from './bootstrapSession';
+import { completeSignIn } from './completeSignIn';
 import { useUseCases } from '../UseCasesContext';
 import { useSession } from './sessionStore';
 
@@ -60,6 +60,8 @@ export function useSessionBootstrap() {
     // Lưu ảnh chụp khi tài khoản hoặc bước onboarding đổi; đăng xuất thì xoá.
     const unsubscribeStore = useSession.subscribe((state, prev) => {
       if (state.status === 'signedOut' && prev.status !== 'signedOut') void sessionSnapshots.clear().catch(() => undefined);
+      // Đăng xuất, xóa tài khoản, phiên hết hạn: quên tài khoản Google đã chọn để lần sau được chọn lại.
+      if (state.status === 'signedOut' && prev.status === 'signedIn') void auth.signOutGoogle();
       if (state.status === 'signedIn' && state.me && (state.me !== prev.me || state.onboardingEntry !== prev.onboardingEntry)) {
         void sessionSnapshots.save({ me: state.me, onboardingEntry: state.onboardingEntry }).catch(() => undefined);
       }
@@ -80,13 +82,25 @@ export function useSessionBootstrap() {
 export function useSessionActions() {
   const { auth, onboarding } = useUseCases();
 
-  const login = useCallback(
-    async (input: LoginInput, remember = true) => {
-      const me = await auth.login(input, { remember });
-      const status = await onboarding.getStatus();
-      useSession.getState().signIn(me, onboardingEntry(status));
+  const finish = useCallback(
+    async (signIn: () => Promise<Me | null>, forgetAccount?: (error: unknown) => Promise<void>) => {
+      const done = await completeSignIn({
+        signIn,
+        getOnboardingStatus: () => onboarding.getStatus(),
+        clearTokens: () => infrastructure.tokenStore.clear(),
+        forgetAccount,
+      });
+      if (done) useSession.getState().signIn(done.me, done.onboardingEntry);
     },
-    [auth, onboarding],
+    [onboarding],
+  );
+
+  const login = useCallback((input: LoginInput, remember = true) => finish(() => auth.login(input, { remember })), [auth, finish]);
+
+  /** Đăng nhập Google (UC-01 3.0): người dùng hủy thì không đổi gì; người mới vào khảo sát như đăng nhập thường. */
+  const loginWithGoogle = useCallback(
+    (remember = true) => finish(() => auth.loginWithGoogle({ remember }), (error) => auth.forgetGoogleAfterFailure(error)),
+    [auth, finish],
   );
 
   const logout = useCallback(async () => {
@@ -97,5 +111,5 @@ export function useSessionActions() {
     }
   }, [auth]);
 
-  return { login, logout, completeOnboarding: useSession.getState().completeOnboarding };
+  return { login, loginWithGoogle, logout, completeOnboarding: useSession.getState().completeOnboarding };
 }

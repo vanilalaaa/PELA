@@ -5,6 +5,7 @@
  *
  * Mock hay API cho từng tính năng: `config/dataSources.ts` + EXPO_PUBLIC_DATA_SOURCE.
  */
+import { Platform } from 'react-native';
 import type { Database } from '@nozbe/watermelondb';
 import { initI18n } from '../core/infrastructure/i18n';
 import { createSqliteDatabase } from '../core/infrastructure/database';
@@ -14,8 +15,9 @@ import { createSecureTokenStore } from '../core/infrastructure/http/secureTokenS
 import { createRememberableTokenStore } from '../core/infrastructure/http/rememberableTokenStore';
 import { createSecureKeyValueStore } from '../core/infrastructure/storage/secureKeyValueStore';
 import type { UseCases } from './UseCasesContext';
-import { createAuthUseCases } from '../features/auth/application';
+import { createAuthUseCases, nativeGoogleEnabled, type GoogleIdentityPort } from '../features/auth/application';
 import { createApiAuthRepository } from '../features/auth/infrastructure/ApiAuthRepository';
+import { createNativeGoogleIdentity } from '../features/auth/infrastructure/NativeGoogleIdentity';
 import { createWritingDraftUseCases, createWritingUseCases } from '../features/writing/application';
 import { createApiWritingRepository } from '../features/writing/infrastructure/ApiWritingRepository';
 import { createWatermelonWritingDraftStore } from '../features/writing/infrastructure/WatermelonWritingDraftStore';
@@ -203,6 +205,19 @@ const mockWiring = createMockWiring({
 /** Mock kiểu cũ (tạm, xem legacyMocks.ts). */
 const legacyMocks = createLegacyMocks();
 
+const googleWebClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim() || null;
+
+/**
+ * Google Sign-In cùng nguồn với `clientFor('auth')`: server giả thì dùng Google giả của mockWiring (không gọi Google thật);
+ * backend thật thì dùng Google native, cần EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID và Android (thiếu hoặc iOS chưa cấu hình, GAP-134 → null,
+ * nút Google tắt).
+ */
+function googleIdentityForAuth(): GoogleIdentityPort | null {
+  const usesBackend = dataSourceOf('auth') === 'api' && apiClient !== null;
+  if (!usesBackend && mockWiring) return mockWiring.googleIdentity;
+  return googleWebClientId && nativeGoogleEnabled(Platform.OS, googleWebClientId) ? createNativeGoogleIdentity(googleWebClientId) : null;
+}
+
 /** Công cụ cho DevUiKit; null ở bản production. */
 export const devMock: DevMockTools | null = __DEV__ ? (mockWiring?.dev ?? null) : null;
 
@@ -219,7 +234,7 @@ export async function clearLearningSnapshotsForDev(): Promise<void> {
 
 /** Use case của mọi tính năng, đã tiêm repository (mock hoặc API). */
 export const useCases: UseCases = {
-  auth: createAuthUseCases(createApiAuthRepository(clientFor('auth')), tokenStore),
+  auth: createAuthUseCases(createApiAuthRepository(clientFor('auth')), tokenStore, googleIdentityForAuth()),
   onboarding: createOnboardingUseCases(createApiOnboardingRepository(clientFor('onboarding')), surveyDrafts),
   placement: createPlacementUseCases(
     createApiPlacementRepository(clientFor('placement')),

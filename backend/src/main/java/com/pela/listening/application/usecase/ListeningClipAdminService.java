@@ -80,6 +80,11 @@ public class ListeningClipAdminService implements ListeningClipAdminUseCase {
     }
 
     @Override
+    public java.util.Map<UUID, String> titles(java.util.Collection<UUID> clipIds) {
+        return clipIds.isEmpty() ? java.util.Map.of() : clips.titles(clipIds);
+    }
+
+    @Override
     public ClipDetail detail(UUID clipId) {
         return toDetail(load(clipId));
     }

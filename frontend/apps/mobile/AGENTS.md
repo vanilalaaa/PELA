@@ -44,6 +44,7 @@ pnpm typecheck && pnpm lint && pnpm --filter mobile test && pnpm depcruise
 - Không sửa tay `packages/api-contract/src/schema.d.ts`; đổi API thì sửa OpenAPI rồi `pnpm gen:api`.
 - Endpoint thiếu so với SRS: ghi vào [`docs/api-requests.md`](../../../docs/api-requests.md), không tự đoán; tính năng đó dùng mock.
 - Chọn mock hay API cho từng tính năng ở `src/app/config/dataSources.ts`; `EXPO_PUBLIC_DATA_SOURCE=mock` ép mọi tính năng dùng mock.
+- Chạy với backend thật cần `EXPO_PUBLIC_API_BASE_URL` (vd. `http://localhost:8080`, app tự thêm `/v1`). Thiếu biến này thì bản dev chạy mọi tính năng bằng mock dù `dataSources.ts` đặt `api` (bản production không có mock nên báo lỗi mạng). Máy thật cắm USB: `adb reverse tcp:8080 tcp:8080`; máy ảo dùng `http://10.0.2.2:8080`. Biến truyền từ dòng lệnh khi `expo start` được ưu tiên hơn `.env`. Đăng nhập Google ở chế độ API cần thêm `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (thiếu thì nút Google tắt).
 - Ngoại lệ của luật outbox (AGENTS.md gốc, mục 5): **nộp bài Writing không xếp hàng offline**. Chấm bài cần server và AI, lượt chấm tính theo ngày (BR-29), nên khi offline app chặn nút Nộp, báo "Vui lòng kết nối mạng để nộp bài." và giữ nháp trên máy (`writing_draft`). Nháp chỉ lưu trên máy nên cũng không đi qua outbox (API-4). Ngoại lệ khác phải ghi vào đây.
 
 ## Quy tắc UI

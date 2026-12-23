@@ -149,6 +149,16 @@ public class JdbcVocabularyAdapter implements VocabularyPort {
     }
 
     @Override
+    public List<UUID> publishedLevelVocabIds(String cefrLevel) {
+        return jdbc.queryForList("""
+                SELECT DISTINCT lv.vocab_id FROM lesson_vocab lv
+                JOIN lesson l ON l.lesson_id = lv.lesson_id AND l.status = 'published'
+                JOIN topic t ON t.topic_id = l.topic_id AND t.status = 'published'
+                WHERE t.cefr_level = ?
+                """, UUID.class, cefrLevel);
+    }
+
+    @Override
     public List<UUID> topicVocabularyIds(UUID topicId) {
         return jdbc.queryForList("""
                 SELECT DISTINCT lv.vocab_id FROM lesson_vocab lv

@@ -9,12 +9,13 @@ import { ConfirmDialog } from '@/core/ui/confirm-dialog'
 import { InlineAlert } from '@/core/ui/inline-alert'
 import { notify } from '@/core/ui/notify'
 import { UnsavedChangesGuard } from '@/core/ui/unsaved-changes-guard'
-import { mapImportError, needsReload, type ImportFailure } from '../application/importErrors'
+import { mapImportError, needsReload } from '../application/importErrors'
 import type { WritingIssue, WritingItemDraft, WritingJob, WritingOptions } from '../application/writingTypes'
 import { writingSaveBlock } from '../application/writingSaveReadiness'
 import { ImportSteps } from './ImportSteps'
 import { SaveBar } from './SaveBar'
 import { useInvalidateWriting, writingKeys } from './useWritingData'
+import { usePreviewLock } from './usePreviewLock'
 import { useWritingDraft } from './useWritingDraft'
 import { WritingIssuesPanel } from './WritingIssuesPanel'
 import { WritingItemCard } from './WritingItemCard'
@@ -31,12 +32,23 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
   const { t } = useTranslation()
   const { writing } = useUseCases()
   const invalidate = useInvalidateWriting()
-  const { drafts, update, replace, reset, flush, status, failure: syncFailure, hasUnsaved } = useWritingDraft(job)
+  const { drafts, update, replace, reset, discardPending, flush, status, failure: syncFailure, hasUnsaved } = useWritingDraft(job)
   const qc = useQueryClient()
   const [serverIssues, setServerIssues] = useState<WritingIssue[]>([])
-  const [banner, setBanner] = useState<ImportFailure | null>(null)
   const [deleteIndex, setDeleteIndex] = useState<number | null>(null)
   const [reprocessing, setReprocessing] = useState<number | null>(null)
+  // Bản xem trước vừa bị sửa ở nơi khác (409 khi lưu, xử lý lại hoặc tự lưu): khóa các thẻ tới khi tải lại thành công.
+  const { banner, setBanner, fail, stale, reload, reloading } = usePreviewLock({
+    status,
+    syncFailure,
+    discardPending,
+    reset,
+    fetchItems: async () =>
+      (await qc.fetchQuery({ queryKey: writingKeys.job(job.jobId), queryFn: () => writing.import.getImport(job.jobId), staleTime: 0 })).items,
+    // Hộp thoại Xóa đang mở từ trước khi khóa: đóng, để không xác nhận xóa trên bản nháp cũ.
+    onLock: () => setDeleteIndex(null),
+    onReloaded: () => setServerIssues([]),
+  })
 
   const rules = useMemo(() => ({ topics: options.topics }), [options.topics])
   const clientIssues = useMemo(() => validateWritingItems(drafts, rules), [drafts, rules])
@@ -57,7 +69,7 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
       replace(out.items)
       notify.success(t('writing.card.reprocessed', { n: index + 1 }))
     },
-    onError: (error) => setBanner(mapImportError(error)),
+    onError: (error) => fail(mapImportError(error)),
     onSettled: () => setReprocessing(null),
   })
 
@@ -75,30 +87,11 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
       const failure = mapImportError(error)
       // Lỗi theo thẻ của server: hiện dưới ô. Lỗi AI (503): giữ nguyên bản xem trước để lưu lại.
       if (failure.kind === 'itemInvalid') setServerIssues(failure.issues)
-      setBanner(failure)
+      fail(failure)
       void qc.invalidateQueries({ queryKey: writingKeys.job(job.jobId) })
     },
   })
   const block = writingSaveBlock(job.status, drafts.length, issues)
-
-  // Bản xem trước vừa bị sửa ở nơi khác (409 khi lưu hoặc khi tự lưu): khóa các thẻ tới khi tải lại, để không lần gửi nào
-  // mang bản nháp cũ đè lên bản của Admin khác.
-  const stale = (banner !== null && needsReload(banner)) || (status === 'failed' && syncFailure !== null && needsReload(syncFailure))
-  const [reloading, setReloading] = useState(false)
-  /** Tải lại: đọc job mới từ server và thay toàn bộ thẻ; mọi thay đổi chưa lưu ở máy này bị bỏ. */
-  const reload = async () => {
-    setReloading(true)
-    try {
-      const fresh = await qc.fetchQuery({ queryKey: writingKeys.job(job.jobId), queryFn: () => writing.import.getImport(job.jobId), staleTime: 0 })
-      reset(fresh.items)
-      setBanner(null)
-      setServerIssues([])
-    } catch (error) {
-      setBanner(mapImportError(error))
-    } finally {
-      setReloading(false)
-    }
-  }
 
   const { mutate: runReprocess } = reprocess
   const onChange = useCallback(
@@ -118,7 +111,7 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
   }, [issues])
 
   const confirmDelete = async () => {
-    if (deleteIndex === null) return
+    if (deleteIndex === null || stale) return
     update(drafts.filter((_, i) => i !== deleteIndex))
     setDeleteIndex(null)
     setServerIssues([])
@@ -134,7 +127,8 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
         <div className="mx-7 mt-5">
           <InlineAlert>
             <span>{writingFailureText(banner, t)}</span>
-            {needsReload(banner) ? (
+            {/* Lỗi nào cũng giữ nút Tải lại khi thẻ đang khóa (vd. tải lại vừa lỗi mạng). */}
+            {stale ? (
               <Button variant="secondary" size="sm" className="ml-3" disabled={reloading} onClick={() => void reload()}>
                 {t('writing.preview.reload')}
               </Button>
@@ -186,7 +180,8 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
           draft={draft}
           issues={issuesByCard.get(index) ?? NO_ISSUES}
           topics={options.topics}
-          locked={stale || reprocessing === index}
+          // Khóa cả lúc đang lưu: chữ gõ trong lúc chờ server sẽ không được lưu vào kho.
+          locked={stale || save.isPending || reprocessing === index}
           reprocessing={reprocessing === index}
           inFileDuplicate={inSync && hasInFileDuplicate(job.warnings, index)}
           onChange={onChange}
@@ -197,7 +192,8 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
       <div className="h-6" />
       <SaveBar ns="writing" block={stale ? { kind: 'readOnly' } : block} sync={status} saving={save.isPending} onSave={() => save.mutate()} />
       <ConfirmDialog
-        open={deleteIndex !== null}
+        // Thẻ bị khóa (kể cả do tự lưu bị từ chối) thì hộp thoại không mở.
+        open={deleteIndex !== null && !stale}
         onOpenChange={(open) => !open && setDeleteIndex(null)}
         title={t('writing.card.deleteTitle')}
         description={t('writing.card.deleteBody')}

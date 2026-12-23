@@ -4,7 +4,7 @@
  * Hiện thực lưu token (expo-secure-store, localStorage) nằm ở từng app.
  */
 export { ApiRequestError, CLIENT_ERROR_CODES, parseRetryAfter, toApiRequestError, toNetworkError } from './ApiRequestError';
-export { createAuthMiddleware, isPublicAuthPath } from './authMiddleware';
+export { createAuthMiddleware, isPublicAuthPath, toStandardResponse } from './authMiddleware';
 export type { AuthMiddlewareDeps } from './authMiddleware';
 export { createRefreshCoordinator } from './refreshCoordinator';
 export type { RefreshCoordinator, RefreshCoordinatorDeps } from './refreshCoordinator';

@@ -577,7 +577,7 @@ export interface paths {
         };
         /**
          * Dữ liệu Trang chủ (UC-06)
-         * @description Tổng Star, streak, số thẻ cần ôn hôm nay, số thông báo chưa đọc, tiến độ Lesson ở cấp hiện tại và Lesson nên học
+         * @description Tổng Star, streak, số thẻ cần ôn hôm nay, số thông báo chưa đọc, tiến độ ở cấp hiện tại (SRS 4.2.3) và Lesson nên học
          *     tiếp (Lesson đầu tiên chưa hoàn thành và đang mở), trạng thái Challenge hôm nay (không sinh phiên).
          */
         get: operations["getHomeSummary"];
@@ -4012,12 +4012,32 @@ export interface components {
             /** Format: uuid */
             adminId: string;
             adminName?: string | null;
-            /** @description vd user.suspend, report.ban, app_report.resolve, admin.update_profile */
+            /**
+             * @description Các loại server đang ghi: admin.update_profile, app_report.dismiss, app_report.resolve, import.cancel,
+             *     import.create, import.reprocess, import.update_preview, import_job.save, listening_clip.create,
+             *     listening_clip.reorder, listening_clip.retire, listening_clip.update, question.create, question.retire,
+             *     question.update, report.auto_close, report.ban, report.ignore, roadmap.import_save, survey_mapping.update,
+             *     topic.delete, topic.publish, topic.update, user.delete, user.suspend, user.unsuspend.
+             */
             actionType: string;
             targetEntity: string;
             targetId?: string | null;
-            /** @description before/after và lý do */
+            /** @description Tên dễ đọc của đối tượng, tối đa 80 ký tự (API-70): họ tên tài khoản hoặc người bị báo cáo, tên Topic, tiêu đề bài nghe, chữ đầu của đề Writing, tên tệp nhập. null khi đối tượng không còn hoặc không có tên (báo cáo sự cố, ánh xạ khảo sát). Không chứa email hay nội dung bài viết */
+            targetLabel?: string | null;
+            /** @description Khuôn chung (API-70); mỗi loại có thể có thêm khoá riêng, ví dụ ragCacheExpired, duplicates. Dòng cũ cũng trả theo khuôn này */
             detail?: {
+                /** @description Lý do của thao tác; không có thì không trả */
+                reason?: string;
+                /** @description Chỉ gồm trường có giá trị khác nhau */
+                changes?: {
+                    /** @description Rỗng khi cả đối tượng là một giá trị */
+                    field: string;
+                    /** @description Giá trị JSON bất kỳ, null = chưa có */
+                    before?: unknown;
+                    /** @description Giá trị JSON bất kỳ, null = không còn */
+                    after?: unknown;
+                }[];
+            } & {
                 [key: string]: unknown;
             };
             /** Format: date-time */
@@ -6160,10 +6180,16 @@ export interface operations {
                         currentStreak: number;
                         dueReviewCount: number;
                         unreadNotificationCount: number;
+                        /** @description SRS 4.2.3 (API-79): số Topic đã hoàn thành ÷ số Topic đã phát hành của cấp; null khi cấp chưa có Topic */
+                        overall?: {
+                            done: number;
+                            total: number;
+                        } | null;
+                        /** @description SRS 4.2.3: số từ của cấp đang ở kho ôn ÷ số từ khác nhau trong các Topic đã phát hành của cấp; null khi cấp chưa có từ (ẩn) */
                         vocabulary: {
                             done: number;
                             total: number;
-                        };
+                        } | null;
                         /** @description SRS 4.2.3: số bài nghe khác nhau đã hoàn thành ÷ số bài nghe đang mở của cấp; null khi cấp chưa có bài nghe (ẩn) */
                         listening?: {
                             done: number;
@@ -7705,6 +7731,7 @@ export interface operations {
     getHelp: {
         parameters: {
             query?: {
+                /** @description Ngôn ngữ khác thì trả tiếng Việt, không lỗi (API-80) */
                 lang?: "vi" | "en";
             };
             header?: never;
@@ -7734,6 +7761,7 @@ export interface operations {
     getAbout: {
         parameters: {
             query?: {
+                /** @description Ngôn ngữ khác thì trả tiếng Việt, không lỗi (API-80) */
                 lang?: "vi" | "en";
             };
             header?: never;
@@ -8304,6 +8332,7 @@ export interface operations {
         parameters: {
             query?: {
                 adminId?: string;
+                /** @description Một hoặc nhiều giá trị cách nhau bằng dấu phẩy (API-69), ví dụ user.suspend,report.ban; loại không có thật thì không khớp dòng nào. Các loại đang có: xem AdminLogEntry.actionType */
                 actionType?: string;
                 /** @description Ngày YYYY-MM-DD theo admin.dashboard_timezone (Asia/Ho_Chi_Minh), tính cả hai đầu; thiếu một đầu = không giới hạn; from > to → 422 (C15) */
                 from?: string;
@@ -8995,6 +9024,7 @@ export interface operations {
         parameters: {
             query: {
                 topic: string;
+                /** @description Ngoài 1–20 thì server đưa về giá trị gần nhất trong khoảng, không trả 422 (API-80) */
                 limit?: number;
             };
             header?: never;
@@ -9804,6 +9834,7 @@ export interface operations {
     listListeningTopics: {
         parameters: {
             query: {
+                /** @description Server nhận cả chữ thường (API-80); giá trị khác thì 422 */
                 level: components["schemas"]["CefrLevel"];
             };
             header?: never;
@@ -9837,6 +9868,7 @@ export interface operations {
         parameters: {
             query: {
                 topic: string;
+                /** @description Server nhận cả chữ thường (API-80); giá trị khác thì 422 */
                 level: components["schemas"]["CefrLevel"];
             };
             header?: never;
@@ -11257,7 +11289,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description AUDIO_OUT_OF_DATE (details.clipIndexes: bài chưa có audio hoặc audio không khớp), IMPORT_NOT_EDITABLE, hoặc IMPORT_PREVIEW_CHANGED (Writing: bản xem trước bị sửa trong lúc lưu, chưa lưu gì: tải lại rồi lưu lại) */
+            /** @description AUDIO_OUT_OF_DATE (details.clipIndexes: bài chưa có audio hoặc audio không khớp), IMPORT_NOT_EDITABLE, hoặc IMPORT_PREVIEW_CHANGED (bản xem trước bị sửa trong lúc lưu, chưa lưu gì: tải lại rồi lưu lại) */
             409: {
                 headers: {
                     [name: string]: unknown;

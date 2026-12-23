@@ -199,6 +199,13 @@ public class JdbcAppFeedbackAdapter implements AppFeedbackPort {
     }
 
     @Override
+    public int deleteClosedReportsBefore(Instant before) {
+        return jdbc.update("""
+                DELETE FROM app_report WHERE status <> 'open' AND resolved_at < ? AND screenshot_path IS NULL
+                """, Timestamp.from(before));
+    }
+
+    @Override
     public void recordScreenshotUpload(String path, Instant signedAt) {
         jdbc.update("INSERT INTO app_report_screenshot_upload (path, signed_at) VALUES (?, ?)", path,
                 Timestamp.from(signedAt));

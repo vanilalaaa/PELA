@@ -11,8 +11,8 @@ export const toHomeSummary = (dto: HomeSummaryDto): HomeSummary => ({
   starTotal: dto.starTotal,
   currentStreak: dto.currentStreak,
   skills: {
-    vocabulary: dto.vocabulary,
-    // null = cấp chưa có bài nghe / đề Writing: ẩn kỹ năng đó.
+    // null = cấp chưa có từ / bài nghe / đề Writing: ẩn kỹ năng đó.
+    ...(dto.vocabulary ? { vocabulary: dto.vocabulary } : {}),
     ...(dto.listening ? { listening: dto.listening } : {}),
     ...(dto.writing ? { writing: dto.writing } : {}),
   },

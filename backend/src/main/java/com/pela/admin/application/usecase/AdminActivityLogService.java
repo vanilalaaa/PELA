@@ -9,6 +9,7 @@ import com.pela.identity.application.port.in.GetPublicProfilesUseCase.PublicProf
 import com.pela.shared.application.usecase.AdminInputs;
 import com.pela.shared.domain.Paging;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -20,13 +21,15 @@ public class AdminActivityLogService implements AdminActivityLogUseCase {
 
     private final AdminActionLogPort log;
     private final GetPublicProfilesUseCase profiles;
+    private final AuditTargetLabels labels;
 
     private final com.pela.shared.application.port.out.SettingsPort settings;
 
-    public AdminActivityLogService(AdminActionLogPort log, GetPublicProfilesUseCase profiles,
+    public AdminActivityLogService(AdminActionLogPort log, GetPublicProfilesUseCase profiles, AuditTargetLabels labels,
             com.pela.shared.application.port.out.SettingsPort settings) {
         this.log = log;
         this.profiles = profiles;
+        this.labels = labels;
         this.settings = settings;
     }
 
@@ -43,13 +46,20 @@ public class AdminActivityLogService implements AdminActivityLogUseCase {
         if (from != null && to != null && !from.isBefore(to)) {
             throw AdminInputs.invalid("to", "to must be after from");
         }
-        Filter filter = new Filter(adminId, actionType == null || actionType.isBlank() ? null : actionType, from, to);
+        Filter filter = new Filter(adminId, actionTypes(actionType), from, to);
         List<Entry> entries = log.page(filter, Paging.offset(page, limit), limit);
         Map<UUID, PublicProfile> names = profiles.publicProfiles(
                 new HashSet<>(entries.stream().map(Entry::adminId).toList()));
+        Map<UUID, String> targets = labels.labels(entries);
         List<LogEntry> items = entries.stream().map(e -> new LogEntry(e.logId(), e.adminId(),
                 names.containsKey(e.adminId()) ? names.get(e.adminId()).fullName() : null, e.actionType(),
-                e.targetEntity(), e.targetId(), e.detail(), e.actedAt())).toList();
+                e.targetEntity(), e.targetId(), targets.get(e.logId()), AuditDetailView.of(e.detail()),
+                e.actedAt())).toList();
         return new LogPage(items, page, limit, log.count(filter));
+    }
+
+    private static List<String> actionTypes(String raw) {
+        return raw == null ? List.of()
+                : Arrays.stream(raw.split(",")).map(String::strip).filter(s -> !s.isEmpty()).distinct().toList();
     }
 }

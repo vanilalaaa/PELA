@@ -257,6 +257,28 @@ class ListeningIT extends PostgresIntegrationTest {
         assertThat(objects.keySet()).noneMatch(k -> k.startsWith("listening-audio/"));
     }
 
+    /** Bản xem trước bị sửa trong lúc chép audio: 409, không lưu bản cũ, bản sửa còn nguyên. */
+    @Test
+    void saveRejectsAPreviewEditedWhileAudioIsBeingCopied() throws Exception {
+        UUID jobId = uploadAndProcess(templateCsv());
+        tts(jobId, 0);
+        tts(jobId, 1);
+        doAnswer(inv -> {
+            objects.put(inv.getArgument(2) + "/" + inv.getArgument(3), new byte[] {1});
+            jdbc.update("""
+                    UPDATE import_job SET preview = jsonb_set(preview, '{clips,0,clip,title}', '"Edited meanwhile"')
+                    WHERE job_id = ?
+                    """, jobId);
+            return null;
+        }).when(storage).copy(anyString(), anyString(), anyString(), anyString());
+        mvc.perform(admin(post("/v1/admin/imports/{id}/save", jobId))).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("IMPORT_PREVIEW_CHANGED"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM listening_clip WHERE import_job_id = ?", Integer.class, jobId))
+                .isZero();
+        assertThat(objects.keySet()).noneMatch(k -> k.startsWith("listening-audio/"));
+        assertThat(getJob(jobId).at("/clips/0/clip/title").asText()).isEqualTo("Edited meanwhile");
+    }
+
     @Test
     void invalidFilesAreRejectedWithRowErrors() throws Exception {
         // Thiếu cột → job failed, lỗi theo cột

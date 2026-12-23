@@ -4,6 +4,7 @@ import {
   isResetExpired,
   loginSchema,
   mapForgotError,
+  mapGoogleLoginError,
   mapLoginError,
   mapOtpError,
   mapRegisterError,
@@ -12,6 +13,7 @@ import {
   resetDeadline,
   resetSchema,
 } from './authForms';
+import { GoogleSignInError } from '../application';
 
 const VALID = { fullName: 'Trần Thuỳ Linh', email: 'linh@pela.vn', password: 'Abcdef12', confirmPassword: 'Abcdef12' };
 /** Lỗi đầu tiên của mỗi ô (giống zodResolver: mỗi ô hiện một lỗi). */
@@ -157,5 +159,34 @@ describe('quên mật khẩu (UC-01 2.0.A2, Auth.Recover)', () => {
     expect(isResetExpired(deadline, now + 600_000)).toBe(true);
     expect(isResetExpired('not-a-date', now)).toBe(true);
     expect(resetDeadline(now, -5)).toBe('2026-11-18T10:00:00.000Z');
+  });
+});
+
+describe('mapGoogleLoginError (UC-01 3.0, POST /auth/social-login)', () => {
+  it('lỗi phía Google: đang có lần đăng nhập khác thì không báo; Play Services, mạng, cấu hình, khác', () => {
+    expect(mapGoogleLoginError(new GoogleSignInError('inProgress'))).toBeNull();
+    expect(mapGoogleLoginError(new GoogleSignInError('playServices'))).toEqual({ key: 'googlePlayServices' });
+    expect(mapGoogleLoginError(new GoogleSignInError('network'))).toEqual({ key: 'network' });
+    expect(mapGoogleLoginError(new GoogleSignInError('config'))).toEqual({ key: 'googleConfig' });
+    expect(mapGoogleLoginError(new GoogleSignInError('unknown'))).toEqual({ key: 'unknown' });
+  });
+  it('mã server: token bị từ chối, đình chỉ, chờ xóa, mạng, giới hạn, Supabase lỗi', () => {
+    expect(mapGoogleLoginError({ status: 401, code: 'INVALID_SOCIAL_TOKEN' })).toEqual({ key: 'googleRejected' });
+    expect(mapGoogleLoginError({ status: 403, code: 'ACCOUNT_SUSPENDED', details: { reason: 'Spam', suspendedUntil: null } })).toEqual({
+      key: 'suspended',
+      reason: 'Spam',
+      suspendedUntil: null,
+    });
+    expect(mapGoogleLoginError({ status: 403, code: 'ACCOUNT_PENDING_DELETION', details: { deletionScheduledAt: '2026-12-01T00:00:00Z' } })).toEqual({
+      key: 'pendingDeletion',
+      deletionScheduledAt: '2026-12-01T00:00:00Z',
+    });
+    expect(mapGoogleLoginError({ status: 0, code: 'NETWORK' })).toEqual({ key: 'network' });
+    expect(mapGoogleLoginError({ status: 429, code: 'TOO_MANY_REQUESTS' })).toMatchObject({ key: 'tooManyRequests' });
+    expect(mapGoogleLoginError({ status: 503, code: 'AUTH_PROVIDER_UNAVAILABLE' })).toEqual({ key: 'providerUnavailable' });
+    expect(mapGoogleLoginError({ status: 422, code: 'VALIDATION_FAILED' })).toEqual({ key: 'unknown' });
+    // Lỗi JavaScript (call() không còn đổi thành lỗi mạng): câu lỗi chung, không phải "không kết nối được máy chủ".
+    expect(mapGoogleLoginError(new TypeError("Cannot read property 'x' of undefined"))).toEqual({ key: 'unknown' });
+    expect(mapLoginError(new TypeError('x')).alert).toEqual({ key: 'unknown' });
   });
 });

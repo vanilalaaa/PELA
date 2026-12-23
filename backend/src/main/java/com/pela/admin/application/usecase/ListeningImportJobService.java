@@ -161,14 +161,19 @@ public class ListeningImportJobService implements ListeningImportJobUseCase {
 
     @Override
     public JobView updatePreview(UUID adminId, UUID jobId, List<ClipDraft> clips) {
-        StoredJob job = requirePreviewReady(jobId);
+        requirePreviewReady(jobId);
         if (clips == null || clips.isEmpty()) {
             throw new ValidationFailedException("NO_CLIPS", "Preview must have at least one clip", null);
         }
-        List<StoredClip> updated = withAudio(clips, job.clips());
-        if (!jobs.replacePreview(jobId, updated, listening.validate(clips))) {
-            throw notPreviewReady();
-        }
+        List<Issue> issues = listening.validate(clips);
+        // Khoá dòng rồi mới ghép audio: audio vừa sinh xong ở request khác không bị bản sửa này ghi đè
+        tx.inTransaction(() -> {
+            StoredJob job = lock(jobId);
+            if (!jobs.replacePreview(jobId, withAudio(clips, job.clips()), issues)) {
+                throw notPreviewReady();
+            }
+            return null;
+        });
         return get(jobId);
     }
 
@@ -224,6 +229,11 @@ public class ListeningImportJobService implements ListeningImportJobUseCase {
                 copied.add(path);
             }
             tx.inTransaction(() -> {
+                // Bản xem trước bị sửa trong lúc chép audio: không lưu bản cũ đè lên bản sửa
+                if (!lock(jobId).clips().equals(job.clips())) {
+                    throw new ConflictException("IMPORT_PREVIEW_CHANGED",
+                            "The preview was edited while this request was running; reload it and try again", null);
+                }
                 List<StoredClip> saved = new ArrayList<>();
                 for (int i = 0; i < job.clips().size(); i++) {
                     StoredClip clip = job.clips().get(i);
@@ -296,6 +306,10 @@ public class ListeningImportJobService implements ListeningImportJobUseCase {
             throw notPreviewReady();
         }
         return job;
+    }
+
+    private StoredJob lock(UUID jobId) {
+        return jobs.lockPreviewReady(jobId).orElseThrow(this::notPreviewReady);
     }
 
     private StoredJob load(UUID jobId) {
