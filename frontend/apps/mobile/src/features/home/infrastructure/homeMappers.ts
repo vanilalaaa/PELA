@@ -1,5 +1,5 @@
 import type { CefrLevel } from '../../../domain/types';
-import type { HomeSummaryDto } from '../../../core/infrastructure/http/pendingContracts';
+import type { HomeSummaryDto } from '../../../core/infrastructure/http/contractTypes';
 import type { HomeSummary } from '../application/types';
 
 /**

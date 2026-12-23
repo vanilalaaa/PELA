@@ -3,7 +3,8 @@ import type { CefrLevel } from '../../../../domain/types';
 import { fail, noContent, reply, stableStringify, type FakeServer } from '../../../../core/infrastructure/fakeServer';
 import { learnerStats } from '../../../../core/infrastructure/fakeServer/learnerStats';
 import { LEARNING_SCENARIOS, LEARNING_SETTINGS, type LearningModel } from '../../../../core/infrastructure/fakeServer/learningModel';
-import type { LessonCompleteDto, LessonDto, LessonQuestionDto } from '../../../../core/infrastructure/http/pendingContracts';
+import type { LessonCompleteDto, LessonDto } from '../../../../core/infrastructure/http/contractTypes';
+import type { LessonQuestionDto } from '../../../../core/infrastructure/http/pendingContracts';
 
 /**
  * `GET /lessons/{id}`, `PUT …/progress`, `POST …/complete` của server giả (UC-06, BR-21, BR-23, BR-36). Câu hỏi sinh theo

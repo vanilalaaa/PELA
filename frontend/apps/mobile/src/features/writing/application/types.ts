@@ -6,22 +6,20 @@ type HistoryResponse = paths['/practice/writing/history']['get']['responses'][20
 export type WritingBankPrompt = Schemas['WritingBankPrompt'];
 export type WritingPromptChoice = Schemas['WritingPromptChoice'];
 export type GenerateWritingPromptInput = Schemas['GenerateWritingPromptRequest'];
-/** Trường tạm `title` (API-56): tiêu đề không bắt buộc của bài viết tự do; openapi chưa có. */
-export type WritingSubmitInput = Schemas['WritingSubmitRequest'] & { title?: string | null };
+/** `title` (API-56): tiêu đề không bắt buộc của bài viết tự do, tối đa 100 ký tự. */
+export type WritingSubmitInput = Schemas['WritingSubmitRequest'];
 export type WritingSubmitResult = Schemas['WritingSubmitResult'];
-/** Kết quả chấm kèm `title` tạm (API-56). */
-export type WritingSubmission = Schemas['WritingSubmission'] & { title?: string | null };
+/** Kết quả chấm, kèm `title` và `excerpt` (API-56). */
+export type WritingSubmission = Schemas['WritingSubmission'];
 export type WritingIssue = Schemas['WritingIssue'];
 export type WritingVocabSuggestion = Schemas['WritingVocabSuggestion'];
 /**
- * Một bài trong lịch sử, kèm trường tạm (API-56): `title` của bài tự do và `excerpt` (đoạn đầu bài viết) để hiện tên cho
- * bài tự do không có tiêu đề; lịch sử theo openapi không có nội dung bài.
+ * Một bài trong lịch sử (openapi): `title` của bài tự do và `excerpt` (đoạn đầu bài viết, API-56) để hiện tên cho bài tự
+ * do không có tiêu đề; lịch sử không có nội dung bài.
  */
 export type WritingHistoryItem = Omit<HistoryResponse['items'][number], 'promptSource'> & {
   /** openapi khai `string`; mapper thu về đúng ba nguồn đề. */
   promptSource: Schemas['WritingSubmission']['promptSource'];
-  title?: string | null;
-  excerpt?: string | null;
 };
 export type WritingHistory = Pick<HistoryResponse, 'scoreTrend' | 'topIssueCategories'> & { items: WritingHistoryItem[] };
 

@@ -300,15 +300,16 @@ describe('server giả: Writing (ApiWritingRepository)', () => {
     expect((await repo.getSubmission(id)).vocabSuggestions.map((v) => v.status)).toEqual(['dismissed', 'added']);
   });
 
-  it('tiêu đề bài tự do (API-56): lưu, trả trong kết quả và lịch sử kèm excerpt; quá 80 ký tự → 422; đề có sẵn bỏ qua', async () => {
+  it('tiêu đề bài tự do (API-56): lưu, trả trong kết quả và lịch sử kèm excerpt; 100 ký tự nhận, 101 ký tự → 422 (openapi maxLength 100); đề có sẵn bỏ qua', async () => {
     const { repo, advance } = await setup();
     const text = 'word '.repeat(25).trim();
     await repo.submit({ submissionId: '5d000000-0000-4000-8000-0000000000f1', promptSource: 'freeform', text, title: 'My weekend' });
     await repo.submit({ submissionId: '5d000000-0000-4000-8000-0000000000f2', promptSource: 'freeform', text });
     await repo.submit({ ...bankSubmit('5d000000-0000-4000-8000-0000000000f3'), title: 'ignored' });
     await expect(
-      repo.submit({ submissionId: '5d000000-0000-4000-8000-0000000000f4', promptSource: 'freeform', text, title: 'x'.repeat(81) }),
+      repo.submit({ submissionId: '5d000000-0000-4000-8000-0000000000f4', promptSource: 'freeform', text, title: 'x'.repeat(101) }),
     ).rejects.toMatchObject({ status: 422, code: 'VALIDATION_FAILED' });
+    await repo.submit({ submissionId: '5d000000-0000-4000-8000-0000000000f5', promptSource: 'freeform', text, title: 'y'.repeat(100) });
     advance(WRITING_FIXTURE.settings.gradeDelayMs);
     expect(await repo.getSubmission('5d000000-0000-4000-8000-0000000000f1')).toMatchObject({ title: 'My weekend' });
     const items = (await repo.getHistory()).items;

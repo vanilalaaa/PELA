@@ -30,7 +30,7 @@ export interface WritingUseCases extends WritingRepository {
   waitForGrading(submissionId: string, options: WaitForGradingOptions): Promise<WritingSubmission>;
 }
 
-/** Body nộp bài theo nguồn đề; `null` = viết tự do (freeform), kèm tiêu đề tạm nếu có (API-56). */
+/** Body nộp bài theo nguồn đề; `null` = viết tự do (freeform), kèm tiêu đề nếu có (API-56). */
 export function buildSubmitInput(
   submissionId: string,
   prompt: WritingPromptChoice | null,

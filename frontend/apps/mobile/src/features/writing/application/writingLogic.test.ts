@@ -208,7 +208,7 @@ describe('gradingStage: trạng thái màn Đang chấm', () => {
   });
 });
 
-describe('buildSubmitInput: tiêu đề tạm (API-56)', () => {
+describe('buildSubmitInput: tiêu đề bài tự do (API-56)', () => {
   it('tự do có tiêu đề thì gửi kèm (đã chuẩn hoá); không có thì không gửi trường', () => {
     expect(buildSubmitInput('s1', null, 'text', '  My  trip ')).toEqual({ submissionId: 's1', promptSource: 'freeform', text: 'text', title: 'My trip' });
     expect(buildSubmitInput('s1', null, 'text', '   ')).toEqual({ submissionId: 's1', promptSource: 'freeform', text: 'text' });

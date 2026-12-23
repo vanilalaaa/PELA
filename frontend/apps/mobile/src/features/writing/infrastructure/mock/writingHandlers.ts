@@ -2,19 +2,15 @@ import type { Schemas, paths } from '@pela/api-contract';
 import { countWords } from '@pela/domain';
 import writingFixture from '@pela/fixtures/mock/writing.json';
 import type { CefrLevel } from '../../../../domain/types';
-import type {
-  WritingBankPromptDto,
-  WritingHistoryPageDto,
-  WritingSubmissionDto,
-  WritingSubmitRequestDto,
-} from '../../../../core/infrastructure/http/pendingContracts';
+import type { WritingHistoryPageDto, WritingSubmissionDto, WritingSubmitRequestDto } from '../../../../core/infrastructure/http/contractTypes';
+import type { WritingBankPromptDto } from '../../../../core/infrastructure/http/pendingContracts';
 import { EMPTY_SCENARIO, fail, reply, type FakeRequest, type FakeServer } from '../../../../core/infrastructure/fakeServer';
 import { learnerStats } from '../../../../core/infrastructure/fakeServer/learnerStats';
 
 /**
  * Handler của server giả cho /practice/writing/* (openapi).
  * Bài nộp đi qua `pending` rồi tự thành `graded` sau `settings.gradeDelayMs` (chấm khi đọc lại); điểm, sao, lượt/ngày do
- * server giả quyết như server thật (BR-23, BR-29). Trường tạm: lượt chấm còn lại trên từng đề (API-54), tiêu đề (API-56).
+ * server giả quyết như server thật (BR-23, BR-29). Trường tạm: lượt chấm còn lại trên từng đề (API-54).
  * Nháp chỉ lưu trên máy (mobile chưa nối /drafts, K30) nên không có handler.
  */
 
@@ -87,7 +83,7 @@ interface StoredSubmission {
   promptSource: Schemas['WritingSubmitRequest']['promptSource'];
   promptQuestionId: string | null;
   promptText: string | null;
-  /** Tiêu đề bài tự do (API-56, tạm). */
+  /** Tiêu đề bài tự do (API-56). */
   title: string | null;
   text: string;
   wordCount: number;
@@ -160,8 +156,8 @@ function sentenceAt(text: string, offset: number): { index: number; start: numbe
   return { index, start, end: text.length };
 }
 
-/** Tiêu đề tối đa (API-56) và số từ đầu bài server giả gửi làm `excerpt`. */
-const TITLE_MAX = 80;
+/** Tiêu đề tối đa (openapi `maxLength: 100`, API-56) và số từ đầu bài server giả gửi làm `excerpt`. */
+const TITLE_MAX = 100;
 const EXCERPT_WORDS_SENT = 20;
 
 const invalid = (field: string, message: string) => fail(422, 'VALIDATION_FAILED', { details: [{ field, message }] });
@@ -457,10 +453,10 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
       range = { minWords: rag.minWords, maxWords: rag.maxWords };
     }
 
-    // PENDING API-56: tiêu đề chỉ cho bài tự do, tối đa 80 ký tự.
+    // API-56: tiêu đề chỉ cho bài tự do, tối đa 100 ký tự.
     let title: string | null = null;
     if (body.promptSource === 'freeform' && body.title != null) {
-      if (typeof body.title !== 'string' || body.title.length > TITLE_MAX) return invalid('title', 'max 80 characters');
+      if (typeof body.title !== 'string' || body.title.length > TITLE_MAX) return invalid('title', 'max 100 characters');
       title = body.title.trim() || null;
     }
 

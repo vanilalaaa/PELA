@@ -1,11 +1,12 @@
 import type { paths } from '@pela/api-contract';
-import type { WritingBankPromptDto, WritingHistoryPageDto } from '../../../core/infrastructure/http/pendingContracts';
+import type { WritingHistoryPageDto } from '../../../core/infrastructure/http/contractTypes';
+import type { WritingBankPromptDto } from '../../../core/infrastructure/http/pendingContracts';
 import type { WritingHistoryPage, WritingPromptList, WritingTopic } from '../application';
 
 /** Nguồn đề lạ (openapi khai `string`) coi như viết tự do. */
 const toPromptSource = (value: string): 'bank' | 'ai_generated' | 'freeform' => (value === 'bank' || value === 'ai_generated' ? value : 'freeform');
 
-/** `GET /practice/writing/history` → trang lịch sử (kèm trường tạm API-56). */
+/** `GET /practice/writing/history` → trang lịch sử (kèm `title`, `excerpt` của API-56). */
 export const toWritingHistoryPage = (dto: WritingHistoryPageDto): WritingHistoryPage => ({
   items: dto.items.map((item) => ({ ...item, promptSource: toPromptSource(item.promptSource) })),
   scoreTrend: dto.scoreTrend,

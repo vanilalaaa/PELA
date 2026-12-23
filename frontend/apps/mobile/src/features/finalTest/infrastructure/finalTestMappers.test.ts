@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { FinalTestPaperDto } from '../../../core/infrastructure/http/pendingContracts';
-import type { FinalTestAttemptsPendingDto, RoadmapTopicDto } from '../../../core/infrastructure/http/pendingContracts';
+import type { FinalTestPaperDto } from '../../../core/infrastructure/http/contractTypes';
+import type { FinalTestAttemptsDto, RoadmapTopicDto } from '../../../core/infrastructure/http/contractTypes';
 import { toFinalTestPaper, toFinalTestStatus } from './finalTestMappers';
 
 const q = (position: number, type: string, audioUrl?: string | null) => ({
@@ -36,7 +36,7 @@ describe('toFinalTestPaper (API-63)', () => {
 describe('toFinalTestStatus: lockReason', () => {
   const topic = { topicId: 't1', name: 'Daily Life', orderIndex: 2, finalTest: { questionCount: 20 } } as unknown as RoadmapTopicDto;
   const attempts = (lockReason: string | null, finalTestStatus = 'locked') =>
-    ({ finalTestStatus, lockReason, unlockCycle: 1, attemptsUsed: 0, attemptsAllowed: 3, starsEarnedSinceLock: 0, starsRequiredToUnlock: 30, attempts: [] }) as unknown as FinalTestAttemptsPendingDto;
+    ({ finalTestStatus, lockReason, unlockCycle: 1, attemptsUsed: 0, attemptsAllowed: 3, starsEarnedSinceLock: 0, starsRequiredToUnlock: 30, attempts: [] }) as unknown as FinalTestAttemptsDto;
 
   it('final_test_failed → khóa riêng (locked, giữ lý do)', () => {
     expect(toFinalTestStatus(topic, attempts('final_test_failed'), [])).toMatchObject({ locked: true, lockReason: 'final_test_failed' });

@@ -7,11 +7,11 @@ import {
   type LearningModel,
   type TopicView,
 } from '../../../../core/infrastructure/fakeServer/learningModel';
-import type { RoadmapTopicDto } from '../../../../core/infrastructure/http/pendingContracts';
+import type { RoadmapTopicDto } from '../../../../core/infrastructure/http/contractTypes';
 
 /**
  * `GET /roadmap` và `GET /roadmap/{topicId}` của server giả (UC-06, BR-20): topic và bài theo seed của backend, trạng thái
- * từ tiến độ người học trong `learningModel` (cùng nguồn với Home, Bài học và Final Test). `passPercent` là trường tạm API-50.
+ * từ tiến độ người học trong `learningModel` (cùng nguồn với Home, Bài học và Final Test).
  */
 
 export interface RoadmapHandlerDeps {

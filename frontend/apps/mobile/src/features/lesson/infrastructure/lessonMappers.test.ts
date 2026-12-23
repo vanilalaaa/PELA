@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LessonDto } from '../../../core/infrastructure/http/pendingContracts';
+import type { LessonDto } from '../../../core/infrastructure/http/contractTypes';
 import { toLessonContent } from './lessonMappers';
 
 const card = { kind: 'card', itemId: 'c1', vocab: { vocabId: 'v1', word: 'mother', partOfSpeech: 'noun', ipa: null, meaning: 'mẹ', audioUrl: 'https://x/mother.mp3', exampleSentence: null, exampleMeaning: null } };

@@ -1,6 +1,7 @@
 import type { StarBands } from '@pela/domain';
 import type { CefrLevel, Vocabulary } from '../../../domain/types';
-import type { LessonCompleteDto, LessonDto, LessonQuestionDto } from '../../../core/infrastructure/http/pendingContracts';
+import type { LessonCompleteDto, LessonDto } from '../../../core/infrastructure/http/contractTypes';
+import type { LessonQuestionDto } from '../../../core/infrastructure/http/pendingContracts';
 import type { LessonContent, LessonItem, LessonResult } from '../application/types';
 
 const DEFAULT_BANDS: StarBands = [20, 40, 60, 80, 100];

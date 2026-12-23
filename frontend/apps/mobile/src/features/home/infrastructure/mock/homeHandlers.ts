@@ -6,7 +6,7 @@ import {
   LEARNING_SCENARIOS,
   type LearningModel,
 } from '../../../../core/infrastructure/fakeServer/learningModel';
-import type { HomeSummaryDto } from '../../../../core/infrastructure/http/pendingContracts';
+import type { HomeSummaryDto } from '../../../../core/infrastructure/http/contractTypes';
 
 /**
  * `GET /home/summary` của server giả (SRS 4.2.3, USE-2). Mọi số lấy từ cùng nguồn với các màn khác: sổ sao và streak
