@@ -3,7 +3,7 @@ import { sendRequired } from '@/core/infrastructure/http/send'
 import type { ReportsPort } from '../application/ports'
 import type { UserReportSortParam } from '../application/types'
 import { toAppReport, toAppReportPage, toBanResult, toTargetAccount, toUserReport, toUserReportPage } from './reportsMappers'
-import type { UserReportDto, UserReportListDto } from './pendingContracts'
+import type { UserReportDto, UserReportListDto } from './reportsDtos'
 
 /**
  * Report người dùng và Báo lỗi ứng dụng qua `/admin/reports` và `/admin/app-reports` (openapi, PR #45). Ngày lọc gửi `from`/`to`

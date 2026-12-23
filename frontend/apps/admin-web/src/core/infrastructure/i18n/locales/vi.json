@@ -278,8 +278,13 @@
         "daily": "Daily Challenge",
         "weekly": "Weekly Challenge",
         "writing": "Writing",
-        "listening": "Bài nghe"
+        "listening": "Bài nghe",
+        "final_test": "Final Test",
+        "other": "Hoạt động học"
       },
+      "lessonOrder": "Bài {{n}}",
+      "finalTestPassed": "Đạt",
+      "finalTestFailed": "Chưa đạt",
       "reports": {
         "about": "Report về tài khoản này",
         "aboutTotal": "{{total}} report, {{open}} đang mở",

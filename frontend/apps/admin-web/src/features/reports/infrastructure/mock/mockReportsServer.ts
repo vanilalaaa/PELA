@@ -3,7 +3,7 @@ import type { UserReportSortParam } from '../../application/types'
 import { SUSPEND_REASON_MAX } from '@/core/ui/lib/suspension'
 import type { AccountDirectory, DirectoryEntry } from './accountDirectory'
 import { createFixtureDirectory, createMockStore, type MockStore, type StorageLike, type StoredAppReport, type StoredUserReport } from './mockReportsStore'
-import type { AppReportDto, AppReportListDto, BanBodyDto, BanResultDto, IgnoreBatchBodyDto, IgnoreBatchResultDto, LearnerDetailDto, ReportPartyDto, ResolveBodyDto, UserReportDto, UserReportListDto } from '../pendingContracts'
+import type { AppReportDto, AppReportListDto, BanBodyDto, BanResultDto, IgnoreBatchBodyDto, IgnoreBatchResultDto, LearnerDetailDto, ReportPartyDto, ResolveBodyDto, UserReportDto, UserReportListDto } from '../reportsDtos'
 
 /**
  * SERVER GIẢ cho Report và Báo lỗi: một `fetch` mô phỏng `/admin/reports` và `/admin/app-reports` theo openapi (PR #45) với mã trạng
@@ -11,6 +11,7 @@ import type { AppReportDto, AppReportListDto, BanBodyDto, BanResultDto, IgnoreBa
  * Chỗ khác server thật: `ReportParty.suspendedUntil` (API-74, `MOCK_PENDING_FIELDS`); `omitPending: true` bỏ trường đó để thử đường
  * của server thật. Server giả cũng trả `GET /admin/users/{userId}` tối thiểu (trạng thái, đình chỉ) cho drawer Report.
  */
+/** Trường tùy chọn mà `omitPending: true` bỏ để thử đường dự phòng (server không trả). */
 export const MOCK_PENDING_FIELDS = ['ReportParty.suspendedUntil (API-74)'] as const
 
 export interface MockServerOptions {
@@ -55,7 +56,7 @@ export function createMockReportsServer(options: MockServerOptions = {}) {
     username: entry?.username ?? null,
     avatarUrl: entry?.avatarUrl ?? null,
     status: entry ? entry.status : 'deleted',
-    // PENDING API-74
+    // API-74 (không bắt buộc; `omitPending` bỏ để thử server không trả)
     ...(omitPending || entry?.status !== 'suspended' ? {} : { suspendedUntil: entry.suspendedUntil }),
   })
 

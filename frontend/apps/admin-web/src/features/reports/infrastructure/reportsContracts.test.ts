@@ -2,7 +2,7 @@ import data from '@pela/fixtures/mock/reports-admin.json'
 import { describe, expect, it } from 'vitest'
 import { createMockReportsServer } from './mock/mockReportsServer'
 import { toAppReportPage, toUserReport, toUserReportPage } from './reportsMappers'
-import type { AppReportListDto, UserReportDto, UserReportListDto } from './pendingContracts'
+import type { AppReportListDto, UserReportDto, UserReportListDto } from './reportsDtos'
 
 const NOW = Date.parse('2026-12-03T05:00:00Z')
 const get = async (server: ReturnType<typeof createMockReportsServer>, path: string) => (await server.fetch(new Request(`http://x/v1${path}`))).json()

@@ -2,7 +2,7 @@ import type { PelaClient, operations } from '@pela/api-contract'
 import { sendRequired } from '@/core/infrastructure/http/send'
 import type { LearnersPort } from '../application/ports'
 import { toBulkResult, toLearnerDetail, toLearnerPage } from './learnersMappers'
-import type { AdminUserDetailDto, AdminUserListDto } from './pendingContracts'
+import type { AdminUserDetailDto, AdminUserListDto } from './learnersDtos'
 
 type LearnerSortParam = NonNullable<NonNullable<operations['listLearners']['parameters']['query']>['sort']>
 

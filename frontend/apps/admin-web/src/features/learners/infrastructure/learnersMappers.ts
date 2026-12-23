@@ -1,5 +1,5 @@
 import { ACTIVITY_SOURCES, CEFR_LEVELS, LEARNER_STATUSES, type ActivitySource, type BulkResult, type CefrLevel, type Learner, type LearnerDetail, type LearnerPage, type LearnerReport, type LearnerReports, type LearnerStatus, type ReportReason, type SkipReason } from '../application/types'
-import type { AdminLearnerRowDto, AdminUserDetailDto, AdminUserListDto, AdminUserReportDto, AdminUserRowDto, LearnerActivityDto, SuspendResultDto, UnsuspendResultDto } from './pendingContracts'
+import type { AdminLearnerRowDto, AdminUserDetailDto, AdminUserListDto, AdminUserReportDto, AdminUserRowDto, LearnerActivityDto, SuspendResultDto, UnsuspendResultDto } from './learnersDtos'
 
 const REASONS: readonly ReportReason[] = ['spam', 'offensive_name', 'impersonation', 'inappropriate_avatar', 'other']
 
@@ -36,8 +36,11 @@ const toReports = (block: { total: number; items: AdminUserReportDto[] }): Learn
 
 const toActivity = (a: LearnerActivityDto, i: number) => ({
   key: `${a.source}-${a.occurredAt}-${i}`,
-  source: ((ACTIVITY_SOURCES as readonly string[]).includes(a.source) ? a.source : 'lesson') as ActivitySource,
+  // Nguồn lạ (server mới hơn bản này): nhãn chung, không đoán là Bài học.
+  source: ((ACTIVITY_SOURCES as readonly string[]).includes(a.source) ? a.source : 'other') as ActivitySource,
   title: a.title?.trim() ? a.title : null,
+  lessonOrder: a.lessonOrder ?? null,
+  passed: a.passed ?? null,
   stars: a.stars,
   occurredAt: a.occurredAt,
 })
