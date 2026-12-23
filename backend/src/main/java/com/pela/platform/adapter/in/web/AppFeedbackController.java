@@ -3,6 +3,7 @@ package com.pela.platform.adapter.in.web;
 import com.pela.platform.application.port.in.AppFeedbackUseCase;
 import com.pela.platform.application.port.in.AppFeedbackUseCase.AppReportReceipt;
 import com.pela.platform.application.port.in.AppFeedbackUseCase.ReportCommand;
+import com.pela.platform.application.port.in.AppFeedbackUseCase.ScreenshotUpload;
 import com.pela.platform.application.port.in.AppInfoUseCase;
 import com.pela.platform.application.port.in.AppInfoUseCase.About;
 import com.pela.platform.application.port.in.AppInfoUseCase.Help;
@@ -38,7 +39,12 @@ public class AppFeedbackController {
     @PostMapping("/v1/app-reports")
     public AppReportReceipt report(@CurrentUserId UUID userId, @RequestBody ReportRequest body) {
         return feedback.report(userId, new ReportCommand(body.reportId(), body.category(), body.message(),
-                body.source(), body.context(), body.questionId(), body.clipId()));
+                body.source(), body.context(), body.questionId(), body.clipId(), body.screenshotPath()));
+    }
+
+    @PostMapping("/v1/app-reports/screenshot-upload")
+    public ScreenshotUpload signScreenshotUpload(@CurrentUserId UUID userId, @RequestBody ScreenshotUploadRequest body) {
+        return feedback.signScreenshotUpload(userId, body.contentType(), body.bytes());
     }
 
     @GetMapping("/v1/settings/help")
@@ -55,6 +61,9 @@ public class AppFeedbackController {
     }
 
     public record ReportRequest(UUID reportId, String category, String message, String source,
-            Map<String, String> context, UUID questionId, UUID clipId) {
+            Map<String, String> context, UUID questionId, UUID clipId, String screenshotPath) {
+    }
+
+    public record ScreenshotUploadRequest(String contentType, Long bytes) {
     }
 }

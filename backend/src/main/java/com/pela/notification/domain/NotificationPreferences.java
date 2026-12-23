@@ -22,7 +22,8 @@ public record NotificationPreferences(boolean masterEnabled, boolean dailyRemind
         return switch (type) {
             case DAILY_REMINDER -> dailyReminder;
             case STREAK_AT_RISK -> streakAtRisk;
-            case FRIEND_REQUEST -> friendRequest;
+            // Không có công tắc riêng: cùng nhóm "lời mời kết bạn"
+            case FRIEND_REQUEST, FRIEND_ACCEPTED -> friendRequest;
             case WRITING_GRADED -> writingFeedback;
             case NEW_CONTENT -> newContent;
             case FRIEND_OVERTAKE -> friendOvertake;

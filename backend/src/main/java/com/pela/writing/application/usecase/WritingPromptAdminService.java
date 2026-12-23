@@ -5,6 +5,7 @@ import com.pela.shared.domain.Paging;
 import com.pela.shared.domain.exception.NotFoundException;
 import com.pela.writing.application.port.in.WritingPromptAdminUseCase;
 import com.pela.writing.application.port.out.WritingPromptAdminPort;
+import com.pela.writing.domain.WritingPromptRules;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.Set;
@@ -34,9 +35,14 @@ public class WritingPromptAdminService implements WritingPromptAdminUseCase {
         if (f.cefrLevel() != null && !LEVELS.contains(f.cefrLevel())) {
             throw AdminInputs.invalid("cefrLevel", "unknown CEFR level");
         }
+        if (f.taskType() != null && !WritingPromptRules.QUESTION_TYPES.contains(f.taskType())) {
+            throw AdminInputs.invalid("taskType", "taskType must be paragraph, email or essay");
+        }
+        var sort = AdminInputs.sort(f.sort(), SORT_FIELDS, new AdminInputs.Sort("createdAt", false));
         String q = f.q() == null || f.q().isBlank() ? null : f.q().strip();
-        return new PromptPage(port.page(f.status(), f.topic(), f.cefrLevel(), q, Paging.offset(f.page(), f.limit()),
-                f.limit()), f.page(), f.limit(), port.count(f.status(), f.topic(), f.cefrLevel(), q));
+        var filter = new WritingPromptAdminPort.Filter(f.status(), f.topic(), f.cefrLevel(), f.taskType(), q);
+        return new PromptPage(port.page(filter, sort.field(), sort.ascending(), Paging.offset(f.page(), f.limit()),
+                f.limit()), f.page(), f.limit(), port.count(filter));
     }
 
     @Override

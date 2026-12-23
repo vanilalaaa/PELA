@@ -34,7 +34,7 @@ class FlywayMigrationIT extends PostgresIntegrationTest {
                 .extracting(MigrationInfo::getState)
                 .containsOnly(MigrationState.SUCCESS);
         assertThat(Arrays.stream(all).map(m -> m.getVersion().getVersion()))
-                .containsExactly("0.1", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33");
+                .containsExactly("0.1", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36");
     }
 
     /** Supabase mở schema public qua PostgREST: bảng không bật RLS thì anon key đọc/ghi được. */
@@ -45,6 +45,25 @@ class FlywayMigrationIT extends PostgresIntegrationTest {
                 WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relrowsecurity
                   AND c.relname NOT LIKE 'flyway%'
                 """, String.class)).isEmpty();
+    }
+
+    /** Realtime chỉ báo mốc tính lại: người đăng nhập đọc được, không ghi được; anon không đọc được. */
+    @Test
+    @Transactional
+    void v34PublishesLeaderboardRefreshReadOnly() {
+        assertThat(jdbc.queryForList("SELECT tablename FROM pg_publication_tables WHERE pubname = 'supabase_realtime'",
+                String.class)).containsExactly("leaderboard_refresh");
+        assertThat(columns("leaderboard_refresh")).containsExactlyInAnyOrder("period_start", "computed_at");
+        assertThat(jdbc.queryForObject("SELECT has_table_privilege('authenticated', 'leaderboard_refresh', 'SELECT')",
+                Boolean.class)).isTrue();
+        assertThat(jdbc.queryForObject("SELECT has_table_privilege('authenticated', 'leaderboard_refresh', "
+                + "'INSERT, UPDATE, DELETE')", Boolean.class)).isFalse();
+        assertThat(jdbc.queryForObject("SELECT has_table_privilege('anon', 'leaderboard_refresh', 'SELECT')",
+                Boolean.class)).isFalse();
+        jdbc.update("INSERT INTO leaderboard_refresh VALUES (DATE '2001-01-01', now())");
+        jdbc.execute("SET LOCAL ROLE authenticated");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM leaderboard_refresh WHERE period_start = DATE '2001-01-01'",
+                Integer.class)).isEqualTo(1);
     }
 
     @Test

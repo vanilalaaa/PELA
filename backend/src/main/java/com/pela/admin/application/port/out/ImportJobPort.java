@@ -56,8 +56,11 @@ public interface ImportJobPort {
     /** queued | processing | transcript_ready | preview_ready | failed → cancelled; false nếu trạng thái khác. */
     boolean cancel(UUID jobId, Instant at);
 
-    /** Job đã kết thúc (saved | failed | cancelled) trước {@code finishedBefore} mà tệp nguồn chưa bị xoá (DI-9). */
-    List<StoredJob> sourcesToPurge(Instant finishedBefore, int limit);
+    /**
+     * Job đã kết thúc (saved | failed | cancelled) trước {@code finishedBefore} mà tệp nguồn chưa bị xoá (DI-9), cũ nhất trước,
+     * bắt đầu sau {@code afterJobId} (null = từ đầu).
+     */
+    List<StoredJob> sourcesToPurge(Instant finishedBefore, UUID afterJobId, int limit);
 
     /** Đánh dấu TRƯỚC khi xoá tệp để "Xử lý lại" không chen vào giữa; false = job vừa được xử lý lại, không xoá. */
     boolean markSourceDeleted(UUID jobId, Instant at);
@@ -66,6 +69,14 @@ public interface ImportJobPort {
     void unmarkSourceDeleted(UUID jobId);
 
     boolean isSourceDeleted(UUID jobId);
+
+    /**
+     * Job Listening đã lưu hoặc huỷ trước {@code finishedBefore} mà chưa xác nhận hết WAV nháp (DI-9), cũ nhất trước, bắt
+     * đầu sau {@code afterJobId} (null = từ đầu).
+     */
+    List<UUID> draftAudioToPurge(Instant finishedBefore, UUID afterJobId, int limit);
+
+    void markDraftAudioDeleted(UUID jobId, Instant at);
 
     /** preview_ready → saved, ghi clip_id đã tạo; false nếu job không còn preview_ready. */
     boolean markSaved(UUID jobId, List<StoredClip> clips, Instant at);

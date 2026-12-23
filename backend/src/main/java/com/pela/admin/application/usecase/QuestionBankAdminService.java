@@ -68,18 +68,24 @@ public class QuestionBankAdminService implements QuestionBankAdminUseCase {
             throw AdminInputs.invalid("status", "status must be active or retired");
         }
         if (skill.equals("writing")) {
-            var page = writing.list(new PromptFilter(q.status(), q.topic(), q.cefrLevel(), q.q(), q.page(),
-                    q.limit()));
+            var page = writing.list(new PromptFilter(q.status(), q.topic(), q.cefrLevel(), q.taskType(), q.q(),
+                    q.sort(), q.page(), q.limit()));
             return new BankPage(page.items().stream().map(p -> new BankItem(p.questionId(), "writing", p.text(),
-                    p.taskType(), p.minWords(), p.maxWords(), p.topic(), p.cefrLevel(), p.status(), 1, p.createdAt(), p.retiredAt())).toList(),
+                    p.taskType(), p.minWords(), p.maxWords(), p.topic(), p.cefrLevel(), p.status(), 1, null, null, null,
+                    p.createdAt(), p.retiredAt())).toList(),
                     page.page(), page.limit(), page.total());
         }
         if (skill.equals("listening")) {
+            if (q.taskType() != null) {
+                throw AdminInputs.invalid("taskType", "taskType is only available for writing");
+            }
             String status = q.status() == null ? null : q.status().equals("active") ? "published" : "retired";
-            var page = listening.list(new ClipFilter(status, q.topic(), q.cefrLevel(), q.q(), q.page(), q.limit()));
+            var page = listening.list(new ClipFilter(status, q.topic(), q.cefrLevel(), q.q(), q.sort(), q.page(),
+                    q.limit()));
             return new BankPage(page.items().stream().map(c -> new BankItem(c.clipId(), "listening", c.title(), null, null, null,
                     c.topic(), c.cefrLevel(), c.status().equals("published") ? "active" : "retired",
-                    c.questionCount(), c.createdAt(), c.retiredAt())).toList(), page.page(), page.limit(),
+                    c.questionCount(), c.durationSec(), c.orderIndex(), c.hasAudio() ? "ready" : "missing",
+                    c.createdAt(), c.retiredAt())).toList(), page.page(), page.limit(),
                     page.total());
         }
         throw AdminInputs.invalid("skill", "skill must be writing or listening");

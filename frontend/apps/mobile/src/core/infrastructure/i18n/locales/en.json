@@ -1727,6 +1727,7 @@
       "actionFailed": "Could not complete that. Please check your connection and try again.",
       "type": {
         "friend_request": "{{name}} sent you a friend request",
+        "friend_accepted": "{{name}} accepted your friend request",
         "friend_overtake": "{{name}} passed you on the leaderboard",
         "writing_graded": "Your writing has been graded",
         "badge_earned": "You earned a new badge",

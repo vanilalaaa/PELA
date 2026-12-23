@@ -1872,10 +1872,11 @@ paths:
     get:
       summary: Hộp thông báo, mới nhất trước (UC-27)
       description: |
-        `type`: friend_request, writing_graded, new_content, friend_overtake, badge_earned, level_completed (K6: hoàn thành mọi Topic đã phát hành của một cấp; payload {level, nextLevel | null}).
+        `type`: friend_request, friend_accepted, writing_graded, new_content, friend_overtake, badge_earned, level_completed (K6: hoàn thành mọi Topic đã phát hành của một cấp; payload {level, nextLevel | null}).
         Luôn có dù learner tắt công tắc loại đó (công tắc chỉ quyết định push). Nhắc học và sắp mất streak chỉ là push,
         không vào hộp thư (ADR 0009). Nội dung hiển thị do client dựng theo `type`, `payload` (chỉ id: friend_request
-        {requestId, fromUserId}, badge_earned {badgeId}, writing_graded {submissionId}, new_content {topicId, cefrLevel})
+        {requestId, fromUserId}, friend_accepted {requestId, fromUserId = người chấp nhận}, friend_overtake {fromUserId =
+        người vừa vượt, periodStart} (bảng Bạn bè tuần này, tối đa một lần mỗi ngày), badge_earned {badgeId}, writing_graded {submissionId}, new_content {topicId, cefrLevel})
         và `actor`. Thông báo từ người đã chặn nhau, bị khoá hoặc đã xoá bị ẩn, không tính vào `total` và `unreadCount`
         (SAF-2, K18).
       operationId: listNotifications
@@ -1977,7 +1978,11 @@ paths:
       summary: Báo cáo sự cố kèm ngữ cảnh (UC-31); idempotent theo reportId do client sinh
       description: |
         Gửi lại cùng `reportId` trả lại báo cáo cũ (200). `context` chỉ nhận các khoá screen, appVersion, device, os
-        (mỗi giá trị ≤ 100 ký tự). `questionId`/`clipId` không tồn tại thì bỏ qua. Ảnh chụp chưa hỗ trợ.
+        (mỗi giá trị ≤ 100 ký tự). `questionId`/`clipId` không tồn tại thì bỏ qua. Ảnh chụp: gọi
+        `POST /app-reports/screenshot-upload`, PUT ảnh lên `uploadUrl`, rồi gửi `path` ở `screenshotPath`. 422 nếu `path`
+        không phải của người gọi, đã dùng cho báo cáo khác, tệp chưa được tải lên, hoặc tệp sai kiểu / quá lớn; app bỏ ảnh rồi gửi lại
+        cùng `reportId`. Ảnh không gắn vào báo cáo nào bị xoá sau `report.screenshot_unused_days` (7 ngày). Đóng báo cáo
+        thì ảnh bị xoá (DI-7).
       operationId: reportAppIssue
       tags: [feedback]
       requestBody:
@@ -2001,6 +2006,38 @@ paths:
         '409':
           description: "REPORT_ID_CONFLICT - reportId đã thuộc người khác"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /app-reports/screenshot-upload:
+    post:
+      summary: Cấp URL ký để tải ảnh chụp của báo cáo sự cố lên bucket riêng tư (UC-31, SEC-7)
+      description: |
+        Chỉ image/jpeg và image/png, tối đa `report.screenshot_max_kb` (2 MB). App PUT ảnh lên `uploadUrl` với header
+        `Content-Type` đúng kiểu đã khai; URL dùng một lần, hiệu lực đến `expiresAt` (2 giờ).
+      operationId: createAppReportScreenshotUpload
+      tags: [feedback]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [contentType, bytes]
+              properties:
+                contentType: {type: string, enum: [image/jpeg, image/png]}
+                bytes: {type: integer, format: int64, minimum: 1, description: Dung lượng ảnh}
+      responses:
+        '200':
+          description: URL tải lên
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [path, uploadUrl, expiresAt]
+                properties:
+                  path: {type: string, description: Gửi lại ở `screenshotPath`}
+                  uploadUrl: {type: string}
+                  expiresAt: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/ValidationFailed'}
   /settings/help:
     get:
@@ -2155,7 +2192,7 @@ paths:
         - {name: cefrLevel, in: query, schema: {type: string, enum: [A1, A2, B1, B2, C1, C2]}}
         - {name: from, in: query, description: "Ngày YYYY-MM-DD theo admin.dashboard_timezone (Asia/Ho_Chi_Minh), tính cả hai đầu; thiếu một đầu = không giới hạn; from > to → 422 (C15)", schema: {type: string, format: date}}
         - {name: to, in: query, schema: {type: string, format: date}}
-        - {name: sort, in: query, schema: {type: string, pattern: '^[A-Za-z]+:(asc|desc)$'}}
+        - {name: sort, in: query, schema: {type: string, enum: ['fullName:asc', 'fullName:desc', 'email:asc', 'email:desc', 'createdAt:asc', 'createdAt:desc', 'cefrLevel:asc', 'cefrLevel:desc', 'status:asc', 'status:desc'], default: 'createdAt:desc'}}
         - {name: include, in: query, schema: {type: string, enum: [counts]}}
         - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
@@ -2169,6 +2206,7 @@ paths:
                 required: [items, page, limit, total]
                 properties:
                   items: {type: array, items: {$ref: '#/components/schemas/AdminLearnerRow'}}
+                  deletionGraceDays: {type: integer, description: 'Số ngày giữ dữ liệu trước khi xoá hẳn tài khoản (BR-33, API-73)'}
                   page: {type: integer}
                   limit: {type: integer}
                   total: {type: integer}
@@ -2201,6 +2239,7 @@ paths:
                 type: object
                 required: [user, starTotal, allTimeRank, currentStreak, lessonsCompleted, wordsLearned, finalTestsPassed, reportsAbout, reportsBy, activity]
                 properties:
+                  deletionGraceDays: {type: integer, description: 'Số ngày giữ dữ liệu trước khi xoá hẳn tài khoản (BR-33, API-73)'}
                   user: {$ref: '#/components/schemas/AdminUserRow'}
                   starTotal: {type: integer}
                   allTimeRank: {type: [integer, 'null'], minimum: 1, description: 'Hạng All-time theo số sao thật, có cả khi tài khoản bị ẩn khỏi bảng xếp hạng (K35); null nếu chưa có sao'}
@@ -2225,13 +2264,20 @@ paths:
                       items: {type: array, items: {$ref: '#/components/schemas/AdminUserReport'}}
                   activity:
                     type: array
-                    description: Hoạt động học gần đây (≤ 20, mới nhất trước) từ star_event
+                    description: Hoạt động học gần đây (≤ 20, mới nhất trước) - các lần được cộng Star và các lượt Final Test đã nộp (API-76)
                     items:
                       type: object
                       required: [source, stars, occurredAt]
                       properties:
-                        source: {type: string, enum: [lesson, daily, weekly, writing, listening]}
-                        refId: {type: [string, 'null'], format: uuid}
+                        source: {type: string, enum: [lesson, daily, weekly, writing, listening, final_test], description: 'final_test luôn có stars = 0'}
+                        refId: {type: [string, 'null'], format: uuid, description: 'Id phiên học, bài viết hoặc lượt Final Test'}
+                        title:
+                          type: [string, 'null']
+                          description: >-
+                            lesson, final_test: tên Topic; listening: tên bài nghe; writing: nội dung đề, bài tự do thì là
+                            tiêu đề learner đặt. null với daily, weekly, bài tự do không đặt tiêu đề, hoặc bản ghi gốc đã bị xoá
+                        lessonOrder: {type: [integer, 'null'], description: 'Chỉ lesson: thứ tự Lesson trong Topic (Lesson không có tên riêng)'}
+                        passed: {type: [boolean, 'null'], description: 'Chỉ final_test: đạt hay không'}
                         stars: {type: integer}
                         occurredAt: {type: string, format: date-time}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -3217,7 +3263,10 @@ paths:
       summary: Kho đề (UC-19) - đề Writing hoặc bài nghe, lọc theo trạng thái, topic, trình độ, nội dung
       description: |
         Mỗi lần xem một kỹ năng (`skill`). Bài nghe là một mục (itemId = clipId, questionCount = số câu hỏi);
-        status active tương ứng published.
+        status active tương ứng published. `sort` (mặc định createdAt:desc) nhận trường theo kỹ năng: Writing gồm title,
+        taskType, topic, cefrLevel, minWords, createdAt; Listening gồm title, topic, cefrLevel, questionCount,
+        durationSec, orderIndex, createdAt. Trường của kỹ năng kia, hoặc `taskType` khi skill=listening → 422.
+        Giá trị trống luôn xếp cuối (API-77).
       operationId: listQuestionBank
       tags: [admin]
       parameters:
@@ -3225,7 +3274,14 @@ paths:
         - {name: status, in: query, schema: {type: string, enum: [active, retired]}}
         - {name: topic, in: query, schema: {type: string, maxLength: 100}}
         - {name: cefrLevel, in: query, schema: {type: string, enum: [A1, A2, B1, B2, C1, C2]}}
+        - {name: taskType, in: query, schema: {type: string, enum: [paragraph, email, essay]}, description: Chỉ dùng với skill=writing}
         - {name: q, in: query, schema: {type: string, maxLength: 100}, description: Chứa trong nội dung đề / tiêu đề bài nghe}
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: ['title:asc', 'title:desc', 'taskType:asc', 'taskType:desc', 'topic:asc', 'topic:desc', 'cefrLevel:asc', 'cefrLevel:desc', 'minWords:asc', 'minWords:desc', 'questionCount:asc', 'questionCount:desc', 'durationSec:asc', 'durationSec:desc', 'orderIndex:asc', 'orderIndex:desc', 'createdAt:asc', 'createdAt:desc']
+            default: 'createdAt:desc'
         - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
       responses:
@@ -3253,6 +3309,9 @@ paths:
                         cefrLevel: {type: string}
                         status: {type: string, enum: [active, retired]}
                         questionCount: {type: integer}
+                        durationSec: {type: [integer, 'null'], description: Chỉ Listening}
+                        orderIndex: {type: [integer, 'null'], description: 'Chỉ Listening: thứ tự trong topic + cấp (DE-5)'}
+                        audioStatus: {type: [string, 'null'], enum: [ready, missing, null], description: 'Chỉ Listening: missing = chưa có audio, learner chưa thấy bài'}
                         createdAt: {type: string, format: date-time}
                         retiredAt: {type: [string, 'null'], format: date-time}
                   page: {type: integer}
@@ -3572,6 +3631,9 @@ paths:
         (BR-31) và tài khoản bị đình chỉ/chờ xoá (SAF-2, K11); bạn chưa có Star trong kỳ hiện 0. `global`: Top `leaderboard.global_top_n` (100); `me` luôn là dòng
         của người gọi (null nếu chưa có Star trong kỳ). Tài khoản bị đình chỉ/chờ xoá không được xếp hạng từ lần tính kế
         tiếp, hạng liền mạch; mở khoá thì hiện lại với đủ sao cũ (K35). Mỗi dòng kèm tối đa 3 huy hiệu đang hiển thị (BR-22).
+        Realtime (Leaderboard.Refresh.Realtime): mỗi lần tính lại, backend ghi một dòng vào bảng `leaderboard_refresh`
+        (`period_start`, `computed_at`). App đăng ký sự kiện INSERT của bảng này qua Supabase Realtime (anon key + JWT của
+        người dùng), nhận được thì gọi lại API này; Realtime không mang dữ liệu xếp hạng.
       operationId: getLeaderboard
       tags: [gamification]
       parameters:
@@ -3746,7 +3808,7 @@ paths:
           schema:
             type: array
             items: {type: string, enum: [queued, processing, preview_ready, saved, failed, cancelled]}
-        - {name: sort, in: query, description: "createdAt | finishedAt, kèm :asc | :desc", schema: {type: string, default: 'createdAt:desc'}}
+        - {name: sort, in: query, schema: {type: string, enum: ['createdAt:asc', 'createdAt:desc', 'finishedAt:asc', 'finishedAt:desc'], default: 'createdAt:desc'}}
         - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
       responses:
@@ -5325,6 +5387,7 @@ components:
             os: {type: string, maxLength: 100}
         questionId: {type: [string, 'null'], format: uuid}
         clipId: {type: [string, 'null'], format: uuid}
+        screenshotPath: {type: [string, 'null'], maxLength: 255, description: '`path` do POST /app-reports/screenshot-upload trả về'}
     WritingDraftCreateRequest:
       type: object
       required: [draftId]
@@ -5859,6 +5922,7 @@ components:
         username: {type: [string, 'null']}
         avatarUrl: {type: [string, 'null']}
         status: {type: [string, 'null']}
+        suspendedUntil: {type: [string, 'null'], format: date-time, description: 'Khi status = suspended: hạn khoá, null = vĩnh viễn; trạng thái khác luôn null (API-74)'}
     AdminUserReport:
       type: object
       required: [reportId, reporter, reported, reason, status, openReportsAboutReported, createdAt]

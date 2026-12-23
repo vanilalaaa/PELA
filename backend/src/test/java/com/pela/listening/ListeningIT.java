@@ -78,6 +78,9 @@ class ListeningIT extends PostgresIntegrationTest {
     @MockitoBean
     StoragePort storage;
 
+    @Autowired
+    com.pela.admin.application.port.in.PurgeImportSourcesUseCase purge;
+
     @MockitoSpyBean
     AdminAuditPort audit;
 
@@ -199,6 +202,39 @@ class ListeningIT extends PostgresIntegrationTest {
         mvc.perform(admin(post("/v1/admin/imports/{id}/save", jobId)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error.code").value("IMPORT_NOT_EDITABLE"));
+    }
+
+    /** DI-9: huỷ khi Storage lỗi thì WAV nháp được job dọn xoá ở lần sau; job còn đang sửa thì không động tới. */
+    @Test
+    void draftAudioOfACancelledImportIsRetriedByTheCleanupJob() throws Exception {
+        UUID cancelled = uploadAndProcess(templateCsv());
+        UUID open = uploadAndProcess(templateCsv());
+        tts(cancelled, 0);
+        tts(open, 0);
+        when(storage.list(anyString(), anyString())).thenThrow(new StoragePort.StorageException("down", null));
+        mvc.perform(admin(post("/v1/admin/imports/{id}/cancel", cancelled))).andExpect(status().isOk());
+        jdbc.update("UPDATE import_job SET finished_at = now() - interval '1 hour' WHERE job_id = ?", cancelled);
+        purge.purgeDraftAudio(1000);
+        assertThat(drafts(cancelled)).isNotEmpty();
+
+        org.mockito.Mockito.doAnswer(inv -> drafts(inv.getArgument(0) + "/" + inv.getArgument(1))).when(storage)
+                .list(anyString(), anyString());
+        purge.purgeDraftAudio(1000);
+        assertThat(drafts(cancelled)).isEmpty();
+        assertThat(drafts(open)).isNotEmpty();
+        assertThat(jdbc.queryForObject("SELECT draft_audio_deleted_at IS NOT NULL FROM import_job WHERE job_id = ?",
+                Boolean.class, cancelled)).isTrue();
+        assertThat(jdbc.queryForObject("SELECT draft_audio_deleted_at IS NULL FROM import_job WHERE job_id = ?",
+                Boolean.class, open)).isTrue();
+    }
+
+    private List<String> drafts(UUID jobId) {
+        return drafts("imports/jobs/" + jobId);
+    }
+
+    private List<String> drafts(String folder) {
+        return objects.keySet().stream().filter(k -> k.startsWith(folder + "/") && k.endsWith(".wav"))
+                .map(k -> k.substring("imports/".length())).toList();
     }
 
     @Test

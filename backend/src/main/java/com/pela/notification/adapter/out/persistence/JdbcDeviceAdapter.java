@@ -33,7 +33,12 @@ public class JdbcDeviceAdapter implements DevicePort {
 
     @Override
     public List<String> pushTokens(UUID userId) {
-        return jdbc.queryForList("SELECT push_token FROM user_device WHERE user_id = ? AND push_token IS NOT NULL",
-                String.class, userId);
+        return jdbc.queryForList("SELECT push_token FROM user_device WHERE user_id = ? AND platform = 'android'"
+                + " AND push_token IS NOT NULL", String.class, userId);
+    }
+
+    @Override
+    public void clearToken(String pushToken) {
+        jdbc.update("UPDATE user_device SET push_token = NULL WHERE push_token = ?", pushToken);
     }
 }

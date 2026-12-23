@@ -181,7 +181,7 @@ public class UserReportAdminService implements UserReportAdminUseCase {
         Map<UUID, Party> parties = new HashMap<>();
         for (UUID id : ids) {
             users.find(id).ifPresent(u -> parties.put(id, new Party(u.userId(), u.fullName(), u.username(),
-                    u.avatarUrl(), u.status())));
+                    u.avatarUrl(), u.status(), "suspended".equals(u.status()) ? u.suspendedUntil() : null)));
         }
         Map<UUID, Integer> openCounts = new HashMap<>();
         return rows.stream().map(r -> new ReportView(r.reportId(),
