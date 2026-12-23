@@ -676,6 +676,27 @@
     }
   },
   "lesson": {
+    "error": {
+      "locked": "This lesson is not open yet. Please finish the previous lesson in your roadmap.",
+      "notFound": "This lesson could not be found. Please go back to your roadmap."
+    },
+    "explain": {
+      "wordToMeaning": "“{{word}}” means “{{meaning}}”.",
+      "wordToMeaningWrong": "“{{word}}” means “{{meaning}}”, not “{{chosen}}”.",
+      "meaningToWord": "The English word for “{{meaning}}” is “{{word}}”.",
+      "meaningToWordWrong": "The English word for “{{meaning}}” is “{{word}}”, not “{{chosen}}”.",
+      "fillBlank": "The blank needs “{{word}}” ({{meaning}}).",
+      "fillBlankWrong": "The blank needs “{{word}}” ({{meaning}}), not “{{chosen}}”.",
+      "spelling": "“{{meaning}}” is spelled “{{word}}”.",
+      "listen": "The word you heard is “{{word}}” ({{meaning}}).",
+      "listenWrong": "The word you heard is “{{word}}” ({{meaning}}), not “{{chosen}}”.",
+      "wordOnly": "The correct word is “{{word}}”.",
+      "detail": "{{word}} {{extra}}",
+      "example": "Example: {{sentence}}",
+      "exampleWithMeaning": "Example: {{sentence}} ({{meaning}})",
+      "fullSentence": "Full sentence: {{sentence}}",
+      "fullSentenceWithMeaning": "Full sentence: {{sentence}} ({{meaning}})"
+    },
     "exit": "Exit lesson",
     "exitTitle": "Exit the lesson?",
     "exitMessage": "Your progress is saved. Next time you continue from the current question.",
@@ -794,6 +815,10 @@
       "backToRoadmap": "Back to roadmap"
     },
     "error": {
+      "passed": "You have already passed this Topic's Final Test.",
+      "lessonsIncomplete": "Please finish every lesson of this Topic before taking the Final Test.",
+      "locked": "The Final Test is locked. Please check the unlock conditions above.",
+      "unavailable": "This Topic's Final Test does not have enough questions yet. Please try again later.",
       "network": "Could not connect. Check your connection and try again.",
       "unknown": "The service is busy. Try again in a few minutes."
     },
@@ -862,6 +887,11 @@
   "level": {
     "offlineBody": "Connect to the internet to change your level.",
     "error": {
+      "unavailable": "This level-up test does not have enough content yet. Please choose another level or try again later.",
+      "staleTarget": "Your level has just changed. Please choose the level again.",
+      "inProgress": "You have an unfinished level-up test for {{level}}.",
+      "resume": "Continue",
+      "chooseAgain": "Choose another level",
       "network": "Could not connect. Check your connection and try again.",
       "unknown": "The service is busy. Try again in a few minutes."
     },
@@ -1002,6 +1032,7 @@
       "unknown": "Unable to save changes. Please try again."
     },
     "avatarError": {
+      "storage": "The photo could not be saved because storage is busy. Please try again in a few minutes.",
       "format": "Only JPG or PNG images are supported.",
       "tooLarge": "The image is larger than 5 MB. Please choose another image.",
       "denied": "The app does not have access to photos or the camera. Please turn it on in the device settings.",
@@ -1094,6 +1125,9 @@
       "cancelled": "Request cancelled"
     },
     "error": {
+      "alreadyFriends": "You are already friends.",
+      "requestHandled": "This request has already been handled elsewhere.",
+      "notAllowed": "You cannot do this with this request.",
       "duplicate": "A request has already been sent.",
       "notFound": "User not found.",
       "unknown": "Unable to complete the action. Please try again."
@@ -1283,6 +1317,9 @@
       "failed": "Not graded"
     },
     "hub": {
+      "topicTag": "{{name}} · {{done}}/{{total}}",
+      "topicA11y": "{{name}}, {{done}} of {{total}} prompts done",
+      "topicA11yPreferred": "{{name}}, matches your interests, {{done}} of {{total}} prompts done",
       "quota": "{{left}}/{{limit}} gradings left today",
       "quotaLeft": "{{left}} gradings left today",
       "offline": "No network connection. You can still open your drafts; please connect to get prompts and submit.",
@@ -1332,6 +1369,7 @@
         "saveFailed": "Could not save the draft. Please try again."
       },
       "error": {
+        "submissionNotFound": "This piece of writing is no longer available. Please check your submitted list.",
         "offline": "Please connect to the internet to submit.",
         "network": "Could not connect. Your work is saved as a draft; please try again.",
         "unknown": "Could not submit. Your work is saved as a draft; please try again in a few minutes.",
@@ -1352,6 +1390,7 @@
       "resetsLater": "You can submit again when new gradings are available."
     },
     "grading": {
+      "notFound": "This piece of writing could not be found. Please check your submitted list.",
       "title": "PELA is grading your writing",
       "body": "This usually takes about a minute. You can see the result under Submitted.",
       "later": "Later, write something else",

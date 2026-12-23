@@ -170,7 +170,7 @@ export const schema = appSchema({
         // v2: id bài nộp do client sinh (nộp lại sau 429 dùng đúng id) và đề đã chọn dạng JSON (WritingPromptChoice).
         { name: 'submission_id', type: 'string', isOptional: true },
         { name: 'prompt_json', type: 'string', isOptional: true },
-        // v3: tiêu đề bài viết tự do (không bắt buộc, tối đa 80 ký tự; API-56).
+        // v3: tiêu đề bài viết tự do (không bắt buộc, tối đa 100 ký tự theo openapi; API-56).
         { name: 'title', type: 'string', isOptional: true },
         { name: 'created_at', type: 'number' },
         { name: 'updated_at', type: 'number' },

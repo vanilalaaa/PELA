@@ -4,8 +4,9 @@ import { createApiClient } from '../../../../core/infrastructure/http/createApiC
 import { createMemoryTokenStore } from '../../../../core/infrastructure/http/tokenStore';
 import { createMemoryKeyValueStore } from '../../../../core/infrastructure/storage/keyValueStore';
 import type { CefrLevel } from '../../../../domain/types';
+import { createWritingUseCases } from '../../application';
 import { createApiWritingRepository } from '../ApiWritingRepository';
-import { LONG_HISTORY_COUNT, WRITING_FIXTURE, WRITING_SCENARIOS, registerWritingHandlers } from './writingHandlers';
+import { LONG_HISTORY_COUNT, WRITING_FIXTURE, WRITING_SCENARIOS, registerWritingHandlers, topicPreferenceRank } from './writingHandlers';
 
 const ME = 'de5e0000-0000-4000-8000-000000000001';
 const OTHER = 'de5e0000-0000-4000-8000-000000000002';
@@ -19,10 +20,10 @@ const ESSAY =
   'The beach was clean and the food was delicious. My favourite thing was swimming in the sea every morning. ' +
   'In the evening we walked along the river and watched the dragon bridge. I want to visit Da Nang again next year with my friends.';
 
-async function setup(level: CefrLevel | null = 'A2', userId = ME, store = createMemoryKeyValueStore()) {
+async function setup(level: CefrLevel | null = 'A2', userId = ME, store = createMemoryKeyValueStore(), interests: string[] = []) {
   let now = START;
   const server = createFakeServer({ store, now: () => now });
-  registerWritingHandlers(server, { learnerLevel: () => level });
+  registerWritingHandlers(server, { learnerLevel: () => level, learnerInterests: () => interests });
   const tokenStore = createMemoryTokenStore();
   const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: server.fetch });
   await tokenStore.set(server.sessions.issue(userId));
@@ -39,6 +40,35 @@ async function setup(level: CefrLevel | null = 'A2', userId = ME, store = create
 
 const bankSubmit = (submissionId: string, text = ESSAY) => ({ submissionId, promptSource: 'bank' as const, promptQuestionId: TRAVEL_1, text });
 
+describe('server giả: chủ đề Writing (GET /practice/writing/topics, API-55)', () => {
+  it('chủ đề của kho đề ở cấp hiện tại kèm số đề; chưa làm thì doneCount 0; không ai hợp sở thích thì theo tên', async () => {
+    const { repo } = await setup('A2');
+    const count = WRITING_FIXTURE.prompts.filter((p) => p.cefrLevel === 'A2' && p.topic === 'Travel').length;
+    expect(await repo.listTopics()).toEqual([{ name: 'Travel', promptCount: count, doneCount: 0, preferred: false }]);
+  });
+
+  it('doneCount chỉ tính đề có bài đã chấm', async () => {
+    const { repo, advance } = await setup('A2');
+    await repo.submit(bankSubmit('5d000000-0000-4000-8000-0000000000b1'));
+    expect((await repo.listTopics())[0]?.doneCount).toBe(0);
+    advance(WRITING_FIXTURE.settings.gradeDelayMs);
+    expect((await repo.listTopics())[0]?.doneCount).toBe(1);
+  });
+
+  it('khớp sở thích như backend: từ bắt đầu bằng khóa sở thích', async () => {
+    const { repo } = await setup('A2', ME, createMemoryKeyValueStore(), ['travel']);
+    expect((await repo.listTopics())[0]).toMatchObject({ name: 'Travel', preferred: true });
+    expect(topicPreferenceRank('Technology', ['sport', 'tech'])).toBe(1);
+    expect(topicPreferenceRank('Daily Life', ['tech'])).toBe(Number.POSITIVE_INFINITY);
+    expect(topicPreferenceRank('Sports', ['', 'sport'])).toBe(1);
+  });
+
+  it('chưa có cấp → 422 LEVEL_REQUIRED', async () => {
+    const { repo } = await setup(null);
+    await expect(repo.listTopics()).rejects.toMatchObject({ status: 422, code: 'LEVEL_REQUIRED' });
+  });
+});
+
 describe('server giả: Writing (ApiWritingRepository)', () => {
   it('mở lại app (server mới, cùng store): bài nộp, kết quả chấm và lượt đã dùng vẫn còn', async () => {
     const store = createMemoryKeyValueStore();
@@ -49,18 +79,44 @@ describe('server giả: Writing (ApiWritingRepository)', () => {
     const again = await setup('A2', ME, store);
     again.advance(WRITING_FIXTURE.settings.gradeDelayMs);
     expect(await again.repo.getSubmission(id)).toMatchObject({ submissionId: id, status: 'graded' });
-    expect((await again.repo.listPrompts('Travel')).gradingsLeft).toBe(4);
+    expect((await again.repo.getQuota()).gradingsLeft).toBe(4);
     expect((await again.repo.getHistory()).items.map((x) => x.submissionId)).toContain(id);
   });
 
-  it('đề có sẵn: đề seed 9a… theo topic + trình độ, đề chưa làm trước; kèm lượt chấm còn lại (API-54)', async () => {
+  it('đề có sẵn: đề seed 9a… theo topic + trình độ, đề chưa làm trước; lượt chấm còn lại ở GET /practice/writing/quota (API-54)', async () => {
     const { repo } = await setup();
     const list = await repo.listPrompts('travel');
     expect(list.items.map((p) => p.questionId)).toEqual(WRITING_FIXTURE.prompts.filter((p) => p.topic === 'Travel').map((p) => p.questionId));
     expect(list.items[0]).toEqual({ questionId: TRAVEL_1, text: expect.stringContaining('holiday'), taskType: 'email', minWords: 50, maxWords: 100, done: false });
-    expect(list).toMatchObject({ gradingsLeft: 5, dailyLimit: 5 });
-    expect(await repo.listPrompts('Work')).toEqual({ items: [], gradingsLeft: null, dailyLimit: null });
+    expect(await repo.getQuota()).toEqual({ gradingsLeft: 5, dailyLimit: 5 });
+    expect(await repo.listPrompts('Work')).toEqual({ items: [] });
     expect((await repo.listPrompts('Travel', 2)).items).toHaveLength(2);
+  });
+
+  it('danh sách đề không chờ quota: quota treo hoặc lỗi vẫn trả đề; readQuota lỗi → null; khuôn quota đúng openapi', async () => {
+    const { server } = await setup();
+    const tokenStore = createMemoryTokenStore();
+    let quotaCalls = 0;
+    let quotaMode: 'hang' | 'fail' = 'hang';
+    const flaky: typeof server.fetch = (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (!url.includes('/practice/writing/quota')) return server.fetch(input, init);
+      quotaCalls += 1;
+      return quotaMode === 'hang' ? new Promise<Response>(() => undefined) : Promise.resolve(new Response('{}', { status: 503 }));
+    };
+    const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: flaky });
+    await tokenStore.set(server.sessions.issue(ME));
+    const repo = createApiWritingRepository(client);
+    void repo.getQuota();
+    expect((await repo.listPrompts('Travel')).items.length).toBeGreaterThan(0);
+    expect(quotaCalls).toBe(1);
+    quotaMode = 'fail';
+    await expect(createWritingUseCases(repo).readQuota()).resolves.toBeNull();
+
+    const ok = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: server.fetch }).client;
+    const { data } = await ok.GET('/practice/writing/quota');
+    expect(data).toEqual({ dailyGradingLimit: 5, gradingsLeftToday: 5, resetsAt: '2026-12-10T17:00:00.000Z' });
+    await expect(createWritingUseCases(createApiWritingRepository(ok)).readQuota()).resolves.toEqual({ gradingsLeft: 5, dailyLimit: 5 });
   });
 
   it('đề đã làm xuống cuối danh sách, lượt còn lại giảm; chưa có trình độ → 422 LEVEL_REQUIRED', async () => {
@@ -68,7 +124,7 @@ describe('server giả: Writing (ApiWritingRepository)', () => {
     await repo.submit(bankSubmit('5d000000-0000-4000-8000-000000000001'));
     const list = await repo.listPrompts('Travel');
     expect(list.items.at(-1)).toMatchObject({ questionId: TRAVEL_1, done: true });
-    expect(list.gradingsLeft).toBe(4);
+    expect((await repo.getQuota()).gradingsLeft).toBe(4);
     await expect((await setup(null)).repo.listPrompts('Travel')).rejects.toMatchObject({ status: 422, code: 'LEVEL_REQUIRED' });
   });
 
@@ -142,7 +198,7 @@ describe('server giả: Writing (ApiWritingRepository)', () => {
     const { repo, server, advance } = await setup();
     server.setScenario(WRITING_SCENARIOS.quotaExceeded, true);
     // Số lượt trên đề cũng phải là 0, khớp với 429 khi nộp.
-    expect(await repo.listPrompts('Travel')).toMatchObject({ gradingsLeft: 0 });
+    expect(await repo.getQuota()).toMatchObject({ gradingsLeft: 0 });
     await expect(repo.submit(bankSubmit('5d000000-0000-4000-8000-000000000201'))).rejects.toMatchObject({ status: 429 });
     server.setScenario(WRITING_SCENARIOS.quotaExceeded, false);
     server.setScenario(WRITING_SCENARIOS.retryQueued, true);
@@ -159,7 +215,7 @@ describe('server giả: Writing (ApiWritingRepository)', () => {
     advance(WRITING_FIXTURE.settings.gradeDelayMs);
     expect(await repo.getSubmission(queued)).toMatchObject({ status: 'retry_queued' });
     // Chờ chấm lại vẫn tạm tính lượt để không nộp vượt (openapi submitWriting).
-    expect((await repo.listPrompts('Travel')).gradingsLeft).toBe(4);
+    expect((await repo.getQuota()).gradingsLeft).toBe(4);
     server.setScenario(WRITING_SCENARIOS.retryQueued, false);
     advance(WRITING_FIXTURE.settings.retryDelayMinutes * 60_000);
     expect(await repo.getSubmission(queued)).toMatchObject({ status: 'graded', nextRetryAt: null });
@@ -169,7 +225,7 @@ describe('server giả: Writing (ApiWritingRepository)', () => {
     await repo.submit(bankSubmit(failed));
     advance(WRITING_FIXTURE.settings.gradeDelayMs);
     expect(await repo.getSubmission(failed)).toMatchObject({ status: 'failed', score: null, nextRetryAt: null });
-    expect((await repo.listPrompts('Travel')).gradingsLeft).toBe(4);
+    expect((await repo.getQuota()).gradingsLeft).toBe(4);
   });
 
   it('AI tạo đề → ai_generated kèm ragCacheId nộp được; lỗi AI → đề có sẵn chưa làm kèm fallbackReason', async () => {
@@ -219,7 +275,7 @@ describe('server giả: Writing (ApiWritingRepository)', () => {
     expect(second.items).toHaveLength(LONG_HISTORY_COUNT - 20);
     expect(new Set([...first.items, ...second.items].map((x) => x.submissionId)).size).toBe(LONG_HISTORY_COUNT);
     expect(await repo.getSubmission(first.items[0]!.submissionId)).toMatchObject({ status: 'graded' });
-    expect((await repo.listPrompts('Travel')).gradingsLeft).toBe(WRITING_FIXTURE.settings.dailyLimit);
+    expect((await repo.getQuota()).gradingsLeft).toBe(WRITING_FIXTURE.settings.dailyLimit);
     server.setScenario(WRITING_SCENARIOS.longHistory, false);
     expect((await repo.getHistory()).total).toBe(0);
   });
@@ -271,15 +327,16 @@ describe('server giả: Writing (ApiWritingRepository)', () => {
     expect((await repo.getSubmission(id)).vocabSuggestions.map((v) => v.status)).toEqual(['dismissed', 'added']);
   });
 
-  it('tiêu đề bài tự do (API-56): lưu, trả trong kết quả và lịch sử kèm excerpt; quá 80 ký tự → 422; đề có sẵn bỏ qua', async () => {
+  it('tiêu đề bài tự do (API-56): lưu, trả trong kết quả và lịch sử kèm excerpt; 100 ký tự nhận, 101 ký tự → 422 (openapi maxLength 100); đề có sẵn bỏ qua', async () => {
     const { repo, advance } = await setup();
     const text = 'word '.repeat(25).trim();
     await repo.submit({ submissionId: '5d000000-0000-4000-8000-0000000000f1', promptSource: 'freeform', text, title: 'My weekend' });
     await repo.submit({ submissionId: '5d000000-0000-4000-8000-0000000000f2', promptSource: 'freeform', text });
     await repo.submit({ ...bankSubmit('5d000000-0000-4000-8000-0000000000f3'), title: 'ignored' });
     await expect(
-      repo.submit({ submissionId: '5d000000-0000-4000-8000-0000000000f4', promptSource: 'freeform', text, title: 'x'.repeat(81) }),
+      repo.submit({ submissionId: '5d000000-0000-4000-8000-0000000000f4', promptSource: 'freeform', text, title: 'x'.repeat(101) }),
     ).rejects.toMatchObject({ status: 422, code: 'VALIDATION_FAILED' });
+    await repo.submit({ submissionId: '5d000000-0000-4000-8000-0000000000f5', promptSource: 'freeform', text, title: 'y'.repeat(100) });
     advance(WRITING_FIXTURE.settings.gradeDelayMs);
     expect(await repo.getSubmission('5d000000-0000-4000-8000-0000000000f1')).toMatchObject({ title: 'My weekend' });
     const items = (await repo.getHistory()).items;

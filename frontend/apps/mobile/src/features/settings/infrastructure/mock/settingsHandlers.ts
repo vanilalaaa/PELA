@@ -1,6 +1,6 @@
 import settingsFixture from '@pela/fixtures/mock/settings.json';
 import type { Schemas } from '@pela/api-contract';
-import { fail, reply, type FakeServer } from '../../../../core/infrastructure/fakeServer';
+import { fail, intParam, reply, type FakeServer } from '../../../../core/infrastructure/fakeServer';
 
 /**
  * `/settings/*`, `/notifications*`, `/app-rating`, `/app-reports` của server giả (UC-27, UC-28, UC-31). Hộp thư luôn có
@@ -36,6 +36,12 @@ const CATEGORIES = new Set(['bug', 'wrong_content', 'suggestion', 'other']);
 const REPORT_MAX = 1000;
 const COMMENT_MAX = 500;
 
+/**
+ * `lang` của trợ giúp và giới thiệu: backend nhận mọi chuỗi, giá trị khác `en` dùng tiếng Việt (không 422 dù openapi khai
+ * enum vi|en; ghi ở API-80).
+ */
+const langOf = (raw: string | null): 'vi' | 'en' => (raw === 'en' ? 'en' : 'vi');
+
 export function registerSettingsHandlers(server: FakeServer): void {
   const state = server.slice<SettingsState>('settings', () => ({
     preference: { ...settingsFixture.preference },
@@ -68,9 +74,12 @@ export function registerSettingsHandlers(server: FakeServer): void {
 
   server.on('GET /notifications', (req) => {
     if (server.isScenario(SETTINGS_SCENARIOS.notificationsLoadFailed)) return fail(500, 'INTERNAL_ERROR');
-    const page = Number(req.query.get('page') ?? '1');
-    const limit = Number(req.query.get('limit') ?? '20');
-    if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 100) return fail(422, 'VALIDATION_FAILED');
+    const page = intParam(req.query, 'page', 1);
+    if (page instanceof Response) return page;
+    const limit = intParam(req.query, 'limit', 20);
+    if (limit instanceof Response) return limit;
+    if (page < 1) return fail(422, 'VALIDATION_FAILED', { details: [{ field: 'page', message: 'page must be >= 1' }] });
+    if (limit < 1 || limit > 100) return fail(422, 'VALIDATION_FAILED', { details: [{ field: 'limit', message: 'limit must be in 1..100' }] });
     const all = server.isScenario(SETTINGS_SCENARIOS.notificationsEmpty) ? [] : sorted().map((i) => withRead(i, state.get().readAt));
     return reply(200, {
       items: all.slice((page - 1) * limit, page * limit),
@@ -120,14 +129,12 @@ export function registerSettingsHandlers(server: FakeServer): void {
   });
 
   server.on('GET /settings/help', (req) => {
-    const lang = req.query.get('lang') ?? 'vi';
-    if (lang !== 'vi' && lang !== 'en') return fail(422, 'VALIDATION_FAILED');
+    const lang = langOf(req.query.get('lang'));
     return reply(200, { lang, faqs: settingsFixture.help[lang] });
   });
 
   server.on('GET /settings/about', (req) => {
-    const lang = req.query.get('lang') ?? 'vi';
-    if (lang !== 'vi' && lang !== 'en') return fail(422, 'VALIDATION_FAILED');
+    const lang = langOf(req.query.get('lang'));
     return reply(200, { lang, ...settingsFixture.about[lang] });
   });
 }

@@ -10,7 +10,7 @@ import { resetSnapshotResources } from '../../../app/hooks/useSnapshotResource';
 import { createSingleFlight } from '../../../core/ui/logic/singleFlight';
 import { isWarning, remainingMs } from '../../../core/application/countdown';
 import type { CefrLevel } from '../../../domain/types';
-import { canStartLevelUp, inCooldown, isConflict, isCooldown, sortedOptions } from '../application/levelUseCases';
+import { canStartLevelUp, inCooldown, isConflict, isCooldown, pickTarget, sortedOptions, startErrorOf, startGoal, type StartError } from '../application/levelUseCases';
 import { choose, currentQuestion, isLast, next, type LevelUpProgress } from '../application/levelUpProgress';
 import type { LevelOverview, LevelUpResult } from '../application/types';
 
@@ -26,7 +26,7 @@ export function useChangeLevelViewModel() {
   const [error, setError] = useState<LoadError | null>(null);
   const [target, setTarget] = useState<CefrLevel | null>(null);
   const [busy, setBusy] = useState<'start' | 'down' | null>(null);
-  const [actionError, setActionError] = useState<LoadError | null>(null);
+  const [actionError, setActionError] = useState<StartError | null>(null);
   const [localInProgress, setLocalInProgress] = useState<CefrLevel | null>(null);
   const [singleFlight] = useState(createSingleFlight);
 
@@ -41,7 +41,7 @@ export function useChangeLevelViewModel() {
     try {
       const o = await level.getOverview();
       setOverview(o);
-      setTarget((t) => t ?? o.inProgress?.targetLevel ?? sortedOptions(o)[0]?.cefrLevel ?? null);
+      setTarget((t) => pickTarget(t, o));
     } catch (e) {
       setError(errKind(e));
     }
@@ -54,6 +54,27 @@ export function useChangeLevelViewModel() {
   );
 
   const inProgressTarget = overview?.inProgress?.targetLevel ?? localInProgress;
+  const run = (onStarted: () => void, goal: CefrLevel | null) =>
+    singleFlight(async () => {
+      if (!userId || !goal) return;
+      setBusy('start');
+      setActionError(null);
+      try {
+        await level.start(userId, goal);
+        onStarted();
+      } catch (e) {
+        if (isCooldown(e)) {
+          void load();
+          return;
+        }
+        const err = startErrorOf(e);
+        // Cấp vừa đổi ở nơi khác: tải lại tùy chọn để danh sách đúng cấp mới.
+        if (err.kind === 'staleTarget') void load();
+        setActionError(err);
+      } finally {
+        setBusy(null);
+      }
+    });
   return {
     overview,
     error,
@@ -68,22 +89,9 @@ export function useChangeLevelViewModel() {
     inProgressTarget,
     canStart: overview ? canStartLevelUp(overview) || inProgressTarget !== null : false,
     retry: () => void load(),
-    start: (onStarted: () => void, explicit?: CefrLevel) =>
-      singleFlight(async () => {
-        const goal = inProgressTarget ?? explicit ?? target;
-        if (!userId || !goal) return;
-        setBusy('start');
-        setActionError(null);
-        try {
-          await level.start(userId, goal);
-          onStarted();
-        } catch (e) {
-          if (isCooldown(e)) void load();
-          else setActionError(errKind(e));
-        } finally {
-          setBusy(null);
-        }
-      }),
+    start: (onStarted: () => void, explicit?: CefrLevel) => run(onStarted, startGoal({ inProgressTarget, explicit, target })),
+    /** "Làm tiếp" của `LEVEL_UP_CONFLICT`: mở lượt dở của đúng cấp server báo. */
+    resumeAt: (onStarted: () => void, level: CefrLevel) => run(onStarted, startGoal({ inProgressTarget, explicit: level, target, resume: true })),
     moveDown: (onDone: () => void) =>
       singleFlight(async () => {
         if (!target) return;
@@ -94,7 +102,7 @@ export function useChangeLevelViewModel() {
           resetSnapshotResources();
           onDone();
         } catch (e) {
-          setActionError(errKind(e));
+          setActionError({ kind: errKind(e) === 'network' ? 'network' : 'unknown' });
         } finally {
           setBusy(null);
         }

@@ -1,12 +1,11 @@
-import type {
-  FinalTestAttemptsPendingDto,
-  FinalTestPaperDto,
-  RoadmapTopicDto,
-} from '../../../core/infrastructure/http/pendingContracts';
+import type { FinalTestAttemptsDto, FinalTestPaperDto, RoadmapTopicDto } from '../../../core/infrastructure/http/contractTypes';
 import type { Schemas } from '@pela/api-contract';
 import type { FinalTestPaper, FinalTestResult, FinalTestStatus, RecommendedLesson } from '../application/types';
 
-/** `final_test.pass_percent` mặc định (BR-20) khi server chưa trả `passPercent` (API-50). */
+/**
+ * `final_test.pass_percent` mặc định (BR-20). Chỉ dùng khi nộp bài xong mà đọc lại trạng thái lỗi (kết quả nộp bài không
+ * kèm ngưỡng); đạt hay không vẫn theo `passed` của server.
+ */
 export const DEFAULT_PASS_PERCENT = 80;
 
 type ResultDto = Schemas['FinalTestResult'];
@@ -16,11 +15,11 @@ const toRecommended = (list: ResultDto['recommendedLessons']): RecommendedLesson
 
 /**
  * Trạng thái Final Test của một Topic, ghép từ `GET /roadmap/{topicId}` (tên, thứ tự, lượt, sao) và
- * `GET …/attempts` (`passPercent` tạm API-50); bài nên ôn lấy từ kết quả lượt trượt gần nhất.
+ * `GET …/attempts` (`passPercent`, API-50); bài nên ôn lấy từ kết quả lượt trượt gần nhất.
  */
 export function toFinalTestStatus(
   topic: RoadmapTopicDto,
-  attempts: FinalTestAttemptsPendingDto,
+  attempts: FinalTestAttemptsDto,
   recommendedLessons: RecommendedLesson[],
 ): FinalTestStatus {
   const ft = topic.finalTest;
@@ -29,7 +28,7 @@ export function toFinalTestStatus(
     topicName: topic.name,
     topicOrder: topic.orderIndex,
     questionCount: ft.questionCount,
-    passPercent: attempts.passPercent ?? ft.passPercent ?? DEFAULT_PASS_PERCENT,
+    passPercent: attempts.passPercent,
     unlockCycle: attempts.unlockCycle,
     attemptsUsed: attempts.attemptsUsed,
     attemptsAllowed: attempts.attemptsAllowed,
@@ -44,7 +43,7 @@ export function toFinalTestStatus(
 }
 
 /** Lượt thi gần nhất đã nộp và chưa đạt: nguồn của "bài nên ôn". */
-export const lastFailedAttemptId = (attempts: FinalTestAttemptsPendingDto): string | null => {
+export const lastFailedAttemptId = (attempts: FinalTestAttemptsDto): string | null => {
   const failed = attempts.attempts.filter((a) => a.status === 'submitted' && a.passed === false);
   return failed.length ? failed[failed.length - 1]!.attemptId : null;
 };
@@ -52,7 +51,7 @@ export const lastFailedAttemptId = (attempts: FinalTestAttemptsPendingDto): stri
 export const toFinalTestPaper = (dto: FinalTestPaperDto, topicId: string): FinalTestPaper => ({
   attemptId: dto.attemptId,
   topicId,
-  // Giữ đủ câu server gửi. Câu nghe thiếu audioUrl (API-63) vẫn hiện, nút phát tắt; không tra audio từ dữ liệu Bài học.
+  // Giữ đủ câu server gửi. Câu nghe thiếu audioUrl vẫn hiện, nút phát tắt; không tra audio từ dữ liệu Bài học.
   questions: [...dto.questions]
     .sort((a, b) => a.position - b.position)
     .map((q) => ({

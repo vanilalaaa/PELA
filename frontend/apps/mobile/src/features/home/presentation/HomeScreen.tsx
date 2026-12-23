@@ -112,11 +112,13 @@ export function HomeScreen() {
               <Pressable
                 onPress={() => goRoadmap()}
                 accessibilityRole="button"
-                accessibilityLabel={t('home.progress.a11y', { tier, percent: vm.overallPercent })}
+                accessibilityLabel={vm.overallPercent === null ? t('home.progress.title', { tier }) : t('home.progress.a11y', { tier, percent: vm.overallPercent })}
                 style={[styles.progressCard, stacked ? styles.progressStacked : null, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface }]}
                 testID="home-progress"
               >
-                <ProgressRing percent={vm.overallPercent} accessibilityLabel={t('home.progress.ringA11y', { percent: vm.overallPercent })} />
+                {vm.overallPercent === null ? null : (
+                  <ProgressRing percent={vm.overallPercent} accessibilityLabel={t('home.progress.ringA11y', { percent: vm.overallPercent })} />
+                )}
                 <View style={[stacked ? styles.stretch : styles.flex, styles.gap8]}>
                   <View style={styles.row}>
                     <Text style={[theme.typeScale.micro, styles.upper, styles.flex, { color: theme.colors.textTertiary }]}>

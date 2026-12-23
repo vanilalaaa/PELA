@@ -6,6 +6,7 @@ import type {
   WritingHistoryQuery,
   WritingPromptChoice,
   WritingPromptList,
+  WritingQuotaSnapshot,
   WritingSubmission,
   WritingSubmitInput,
   WritingSubmitResult,
@@ -18,6 +19,8 @@ export interface WritingRepository {
   listTopics(): Promise<WritingTopic[]>;
   /** Đề gợi ý theo topic; server tự lọc theo trình độ hiện tại (không có tham số level). */
   listPrompts(topic: string, limit?: number): Promise<WritingPromptList>;
+  /** Lượt chấm còn lại hôm nay (API-54); tải riêng để danh sách đề không chờ. */
+  getQuota(): Promise<WritingQuotaSnapshot>;
   /** Luôn trả một đề: đề AI (RAG) hoặc đề có sẵn kèm fallbackReason (BR-7). */
   generatePrompt(input: GenerateWritingPromptInput): Promise<WritingPromptChoice>;
   /** `submissionId` do client sinh; gửi lại cùng id là an toàn. */

@@ -15,8 +15,8 @@ export function promptSourceBadge(source: PromptSource): PromptSourceBadge {
 export const draftPromptSource = (prompt: { promptSource: 'ai_generated' | 'bank' } | null): PromptSource =>
   prompt ? prompt.promptSource : 'freeform';
 
-/** Tiêu đề bài viết tự do tối đa 80 ký tự (API-56). */
-export const TITLE_MAX = 80;
+/** Tiêu đề bài viết tự do tối đa 100 ký tự (openapi `maxLength: 100`, API-56). */
+export const TITLE_MAX = 100;
 /** Số từ đầu bài dùng làm tên khi bài tự do không có tiêu đề. */
 export const EXCERPT_WORDS = 8;
 

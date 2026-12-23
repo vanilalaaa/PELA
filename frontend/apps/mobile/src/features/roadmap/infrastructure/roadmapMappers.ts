@@ -1,5 +1,5 @@
 import type { CefrLevel } from '../../../domain/types';
-import type { RoadmapDto, RoadmapTopicDto } from '../../../core/infrastructure/http/pendingContracts';
+import type { RoadmapDto, RoadmapTopicDto } from '../../../core/infrastructure/http/contractTypes';
 import type { Roadmap, RoadmapTopic } from '../application/types';
 
 export const toRoadmapTopic = (dto: RoadmapTopicDto): RoadmapTopic => ({

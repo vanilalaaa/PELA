@@ -59,3 +59,9 @@ export type SendRequestResult = { relation: 'outgoing' | 'friend'; requestId: st
 
 export const REQUEST_PENDING = 'REQUEST_PENDING';
 export const REPORT_ALREADY_OPEN = 'REPORT_ALREADY_OPEN';
+/** Đã là bạn bè (409, gửi lời mời). */
+export const ALREADY_FRIENDS = 'ALREADY_FRIENDS';
+/** Lời mời đã được xử lý ở nơi khác: chấp nhận, từ chối hoặc hủy (409). */
+export const REQUEST_NOT_PENDING = 'REQUEST_NOT_PENDING';
+/** Sai vai trò với lời mời, vd. người gửi bấm chấp nhận (403, K12). */
+export const REQUEST_ACTION_NOT_ALLOWED = 'REQUEST_ACTION_NOT_ALLOWED';

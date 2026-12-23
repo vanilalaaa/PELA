@@ -84,7 +84,12 @@ export function LessonScreen() {
           renderIcon={(c, s) => <UIIcon name="Close" size={s} color={c} />}
           onPress={() => nav.goBack()}
         />
-        <LearningStateView kind={vm.error ?? 'loading'} onRetry={vm.retry} offlineBody={t('lesson.offlineBody')} />
+        {vm.error === 'locked' || vm.error === 'notFound' ? (
+          // Thử lại không đổi được kết quả: chỉ báo lý do, người học quay lại Lộ trình.
+          <LearningStateView kind="unknown" errorBody={t(`lesson.error.${vm.error}`)} />
+        ) : (
+          <LearningStateView kind={vm.error ?? 'loading'} onRetry={vm.retry} offlineBody={t('lesson.offlineBody')} />
+        )}
       </Screen>
     );
   }
@@ -177,7 +182,7 @@ export function LessonScreen() {
         <QuestionBody vm={vm} item={item} contentVocab={vocabOf(content, item.vocabId)} />
       </Screen>
       {vm.feedback ? (
-        <FeedbackSheet outcome={vm.feedback.outcome} explanation={vm.feedback.item.explanation} onContinue={vm.continueAfterFeedback} />
+        <FeedbackSheet outcome={vm.feedback.outcome} item={vm.feedback.item} answer={vm.feedback.answer} onContinue={vm.continueAfterFeedback} />
       ) : null}
       {exitDialog}
     </View>

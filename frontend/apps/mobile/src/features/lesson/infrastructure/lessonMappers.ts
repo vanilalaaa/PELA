@@ -1,6 +1,7 @@
 import type { StarBands } from '@pela/domain';
 import type { CefrLevel, Vocabulary } from '../../../domain/types';
-import type { LessonCompleteDto, LessonDto, LessonQuestionDto } from '../../../core/infrastructure/http/pendingContracts';
+import type { LessonCompleteDto, LessonDto, LessonQuestionDto } from '../../../core/infrastructure/http/contractTypes';
+import type { LessonWordInfo } from '../application/explanation';
 import type { LessonContent, LessonItem, LessonResult } from '../application/types';
 
 const DEFAULT_BANDS: StarBands = [20, 40, 60, 80, 100];
@@ -24,16 +25,28 @@ const toVocabulary = (v: NonNullable<LessonDto['items'][number]['vocab']>, level
   cefrLevel: level,
 });
 
+const toWordInfo = (w: LessonQuestionDto['wordInfo']): LessonWordInfo | null =>
+  w
+    ? {
+        word: w.word,
+        meaning: w.meaning,
+        partOfSpeech: w.partOfSpeech ?? null,
+        ipa: w.ipa ?? null,
+        exampleSentence: w.exampleSentence ?? null,
+        exampleMeaning: w.exampleMeaning ?? null,
+      }
+    : null;
+
 /**
  * `GET /lessons/{id}` → `LessonContent`. openapi không có tên bài nên app hiện "Bài {n}". Câu nghe lấy audio từ thẻ của
- * cùng từ (câu hỏi không mang `audioUrl`); `explanation` là trường tạm API-62.
+ * cùng từ (câu hỏi không mang `audioUrl`); `wordInfo` (API-62) để app ghép lời giải thích.
  */
 export function toLessonContent(dto: LessonDto): LessonContent {
   const vocabulary = dto.items.flatMap((i) => (i.kind === 'card' && i.vocab ? [toVocabulary(i.vocab, null)] : []));
   const audioOf = new Map(vocabulary.map((v) => [v.vocabId, v.audioUrl]));
   const items: LessonItem[] = dto.items.flatMap((i): LessonItem[] => {
     if (i.kind === 'card' && i.vocab) return [{ kind: 'card', itemId: i.itemId, vocab: toVocabulary(i.vocab, null) }];
-    const q = i.question as LessonQuestionDto | null | undefined;
+    const q: LessonQuestionDto | null | undefined = i.question;
     if (i.kind !== 'question' || !q) return [];
     const vocabId = q.vocabId ?? '';
     return [
@@ -45,7 +58,7 @@ export function toLessonContent(dto: LessonDto): LessonContent {
         prompt: q.prompt ?? '',
         options: q.options ?? [],
         correctAnswer: q.correctAnswer ?? '',
-        explanation: q.explanation ?? null,
+        wordInfo: toWordInfo(q.wordInfo),
         audioUrl: q.type === 'listen_choose' ? (audioOf.get(vocabId) ?? null) : null,
         hint: q.hint ?? null,
       },

@@ -6,7 +6,7 @@ import {
   LEARNING_SCENARIOS,
   type LearningModel,
 } from '../../../../core/infrastructure/fakeServer/learningModel';
-import type { HomeSummaryDto } from '../../../../core/infrastructure/http/pendingContracts';
+import type { HomeSummaryDto } from '../../../../core/infrastructure/http/contractTypes';
 
 /**
  * `GET /home/summary` của server giả (SRS 4.2.3, USE-2). Mọi số lấy từ cùng nguồn với các màn khác: sổ sao và streak
@@ -44,6 +44,11 @@ export function registerHomeHandlers(server: FakeServer, deps: HomeHandlerDeps):
     const auth = req.headers.get('Authorization');
     const hub = server.isScenario(LEARNING_SCENARIOS.homeNoChallenge) ? null : await internal<{ challenge: Schemas['TodayChallenge']; dueReviewCount: number }>('/practice/hub', auth);
     const unread = await internal<{ unreadCount: number }>('/notifications?page=1&limit=1', auth);
+    // SRS 4.2.3 như backend: Nghe = bài đã xong ÷ bài đang mở của cấp; Viết = đề có bài đã chấm ÷ đề đang dùng; cấp chưa có
+    // nội dung thì null (ẩn). Đọc từ hai endpoint chủ đề của chính server giả để cùng số với màn Nghe, Viết.
+    const ratio = (done: number, total: number) => (total > 0 ? { done, total } : null);
+    const listeningTopics = empty ? [] : ((await internal<{ clipCount: number; completedCount: number }[]>(`/practice/listening/topics?level=${level}`, auth)) ?? []);
+    const writingTopics = empty ? [] : ((await internal<{ promptCount: number; doneCount: number }[]>('/practice/writing/topics', auth)) ?? []);
     const totals = stats.totals(userId);
     const body: HomeSummaryDto = {
       cefrLevel: level,
@@ -52,6 +57,14 @@ export function registerHomeHandlers(server: FakeServer, deps: HomeHandlerDeps):
       dueReviewCount: hub?.dueReviewCount ?? 0,
       unreadNotificationCount: unread?.unreadCount ?? 0,
       vocabulary: { done: lessons.filter((l) => l.status === 'completed').length, total: lessons.length },
+      listening: ratio(
+        listeningTopics.reduce((n, t) => n + t.completedCount, 0),
+        listeningTopics.reduce((n, t) => n + t.clipCount, 0),
+      ),
+      writing: ratio(
+        writingTopics.reduce((n, t) => n + t.doneCount, 0),
+        writingTopics.reduce((n, t) => n + t.promptCount, 0),
+      ),
       continueLesson:
         current && next
           ? {

@@ -676,6 +676,27 @@
     }
   },
   "lesson": {
+    "error": {
+      "locked": "Bài học này chưa mở. Vui lòng hoàn thành bài trước đó trong Lộ trình.",
+      "notFound": "Không tìm thấy bài học này. Vui lòng quay lại Lộ trình."
+    },
+    "explain": {
+      "wordToMeaning": "“{{word}}” nghĩa là “{{meaning}}”.",
+      "wordToMeaningWrong": "“{{word}}” nghĩa là “{{meaning}}”, không phải “{{chosen}}”.",
+      "meaningToWord": "Từ tiếng Anh của “{{meaning}}” là “{{word}}”.",
+      "meaningToWordWrong": "Từ tiếng Anh của “{{meaning}}” là “{{word}}”, không phải “{{chosen}}”.",
+      "fillBlank": "Chỗ trống cần từ “{{word}}” ({{meaning}}).",
+      "fillBlankWrong": "Chỗ trống cần từ “{{word}}” ({{meaning}}), không phải “{{chosen}}”.",
+      "spelling": "“{{meaning}}” viết đúng là “{{word}}”.",
+      "listen": "Từ bạn vừa nghe là “{{word}}” ({{meaning}}).",
+      "listenWrong": "Từ bạn vừa nghe là “{{word}}” ({{meaning}}), không phải “{{chosen}}”.",
+      "wordOnly": "Từ đúng là “{{word}}”.",
+      "detail": "{{word}} {{extra}}",
+      "example": "Ví dụ: {{sentence}}",
+      "exampleWithMeaning": "Ví dụ: {{sentence}} ({{meaning}})",
+      "fullSentence": "Câu đầy đủ: {{sentence}}",
+      "fullSentenceWithMeaning": "Câu đầy đủ: {{sentence}} ({{meaning}})"
+    },
     "exit": "Thoát bài học",
     "exitTitle": "Thoát bài học?",
     "exitMessage": "Tiến độ được giữ. Lần sau bạn học tiếp từ câu đang làm.",
@@ -794,6 +815,10 @@
       "backToRoadmap": "Về lộ trình"
     },
     "error": {
+      "passed": "Bạn đã đạt Final Test của Topic này.",
+      "lessonsIncomplete": "Vui lòng hoàn thành mọi bài học của Topic trước khi làm Final Test.",
+      "locked": "Final Test đang khóa. Vui lòng xem điều kiện mở khóa ở trên.",
+      "unavailable": "Final Test của Topic này chưa có đủ câu hỏi. Vui lòng thử lại sau.",
       "network": "Không kết nối được. Kiểm tra mạng rồi thử lại.",
       "unknown": "Hệ thống đang bận. Vui lòng thử lại sau ít phút."
     },
@@ -862,6 +887,11 @@
   "level": {
     "offlineBody": "Kết nối mạng để đổi cấp.",
     "error": {
+      "unavailable": "Bài lên cấp này chưa có đủ nội dung. Vui lòng chọn cấp khác hoặc thử lại sau.",
+      "staleTarget": "Cấp của bạn vừa thay đổi. Vui lòng chọn lại cấp muốn đổi.",
+      "inProgress": "Bạn đang làm dở bài lên cấp {{level}}.",
+      "resume": "Làm tiếp",
+      "chooseAgain": "Chọn lại cấp",
       "network": "Không kết nối được. Kiểm tra mạng rồi thử lại.",
       "unknown": "Hệ thống đang bận. Vui lòng thử lại sau ít phút."
     },
@@ -997,6 +1027,7 @@
       "unknown": "Không thể lưu thay đổi. Vui lòng thử lại."
     },
     "avatarError": {
+      "storage": "Chưa lưu được ảnh vì dịch vụ lưu trữ đang bận. Vui lòng thử lại sau ít phút.",
       "format": "Chỉ hỗ trợ ảnh JPG hoặc PNG.",
       "tooLarge": "Ảnh vượt quá 5 MB. Vui lòng chọn ảnh khác.",
       "denied": "Ứng dụng chưa được cấp quyền truy cập ảnh hoặc máy ảnh. Vui lòng bật quyền trong Cài đặt của thiết bị.",
@@ -1086,6 +1117,9 @@
       "cancelled": "Đã hủy lời mời"
     },
     "error": {
+      "alreadyFriends": "Hai bạn đã là bạn bè.",
+      "requestHandled": "Lời mời này đã được xử lý ở nơi khác.",
+      "notAllowed": "Bạn không thể thực hiện thao tác này với lời mời này.",
       "duplicate": "Lời mời đã được gửi trước đó.",
       "notFound": "Không tìm thấy người dùng.",
       "unknown": "Không thể thực hiện thao tác. Vui lòng thử lại."
@@ -1275,6 +1309,9 @@
       "failed": "Chưa chấm được"
     },
     "hub": {
+      "topicTag": "{{name}} · {{done}}/{{total}}",
+      "topicA11y": "{{name}}, đã làm {{done}} trên {{total}} đề",
+      "topicA11yPreferred": "{{name}}, hợp sở thích của bạn, đã làm {{done}} trên {{total}} đề",
       "quota": "Còn {{left}}/{{limit}} lượt chấm hôm nay",
       "quotaLeft": "Còn {{left}} lượt chấm hôm nay",
       "offline": "Không có kết nối mạng. Bạn vẫn mở được bài nháp; vui lòng kết nối mạng để lấy đề và nộp bài.",
@@ -1324,6 +1361,7 @@
         "saveFailed": "Chưa lưu được nháp. Vui lòng thử lại."
       },
       "error": {
+        "submissionNotFound": "Bài viết không còn hợp lệ. Vui lòng xem lại danh sách Đã nộp.",
         "offline": "Vui lòng kết nối mạng để nộp bài.",
         "network": "Không kết nối được. Bài đã được lưu nháp; vui lòng thử lại.",
         "unknown": "Chưa nộp được bài. Bài đã được lưu nháp; vui lòng thử lại sau ít phút.",
@@ -1344,6 +1382,7 @@
       "resetsLater": "Bạn có thể nộp lại khi có lượt mới."
     },
     "grading": {
+      "notFound": "Không tìm thấy bài viết này. Vui lòng xem lại danh sách Đã nộp.",
       "title": "PELA đang chấm bài của bạn",
       "body": "Thường mất khoảng một phút. Bạn có thể xem kết quả trong mục Bài đã nộp.",
       "later": "Để sau, làm bài khác",

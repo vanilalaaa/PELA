@@ -72,7 +72,8 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
     if (url.includes('/app-reports') && server.isScenario(APP_REPORT_OFFLINE_SCENARIO)) return Promise.reject(new TypeError('Network request failed'));
     return server.fetch(input, init);
   };
-  registerWritingHandlers(server, { learnerLevel: () => AUTH_FIXTURE.me.cefrLevel ?? null });
+  // Cùng nguồn cấp với Home, Lộ trình (đổi cấp ở bản mock thì Writing đổi theo).
+  registerWritingHandlers(server, { learnerLevel: () => levels.currentLevel(), learnerInterests: () => levels.state().interests });
   // Học chính (UC-06, UC-07): một mô hình tiến độ chung cho Home, Lộ trình, Bài học và Final Test; cấp theo server giả.
   const learnerLevel = () => levels.currentLevel();
   registerRoadmapHandlers(server, { learnerLevel, model: learning });
