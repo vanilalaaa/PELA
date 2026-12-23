@@ -106,7 +106,7 @@ docker run --env-file backend/.env.prod -p 8080:8080 pela-backend
 |---|---|---|
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | có | Session pooler hoặc Direct connection, không dùng Transaction pooler |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | có | |
-| `SUPABASE_JWT_ISSUER`, `SUPABASE_JWKS_URL` | có | |
+| `SUPABASE_JWT_ISSUER`, `SUPABASE_JWKS_URL` | có | đổi loại khóa ký ở Supabase thì đọc mục "Đổi khóa ký JWT" |
 | `GEMINI_API_KEY` | có | |
 | `CORS_ALLOWED_ORIGINS` | có | origin của admin-web, cách nhau bởi dấu phẩy |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM` | không | thiếu `SMTP_HOST` thì OTP và email chỉ được ghi log, không gửi |
@@ -120,3 +120,14 @@ Trước lần triển khai đầu:
 - Nên chạy **một** container: job nền (chấm Writing, bảng xếp hạng, nhắc học, dọn dẹp) chạy ngay trong backend, chưa thử khi chạy
   nhiều bản cùng lúc.
 - Đặt reverse proxy có HTTPS ở trước. Kiểm tra sống bằng `GET /actuator/health`.
+
+### Đổi khóa ký JWT
+
+Backend chỉ nhận access token ký bằng thuật toán khai ở `spring.security.oauth2.resourceserver.jwt.jws-algorithms`, hiện là
+`ES256` (API-81).
+
+- Xoay sang khóa mới **cùng loại** ES256: không phải sửa gì, khóa mới lấy từ JWKS.
+- Đổi sang **loại khóa khác** (ví dụ RS256): không sửa cấu hình thì mọi API cần đăng nhập trả 401 `INVALID_TOKEN`. Trước khi
+  đổi, khai cả hai (`jws-algorithms: ES256,RS256`) trong `application.yml` và `application-prod.yml`, sửa
+  `SupabaseJwtAlgorithmTest` rồi triển khai; khi token cũ đã hết hạn thì bỏ thuật toán cũ.
+- Không dùng HS256 / JWT secret (AGENTS.md mục 7).
