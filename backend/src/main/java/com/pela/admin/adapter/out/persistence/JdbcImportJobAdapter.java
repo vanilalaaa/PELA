@@ -106,11 +106,31 @@ public class JdbcImportJobAdapter implements ImportJobPort {
 
     @Override
     public Optional<StoredJob> find(UUID jobId) {
+        return select("", jobId);
+    }
+
+    @Override
+    public Optional<StoredJob> lockPreviewReady(UUID jobId) {
+        return select(" AND kind = 'listening_csv' AND status = 'preview_ready' FOR UPDATE", jobId);
+    }
+
+    @Override
+    public java.util.Map<UUID, String> fileNames(java.util.Collection<UUID> jobIds) {
+        java.util.Map<UUID, String> names = new java.util.HashMap<>();
+        jdbc.query("SELECT job_id, files -> 0 ->> 'filename' FROM import_job WHERE job_id = ANY (?)",
+                ps -> ps.setArray(1, ps.getConnection().createArrayOf("uuid", jobIds.toArray())), rs -> {
+                    if (rs.getString(2) != null) {
+                        names.put(rs.getObject(1, UUID.class), rs.getString(2));
+                    }
+                });
+        return names;
+    }
+
+    private Optional<StoredJob> select(String suffix, UUID jobId) {
         return jdbc.query("""
                 SELECT job_id, kind, status, files::text, attempts, error, created_by, created_at, finished_at,
                        preview::text, warnings::text
-                FROM import_job WHERE job_id = ?
-                """, (rs, i) -> {
+                FROM import_job WHERE job_id = ?""" + suffix, (rs, i) -> {
                     List<SourceFile> files = read(rs.getString(4), new TypeReference<List<SourceFile>>() { });
                     Preview preview = rs.getString(10) == null ? null : read(rs.getString(10), new TypeReference<Preview>() { });
                     List<Issue> warnings = rs.getString(11) == null ? List.of()
