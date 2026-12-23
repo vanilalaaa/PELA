@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canBanReport, canIgnoreReport, canViewTargetAccount, relatedItemPath } from './reportActions'
+import { canBanReport, canIgnoreReport, canViewTargetAccount, relatedItemPath, needsTargetLookup } from './reportActions'
 import type { TargetStatus, UserReport } from './types'
 
 const report = (status: UserReport['status'], target: TargetStatus): UserReport => ({
@@ -39,9 +39,17 @@ describe('luật thao tác Report theo trạng thái', () => {
   })
 
   it('đường dẫn Question Bank chỉ có cho loại đã có trang; loại khác ẩn nút', () => {
-    expect(relatedItemPath({ kind: 'listening_clip', id: 'abc', title: null })).toBe('/question-bank/listening/abc')
-    expect(relatedItemPath({ kind: 'lesson_question', id: 'abc', title: null })).toBeNull()
-    expect(relatedItemPath({ kind: 'writing_prompt', id: 'abc', title: null })).toBeNull()
+    expect(relatedItemPath({ kind: 'clip', id: 'abc', title: null })).toBe('/question-bank/listening/abc')
+    expect(relatedItemPath({ kind: 'question', id: 'abc', title: null })).toBeNull()
     expect(relatedItemPath(null)).toBeNull()
+  })
+})
+
+describe('needsTargetLookup', () => {
+  it('chỉ khi đang bị đình chỉ mà server không trả ngày hết hạn (API-74)', () => {
+    expect(needsTargetLookup({ status: 'suspended', suspendedUntil: undefined })).toBe(true)
+    expect(needsTargetLookup({ status: 'suspended', suspendedUntil: null })).toBe(false)
+    expect(needsTargetLookup({ status: 'suspended', suspendedUntil: '2026-12-30T00:00:00Z' })).toBe(false)
+    expect(needsTargetLookup({ status: 'active', suspendedUntil: undefined })).toBe(false)
   })
 })

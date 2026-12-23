@@ -1,7 +1,7 @@
 import data from '@pela/fixtures/mock/reports-admin.json'
 import { addDays, todayVn } from '@/core/format'
 import type { AccountDirectory, DirectoryEntry, DirectorySuspend } from './accountDirectory'
-import type { AppReportDto, ReportReasonDto } from '../pendingContracts'
+import type { AppCategory, AppSource, ReportReason } from '../../application/types'
 
 /** Kho trong bộ nhớ của server giả Report; có thể lưu vào localStorage để sống qua lần tải lại trang. */
 
@@ -9,7 +9,7 @@ export interface StoredUserReport {
   reportId: string
   reporterId: string
   targetId: string
-  reason: ReportReasonDto
+  reason: ReportReason
   note: string | null
   status: 'open' | 'actioned' | 'dismissed'
   createdAt: string
@@ -18,7 +18,23 @@ export interface StoredUserReport {
   resolvedAt: string | null
 }
 
-export type StoredAppReport = Omit<AppReportDto, 'reporter'> & { reporterId: string | null }
+/** Bản ghi báo lỗi trong kho giả (như bảng `app_report`); server giả đổi sang `AdminAppReport` của openapi khi trả. */
+export interface StoredAppReport {
+  reportId: string
+  createdAt: string
+  category: AppCategory
+  source: AppSource
+  message: string
+  status: 'open' | 'resolved' | 'dismissed'
+  context: { screen: string; appVersion: string; platform: string; device: string; os: string }
+  reporterId: string | null
+  /** `type` như openapi: `question` | `clip`. */
+  related: { type: 'question' | 'clip'; id: string; title: string | null } | null
+  /** Ảnh chụp (data URI mẫu); null khi không có hoặc đã xóa khi report đóng (DI-7). */
+  screenshot: { url: string } | null
+  resolutionNote: string | null
+  resolvedAt: string | null
+}
 
 export interface StoredAccount extends DirectoryEntry {
   suspendReason: string | null
@@ -36,7 +52,7 @@ export interface StorageLike {
   setItem(key: string, value: string): void
 }
 
-const KEY = 'pela.admin.mock.reports.v1'
+const KEY = 'pela.admin.mock.reports.v2'
 const DAY = 86_400_000
 const pad = (n: number) => String(n).padStart(12, '0')
 
@@ -50,6 +66,9 @@ export function refId(ref: string): string {
 export const userReportId = (k: number) => `0e7e0000-0000-4000-8000-${pad(k)}`
 export const appReportId = (k: number) => `a99e0000-0000-4000-8000-${pad(k)}`
 const dayAt = (nowMs: number, daysAgo: number, time: string) => `${addDays(todayVn(nowMs), -daysAgo)}T${time}:00+07:00`
+
+/** Dữ liệu mẫu ghi `kind` kiểu cũ (`listening_clip`, …): bài nghe là `clip`, còn lại là `question` (openapi `related.type`). */
+const toRelated = (x: { kind: string; id: string; title: string | null }): StoredAppReport['related'] => ({ type: x.kind === 'listening_clip' ? 'clip' : 'question', id: x.id, title: x.title })
 
 /** Ảnh chụp mẫu: SVG nhỏ, không có chữ. */
 export function screenshotDataUri(seed: number): string {
@@ -80,7 +99,7 @@ export function seedData(nowMs: number): MockData {
       reportId: userReportId(r.k),
       reporterId: refId(r.reporter),
       targetId: refId(r.target),
-      reason: r.reason as ReportReasonDto,
+      reason: r.reason as ReportReason,
       note: 'note' in r ? (r.note as string) : null,
       status: r.status as StoredUserReport['status'],
       createdAt,
@@ -95,15 +114,14 @@ export function seedData(nowMs: number): MockData {
     return {
       reportId: appReportId(r.k),
       createdAt,
-      category: r.category as AppReportDto['category'],
-      source: r.source as AppReportDto['source'],
+      category: r.category as AppCategory,
+      source: r.source as AppSource,
       message: r.message,
-      status: r.status as AppReportDto['status'],
+      status: r.status as StoredAppReport['status'],
       context: { screen: r.screen, appVersion: r.appVersion, platform: r.platform, device: r.device, os: r.os },
       reporterId: r.reporter ? refId(r.reporter) : null,
-      related: 'related' in r ? (r.related as AppReportDto['related']) : null,
-      screenshot: 'screenshot' in r && r.screenshot ? { url: screenshotDataUri(r.k), fileName: (r.screenshot as { fileName: string }).fileName, sizeBytes: (r.screenshot as { sizeBytes: number }).sizeBytes } : null,
-      screenshotRemoved: 'screenshotRemoved' in r ? Boolean(r.screenshotRemoved) : false,
+      related: 'related' in r && r.related ? toRelated(r.related as { kind: string; id: string; title: string | null }) : null,
+      screenshot: 'screenshot' in r && r.screenshot ? { url: screenshotDataUri(r.k) } : null,
       resolutionNote: 'resolutionNote' in r ? (r.resolutionNote as string) : null,
       resolvedAt: closed ? new Date(Date.parse(createdAt) + 3_600_000).toISOString() : null,
     }

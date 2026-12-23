@@ -7,6 +7,7 @@ import { canUnsuspend, partition } from '../application/learnerActions'
 import { mapLearnerError } from '../application/learnerErrors'
 import type { Learner } from '../application/types'
 import { learnerFailureText } from './learnerErrorText'
+import { skipText } from './skipText'
 import { useInvalidateLearners } from './useLearnersData'
 
 /** Gỡ đình chỉ một hoặc nhiều tài khoản có xác nhận (UC-16 bước 4, A1). Chỉ tài khoản đang bị đình chỉ được gửi; dòng khác bị bỏ qua và báo. */
@@ -25,7 +26,7 @@ export function UnsuspendLearnersDialog({ targets, onClose, onDone }: { targets:
         notify.error(t('learners.actions.noneUnsuspended'))
         return
       }
-      notify.success(out.skipped > 0 ? t('learners.actions.unsuspendedWithSkipped', { done: out.done, skipped: out.skipped }) : t('learners.actions.unsuspended', { count: out.done }))
+      notify.success(out.skipped.length > 0 ? t('learners.actions.unsuspendedWithSkipped', { done: out.done, skipped: skipText(out.skipped, t) }) : t('learners.actions.unsuspended', { count: out.done }))
       onDone?.()
       onClose()
     },

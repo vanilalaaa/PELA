@@ -97,6 +97,21 @@ describe('Danh sách Tài khoản người học', () => {
     expect(router.state.location.search).toContain('sort=fullName%3Aasc')
   })
 
+  it('cột Bài hoàn thành không có nút sắp xếp (openapi không nhận); URL cũ ?sort=lessonsCompleted bị bỏ, bảng vẫn tải theo mặc định', async () => {
+    const mock = createMockLearners()
+    const list = vi.spyOn(mock.learners, 'list')
+    setup('/learners?sort=lessonsCompleted%3Adesc', { mock })
+    await screen.findByRole('table')
+    expect(dataRows()).toHaveLength(20)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: t('table.sortBy', { column: t('learners.list.cols.lessons') }) })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: t('table.sortBy', { column: t('learners.list.cols.email') }) })).toBeInTheDocument()
+    expect(list.mock.calls.every(([q]) => q.sort === null || q.sort.field !== 'lessonsCompleted')).toBe(true)
+    // Mặc định: mới đăng ký lên đầu.
+    const newest = (await mock.learners.list({ q: '', status: null, cefrLevel: null, from: null, to: null, sort: null, page: 1, pageSize: 20 })).items[0]!
+    expect(within(dataRows()[0]!).getByText(newest.fullName)).toBeInTheDocument()
+  })
+
   it('kỳ Tuần: đặt khoảng ngày 27/11–03/12, nằm trên URL, kết quả khớp server; sửa ngày thì bỏ chọn kỳ; Xóa bộ lọc bỏ cả kỳ', async () => {
     const mock = createMockLearners()
     const { user, router } = setup('/learners', { mock })

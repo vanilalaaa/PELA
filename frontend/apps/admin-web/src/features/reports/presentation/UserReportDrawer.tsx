@@ -8,11 +8,11 @@ import { Drawer } from '@/core/ui/drawer'
 import { EmptyState } from '@/core/ui/empty-state'
 import { ErrorState } from '@/core/ui/error-state'
 import { Skeleton } from '@/core/ui/skeleton'
-import { canBanReport, canIgnoreReport, canViewTargetAccount } from '../application/reportActions'
+import { canBanReport, canIgnoreReport, canViewTargetAccount, needsTargetLookup } from '../application/reportActions'
 import { mapReportError } from '../application/reportErrors'
 import type { UserReport } from '../application/types'
 import { ReportResultBadge, useTargetNotice } from './ReportTargetCell'
-import { useUserReport } from './useReportsData'
+import { useTargetAccount, useUserReport } from './useReportsData'
 
 const STATUS_TONE = { open: 'warning', actioned: 'danger', dismissed: 'neutral' } as const
 
@@ -27,7 +27,10 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 function Content({ report, onBan, onIgnore }: { report: UserReport; onBan: (r: UserReport) => void; onIgnore: (r: UserReport) => void }) {
   const { t } = useTranslation()
-  const notice = useTargetNotice(report.target)
+  // API-74: report không kèm ngày hết hạn đình chỉ thì lấy từ chi tiết tài khoản; chưa có thì ghi "Đang bị đình chỉ".
+  const lookup = useTargetAccount(report.target.userId, needsTargetLookup(report.target))
+  const target = lookup.data && lookup.data.status === 'suspended' ? { ...report.target, suspendedUntil: lookup.data.suspendedUntil } : report.target
+  const notice = useTargetNotice(target)
   const closed = report.status !== 'open'
   return (
     <>

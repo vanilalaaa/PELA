@@ -23,7 +23,7 @@ describe('wireLearners', () => {
     const calls: string[] = []
     const fetchFn = vi.fn(async (req: Request) => {
       calls.push(`${req.method} ${new URL(req.url).pathname}${new URL(req.url).search}`)
-      return new Response(JSON.stringify({ items: [], total: 0, deletionGraceDays: 30 }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      return new Response(JSON.stringify({ items: [], page: 1, limit: 20, total: 0 }), { status: 200, headers: { 'Content-Type': 'application/json' } })
     })
     const client = createPelaClient('https://api.example.test/v1', [], { fetch: fetchFn })
     const loadMock = vi.fn()
@@ -36,11 +36,12 @@ describe('wireLearners', () => {
     expect(Object.fromEntries(url.searchParams)).toEqual({
       q: 'an',
       status: 'suspended',
-      registeredFrom: '2026-12-01T00:00:00+07:00',
-      registeredTo: '2026-12-04T00:00:00+07:00',
+      // C15: ngày yyyy-mm-dd theo giờ Việt Nam, tính cả hai đầu; cỡ trang là `limit` (C1).
+      from: '2026-12-01',
+      to: '2026-12-03',
       sort: 'createdAt:desc',
       page: '1',
-      pageSize: '20',
+      limit: '20',
     })
   })
 })

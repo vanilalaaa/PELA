@@ -31,7 +31,6 @@ export const stubDashboard = (overrides: Partial<DashboardUseCases> = {}): Dashb
 })
 
 export const stubAppRatings = (overrides: Partial<AppRatingsUseCases> = {}): AppRatingsUseCases => ({
-  capabilities: { starsFilter: false, weekRange: false, reviewer: false },
   list: notStubbed('appRatings.list'),
   ...overrides,
 })

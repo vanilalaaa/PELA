@@ -46,3 +46,8 @@ export const filledStars = (average: number | null): number => (average === null
 export function formatSigned(value: number): string {
   return `${value > 0 ? '+' : value < 0 ? '−' : ''}${formatNumber(Math.abs(value), Number.isInteger(value) ? 0 : 1)}`
 }
+
+/** Cột Học viên chỉ hiện khi server có trả `reviewer` (trường tùy chọn của openapi, API-72); null vẫn tính là có (tài khoản đã xóa). */
+export function hasReviewerField(items: readonly { reviewer: unknown }[]): boolean {
+  return items.some((i) => i.reviewer !== undefined)
+}

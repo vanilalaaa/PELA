@@ -66,7 +66,7 @@ export function LearnersPage() {
     { id: 'email', header: t('learners.list.cols.email'), cell: (r) => r.email, sortable: true, truncate: true, width: '16rem', titleText: (r) => r.email },
     { id: 'createdAt', header: t('learners.list.cols.registered'), cell: (r) => <span className="whitespace-nowrap">{formatDate(r.registeredAt)}</span>, sortable: true },
     { id: 'cefrLevel', header: t('learners.list.cols.level'), cell: (r) => r.cefrLevel ?? t('learners.list.noLevel'), sortable: true },
-    { id: 'lessonsCompleted', header: t('learners.list.cols.lessons'), cell: (r) => formatNumber(r.lessonsCompleted), sortable: true, align: 'right' },
+    { id: 'lessonsCompleted', header: t('learners.list.cols.lessons'), cell: (r) => formatNumber(r.lessonsCompleted), align: 'right' },
     { id: 'status', header: t('learners.list.cols.status'), cell: (r) => <LearnerStatusCell learner={r} />, sortable: true },
   ]
 

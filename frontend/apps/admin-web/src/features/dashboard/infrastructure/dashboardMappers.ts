@@ -1,7 +1,7 @@
 import { toActivityEntry } from '@/core/application/adminActivity'
 import { toLevelBars } from '../application/dashboardStats'
 import type { AppRating, DashboardData, DashboardRange, RatingRange, RatingsPage } from '../application/types'
-import type { DashboardDto, RatingsDto } from './pendingContracts'
+import type { DashboardDto, RatingsDto } from './dashboardDtos'
 
 const RANGES: readonly DashboardRange[] = ['week', 'month', 'year']
 

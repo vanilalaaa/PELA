@@ -59,9 +59,10 @@ function Content({ report, onResolve, onDismiss }: { report: AppReport; onResolv
       {report.screenshot ? (
         <figure className="mt-4">
           <figcaption className="mb-1.5 text-caption font-bold text-gray-500">{t('reports.app.drawer.screenshot')}</figcaption>
-          <img src={report.screenshot.url} alt={t('reports.app.drawer.screenshotAlt', { name: report.screenshot.fileName })} className="max-h-80 w-full rounded-2xl border border-gray-200 object-contain" />
+          <img src={report.screenshot.url} alt={t('reports.app.drawer.screenshotAlt')} className="max-h-80 w-full rounded-2xl border border-gray-200 object-contain" />
         </figure>
-      ) : report.screenshotRemoved ? (
+      ) : report.status !== 'open' ? (
+        // DI-7: ảnh chụp (nếu có) bị xóa khi đóng; openapi không cho biết báo lỗi từng có ảnh hay không nên nói chung.
         <p className="mt-4 rounded-2xl bg-gray-50 p-3.5 text-center font-semibold text-gray-500">{t('reports.app.drawer.screenshotRemoved')}</p>
       ) : null}
       {isOpenAppReport(report) ? (

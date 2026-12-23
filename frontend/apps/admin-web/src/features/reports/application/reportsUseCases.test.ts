@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { ReportsPort } from './ports'
 import { createReportsUseCases } from './reportsUseCases'
-import type { AppReport, TargetStatus, UserReport } from './types'
+import type { AppReport, TargetStatus, UserReport, UserReportQuery } from './types'
 
 const report = (id: string, status: UserReport['status'] = 'open', target: TargetStatus = 'active'): UserReport => ({
   reportId: id,
@@ -27,7 +27,6 @@ const app = (status: AppReport['status']): AppReport => ({
   reporter: null,
   related: null,
   screenshot: null,
-  screenshotRemoved: false,
   resolutionNote: null,
   resolvedAt: null,
 })
@@ -36,7 +35,7 @@ function make(bulkIgnore = true) {
   const port = {
     ban: vi.fn(async () => ({ suspendedUntil: null, closedReports: 2 })),
     ignore: vi.fn(async () => undefined),
-    ignoreMany: vi.fn(async (ids: string[]) => ({ ignored: ids.length })),
+    ignoreMany: vi.fn(async (ids: string[]) => ({ succeeded: ids.length, skipped: 0 })),
     resolveApp: vi.fn(async () => undefined),
     dismissApp: vi.fn(async () => undefined),
   }
@@ -44,6 +43,15 @@ function make(bulkIgnore = true) {
 }
 
 describe('reportsUseCases', () => {
+  it('danh sách report: chỉ gửi sắp xếp theo enum openapi, trường khác bỏ để server dùng mặc định', async () => {
+    const listUser = vi.fn(async (_q: UserReportQuery) => ({ items: [], total: 0, counts: null }))
+    const uc = createReportsUseCases({ listUser } as unknown as ReportsPort, { bulkIgnore: true })
+    const base = { group: 'open', reason: null, from: null, to: null, page: 1, pageSize: 20 } as const
+    await uc.listUser({ ...base, sort: { field: 'createdAt', dir: 'asc' } })
+    await uc.listUser({ ...base, sort: { field: 'reason', dir: 'asc' } })
+    expect(listUser.mock.calls.map(([q]) => q.sort)).toEqual([{ field: 'createdAt', dir: 'asc' }, null])
+  })
+
   it('đình chỉ: chỉ khi report mở và người bị report đang hoạt động, ngược lại không gọi server', async () => {
     const { port, uc } = make()
     await expect(uc.ban(report('r1'), { days: 7, reason: 'x' })).resolves.toEqual({ suspendedUntil: null, closedReports: 2 })
