@@ -37,6 +37,12 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
   const [banner, setBanner] = useState<ImportFailure | null>(null)
   const [deleteIndex, setDeleteIndex] = useState<number | null>(null)
   const [reprocessing, setReprocessing] = useState<number | null>(null)
+  // Khóa thẻ vì bản trên server đã đổi: chỉ mở khi tải lại thành công (tải lại lỗi, vd. mất mạng, vẫn giữ khóa).
+  const [staleLock, setStaleLock] = useState(false)
+  const fail = useCallback((failure: ImportFailure) => {
+    setBanner(failure)
+    if (needsReload(failure)) setStaleLock(true)
+  }, [])
 
   const rules = useMemo(() => ({ topics: options.topics }), [options.topics])
   const clientIssues = useMemo(() => validateWritingItems(drafts, rules), [drafts, rules])
@@ -57,7 +63,7 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
       replace(out.items)
       notify.success(t('writing.card.reprocessed', { n: index + 1 }))
     },
-    onError: (error) => setBanner(mapImportError(error)),
+    onError: (error) => fail(mapImportError(error)),
     onSettled: () => setReprocessing(null),
   })
 
@@ -75,26 +81,27 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
       const failure = mapImportError(error)
       // Lỗi theo thẻ của server: hiện dưới ô. Lỗi AI (503): giữ nguyên bản xem trước để lưu lại.
       if (failure.kind === 'itemInvalid') setServerIssues(failure.issues)
-      setBanner(failure)
+      fail(failure)
       void qc.invalidateQueries({ queryKey: writingKeys.job(job.jobId) })
     },
   })
   const block = writingSaveBlock(job.status, drafts.length, issues)
 
-  // Bản xem trước vừa bị sửa ở nơi khác (409 khi lưu hoặc khi tự lưu): khóa các thẻ tới khi tải lại, để không lần gửi nào
-  // mang bản nháp cũ đè lên bản của Admin khác.
-  const stale = (banner !== null && needsReload(banner)) || (status === 'failed' && syncFailure !== null && needsReload(syncFailure))
+  // Bản xem trước vừa bị sửa ở nơi khác (409 khi lưu hoặc khi tự lưu): khóa các thẻ tới khi tải lại thành công, để không lần
+  // gửi nào mang bản nháp cũ đè lên bản của Admin khác.
+  const stale = staleLock || (status === 'failed' && syncFailure !== null && needsReload(syncFailure))
   const [reloading, setReloading] = useState(false)
-  /** Tải lại: đọc job mới từ server và thay toàn bộ thẻ; mọi thay đổi chưa lưu ở máy này bị bỏ. */
+  /** Tải lại: đọc job mới từ server và thay toàn bộ thẻ; mọi thay đổi chưa lưu ở máy này bị bỏ. Lỗi thì giữ thẻ và khóa. */
   const reload = async () => {
     setReloading(true)
     try {
       const fresh = await qc.fetchQuery({ queryKey: writingKeys.job(job.jobId), queryFn: () => writing.import.getImport(job.jobId), staleTime: 0 })
       reset(fresh.items)
       setBanner(null)
+      setStaleLock(false)
       setServerIssues([])
     } catch (error) {
-      setBanner(mapImportError(error))
+      fail(mapImportError(error))
     } finally {
       setReloading(false)
     }
@@ -134,7 +141,8 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
         <div className="mx-7 mt-5">
           <InlineAlert>
             <span>{writingFailureText(banner, t)}</span>
-            {needsReload(banner) ? (
+            {/* Lỗi nào cũng giữ nút Tải lại khi thẻ đang khóa (vd. tải lại vừa lỗi mạng). */}
+            {stale ? (
               <Button variant="secondary" size="sm" className="ml-3" disabled={reloading} onClick={() => void reload()}>
                 {t('writing.preview.reload')}
               </Button>
