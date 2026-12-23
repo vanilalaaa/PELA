@@ -53,7 +53,8 @@ class ScheduledJobsTest {
     void findsTheKnownJobs() {
         assertThat(jobs().map(m -> m.getDeclaringClass().getSimpleName())).contains("SuspensionReleaseJob",
                 "WritingGradingJob", "LeaderboardRecomputeJob", "NotificationPurgeJob", "ImportSourcePurgeJob",
-                "ScreenshotCleanupJob", "UnusedScreenshotPurgeJob", "AccountPurgeJob", "SyncLogPurgeJob", "SyncConflictPurgeJob");
+                "ScreenshotCleanupJob", "UnusedScreenshotPurgeJob", "AccountPurgeJob",
+                "UserReportPurgeJob", "AppReportPurgeJob", "SyncLogPurgeJob", "SyncConflictPurgeJob");
     }
 
     @ParameterizedTest
