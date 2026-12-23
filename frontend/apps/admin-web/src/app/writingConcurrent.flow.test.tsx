@@ -45,6 +45,7 @@ describe('409 IMPORT_PREVIEW_CHANGED: Tải lại lấy bản của server', () 
     fireEvent.click(saveButton())
     const reload = await screen.findByRole('button', { name: t('writing.preview.reload') })
     expect(textBox(0)).toBeDisabled()
+    expect(saveButton()).toBeDisabled()
 
     fireEvent.click(reload)
     await waitFor(() => expect(textBox(1)).toHaveValue(fromB))

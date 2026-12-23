@@ -195,7 +195,7 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
         />
       ))}
       <div className="h-6" />
-      <SaveBar ns="writing" block={block} sync={status} saving={save.isPending} onSave={() => !stale && save.mutate()} />
+      <SaveBar ns="writing" block={stale ? { kind: 'readOnly' } : block} sync={status} saving={save.isPending} onSave={() => save.mutate()} />
       <ConfirmDialog
         open={deleteIndex !== null}
         onOpenChange={(open) => !open && setDeleteIndex(null)}
