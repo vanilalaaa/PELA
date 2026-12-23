@@ -60,6 +60,8 @@ export function useSessionBootstrap() {
     // Lưu ảnh chụp khi tài khoản hoặc bước onboarding đổi; đăng xuất thì xoá.
     const unsubscribeStore = useSession.subscribe((state, prev) => {
       if (state.status === 'signedOut' && prev.status !== 'signedOut') void sessionSnapshots.clear().catch(() => undefined);
+      // Đăng xuất, xóa tài khoản, phiên hết hạn: quên tài khoản Google đã chọn để lần sau được chọn lại.
+      if (state.status === 'signedOut' && prev.status === 'signedIn') void auth.signOutGoogle();
       if (state.status === 'signedIn' && state.me && (state.me !== prev.me || state.onboardingEntry !== prev.onboardingEntry)) {
         void sessionSnapshots.save({ me: state.me, onboardingEntry: state.onboardingEntry }).catch(() => undefined);
       }
