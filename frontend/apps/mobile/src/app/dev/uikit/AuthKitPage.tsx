@@ -40,6 +40,7 @@ export function AuthKitPage() {
         <View style={{ flexDirection: 'row', gap: theme.spacing['2sm'] }}>
           <SocialButton provider="google" label="Google" onPress={() => {}} />
           <SocialButton provider="google" label="Google" disabled />
+          <SocialButton provider="google" label="Google" loading />
         </View>
       </Section>
 

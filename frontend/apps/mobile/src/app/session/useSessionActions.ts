@@ -91,6 +91,17 @@ export function useSessionActions() {
     [auth, onboarding],
   );
 
+  /** Đăng nhập Google (UC-01 3.0): người dùng hủy thì không đổi gì; người mới vào khảo sát như đăng nhập thường. */
+  const loginWithGoogle = useCallback(
+    async (remember = true) => {
+      const me = await auth.loginWithGoogle({ remember });
+      if (!me) return;
+      const status = await onboarding.getStatus();
+      useSession.getState().signIn(me, onboardingEntry(status));
+    },
+    [auth, onboarding],
+  );
+
   const logout = useCallback(async () => {
     try {
       await auth.logout();
@@ -99,5 +110,5 @@ export function useSessionActions() {
     }
   }, [auth]);
 
-  return { login, logout, completeOnboarding: useSession.getState().completeOnboarding };
+  return { login, loginWithGoogle, logout, completeOnboarding: useSession.getState().completeOnboarding };
 }

@@ -11,7 +11,6 @@ import {
   PasswordStrength,
   Screen,
   ScreenHeader,
-  SocialButton,
   Button,
 } from '../../../core/ui/components';
 import { PelaIcon, UIIcon } from '../../../core/ui/icons';
@@ -21,6 +20,8 @@ import { AuthAlert } from './AuthAlert';
 import { AuthFooterLink } from './AuthFooterLink';
 import { OfflineNotice } from './OfflineNotice';
 import { FULL_NAME_MAX, EMAIL_MAX, PASSWORD_MAX } from './authForms';
+import { GoogleSignInRow } from './GoogleSignInRow';
+import { useGoogleLogin } from './useGoogleLogin';
 import { useRegisterViewModel } from './useRegisterViewModel';
 
 /** 02 Register / 03 Register Error (Figma 612:14374, 612:14505). */
@@ -35,6 +36,8 @@ export function RegisterScreen() {
     return key ? t(`auth.validation.${key}`) : undefined;
   };
   const goLogin = () => nav.replace('Login');
+  // Đăng ký bằng Google: lần đầu server tạo tài khoản với email đã xác minh, luôn lưu phiên (UC-01 3.0).
+  const google = useGoogleLogin();
 
   return (
     <Screen contentStyle={{ gap: 14 }}>
@@ -150,9 +153,7 @@ export function RegisterScreen() {
         testID="register-submit"
       />
       <DividerText label={t('auth.orContinueWith')} />
-      <View style={{ flexDirection: 'row' }}>
-        <SocialButton provider="google" label="Google" disabled accessibilityLabel={t('auth.googleUnavailable')} />
-      </View>
+      <GoogleSignInRow google={google} testID="register-google" />
       <AuthFooterLink prompt={t('auth.registerScreen.haveAccount')} action={t('auth.login')} onPress={goLogin} testID="register-to-login" />
     </Screen>
   );

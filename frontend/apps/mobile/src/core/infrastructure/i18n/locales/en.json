@@ -86,6 +86,7 @@
     "resetSocial": "Reset friends",
     "resetAccount": "Reset account",
     "toggleGoogle": "Toggle Google account (mock)",
+    "googleAccount": "Result of the Google button (mock)",
     "textAreaPlaceholder": "Write your answer here",
     "textAreaCounter": "{{n}}/{{max}} words",
     "textAreaOver": "Sample text over the word limit.",
@@ -275,6 +276,8 @@
     "fullName": "Full name",
     "confirmPassword": "Confirm password",
     "googleUnavailable": "Sign in with Google, not available yet",
+    "googleSignIn": "Sign in with Google",
+    "googleSigningIn": "Signing in with Google",
     "offline": "You're offline. Connect to the internet to continue.",
     "welcome": {
       "tagline": "Personalized English Learning App"
@@ -324,6 +327,9 @@
       "providerUnavailable": "Sign-in is temporarily unavailable. Try again in a few minutes.",
       "unknown": "Something went wrong. Try again later.",
       "tooManyRequestsWait": "Too many attempts. Try again in {{seconds}} seconds.",
+      "googlePlayServices": "This device does not have a suitable version of Google Play Services. Please update Google Play Services and try again.",
+      "googleRejected": "Your Google account could not be verified. Please try again.",
+      "googleConfig": "Google sign-in is having a problem. Please try again later.",
       "invalidOtp": "The code is incorrect or has expired. Check your email or resend the code.",
       "resetExpired": "Your password reset session has expired. Resend the code to continue."
     },

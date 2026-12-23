@@ -2,9 +2,9 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, InlineAlert } from '../../../core/ui/components';
 import { formatDate, formatDateTime } from '../../../core/ui/logic/dateFormat';
-import type { ForgotAlert, LoginAlert, OtpAlert, RegisterAlert, ResetAlert } from './authForms';
+import type { ForgotAlert, GoogleLoginAlert, LoginAlert, OtpAlert, RegisterAlert, ResetAlert } from './authForms';
 
-export type AnyAuthAlert = LoginAlert | RegisterAlert | ForgotAlert | OtpAlert | ResetAlert;
+export type AnyAuthAlert = LoginAlert | RegisterAlert | ForgotAlert | OtpAlert | ResetAlert | GoogleLoginAlert;
 
 /**
  * Banner lỗi của form Auth (Figma 03/06; các lỗi GAP-6 dùng cùng mẫu). `onLogin`: nút "Đăng nhập" khi
