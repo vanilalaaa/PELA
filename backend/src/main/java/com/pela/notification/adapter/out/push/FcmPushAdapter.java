@@ -7,6 +7,7 @@ import com.pela.notification.application.port.out.PushPort;
 import java.io.IOException;
 import java.net.URI;
 import java.time.Duration;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
@@ -18,13 +19,15 @@ import org.springframework.web.client.RestClientResponseException;
 
 /**
  * FCM HTTP v1, chỉ Android (SI-4, ADR 0009). Gửi trên luồng nền để thao tác của learner không phải chờ FCM. Tin chỉ có
- * {@code data}: app tự dựng câu theo ngôn ngữ của thiết bị. FCM trả UNREGISTERED thì xoá token. Push lỗi không gửi lại:
+ * {@code data}: app tự dựng câu theo ngôn ngữ của thiết bị. FCM trả UNREGISTERED hoặc báo token sai dạng thì xoá token;
+ * SENDER_ID_MISMATCH thì giữ, vì đặt nhầm service account cũng ra lỗi này với mọi token. Push lỗi không gửi lại:
  * thông báo sự kiện đã có trong hộp thư. Không log token, id hay nội dung.
  */
 class FcmPushAdapter implements PushPort {
 
     private static final Logger log = LoggerFactory.getLogger(FcmPushAdapter.class);
     private static final String UNREGISTERED = "UNREGISTERED";
+    private static final String INVALID_ARGUMENT = "INVALID_ARGUMENT";
     private static final int UNAUTHORIZED = 401;
 
     private final RestClient client;
@@ -67,8 +70,9 @@ class FcmPushAdapter implements PushPort {
                 post(token, message);
             }
         } catch (RestClientResponseException e) {
-            String code = errorCode(e);
-            if (UNREGISTERED.equals(code)) {
+            JsonNode error = error(e);
+            String code = errorCode(error);
+            if (UNREGISTERED.equals(code) || INVALID_ARGUMENT.equals(code) && aboutToken(error)) {
                 clear(token);
             } else {
                 log.warn("FCM rejected a push: type={}, status={}, code={}", message.type(),
@@ -89,24 +93,39 @@ class FcmPushAdapter implements PushPort {
     private void clear(String token) {
         try {
             devices.clearToken(token);
-            log.info("Removed an unregistered push token");
+            log.info("Removed an unusable push token");
         } catch (RuntimeException e) {
-            log.warn("Could not remove an unregistered push token: {}", e.getClass().getSimpleName());
+            log.warn("Could not remove an unusable push token: {}", e.getClass().getSimpleName());
         }
     }
 
     /** {@code error.details[].errorCode} của FCM; không có thì {@code error.status}. */
-    private String errorCode(RestClientResponseException e) {
+    private static String errorCode(JsonNode error) {
+        for (JsonNode detail : error.path("details")) {
+            if (detail.hasNonNull("errorCode")) {
+                return detail.get("errorCode").asText();
+            }
+        }
+        return error.path("status").asText("UNKNOWN");
+    }
+
+    private JsonNode error(RestClientResponseException e) {
         try {
-            JsonNode error = json.readTree(e.getResponseBodyAsByteArray()).path("error");
-            for (JsonNode detail : error.path("details")) {
-                if (detail.hasNonNull("errorCode")) {
-                    return detail.get("errorCode").asText();
+            return json.readTree(e.getResponseBodyAsByteArray()).path("error");
+        } catch (IOException ex) {
+            return json.missingNode();
+        }
+    }
+
+    /** INVALID_ARGUMENT cũng có thể do nội dung tin sai: chỉ kết luận token hỏng khi FCM nói rõ, kẻo xoá token còn tốt. */
+    private static boolean aboutToken(JsonNode error) {
+        for (JsonNode detail : error.path("details")) {
+            for (JsonNode violation : detail.path("fieldViolations")) {
+                if ("message.token".equals(violation.path("field").asText())) {
+                    return true;
                 }
             }
-            return error.path("status").asText("UNKNOWN");
-        } catch (IOException ex) {
-            return "UNKNOWN";
         }
+        return error.path("message").asText("").toLowerCase(Locale.ROOT).contains("registration token");
     }
 }

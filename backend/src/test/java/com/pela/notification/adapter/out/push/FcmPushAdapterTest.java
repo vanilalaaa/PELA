@@ -154,6 +154,39 @@ class FcmPushAdapterTest {
     }
 
     @Test
+    void malformedTokenIsRemoved() {
+        expectToken("at-1");
+        for (String error : new String[] {
+                "\"message\":\"The registration token is not a valid FCM registration token\"",
+                "\"details\":[{\"fieldViolations\":[{\"field\":\"message.token\"}]}]"}) {
+            server.expect(once(), requestTo(SEND_URI)).andRespond(withStatus(HttpStatus.BAD_REQUEST)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body("{\"error\":{\"status\":\"INVALID_ARGUMENT\"," + error + "}}"));
+        }
+        push.send(new PushMessage(List.of("bad-1", "bad-2"), "badge_earned", Map.of("type", "badge_earned")));
+        server.verify();
+        verify(devices).clearToken("bad-1");
+        verify(devices).clearToken("bad-2");
+    }
+
+    /** Nội dung tin sai hoặc đặt nhầm service account thì mọi token đều lỗi: không được xoá hàng loạt. */
+    @Test
+    void errorsThatAreNotAboutTheTokenKeepIt() {
+        expectToken("at-1");
+        server.expect(once(), requestTo(SEND_URI)).andRespond(withStatus(HttpStatus.BAD_REQUEST)
+                .contentType(MediaType.APPLICATION_JSON).body("""
+                        {"error":{"status":"INVALID_ARGUMENT","message":"Invalid value at 'message.data'",
+                          "details":[{"fieldViolations":[{"field":"message.data[0].value"}]}]}}"""));
+        server.expect(once(), requestTo(SEND_URI)).andRespond(withStatus(HttpStatus.FORBIDDEN)
+                .contentType(MediaType.APPLICATION_JSON).body("""
+                        {"error":{"status":"PERMISSION_DENIED","details":[{"errorCode":"SENDER_ID_MISMATCH"}]}}"""));
+        push.send(MESSAGE);
+        push.send(MESSAGE);
+        server.verify();
+        verify(devices, never()).clearToken(anyString());
+    }
+
+    @Test
     void otherErrorsKeepTheToken() {
         expectToken("at-1");
         server.expect(once(), requestTo(SEND_URI)).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE).body("busy"));

@@ -21,7 +21,7 @@ Lô F đã cho công tắc tắt cả thông báo trong app lẫn push. UC-27 A1
 ## Bổ sung 22/12/2026
 
 7. Adapter FCM HTTP v1 bật khi có `FCM_SERVICE_ACCOUNT_PATH`; không có, hoặc tệp đọc không được, thì ghi log. Gửi trên luồng
-   nền, không gửi lại khi lỗi. FCM trả `UNREGISTERED` thì xoá token. Tin chỉ có `data` nên app phải tự hiện thông báo, kể
+   nền, không gửi lại khi lỗi. FCM trả `UNREGISTERED` hoặc báo token sai dạng thì xoá token; `SENDER_ID_MISMATCH` thì giữ, vì đặt nhầm service account cũng ra lỗi này với mọi token. Tin chỉ có `data` nên app phải tự hiện thông báo, kể
    cả khi đang chạy nền.
 8. `friend_accepted`: báo người gửi lời mời khi bên kia chấp nhận (kể cả chấp nhận bằng cách mời lại). Không có công tắc
    riêng nên push theo công tắc "lời mời kết bạn".
