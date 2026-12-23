@@ -31,7 +31,7 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
   const { t } = useTranslation()
   const { writing } = useUseCases()
   const invalidate = useInvalidateWriting()
-  const { drafts, update, replace, flush, status, failure: syncFailure, hasUnsaved } = useWritingDraft(job)
+  const { drafts, update, replace, reset, flush, status, failure: syncFailure, hasUnsaved } = useWritingDraft(job)
   const qc = useQueryClient()
   const [serverIssues, setServerIssues] = useState<WritingIssue[]>([])
   const [banner, setBanner] = useState<ImportFailure | null>(null)
@@ -80,6 +80,25 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
   })
   const block = writingSaveBlock(job.status, drafts.length, issues)
 
+  // Bản xem trước vừa bị sửa ở nơi khác (409 khi lưu hoặc khi tự lưu): khóa các thẻ tới khi tải lại, để không lần gửi nào
+  // mang bản nháp cũ đè lên bản của Admin khác.
+  const stale = (banner !== null && needsReload(banner)) || (status === 'failed' && syncFailure !== null && needsReload(syncFailure))
+  const [reloading, setReloading] = useState(false)
+  /** Tải lại: đọc job mới từ server và thay toàn bộ thẻ; mọi thay đổi chưa lưu ở máy này bị bỏ. */
+  const reload = async () => {
+    setReloading(true)
+    try {
+      const fresh = await qc.fetchQuery({ queryKey: writingKeys.job(job.jobId), queryFn: () => writing.import.getImport(job.jobId), staleTime: 0 })
+      reset(fresh.items)
+      setBanner(null)
+      setServerIssues([])
+    } catch (error) {
+      setBanner(mapImportError(error))
+    } finally {
+      setReloading(false)
+    }
+  }
+
   const draftsRef = useRef(drafts)
   useEffect(() => {
     draftsRef.current = drafts
@@ -118,28 +137,32 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
           <InlineAlert>
             <span>{writingFailureText(banner, t)}</span>
             {needsReload(banner) ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                className="ml-3"
-                onClick={() => {
-                  setBanner(null)
-                  void invalidate()
-                }}
-              >
+              <Button variant="secondary" size="sm" className="ml-3" disabled={reloading} onClick={() => void reload()}>
                 {t('writing.preview.reload')}
               </Button>
             ) : null}
           </InlineAlert>
         </div>
       ) : null}
-      {status === 'failed' && syncFailure ? (
+      {status === 'failed' && syncFailure && !banner ? (
         <div className="mx-7 mt-5">
           <InlineAlert>
-            <span>{t('writing.preview.failed')}</span>
-            <Button variant="secondary" size="sm" className="ml-3" onClick={() => void flush()}>
-              {t('writing.preview.retry')}
-            </Button>
+            {needsReload(syncFailure) ? (
+              // Tự lưu bị từ chối vì bản trên server đã đổi: "Thử lại" sẽ gửi lại bản cũ, nên chỉ cho tải lại.
+              <>
+                <span>{writingFailureText(syncFailure, t)}</span>
+                <Button variant="secondary" size="sm" className="ml-3" disabled={reloading} onClick={() => void reload()}>
+                  {t('writing.preview.reload')}
+                </Button>
+              </>
+            ) : (
+              <>
+                <span>{t('writing.preview.failed')}</span>
+                <Button variant="secondary" size="sm" className="ml-3" onClick={() => void flush()}>
+                  {t('writing.preview.retry')}
+                </Button>
+              </>
+            )}
           </InlineAlert>
         </div>
       ) : null}
@@ -165,7 +188,7 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
           draft={draft}
           issues={issuesByCard.get(index) ?? NO_ISSUES}
           topics={options.topics}
-          locked={reprocessing === index}
+          locked={stale || reprocessing === index}
           reprocessing={reprocessing === index}
           inFileDuplicate={inSync && hasInFileDuplicate(job.warnings, index)}
           onChange={onChange}
@@ -174,7 +197,7 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
         />
       ))}
       <div className="h-6" />
-      <SaveBar ns="writing" block={block} sync={status} saving={save.isPending} onSave={() => save.mutate()} />
+      <SaveBar ns="writing" block={block} sync={status} saving={save.isPending} onSave={() => !stale && save.mutate()} />
       <ConfirmDialog
         open={deleteIndex !== null}
         onOpenChange={(open) => !open && setDeleteIndex(null)}
