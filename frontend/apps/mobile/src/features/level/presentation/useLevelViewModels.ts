@@ -10,7 +10,7 @@ import { resetSnapshotResources } from '../../../app/hooks/useSnapshotResource';
 import { createSingleFlight } from '../../../core/ui/logic/singleFlight';
 import { isWarning, remainingMs } from '../../../core/application/countdown';
 import type { CefrLevel } from '../../../domain/types';
-import { canStartLevelUp, inCooldown, isConflict, isCooldown, sortedOptions } from '../application/levelUseCases';
+import { canStartLevelUp, inCooldown, isConflict, isCooldown, sortedOptions, startErrorOf, type StartError } from '../application/levelUseCases';
 import { choose, currentQuestion, isLast, next, type LevelUpProgress } from '../application/levelUpProgress';
 import type { LevelOverview, LevelUpResult } from '../application/types';
 
@@ -26,7 +26,7 @@ export function useChangeLevelViewModel() {
   const [error, setError] = useState<LoadError | null>(null);
   const [target, setTarget] = useState<CefrLevel | null>(null);
   const [busy, setBusy] = useState<'start' | 'down' | null>(null);
-  const [actionError, setActionError] = useState<LoadError | null>(null);
+  const [actionError, setActionError] = useState<StartError | null>(null);
   const [localInProgress, setLocalInProgress] = useState<CefrLevel | null>(null);
   const [singleFlight] = useState(createSingleFlight);
 
@@ -78,8 +78,14 @@ export function useChangeLevelViewModel() {
           await level.start(userId, goal);
           onStarted();
         } catch (e) {
-          if (isCooldown(e)) void load();
-          else setActionError(errKind(e));
+          if (isCooldown(e)) {
+            void load();
+            return;
+          }
+          const err = startErrorOf(e);
+          // Cấp vừa đổi ở nơi khác: tải lại tùy chọn để danh sách đúng cấp mới.
+          if (err.kind === 'staleTarget') void load();
+          setActionError(err);
         } finally {
           setBusy(null);
         }
@@ -94,7 +100,7 @@ export function useChangeLevelViewModel() {
           resetSnapshotResources();
           onDone();
         } catch (e) {
-          setActionError(errKind(e));
+          setActionError({ kind: errKind(e) === 'network' ? 'network' : 'unknown' });
         } finally {
           setBusy(null);
         }

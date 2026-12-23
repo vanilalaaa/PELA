@@ -9,6 +9,7 @@ import { useTheme } from '../../../core/ui/theme';
 import type { RootStackParamList } from '../../../app/navigation/types';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
 import { TIER } from './tier';
+import { LevelActionError } from './LevelActionError';
 import { useChangeLevelViewModel } from './useLevelViewModels';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -85,7 +86,9 @@ export function LevelUpIntroScreen() {
         {row(<PelaIcon name="Warning" size={24} />, t('level.change.ruleWait', { count: o.testConfig.retryWaitDays }), true)}
       </View>
       {!vm.online ? <InlineAlert tone="info" message={t('level.change.offline')} /> : null}
-      {vm.actionError ? <InlineAlert message={t(vm.actionError === 'network' ? 'level.error.network' : 'level.error.unknown')} /> : null}
+      {vm.actionError ? (
+        <LevelActionError error={vm.actionError} busy={vm.busy === 'start'} onResume={(l) => void vm.start(() => nav.replace('LevelUpTest'), l)} />
+      ) : null}
     </Screen>
   );
 }

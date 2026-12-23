@@ -879,6 +879,10 @@
   "level": {
     "offlineBody": "Kết nối mạng để đổi cấp.",
     "error": {
+      "unavailable": "Bài lên cấp này chưa có đủ nội dung. Vui lòng chọn cấp khác hoặc thử lại sau.",
+      "staleTarget": "Cấp của bạn vừa thay đổi. Vui lòng chọn lại cấp muốn đổi.",
+      "inProgress": "Bạn đang làm dở bài lên cấp {{level}}.",
+      "resume": "Làm tiếp",
       "network": "Không kết nối được. Kiểm tra mạng rồi thử lại.",
       "unknown": "Hệ thống đang bận. Vui lòng thử lại sau ít phút."
     },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canStartLevelUp, createLevelUseCases, inCooldown, levelChangeKind, levelGap, sortedOptions } from './levelUseCases';
+import { canStartLevelUp, createLevelUseCases, inCooldown, levelChangeKind, levelGap, levelUpConflictOf, sortedOptions, startErrorOf } from './levelUseCases';
 import { choose, next, newLevelUpProgress, parseLevelUpProgress, toSubmitAnswers } from './levelUpProgress';
 import type { LevelOverview, LevelUpTest } from './types';
 
@@ -100,5 +100,62 @@ describe('levelUseCases', () => {
     const p2 = await cd.uc.start('u', 'B2');
     await expect(cd.uc.submit('u', p2)).rejects.toMatchObject({ code: 'COOLDOWN_ACTIVE' });
     expect(cd.getSaved()).toBeNull();
+  });
+});
+
+describe('bắt đầu bài lên cấp: lỗi 409/422/503 (D4)', () => {
+  const conflict = (details: unknown) => ({ status: 409, code: 'LEVEL_UP_CONFLICT', details });
+
+  it('levelUpConflictOf: details null, thiếu trường hoặc sai kiểu thì trường đó null', () => {
+    expect(levelUpConflictOf(conflict({ attemptId: 'a9', targetLevel: 'C1' }))).toEqual({ attemptId: 'a9', targetLevel: 'C1' });
+    expect(levelUpConflictOf(conflict(null))).toEqual({ attemptId: null, targetLevel: null });
+    expect(levelUpConflictOf(conflict({ targetLevel: 'Z9', attemptId: 7 }))).toEqual({ attemptId: null, targetLevel: null });
+    expect(levelUpConflictOf({ status: 409, code: 'COOLDOWN_ACTIVE' })).toBeNull();
+  });
+
+  it('startErrorOf: có cấp → Làm tiếp; không có cấp hoặc LEVEL_UP_RETRY → lỗi chung; 503, 422, mất mạng có loại riêng', () => {
+    expect(startErrorOf(conflict({ targetLevel: 'C1' }))).toEqual({ kind: 'inProgress', level: 'C1' });
+    expect(startErrorOf(conflict(null))).toEqual({ kind: 'unknown' });
+    expect(startErrorOf({ status: 409, code: 'LEVEL_UP_RETRY', details: null })).toEqual({ kind: 'unknown' });
+    expect(startErrorOf({ status: 503, code: 'LEVEL_UP_UNAVAILABLE', details: { targetLevel: 'C2' } })).toEqual({ kind: 'unavailable' });
+    expect(startErrorOf({ status: 422, code: 'INVALID_TARGET_LEVEL' })).toEqual({ kind: 'staleTarget' });
+    expect(startErrorOf({ status: 0 })).toEqual({ kind: 'network' });
+    expect(startErrorOf(new Error('x'))).toEqual({ kind: 'unknown' });
+  });
+
+  function repoWithOpen(open: { attemptId: string; targetLevel: 'B2' | 'C1' } | null, details: (o: { attemptId: string; targetLevel: string }) => unknown) {
+    const calls: string[] = [];
+    let saved: unknown = null;
+    const store = { load: async () => saved, save: async (_u: string, p: unknown) => void (saved = JSON.parse(JSON.stringify(p))), clear: async () => void (saved = null) };
+    const repo = {
+      getOverview: async () => overview,
+      startLevelUpTest: async (goal: 'B2' | 'C1') => {
+        calls.push(goal);
+        if (open && open.targetLevel !== goal) throw conflict(details(open));
+        return { ...test(open?.attemptId ?? 'new'), targetLevel: goal };
+      },
+      submitLevelUpTest: async () => {
+        throw new Error('unused');
+      },
+      moveDown: async () => overview,
+    };
+    return { uc: createLevelUseCases(repo as never, store, () => Date.parse(T)), calls };
+  }
+
+  it('có attemptId và targetLevel: mở thẳng lượt đang dở (gọi lại với cấp của lượt đó)', async () => {
+    const { uc, calls } = repoWithOpen({ attemptId: 'open-1', targetLevel: 'C1' }, (o) => o);
+    const p = await uc.start('u', 'B2');
+    expect(calls).toEqual(['B2', 'C1']);
+    expect(p.test).toMatchObject({ attemptId: 'open-1', targetLevel: 'C1' });
+  });
+
+  it('chỉ có targetLevel hoặc details null: không tự mở, ném lỗi để màn chọn câu', async () => {
+    const only = repoWithOpen({ attemptId: 'open-1', targetLevel: 'C1' }, (o) => ({ targetLevel: o.targetLevel }));
+    await expect(only.uc.start('u', 'B2')).rejects.toMatchObject({ code: 'LEVEL_UP_CONFLICT' });
+    expect(only.calls).toEqual(['B2']);
+    const none = repoWithOpen({ attemptId: 'open-1', targetLevel: 'C1' }, () => null);
+    const e = await none.uc.start('u', 'B2').catch((x: unknown) => x);
+    expect(startErrorOf(e)).toEqual({ kind: 'unknown' });
+    expect(none.calls).toEqual(['B2']);
   });
 });

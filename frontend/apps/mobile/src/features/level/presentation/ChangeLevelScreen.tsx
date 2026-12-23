@@ -11,6 +11,7 @@ import { toMainTab } from '../../../app/navigation/crossTab';
 import type { RootStackParamList } from '../../../app/navigation/types';
 import type { CefrLevel } from '../../../domain/types';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
+import { LevelActionError } from './LevelActionError';
 import { useChangeLevelViewModel } from './useLevelViewModels';
 import { TIER } from './tier';
 import { waitMessage } from './waitMessage';
@@ -95,7 +96,9 @@ export function ChangeLevelScreen() {
         </View>
       ) : null}
       {!vm.online ? <InlineAlert tone="info" message={t('level.change.offline')} /> : null}
-      {vm.actionError ? <InlineAlert message={t(vm.actionError === 'network' ? 'level.error.network' : 'level.error.unknown')} /> : null}
+      {vm.actionError ? (
+        <LevelActionError error={vm.actionError} busy={vm.busy === 'start'} onResume={(l) => void vm.start(() => nav.navigate('LevelUpTest'), l)} />
+      ) : null}
       <ConfirmDialog
         visible={confirmDown}
         title={t('level.change.downTitle', { tier: vm.target ? tier(vm.target) : '' })}

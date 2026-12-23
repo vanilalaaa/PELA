@@ -2,7 +2,7 @@ import type { CefrLevel } from '../../../domain/types';
 import { clockOffsetMs, remainingMs } from '../../../core/application/countdown';
 import type { LevelProgressStore, LevelRepository } from './LevelRepository';
 import { mergeWithServer, parseLevelUpProgress, toSubmitAnswers, type LevelUpProgress } from './levelUpProgress';
-import { COOLDOWN_ACTIVE, type LevelOverview, type LevelUpResult } from './types';
+import { COOLDOWN_ACTIVE, INVALID_TARGET_LEVEL, LEVEL_UP_CONFLICT, LEVEL_UP_UNAVAILABLE, type LevelOverview, type LevelUpResult } from './types';
 
 const ORDER: readonly CefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 
@@ -40,6 +40,37 @@ const code = (e: unknown) => (e as { code?: string } | null)?.code;
 export const isCooldown = (e: unknown) => code(e) === COOLDOWN_ACTIVE;
 export const isConflict = (e: unknown) => (e as { status?: number } | null)?.status === 409;
 
+const asLevel = (v: unknown): CefrLevel | null => (typeof v === 'string' && (ORDER as readonly string[]).includes(v) ? (v as CefrLevel) : null);
+
+/** `LEVEL_UP_CONFLICT`: lượt đang dở của cấp khác. `details` có thể null hoặc thiếu trường; trường sai kiểu coi như thiếu. */
+export function levelUpConflictOf(e: unknown): { attemptId: string | null; targetLevel: CefrLevel | null } | null {
+  if (code(e) !== LEVEL_UP_CONFLICT) return null;
+  const d = (e as { details?: unknown }).details;
+  const obj = d && typeof d === 'object' ? (d as Record<string, unknown>) : {};
+  return { attemptId: typeof obj.attemptId === 'string' && obj.attemptId ? obj.attemptId : null, targetLevel: asLevel(obj.targetLevel) };
+}
+
+/** Lỗi khi bắt đầu bài lên cấp, để màn chọn câu và thao tác. */
+export type StartError =
+  | { kind: 'network' }
+  | { kind: 'unknown' }
+  /** Đang làm dở bài của cấp này: hiện "Làm tiếp". */
+  | { kind: 'inProgress'; level: CefrLevel }
+  /** Cấp đích chưa đủ nội dung. */
+  | { kind: 'unavailable' }
+  /** Cấp đã đổi (vd. ở thiết bị khác): tải lại tùy chọn. */
+  | { kind: 'staleTarget' };
+
+/** `LEVEL_UP_RETRY` và `LEVEL_UP_CONFLICT` không có cấp đều là lỗi chung kèm Thử lại. */
+export function startErrorOf(e: unknown): StartError {
+  if ((e as { status?: number } | null)?.status === 0) return { kind: 'network' };
+  const conflict = levelUpConflictOf(e);
+  if (conflict?.targetLevel) return { kind: 'inProgress', level: conflict.targetLevel };
+  if (code(e) === LEVEL_UP_UNAVAILABLE) return { kind: 'unavailable' };
+  if (code(e) === INVALID_TARGET_LEVEL) return { kind: 'staleTarget' };
+  return { kind: 'unknown' };
+}
+
 export interface LevelUseCases {
   getOverview(): Promise<LevelOverview>;
   resume(userId: string): Promise<LevelUpProgress | null>;
@@ -73,10 +104,21 @@ export function createLevelUseCases(
     getOverview: () => repo.getOverview(),
     resume,
     async start(userId, target) {
-      const test = await repo.startLevelUpTest(target);
-      const p = mergeWithServer(await resume(userId), test, clockOffsetMs(test.serverTime, now()));
-      await store.save(userId, p).catch(() => undefined);
-      return p;
+      const begin = async (goal: CefrLevel) => {
+        const test = await repo.startLevelUpTest(goal);
+        const p = mergeWithServer(await resume(userId), test, clockOffsetMs(test.serverTime, now()));
+        await store.save(userId, p).catch(() => undefined);
+        return p;
+      };
+      try {
+        return await begin(target);
+      } catch (e) {
+        // Đang dở lượt của cấp khác và server cho biết đủ lượt đó: mở thẳng lượt ấy. Backend trả lại lượt đang dở khi
+        // gọi lại với đúng cấp của nó (LevelChangeService.startLevelUp → resumed).
+        const conflict = levelUpConflictOf(e);
+        if (conflict?.attemptId && conflict.targetLevel && conflict.targetLevel !== target) return begin(conflict.targetLevel);
+        throw e;
+      }
     },
     saveProgress: (userId, p) => store.save(userId, p).catch(() => undefined),
     async submit(userId, p) {
