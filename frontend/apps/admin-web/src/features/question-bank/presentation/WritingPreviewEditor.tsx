@@ -46,6 +46,8 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
       setStaleLock(true)
       // Lần tự lưu đã hẹn (chữ gõ trước khi khóa) sẽ gửi bản nháp cũ đè lên bản của Admin khác: hủy.
       discardPending()
+      // Hộp thoại Xóa đang mở từ trước khi khóa: đóng, để không xác nhận xóa trên bản nháp cũ.
+      setDeleteIndex(null)
     },
     [discardPending],
   )
@@ -131,7 +133,7 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
   }, [issues])
 
   const confirmDelete = async () => {
-    if (deleteIndex === null) return
+    if (deleteIndex === null || stale) return
     update(drafts.filter((_, i) => i !== deleteIndex))
     setDeleteIndex(null)
     setServerIssues([])
@@ -212,7 +214,8 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
       <div className="h-6" />
       <SaveBar ns="writing" block={stale ? { kind: 'readOnly' } : block} sync={status} saving={save.isPending} onSave={() => save.mutate()} />
       <ConfirmDialog
-        open={deleteIndex !== null}
+        // Thẻ bị khóa (kể cả do tự lưu bị từ chối) thì hộp thoại không mở.
+        open={deleteIndex !== null && !stale}
         onOpenChange={(open) => !open && setDeleteIndex(null)}
         title={t('writing.card.deleteTitle')}
         description={t('writing.card.deleteBody')}

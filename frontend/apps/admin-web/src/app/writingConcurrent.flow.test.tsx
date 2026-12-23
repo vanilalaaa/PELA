@@ -174,6 +174,33 @@ describe('409 trong lúc Admin A đang sửa: không lần tự lưu nào đè b
   })
 })
 
+describe('Hộp thoại Xóa đang mở khi thẻ bị khóa (review PR #50 lần 3)', () => {
+  it('Xử lý lại thẻ 2 trả 409 khi hộp thoại Xóa thẻ 1 đang mở: hộp thoại tự đóng, không PATCH nào, bản của B còn trên server', async () => {
+    const { mock, jobId, patch } = setup('Writing-deleteconflict.txt')
+    await ready()
+    await editByB(mock, jobId)
+    patch.mockClear()
+    vi.spyOn(mock.import, 'reprocess').mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      throw new ApiRequestError(409, 'IMPORT_PREVIEW_CHANGED', 'changed')
+    })
+    const firstText = (textBox(0) as HTMLTextAreaElement).value
+
+    fireEvent.click(within(card(1)).getByRole('button', { name: t('writing.card.reprocessAria', { n: 2 }) }))
+    await wait(100)
+    // Trong lúc chờ, A mở hộp thoại Xóa thẻ 1.
+    fireEvent.click(within(card(0)).getByRole('button', { name: t('writing.card.deleteAria', { n: 1 }) }))
+    expect(await screen.findByText(t('writing.card.deleteTitle'))).toBeInTheDocument()
+
+    await screen.findByRole('button', { name: t('writing.preview.reload') })
+    await waitFor(() => expect(screen.queryByText(t('writing.card.deleteTitle'))).not.toBeInTheDocument())
+    await wait(AUTOSAVE_MS + 300)
+    expect(patch).not.toHaveBeenCalled()
+    expect(textBox(0)).toHaveValue(firstText)
+    expect((await mock.import.getImport(jobId)).items[1]!.text).toBe(fromB)
+  })
+})
+
 describe('Xử lý lại từng thẻ: cảnh báo cả job cập nhật theo server', () => {
   const THREE = [
     '1. [Travel - email] Write an email to a friend about your last holiday at the beach and what you did there. (~20-40 words)',
