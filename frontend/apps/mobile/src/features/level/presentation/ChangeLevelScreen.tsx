@@ -97,7 +97,7 @@ export function ChangeLevelScreen() {
       ) : null}
       {!vm.online ? <InlineAlert tone="info" message={t('level.change.offline')} /> : null}
       {vm.actionError ? (
-        <LevelActionError error={vm.actionError} busy={vm.busy === 'start'} onResume={(l) => void vm.start(() => nav.navigate('LevelUpTest'), l)} />
+        <LevelActionError error={vm.actionError} busy={vm.busy === 'start'} onResume={(l) => void vm.resumeAt(() => nav.navigate('LevelUpTest'), l)} />
       ) : null}
       <ConfirmDialog
         visible={confirmDown}

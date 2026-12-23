@@ -45,6 +45,15 @@ export function pickTarget(prev: CefrLevel | null, overview: LevelOverview): Cef
   return overview.inProgress?.targetLevel ?? sortedOptions(overview)[0]?.cefrLevel ?? null;
 }
 
+/**
+ * Cấp gửi khi bắt đầu bài lên cấp. Thường thì lượt dở (server hoặc trên máy) thắng, rồi cấp truyền vào, rồi cấp đang
+ * chọn. Nút "Làm tiếp" của `LEVEL_UP_CONFLICT` (`resume`) mở đúng cấp server báo, kể cả khi lượt trên máy thuộc cấp khác.
+ */
+export function startGoal(p: { inProgressTarget: CefrLevel | null; explicit?: CefrLevel; target: CefrLevel | null; resume?: boolean }): CefrLevel | null {
+  if (p.resume && p.explicit) return p.explicit;
+  return p.inProgressTarget ?? p.explicit ?? p.target;
+}
+
 const code = (e: unknown) => (e as { code?: string } | null)?.code;
 export const isCooldown = (e: unknown) => code(e) === COOLDOWN_ACTIVE;
 export const isConflict = (e: unknown) => (e as { status?: number } | null)?.status === 409;

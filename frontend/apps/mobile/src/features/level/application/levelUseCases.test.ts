@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canStartLevelUp, createLevelUseCases, inCooldown, levelChangeKind, levelGap, levelUpConflictOf, pickTarget, sortedOptions, startErrorOf } from './levelUseCases';
+import { canStartLevelUp, createLevelUseCases, inCooldown, levelChangeKind, levelGap, levelUpConflictOf, pickTarget, sortedOptions, startErrorOf, startGoal } from './levelUseCases';
 import { choose, next, newLevelUpProgress, parseLevelUpProgress, toSubmitAnswers } from './levelUpProgress';
 import type { LevelOverview, LevelUpTest } from './types';
 
@@ -45,6 +45,14 @@ describe('level rules (BR-28, UC-25)', () => {
     expect(pickTarget('B2', { ...moved, inProgress: { attemptId: 'x', targetLevel: 'C1' } })).toBe('C1');
     expect(pickTarget('A1', { ...moved, inProgress: { attemptId: 'x', targetLevel: 'B1' } })).toBe('B1');
     expect(pickTarget('B2', { ...moved, options: [] })).toBeNull();
+  });
+  it('startGoal: lượt dở thắng khi bắt đầu thường; "Làm tiếp" mở đúng cấp server báo', () => {
+    expect(startGoal({ inProgressTarget: null, target: 'B2' })).toBe('B2');
+    expect(startGoal({ inProgressTarget: null, explicit: 'C1', target: 'B2' })).toBe('C1');
+    // Lượt trên máy thuộc B2, server báo lượt dở của C1.
+    expect(startGoal({ inProgressTarget: 'B2', explicit: 'C1', target: 'B2' })).toBe('B2');
+    expect(startGoal({ inProgressTarget: 'B2', explicit: 'C1', target: 'B2', resume: true })).toBe('C1');
+    expect(startGoal({ inProgressTarget: null, target: null })).toBeNull();
   });
 });
 

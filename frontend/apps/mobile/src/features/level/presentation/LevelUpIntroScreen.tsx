@@ -91,7 +91,7 @@ export function LevelUpIntroScreen() {
         <LevelActionError
           error={vm.actionError}
           busy={vm.busy === 'start'}
-          onResume={(l) => void vm.start(() => nav.replace('LevelUpTest'), l)}
+          onResume={(l) => void vm.resumeAt(() => nav.replace('LevelUpTest'), l)}
           // Màn này không có ô chọn cấp: về "Đổi cấp" (tự tải lại tùy chọn khi focus).
           onChooseAgain={() => nav.popTo(...toChangeLevel())}
         />
