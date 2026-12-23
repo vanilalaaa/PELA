@@ -77,6 +77,9 @@ public interface ListeningClipPort {
 
     void update(UUID clipId, ClipChange change, List<QuestionChange> questions);
 
+    /** id → tiêu đề bài nghe (nhãn đối tượng ở nhật ký, API-70); id không còn thì không có khoá. */
+    java.util.Map<UUID, String> titles(java.util.Collection<UUID> clipIds);
+
     /** Retire bài nghe và câu hỏi của nó; không xoá gì (BR-34). */
     void retire(UUID clipId, Instant at);
 }

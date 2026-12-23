@@ -229,6 +229,33 @@ class AppFeedbackIT extends PostgresIntegrationTest {
         assertThat(tracked(recent)).isTrue();
     }
 
+    @Autowired
+    com.pela.platform.application.port.in.AppFeedbackAdminUseCase reportAdmin;
+
+    /** DI-7: xoá báo cáo đã đóng quá 365 ngày; còn ảnh chưa xoá được thì để lần sau. */
+    @Test
+    void closedAppReportsAreDeletedAfterTheRetentionPeriod() {
+        UUID old = appReport("resolved", "366 days", null);
+        UUID withImage = appReport("dismissed", "366 days", "x/" + UUID.randomUUID() + ".png");
+        UUID recent = appReport("resolved", "364 days", null);
+        UUID open = appReport("open", null, null);
+
+        assertThat(reportAdmin.purgeClosedReports()).isEqualTo(1);
+
+        assertThat(jdbc.queryForList("SELECT report_id FROM app_report WHERE user_id = ?", UUID.class, userId))
+                .contains(withImage, recent, open).doesNotContain(old);
+    }
+
+    private UUID appReport(String status, String closedAgo, String screenshot) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO app_report (report_id, user_id, category, message, source, status, screenshot_path, created_at,
+                                        resolved_at)
+                VALUES (?, ?, 'bug', 'm', 'settings', ?, ?, now() - interval '500 days', now() - CAST(? AS interval))
+                """, id, userId, status, screenshot, closedAgo);
+        return id;
+    }
+
     @Test
     void helpAndAboutFollowLanguage() throws Exception {
         call(userId, get("/v1/settings/help")).andExpect(status().isOk())

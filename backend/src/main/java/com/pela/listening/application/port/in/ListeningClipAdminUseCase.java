@@ -64,6 +64,9 @@ public interface ListeningClipAdminUseCase {
     /** Màn Kho đề (UC-19): bài nghe theo trạng thái (published | retired), topic, trình độ, tiêu đề. */
     ClipPage list(ClipFilter filter);
 
+    /** id → tiêu đề bài nghe (nhãn đối tượng ở nhật ký, API-70); id không còn thì không có khoá. */
+    java.util.Map<UUID, String> titles(java.util.Collection<UUID> clipIds);
+
     ClipDetail detail(UUID clipId);
 
     AudioPreview previewAudio(UUID adminId, UUID clipId, AudioRequest request);

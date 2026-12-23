@@ -12,7 +12,8 @@ public interface AdminActionLogPort {
 
     long count(Filter filter);
 
-    record Filter(UUID adminId, String actionType, Instant from, Instant to) {
+    /** {@code actionTypes} rỗng = mọi loại. */
+    record Filter(UUID adminId, List<String> actionTypes, Instant from, Instant to) {
     }
 
     record Entry(UUID logId, UUID adminId, String actionType, String targetEntity, String targetId,

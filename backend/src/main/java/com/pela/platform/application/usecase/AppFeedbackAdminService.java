@@ -43,6 +43,7 @@ import org.springframework.stereotype.Service;
 public class AppFeedbackAdminService implements AppFeedbackAdminUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(AppFeedbackAdminService.class);
+    static final String RETENTION_DAYS = "report.closed_retention_days";
     static final int NOTE_MAX = 500;
     static final int TITLE_MAX = 80;
     static final int TREND_PERIODS = 12;
@@ -169,6 +170,11 @@ public class AppFeedbackAdminService implements AppFeedbackAdminUseCase {
             }
         }
         return done;
+    }
+
+    @Override
+    public int purgeClosedReports() {
+        return port.deleteClosedReportsBefore(clock.now().minus(Duration.ofDays(settings.requiredInt(RETENTION_DAYS))));
     }
 
     private AdminReport view(ReportRow r) {

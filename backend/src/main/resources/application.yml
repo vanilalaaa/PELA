@@ -86,6 +86,9 @@ pela:
     import-draft-audio-purge-delay: PT15M
     # DI-6: xoá thông báo trong app quá notification.retention_days ngày (mặc định 04:00 mỗi ngày)
     notification-purge-cron: "0 0 4 * * *"
+    # DI-7: xoá báo cáo người dùng / báo cáo sự cố đã đóng quá report.closed_retention_days ngày (mặc định 05:00, 05:05)
+    user-report-purge-cron: "0 0 5 * * *"
+    app-report-purge-cron: "0 5 5 * * *"
     # BR-12: kiểm tra mỗi phút; chỉ tính lại leaderboard_entry khi quá system_setting leaderboard.recompute_minutes
     leaderboard-check-delay: PT1M
     # CI-2: nhắc học hằng ngày và "sắp mất streak" theo giờ local (mỗi loại tối đa 1 lần/ngày/learner)

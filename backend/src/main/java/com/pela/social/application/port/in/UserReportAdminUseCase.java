@@ -29,6 +29,12 @@ public interface UserReportAdminUseCase {
      */
     BatchResult ignoreAll(UUID adminId, List<UUID> reportIds);
 
+    /** DI-7: xoá báo cáo đã đóng quá {@code report.closed_retention_days} ngày; trả số báo cáo đã xoá. */
+    int purgeClosed();
+
+    /** report_id → người bị báo cáo (nhãn đối tượng ở nhật ký, API-70); báo cáo không còn thì không có khoá. */
+    Map<UUID, UUID> reportedUsers(java.util.Collection<UUID> reportIds);
+
     record BatchResult(List<UUID> succeeded, List<Skipped> skipped) {
     }
 

@@ -38,6 +38,11 @@ public class TopicAdminService implements TopicAdminUseCase {
     }
 
     @Override
+    public Map<UUID, String> names(java.util.Collection<UUID> topicIds) {
+        return topicIds.isEmpty() ? Map.of() : roadmap.names(topicIds);
+    }
+
+    @Override
     public TopicDetail detail(UUID topicId) {
         TopicRow row = roadmap.find(topicId).orElseThrow(TopicAdminService::notFound);
         return new TopicDetail(row, roadmap.lessons(topicId));

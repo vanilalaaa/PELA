@@ -54,6 +54,12 @@ public interface AppFeedbackPort {
 
     RatingSummary ratingSummary();
 
+    /**
+     * DI-7: xoá báo cáo đã đóng trước {@code before}. Báo cáo còn ảnh chụp chưa xoá được thì để lại, vì xoá dòng là mất đường
+     * dẫn ảnh; ScreenshotCleanupJob xoá ảnh xong thì lần sau xoá báo cáo.
+     */
+    int deleteClosedReportsBefore(Instant before);
+
     record ReportRow(UUID reportId, UUID userId, String category, String message, String source,
             Map<String, Object> context, UUID questionId, UUID clipId, String screenshotPath, String status,
             String resolutionNote, UUID resolvedBy, Instant resolvedAt, Instant createdAt) {
