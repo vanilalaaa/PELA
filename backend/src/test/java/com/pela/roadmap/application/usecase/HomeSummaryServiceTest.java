@@ -11,14 +11,16 @@ import com.pela.gamification.application.port.in.LearnerStatsUseCase;
 import com.pela.listening.application.port.in.ListeningProgressUseCase;
 import com.pela.notification.application.port.in.NotificationInboxUseCase;
 import com.pela.roadmap.application.port.in.HomeSummaryUseCase.Progress;
+import com.pela.roadmap.application.port.out.VocabularyPort;
 import com.pela.shared.domain.CefrLevel;
 import com.pela.srs.application.port.in.GetDueReviewCardsUseCase;
+import com.pela.srs.application.port.in.ReviewPoolQueryUseCase;
 import com.pela.writing.application.port.in.WritingProgressUseCase;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-/** SRS 4.2.3: tiến độ Nghe, Viết ở Trang chủ. */
+/** SRS 4.2.3: tiến độ từng kỹ năng ở Trang chủ. */
 class HomeSummaryServiceTest {
 
     @Test
@@ -34,10 +36,19 @@ class HomeSummaryServiceTest {
         when(listening.progress(user, "B1")).thenReturn(new ListeningProgressUseCase.LevelProgress(0, 0));
         when(writing.progress(user, "B1")).thenReturn(new WritingProgressUseCase.LevelProgress(2, 5));
 
+        // Kho ôn có thêm từ ngoài cấp (từ riêng, cấp khác): không tính vào tiến độ
+        UUID known = UUID.randomUUID();
+        VocabularyPort vocabulary = mock(VocabularyPort.class);
+        ReviewPoolQueryUseCase pool = mock(ReviewPoolQueryUseCase.class);
+        when(vocabulary.publishedLevelVocabIds("B1")).thenReturn(List.of(known, UUID.randomUUID(), UUID.randomUUID()));
+        when(pool.poolVocabIds(user)).thenReturn(List.of(known, UUID.randomUUID()));
+
         var summary = new HomeSummaryService(roadmap, stats, due, mock(NotificationInboxUseCase.class),
-                mock(ChallengeStatusUseCase.class), listening, writing).summary(user);
+                mock(ChallengeStatusUseCase.class), listening, writing, vocabulary, pool).summary(user);
 
         assertThat(summary.listening()).isNull();
         assertThat(summary.writing()).isEqualTo(new Progress(2, 5));
+        assertThat(summary.vocabulary()).isEqualTo(new Progress(1, 3));
+        assertThat(summary.overall()).isNull();
     }
 }

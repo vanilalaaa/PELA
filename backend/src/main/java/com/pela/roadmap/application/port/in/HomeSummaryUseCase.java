@@ -10,12 +10,14 @@ public interface HomeSummaryUseCase {
     HomeSummary summary(UUID userId);
 
     /**
+     * SRS 4.2.3: {@code vocabulary} = từ của cấp đang ở kho ôn ÷ từ trong Topic đã phát hành của cấp; {@code overall} = Topic
+     * hoàn thành ÷ Topic của cấp, null khi cấp chưa có Topic.
      * {@code continueLesson} null khi không còn Lesson nào để học ở cấp hiện tại. {@code listening}, {@code writing} null
      * khi cấp hiện tại chưa có nội dung của kỹ năng đó.
      */
     record HomeSummary(CefrLevel cefrLevel, int starTotal, int currentStreak, long dueReviewCount,
-            int unreadNotificationCount, Progress vocabulary, Progress listening, Progress writing,
-            ContinueLesson continueLesson, TodayChallenge challenge) {
+            int unreadNotificationCount, Progress overall, Progress vocabulary, Progress listening,
+            Progress writing, ContinueLesson continueLesson, TodayChallenge challenge) {
     }
 
     record Progress(int done, int total) {
