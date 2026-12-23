@@ -10,6 +10,21 @@ Spring Boot 3 / Java 21, modular monolith Clean Architecture (`com.pela.<module>
 
 Windows PowerShell dùng `.\gradlew.bat` thay cho `./gradlew`.
 
+### Chạy với frontend ở máy
+
+1. Cần JDK 21. Tạo `backend/.env` và điền giá trị theo mẫu [`.env.example`](../.env.example); lấy giá trị dev từ người giữ
+   project Supabase, không gửi qua PR hay commit.
+   - Bắt buộc: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `SUPABASE_JWT_ISSUER`, `SUPABASE_JWKS_URL`, `SUPABASE_URL`,
+     `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`.
+   - `GEMINI_API_KEY`: cần cho chấm Writing, tạo đề và audio Listening. Các biến `SMTP_*`, `FCM_SERVICE_ACCOUNT_PATH` để
+     trống thì backend chỉ ghi log.
+2. Trong `backend/`, chạy `bootRun`. Backend nghe ở `http://localhost:8080`; kiểm bằng `/actuator/health`, xem API ở
+   `/swagger-ui.html`.
+3. Profile `dev` tự chạy migration và nạp seed `db/seed` vào **chính DB trong `DB_URL`**. Dùng DB chung thì báo nhóm trước.
+   Muốn bỏ seed: đặt `FLYWAY_LOCATIONS=filesystem:../db/migrations`.
+4. Admin-web: đặt `VITE_API_BASE_URL`; CORS của profile `dev` đã cho `http://localhost:5173`. Máy ảo Android gọi máy tính
+   bằng `10.0.2.2` thay cho `localhost`.
+
 ## Test
 
 | Lệnh | Chạy gì |
