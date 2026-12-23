@@ -30,6 +30,8 @@ spring:
         jwt:
           issuer-uri: ${SUPABASE_JWT_ISSUER}
           jwk-set-uri: ${SUPABASE_JWKS_URL}
+          # Supabase JWT Signing Keys ký bằng ES256; không khai thì Spring chỉ nhận RS256 và trả 401 (API-81)
+          jws-algorithms: ES256
 
 management:
   endpoints:

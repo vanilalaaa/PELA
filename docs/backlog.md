@@ -115,7 +115,8 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
 
 - **Push FCM Android (SI-4, backend xong 22/12/2026):** ADR 0009 mục 7; mới test bằng máy chủ giả. **Còn lại:** tạo project
   Firebase và đặt `FCM_SERVICE_ACCOUNT_PATH`; mobile thêm thư viện FCM, gửi token qua `PUT /devices/{deviceId}` và tự hiện
-  thông báo từ tin `data`.
+  thông báo từ tin `data`. Cùng lúc thêm FCM: build thử Android với `google-services.json` thật (mới kiểm bằng tệp giả lập)
+  và cho bản release dừng build, báo lỗi rõ khi thiếu tệp; hiện `app.config.js` bỏ qua trong im lặng (review #53).
 - **Lô 6 - backend xong K15–K18 (ADR 0009):**
   - K15: công tắc chỉ quyết định push; thông báo sự kiện luôn vào hộp thư. Nhắc học và sắp mất streak chỉ là push,
     chống trùng bằng bảng `reminder_sent` (V26, mỗi loại tối đa 1 lần/ngày local); chưa có thiết bị thì không giữ lượt.
