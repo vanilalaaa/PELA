@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -90,6 +91,88 @@ class AdminManagementIT extends PostgresIntegrationTest {
         return n == null ? 0 : n;
     }
 
+    int graceDays() {
+        return Integer.parseInt(jdbc.queryForObject(
+                "SELECT value #>> '{}' FROM system_setting WHERE setting_key = 'account.deletion_grace_days'", String.class));
+    }
+
+    private void stars(String source, UUID sourceId, int minutesAgo) {
+        jdbc.update("""
+                INSERT INTO star_event (user_id, source, source_id, stars, earned_at, local_date, local_week_start)
+                VALUES (?, ?, ?, 2, now() - make_interval(mins => ?), current_date, current_date)
+                """, learner, source, sourceId, minutesAgo);
+    }
+
+    /** API-76: tên nội dung của từng hoạt động và Final Test đạt / không đạt. */
+    @Test
+    void activityShowsTitlesAndFinalTestResults() throws Exception {
+        UUID topicId = UUID.randomUUID();
+        UUID lesson = UUID.randomUUID();
+        jdbc.update("INSERT INTO topic (topic_id, cefr_level, name, order_index, status) VALUES (?, 'C2', ?, ?, 'draft')",
+                topicId, "Pets " + tag, Math.abs(topicId.hashCode()));
+        jdbc.update("INSERT INTO lesson (lesson_id, topic_id, order_index, new_word_count) VALUES (?, ?, 3, 5)", lesson,
+                topicId);
+        UUID lessonSession = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO lesson_session (session_id, user_id, lesson_id, correct_count, total_count, stars, stars_added,
+                                            started_at, completed_at)
+                VALUES (?, ?, ?, 1, 1, 2, 2, now(), now())
+                """, lessonSession, learner, lesson);
+        UUID clip = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO listening_clip (clip_id, topic, title, cefr_level, order_index, audio_url, transcript)
+                VALUES (?, ?, 'At the vet', 'C2', 1, 'x.wav', '[]'::jsonb)
+                """, clip, "T" + tag);
+        UUID listening = UUID.randomUUID();
+        jdbc.update("INSERT INTO listening_session (session_id, user_id, clip_id, total_questions) VALUES (?, ?, ?, 1)",
+                listening, learner, clip);
+        UUID withPrompt = writing("ai_generated", "Describe your pet", null);
+        UUID titled = writing("freeform", null, "My cat");
+        UUID untitled = writing("freeform", null, null);
+        stars("lesson", lessonSession, 1);
+        stars("listening", listening, 2);
+        stars("writing", withPrompt, 3);
+        stars("writing", titled, 4);
+        stars("writing", untitled, 5);
+        stars("daily", UUID.randomUUID(), 6);
+        finalTest(topicId, 1, "submitted", false, 8);
+        finalTest(topicId, 2, "submitted", true, 7);
+        // Lượt đang làm chưa phải là một hoạt động đã xong
+        jdbc.update("""
+                INSERT INTO final_test_attempt (user_id, topic_id, attempt_number, status, questions, deadline_at)
+                VALUES (?, ?, 3, 'in_progress', '[]'::jsonb, now())
+                """, learner, topicId);
+        call(admin, get("/v1/admin/users/" + learner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.activity[*].source").value(org.hamcrest.Matchers.contains("lesson", "listening",
+                        "writing", "writing", "writing", "daily", "final_test", "final_test")))
+                .andExpect(jsonPath("$.activity[*].title").value(org.hamcrest.Matchers.contains("Pets " + tag,
+                        "At the vet", "Describe your pet", "My cat", null, null, "Pets " + tag, "Pets " + tag)))
+                .andExpect(jsonPath("$.activity[0].lessonOrder").value(3))
+                .andExpect(jsonPath("$.activity[0].passed").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.activity[6].passed").value(true))
+                .andExpect(jsonPath("$.activity[6].stars").value(0))
+                .andExpect(jsonPath("$.activity[7].passed").value(false))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("secret essay"))));
+    }
+
+    private UUID writing(String source, String prompt, String title) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO writing_submission (submission_id, user_id, prompt_source, prompt_text, title,
+                                                submitted_text, word_count, submitted_at)
+                VALUES (?, ?, ?, ?, ?, 'secret essay', 50, now())
+                """, id, learner, source, prompt, title);
+        return id;
+    }
+
+    private void finalTest(UUID topicId, int number, String status, boolean passed, int minutesAgo) {
+        jdbc.update("""
+                INSERT INTO final_test_attempt (user_id, topic_id, attempt_number, status, score, passed, submitted_at)
+                VALUES (?, ?, ?, ?, 50, ?, now() - make_interval(mins => ?))
+                """, learner, topicId, number, status, passed, minutesAgo);
+    }
+
     @Test
     void learnersOnlyForAdminsAndSearchIgnoresDiacritics() throws Exception {
         call(learner, get("/v1/admin/users")).andExpect(status().isForbidden());
@@ -97,7 +180,8 @@ class AdminManagementIT extends PostgresIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(1))
                 .andExpect(jsonPath("$.items[0].user.userId").value(learner.toString()))
-                .andExpect(jsonPath("$.items[0].lessonsCompleted").value(0));
+                .andExpect(jsonPath("$.items[0].lessonsCompleted").value(0))
+                .andExpect(jsonPath("$.deletionGraceDays").value(graceDays()));
         call(admin, get("/v1/admin/users").param("q", tag).param("status", "suspended"))
                 .andExpect(jsonPath("$.total").value(0));
         call(admin, get("/v1/admin/users").param("limit", "0")).andExpect(status().isUnprocessableEntity());
@@ -116,6 +200,7 @@ class AdminManagementIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.allTimeRank").value(org.hamcrest.Matchers.nullValue()))
                 .andExpect(jsonPath("$.reportsAbout.total").value(0))
                 .andExpect(jsonPath("$.reportsBy.items").isArray())
+                .andExpect(jsonPath("$.deletionGraceDays").value(graceDays()))
                 .andExpect(jsonPath("$.activity").isArray());
         // C9: id của Admin → 404 như không tồn tại
         call(admin, get("/v1/admin/users/" + admin)).andExpect(status().isNotFound())
@@ -259,7 +344,8 @@ class AdminManagementIT extends PostgresIntegrationTest {
                 r2, other, learner);
         call(admin, get("/v1/admin/reports/" + r1)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.openReportsAboutReported").value(2))
-                .andExpect(jsonPath("$.reported.userId").value(learner.toString()));
+                .andExpect(jsonPath("$.reported.userId").value(learner.toString()))
+                .andExpect(jsonPath("$.reported.suspendedUntil").value(org.hamcrest.Matchers.nullValue()));
         json(admin, post("/v1/admin/reports/" + r1 + "/ban"), "{\"days\":7,\"reason\":\"spam\"}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.report.status").value("actioned"))
@@ -272,6 +358,10 @@ class AdminManagementIT extends PostgresIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT status FROM users WHERE user_id = ?", String.class, learner))
                 .isEqualTo("suspended");
         assertThat(logs("report.ban", r1)).isEqualTo(1);
+        // API-74: thời hạn khoá đi kèm người bị báo cáo
+        call(admin, get("/v1/admin/reports/" + r1)).andExpect(jsonPath("$.reported.status").value("suspended"))
+                .andExpect(jsonPath("$.reported.suspendedUntil").isNotEmpty())
+                .andExpect(jsonPath("$.reporter.suspendedUntil").value(org.hamcrest.Matchers.nullValue()));
         json(admin, post("/v1/admin/reports/" + r1 + "/ban"), "{\"days\":7,\"reason\":\"spam\"}")
                 .andExpect(status().isConflict());
 

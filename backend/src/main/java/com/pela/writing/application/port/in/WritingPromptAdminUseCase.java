@@ -11,7 +11,13 @@ import java.util.UUID;
  */
 public interface WritingPromptAdminUseCase {
 
-    record PromptFilter(String status, String topic, String cefrLevel, String q, int page, int limit) {
+    /** Trường sắp xếp được phép (API-77). */
+    java.util.Set<String> SORT_FIELDS = java.util.Set.of("title", "taskType", "topic", "cefrLevel", "minWords",
+            "createdAt");
+
+    /** {@code taskType}: paragraph | email | essay. {@code sort}: trường:asc|desc; null = createdAt:desc. */
+    record PromptFilter(String status, String topic, String cefrLevel, String taskType, String q, String sort,
+            int page, int limit) {
     }
 
     record PromptRow(UUID questionId, String text, String taskType, String topic, String cefrLevel, Integer minWords,

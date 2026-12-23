@@ -375,6 +375,11 @@ public class UserAdministrationService implements UserAdministrationUseCase {
         return h + "h";
     }
 
+    @Override
+    public int deletionGraceDays() {
+        return graceDays();
+    }
+
     private int graceDays() {
         return settings.requiredInt(GRACE_DAYS);
     }

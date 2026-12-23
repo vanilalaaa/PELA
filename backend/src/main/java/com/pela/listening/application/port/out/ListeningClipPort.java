@@ -56,8 +56,9 @@ public interface ListeningClipPort {
 
     Optional<StoredClip> find(UUID clipId);
 
-    List<ClipSummary> page(String status,
-            String topic, String cefrLevel, String q, int offset, int limit);
+    /** @param sortField thuộc ListeningClipAdminUseCase.SORT_FIELDS; giá trị trống luôn xếp cuối */
+    List<ClipSummary> page(String status, String topic, String cefrLevel, String q, String sortField,
+            boolean ascending, int offset, int limit);
 
     long count(String status, String topic, String cefrLevel, String q);
 

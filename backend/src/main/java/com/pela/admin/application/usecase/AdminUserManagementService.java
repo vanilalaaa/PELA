@@ -3,12 +3,15 @@ package com.pela.admin.application.usecase;
 import com.pela.admin.application.port.in.AdminActivityLogUseCase;
 import com.pela.admin.application.port.in.AdminUserManagementUseCase;
 import com.pela.gamification.application.port.in.LearnerStatsUseCase;
+import com.pela.gamification.application.port.in.LearnerStatsUseCase.ActivityItem;
 import com.pela.identity.application.port.in.AccountUseCase;
 import com.pela.identity.application.port.in.UserAdministrationUseCase;
 import com.pela.identity.application.port.in.UserAdministrationUseCase.BulkResult;
 import com.pela.identity.application.port.in.UserAdministrationUseCase.StatusChange;
 import com.pela.identity.application.port.in.UserAdministrationUseCase.UserQuery;
 import com.pela.identity.application.port.in.UserAdministrationUseCase.UserRow;
+import com.pela.listening.application.port.in.ListeningSessionTitlesUseCase;
+import com.pela.roadmap.application.port.in.LearnerActivityUseCase;
 import com.pela.shared.application.port.out.AdminAuditPort;
 import com.pela.shared.application.port.out.ClockPort;
 import com.pela.shared.application.port.out.SettingsPort;
@@ -16,12 +19,15 @@ import com.pela.shared.application.port.out.TransactionPort;
 import com.pela.shared.application.usecase.AdminInputs;
 import com.pela.shared.domain.exception.NotFoundException;
 import com.pela.social.application.port.in.UserReportAdminUseCase;
+import com.pela.writing.application.port.in.WritingSubmissionTitlesUseCase;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -36,6 +42,9 @@ public class AdminUserManagementService implements AdminUserManagementUseCase {
     private final AccountUseCase accounts;
     private final LearnerStatsUseCase stats;
     private final UserReportAdminUseCase reports;
+    private final LearnerActivityUseCase roadmap;
+    private final ListeningSessionTitlesUseCase listening;
+    private final WritingSubmissionTitlesUseCase writing;
     private final AdminActivityLogUseCase activity;
     private final AdminAuditPort audit;
     private final TransactionPort tx;
@@ -43,12 +52,16 @@ public class AdminUserManagementService implements AdminUserManagementUseCase {
     private final ClockPort clock;
 
     public AdminUserManagementService(UserAdministrationUseCase users, AccountUseCase accounts,
-            LearnerStatsUseCase stats, UserReportAdminUseCase reports, AdminActivityLogUseCase activity,
-            AdminAuditPort audit, TransactionPort tx, SettingsPort settings, ClockPort clock) {
+            LearnerStatsUseCase stats, UserReportAdminUseCase reports, LearnerActivityUseCase roadmap,
+            ListeningSessionTitlesUseCase listening, WritingSubmissionTitlesUseCase writing,
+            AdminActivityLogUseCase activity, AdminAuditPort audit, TransactionPort tx, SettingsPort settings, ClockPort clock) {
         this.users = users;
         this.accounts = accounts;
         this.stats = stats;
         this.reports = reports;
+        this.roadmap = roadmap;
+        this.listening = listening;
+        this.writing = writing;
         this.activity = activity;
         this.audit = audit;
         this.tx = tx;
@@ -66,7 +79,8 @@ public class AdminUserManagementService implements AdminUserManagementUseCase {
         Map<UUID, Integer> lessons = stats.lessonsCompleted(page.items().stream().map(UserRow::userId).toList());
         return new LearnerPage(page.items().stream()
                 .map(u -> new LearnerRow(u, lessons.getOrDefault(u.userId(), 0))).toList(), page.page(),
-                page.limit(), page.total(), q.includeCounts() ? users.learnerStatusCounts() : null);
+                page.limit(), page.total(), q.includeCounts() ? users.learnerStatusCounts() : null,
+                users.deletionGraceDays());
     }
 
     @Override
@@ -76,8 +90,37 @@ public class AdminUserManagementService implements AdminUserManagementUseCase {
         var s = stats.stats(userId);
         var rank = stats.allTimeRank(userId);
         return new LearnerDetail(u, s.starTotal(), rank.isPresent() ? rank.getAsInt() : null, s.currentStreak(),
-                s.lessonsCompleted(), s.wordsMastered(), s.finalTestsPassed(), reports.aboutUser(userId, REPORT_HISTORY), reports.byUser(userId, REPORT_HISTORY),
-                stats.recentActivity(userId, RECENT_ACTIVITY));
+                s.lessonsCompleted(), s.wordsMastered(), s.finalTestsPassed(),
+                reports.aboutUser(userId, REPORT_HISTORY), reports.byUser(userId, REPORT_HISTORY),
+                recentActivity(userId), users.deletionGraceDays());
+    }
+
+    /** API-76: các lần được cộng Star kèm tên nội dung, trộn với các lượt Final Test đã nộp. */
+    private List<Activity> recentActivity(UUID userId) {
+        List<ActivityItem> events = stats.recentActivity(userId, RECENT_ACTIVITY);
+        var lessons = roadmap.lessons(refs(events, "lesson"));
+        var clips = listening.titles(refs(events, "listening"));
+        var prompts = writing.titles(refs(events, "writing"));
+        Stream<Activity> earned = events.stream().map(e -> {
+            var lesson = "lesson".equals(e.source()) ? lessons.get(e.refId()) : null;
+            String title = switch (e.source()) {
+                case "lesson" -> lesson == null ? null : lesson.topicName();
+                case "listening" -> clips.get(e.refId());
+                case "writing" -> prompts.get(e.refId());
+                default -> null;
+            };
+            return new Activity(e.source(), e.refId(), title, lesson == null ? null : lesson.lessonOrder(), null,
+                    e.stars(), e.occurredAt());
+        });
+        Stream<Activity> tests = roadmap.recentFinalTests(userId, RECENT_ACTIVITY).stream().map(t ->
+                new Activity("final_test", t.attemptId(), t.topicName(), null, t.passed(), 0, t.submittedAt()));
+        return Stream.concat(earned, tests).sorted(Comparator.comparing(Activity::occurredAt).reversed())
+                .limit(RECENT_ACTIVITY).toList();
+    }
+
+    private static List<UUID> refs(List<ActivityItem> events, String source) {
+        return events.stream().filter(e -> source.equals(e.source()) && e.refId() != null).map(ActivityItem::refId)
+                .distinct().toList();
     }
 
     @Override

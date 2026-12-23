@@ -57,10 +57,14 @@ import com.pela.shared.application.port.out.SettingsPort;
 import com.pela.shared.application.port.out.StoragePort;
 import com.pela.shared.application.port.out.TransactionPort;
 import com.pela.shared.domain.exception.ConflictException;
+import com.pela.gamification.application.port.in.LearnerStatsUseCase.ActivityItem;
+import com.pela.listening.application.port.in.ListeningSessionTitlesUseCase;
+import com.pela.roadmap.application.port.in.LearnerActivityUseCase;
 import com.pela.shared.domain.exception.NotFoundException;
 import com.pela.shared.domain.exception.ValidationFailedException;
 import com.pela.social.application.port.in.UserReportAdminUseCase;
 import com.pela.support.MutableClock;
+import com.pela.writing.application.port.in.WritingSubmissionTitlesUseCase;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -108,8 +112,11 @@ class AdminServicesTest {
         final AccountUseCase accounts = mock(AccountUseCase.class);
         final LearnerStatsUseCase stats = mock(LearnerStatsUseCase.class);
         final AdminActivityLogUseCase activity = mock(AdminActivityLogUseCase.class);
+        final LearnerActivityUseCase roadmap = mock(LearnerActivityUseCase.class);
+        final ListeningSessionTitlesUseCase listening = mock(ListeningSessionTitlesUseCase.class);
+        final WritingSubmissionTitlesUseCase writing = mock(WritingSubmissionTitlesUseCase.class);
         final AdminUserManagementService service = new AdminUserManagementService(users, accounts, stats,
-                mock(UserReportAdminUseCase.class), activity, audit, tx, settings, clock);
+                mock(UserReportAdminUseCase.class), roadmap, listening, writing, activity, audit, tx, settings, clock);
         final UUID learner = UUID.randomUUID();
 
         @Test
@@ -152,12 +159,14 @@ class AdminServicesTest {
         void listAndDetailCombineStats() {
             when(users.searchLearners(any())).thenReturn(new UserPage(List.of(user(learner, "learner", "Hà")), 1, 20, 1));
             when(stats.lessonsCompleted(anyCollection())).thenReturn(Map.of(learner, 4));
+            when(users.deletionGraceDays()).thenReturn(30);
             when(users.learnerStatusCounts()).thenReturn(Map.of("active", 1L));
             var query = new LearnerQuery(null, null, null, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 22),
                     "createdAt:desc", true, 1, 20);
             var page = service.learners(query);
             assertThat(page.items().getFirst().lessonsCompleted()).isEqualTo(4);
             assertThat(page.counts()).containsEntry("active", 1L);
+            assertThat(page.deletionGraceDays()).isEqualTo(30);
 
             when(users.find(learner)).thenReturn(Optional.of(user(learner, "learner", "Hà")));
             when(stats.stats(learner)).thenReturn(new Stats(10, 2, 4, 30, 1));
@@ -170,6 +179,31 @@ class AdminServicesTest {
             assertThatThrownBy(() -> service.admin(learner)).isInstanceOf(NotFoundException.class);
             when(activity.list(ADMIN, null, null, null, 1, 20)).thenReturn(new LogPage(List.of(), 1, 20, 0));
             assertThat(service.admin(ADMIN).admin().fullName()).isEqualTo("An");
+        }
+
+        @Test
+        void activityMergesFinalTestsNewestFirstAndStopsAtTwenty() {
+            when(users.find(learner)).thenReturn(Optional.of(user(learner, "learner", "Hà")));
+            when(stats.stats(learner)).thenReturn(new Stats(0, 0, 0, 0, 0));
+            when(stats.allTimeRank(learner)).thenReturn(OptionalInt.empty());
+            UUID known = UUID.randomUUID();
+            UUID gone = UUID.randomUUID();
+            List<ActivityItem> events = new java.util.ArrayList<>(List.of(
+                    new ActivityItem("lesson", known, 5, NOW), new ActivityItem("lesson", gone, 1, NOW.minusSeconds(20)),
+                    new ActivityItem("daily", UUID.randomUUID(), 3, NOW.minusSeconds(30))));
+            for (int i = 0; i < 17; i++) {
+                events.add(new ActivityItem("weekly", UUID.randomUUID(), 1, NOW.minusSeconds(100 + i)));
+            }
+            when(stats.recentActivity(learner, 20)).thenReturn(events);
+            when(roadmap.lessons(List.of(known, gone))).thenReturn(Map.of(known,
+                    new LearnerActivityUseCase.LessonRef("Pets", 2)));
+            when(roadmap.recentFinalTests(learner, 20)).thenReturn(List.of(new LearnerActivityUseCase.FinalTestResult(
+                    UUID.randomUUID(), "Pets", false, NOW.minusSeconds(10))));
+            var items = service.learner(learner).activity();
+            assertThat(items).hasSize(20);
+            assertThat(items.subList(0, 4)).extracting(a -> a.source() + "|" + a.title() + "|" + a.lessonOrder() + "|"
+                    + a.passed() + "|" + a.stars()).containsExactly("lesson|Pets|2|null|5",
+                    "final_test|Pets|null|false|0", "lesson|null|null|null|1", "daily|null|null|null|3");
         }
 
         @Test

@@ -1,11 +1,11 @@
 package com.pela.admin.application.port.in;
 
 import com.pela.admin.application.port.in.AdminActivityLogUseCase.LogEntry;
-import com.pela.gamification.application.port.in.LearnerStatsUseCase.ActivityItem;
 import com.pela.identity.application.port.in.UserAdministrationUseCase.BulkResult;
 import com.pela.identity.application.port.in.UserAdministrationUseCase.StatusChange;
 import com.pela.identity.application.port.in.UserAdministrationUseCase.UserRow;
 import com.pela.social.application.port.in.UserReportAdminUseCase.ReportSummary;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -41,12 +41,22 @@ public interface AdminUserManagementUseCase {
     }
 
     /** {@code counts}: null nếu không xin include=counts. */
-    record LearnerPage(List<LearnerRow> items, int page, int limit, long total, Map<String, Long> counts) {
+    record LearnerPage(List<LearnerRow> items, int page, int limit, long total, Map<String, Long> counts,
+            int deletionGraceDays) {
     }
 
     /** {@code allTimeRank}: null nếu chưa có sao. */
     record LearnerDetail(UserRow user, int starTotal, Integer allTimeRank, int currentStreak, int lessonsCompleted,
-            int wordsLearned, int finalTestsPassed, ReportSummary reportsAbout, ReportSummary reportsBy, List<ActivityItem> activity) {
+            int wordsLearned, int finalTestsPassed, ReportSummary reportsAbout, ReportSummary reportsBy,
+            List<Activity> activity, int deletionGraceDays) {
+    }
+
+    /**
+     * API-76. {@code source}: lesson, daily, weekly, writing, listening, final_test. {@code title}: null nếu không có
+     * tên; {@code lessonOrder}: chỉ lesson; {@code passed}: chỉ final_test (stars = 0).
+     */
+    record Activity(String source, UUID refId, String title, Integer lessonOrder, Boolean passed, int stars,
+            Instant occurredAt) {
     }
 
     record AdminDetail(UserRow admin, List<LogEntry> recentActions) {

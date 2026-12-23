@@ -1925,7 +1925,10 @@ export interface paths {
         /**
          * Kho đề (UC-19) - đề Writing hoặc bài nghe, lọc theo trạng thái, topic, trình độ, nội dung
          * @description Mỗi lần xem một kỹ năng (`skill`). Bài nghe là một mục (itemId = clipId, questionCount = số câu hỏi);
-         *     status active tương ứng published.
+         *     status active tương ứng published. `sort` (mặc định createdAt:desc) nhận trường theo kỹ năng: Writing gồm title,
+         *     taskType, topic, cefrLevel, minWords, createdAt; Listening gồm title, topic, cefrLevel, questionCount,
+         *     durationSec, orderIndex, createdAt. Trường của kỹ năng kia, hoặc `taskType` khi skill=listening → 422.
+         *     Giá trị trống luôn xếp cuối (API-77).
          */
         get: operations["listQuestionBank"];
         put?: never;
@@ -4025,6 +4028,11 @@ export interface components {
             username?: string | null;
             avatarUrl?: string | null;
             status?: string | null;
+            /**
+             * Format: date-time
+             * @description Khi status = suspended: hạn khoá, null = vĩnh viễn; trạng thái khác luôn null (API-74)
+             */
+            suspendedUntil?: string | null;
         };
         AdminUserReport: {
             /** Format: uuid */
@@ -7904,7 +7912,7 @@ export interface operations {
                 /** @description Ngày YYYY-MM-DD theo admin.dashboard_timezone (Asia/Ho_Chi_Minh), tính cả hai đầu; thiếu một đầu = không giới hạn; from > to → 422 (C15) */
                 from?: string;
                 to?: string;
-                sort?: string;
+                sort?: "fullName:asc" | "fullName:desc" | "email:asc" | "email:desc" | "createdAt:asc" | "createdAt:desc" | "cefrLevel:asc" | "cefrLevel:desc" | "status:asc" | "status:desc";
                 include?: "counts";
                 page?: number;
                 limit?: number;
@@ -7923,6 +7931,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["AdminLearnerRow"][];
+                        /** @description Số ngày giữ dữ liệu trước khi xoá hẳn tài khoản (BR-33, API-73) */
+                        deletionGraceDays: number;
                         page: number;
                         limit: number;
                         total: number;
@@ -7966,6 +7976,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @description Số ngày giữ dữ liệu trước khi xoá hẳn tài khoản (BR-33, API-73) */
+                        deletionGraceDays: number;
                         user: components["schemas"]["AdminUserRow"];
                         starTotal: number;
                         /** @description Hạng All-time theo số sao thật, có cả khi tài khoản bị ẩn khỏi bảng xếp hạng (K35); null nếu chưa có sao */
@@ -7985,12 +7997,24 @@ export interface operations {
                             total: number;
                             items: components["schemas"]["AdminUserReport"][];
                         };
-                        /** @description Hoạt động học gần đây (≤ 20, mới nhất trước) từ star_event */
+                        /** @description Hoạt động học gần đây (≤ 20, mới nhất trước) - các lần được cộng Star và các lượt Final Test đã nộp (API-76) */
                         activity: {
-                            /** @enum {string} */
-                            source: "lesson" | "daily" | "weekly" | "writing" | "listening";
-                            /** Format: uuid */
+                            /**
+                             * @description final_test luôn có stars = 0
+                             * @enum {string}
+                             */
+                            source: "lesson" | "daily" | "weekly" | "writing" | "listening" | "final_test";
+                            /**
+                             * Format: uuid
+                             * @description Id phiên học, bài viết hoặc lượt Final Test
+                             */
                             refId?: string | null;
+                            /** @description lesson, final_test: tên Topic; listening: tên bài nghe; writing: nội dung đề, bài tự do thì là tiêu đề learner đặt. null với daily, weekly, bài tự do không đặt tiêu đề, hoặc bản ghi gốc đã bị xoá */
+                            title: string | null;
+                            /** @description Chỉ lesson: thứ tự Lesson trong Topic (Lesson không có tên riêng) */
+                            lessonOrder: number | null;
+                            /** @description Chỉ final_test: đạt hay không */
+                            passed: boolean | null;
                             stars: number;
                             /** Format: date-time */
                             occurredAt: string;
@@ -9451,8 +9475,11 @@ export interface operations {
                 status?: "active" | "retired";
                 topic?: string;
                 cefrLevel?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                /** @description Chỉ dùng với skill=writing */
+                taskType?: "paragraph" | "email" | "essay";
                 /** @description Chứa trong nội dung đề / tiêu đề bài nghe */
                 q?: string;
+                sort?: "title:asc" | "title:desc" | "taskType:asc" | "taskType:desc" | "topic:asc" | "topic:desc" | "cefrLevel:asc" | "cefrLevel:desc" | "minWords:asc" | "minWords:desc" | "questionCount:asc" | "questionCount:desc" | "durationSec:asc" | "durationSec:desc" | "orderIndex:asc" | "orderIndex:desc" | "createdAt:asc" | "createdAt:desc";
                 page?: number;
                 limit?: number;
             };
@@ -9485,6 +9512,15 @@ export interface operations {
                             /** @enum {string} */
                             status: "active" | "retired";
                             questionCount: number;
+                            /** @description Chỉ Listening */
+                            durationSec?: number | null;
+                            /** @description Chỉ Listening: thứ tự trong topic + cấp (DE-5) */
+                            orderIndex?: number | null;
+                            /**
+                             * @description Chỉ Listening: missing = chưa có audio, learner chưa thấy bài
+                             * @enum {string|null}
+                             */
+                            audioStatus?: "ready" | "missing" | null;
                             /** Format: date-time */
                             createdAt: string;
                             /** Format: date-time */
@@ -10181,8 +10217,7 @@ export interface operations {
                 kind?: "listening_csv" | "writing_file" | "roadmap_csv";
                 /** @description Một hoặc nhiều trạng thái, cách nhau bằng dấu phẩy */
                 status?: ("queued" | "processing" | "preview_ready" | "saved" | "failed" | "cancelled")[];
-                /** @description createdAt | finishedAt, kèm :asc | :desc */
-                sort?: string;
+                sort?: "createdAt:asc" | "createdAt:desc" | "finishedAt:asc" | "finishedAt:desc";
                 page?: number;
                 limit?: number;
             };

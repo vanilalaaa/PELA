@@ -166,6 +166,24 @@ Admin-web lấy `docs/architecture/Thiet_Ke_Clean_Architect-SRS4.3.md` (Bảng 6
 - **`generatedAt`**: không thêm, backend không cache số liệu Dashboard.
 - **Admin-web cần làm**: bỏ `pendingContracts.ts` của Dashboard, bật `starsFilter`, `weekRange`, `reviewer` ở chế độ API. Sau đó backend chuyển `previous` và `reviewer` thành bắt buộc trong openapi; hiện để tuỳ chọn cho khớp kiểu tạm của admin-web. `userId` của mục đánh giá cũng cần đổi thành nullable.
 
+## Trả lời Admin A3, A4 (API-73 đến API-78, yêu cầu ở PR #46, #47)
+
+Backend xong ngày 23/12/2026 (PR #48).
+
+- **API-73**: `deletionGraceDays` có ở cả `GET /admin/users` (cấp trang) và `GET /admin/users/{userId}`.
+- **API-74**: `ReportParty.suspendedUntil`; null khi khoá vĩnh viễn hoặc khi tài khoản không bị khoá, nên phải xem kèm `status`. Người gửi báo lỗi app (`GET /admin/app-reports`) cũng có trường này.
+- **API-75**: đồng ý bỏ.
+- **API-76**: `activity[]` thêm `title`, `lessonOrder`, `passed` và nguồn mới `final_test`.
+  - Lesson không có tên riêng trong dữ liệu, nên `title` là tên Topic, `lessonOrder` là thứ tự Lesson trong Topic.
+  - Writing: `title` là nội dung đề; bài tự do thì là tiêu đề learner đặt. Không trả nội dung bài viết.
+  - `final_test`: mỗi lượt đã kết thúc là một dòng, `passed` cho biết đạt hay không, `stars` luôn bằng 0. Tối đa 20 dòng tính chung.
+  - `title` null với Daily/Weekly Challenge, bài tự do không đặt tiêu đề, hoặc bản ghi gốc đã bị xoá.
+- **API-77**: `taskType`, `sort` và ba trường `durationSec`, `orderIndex`, `audioStatus` (`ready` | `missing`) như đề nghị.
+  - `sort` khai một `enum` chung cho hai kỹ năng. Trường của kỹ năng kia, hoặc `taskType` khi `skill=listening` → 422, nên admin-web cần bỏ các tham số này khi chuyển tab.
+  - Giá trị trống luôn xếp cuối. Với đề Writing, `title` xếp theo nội dung đề.
+- **API-78**: `sort` của `GET /admin/users` và `GET /admin/imports` khai bằng `enum`; cách chạy không đổi.
+- **Admin-web cần làm**: thêm nhãn cho nguồn `final_test` (hiện nguồn lạ rơi về "Bài học"), khai trường sắp xếp của Question Bank trong `listSort.ts`, bỏ các DTO tạm API-73, 74, 76, 77 trong `pendingContracts.ts`.
+
 ## Đối chiếu lô G (backend đã làm) với yêu cầu admin-web
 
 Nguyên tắc (chốt 07/12/2026): một quy ước cho toàn bộ API. Backend làm những chỗ thiếu tính năng; admin-web đổi những chỗ chỉ

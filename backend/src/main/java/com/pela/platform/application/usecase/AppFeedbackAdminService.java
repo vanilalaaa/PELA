@@ -173,7 +173,8 @@ public class AppFeedbackAdminService implements AppFeedbackAdminUseCase {
 
     private AdminReport view(ReportRow r) {
         Party reporter = r.userId() == null ? null : users.find(r.userId())
-                .map(u -> new Party(u.userId(), u.fullName(), u.username(), u.avatarUrl(), u.status())).orElse(null);
+                .map(u -> new Party(u.userId(), u.fullName(), u.username(), u.avatarUrl(), u.status(),
+                        "suspended".equals(u.status()) ? u.suspendedUntil() : null)).orElse(null);
         Screenshot screenshot = null;
         if ("open".equals(r.status()) && r.screenshotPath() != null) {
             try {
