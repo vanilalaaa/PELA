@@ -17,7 +17,7 @@ export interface InlineAlertProps {
   detail?: string;
   /** Nút nhỏ bên phải (vd. "Đăng nhập" ở 03 Register Error). */
   action?: React.ReactNode;
-  /** Chỉ chữ, không nền, viền, icon (lỗi ở các màn Auth theo yêu cầu, GAP-135). */
+  /** Chỉ chữ thường (không đậm), không nền, viền, icon (lỗi ở các màn Auth theo yêu cầu, GAP-135). */
   plain?: boolean;
   testID?: string;
 }
@@ -26,7 +26,7 @@ export interface InlineAlertProps {
  * Hộp thông báo trong màn (Figma 03/06 lỗi, 04 thông tin): bo 16, padding 12/14.
  * warn: nền warnBg, viền 2px borderError, chữ bodyStrong warnFg, icon Warning.
  * info: nền infoBg, chữ bodyBold textBrand, icon Info. Lỗi được đọc ngay khi hiện (live region).
- * plain: chỉ chữ cùng màu (không nền, viền, icon).
+ * plain: chỉ chữ thường cùng màu, không đậm (không nền, viền, icon).
  */
 export function InlineAlert({ tone = 'warn', message, title, large = false, detail, action, plain = false, testID }: InlineAlertProps) {
   const theme = useTheme();
@@ -55,7 +55,7 @@ export function InlineAlert({ tone = 'warn', message, title, large = false, deta
       {plain ? null : <PelaIcon name={warn ? 'Warning' : 'Info'} size={large ? 24 : 22} />}
       <View style={styles.texts}>
         {title ? <Text style={[theme.typeScale.bodyStrong, { color: fg }]}>{title}</Text> : null}
-        <Text style={[warn ? theme.typeScale.bodyStrong : theme.typeScale.bodyBold, { color: fg }]}>{message}</Text>
+        <Text style={[plain ? theme.typeScale.body : warn ? theme.typeScale.bodyStrong : theme.typeScale.bodyBold, { color: fg }]}>{message}</Text>
         {detail ? <Text style={[theme.typeScale.caption, { color: fg }]}>{detail}</Text> : null}
       </View>
       {action}
