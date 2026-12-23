@@ -44,9 +44,10 @@ public class AdminQuestionBankController {
     @GetMapping("/v1/admin/question-bank")
     public BankPage list(@RequestParam(defaultValue = "writing") String skill,
             @RequestParam(required = false) String status, @RequestParam(required = false) String topic,
-            @RequestParam(required = false) String cefrLevel, @RequestParam(required = false) String q,
+            @RequestParam(required = false) String cefrLevel, @RequestParam(required = false) String taskType,
+            @RequestParam(required = false) String q, @RequestParam(required = false) String sort,
             @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int limit) {
-        return bank.list(new BankQuery(skill, status, topic, cefrLevel, q, page, limit));
+        return bank.list(new BankQuery(skill, status, topic, cefrLevel, taskType, q, sort, page, limit));
     }
 
     @PostMapping("/v1/admin/question-bank")

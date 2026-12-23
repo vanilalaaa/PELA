@@ -11,6 +11,11 @@ describe('describeNotification', () => {
     expect(c.params.name).toBe('Thu Hà');
     expect(c.target).toEqual({ route: 'Friends', params: { tab: 'requests' } });
   });
+  it('lời mời được chấp nhận: có tên người chấp nhận, mở danh sách bạn', () => {
+    const c = describeNotification({ type: 'friend_accepted', payload: {}, actor });
+    expect([c.kind, c.params.name, c.hasActor]).toEqual(['friend_accepted', 'Thu Hà', true]);
+    expect(c.target).toEqual({ route: 'Friends', params: undefined });
+  });
   it('tên rơi về username rồi null', () => {
     expect(describeNotification({ type: 'friend_overtake', payload: {}, actor: { ...actor, fullName: null } }).params.name).toBe('thuha');
     expect(describeNotification({ type: 'friend_overtake', payload: {}, actor: null }).params.name).toBeNull();

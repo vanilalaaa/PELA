@@ -75,7 +75,8 @@ public class SyncRecordParser {
                     p -> new WritingDraftDelete(id, p.draftId()));
             case SyncPushUseCase.APP_REPORT -> read(id, kind, payload, AppReportPayload.class,
                     p -> new AppReport(id, new AppFeedbackUseCase.ReportCommand(p.reportId(), p.category(),
-                            p.message(), p.source(), p.context(), p.questionId(), p.clipId())));
+                            p.message(), p.source(), p.context(), p.questionId(), p.clipId(),
+                            p.screenshotPath())));
             default -> new InvalidRecord(id, kind, new RecordError("UNKNOWN_RECORD_KIND", "Unknown record kind", null,
                     false));
         };
@@ -159,7 +160,7 @@ public class SyncRecordParser {
     }
 
     record AppReportPayload(@NotNull UUID reportId, String category, String message, String source,
-            Map<String, String> context, UUID questionId, UUID clipId) {
+            Map<String, String> context, UUID questionId, UUID clipId, String screenshotPath) {
 
         @Override
         public String toString() {

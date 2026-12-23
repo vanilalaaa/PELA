@@ -28,6 +28,7 @@ public class JdbcWritingPromptAdminAdapter implements WritingPromptAdminPort {
                AND (CAST(:status AS text) IS NULL OR status = :status)
                AND (CAST(:topic AS text) IS NULL OR topic = :topic)
                AND (CAST(:level AS text) IS NULL OR cefr_level = :level)
+               AND (CAST(:type AS text) IS NULL OR question_type = :type)
                AND (CAST(:q AS text) IS NULL OR position(lower(:q) IN lower(question_text)) > 0)
             """;
 
@@ -37,21 +38,35 @@ public class JdbcWritingPromptAdminAdapter implements WritingPromptAdminPort {
         this.jdbc = jdbc;
     }
 
-    private static MapSqlParameterSource filter(String status, String topic, String level, String q) {
-        return new MapSqlParameterSource().addValue("status", status).addValue("topic", topic)
-                .addValue("level", level).addValue("q", q);
+    private static MapSqlParameterSource params(Filter f) {
+        return new MapSqlParameterSource().addValue("status", f.status()).addValue("topic", f.topic())
+                .addValue("level", f.cefrLevel()).addValue("type", f.taskType()).addValue("q", f.q());
+    }
+
+    /** Tên trường của client không bao giờ ghép vào SQL. */
+    private static String orderBy(String field, boolean ascending) {
+        String column = switch (field) {
+            case "title" -> "lower(question_text)";
+            case "taskType" -> "question_type";
+            case "topic" -> "lower(topic)";
+            case "cefrLevel" -> "cefr_level";
+            case "minWords" -> "(payload ->> 'min_words')::int";
+            case "createdAt" -> "created_at";
+            default -> throw new IllegalArgumentException("Unknown sort field");
+        };
+        return " ORDER BY " + column + (ascending ? " ASC" : " DESC") + " NULLS LAST, question_id";
     }
 
     @Override
-    public List<PromptRow> page(String status, String topic, String cefrLevel, String q, int offset, int limit) {
-        return jdbc.query(COLUMNS + FILTER + " ORDER BY created_at DESC, question_id LIMIT :limit OFFSET :offset",
-                filter(status, topic, cefrLevel, q).addValue("limit", limit).addValue("offset", offset), this::row);
+    public List<PromptRow> page(Filter filter, String sortField, boolean ascending, int offset, int limit) {
+        return jdbc.query(COLUMNS + FILTER + orderBy(sortField, ascending) + " LIMIT :limit OFFSET :offset",
+                params(filter).addValue("limit", limit).addValue("offset", offset), this::row);
     }
 
     @Override
-    public long count(String status, String topic, String cefrLevel, String q) {
+    public long count(Filter filter) {
         Long n = jdbc.queryForObject("SELECT count(*) FROM question_bank" + FILTER,
-                filter(status, topic, cefrLevel, q), Long.class);
+                params(filter), Long.class);
         return n == null ? 0 : n;
     }
 

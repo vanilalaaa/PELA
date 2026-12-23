@@ -367,6 +367,52 @@ class GamificationIT extends PostgresIntegrationTest {
         assertThat(body.at("/me/starTotal").asInt()).isEqualTo(1);
     }
 
+    /** SI-4: bạn vượt hạng thì báo, mỗi ngày một lần, người nhiều sao nhất; V34: mỗi lần tính lại ghi một dòng. */
+    @Test
+    void friendOvertakeNotifiesOncePerDayAndEveryRecomputeIsAnnounced() {
+        UUID near = createUser("Asia/Ho_Chi_Minh");
+        UUID top = createUser("Asia/Ho_Chi_Minh");
+        UUID stranger = createUser("Asia/Ho_Chi_Minh");
+        befriend(learner, near);
+        befriend(learner, top);
+        record(learner, SessionSource.DAILY, UUID.randomUUID(), 3, 0, WED_VN_10, null);
+        record(near, SessionSource.DAILY, UUID.randomUUID(), 1, 0, WED_VN_10, null);
+        leaderboard.recompute();
+        assertThat(overtakes(learner)).isEmpty();
+
+        for (UUID u : List.of(near, stranger, top, top)) {
+            record(u, SessionSource.DAILY, UUID.randomUUID(), 5, 0, WED_VN_10, null);
+        }
+        when(clock.now()).thenReturn(WED_VN_10.plusSeconds(900));
+        leaderboard.recompute();
+        assertThat(overtakes(learner)).containsExactly(top.toString());
+        // near không phải bạn của top; near cũng vượt learner nhưng top nhiều sao hơn
+        assertThat(overtakes(near)).isEmpty();
+        assertThat(overtakes(top)).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM leaderboard_refresh WHERE period_start = DATE '2026-12-07'"
+                + " AND computed_at = ?", Integer.class, java.sql.Timestamp.from(WED_VN_10.plusSeconds(900)))).isEqualTo(1);
+
+        // Vượt lại rồi lại bị vượt trong ngày: không báo thêm; sang ngày thì báo
+        record(learner, SessionSource.DAILY, UUID.randomUUID(), 5, 0, WED_VN_10, null);
+        record(learner, SessionSource.DAILY, UUID.randomUUID(), 5, 0, WED_VN_10, null);
+        leaderboard.recompute();
+        record(top, SessionSource.DAILY, UUID.randomUUID(), 5, 0, WED_VN_10, null);
+        leaderboard.recompute();
+        assertThat(overtakes(learner)).hasSize(1);
+        assertThat(overtakes(top)).containsExactly(learner.toString());
+        record(learner, SessionSource.DAILY, UUID.randomUUID(), 5, 0, WED_VN_10, null);
+        leaderboard.recompute();
+        when(clock.now()).thenReturn(WED_VN_10.plus(java.time.Duration.ofDays(1)));
+        record(top, SessionSource.DAILY, UUID.randomUUID(), 5, 0, WED_VN_10, null);
+        leaderboard.recompute();
+        assertThat(overtakes(learner)).hasSize(2);
+    }
+
+    private List<String> overtakes(UUID user) {
+        return jdbc.queryForList("SELECT payload ->> 'fromUserId' FROM notification WHERE user_id = ?"
+                + " AND type = 'friend_overtake' ORDER BY created_at", String.class, user);
+    }
+
     @Test
     void recomputeIfDueRespectsInterval() {
         record(learner, SessionSource.DAILY, UUID.randomUUID(), 2, 0, WED_VN_10, null);

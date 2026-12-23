@@ -19,6 +19,7 @@ export type NotificationPreferencePatch = Partial<NotificationPreference>;
 
 export type NotificationType =
   | 'friend_request'
+  | 'friend_accepted'
   | 'writing_graded'
   | 'new_content'
   | 'friend_overtake'

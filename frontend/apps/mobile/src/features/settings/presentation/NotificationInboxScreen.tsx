@@ -18,6 +18,7 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 const ICONS: Record<NotificationContent['kind'], 'Bell' | 'Chat' | 'Star' | 'Info' | 'Leaderboard' | 'Profile'> = {
   friend_request: 'Profile',
+  friend_accepted: 'Profile',
   friend_overtake: 'Leaderboard',
   writing_graded: 'Chat',
   badge_earned: 'Star',

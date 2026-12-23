@@ -43,7 +43,9 @@ public interface AppFeedbackAdminUseCase {
     record Page<T>(List<T> items, int page, int limit, long total, Map<String, Long> counts) {
     }
 
-    record Party(UUID userId, String fullName, String username, String avatarUrl, String status) {
+    /** {@code suspendedUntil}: chỉ khi status = suspended; null = vĩnh viễn (API-74). */
+    record Party(UUID userId, String fullName, String username, String avatarUrl, String status,
+            Instant suspendedUntil) {
     }
 
     /** {@code type}: question | clip. */

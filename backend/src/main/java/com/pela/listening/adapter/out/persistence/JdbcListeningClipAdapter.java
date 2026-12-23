@@ -55,17 +55,33 @@ public class JdbcListeningClipAdapter implements ListeningClipPort {
         return all;
     }
 
+    /** Tên trường của client không bao giờ ghép vào SQL. */
+    private static String orderBy(String field, boolean ascending) {
+        String column = switch (field) {
+            case "title" -> "lower(c.title)";
+            case "topic" -> "lower(c.topic)";
+            case "cefrLevel" -> "c.cefr_level";
+            case "questionCount" -> "question_count";
+            case "durationSec" -> "c.duration_sec";
+            case "orderIndex" -> "c.order_index";
+            case "createdAt" -> "c.created_at";
+            default -> throw new IllegalArgumentException("Unknown sort field");
+        };
+        return " ORDER BY " + column + (ascending ? " ASC" : " DESC") + " NULLS LAST, c.clip_id";
+    }
+
     @Override
-    public List<ClipSummary> page(String status, String topic, String cefrLevel, String q, int offset, int limit) {
+    public List<ClipSummary> page(String status, String topic, String cefrLevel, String q, String sortField,
+            boolean ascending, int offset, int limit) {
         return jdbc.query("""
                 SELECT c.clip_id, c.title, c.topic, c.cefr_level, c.order_index, c.status, c.duration_sec,
-                       (SELECT count(*) FROM question_bank q WHERE q.clip_id = c.clip_id)::int,
-                       c.created_at, c.retired_at
+                       (SELECT count(*) FROM question_bank q WHERE q.clip_id = c.clip_id)::int AS question_count,
+                       c.created_at, c.retired_at, c.audio_url NOT LIKE 'pending://%'
                 FROM listening_clip c
-                """ + ADMIN_FILTER + " ORDER BY c.created_at DESC, c.clip_id LIMIT ? OFFSET ?",
+                """ + ADMIN_FILTER + orderBy(sortField, ascending) + " LIMIT ? OFFSET ?",
                 (rs, i) -> new ClipSummary(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
-                        rs.getString(4), rs.getInt(5), rs.getString(6), (Integer) rs.getObject(7), rs.getInt(8),
-                        rs.getTimestamp(9).toInstant(),
+                        rs.getString(4), rs.getInt(5), rs.getString(6), (Integer) rs.getObject(7), rs.getBoolean(11),
+                        rs.getInt(8), rs.getTimestamp(9).toInstant(),
                         rs.getTimestamp(10) == null ? null : rs.getTimestamp(10).toInstant()),
                 filterArgs(status, topic, cefrLevel, q, limit, offset));
     }
