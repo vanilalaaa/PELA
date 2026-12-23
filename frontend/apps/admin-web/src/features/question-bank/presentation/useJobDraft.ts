@@ -33,6 +33,8 @@ export function useJobDraft<T, J>({ jobId, initial, jobKey, patch, onSynced }: O
   const timer = useRef<number | undefined>(undefined)
   const inflight = useRef<Promise<void> | null>(null)
   const dirty = useRef(false)
+  /** Đã gọi `discardPending`: không gửi gì thêm, giữ trạng thái chưa lưu tới khi `reset`. */
+  const held = useRef(false)
   const patchRef = useRef(patch)
   const keyRef = useRef(jobKey)
   const syncedRef = useRef(onSynced)
@@ -49,6 +51,11 @@ export function useJobDraft<T, J>({ jobId, initial, jobKey, patch, onSynced }: O
       try {
         const out = await patchRef.current(jobId, latest.current ?? [])
         qc.setQueryData(keyRef.current, out)
+        if (held.current) {
+          // Chữ gõ sau yêu cầu này không được gửi: vẫn là chưa lưu.
+          setStatus('dirty')
+          return
+        }
         const merged = syncedRef.current?.(out, current.current)
         if (merged) {
           current.current = merged
@@ -108,6 +115,7 @@ export function useJobDraft<T, J>({ jobId, initial, jobKey, patch, onSynced }: O
   const reset = useCallback((next: T[]) => {
     window.clearTimeout(timer.current)
     dirty.current = false
+    held.current = false
     current.current = next
     latest.current = next
     setDrafts(next)
@@ -115,7 +123,17 @@ export function useJobDraft<T, J>({ jobId, initial, jobKey, patch, onSynced }: O
     setStatus('idle')
   }, [])
 
+  /**
+   * Không gửi thêm bản nháp nào (bản trên server vừa đổi ở nơi khác, 409 IMPORT_PREVIEW_CHANGED): hủy lần tự lưu đang chờ và
+   * dừng vòng lưu sau yêu cầu đang chạy. Giữ chữ trên thẻ và trạng thái chưa lưu (rời trang vẫn hỏi) tới khi `reset`.
+   */
+  const discardPending = useCallback(() => {
+    window.clearTimeout(timer.current)
+    dirty.current = false
+    held.current = true
+  }, [])
+
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
-  return { drafts, update, replace, reset, flush, status, failure, hasUnsaved: status === 'dirty' || status === 'saving' || status === 'failed' }
+  return { drafts, update, replace, reset, discardPending, flush, status, failure, hasUnsaved: status === 'dirty' || status === 'saving' || status === 'failed' }
 }
