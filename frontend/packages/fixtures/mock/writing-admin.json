@@ -19,7 +19,12 @@
   "embedFailText": "EMBEDFAIL",
   "duplicateCheckUnavailable": "dupcheckfail",
   "previewChangedOnce": "previewchanged",
-  "sourceDeleted": "sourcedeleted"
+  "sourceDeleted": "sourcedeleted",
+  "extractBlocked": "extractblocked",
+  "noPrompts": "noprompts",
+  "unsupportedFile": "unsupportedfile",
+  "aiQuota": "aiquota",
+  "aiRateLimited": "ailimited"
  },
  "aiNotes": {
   "email": "Chấm theo mức hoàn thành yêu cầu: có lời chào, nêu đủ ý chính của đề và lời kết phù hợp.",

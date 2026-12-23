@@ -532,7 +532,6 @@
     }
   },
   "listening": {
-    "title": "Bài nghe",
     "newTitle": "Thêm bài nghe",
     "newSubtitle": "Tải tệp CSV theo mẫu, xem trước từng bài nghe, tạo audio rồi lưu vào kho.",
     "back": "Quay lại danh sách",
@@ -547,7 +546,6 @@
       "templateFailed": "Không thể tải file mẫu. Vui lòng thử lại.",
       "hint": "Nhận tệp .csv, tối đa {{maxMb}} MB, theo đúng cột của file mẫu.",
       "uploading": "Đang tải tệp lên",
-      "selected": "Đã chọn {{name}}",
       "note": "Sau khi tải lên, việc kiểm tra và tạo bản xem trước chạy nền. Bạn có thể rời trang và quay lại sau."
     },
     "job": {
@@ -644,7 +642,6 @@
       "atRow": "Dòng {{row}} · {{column}}",
       "atClip": "Bài {{n}} · {{column}}",
       "atFile": "Cả tệp",
-      "clipLabel": "Bài {{n}}",
       "code": {
         "WRONG_COLUMNS": "Tệp sai cột so với file mẫu.",
         "NO_CLIPS": "Tệp không có bài nghe nào.",
@@ -744,7 +741,6 @@
       "noPreview": "Chưa nghe thử được. Audio vẫn được lưu bình thường.",
       "blockedIssues": "Còn {{count}} lỗi cần sửa",
       "blockedSaving": "Đang lưu thay đổi…",
-      "blockedVoice": "Chưa chọn giọng cho mọi người nói",
       "pending": "Đang tạo"
     },
     "save": {
@@ -801,8 +797,7 @@
       "jobs": {
         "title": "Bản nhập đang chạy",
         "open": "Mở",
-        "line": "{{count}} bài nghe · {{when}}",
-        "empty": "Chưa có bài nghe"
+        "line": "{{count}} bài nghe · {{when}}"
       },
       "order": {
         "needTopicLevel": "Chọn một topic và một level để sắp xếp thứ tự",

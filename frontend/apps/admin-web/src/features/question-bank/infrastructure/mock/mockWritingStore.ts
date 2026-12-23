@@ -53,6 +53,8 @@ export interface StoredWritingJob {
    * kiểm. Không có trường này = mọi thẻ đã kiểm.
    */
   checkedTexts?: string[]
+  /** Mốc `aiquota` / `ailimited`: job đứng ở `queued` chờ dịch vụ AI, `error` là mã chờ (openapi). */
+  waitingAi?: string
   savedItemIds: string[]
 }
 

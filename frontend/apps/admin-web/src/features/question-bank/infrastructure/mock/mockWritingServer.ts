@@ -31,7 +31,8 @@ import type { StorageLike } from './mockListeningStore'
  * Mốc mô phỏng theo tên tệp (xem `writing-admin.json`): `extractfail` → lần xử lý đầu lỗi EXTRACTION_FAILED (xử lý lại thì qua);
  * `embedfail` → lần lưu đầu 503 EMBEDDING_UNAVAILABLE; đề chứa `EMBEDFAIL` → luôn 503; `dupcheckfail` → cảnh báo cả tệp
  * DUPLICATE_CHECK_UNAVAILABLE; `previewchanged` → lần lưu đầu 409 IMPORT_PREVIEW_CHANGED; `sourcedeleted` → xử lý lại cả job 409
- * IMPORT_SOURCE_DELETED.
+ * IMPORT_SOURCE_DELETED; `extractblocked` / `noprompts` / `unsupportedfile` → job lỗi EXTRACTION_BLOCKED / NO_PROMPTS /
+ * UNSUPPORTED_FILE_TYPE; `aiquota` / `ailimited` → job đứng ở queued với `error` AI_QUOTA_EXHAUSTED / AI_RATE_LIMITED.
  */
 /** PENDING API-77: trường `sort` server giả nhận ở `GET /admin/question-bank?skill=writing`. */
 const WRITING_LIST_SORT_FIELDS: readonly string[] = ['title', 'taskType', 'topic', 'cefrLevel', 'minWords', 'createdAt']
@@ -124,6 +125,7 @@ export function createMockWritingServer(options: MockWritingServerOptions) {
 
   const jobStatus = (j: StoredWritingJob): WritingImportJobDto['status'] => {
     if (j.final) return j.final
+    if (j.waitingAi) return 'queued'
     const age = now() - j.createdAtMs
     if (age < queuedMs) return 'queued'
     if (age < queuedMs + processingMs) return 'processing'
@@ -166,7 +168,7 @@ export function createMockWritingServer(options: MockWritingServerOptions) {
       kind: 'writing_file',
       status,
       attempts: j.attempts,
-      error: status === 'failed' ? (j.failure ?? EXTRACTION_FAILED) : null,
+      error: status === 'failed' ? (j.failure ?? EXTRACTION_FAILED) : (j.waitingAi ?? null),
       createdAt: new Date(j.createdAtMs).toISOString(),
       finishedAt: j.finishedAtMs ? new Date(j.finishedAtMs).toISOString() : null,
       fileName: j.fileName,
@@ -183,7 +185,7 @@ export function createMockWritingServer(options: MockWritingServerOptions) {
       kind: 'writing_file',
       status,
       attempts: j.attempts,
-      error: status === 'failed' ? (j.failure ?? EXTRACTION_FAILED) : null,
+      error: status === 'failed' ? (j.failure ?? EXTRACTION_FAILED) : (j.waitingAi ?? null),
       fileName: j.fileName,
       itemCount: status === 'preview_ready' || status === 'saved' ? j.items.length : 0,
       createdAt: new Date(j.createdAtMs).toISOString(),
@@ -262,12 +264,21 @@ export function createMockWritingServer(options: MockWritingServerOptions) {
   function createJob(fileName: string, text: string | null): StoredWritingJob {
     d().seq += 1
     const lower = fileName.toLowerCase()
-    const items = lower.includes(markers.extractFail) ? [] : extractItems(fileName, text).map(withDuplicates)
+    // Mốc lỗi cả tệp (mã theo openapi `WritingImportJob.error`); extractfail chỉ lỗi lần đầu, các mốc khác luôn lỗi.
+    const fileFailure = lower.includes(markers.extractBlocked)
+      ? 'EXTRACTION_BLOCKED'
+      : lower.includes(markers.noPrompts)
+        ? 'NO_PROMPTS'
+        : lower.includes(markers.unsupportedFile)
+          ? 'UNSUPPORTED_FILE_TYPE'
+          : null
+    const items = lower.includes(markers.extractFail) || fileFailure ? [] : extractItems(fileName, text).map(withDuplicates)
     const job: StoredWritingJob = {
       jobId: writingUuid('job', d().seq),
       createdAtMs: now(),
       fileName,
-      failure: items.length === 0 ? EXTRACTION_FAILED : null,
+      failure: items.length === 0 ? (fileFailure ?? EXTRACTION_FAILED) : null,
+      ...(lower.includes(markers.aiQuota) ? { waitingAi: 'AI_QUOTA_EXHAUSTED' } : lower.includes(markers.aiRateLimited) ? { waitingAi: 'AI_RATE_LIMITED' } : {}),
       final: null,
       finishedAtMs: null,
       attempts: 0,
