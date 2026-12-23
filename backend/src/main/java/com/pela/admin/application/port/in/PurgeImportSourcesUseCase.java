@@ -1,6 +1,9 @@
 package com.pela.admin.application.port.in;
 
-/** DI-9: dọn tệp của job nhập đã kết thúc. Storage lỗi thì lần chạy sau thử lại. */
+/**
+ * DI-9: dọn tệp của job nhập đã kết thúc. Mỗi lần gọi duyệt hết các job đến hạn theo từng lô {@code batchSize}; job nào
+ * Storage lỗi thì bỏ qua, lần chạy sau thử lại.
+ */
 public interface PurgeImportSourcesUseCase {
 
     /** Tệp nguồn quá {@code import.source_retention_days} ngày. Trả số job đã dọn trong lần chạy này. */

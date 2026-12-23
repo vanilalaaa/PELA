@@ -56,13 +56,18 @@ public class JdbcImportJobAdapter implements ImportJobPort {
                 """, java.sql.Timestamp.from(at), jobId) > 0;
     }
 
+    private static final String AFTER_JOB = """
+                  AND (CAST(? AS uuid) IS NULL OR (finished_at, job_id) >
+                      (SELECT p.finished_at, p.job_id FROM import_job p WHERE p.job_id = ?))
+                ORDER BY finished_at, job_id LIMIT ?
+            """;
+
     @Override
-    public List<StoredJob> sourcesToPurge(Instant finishedBefore, int limit) {
+    public List<StoredJob> sourcesToPurge(Instant finishedBefore, UUID afterJobId, int limit) {
         List<UUID> ids = jdbc.queryForList("""
                 SELECT job_id FROM import_job
                 WHERE source_deleted_at IS NULL AND status IN ('saved', 'failed', 'cancelled') AND finished_at < ?
-                ORDER BY finished_at LIMIT ?
-                """, UUID.class, Timestamp.from(finishedBefore), limit);
+                """ + AFTER_JOB, UUID.class, Timestamp.from(finishedBefore), afterJobId, afterJobId, limit);
         return ids.stream().map(this::find).flatMap(Optional::stream).toList();
     }
 
@@ -80,13 +85,12 @@ public class JdbcImportJobAdapter implements ImportJobPort {
     }
 
     @Override
-    public List<UUID> draftAudioToPurge(Instant finishedBefore, int limit) {
+    public List<UUID> draftAudioToPurge(Instant finishedBefore, UUID afterJobId, int limit) {
         return jdbc.queryForList("""
                 SELECT job_id FROM import_job
                 WHERE draft_audio_deleted_at IS NULL AND kind = 'listening_csv' AND status IN ('saved', 'cancelled')
                   AND finished_at < ?
-                ORDER BY finished_at LIMIT ?
-                """, UUID.class, Timestamp.from(finishedBefore), limit);
+                """ + AFTER_JOB, UUID.class, Timestamp.from(finishedBefore), afterJobId, afterJobId, limit);
     }
 
     @Override

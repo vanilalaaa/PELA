@@ -43,7 +43,7 @@ class ImportCleanupTest {
     @BeforeEach
     void setUp() {
         when(settings.requiredInt("import.source_retention_days")).thenReturn(90);
-        when(jobs.sourcesToPurge(NOW.minus(Duration.ofDays(90)), 10)).thenReturn(List.of(new StoredJob(job,
+        when(jobs.sourcesToPurge(NOW.minus(Duration.ofDays(90)), null, 10)).thenReturn(List.of(new StoredJob(job,
                 "listening_csv", "failed", new SourceFile("jobs/x/source.csv", 1, "a.csv"), 1, null, null, NOW, NOW,
                 List.of(), List.of())));
         when(jobs.markSourceDeleted(job, NOW)).thenReturn(true);
@@ -77,9 +77,29 @@ class ImportCleanupTest {
         verify(jobs, times(2)).unmarkSourceDeleted(job);
     }
 
+    /** Cả lô đầu lỗi thì lô sau vẫn được dọn trong cùng lần chạy. */
+    @Test
+    void failingJobsDoNotBlockTheOnesBehindThem() {
+        UUID behind = UUID.randomUUID();
+        when(jobs.sourcesToPurge(NOW.minus(Duration.ofDays(90)), job, 10)).thenReturn(List.of(new StoredJob(behind,
+                "writing_file", "saved", new SourceFile("jobs/y/source.txt", 1, "b.txt"), 1, null, null, NOW, NOW,
+                List.of(), List.of())));
+        when(jobs.markSourceDeleted(behind, NOW)).thenReturn(true);
+        doThrow(new StoragePort.StorageException("down", null)).when(storage).delete(BUCKET, "jobs/x/source.csv");
+        assertThat(service.purgeExpired(10)).isEqualTo(1);
+        verify(jobs).unmarkSourceDeleted(job);
+        verify(storage).delete(BUCKET, "jobs/y/source.txt");
+
+        when(jobs.draftAudioToPurge(NOW.minus(Duration.ofMinutes(15)), null, 10)).thenReturn(List.of(job));
+        when(jobs.draftAudioToPurge(NOW.minus(Duration.ofMinutes(15)), job, 10)).thenReturn(List.of(behind));
+        doThrow(new StoragePort.StorageException("down", null)).when(storage).delete(BUCKET, folder + "/clip-0.wav");
+        assertThat(service.purgeDraftAudio(10)).isEqualTo(1);
+        verify(jobs).markDraftAudioDeleted(behind, NOW);
+    }
+
     @Test
     void draftAudioIsMarkedOnlyWhenEverythingWasDeleted() {
-        when(jobs.draftAudioToPurge(NOW.minus(Duration.ofMinutes(15)), 10)).thenReturn(List.of(job));
+        when(jobs.draftAudioToPurge(NOW.minus(Duration.ofMinutes(15)), null, 10)).thenReturn(List.of(job));
         doThrow(new StoragePort.StorageException("down", null)).when(storage).delete(BUCKET, folder + "/clip-0.wav");
         assertThat(service.purgeDraftAudio(10)).isZero();
         verify(jobs, never()).markDraftAudioDeleted(any(), any());

@@ -21,15 +21,11 @@ public class ImportSourcePurgeJob {
 
     @Scheduled(cron = "${pela.jobs.import-source-purge-cron:0 30 4 * * *}")
     public void run() {
-        while (purge.purgeExpired(BATCH) == BATCH) {
-            // còn nữa thì chạy tiếp lô sau
-        }
+        purge.purgeExpired(BATCH);
     }
 
     @Scheduled(fixedDelayString = "${pela.jobs.import-draft-audio-purge-delay:PT15M}")
     public void purgeDraftAudio() {
-        while (purge.purgeDraftAudio(BATCH) == BATCH) {
-            // còn nữa thì chạy tiếp lô sau
-        }
+        purge.purgeDraftAudio(BATCH);
     }
 }

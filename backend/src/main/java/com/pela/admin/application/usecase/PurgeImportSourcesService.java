@@ -41,18 +41,16 @@ public class PurgeImportSourcesService implements PurgeImportSourcesUseCase {
     public int purgeExpired(int batchSize) {
         Instant now = clock.now();
         Instant cutoff = now.minus(Duration.ofDays(settings.requiredInt(RETENTION_DAYS)));
-        List<StoredJob> due = jobs.sourcesToPurge(cutoff, batchSize);
         int purged = 0;
-        for (StoredJob job : due) {
-            if (!jobs.markSourceDeleted(job.jobId(), now)) {
-                continue;
+        // Đi tiếp từ job cuối của lô trước, kể cả khi nó lỗi: job lỗi không chặn các job phía sau
+        List<StoredJob> due = jobs.sourcesToPurge(cutoff, null, batchSize);
+        while (!due.isEmpty()) {
+            for (StoredJob job : due) {
+                if (purgeSource(job, now)) {
+                    purged++;
+                }
             }
-            boolean draftsDeleted = cleaner.deleteDraftAudio(job.jobId());
-            if ((job.file() == null || cleaner.deleteSource(job.file().path())) && draftsDeleted) {
-                purged++;
-            } else {
-                jobs.unmarkSourceDeleted(job.jobId());
-            }
+            due = jobs.sourcesToPurge(cutoff, due.getLast().jobId(), batchSize);
         }
         if (purged > 0) {
             log.info("Purged import source files: jobs={}", purged);
@@ -60,15 +58,32 @@ public class PurgeImportSourcesService implements PurgeImportSourcesUseCase {
         return purged;
     }
 
+    private boolean purgeSource(StoredJob job, Instant now) {
+        if (!jobs.markSourceDeleted(job.jobId(), now)) {
+            return false;
+        }
+        boolean draftsDeleted = cleaner.deleteDraftAudio(job.jobId());
+        if ((job.file() == null || cleaner.deleteSource(job.file().path())) && draftsDeleted) {
+            return true;
+        }
+        jobs.unmarkSourceDeleted(job.jobId());
+        return false;
+    }
+
     @Override
     public int purgeDraftAudio(int batchSize) {
         Instant now = clock.now();
         int purged = 0;
-        for (UUID jobId : jobs.draftAudioToPurge(now.minus(DRAFT_AUDIO_GRACE), batchSize)) {
-            if (cleaner.deleteDraftAudio(jobId)) {
-                jobs.markDraftAudioDeleted(jobId, now);
-                purged++;
+        Instant cutoff = now.minus(DRAFT_AUDIO_GRACE);
+        List<UUID> due = jobs.draftAudioToPurge(cutoff, null, batchSize);
+        while (!due.isEmpty()) {
+            for (UUID jobId : due) {
+                if (cleaner.deleteDraftAudio(jobId)) {
+                    jobs.markDraftAudioDeleted(jobId, now);
+                    purged++;
+                }
             }
+            due = jobs.draftAudioToPurge(cutoff, due.getLast(), batchSize);
         }
         return purged;
     }

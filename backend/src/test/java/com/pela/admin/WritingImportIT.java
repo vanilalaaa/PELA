@@ -451,6 +451,28 @@ class WritingImportIT extends PostgresIntegrationTest {
                 Integer.class, topic, "Edited while rechecking.")).isEqualTo(1);
     }
 
+    /** Job đầu danh sách lỗi Storage mãi thì job phía sau vẫn được dọn, kể cả khi mỗi lô chỉ một job. */
+    @Test
+    void failingSourceDoesNotBlockLaterJobs() throws Exception {
+        extraction.set(new AiCallException(Kind.INVALID_JSON, "bad"));
+        UUID[] ids = new UUID[3];
+        for (int i = 0; i < 3; i++) {
+            ids[i] = createJob("tasks.txt", "1. Describe your home.");
+            imports.process(ids[i]);
+        }
+        // Hai job đầu kết thúc cùng lúc: thứ tự vẫn phải đi tiếp được
+        jdbc.update("UPDATE import_job SET finished_at = now() - interval '400 days' WHERE job_id IN (?, ?)", ids[0], ids[1]);
+        jdbc.update("UPDATE import_job SET finished_at = now() - interval '399 days' WHERE job_id = ?", ids[2]);
+        String stuck = jdbc.queryForObject("SELECT files -> 0 ->> 'path' FROM import_job WHERE job_id = ?", String.class,
+                ids[0]);
+        org.mockito.Mockito.doThrow(new StoragePort.StorageException("down", null)).when(storage)
+                .delete(anyString(), org.mockito.ArgumentMatchers.eq(stuck));
+        purge.purgeExpired(1);
+        assertThat(sourceDeleted(ids[0])).isFalse();
+        assertThat(sourceDeleted(ids[1])).isTrue();
+        assertThat(sourceDeleted(ids[2])).isTrue();
+    }
+
     /** DI-9: hết hạn giữ tệp thì xoá tệp nguồn; job lỗi không "Xử lý lại" được nữa và nói rõ lý do. */
     @Test
     void jobWhoseSourceFileWasPurgedCannotBeReprocessed() throws Exception {
