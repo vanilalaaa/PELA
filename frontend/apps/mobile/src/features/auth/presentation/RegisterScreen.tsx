@@ -121,7 +121,8 @@ export function RegisterScreen() {
             />
           )}
         />
-        <PasswordStrength password={vm.watchPassword} />
+        {/* Chỉ hiện khi đã bắt đầu nhập mật khẩu: chưa nhập thì danh sách yêu cầu làm màn dài vô ích. */}
+        {vm.watchPassword ? <PasswordStrength password={vm.watchPassword} /> : null}
       </View>
       <Controller
         control={vm.control}
