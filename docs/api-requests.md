@@ -297,5 +297,5 @@ Thử đăng nhập Google thật (24/12/2026): `POST /auth/social-login` thành
 
 | Id | Chỗ | UC/BR | Cần gì | Vì sao | Trạng thái |
 |---|---|---|---|---|---|
-| API-81 | Backend · xác thực JWT (mọi API cần đăng nhập) | UC-01, SEC-3 | Khai `spring.security.oauth2.resourceserver.jwt.jws-algorithms: ES256` trong `application.yml` và `application-prod.yml`; thêm test backend có một ca token ký ES256 (khóa trong JWKS) | Supabase JWT Signing Keys dùng ES256; thiếu cấu hình thì Spring chỉ nhận RS256 và mọi API cần đăng nhập trả 401 `INVALID_TOKEN` (đăng nhập email lẫn Google), dù chữ ký và kid đúng | cần Văn; chặn chạy với Supabase thật |
+| API-81 | Backend · xác thực JWT (mọi API cần đăng nhập) | UC-01, SEC-3 | Khai `spring.security.oauth2.resourceserver.jwt.jws-algorithms: ES256` trong `application.yml` và `application-prod.yml`; thêm test backend có một ca token ký ES256 (khóa trong JWKS) | Supabase JWT Signing Keys dùng ES256; thiếu cấu hình thì Spring chỉ nhận RS256 và mọi API cần đăng nhập trả 401 `INVALID_TOKEN` (đăng nhập email lẫn Google), dù chữ ký và kid đúng | xong 24/12/2026: đã khai ở cả hai tệp, chỉ nhận ES256; test `SupabaseJwtAlgorithmTest` |
 
