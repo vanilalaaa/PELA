@@ -20,11 +20,12 @@ public record WeeklyOvertakes(Map<UUID, Integer> before, Map<UUID, Integer> afte
 
     /**
      * Những người trong {@code friends} vừa bị {@code climber} vượt: lần trước không đứng sau, lần này đứng sau. Người
-     * chưa có sao nào trong tuần thì chưa có hạng để mất nên bỏ qua.
+     * chưa có sao nào trong tuần thì chưa có hạng để mất, người không còn trong bảng mới (bị đình chỉ, chờ xoá, ẩn khỏi bảng)
+     * cũng không phải bị vượt: bỏ qua cả hai.
      */
     public Set<UUID> overtakenBy(UUID climber, Collection<UUID> friends) {
         return friends.stream()
-                .filter(f -> stars(before, f) > 0 && stars(before, climber) <= stars(before, f)
+                .filter(f -> after.containsKey(f) && stars(before, f) > 0 && stars(before, climber) <= stars(before, f)
                         && stars(after, climber) > stars(after, f))
                 .collect(Collectors.toSet());
     }

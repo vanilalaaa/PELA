@@ -36,6 +36,12 @@ class WeeklyOvertakesTest {
     }
 
     @Test
+    void someoneRemovedFromTheBoardWasNotOvertaken() {
+        assertThat(overtakes(Map.of(a, 10, b, 8), Map.of(b, 9))).isFalse();
+        assertThat(overtakes(Map.of(a, 10, b, 8), Map.of(b, 11))).isFalse();
+    }
+
+    @Test
     void climbersAreThoseWithMoreStars() {
         assertThat(new WeeklyOvertakes(Map.of(a, 10, b, 8), Map.of(a, 10, b, 9)).climbers()).containsExactly(b);
     }
