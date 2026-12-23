@@ -9,12 +9,13 @@ import { ConfirmDialog } from '@/core/ui/confirm-dialog'
 import { InlineAlert } from '@/core/ui/inline-alert'
 import { notify } from '@/core/ui/notify'
 import { UnsavedChangesGuard } from '@/core/ui/unsaved-changes-guard'
-import { mapImportError, needsReload, type ImportFailure } from '../application/importErrors'
+import { mapImportError, needsReload } from '../application/importErrors'
 import type { WritingIssue, WritingItemDraft, WritingJob, WritingOptions } from '../application/writingTypes'
 import { writingSaveBlock } from '../application/writingSaveReadiness'
 import { ImportSteps } from './ImportSteps'
 import { SaveBar } from './SaveBar'
 import { useInvalidateWriting, writingKeys } from './useWritingData'
+import { usePreviewLock } from './usePreviewLock'
 import { useWritingDraft } from './useWritingDraft'
 import { WritingIssuesPanel } from './WritingIssuesPanel'
 import { WritingItemCard } from './WritingItemCard'
@@ -34,23 +35,20 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
   const { drafts, update, replace, reset, discardPending, flush, status, failure: syncFailure, hasUnsaved } = useWritingDraft(job)
   const qc = useQueryClient()
   const [serverIssues, setServerIssues] = useState<WritingIssue[]>([])
-  const [banner, setBanner] = useState<ImportFailure | null>(null)
   const [deleteIndex, setDeleteIndex] = useState<number | null>(null)
   const [reprocessing, setReprocessing] = useState<number | null>(null)
-  // Khóa thẻ vì bản trên server đã đổi: chỉ mở khi tải lại thành công (tải lại lỗi, vd. mất mạng, vẫn giữ khóa).
-  const [staleLock, setStaleLock] = useState(false)
-  const fail = useCallback(
-    (failure: ImportFailure) => {
-      setBanner(failure)
-      if (!needsReload(failure)) return
-      setStaleLock(true)
-      // Lần tự lưu đã hẹn (chữ gõ trước khi khóa) sẽ gửi bản nháp cũ đè lên bản của Admin khác: hủy.
-      discardPending()
-      // Hộp thoại Xóa đang mở từ trước khi khóa: đóng, để không xác nhận xóa trên bản nháp cũ.
-      setDeleteIndex(null)
-    },
-    [discardPending],
-  )
+  // Bản xem trước vừa bị sửa ở nơi khác (409 khi lưu, xử lý lại hoặc tự lưu): khóa các thẻ tới khi tải lại thành công.
+  const { banner, setBanner, fail, stale, reload, reloading } = usePreviewLock({
+    status,
+    syncFailure,
+    discardPending,
+    reset,
+    fetchItems: async () =>
+      (await qc.fetchQuery({ queryKey: writingKeys.job(job.jobId), queryFn: () => writing.import.getImport(job.jobId), staleTime: 0 })).items,
+    // Hộp thoại Xóa đang mở từ trước khi khóa: đóng, để không xác nhận xóa trên bản nháp cũ.
+    onLock: () => setDeleteIndex(null),
+    onReloaded: () => setServerIssues([]),
+  })
 
   const rules = useMemo(() => ({ topics: options.topics }), [options.topics])
   const clientIssues = useMemo(() => validateWritingItems(drafts, rules), [drafts, rules])
@@ -94,26 +92,6 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
     },
   })
   const block = writingSaveBlock(job.status, drafts.length, issues)
-
-  // Bản xem trước vừa bị sửa ở nơi khác (409 khi lưu hoặc khi tự lưu): khóa các thẻ tới khi tải lại thành công, để không lần
-  // gửi nào mang bản nháp cũ đè lên bản của Admin khác.
-  const stale = staleLock || (status === 'failed' && syncFailure !== null && needsReload(syncFailure))
-  const [reloading, setReloading] = useState(false)
-  /** Tải lại: đọc job mới từ server và thay toàn bộ thẻ; mọi thay đổi chưa lưu ở máy này bị bỏ. Lỗi thì giữ thẻ và khóa. */
-  const reload = async () => {
-    setReloading(true)
-    try {
-      const fresh = await qc.fetchQuery({ queryKey: writingKeys.job(job.jobId), queryFn: () => writing.import.getImport(job.jobId), staleTime: 0 })
-      reset(fresh.items)
-      setBanner(null)
-      setStaleLock(false)
-      setServerIssues([])
-    } catch (error) {
-      fail(mapImportError(error))
-    } finally {
-      setReloading(false)
-    }
-  }
 
   const { mutate: runReprocess } = reprocess
   const onChange = useCallback(
