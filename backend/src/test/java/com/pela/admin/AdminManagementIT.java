@@ -289,7 +289,96 @@ class AdminManagementIT extends PostgresIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(1))
                 .andExpect(jsonPath("$.items[0].adminName").value("Quản Trị Mới " + tag))
-                .andExpect(jsonPath("$.items[0].detail.after.fullName").value("Quản Trị Mới " + tag));
+                .andExpect(jsonPath("$.items[0].detail.changes[0].field").value("fullName"))
+                .andExpect(jsonPath("$.items[0].detail.changes[0].after").value("Quản Trị Mới " + tag))
+                .andExpect(jsonPath("$.items[0].detail.after").doesNotExist())
+                .andExpect(jsonPath("$.items[0].targetLabel").value("Quản Trị Mới " + tag));
+    }
+
+    /** API-69, API-70. */
+    @Test
+    void activityLogFiltersManyTypesAndNamesEachTarget() throws Exception {
+        UUID topic = UUID.randomUUID();
+        jdbc.update("INSERT INTO topic (topic_id, cefr_level, name, order_index, status) VALUES (?, 'C2', ?, ?, 'draft')",
+                topic, "Space " + tag, Math.abs(topic.hashCode()));
+        UUID clip = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO listening_clip (clip_id, topic, title, cefr_level, order_index, audio_url, transcript)
+                VALUES (?, ?, 'At the zoo', 'C2', 1, 'x.wav', '[]'::jsonb)
+                """, clip, "Z" + tag);
+        UUID question = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO question_bank (question_id, question_text, question_type, question_purpose, payload, topic,
+                                           cefr_level, status, created_by)
+                VALUES (?, ?, 'paragraph', 'writing_prompt', '{"min_words":50,"max_words":80}'::jsonb, 'Work', 'B1',
+                        'retired', ?)
+                """, question, "Describe " + "a very long day ".repeat(10), admin);
+        UUID job = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO import_job (job_id, kind, files, total_bytes, status, created_by)
+                VALUES (?, 'listening_csv', '[{"path":"p","bytes":1,"filename":"clips.csv"}]'::jsonb, 1, 'failed', ?)
+                """, job, admin);
+        UUID report = UUID.randomUUID();
+        jdbc.update("INSERT INTO user_report (report_id, reporter_id, target_id, reason) VALUES (?, ?, ?, 'spam')", report,
+                user("learner", "Reporter " + tag), learner);
+        String learnerName = jdbc.queryForObject("SELECT full_name FROM users WHERE user_id = ?", String.class, learner);
+        log("topic.publish", "topic", topic.toString(), null);
+        log("listening_clip.retire", "listening_clip", clip.toString(), null);
+        log("question.retire", "question_bank", question.toString(), null);
+        log("import.cancel", "import_job", job.toString(), null);
+        log("report.ignore", "user_report", report.toString(), null);
+        log("app_report.resolve", "app_report", UUID.randomUUID().toString(), null);
+        log("topic.delete", "topic", UUID.randomUUID().toString(), "{\"name\":\"Gone\",\"words\":3}");
+        log("survey_mapping.update", "survey_level_rule", null, null);
+
+        label("topic.publish").value("Space " + tag);
+        label("listening_clip.retire").value("At the zoo");
+        label("import.cancel").value("clips.csv");
+        label("report.ignore").value(learnerName);
+        label("topic.delete").value("Gone");
+        label("app_report.resolve").isEmpty();
+        label("survey_mapping.update").isEmpty();
+        label("question.retire").value(org.hamcrest.Matchers.allOf(org.hamcrest.Matchers.startsWith("Describe a very"),
+                org.hamcrest.Matchers.endsWith("…")));
+        call(admin, get("/v1/admin/activity-log").param("adminId", admin.toString())
+                        .param("actionType", "question.retire, listening_clip.retire,,unknown.type"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.items[*].actionType").value(
+                        org.hamcrest.Matchers.containsInAnyOrder("question.retire", "listening_clip.retire")));
+        call(admin, get("/v1/admin/activity-log").param("adminId", admin.toString()).param("actionType", " , "))
+                .andExpect(jsonPath("$.total").value(8));
+    }
+
+    private void log(String type, String entity, String id, String detail) {
+        jdbc.update("INSERT INTO admin_action_log (admin_id, action_type, target_entity, target_id, detail) "
+                + "VALUES (?, ?, ?, ?, ?::jsonb)", admin, type, entity, id, detail);
+    }
+
+    private LabelCheck label(String type) {
+        return new LabelCheck(type);
+    }
+
+    private final class LabelCheck {
+        private final String type;
+
+        LabelCheck(String type) {
+            this.type = type;
+        }
+
+        void value(Object expected) throws Exception {
+            var path = jsonPath("$.items[0].targetLabel");
+            page().andExpect(expected instanceof org.hamcrest.Matcher<?> m ? path.value(m) : path.value(expected));
+        }
+
+        void isEmpty() throws Exception {
+            page().andExpect(jsonPath("$.items[0].targetLabel").isEmpty());
+        }
+
+        private org.springframework.test.web.servlet.ResultActions page() throws Exception {
+            return call(admin, get("/v1/admin/activity-log").param("adminId", admin.toString()).param("actionType", type))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1));
+        }
     }
 
     /** API-33. */

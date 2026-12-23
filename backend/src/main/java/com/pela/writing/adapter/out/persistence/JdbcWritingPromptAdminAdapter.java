@@ -148,6 +148,15 @@ public class JdbcWritingPromptAdminAdapter implements WritingPromptAdminPort {
     }
 
     @Override
+    public java.util.Map<UUID, String> texts(java.util.Collection<UUID> questionIds) {
+        java.util.Map<UUID, String> found = new java.util.HashMap<>();
+        jdbc.query("SELECT question_id, question_text FROM question_bank WHERE question_id IN (:ids)", new MapSqlParameterSource("ids", questionIds),
+                (org.springframework.jdbc.core.RowCallbackHandler) rs -> found.put(rs.getObject(1, UUID.class),
+                        rs.getString(2)));
+        return found;
+    }
+
+    @Override
     public List<String> topics() {
         return jdbc.getJdbcTemplate().queryForList("""
                 SELECT DISTINCT topic FROM question_bank

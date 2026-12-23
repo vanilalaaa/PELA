@@ -101,6 +101,15 @@ public class JdbcRoadmapAdminAdapter implements RoadmapAdminPort {
     }
 
     @Override
+    public java.util.Map<UUID, String> names(java.util.Collection<UUID> topicIds) {
+        java.util.Map<UUID, String> found = new java.util.HashMap<>();
+        jdbc.query("SELECT topic_id, name FROM topic WHERE topic_id IN (:ids)", new MapSqlParameterSource("ids", topicIds),
+                (org.springframework.jdbc.core.RowCallbackHandler) rs -> found.put(rs.getObject(1, UUID.class),
+                        rs.getString(2)));
+        return found;
+    }
+
+    @Override
     public boolean deleteDraft(UUID topicId) {
         var p = new MapSqlParameterSource("t", topicId);
         if (jdbc.query("SELECT 1 FROM topic WHERE topic_id = :t AND status = 'draft' FOR UPDATE", p,
