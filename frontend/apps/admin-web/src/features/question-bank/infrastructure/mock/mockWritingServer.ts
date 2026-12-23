@@ -19,7 +19,7 @@ import type {
 } from '../writingDtos'
 import { fail, reply, sleep } from './mockHttp'
 import { MOCK_ADMIN_ID, type MockUploadRegistry } from './mockFileUploader'
-import { aiNoteFor, extractItems, similarity } from './mockWritingExtract'
+import { extractItems, similarity } from './mockWritingExtract'
 import { createMockWritingStore, writingUuid, type MockWritingStore, type StoredItem, type StoredPrompt, type StoredWritingJob } from './mockWritingStore'
 import type { StorageLike } from './mockListeningStore'
 
@@ -334,11 +334,11 @@ export function createMockWritingServer(options: MockWritingServerOptions) {
     if (typeof body.itemIndex === 'number') {
       const blocked = editable(j)
       if (blocked) return blocked
-      const original = j.originals[body.itemIndex]
-      if (!original || !j.items[body.itemIndex]) return invalid([{ field: 'itemIndex', code: 'OUT_OF_RANGE' }])
-      // Kiểm lại một thẻ: quay về bản trích gốc, AI đề xuất lại ghi chú chấm nếu bản gốc không có ghi chú từ tệp.
-      const fresh: StoredItem = original.noteSource === 'file' ? { ...original } : { ...original, scoringNote: aiNoteFor(original.questionType), noteSource: 'ai' }
-      j.items[body.itemIndex] = withDuplicates(fresh)
+      const current = j.items[body.itemIndex]
+      if (!current) return invalid([{ field: 'itemIndex', code: 'OUT_OF_RANGE' }])
+      // Như backend (WritingImportJobService.recheck): chỉ kiểm lại đề trùng của thẻ, giữ nguyên nội dung đã sửa.
+      const fresh: StoredItem = withDuplicates({ ...current })
+      j.items[body.itemIndex] = fresh
       if (j.checkedTexts && !j.checkedTexts.includes(fresh.text)) j.checkedTexts = [...j.checkedTexts, fresh.text]
       j.attempts += 1
       store.save()

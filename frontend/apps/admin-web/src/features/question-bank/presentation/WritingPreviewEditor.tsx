@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { mergeWritingIssues, validateWritingItems } from '@pela/domain'
 import { useQueryClient } from '@tanstack/react-query'
@@ -24,8 +24,8 @@ import { fileWarnings, hasInFileDuplicate } from '../application/writingWarnings
 const NO_ISSUES: readonly WritingIssue[] = []
 
 /**
- * Bản xem trước theo thẻ đề (UC-19 bước 2): sửa tại chỗ (tự lưu), "Xóa thẻ", "Xử lý lại" từng thẻ. Thẻ chưa sửa thì xử lý lại
- * ngay; thẻ đã sửa phải xác nhận vì thay đổi sẽ bị thay bằng kết quả mới.
+ * Bản xem trước theo thẻ đề (UC-19 bước 2): sửa tại chỗ (tự lưu), "Xóa thẻ", "Xử lý lại" từng thẻ. "Xử lý lại" chỉ kiểm lại
+ * đề trùng của thẻ (nội dung đã sửa được giữ) nên chạy ngay, không hỏi.
  */
 export function WritingPreviewEditor({ job, options }: { job: WritingJob; options: WritingOptions }) {
   const { t } = useTranslation()
@@ -36,7 +36,6 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
   const [serverIssues, setServerIssues] = useState<WritingIssue[]>([])
   const [banner, setBanner] = useState<ImportFailure | null>(null)
   const [deleteIndex, setDeleteIndex] = useState<number | null>(null)
-  const [reprocessAsk, setReprocessAsk] = useState<number | null>(null)
   const [reprocessing, setReprocessing] = useState<number | null>(null)
 
   const rules = useMemo(() => ({ topics: options.topics }), [options.topics])
@@ -101,10 +100,6 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
     }
   }
 
-  const draftsRef = useRef(drafts)
-  useEffect(() => {
-    draftsRef.current = drafts
-  })
   const { mutate: runReprocess } = reprocess
   const onChange = useCallback(
     (index: number, next: WritingItemDraft) => {
@@ -114,7 +109,8 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
     [update],
   )
   const onDelete = useCallback((index: number) => setDeleteIndex(index), [])
-  const onReprocess = useCallback((index: number) => (draftsRef.current[index]?.edited ? setReprocessAsk(index) : runReprocess(index)), [runReprocess])
+  // Backend chỉ kiểm lại đề trùng, giữ nguyên nội dung đã sửa: không cần hỏi lại.
+  const onReprocess = useCallback((index: number) => runReprocess(index), [runReprocess])
   const issuesByCard = useMemo(() => {
     const byCard = new Map<number, typeof issues>()
     for (const issue of issues) byCard.set(issue.itemIndex, [...(byCard.get(issue.itemIndex) ?? []), issue])
@@ -209,19 +205,6 @@ export function WritingPreviewEditor({ job, options }: { job: WritingJob; option
         pendingLabel={t('writing.card.deletePending')}
         destructive
         onConfirm={() => void confirmDelete()}
-      />
-      <ConfirmDialog
-        open={reprocessAsk !== null}
-        onOpenChange={(open) => !open && setReprocessAsk(null)}
-        title={t('writing.card.reprocessTitle')}
-        description={t('writing.card.reprocessBody')}
-        confirmLabel={t('writing.card.reprocessConfirm')}
-        pendingLabel={t('writing.card.reprocessing')}
-        onConfirm={() => {
-          const index = reprocessAsk
-          setReprocessAsk(null)
-          if (index !== null) reprocess.mutate(index)
-        }}
       />
     </>
   )

@@ -217,28 +217,15 @@ describe('WritingPreviewEditor: Xử lý lại', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('thẻ đã sửa: hỏi "Các thay đổi trên thẻ này sẽ bị thay bằng kết quả mới."; đồng ý thì quay về kết quả gốc', async () => {
-    const { user, reprocess } = setup()
-    await ready()
-    const original = (textBox(1) as HTMLTextAreaElement).value
-    await user.type(textBox(1), ' EXTRA')
-    await user.click(screen.getByRole('button', { name: t('writing.card.reprocessAria', { n: 2 }) }))
-    const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText('Các thay đổi trên thẻ này sẽ bị thay bằng kết quả mới.')).toBeInTheDocument()
-    expect(reprocess).not.toHaveBeenCalled()
-    await user.click(within(dialog).getByRole('button', { name: t('writing.card.reprocessConfirm') }))
-    await waitFor(() => expect(textBox(1)).toHaveValue(original))
-    expect(within(card(1)).queryByText(t('writing.card.edited'))).not.toBeInTheDocument()
-    expect(reprocess).toHaveBeenCalledWith(expect.any(String), 1)
-  })
-
-  it('thẻ đã sửa mà bấm Hủy trong hộp xác nhận: không xử lý lại, giữ nguyên chỉnh sửa', async () => {
+  it('thẻ đã sửa: xử lý lại ngay, không hỏi; chỉ kiểm lại đề trùng nên nội dung đã sửa được giữ', async () => {
     const { user, reprocess } = setup()
     await ready()
     await user.type(textBox(1), ' EXTRA')
     await user.click(screen.getByRole('button', { name: t('writing.card.reprocessAria', { n: 2 }) }))
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /Hủy|Giữ/ }))
-    expect(reprocess).not.toHaveBeenCalled()
+    await waitFor(() => expect(reprocess).toHaveBeenCalledWith(expect.any(String), 1))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(within(card(1)).getByRole('button', { name: t('writing.card.reprocessAria', { n: 2 }) })).toBeEnabled())
     expect((textBox(1) as HTMLTextAreaElement).value).toContain('EXTRA')
+    expect(within(card(1)).getByText(t('writing.card.edited'))).toBeInTheDocument()
   })
 })

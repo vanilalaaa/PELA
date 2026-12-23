@@ -1,6 +1,5 @@
 import adminData from '@pela/fixtures/mock/writing-admin.json'
 import sampleText from '@pela/fixtures/mock/writing-import.txt?raw'
-import { WRITING_QUESTION_TYPES } from '@pela/domain'
 import type { StoredItem } from './mockWritingStore'
 
 /**
@@ -45,10 +44,6 @@ export function extractItems(fileName: string, text: string | null): StoredItem[
   const source = text ?? sampleText
   return parsePromptLines(source, levelOf(fileName, source))
 }
-
-/** AI đề xuất lại ghi chú chấm theo loại bài (dùng khi "Xử lý lại"). */
-export const aiNoteFor = (questionType: string): string =>
-  (WRITING_QUESTION_TYPES as readonly string[]).includes(questionType) ? (adminData.aiNotes as Record<string, string>)[questionType]! : adminData.aiNotes.paragraph
 
 /** Độ giống giữa hai đề theo tập từ (Jaccard); server thật dùng embedding, mock chỉ cần một số ổn định. */
 export function similarity(a: string, b: string): number {

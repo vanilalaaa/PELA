@@ -84,15 +84,15 @@ describe('mock Writing: nhập', () => {
     expect(removed.items).toHaveLength(26)
   })
 
-  it('Xử lý lại một thẻ: quay về kết quả trích gốc và ghi chú AI; thẻ lạ → 404', async () => {
+  it('Xử lý lại một thẻ: chỉ kiểm lại đề trùng, giữ nguyên nội dung đã sửa (như backend); thẻ lạ → 422', async () => {
     const m = createMockWriting()
     const job = await ready(m)
     const items = job.items.map((i) => ({ ...i }))
-    items[0] = { ...items[0]!, text: 'Edited text', scoringNote: 'Tự sửa', minWords: 25 }
+    items[0] = { ...items[0]!, text: 'Edited text', scoringNote: 'Tu sua', minWords: 25 }
     await m.import.patchPreview(job.jobId, items)
     const out = await m.import.reprocess(job.jobId, 0)
-    expect(out.items[0]).toMatchObject({ text: job.items[0]!.text, minWords: 20, noteSource: 'ai' })
-    expect(out.items[0]!.scoringNote).not.toBe('Tự sửa')
+    expect(out.items[0]).toMatchObject({ text: 'Edited text', scoringNote: 'Tu sua', minWords: 25, edited: true })
+    expect(out.items[0]!.duplicates).toEqual([])
     await expect(m.import.reprocess(job.jobId, 99)).rejects.toMatchObject({ status: 422, code: 'VALIDATION_FAILED', details: [{ field: 'itemIndex', code: 'OUT_OF_RANGE' }] })
   })
 
@@ -105,7 +105,8 @@ describe('mock Writing: nhập', () => {
     edited[0] = { ...edited[0]!, text: 'Changed' }
     await m.import.patchPreview(job.jobId, edited)
     const out = await m.import.reprocess(job.jobId, 0)
-    expect(out.items[0]!.text).toBe(job.items[1]!.text)
+    expect(out.items[0]!.text).toBe('Changed')
+    expect(out.items[1]!.text).toBe(job.items[2]!.text)
   })
 
   it('hủy job: cancelled và không sửa được nữa (409)', async () => {
