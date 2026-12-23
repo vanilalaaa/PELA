@@ -931,7 +931,7 @@ paths:
     get:
       summary: Dữ liệu Trang chủ (UC-06)
       description: |
-        Tổng Star, streak, số thẻ cần ôn hôm nay, số thông báo chưa đọc, tiến độ Lesson ở cấp hiện tại và Lesson nên học
+        Tổng Star, streak, số thẻ cần ôn hôm nay, số thông báo chưa đọc, tiến độ ở cấp hiện tại (SRS 4.2.3) và Lesson nên học
         tiếp (Lesson đầu tiên chưa hoàn thành và đang mở), trạng thái Challenge hôm nay (không sinh phiên).
       operationId: getHomeSummary
       tags: [roadmap]
@@ -949,8 +949,10 @@ paths:
                   currentStreak: {type: integer}
                   dueReviewCount: {type: integer}
                   unreadNotificationCount: {type: integer}
+                  overall: {type: [object, 'null'], required: [done, total], description: 'SRS 4.2.3 (API-79): số Topic đã hoàn thành ÷ số Topic đã phát hành của cấp; null khi cấp chưa có Topic', properties: {done: {type: integer}, total: {type: integer}}}
                   vocabulary:
                     type: object
+                    description: 'SRS 4.2.3: số từ của cấp đang ở kho ôn ÷ số từ khác nhau trong các Topic đã phát hành của cấp; total = 0 thì ẩn'
                     required: [done, total]
                     properties:
                       done: {type: integer}
@@ -2045,7 +2047,7 @@ paths:
       operationId: getHelp
       tags: [feedback]
       parameters:
-        - {name: lang, in: query, schema: {type: string, enum: [vi, en], default: vi}}
+        - {name: lang, in: query, description: "Ngôn ngữ khác thì trả tiếng Việt, không lỗi (API-80)", schema: {type: string, enum: [vi, en], default: vi}}
       responses:
         '200':
           description: Nội dung trợ giúp; ngôn ngữ chưa có nội dung thì trả tiếng Việt
@@ -2072,7 +2074,7 @@ paths:
       operationId: getAbout
       tags: [feedback]
       parameters:
-        - {name: lang, in: query, schema: {type: string, enum: [vi, en], default: vi}}
+        - {name: lang, in: query, description: "Ngôn ngữ khác thì trả tiếng Việt, không lỗi (API-80)", schema: {type: string, enum: [vi, en], default: vi}}
       responses:
         '200':
           description: Thông tin
@@ -2474,7 +2476,7 @@ paths:
       tags: [admin]
       parameters:
         - {name: adminId, in: query, schema: {type: string, format: uuid}}
-        - {name: actionType, in: query, schema: {type: string}}
+        - {name: actionType, in: query, description: "Một hoặc nhiều giá trị cách nhau bằng dấu phẩy (API-69), ví dụ user.suspend,report.ban; loại không có thật thì không khớp dòng nào. Các loại đang có: xem AdminLogEntry.actionType", schema: {type: string}}
         - {name: from, in: query, description: "Ngày YYYY-MM-DD theo admin.dashboard_timezone (Asia/Ho_Chi_Minh), tính cả hai đầu; thiếu một đầu = không giới hạn; from > to → 422 (C15)", schema: {type: string, format: date}}
         - {name: to, in: query, schema: {type: string, format: date}}
         - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
@@ -2943,6 +2945,7 @@ paths:
         - {name: topic, in: query, required: true, schema: {type: string, maxLength: 100}}
         - name: limit
           in: query
+          description: Ngoài 1–20 thì server đưa về giá trị gần nhất trong khoảng, không trả 422 (API-80)
           schema: {type: integer, minimum: 1, maximum: 20, default: 10}
       responses:
         '200':
@@ -3495,6 +3498,7 @@ paths:
         - name: level
           in: query
           required: true
+          description: Server nhận cả chữ thường (API-80); giá trị khác thì 422
           schema: {$ref: '#/components/schemas/CefrLevel'}
       responses:
         '200':
@@ -3522,7 +3526,7 @@ paths:
       tags: [listening]
       parameters:
         - {name: topic, in: query, required: true, schema: {type: string}}
-        - {name: level, in: query, required: true, schema: {$ref: '#/components/schemas/CefrLevel'}}
+        - {name: level, in: query, required: true, description: "Server nhận cả chữ thường (API-80); giá trị khác thì 422", schema: {$ref: '#/components/schemas/CefrLevel'}}
       responses:
         '200':
           description: Danh sách bài nghe
@@ -4467,7 +4471,7 @@ paths:
           description: "Mã: IMPORT_JOB_NOT_FOUND"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '409':
-          description: "AUDIO_OUT_OF_DATE (details.clipIndexes: bài chưa có audio hoặc audio không khớp), IMPORT_NOT_EDITABLE, hoặc IMPORT_PREVIEW_CHANGED (Writing: bản xem trước bị sửa trong lúc lưu, chưa lưu gì: tải lại rồi lưu lại)"
+          description: "AUDIO_OUT_OF_DATE (details.clipIndexes: bài chưa có audio hoặc audio không khớp), IMPORT_NOT_EDITABLE, hoặc IMPORT_PREVIEW_CHANGED (bản xem trước bị sửa trong lúc lưu, chưa lưu gì: tải lại rồi lưu lại)"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422':
           description: "Còn lỗi BR-37. Mã: IMPORT_HAS_ERRORS (details.issues). Writing: VALIDATION_FAILED (details [{itemIndex, field, code}])"
@@ -5908,10 +5912,33 @@ components:
         logId: {type: string, format: uuid}
         adminId: {type: string, format: uuid}
         adminName: {type: [string, 'null']}
-        actionType: {type: string, description: "vd user.suspend, report.ban, app_report.resolve, admin.update_profile"}
+        actionType:
+          type: string
+          description: |
+            Các loại server đang ghi: admin.update_profile, app_report.dismiss, app_report.resolve, import.cancel,
+            import.create, import.reprocess, import.update_preview, import_job.save, listening_clip.create,
+            listening_clip.reorder, listening_clip.retire, listening_clip.update, question.create, question.retire,
+            question.update, report.auto_close, report.ban, report.ignore, roadmap.import_save, survey_mapping.update,
+            topic.delete, topic.publish, topic.update, user.delete, user.suspend, user.unsuspend.
         targetEntity: {type: string}
         targetId: {type: [string, 'null']}
-        detail: {type: object, additionalProperties: true, description: before/after và lý do}
+        targetLabel: {type: [string, 'null'], description: "Tên dễ đọc của đối tượng, tối đa 80 ký tự (API-70): họ tên tài khoản hoặc người bị báo cáo, tên Topic, tiêu đề bài nghe, chữ đầu của đề Writing, tên tệp nhập. null khi đối tượng không còn hoặc không có tên (báo cáo sự cố, ánh xạ khảo sát). Không chứa email hay nội dung bài viết"}
+        detail:
+          type: object
+          description: "Khuôn chung (API-70); mỗi loại có thể có thêm khoá riêng, ví dụ ragCacheExpired, duplicates. Dòng cũ cũng trả theo khuôn này"
+          additionalProperties: true
+          properties:
+            reason: {type: string, description: Lý do của thao tác; không có thì không trả}
+            changes:
+              type: array
+              description: Chỉ gồm trường có giá trị khác nhau
+              items:
+                type: object
+                required: [field]
+                properties:
+                  field: {type: string, description: "Rỗng khi cả đối tượng là một giá trị"}
+                  before: {description: "Giá trị JSON bất kỳ, null = chưa có"}
+                  after: {description: "Giá trị JSON bất kỳ, null = không còn"}
         actedAt: {type: string, format: date-time}
     ReportParty:
       type: object

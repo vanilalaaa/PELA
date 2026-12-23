@@ -57,8 +57,9 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
     trả khi phiên đã xong. App dùng danh sách này thay vì tự lập từ câu sai.
   - API-61: backend xong. `LeaderboardEntry.cefrLevel`; `featuredBadges` giữ nguyên vì BR-22 và UC-04 POST-2 yêu cầu huy hiệu
     đã chọn hiện trên Xếp hạng. Chốt 22/12/2026: mobile hiện lại huy hiệu (GAP-95).
-- **Home summary: Từ vựng chưa theo SRS 4.2.3 (API-23):** Listening/Writing xong 22/12/2026. `vocabulary` đang đếm Lesson hoàn
-  thành, SRS yêu cầu số từ của cấp trong kho ôn ÷ số từ trong Topic đã publish; tiến độ `overall` (Topic) cũng chưa có.
+- **Home summary (backend xong 23/12/2026):** `vocabulary` đếm từ của cấp trong kho ôn (từ chỉ vào kho sau khi đạt Final Test,
+  nên tiến độ này đứng yên trong lúc học Lesson), có thêm `overall` (API-79). **Còn lại ở mobile:** đọc `overall`; server giả
+  (`homeHandlers.ts`) vẫn đếm Lesson.
 - **Chủ đề Writing theo sở thích (API-55):** khớp khi một từ của tên chủ đề bắt đầu bằng khoá sở thích (tech → Technology). Khoá
   không trùng tên chủ đề (vd. school với "Education") thì không được ưu tiên.
 - **Giới hạn 20–300 từ (Writing) và tối đa 3 huy hiệu hiển thị (BR-22):** giữ CHECK/trigger trong DB, không có
@@ -138,7 +139,10 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
 - **Triển khai backend bằng Docker (22/12/2026):** `backend/Dockerfile`, profile `prod`, hướng dẫn trong backend/README.md.
   Đã chạy thử image với Postgres cục bộ, chưa triển khai thật. **Còn lại:** chọn nơi chạy; job nền chưa thử khi chạy nhiều
   container cùng lúc.
-- **Xoá báo cáo đã đóng quá 12 tháng (DI-7):** có setting `report.closed_retention_days` nhưng chưa có job.
+- **Xoá báo cáo đã đóng quá 12 tháng (DI-7, xong 23/12/2026):** `UserReportPurgeJob` 05:00, `AppReportPurgeJob` 05:05. Báo cáo
+  sự cố còn ảnh chưa xoá được thì để tới lần sau.
+- **Giữ bài Writing 12 tháng (DI-1), chưa chốt:** SRS chỉ ghi giữ 12 tháng, không ghi có xoá sau đó không. Hiện không xoá;
+  setting `writing.retention_months` chưa dùng.
 - **Job nhắc học quét toàn bộ learner mỗi 15 phút:** theo lô 500; quy mô lớn thì lọc theo giờ local trong SQL.
 
 ## Listening
@@ -200,8 +204,8 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
   audio nháp của job `preview_ready` tạo trước bản này sẽ báo `out_of_date` và phải sinh lại; bài đã lưu không bị ảnh hưởng.
 - **BR-14, sửa đề đồng thời:** `PATCH /admin/question-bank/{id}` và retire khoá dòng, kiểm lại trạng thái / số từ / nội dung theo bản
   đang lưu, nên nội dung và embedding luôn khớp nhau.
-- **Lưu job Listening, còn hở:** `ListeningImportJobService.save` cũng đọc bản xem trước ngoài transaction rồi chép audio, nên bản sửa
-  chen vào lúc đó bị ghi đè. Job Writing đã khoá dòng và trả 409 `IMPORT_PREVIEW_CHANGED`; áp cùng cách cho Listening.
+- **Lưu job Listening (xong 23/12/2026):** sửa và lưu bản xem trước khoá dòng job; bản xem trước đổi trong lúc lưu → 409
+  `IMPORT_PREVIEW_CHANGED`, không lưu gì. Admin-web: màn Listening cần xử lý mã này như màn Writing nếu chưa có.
 
 ## Writing (lô H)
 
