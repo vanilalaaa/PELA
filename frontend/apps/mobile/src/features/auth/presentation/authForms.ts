@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import { readErrorWait } from '../../../core/application/errorWait';
 import { evaluatePassword } from '@pela/domain';
+import { isGoogleSignInError } from '../application';
 
 // Giới hạn theo OpenAPI RegisterRequest (fullName ≤ 100, email ≤ 150, password ≤ 72).
 export const FULL_NAME_MAX = 100;
@@ -101,6 +102,17 @@ function commonAlert(error: ApiErrorLike): CommonAlert {
   return { key: 'unknown' };
 }
 
+type BlockedAlert =
+  | { key: 'suspended'; reason: string | null; suspendedUntil: string | null }
+  | { key: 'pendingDeletion'; deletionScheduledAt: string | null };
+
+/** Tài khoản bị đình chỉ hoặc chờ xóa (OpenAPI AccountBlocked), dùng chung cho đăng nhập email và Google. */
+function blockedAlert(e: ApiErrorLike): BlockedAlert | null {
+  if (e.code === 'ACCOUNT_SUSPENDED') return { key: 'suspended', reason: detail(e, 'reason'), suspendedUntil: detail(e, 'suspendedUntil') };
+  if (e.code === 'ACCOUNT_PENDING_DELETION') return { key: 'pendingDeletion', deletionScheduledAt: detail(e, 'deletionScheduledAt') };
+  return null;
+}
+
 export type LoginAlert =
   | { key: 'invalidCredentials' }
   | { key: 'locked'; lockedUntil: string | null }
@@ -121,17 +133,39 @@ export function mapLoginError(raw: unknown): { alert: LoginAlert; fieldErrors: F
     case 'EMAIL_NOT_VERIFIED':
       return { alert: { key: 'unverified' }, fieldErrors: {} };
     case 'ACCOUNT_SUSPENDED':
-      return {
-        alert: { key: 'suspended', reason: detail(e, 'reason'), suspendedUntil: detail(e, 'suspendedUntil') },
-        fieldErrors: {},
-      };
     case 'ACCOUNT_PENDING_DELETION':
-      return { alert: { key: 'pendingDeletion', deletionScheduledAt: detail(e, 'deletionScheduledAt') }, fieldErrors: {} };
+      return { alert: blockedAlert(e)!, fieldErrors: {} };
     case 'VALIDATION_FAILED':
       return { alert: { key: 'invalidInput' }, fieldErrors: validationFieldErrors(e) };
     default:
       return { alert: commonAlert(e), fieldErrors: {} };
   }
+}
+
+export type GoogleLoginAlert = { key: 'googlePlayServices' } | { key: 'googleRejected' } | { key: 'googleConfig' } | BlockedAlert | CommonAlert;
+
+/**
+ * Đăng nhập Google (UC-01 3.0, POST /auth/social-login): lỗi phía Google trước, rồi mã lỗi server theo OpenAPI. null =
+ * không báo gì (đang có một lần đăng nhập Google khác; người dùng hủy không ném lỗi).
+ */
+export function mapGoogleLoginError(raw: unknown): GoogleLoginAlert | null {
+  if (isGoogleSignInError(raw)) {
+    switch (raw.kind) {
+      case 'inProgress':
+        return null;
+      case 'playServices':
+        return { key: 'googlePlayServices' };
+      case 'network':
+        return { key: 'network' };
+      case 'config':
+        return { key: 'googleConfig' };
+      default:
+        return { key: 'unknown' };
+    }
+  }
+  const e = asApiError(raw);
+  if (e.code === 'INVALID_SOCIAL_TOKEN') return { key: 'googleRejected' };
+  return blockedAlert(e) ?? commonAlert(e);
 }
 
 export type RegisterAlert = { key: 'emailTaken' } | { key: 'invalidInput' } | CommonAlert;

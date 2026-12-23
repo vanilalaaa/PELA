@@ -6,12 +6,15 @@ import type {
   RegisterInput,
   RegisterResult,
   ResetPasswordInput,
+  SocialLoginInput,
 } from './types';
 
 /** Cổng ra của tính năng auth (UC-01, UC-04). Lỗi ném ApiRequestError theo khuôn API. */
 export interface AuthRepository {
   register(input: RegisterInput): Promise<RegisterResult>;
   login(input: LoginInput): Promise<AuthTokens>;
+  /** Đổi ID token Google lấy phiên (UC-01 3.0); lần đầu server tạo tài khoản với email đã xác minh. */
+  socialLogin(input: SocialLoginInput): Promise<AuthTokens>;
   /** Thu hồi phiên phía server; `allDevices` = thoát mọi thiết bị (Auth.Logout.MultiDevice). */
   logout(allDevices: boolean): Promise<void>;
   getMe(): Promise<Me>;

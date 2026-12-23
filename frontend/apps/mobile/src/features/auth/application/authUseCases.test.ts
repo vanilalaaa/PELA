@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AuthRepository, SessionTokenPort } from './AuthRepository';
 import { createAuthUseCases } from './authUseCases';
+import { GoogleSignInError, type GoogleIdentityPort } from './GoogleIdentityPort';
 import type { AuthTokens, Me } from './types';
 
 const ME = { userId: 'u1', email: 'a@b.c', fullName: 'A', role: 'learner', status: 'active', timezone: 'Asia/Ho_Chi_Minh' } as Me;
@@ -24,6 +25,7 @@ function repo(over: Partial<AuthRepository> = {}): AuthRepository {
   return {
     register: vi.fn(),
     login: vi.fn(async () => TOKENS),
+    socialLogin: vi.fn(async () => TOKENS),
     logout: vi.fn(async () => undefined),
     getMe: vi.fn(async () => ME),
     requestPasswordReset: vi.fn(),
@@ -70,5 +72,54 @@ describe('auth use cases', () => {
     const r = repo();
     expect(await createAuthUseCases(r, createMemoryTokenStore()).restoreSession()).toBeNull();
     expect(r.getMe).not.toHaveBeenCalled();
+  });
+});
+
+function google(over: Partial<GoogleIdentityPort> = {}): GoogleIdentityPort {
+  return { signIn: vi.fn(async () => ({ kind: 'success' as const, idToken: 'id-token' })), signOut: vi.fn(async () => undefined), ...over };
+}
+
+describe('đăng nhập Google (UC-01 3.0)', () => {
+  it('lấy ID token, đổi phiên qua /auth/social-login, lưu token theo ghi nhớ rồi trả /me', async () => {
+    const r = repo();
+    const set = vi.fn(async () => undefined);
+    const auth = createAuthUseCases(r, { get: async () => null, set, clear: async () => undefined }, google());
+    expect(auth.googleAvailable).toBe(true);
+    expect(await auth.loginWithGoogle()).toEqual(ME);
+    expect(r.socialLogin).toHaveBeenCalledWith({ provider: 'google', idToken: 'id-token' });
+    expect(set).toHaveBeenLastCalledWith(TOKENS, { persist: true });
+    await auth.loginWithGoogle({ remember: false });
+    expect(set).toHaveBeenLastCalledWith(TOKENS, { persist: false });
+  });
+
+  it('người dùng hủy → null, không gọi server, không lưu token', async () => {
+    const r = repo();
+    const tokens = createMemoryTokenStore();
+    const auth = createAuthUseCases(r, tokens, google({ signIn: async () => ({ kind: 'cancelled' }) }));
+    expect(await auth.loginWithGoogle()).toBeNull();
+    expect(r.socialLogin).not.toHaveBeenCalled();
+    expect(await tokens.get()).toBeNull();
+  });
+
+  it('lỗi Google hoặc server từ chối token → ném lỗi, không lưu token', async () => {
+    const tokens = createMemoryTokenStore();
+    const playServices = createAuthUseCases(repo(), tokens, google({ signIn: () => Promise.reject(new GoogleSignInError('playServices')) }));
+    await expect(playServices.loginWithGoogle()).rejects.toMatchObject({ kind: 'playServices' });
+    const rejected = createAuthUseCases(
+      repo({ socialLogin: () => Promise.reject(Object.assign(new Error('x'), { status: 401, code: 'INVALID_SOCIAL_TOKEN' })) }),
+      tokens,
+      google(),
+    );
+    await expect(rejected.loginWithGoogle()).rejects.toMatchObject({ code: 'INVALID_SOCIAL_TOKEN' });
+    expect(await tokens.get()).toBeNull();
+  });
+
+  it('không cấu hình Google: googleAvailable false, gọi thì lỗi config; signOutGoogle không ném lỗi', async () => {
+    const auth = createAuthUseCases(repo(), createMemoryTokenStore());
+    expect(auth.googleAvailable).toBe(false);
+    await expect(auth.loginWithGoogle()).rejects.toMatchObject({ kind: 'config' });
+    await expect(auth.signOutGoogle()).resolves.toBeUndefined();
+    const failing = createAuthUseCases(repo(), createMemoryTokenStore(), google({ signOut: () => Promise.reject(new Error('x')) }));
+    await expect(failing.signOutGoogle()).resolves.toBeUndefined();
   });
 });
