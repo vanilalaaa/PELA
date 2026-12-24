@@ -15,6 +15,7 @@ import com.pela.shared.application.port.out.TransactionPort;
 import com.pela.shared.domain.exception.ValidationFailedException;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -57,14 +58,15 @@ public class RecordSessionCompletedService implements RecordSessionCompletedUseC
         int starsAdded = source.replayable() ? c.starsAdded() : c.rating();
         Instant now = clock.now();
         Instant completedAt = c.completedAt() == null || c.completedAt().isAfter(now) ? now : c.completedAt();
-        LocalDate day = LocalDate.ofInstant(completedAt, clock.learnerZone(c.userId()));
+        ZoneId zone = clock.learnerZone(c.userId());
+        LocalDate day = LocalDate.ofInstant(completedAt, zone);
         LocalDate weekStart = LeaderboardWeek.containing(completedAt, clock.leaderboardZone()).start();
 
         Result result = tx.inTransaction(() -> {
             if (!store.claimRecord(source.code(), c.sourceId(), c.itemId(), c.userId(), c.rating(), starsAdded,
                     completedAt)) {
                 StreakState s = store.findStreak(c.userId());
-                return new Result(true, 0, StreakPolicy.currentAt(s, clock.learnerToday(c.userId())), List.of(),
+                return new Result(true, 0, StreakPolicy.currentAt(s, clock.today(zone)), List.of(),
                         List.of());
             }
             if (starsAdded > 0) {
@@ -87,7 +89,7 @@ public class RecordSessionCompletedService implements RecordSessionCompletedUseC
             List<UUID> unlocked = unlock.accumulate(c.userId(), UnlockStarSource.valueOf(source.name()), unlockStars,
                     source == SessionSource.LESSON ? c.itemId() : null);
 
-            int today = StreakPolicy.currentAt(after, clock.learnerToday(c.userId()));
+            int today = StreakPolicy.currentAt(after, clock.today(zone));
             List<UUID> newBadges = badges.evaluate(c.userId(), today, now);
             return new Result(false, starsAdded, today, newBadges, unlocked);
         });

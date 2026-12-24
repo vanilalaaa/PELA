@@ -4,6 +4,7 @@ import com.pela.identity.application.port.in.AccountStatusGuardUseCase;
 import com.pela.identity.application.port.in.UserAdministrationUseCase;
 import com.pela.identity.application.port.out.AuthBanSyncPort;
 import com.pela.identity.application.port.out.AuthBanSyncPort.PendingSync;
+import com.pela.identity.application.port.out.SupabaseAuthException;
 import com.pela.identity.application.port.out.SupabaseAuthPort;
 import com.pela.identity.application.port.out.UserAdminPort;
 import com.pela.shared.application.port.out.ClockPort;
@@ -239,7 +240,7 @@ public class UserAdministrationService implements UserAdministrationUseCase {
                 duration = task.bannedUntil() == null ? PERMANENT_BAN : hours(now, task.bannedUntil());
             }
             try {
-                auth.setBan(task.userId(), duration);
+                setBan(task.userId(), duration);
                 sync.clear(task.userId());
                 done++;
             } catch (RuntimeException ex) {
@@ -340,13 +341,28 @@ public class UserAdministrationService implements UserAdministrationUseCase {
     private String applyBan(UUID userId, String action, Instant until, Instant now) {
         String duration = "unban".equals(action) ? "none" : (until == null ? PERMANENT_BAN : hours(now, until));
         try {
-            auth.setBan(userId, duration);
+            setBan(userId, duration);
             sync.clear(userId);
             return "done";
         } catch (RuntimeException ex) {
             log.warn("Supabase {} failed, queued for retry: {}", action, ex.getClass().getSimpleName());
             sync.markPending(userId, action, until, now.plus(Duration.ofMinutes(1)));
             return "pending";
+        }
+    }
+
+    /**
+     * Tài khoản không có trong Supabase Auth (vd learner seed tạo bằng SQL) thì không có phiên nào để cấm hay gỡ cấm:
+     * coi như đã đồng bộ, không để kẹt trong hàng đợi (API-85). Bộ lọc trạng thái của backend vẫn chặn theo bảng users.
+     */
+    private void setBan(UUID userId, String duration) {
+        try {
+            auth.setBan(userId, duration);
+        } catch (SupabaseAuthException ex) {
+            if (ex.reason() != SupabaseAuthException.Reason.USER_NOT_FOUND) {
+                throw ex;
+            }
+            log.info("Supabase ban sync skipped: account does not exist in Supabase Auth");
         }
     }
 

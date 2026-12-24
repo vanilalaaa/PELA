@@ -8,11 +8,11 @@ import com.pela.roadmap.application.port.out.LessonSessionPort;
 import com.pela.roadmap.application.port.out.LessonSessionPort.LoggedAnswer;
 import com.pela.roadmap.application.port.out.LessonSessionPort.StoredSession;
 import com.pela.roadmap.application.port.out.RoadmapReadPort;
+import com.pela.roadmap.application.port.out.RoadmapReadPort.LevelContent;
 import com.pela.roadmap.application.port.out.VocabularyPort;
 import com.pela.roadmap.domain.LessonContent;
 import com.pela.roadmap.domain.LessonGrading;
 import com.pela.roadmap.domain.LessonWord;
-import com.pela.roadmap.domain.RoadmapLesson;
 import com.pela.roadmap.domain.RoadmapPolicy;
 import com.pela.roadmap.domain.RoadmapPolicy.LessonView;
 import com.pela.roadmap.domain.RoadmapPolicy.TopicView;
@@ -169,12 +169,14 @@ public class LessonService implements LessonUseCase {
     }
 
     private List<LessonContent.Item> content(Located located) {
-        List<LessonWord> words = vocabulary.lessonWords(located.lesson().lessonId());
-        List<LessonWord> previous = previousLesson(located)
-                .map(l -> vocabulary.lessonWords(l.lessonId()).stream().filter(LessonWord::isNewWord).toList())
-                .orElse(List.of());
-        return LessonContent.build(located.lesson().lessonId(), words, previous, settings.requiredInt(REVIEW_ITEMS),
-                vocabulary.topicVocabulary(located.topic().topicId()));
+        UUID lessonId = located.lesson().lessonId();
+        UUID previousId = previousLesson(located).map(LessonView::lessonId).orElse(null);
+        Map<UUID, List<LessonWord>> words = vocabulary.lessonWords(
+                previousId == null ? List.of(lessonId) : List.of(lessonId, previousId));
+        List<LessonWord> previous = previousId == null ? List.of()
+                : words.getOrDefault(previousId, List.of()).stream().filter(LessonWord::isNewWord).toList();
+        return LessonContent.build(lessonId, words.getOrDefault(lessonId, List.of()), previous,
+                settings.requiredInt(REVIEW_ITEMS), vocabulary.topicVocabulary(located.topic().topicId()));
     }
 
     private java.util.Optional<LessonView> previousLesson(Located located) {
@@ -199,12 +201,19 @@ public class LessonService implements LessonUseCase {
     }
 
     private Located locate(UUID userId, UUID lessonId) {
-        RoadmapLesson lesson = read.publishedLesson(lessonId)
-                .orElseThrow(() -> new NotFoundException("LESSON_NOT_FOUND", "Lesson not found", null));
-        TopicView topic = roadmap.topic(userId, lesson.topicId());
-        LessonView view = topic.lessons().stream().filter(l -> l.lessonId().equals(lessonId)).findFirst()
-                .orElseThrow(() -> new NotFoundException("LESSON_NOT_FOUND", "Lesson not found", null));
-        return new Located(topic, view);
+        LevelContent level = read.levelOfLesson(userId, lessonId).orElseThrow(LessonService::lessonNotFound);
+        for (TopicView topic : roadmap.build(level, roadmap.currentLevel(userId))) {
+            for (LessonView lesson : topic.lessons()) {
+                if (lesson.lessonId().equals(lessonId)) {
+                    return new Located(topic, lesson);
+                }
+            }
+        }
+        throw lessonNotFound();
+    }
+
+    private static NotFoundException lessonNotFound() {
+        return new NotFoundException("LESSON_NOT_FOUND", "Lesson not found", null);
     }
 
     private static Located requireOpen(Located located) {

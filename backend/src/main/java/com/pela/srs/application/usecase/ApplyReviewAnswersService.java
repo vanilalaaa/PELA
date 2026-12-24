@@ -6,6 +6,7 @@ import com.pela.shared.domain.exception.ValidationFailedException;
 import com.pela.srs.application.port.in.ApplyReviewAnswersUseCase;
 import com.pela.srs.application.port.out.ReviewCardPort;
 import com.pela.srs.application.port.out.ReviewCardPort.Card;
+import com.pela.srs.application.port.out.ReviewCardPort.ReviewUpdate;
 import com.pela.srs.domain.CardStatus;
 import com.pela.srs.domain.Sm2Calculator;
 import com.pela.srs.domain.Sm2Parameters;
@@ -13,6 +14,7 @@ import com.pela.srs.domain.Sm2State;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -62,7 +64,7 @@ public class ApplyReviewAnswersService implements ApplyReviewAnswersUseCase {
             Set<UUID> vocabIds = new HashSet<>();
             ordered.forEach(a -> vocabIds.add(a.vocabId()));
             Map<UUID, Card> pool = new HashMap<>(cards.lockPoolCards(userId, vocabIds));
-            int applied = 0;
+            List<ReviewUpdate> updates = new ArrayList<>();
             int notInPool = 0;
             for (ReviewAnswer a : ordered) {
                 Card card = pool.get(a.vocabId());
@@ -75,10 +77,11 @@ public class ApplyReviewAnswersService implements ApplyReviewAnswersUseCase {
                 Sm2State next = Sm2Calculator.apply(card.state(), a.correct(), params);
                 CardStatus status = Sm2Calculator.nextStatus(card.status(), next, a.correct());
                 LocalDate due = Sm2Calculator.nextReviewDate(LocalDate.ofInstant(answeredAt, zone), next.intervalDays());
-                cards.saveReview(card.cardId(), next, status, due, answeredAt);
+                updates.add(new ReviewUpdate(card.cardId(), next, status, due, answeredAt));
                 pool.put(a.vocabId(), new Card(card.cardId(), card.vocabId(), next, status));
-                applied++;
             }
+            int applied = updates.size();
+            cards.saveReviews(updates);
             // AS-14: số từ đã học cho huy hiệu và hồ sơ
             List<UUID> badges = applied == 0 ? List.of()
                     : achievements.wordsMasteredChanged(userId, () -> cards.countLearned(userId));

@@ -58,14 +58,14 @@ public class JdbcChallengeStoreAdapter implements ChallengeStorePort {
             if (rows == 0) {
                 return false;
             }
-            for (ChallengeItem i : s.items()) {
-                jdbc.update("""
-                        INSERT INTO challenge_item (item_id, challenge_id, vocab_id, question_type, position, source,
-                            question_payload)
-                        VALUES (?, ?, ?, ?, ?, ?, ?::jsonb)
-                        """, i.question().questionId(), s.sessionId(), i.question().vocabId(), i.question().type(),
-                        i.position(), source(i.source()), write(i.question()));
-            }
+            jdbc.batchUpdate("""
+                    INSERT INTO challenge_item (item_id, challenge_id, vocab_id, question_type, position, source,
+                        question_payload)
+                    VALUES (?, ?, ?, ?, ?, ?, ?::jsonb)
+                    """, s.items().stream().map(i -> new Object[] {
+                            i.question().questionId(), s.sessionId(), i.question().vocabId(), i.question().type(),
+                            i.position(), source(i.source()), write(i.question())})
+                            .toList());
             return true;
         });
         return Boolean.TRUE.equals(inserted);
@@ -87,13 +87,14 @@ public class JdbcChallengeStoreAdapter implements ChallengeStorePort {
 
     @Override
     public void saveAnswers(UUID sessionId, List<ChallengeItem> items) {
-        for (ChallengeItem i : items) {
-            jdbc.update("""
-                    UPDATE challenge_item SET is_correct = ?, user_answer = ?::jsonb, answered_at = ?
-                    WHERE challenge_id = ? AND item_id = ?
-                    """, i.correct(), i.userAnswer() == null ? null : write(i.userAnswer()),
-                    i.answeredAt() == null ? null : Timestamp.from(i.answeredAt()), sessionId, i.question().questionId());
-        }
+        jdbc.batchUpdate("""
+                UPDATE challenge_item SET is_correct = ?, user_answer = ?::jsonb, answered_at = ?
+                WHERE challenge_id = ? AND item_id = ?
+                """, items.stream().map(i -> new Object[] {
+                        i.correct(), i.userAnswer() == null ? null : write(i.userAnswer()),
+                        i.answeredAt() == null ? null : Timestamp.from(i.answeredAt()), sessionId,
+                        i.question().questionId()})
+                        .toList());
     }
 
     private Optional<ChallengeSession> one(String sql, Object... args) {

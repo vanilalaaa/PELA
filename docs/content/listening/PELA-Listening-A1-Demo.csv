@@ -1,0 +1,36 @@
+clip_code,title,topic,cefr_level,row_type,speaker,voice,text_en,text_vi,question_type,option_a,option_b,option_c,option_d,answer,explanation,evidence_line
+A1-DEMO-01,My family photo,Daily Life,A1,line,Mai,Kore,"Look, this is a photo of my family.","Nhìn này, đây là ảnh gia đình mình.",,,,,,,,
+A1-DEMO-01,,,,line,Ben,Puck,Nice! Is this woman your mother?,Đẹp quá! Người phụ nữ này là mẹ bạn à?,,,,,,,,
+A1-DEMO-01,,,,line,Mai,Kore,"Yes, she is. She is a teacher.",Đúng rồi. Mẹ mình là giáo viên.,,,,,,,,
+A1-DEMO-01,,,,line,Ben,Puck,And who is the little boy?,Còn cậu bé này là ai?,,,,,,,,
+A1-DEMO-01,,,,line,Mai,Kore,"That is my brother, Nam. He is seven years old.","Đó là em trai mình, Nam. Em ấy bảy tuổi.",,,,,,,,
+A1-DEMO-01,,,,question,,,What is Mai's mother's job?,,dialogue_question,A doctor,A teacher,A nurse,A cook,B,"Mai nói về mẹ: ""She is a teacher.""",3
+A1-DEMO-01,,,,question,,,How old is Nam?,,dialogue_question,Five,Six,Seven,Eight,C,"Mai nói ""He is seven years old.""",5
+A1-DEMO-01,,,,question,,,Which word do you hear?,,choose_heard,photo,phone,radio,piano,A,"Mai mở đầu bằng ""this is a photo of my family"".",1
+A1-DEMO-01,,,,question,,,"That is my ___, Nam.",,fill_blank,father,sister,friend,brother,D,"Câu đầy đủ là ""That is my brother, Nam.""; brother là em trai hoặc anh trai.",5
+A1-DEMO-02,Buying fruit,Daily Life,A1,line,Seller,Charon,Hello! What would you like today?,Xin chào! Hôm nay chị muốn mua gì?,,,,,,,,
+A1-DEMO-02,,,,line,Anna,Kore,"Can I have six apples, please?",Cho tôi sáu quả táo nhé.,,,,,,,,
+A1-DEMO-02,,,,line,Seller,Charon,Of course. Do you want some bananas too?,Được ạ. Chị có muốn mua thêm chuối không?,,,,,,,,
+A1-DEMO-02,,,,line,Anna,Kore,"No, thank you. How much are the apples?","Không, cảm ơn anh. Táo bao nhiêu tiền?",,,,,,,,
+A1-DEMO-02,,,,line,Seller,Charon,They are three dollars.,Hết ba đô la ạ.,,,,,,,,
+A1-DEMO-02,,,,question,,,How many apples does Anna want?,,dialogue_question,Three,Four,Five,Six,D,"Anna nói ""Can I have six apples, please?""",2
+A1-DEMO-02,,,,question,,,How much are the apples?,,dialogue_question,Two dollars,Three dollars,Six dollars,Ten dollars,B,"Người bán trả lời ""They are three dollars.""",5
+A1-DEMO-02,,,,question,,,What does the seller also offer Anna?,,dialogue_question,Bananas,Oranges,Grapes,Lemons,A,"Người bán hỏi ""Do you want some bananas too?""",3
+A1-DEMO-02,,,,question,,,Do you want some ___ too?,,fill_blank,oranges,tomatoes,bananas,potatoes,C,"Câu đầy đủ là ""Do you want some bananas too?""",3
+A1-DEMO-03,The first day at work,Work,A1,line,Tom,Puck,Good morning. I am Tom. I am new here.,Chào buổi sáng. Tôi là Tom. Tôi mới đến làm.,,,,,,,,
+A1-DEMO-03,,,,line,Lan,Kore,"Welcome, Tom! I am Lan. Your desk is next to the window.",Chào mừng Tom! Tôi là Lan. Bàn của bạn ở cạnh cửa sổ.,,,,,,,,
+A1-DEMO-03,,,,line,Tom,Puck,Thank you. What time is lunch?,Cảm ơn bạn. Mấy giờ ăn trưa vậy?,,,,,,,,
+A1-DEMO-03,,,,line,Lan,Kore,Lunch is at twelve o'clock.,Ăn trưa lúc mười hai giờ.,,,,,,,,
+A1-DEMO-03,,,,line,Tom,Puck,Great. See you at lunch!,Tuyệt. Hẹn gặp bạn lúc ăn trưa!,,,,,,,,
+A1-DEMO-03,,,,question,,,Where is Tom's desk?,,dialogue_question,Next to the door,Next to the window,In the kitchen,Near the stairs,B,"Lan nói ""Your desk is next to the window.""",2
+A1-DEMO-03,,,,question,,,What time is lunch?,,dialogue_question,At ten o'clock,At eleven o'clock,At twelve o'clock,At one o'clock,C,"Lan nói ""Lunch is at twelve o'clock.""",4
+A1-DEMO-03,,,,question,,,Which word do you hear?,,choose_heard,desk,disk,dish,duck,A,"Lan nói ""Your desk is next to the window.""; desk là bàn làm việc.",2
+A1-DEMO-03,,,,question,,,I am ___ here.,,fill_blank,now,late,busy,new,D,"Tom nói ""I am new here."", nghĩa là mới đến làm.",1
+A1-DEMO-04,My new phone,Technology,A1,line,Sam,Puck,"Hi, Lily. Is that a new phone?",Chào Lily. Điện thoại mới à?,,,,,,,,
+A1-DEMO-04,,,,line,Lily,Kore,"Yes, it is. It is a birthday present from my dad.",Đúng rồi. Quà sinh nhật của bố mình đấy.,,,,,,,,
+A1-DEMO-04,,,,line,Sam,Puck,I like the blue color. Does it take good photos?,Mình thích màu xanh này. Nó chụp ảnh đẹp không?,,,,,,,,
+A1-DEMO-04,,,,line,Lily,Kore,"Yes, the camera is very good. Smile!","Có, máy ảnh rất tốt. Cười lên nào!",,,,,,,,
+A1-DEMO-04,,,,question,,,Who gave Lily the phone?,,dialogue_question,Her mother,Her brother,Her father,Her friend,C,"Lily nói ""It is a birthday present from my dad.""; dad là bố (father).",2
+A1-DEMO-04,,,,question,,,What color is the phone?,,dialogue_question,Blue,Black,Green,White,A,"Sam nói ""I like the blue color.""",3
+A1-DEMO-04,,,,question,,,Which word do you hear?,,choose_heard,pleasant,president,parent,present,D,"Lily nói ""a birthday present""; present là món quà.",2
+A1-DEMO-04,,,,question,,,The ___ is very good.,,fill_blank,computer,camera,speaker,screen,B,"Câu đầy đủ là ""the camera is very good"".",4

@@ -3,17 +3,15 @@ package com.pela.roadmap.application.usecase;
 import com.pela.identity.application.port.in.LearnerLevelUseCase;
 import com.pela.roadmap.application.port.in.RoadmapUseCase;
 import com.pela.roadmap.application.port.out.RoadmapReadPort;
-import com.pela.roadmap.domain.RoadmapLesson;
+import com.pela.roadmap.application.port.out.RoadmapReadPort.LevelContent;
 import com.pela.roadmap.domain.RoadmapPolicy;
 import com.pela.roadmap.domain.RoadmapPolicy.FinalTestConfig;
 import com.pela.roadmap.domain.RoadmapPolicy.TopicView;
-import com.pela.roadmap.domain.RoadmapTopic;
 import com.pela.shared.application.port.out.SettingsPort;
 import com.pela.shared.domain.CefrLevel;
 import com.pela.shared.domain.exception.ConflictException;
 import com.pela.shared.domain.exception.NotFoundException;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
@@ -43,18 +41,18 @@ public class RoadmapService implements RoadmapUseCase {
 
     @Override
     public TopicView topic(UUID userId, UUID topicId) {
-        RoadmapTopic topic = read.publishedTopic(topicId).orElseThrow(RoadmapService::topicNotFound);
-        return build(userId, topic.level(), currentLevel(userId)).stream()
+        LevelContent content = read.levelOfTopic(userId, topicId).orElseThrow(RoadmapService::topicNotFound);
+        return build(content, currentLevel(userId)).stream()
                 .filter(t -> t.topicId().equals(topicId)).findFirst().orElseThrow(RoadmapService::topicNotFound);
     }
 
     List<TopicView> build(UUID userId, CefrLevel level, CefrLevel current) {
-        List<RoadmapTopic> topics = read.publishedTopics(level);
-        List<UUID> topicIds = topics.stream().map(RoadmapTopic::topicId).toList();
-        Map<UUID, List<RoadmapLesson>> lessons = read.publishedLessons(topicIds);
-        List<UUID> lessonIds = lessons.values().stream().flatMap(List::stream).map(RoadmapLesson::lessonId).toList();
-        return RoadmapPolicy.topics(level, current, topics, lessons, read.topicProgress(userId, topicIds),
-                read.lessonProgress(userId, lessonIds), read.finalTestAttemptsInCycle(userId, topicIds), finalTestConfig());
+        return build(read.level(userId, level), current);
+    }
+
+    List<TopicView> build(LevelContent content, CefrLevel current) {
+        return RoadmapPolicy.topics(content.level(), current, content.topics(), content.lessons(),
+                content.topicProgress(), content.lessonProgress(), content.attemptsInCycle(), finalTestConfig());
     }
 
     FinalTestConfig finalTestConfig() {

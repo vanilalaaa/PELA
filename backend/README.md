@@ -117,6 +117,9 @@ Trước lần triển khai đầu:
 
 - Sao lưu DB: backend tự chạy migration còn thiếu khi khởi động. Image không chứa seed dev, nên Topic, Lesson và từ vựng phải nạp riêng.
 - Tạo đủ các bucket ở mục Storage buckets.
+- Đặt backend **cùng vùng** với Supabase. Mỗi câu SQL tốn một lượt đi về mạng: chạy ở máy cá nhân tới Supabase khoảng 200 ms
+  một câu, nên nộp một bài Lesson (khoảng 28 câu) vẫn mất chừng 6 giây (API-86). Ghi nhiều dòng thì dùng `batchUpdate`, không lặp
+  `update`; `LessonIT` đếm số câu lệnh để chặn lỗi này quay lại.
 - Nên chạy **một** container: job nền (chấm Writing, bảng xếp hạng, nhắc học, dọn dẹp) chạy ngay trong backend, chưa thử khi chạy
   nhiều bản cùng lúc.
 - Đặt reverse proxy có HTTPS ở trước. Kiểm tra sống bằng `GET /actuator/health`.
