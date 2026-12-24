@@ -44,7 +44,7 @@ export function ListeningTopicsScreen() {
 
       {s.kind === 'loading' ? <LearningStateView kind="loading" /> : null}
       {s.kind === 'error' ? <LearningStateView kind={s.error} onRetry={() => void vm.retry()} retrying={vm.retrying} offlineBody={t('listening.topics.offlineBody')} /> : null}
-      {s.kind === 'ready' && s.data.length === 0 ? <LearningStateView kind="empty" /> : null}
+      {s.kind === 'ready' && s.data.length === 0 ? <LearningStateView kind="empty" emptyTitle={t('listening.topics.emptyTitle')} emptyBody={t('listening.emptyBody')} /> : null}
       {s.kind === 'ready' && s.stale ? <StaleNotice onRetry={() => void vm.retry()} online={vm.online} /> : null}
       {s.kind === 'ready'
         ? s.data.map((topic) => (

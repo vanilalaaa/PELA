@@ -1492,7 +1492,9 @@
     }
   },
   "listening": {
+    "emptyBody": "Listening practice for your level is coming soon. Please check back later.",
     "topics": {
+      "emptyTitle": "No listening practice for your level yet",
       "title": "Listening",
       "subtitle": "Choose a topic to hear a short dialogue.",
       "count_one": "{{count}} clip",
@@ -1502,6 +1504,7 @@
       "offlineBody": "Please connect to the internet to load the listening topics for the first time."
     },
     "clips": {
+      "emptyTitle": "This topic has no listening practice yet",
       "subtitle": "Choose a clip to begin.",
       "questions_one": "{{count}} question",
       "questions_other": "{{count}} questions",

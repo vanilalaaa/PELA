@@ -1484,7 +1484,9 @@
     }
   },
   "listening": {
+    "emptyBody": "Bài nghe cho bậc của bạn sẽ sớm có. Vui lòng quay lại sau.",
     "topics": {
+      "emptyTitle": "Chưa có bài nghe cho bậc này",
       "title": "Luyện nghe",
       "subtitle": "Chọn chủ đề để nghe hội thoại ngắn.",
       "count_one": "{{count}} bài nghe",
@@ -1494,6 +1496,7 @@
       "offlineBody": "Vui lòng kết nối mạng để tải danh sách chủ đề nghe lần đầu."
     },
     "clips": {
+      "emptyTitle": "Chủ đề này chưa có bài nghe",
       "subtitle": "Chọn một bài nghe để bắt đầu.",
       "questions_one": "{{count}} câu hỏi",
       "questions_other": "{{count}} câu hỏi",
