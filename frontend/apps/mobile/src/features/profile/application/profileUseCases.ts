@@ -112,6 +112,15 @@ export function avatarUploadError(e: unknown): AvatarUploadError {
   }
 }
 
+/**
+ * Lỗi tải ảnh có nên cho gửi lại đúng ảnh đó: chỉ lỗi tạm thời (mất mạng, máy chủ 5xx, lưu trữ bận, lỗi không rõ).
+ * Mọi lỗi 4xx (ảnh sai định dạng, quá lớn, 403, 422…) thì không, người dùng phải chọn ảnh khác.
+ */
+export function canRetryAvatar(e: unknown): boolean {
+  const status = (e as { status?: unknown } | null)?.status;
+  return typeof status !== 'number' || status === 0 || status >= 500;
+}
+
 export type AvatarCheck = { ok: true; file: AvatarUpload } | { ok: false; reason: 'format' | 'tooLarge' };
 
 /** Thứ tự: kiểm định dạng → thu nhỏ 512px JPEG 0.8 → kiểm ≤ 5 MB trên file đã nén. Ảnh gốc > 5 MB vẫn nhận. */

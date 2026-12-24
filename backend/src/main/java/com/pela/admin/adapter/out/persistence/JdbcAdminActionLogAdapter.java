@@ -4,8 +4,10 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pela.admin.application.port.out.AdminActionLogPort;
-import java.sql.Timestamp;
 import java.sql.Types;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -51,8 +53,13 @@ public class JdbcAdminActionLogAdapter implements AdminActionLogPort {
                 .addValue("anyAction", f.actionTypes().isEmpty())
                 // IN () không hợp lệ trong SQL: không lọc thì gửi một giá trị không dùng tới
                 .addValue("actions", f.actionTypes().isEmpty() ? List.of("") : f.actionTypes())
-                .addValue("from", f.from() == null ? null : Timestamp.from(f.from()), Types.TIMESTAMP_WITH_TIMEZONE)
-                .addValue("to", f.to() == null ? null : Timestamp.from(f.to()), Types.TIMESTAMP_WITH_TIMEZONE);
+                .addValue("from", utc(f.from()), Types.TIMESTAMP_WITH_TIMEZONE)
+                .addValue("to", utc(f.to()), Types.TIMESTAMP_WITH_TIMEZONE);
+    }
+
+    /** Driver PostgreSQL chỉ nhận OffsetDateTime cho TIMESTAMP_WITH_TIMEZONE; truyền Timestamp thì lỗi (API-83). */
+    private static OffsetDateTime utc(Instant value) {
+        return value == null ? null : value.atOffset(ZoneOffset.UTC);
     }
 
     private Map<String, Object> read(String raw) {

@@ -85,14 +85,14 @@ public class JdbcListeningSessionAdapter implements ListeningSessionPort {
             if (inserted == 0) {
                 return new SaveOutcome(false, previousBest == null ? 0 : previousBest);
             }
-            for (Attempt a : s.attempts()) {
-                jdbc.update("""
-                        INSERT INTO listening_attempt (attempt_id, session_id, question_id, selected_answer, is_correct,
-                                                       attempted_at)
-                        VALUES (?, ?, ?, ?, ?, ?)
-                        """, a.attemptId(), s.sessionId(), a.questionId(), a.selectedAnswer(), a.correct(),
-                        Timestamp.from(s.completedAt()));
-            }
+            jdbc.batchUpdate("""
+                    INSERT INTO listening_attempt (attempt_id, session_id, question_id, selected_answer, is_correct,
+                                                   attempted_at)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """, s.attempts().stream().map(a -> new Object[] {
+                            a.attemptId(), s.sessionId(), a.questionId(), a.selectedAnswer(), a.correct(),
+                            Timestamp.from(s.completedAt())})
+                            .toList());
             return new SaveOutcome(true, previousBest == null ? 0 : previousBest);
         });
     }

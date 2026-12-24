@@ -39,7 +39,12 @@ public class GamificationClock {
     }
 
     public LocalDate learnerToday(UUID userId) {
-        return LocalDate.ofInstant(clock.now(), learnerZone(userId));
+        return today(learnerZone(userId));
+    }
+
+    /** Dùng khi đã có múi giờ, để không đọc lại bảng users. */
+    public LocalDate today(ZoneId zone) {
+        return LocalDate.ofInstant(clock.now(), zone);
     }
 
     public ZoneId leaderboardZone() {
