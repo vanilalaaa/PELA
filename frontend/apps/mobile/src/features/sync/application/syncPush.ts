@@ -47,6 +47,20 @@ export interface SyncPushDeps {
   source: SyncPushSource;
   outbox: SyncOutbox;
   deviceId: DeviceIdStore;
+  /**
+   * Người học `userId` còn là người đang đăng nhập (token hiện tại là của họ). Kiểm trước khi đọc outbox và trước mỗi lô: đổi
+   * tài khoản giữa chừng thì dừng, bản ghi của người trước ở lại máy chờ đúng người đó đăng nhập lại, không bao giờ gửi bằng
+   * token của người khác.
+   */
+  isCurrentUser?: (userId: string) => boolean;
+}
+
+/** Tài khoản đổi trong lúc gửi: dừng lần đồng bộ, không gửi gì thêm. */
+export class SyncUserChangedError extends Error {
+  constructor() {
+    super('SYNC_USER_CHANGED');
+    this.name = 'SyncUserChangedError';
+  }
 }
 
 export interface SyncPushOutcome {
@@ -59,11 +73,16 @@ export interface SyncPushOutcome {
 }
 
 export async function pushOutbox(deps: SyncPushDeps, userId: string, max = SYNC_PUSH_BATCH_MAX): Promise<SyncPushOutcome> {
+  const ensureUser = () => {
+    if (deps.isCurrentUser && !deps.isCurrentUser(userId)) throw new SyncUserChangedError();
+  };
+  ensureUser();
   const deviceId = await deps.deviceId.get();
   const records = await deps.outbox.pending(userId);
   const out: SyncPushOutcome = { batches: 0, done: 0, retry: 0, drop: 0, canonical: null };
   for (const batch of splitBatches(records, max)) {
     // Lỗi cả lô (mạng, 5xx, 422): ném ra, mọi bản ghi còn nguyên trong outbox.
+    ensureUser();
     const res = await deps.source.push(deviceId, batch.records, batch.hasMore);
     out.batches += 1;
     out.canonical = res.canonical;

@@ -319,6 +319,11 @@ export const useCases: UseCases = {
     push: {
       source: createApiSyncPushSource(clientFor('sync')),
       deviceId: createWatermelonDeviceIdStore(getDatabase, () => idGenerator.newId()),
+      // Đăng xuất xong me = null; người khác đăng nhập thì me đổi: lượt gửi của người trước dừng lại (SEC-4).
+      isCurrentUser: (userId) => {
+        const s = useSession.getState();
+        return s.status === 'signedIn' && s.me?.userId === userId;
+      },
       outbox: createSyncOutbox(createWatermelonOutboxRows(getDatabase), {
         lesson: (userId, input, fate) => useCases.lesson.applySyncFate(userId, input, fate),
         challenge: (userId, submission, fate) => useCases.challenge.applySyncFate(userId, submission, fate),

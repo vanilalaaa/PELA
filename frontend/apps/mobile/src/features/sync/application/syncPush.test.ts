@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { fateOf, pushOutbox, splitBatches, type RecordFate, type SyncOutbox } from './syncPush';
+import { describe, expect, it, vi } from 'vitest';
+import { SyncUserChangedError, fateOf, pushOutbox, splitBatches, type RecordFate, type SyncOutbox } from './syncPush';
 import type { SyncPushRecord, SyncPushResult, SyncRecordResult } from './syncPushTypes';
 
 const rec = (n: number): SyncPushRecord => ({ id: `r${n}`, kind: 'app_report', createdAt: 'x', payload: { reportId: `p${n}` } }) as unknown as SyncPushRecord;
@@ -93,5 +93,30 @@ describe('pushOutbox', () => {
     const { outbox, settled } = memoryOutbox([rec(1), rec(2)], 'r1');
     await pushOutbox({ deviceId, outbox, source: { push: async (_d, r) => pushResult(r.map((x) => result(x.id, {}))) } }, 'u1');
     expect(settled).toEqual([['r2', 'done']]);
+  });
+
+  it('không còn là người đang đăng nhập: không đọc outbox, không gửi', async () => {
+    const pending = vi.fn(async () => [rec(1)]);
+    const push = vi.fn();
+    const outbox: SyncOutbox = { pending, settle: async () => undefined };
+    await expect(pushOutbox({ deviceId, outbox, source: { push }, isCurrentUser: () => false }, 'u1')).rejects.toBeInstanceOf(SyncUserChangedError);
+    expect(pending).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('đổi tài khoản giữa hai lô: dừng trước lô sau, bản ghi còn lại không được gửi', async () => {
+    const { outbox, settled } = memoryOutbox([rec(1), rec(2), rec(3)]);
+    let current = 'u1';
+    const sent: string[] = [];
+    const source = {
+      push: async (_d: string, r: SyncPushRecord[]) => {
+        sent.push(...r.map((x) => x.id));
+        current = 'u2'; // u1 đăng xuất, u2 đăng nhập trong lúc lô đầu đang gửi
+        return pushResult(r.map((x) => result(x.id, {})));
+      },
+    };
+    await expect(pushOutbox({ deviceId, outbox, source, isCurrentUser: (u) => u === current }, 'u1', 2)).rejects.toBeInstanceOf(SyncUserChangedError);
+    expect(sent).toEqual(['r1', 'r2']);
+    expect(settled.map((x) => x[0])).toEqual(['r1', 'r2']);
   });
 });
