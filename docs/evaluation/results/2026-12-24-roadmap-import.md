@@ -69,7 +69,9 @@ Chạy `tools/content/smoke_roadmap.py` bằng một tài khoản học viên m�
   60 giây nên báo lỗi, nhưng backend vẫn lưu xong. Script nay chờ tối đa 10 phút; backend chưa sửa.
 - **Tài liệu:** nhóm đã chốt cách nạp bằng script CSV qua API admin ở review #57; GAP-124 đã sửa theo.
 - **Cập nhật sau review #57 (25/12/2026):** đã sửa 102 từ trên Supabase dev bằng `import_roadmap.py --update` (A1 55, A2 13,
-  B1 10, B2 8, C1 11, C2 5). Đối chiếu lại sau khi sửa: không còn từ nào khác CSV. Không chạy lại smoke test.
+  B1 10, B2 8, C1 11, C2 5). Đối chiếu lại sau khi sửa: không còn từ nào khác CSV.
+  Smoke test chạy lại bằng tài khoản mới: 5/6 mục đạt như lần đầu, chỉ audio không đạt. Sau đó sửa thêm hai từ theo lượt
+  review thứ hai (câu ví dụ của corn, câu dịch của jacket), đối chiếu khớp CSV.
 
 ## Chưa kiểm chứng
 
