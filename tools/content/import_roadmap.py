@@ -4,6 +4,8 @@
     python tools/content/import_roadmap.py --upload      # tới bước xem trước, ghi mọi cảnh báo, không lưu
     python tools/content/import_roadmap.py --save        # xem trước, rồi lưu nháp khi không có lỗi hay cảnh báo nào
     python tools/content/import_roadmap.py --publish     # như --save, đối chiếu Topic đã lưu rồi phát hành
+    python tools/content/import_roadmap.py --diff        # liệt kê từ có nội dung khác CSV, không ghi
+    python tools/content/import_roadmap.py --update      # như --diff, hỏi xác nhận rồi sửa các từ đó (cả Topic đã phát hành)
 
 Email và mật khẩu nhập từ bàn phím; mật khẩu và token chỉ nằm trong bộ nhớ, không ghi ra đâu.
 Kết quả ghi vào backend/build/roadmap-import/ (git bỏ qua).
@@ -23,6 +25,9 @@ API = "http://localhost:8080/v1"
 ROOT = Path(__file__).resolve().parents[2]
 CSV = ROOT / "tools/content/roadmap-A1-C2.csv"
 OUT = ROOT / "backend/build/roadmap-import"
+# Trường API -> cột CSV. Topic đã phát hành chỉ cho sửa nội dung, không sửa chữ hay từ loại (UC-18 A1, K24)
+CONTENT = {"meaning": "meaning", "ipa": "ipa", "exampleSentence": "example_sentence",
+           "exampleMeaning": "example_meaning"}
 WAITING = ("queued", "processing")
 # Lưu 240 từ là hàng trăm câu SQL chạy lần lượt tới Supabase ở xa, có thể mất vài phút
 TIMEOUT_SECONDS = 600
@@ -141,10 +146,59 @@ def publish(token, topics):
         print(f"  {t['cefrLevel']} {t['name']}: {results[-1]['status']}, bao {r['notifiedLearners']} learner")
 
 
+def content_changes(token, topics):
+    """[(Topic, [phần sửa của từng từ])] cho các từ có nội dung khác CSV; dừng nếu tập từ của một Lesson lệch CSV."""
+    wanted = collections.defaultdict(dict)
+    with CSV.open(encoding="utf-8", newline="") as f:
+        for r in csv.DictReader(f):
+            wanted[(r["cefr_level"], r["topic"])][(int(r["lesson_order"]), r["word"], r["part_of_speech"])] = r
+    result, log = [], []
+    for t in topics:
+        rows = wanted[(t["cefrLevel"], t["name"])]
+        detail = call("GET", f"/admin/topics/{t['topicId']}", token)
+        stored = {(lesson["orderIndex"], w["word"], w["partOfSpeech"]): w
+                  for lesson in detail["lessons"] for w in lesson["words"]}
+        if stored.keys() != rows.keys():
+            sys.exit(f"{t['cefrLevel']} {t['name']}: tap tu lech CSV {sorted(map(str, stored.keys() ^ rows.keys()))}. "
+                     "Khong sua gi.")
+        edits = []
+        for key, w in stored.items():
+            changed = {field: rows[key][column].strip() for field, column in CONTENT.items()
+                       if (w[field] or "") != rows[key][column].strip()}
+            if changed:
+                edits.append({"vocabId": w["vocabId"], **changed})
+                log.append({"cefrLevel": t["cefrLevel"], "topic": t["name"], "word": key[1],
+                            "before": {field: w[field] for field in changed}, "after": changed})
+        if edits:
+            result.append((t, edits))
+    write("content-diff.json", log)
+    print(f"\n{len(log)} tu khac CSV:")
+    for c in log:
+        print(f"  {c['cefrLevel']} {c['topic']} | {c['word']}")
+        for field, value in c["after"].items():
+            print(f"    {field}: {c['before'][field]} -> {value}")
+    return result
+
+
+def update(token, topics):
+    changes = content_changes(token, topics)
+    if not changes:
+        return
+    if input(f"Go 'yes' de sua {sum(len(e) for _, e in changes)} tu tren {API}: ").strip() != "yes":
+        sys.exit("Khong sua gi.")
+    # Giữ bản trước khi sửa: content-diff.json bị ghi đè ở lần đối chiếu cuối
+    (OUT / "content-diff.json").replace(OUT / f"content-updated-{time.strftime('%Y%m%d-%H%M%S')}.json")
+    for t, edits in changes:
+        call("PATCH", f"/admin/topics/{t['topicId']}", token, json.dumps({"words": edits}).encode())
+        print(f"  {t['cefrLevel']} {t['name']}: da sua {len(edits)} tu")
+    if content_changes(token, topics):
+        sys.exit("Van con tu khac CSV sau khi sua.")
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     mode = sys.argv[1] if len(sys.argv) > 1 else ""
-    if mode not in ("", "--upload", "--save", "--publish"):
+    if mode not in ("", "--upload", "--save", "--publish", "--diff", "--update"):
         sys.exit(__doc__)
     email = input("Email Admin: ").strip()
     password = getpass.getpass("Mat khau (khong hien khi go): ")
@@ -154,6 +208,10 @@ def main():
         rows = list_topics(token)
         if mode == "--upload":
             upload(token)
+        elif mode == "--diff":
+            content_changes(token, verify(rows))
+        elif mode == "--update":
+            update(token, verify(rows))
         elif mode in ("--save", "--publish"):
             if not {(t["cefrLevel"], t["name"]) for t in rows} & expected().keys():
                 save(token)

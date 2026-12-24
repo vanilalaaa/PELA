@@ -67,7 +67,9 @@ Chạy `tools/content/smoke_roadmap.py` bằng một tài khoản học viên m�
   `expo-speech` chỉ giải quyết phần phát âm; cần cài thư viện và tạo dev build mới.
 - **Lưu chậm:** request lưu 240 từ mất khoảng 3 phút (hơn 700 câu SQL chạy lần lượt tới Supabase). Lần đầu script chỉ chờ
   60 giây nên báo lỗi, nhưng backend vẫn lưu xong. Script nay chờ tối đa 10 phút; backend chưa sửa.
-- **Tài liệu:** GAP-124 ghi lộ trình nạp bằng seed phía backend, còn lần này nhập bằng CSV qua API. Nhóm cần thống nhất.
+- **Tài liệu:** nhóm đã chốt cách nạp bằng script CSV qua API admin ở review #57; GAP-124 đã sửa theo.
+- **Nội dung trên dev cũ hơn CSV:** CSV được sửa sau lần nhập này theo review #57. Cần chạy `import_roadmap.py --update` để
+  đưa các câu đã sửa lên Supabase dev.
 
 ## Chưa kiểm chứng
 

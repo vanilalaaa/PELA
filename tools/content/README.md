@@ -5,7 +5,7 @@
 | [`roadmap-A1-C2.csv`](roadmap-A1-C2.csv) | Lộ trình A1–C2 (10 Topic, 240 từ), đúng template import CSV lộ trình (UC-18) |
 | `review-sheet.csv` | Phiếu rà, không lưu trong git và không dùng để import; tạo bằng `python tools/content/check_roadmap_csv.py --review-sheet` |
 | [`check_roadmap_csv.py`](check_roadmap_csv.py) | Kiểm `roadmap-A1-C2.csv` với nguồn |
-| [`import_roadmap.py`](import_roadmap.py) | Nhập CSV qua API Admin: xem trước, lưu nháp, đối chiếu, phát hành |
+| [`import_roadmap.py`](import_roadmap.py) | Nhập CSV qua API Admin: xem trước, lưu nháp, đối chiếu, phát hành; `--diff` và `--update` đưa nội dung từ đã sửa trong CSV lên Topic đã có |
 | [`smoke_roadmap.py`](smoke_roadmap.py) | Smoke test Lesson, Final Test, Placement, Level-Up bằng tài khoản học viên test mới |
 | [`sources/`](sources/) | Tệp nguồn gốc, giữ nguyên nội dung |
 | [`gen_writing_seed.py`](gen_writing_seed.py) | Sinh seed đề Writing |

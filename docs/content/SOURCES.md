@@ -22,7 +22,9 @@ Tệp nguồn ở [`tools/content/sources/`](../../tools/content/sources/), tả
 
 - Lấy đúng như nguồn: `word`, `part_of_speech`, `cefr_level`. Từ được nguồn xếp vào nhiều cấp với cùng từ loại thì không dùng.
 - Thay đổi so với nguồn: chỉ chọn 240 từ, nhóm thành Topic và Lesson, thêm nghĩa, IPA và ví dụ.
-- Do AI soạn: `topic`, `ipa` (giọng Mỹ), `meaning`, `example_sentence`, `example_meaning`. Người dùng báo đã rà xong ngày 24/12/2026 (cấp độ đối chiếu tự động với nguồn: khớp 240/240); các sửa đổi đã áp vào tệp nội dung.
+- Do AI soạn: `topic`, `ipa` (giọng Mỹ), `meaning`, `example_sentence`, `example_meaning`. Cấp độ đối chiếu tự động với nguồn: khớp 240/240.
+  - A2, B2, C2 (120 từ): Uyên rà ngày 24/12/2026; đã sửa theo review #57.
+  - A1, B1, C1 (120 từ): Văn báo đã rà xong ngày 24/12/2026. Sau review #57, AI rà lại các câu điền từ có nhiều đáp án đúng và viết lại 73 câu ví dụ kèm câu dịch; Văn chưa đọc lại các câu này.
 - Các từ cấp C1 và C2 trong tệp nội dung là phần phái sinh từ nguồn CC BY-SA 4.0: khi chia sẻ lại phải ghi nguồn và giữ cùng giấy phép.
 
 Kiểm tệp nội dung với nguồn: `python tools/content/check_roadmap_csv.py`.
