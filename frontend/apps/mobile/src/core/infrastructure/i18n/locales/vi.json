@@ -1687,7 +1687,8 @@
       "level": "Cấp bậc",
       "notifications": "Thông báo",
       "privacy": "Quyền riêng tư",
-      "support": "Hỗ trợ"
+      "support": "Hỗ trợ",
+      "sync": "Dữ liệu"
     },
     "row": {
       "editProfile": "Chỉnh sửa hồ sơ",
@@ -1702,7 +1703,8 @@
       "help": "Trợ giúp",
       "about": "Giới thiệu",
       "deleteAccount": "Xóa tài khoản",
-      "logout": "Đăng xuất"
+      "logout": "Đăng xuất",
+      "sync": "Đồng bộ dữ liệu"
     },
     "value": {
       "on": "Đang bật",
@@ -1814,6 +1816,14 @@
       "sentBody": "Cảm ơn bạn, đội ngũ PELA sẽ xem xét báo cáo của bạn.",
       "queuedTitle": "Đã lưu báo cáo",
       "queuedBody": "Báo cáo sẽ được gửi tự động khi thiết bị có mạng."
+    },
+    "sync": {
+      "syncing": "Đang đồng bộ",
+      "offline": "Không có mạng",
+      "never": "Chưa đồng bộ",
+      "failed": "Chưa đồng bộ được",
+      "at": "Lúc {{time}}",
+      "hint": "Chạm để đồng bộ ngay"
     }
   },
   "streak": {

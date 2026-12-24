@@ -1695,7 +1695,8 @@
       "level": "Level",
       "notifications": "Notifications",
       "privacy": "Privacy",
-      "support": "Support"
+      "support": "Support",
+      "sync": "Data"
     },
     "row": {
       "editProfile": "Edit profile",
@@ -1710,7 +1711,8 @@
       "help": "Help",
       "about": "About",
       "deleteAccount": "Delete account",
-      "logout": "Log out"
+      "logout": "Log out",
+      "sync": "Sync data"
     },
     "value": {
       "on": "On",
@@ -1822,6 +1824,14 @@
       "sentBody": "Thank you. The PELA team will review your report.",
       "queuedTitle": "Report saved",
       "queuedBody": "The report will be sent automatically when the device is online."
+    },
+    "sync": {
+      "syncing": "Syncing",
+      "offline": "No connection",
+      "never": "Not synced yet",
+      "failed": "Could not sync",
+      "at": "At {{time}}",
+      "hint": "Tap to sync now"
     }
   },
   "streak": {
