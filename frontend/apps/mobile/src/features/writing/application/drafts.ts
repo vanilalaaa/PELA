@@ -3,8 +3,8 @@ import type { IdGeneratorPort } from '../../../core/application/idGenerator';
 import type { WritingPromptChoice, WritingSubmission } from './types';
 
 /**
- * Bài nháp Writing (UC-10 bước 2, Writing.Draft.Save). Release 1.0 chỉ lưu trên máy (bảng `writing_draft`), kể cả offline;
- * port giữ được khi sau này có nháp trên server (Bảng 6.8, API-4).
+ * Bài nháp Writing (UC-10 bước 2, Writing.Draft.Save). Lưu trên máy (bảng `writing_draft`), kể cả offline, và đồng bộ lên
+ * server qua outbox (`writing_draft`, `writing_draft_delete`, UC-14): mỗi lần lưu ghi nháp và bản ghi outbox cùng lúc.
  *
  * - `submissionId` sinh khi tạo nháp và giữ nguyên: nộp lại sau 429 dùng đúng id này (openapi: gửi lại cùng id an toàn).
  * - `status`: `editing` = đang viết; `quotaHeld` = đã nộp nhưng hết lượt chấm (BR-29), nộp lại ngày sau;
@@ -27,15 +27,24 @@ export interface WritingDraft {
   updatedAt: string;
 }
 
-/** Cổng ra lưu nháp. Bản hiện tại: WatermelonDB trên máy. */
+/**
+ * Việc đồng bộ đi kèm một lần lưu: `upsert` = gửi nội dung nháp lên server; `delete` = xóa nháp trên server (bỏ nháp, hoặc
+ * đã nộp bài: bản chụp `submitted` chỉ ở máy).
+ */
+export type DraftSyncOp = 'upsert' | 'delete';
+
+/** Cổng ra lưu nháp. Bản hiện tại: WatermelonDB trên máy, ghi nháp và outbox trong cùng một batch. */
 export interface WritingDraftStore {
   /** Nháp của người dùng (không gồm bản chụp `submitted`), mới sửa nhất trước. */
   list(userId: string): Promise<WritingDraft[]>;
   /** Bản ghi theo id bài nộp (kể cả bản chụp `submitted`). */
   findBySubmission(userId: string, submissionId: string): Promise<WritingDraft | null>;
   get(userId: string, draftId: string): Promise<WritingDraft | null>;
-  save(draft: WritingDraft): Promise<void>;
+  save(draft: WritingDraft, sync: DraftSyncOp): Promise<void>;
+  /** Bỏ nháp trên máy và ghi bản ghi xóa nháp trên server. */
   remove(userId: string, draftId: string): Promise<void>;
+  /** Bỏ bản chụp bài đã nộp (chỉ có trên máy, không có gì phải đồng bộ). */
+  removeSnapshot(userId: string, draftId: string): Promise<void>;
 }
 
 export interface WritingDraftUseCases {
@@ -80,7 +89,7 @@ export async function settleSubmittedDrafts(
 export function createWritingDraftUseCases(store: WritingDraftStore, ids: IdGeneratorPort, now: () => Date): WritingDraftUseCases {
   const write = async (draft: WritingDraft, text: string, status: WritingDraft['status']) => {
     const next: WritingDraft = { ...draft, text, wordCount: countWords(text), status, updatedAt: now().toISOString() };
-    await store.save(next);
+    await store.save(next, status === 'submitted' ? 'delete' : 'upsert');
     return next;
   };
   return {
@@ -112,11 +121,11 @@ export function createWritingDraftUseCases(store: WritingDraftStore, ids: IdGene
       const snapshot = await store.findBySubmission(userId, submissionId);
       if (!snapshot || snapshot.status !== 'submitted') return null;
       if (status === 'graded') {
-        await store.remove(userId, snapshot.draftId);
+        await store.removeSnapshot(userId, snapshot.draftId);
         return null;
       }
       const restored: WritingDraft = { ...snapshot, submissionId: ids.newId(), status: 'editing', updatedAt: now().toISOString() };
-      await store.save(restored);
+      await store.save(restored, 'upsert');
       return restored;
     },
   };

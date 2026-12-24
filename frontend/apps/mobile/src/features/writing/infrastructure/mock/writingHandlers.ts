@@ -10,7 +10,7 @@ import { learnerStats } from '../../../../core/infrastructure/fakeServer/learner
  * Handler của server giả cho /practice/writing/* (openapi).
  * Bài nộp đi qua `pending` rồi tự thành `graded` sau `settings.gradeDelayMs` (chấm khi đọc lại); điểm, sao, lượt/ngày do
  * server giả quyết như server thật (BR-23, BR-29). Lượt chấm còn lại: `GET /practice/writing/quota` (API-54).
- * Nháp chỉ lưu trên máy (mobile chưa nối /drafts, K30) nên không có handler.
+ * Nháp đồng bộ qua `/sync/push` và `/sync/pull` (writingDraftModel.ts); mobile không gọi /drafts (K30).
  */
 
 type DismissResponse = paths['/practice/writing/vocab-suggestions/{suggestionId}/dismiss']['post']['responses'][200]['content']['application/json'];

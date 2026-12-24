@@ -18,7 +18,8 @@ import type { UseCases } from './UseCasesContext';
 import { createAuthUseCases, nativeGoogleEnabled, type GoogleIdentityPort } from '../features/auth/application';
 import { createApiAuthRepository } from '../features/auth/infrastructure/ApiAuthRepository';
 import { createNativeGoogleIdentity } from '../features/auth/infrastructure/NativeGoogleIdentity';
-import { createWritingDraftUseCases, createWritingUseCases } from '../features/writing/application';
+import { applyDraftSyncFate, createWritingDraftUseCases, createWritingUseCases } from '../features/writing/application';
+import { createWatermelonDraftSyncState } from '../features/writing/infrastructure/draftOutbox';
 import { createApiWritingRepository } from '../features/writing/infrastructure/ApiWritingRepository';
 import { createWatermelonWritingDraftStore } from '../features/writing/infrastructure/WatermelonWritingDraftStore';
 import { createOnboardingUseCases } from '../features/onboarding/application/onboardingUseCases';
@@ -281,7 +282,7 @@ export const useCases: UseCases = {
     },
   ),
   writing: createWritingUseCases(createApiWritingRepository(clientFor('writing'))),
-  // Nháp Writing chỉ ở máy (Release 1.0); Bảng 6.8 có nháp trên server (API-4) chưa có trong openapi.
+  // Nháp Writing lưu trên máy và đồng bộ qua outbox (UC-14, K31).
   writingDrafts: createWritingDraftUseCases(createWatermelonWritingDraftStore(getDatabase), idGenerator, () => new Date()),
   listening: createListeningUseCases(
     createApiListeningRepository(clientFor('listening')),
@@ -324,7 +325,8 @@ export const useCases: UseCases = {
   settings: createSettingsUseCases(createApiSettingsRepository(clientFor('settings')), createWatermelonAppReportOutbox(getDatabase), idGenerator),
   sync: createSyncUseCases({
     source: createApiSyncPullSource(clientFor('sync')),
-    store: createWatermelonSyncStore(getDatabase),
+    // Nháp Writing bị pull đổi khi trên máy còn nội dung server chưa có: giữ thành nháp riêng và báo (UC-14 E1).
+    store: createWatermelonSyncStore(getDatabase, { newId: () => idGenerator.newId(), now: () => new Date(), notices: syncRejections }),
     now: () => Date.now(),
     isOnline: () => onlineManager.isOnline(),
     push: {
@@ -340,6 +342,7 @@ export const useCases: UseCases = {
         challenge: (userId, submission, fate) => useCases.challenge.applySyncFate(userId, submission, fate),
         listening: (userId, input, fate) => useCases.listening.applySyncFate(userId, input, fate),
         report: (userId, input, fate) => useCases.settings.applyReportFate(userId, input, fate),
+        writingDraft: (userId, sent, fate) => applyDraftSyncFate(createWatermelonDraftSyncState(getDatabase), userId, sent, fate),
       }, syncRejections),
     },
     rejections: syncRejections,

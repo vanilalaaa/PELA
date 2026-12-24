@@ -1,3 +1,4 @@
+import { DRAFT_COPY_KEPT } from './draftSync';
 import type { SyncRecordKind } from './syncPushTypes';
 
 /** Một bản ghi outbox server từ chối hẳn (`rejected`, không `retryable`), giữ lại để báo người học. */
@@ -26,12 +27,20 @@ export interface RejectionSummary {
   expired: number;
   invalid: number;
   reports: number;
+  /** Nháp Writing bị pull đổi; bản trên máy đã giữ thành nháp riêng. */
+  draftCopies: number;
+  /** Nháp Writing server từ chối lưu (vd. quá số nháp); nháp vẫn ở máy. */
+  draftsHeld: number;
 }
 
 export function summarizeRejections(list: readonly SyncRejection[]): RejectionSummary {
-  const out: RejectionSummary = { expired: 0, invalid: 0, reports: 0 };
+  const out: RejectionSummary = { expired: 0, invalid: 0, reports: 0, draftCopies: 0, draftsHeld: 0 };
   for (const r of list) {
     if (r.kind === 'app_report') out.reports += 1;
+    else if (r.kind === 'writing_draft' || r.kind === 'writing_draft_delete') {
+      if (r.code === DRAFT_COPY_KEPT) out.draftCopies += 1;
+      else if (r.kind === 'writing_draft') out.draftsHeld += 1;
+    }
     else if (r.code === EXPIRED_CODE) out.expired += 1;
     else out.invalid += 1;
   }

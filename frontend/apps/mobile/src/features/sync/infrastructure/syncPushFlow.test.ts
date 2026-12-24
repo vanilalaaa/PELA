@@ -34,6 +34,7 @@ describe('outbox theo người học khi đổi tài khoản (BR-13, SEC-4)', ()
       challenge: async () => undefined,
       listening: async () => undefined,
       report: async () => undefined,
+      writingDraft: async () => undefined,
     };
     const deps = { source, outbox: createSyncOutbox(createWatermelonOutboxRows(async () => db), handlers, createWatermelonSyncRejections(async () => db)), deviceId: { get: async () => 'dev' }, isCurrentUser: (u: string) => u === signedIn };
 

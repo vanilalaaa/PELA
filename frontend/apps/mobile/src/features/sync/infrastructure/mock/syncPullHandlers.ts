@@ -2,6 +2,7 @@ import { fail, intParam, reply, stableStringify, type FakeServer } from '../../.
 import { learnerStats } from '../../../../core/infrastructure/fakeServer/learnerStats';
 import type { LearningModel } from '../../../../core/infrastructure/fakeServer/learningModel';
 import type { CefrLevel } from '../../../../domain/types';
+import { writingDraftModel } from '../../../writing/infrastructure/mock/writingDraftModel';
 import { SYNC_TABLES, type SyncChanges, type SyncConfig, type SyncTableName } from '../../application/syncPullTypes';
 
 /**
@@ -70,6 +71,7 @@ export function registerSyncPullHandlers(server: FakeServer, deps: SyncPullDeps)
   const state = server.slice<SyncState>('syncPull', () => ({ seq: 0, cursors: {} }));
   const stats = learnerStats(server);
   const configOf = deps.config ?? (() => MOCK_SYNC_CONFIG);
+  const drafts = writingDraftModel(server);
 
   /** Dữ liệu trong phạm vi của learner lúc này, theo bảng. */
   function snapshot(userId: string, level: CefrLevel): Record<SyncTableName, Row[]> {
@@ -121,6 +123,7 @@ export function registerSyncPullHandlers(server: FakeServer, deps: SyncPullDeps)
       }
     }
     const streak = stats.streak(userId);
+    for (const d of drafts.list(userId)) rows.writingDraft.push({ ...d });
     rows.streak.push({
       id: userId,
       currentStreak: streak.currentStreak,

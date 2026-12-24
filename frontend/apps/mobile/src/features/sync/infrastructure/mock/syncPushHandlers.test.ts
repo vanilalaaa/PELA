@@ -98,7 +98,7 @@ describe('server giả POST /sync/push', () => {
 
   it('loại chưa hỗ trợ: UNKNOWN_RECORD_KIND', async () => {
     const { source } = await setup();
-    const res = await source.push('device-1', [{ id: rid(1), kind: 'writing_draft_delete', createdAt: iso(0), payload: { draftId: rid(9) } }], false);
+    const res = await source.push('device-1', [{ id: rid(1), kind: 'final_test_answers', createdAt: iso(0), payload: {} } as unknown as SyncPushRecord], false);
     expect(res.results[0]).toMatchObject({ status: 'rejected', error: { code: 'UNKNOWN_RECORD_KIND', retryable: false } });
   });
 
@@ -109,6 +109,22 @@ describe('server giả POST /sync/push', () => {
     const r = report(1, 'cccccccc-0000-4000-8000-000000000009');
     await expect(source.push('device-1', [r, r], false)).rejects.toMatchObject({ status: 422 });
     await expect(source.push('', [], false)).rejects.toMatchObject({ status: 422 });
+  });
+
+  it('nháp Writing: tạo, gửi lại cùng nội dung là duplicate, base cũ hơn bản server là conflict; xóa đúng nháp', async () => {
+    const { source } = await setup();
+    const draft = (n: number, text: string, baseUpdatedAt: string | null) =>
+      ({ id: rid(n), kind: 'writing_draft', createdAt: iso(0), payload: { draftId: rid(50), promptSource: 'freeform', title: '', text, baseUpdatedAt } }) as SyncPushRecord;
+    const created = (await source.push('device-1', [draft(1, 'one', null)], false)).results[0]!;
+    expect(created).toMatchObject({ status: 'accepted', outcome: { updatedAt: iso(0) } });
+    expect((await source.push('device-1', [draft(2, 'one', null)], false)).results[0]!.status).toBe('duplicate');
+    const base = created.outcome!.updatedAt!;
+    const next = (await source.push('device-1', [draft(3, 'two', base)], false)).results[0]!;
+    expect(next.status).toBe('accepted');
+    expect((await source.push('device-1', [draft(4, 'three', base)], false)).results[0]!.status).toBe('conflict');
+    const del = (n: number) => ({ id: rid(n), kind: 'writing_draft_delete', createdAt: iso(0), payload: { draftId: rid(50) } }) as SyncPushRecord;
+    expect((await source.push('device-1', [del(5)], false)).results[0]!.status).toBe('accepted');
+    expect((await source.push('device-1', [del(6)], false)).results[0]!.status).toBe('duplicate');
   });
 
   describe('Challenge sinh offline (UC-21 A1)', () => {

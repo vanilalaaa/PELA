@@ -1917,7 +1917,11 @@
       "invalid_one": "{{count}} offline session was not accepted by the server and was not counted. Please do it again.",
       "invalid_other": "{{count}} offline sessions were not accepted by the server and were not counted. Please do them again.",
       "report_one": "{{count}} problem report could not be sent because the server rejected it. Please send it again if the problem persists.",
-      "report_other": "{{count}} problem reports could not be sent because the server rejected them. Please send them again if the problem persists."
+      "report_other": "{{count}} problem reports could not be sent because the server rejected them. Please send them again if the problem persists.",
+      "draftCopy_one": "{{count}} Writing draft was updated from the server. The earlier content on this device was kept as a separate draft. Please open your drafts list to review it.",
+      "draftCopy_other": "{{count}} Writing drafts were updated from the server. The earlier content on this device was kept as separate drafts. Please open your drafts list to review them.",
+      "draftHeld_one": "{{count}} Writing draft could not be saved to the server. It is still on this device. Please open it and save it again later.",
+      "draftHeld_other": "{{count}} Writing drafts could not be saved to the server. They are still on this device. Please open them and save them again later."
     }
   }
 }

@@ -32,6 +32,16 @@ describe('toSyncRecord', () => {
     expect(toSyncRecord(row(OUTBOX_ENTITY.challenge, { sessionId: 's2', answers: [], offlineSession }))?.payload).toMatchObject({ sessionId: 's2', completedAt: AT, offlineSession });
   });
 
+  it('nháp Writing: update → writing_draft đủ trường, base null khi chưa thấy; delete → writing_draft_delete', () => {
+    const draft = { draftId: 'd1', promptSource: 'freeform', promptQuestionId: null, ragCacheId: null, title: '', text: 'hello' };
+    expect(toSyncRecord({ ...row(OUTBOX_ENTITY.writingDraft, draft), operation: 'update' })).toMatchObject({
+      kind: 'writing_draft',
+      payload: { ...draft, baseUpdatedAt: null },
+    });
+    expect(toSyncRecord({ ...row(OUTBOX_ENTITY.writingDraft, { draftId: 'd1' }), operation: 'delete' })).toMatchObject({ kind: 'writing_draft_delete', payload: { draftId: 'd1' } });
+    expect(toSyncRecord({ ...row(OUTBOX_ENTITY.writingDraft, { draftId: 'd1' }), operation: 'update' })).toBeNull();
+  });
+
   it('Listening và báo lỗi: payload giữ nguyên', () => {
     const listening = { sessionId: 's3', clipId: 'c1', answers: [] };
     expect(toSyncRecord(row(OUTBOX_ENTITY.listening, listening))).toMatchObject({ kind: 'listening_answers', payload: listening });
@@ -64,7 +74,7 @@ function memoryRejections(fail = false) {
 }
 
 describe('createSyncOutbox', () => {
-  const handlers = (): SyncFateHandlers => ({ lesson: vi.fn(async () => undefined), challenge: vi.fn(async () => undefined), listening: vi.fn(async () => undefined), report: vi.fn(async () => undefined) });
+  const handlers = (): SyncFateHandlers => ({ lesson: vi.fn(async () => undefined), challenge: vi.fn(async () => undefined), listening: vi.fn(async () => undefined), report: vi.fn(async () => undefined), writingDraft: vi.fn(async () => undefined) });
 
   it('pending bỏ dòng không dựng được, giữ thứ tự', async () => {
     const outbox = createSyncOutbox(async () => [row(OUTBOX_ENTITY.report, { reportId: 'r1' }, 'id1'), row('x', {}, 'id2'), row(OUTBOX_ENTITY.lesson, lesson, 'id3')], handlers(), memoryRejections().store);

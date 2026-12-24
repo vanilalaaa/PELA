@@ -44,6 +44,8 @@ export function useSyncRejections() {
     s.expired > 0 ? t('sync.rejected.expired', { count: s.expired }) : null,
     s.invalid > 0 ? t('sync.rejected.invalid', { count: s.invalid }) : null,
     s.reports > 0 ? t('sync.rejected.report', { count: s.reports }) : null,
+    s.draftCopies > 0 ? t('sync.rejected.draftCopy', { count: s.draftCopies }) : null,
+    s.draftsHeld > 0 ? t('sync.rejected.draftHeld', { count: s.draftsHeld }) : null,
   ].filter((p): p is string => p !== null);
   return { message: parts.length > 0 ? parts.join(' ') : null, nonce, onHide };
 }

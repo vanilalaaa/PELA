@@ -1,6 +1,8 @@
 import { Q, type Database } from '@nozbe/watermelondb';
 import type { WritingDraft as DraftRecord } from '../../../core/infrastructure/database/models';
+import { readDraftAcks } from '../../sync/infrastructure/WatermelonDraftAcks';
 import type { WritingDraft, WritingDraftStore, WritingPromptChoice } from '../application';
+import { findDraftOutbox, prepareDraftOutbox, upsertPayload } from './draftOutbox';
 
 const TABLE = 'writing_draft';
 
@@ -44,7 +46,8 @@ const apply = (r: DraftRecord, d: WritingDraft) => {
 };
 
 /**
- * Nháp Writing trên bảng `writing_draft` (chỉ ở máy, Release 1.0). Id bản ghi = `draftId`. Cột `status`: `draft`,
+ * Nháp Writing trên bảng `writing_draft`, đồng bộ qua outbox (UC-14): mỗi lần lưu hay bỏ ghi nháp và bản ghi outbox trong
+ * cùng một batch. `baseUpdatedAt` lấy từ bản server đã xác nhận gần nhất (K31). Id bản ghi = `draftId`. Cột `status`: `draft`,
  * `quota_held`, `submitted` (bản chụp bài đã nộp, GAP-10; cột chuỗi nên không cần migration).
  */
 export function createWatermelonWritingDraftStore(getDatabase: () => Promise<Database>): WritingDraftStore {
@@ -70,25 +73,35 @@ export function createWatermelonWritingDraftStore(getDatabase: () => Promise<Dat
       const r = await find(await getDatabase(), userId, draftId);
       return r ? toDraft(r) : null;
     },
-    async save(draft) {
+    async save(draft, sync) {
       const db = await getDatabase();
+      const base = (await readDraftAcks(db, draft.userId))[draft.draftId]?.updatedAt ?? null;
       await db.write(async () => {
         const existing = await find(db, draft.userId, draft.draftId);
-        if (existing) {
-          await existing.update((r) => apply(r, draft));
-          return;
-        }
-        await db.get<DraftRecord>(TABLE).create((r) => {
-          r._raw.id = draft.draftId;
-          apply(r, draft);
-        });
+        const row = existing
+          ? existing.prepareUpdate((r) => apply(r, draft))
+          : db.get<DraftRecord>(TABLE).prepareCreate((r) => {
+              r._raw.id = draft.draftId;
+              apply(r, draft);
+            });
+        const payload = sync === 'delete' ? { draftId: draft.draftId } : upsertPayload(draft, base);
+        const outbox = prepareDraftOutbox(db, await findDraftOutbox(db, draft.userId, draft.draftId), draft.userId, draft.draftId, sync, payload);
+        await db.batch(row, outbox);
       });
     },
     async remove(userId, draftId) {
       const db = await getDatabase();
       await db.write(async () => {
         const r = await find(db, userId, draftId);
-        if (r) await r.destroyPermanently();
+        const outbox = prepareDraftOutbox(db, await findDraftOutbox(db, userId, draftId), userId, draftId, 'delete', { draftId });
+        await db.batch(...(r ? [r.prepareDestroyPermanently()] : []), outbox);
+      });
+    },
+    async removeSnapshot(userId, draftId) {
+      const db = await getDatabase();
+      await db.write(async () => {
+        const r = await find(db, userId, draftId);
+        if (r?.status === 'submitted') await r.destroyPermanently();
       });
     },
   };

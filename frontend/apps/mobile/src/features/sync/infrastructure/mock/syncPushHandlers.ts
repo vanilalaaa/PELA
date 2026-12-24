@@ -1,5 +1,6 @@
 import { fail, reply, type FakeServer } from '../../../../core/infrastructure/fakeServer';
 import { adoptOfflineChallenge } from '../../../challenge/infrastructure/mock/challengeHandlers';
+import { writingDraftModel } from '../../../writing/infrastructure/mock/writingDraftModel';
 import { learnerStats } from '../../../../core/infrastructure/fakeServer/learnerStats';
 import { SYNC_PUSH_BATCH_MAX, type SyncPushRecord, type SyncRecordOutcome, type SyncRecordResult } from '../../application/syncPushTypes';
 
@@ -13,7 +14,8 @@ import { SYNC_PUSH_BATCH_MAX, type SyncPushRecord, type SyncRecordOutcome, type 
  * - Quá 50 bản ghi hoặc trùng id trong lô → 422 cả lô.
  * - Challenge sinh offline (`offlineSession`): dựng lại phiên như `OfflineSessions` (sai → `OFFLINE_SESSION_INVALID`), rồi chấm
  *   như phiên của server.
- * Nháp Writing nối ở bước sau; tới lúc đó trả `rejected` `UNKNOWN_RECORD_KIND`.
+ * - Nháp Writing như `SyncPushService.draft`: tạo, ghi đè, `duplicate` khi cùng nội dung, `conflict` khi server có bản mới hơn
+ *   `baseUpdatedAt` (K31); `outcome.updatedAt` là giờ server của bản đã ghi. Xóa: `accepted`, không có nháp thì `duplicate`.
  */
 
 const OFFLINE_MAX_AGE_MS = 3 * 86_400_000;
@@ -72,6 +74,7 @@ function outcomeOf(kind: SyncPushRecord['kind'], body: Record<string, unknown>):
 export function registerSyncPushHandlers(server: FakeServer): void {
   const state = server.slice<PushState>('syncPush', () => ({ seen: {} }));
   const stats = learnerStats(server);
+  const drafts = writingDraftModel(server);
   server.defineScenario({ id: SYNC_PUSH_SCENARIOS.retryable, description: 'Đồng bộ: mọi bản ghi bị từ chối tạm thời (thử lại sau)' });
 
   server.on('POST /sync/push', async (req) => {
@@ -123,6 +126,17 @@ export function registerSyncPushHandlers(server: FakeServer): void {
           results.push(rejected('OFFLINE_SESSION_INVALID', false, invalid));
           continue;
         }
+      }
+      if (record.kind === 'writing_draft') {
+        const w = drafts.upsert(userId, record.payload);
+        if (w.kind === 'ok') results.push({ id: record.id, kind: record.kind, status: w.status, outcome: { updatedAt: w.updatedAt }, error: null });
+        else results.push(rejected(w.code, false, w.details ?? null));
+        continue;
+      }
+      if (record.kind === 'writing_draft_delete') {
+        const removed = drafts.remove(userId, record.payload.draftId);
+        results.push({ id: record.id, kind: record.kind, status: removed ? 'accepted' : 'duplicate', outcome: null, error: null });
+        continue;
       }
       const target = route(record, completedAt);
       if (!target) {

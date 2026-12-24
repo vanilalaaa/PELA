@@ -38,9 +38,9 @@ describe('pullChanges', () => {
     expect(out).toMatchObject({ pages: 1, wiped: true, hasMore: false });
   });
 
-  it('nháp Writing chưa áp ở bước này', () => {
-    expect(APPLIED_TABLES).not.toContain('writingDraft');
-    expect(APPLIED_TABLES).toHaveLength(10);
+  it('áp đủ 11 bảng, kể cả nháp Writing', () => {
+    expect(APPLIED_TABLES).toContain('writingDraft');
+    expect(APPLIED_TABLES).toHaveLength(11);
   });
 
   it('kéo tiếp: gửi cursor đã lưu, không xóa; config null thì giữ bản cũ', async () => {

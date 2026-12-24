@@ -19,6 +19,6 @@ export function createWatermelonOutboxRows(getDatabase: () => Promise<Database>)
         Q.sortBy('created_at', Q.asc),
       )
       .fetch();
-    return rows.map((r) => ({ id: r.entityId, entityTable: r.entityTable, createdAt: new Date(r.createdAt).toISOString(), payload: r.payload }));
+    return rows.map((r) => ({ id: r.entityId, entityTable: r.entityTable, operation: r.operation, createdAt: new Date(r.createdAt).toISOString(), payload: r.payload }));
   };
 }

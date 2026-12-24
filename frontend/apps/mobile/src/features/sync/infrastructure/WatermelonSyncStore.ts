@@ -3,6 +3,7 @@ import type { ApplyPageInput, SyncLocalStore, SyncPullState } from '../applicati
 import type { LocalRoadmap, LocalTopic } from '../application/lessonPrefetch';
 import type { SyncTableName } from '../application/syncPullTypes';
 import { LOCAL_TABLE, toRawColumns } from './syncRowMapper';
+import { prepareDraftRows, type DraftPullOptions } from './draftPull';
 
 /** Trạng thái pull (người sở hữu dữ liệu đồng bộ trên máy, cursor, config) trong `database.localStorage`. */
 export const SYNC_PULL_STATE_KEY = 'sync.pull.state';
@@ -14,7 +15,7 @@ function isState(value: unknown): value is SyncPullState {
   return !!v && typeof v.userId === 'string' && typeof v.cursor === 'string' && (v.config === null || typeof v.config === 'object');
 }
 
-export function createWatermelonSyncStore(getDatabase: () => Promise<Database>): SyncLocalStore {
+export function createWatermelonSyncStore(getDatabase: () => Promise<Database>, drafts?: DraftPullOptions): SyncLocalStore {
   async function prepare(database: Database, table: SyncTableName, input: ApplyPageInput): Promise<Model[]> {
     const changes = input.page.changes[table];
     const keep = input.protectedIds[table] ?? new Set<string>();
@@ -51,11 +52,20 @@ export function createWatermelonSyncStore(getDatabase: () => Promise<Database>):
     },
     async applyPage(input) {
       const database = await getDatabase();
+      let after: (() => Promise<void>) | null = null;
       await database.write(async () => {
         const ops: Model[] = [];
-        for (const table of input.tables) ops.push(...(await prepare(database, table, input)));
+        for (const table of input.tables) {
+          if (table === 'writingDraft') {
+            const d = await prepareDraftRows(database, input, drafts);
+            ops.push(...d.ops);
+            after = d.after;
+          } else ops.push(...(await prepare(database, table, input)));
+        }
         if (ops.length) await database.batch(ops);
       });
+      // Bản đã xác nhận và thông báo giữ bản sao ghi sau batch: thiếu ack chỉ làm lần gửi sau báo `conflict`, không mất nội dung.
+      await (after as (() => Promise<void>) | null)?.();
       await database.localStorage.set(SYNC_PULL_STATE_KEY, input.next);
     },
   };

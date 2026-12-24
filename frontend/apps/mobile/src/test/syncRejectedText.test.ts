@@ -3,7 +3,7 @@ import vi from '../core/infrastructure/i18n/locales/vi.json';
 import en from '../core/infrastructure/i18n/locales/en.json';
 
 describe('chữ báo bản ghi bị từ chối (sync.rejected)', () => {
-  const keys = ['expired_one', 'expired_other', 'invalid_one', 'invalid_other', 'report_one', 'report_other'] as const;
+  const keys = ['expired_one', 'expired_other', 'invalid_one', 'invalid_other', 'report_one', 'report_other', 'draftCopy_one', 'draftCopy_other', 'draftHeld_one', 'draftHeld_other'] as const;
 
   it('đủ khoá ở cả vi và en, có số lượng', () => {
     for (const k of keys) {

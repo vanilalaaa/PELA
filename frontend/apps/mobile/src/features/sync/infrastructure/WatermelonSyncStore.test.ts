@@ -66,14 +66,14 @@ describe('WatermelonSyncStore', () => {
     expect(await raw('lesson_progress')).toEqual([expect.objectContaining({ id: 'p1', stars_earned: 2, user_id: ME, resume_state: '{"step":2}' })]);
   });
 
-  it('không đụng outbox và bảng ngoài danh sách áp (nháp Writing)', async () => {
+  it('không đụng outbox của tính năng khác; nháp Writing của server được áp', async () => {
     await db.write(async () => {
       await db.get('outbox').create((o) => Object.assign((o as unknown as { _raw: Record<string, unknown> })._raw, { user_id: ME, entity_table: 'lesson_session', entity_id: 'x', operation: 'create', payload: '{}', status: 'pending', retry_count: 0, created_at: 1 }));
     });
     const draft = { id: 'd1', promptSource: 'freeform' as const, text: 'x', wordCount: 1, createdAt: T, updatedAt: T };
     await store().applyPage(input({ writingDraft: { created: [], updated: [draft], deleted: [] } }, { wipe: true }));
     expect(await raw('outbox')).toHaveLength(1);
-    expect(await raw('writing_draft')).toHaveLength(0);
+    expect((await raw('writing_draft')).map((r) => [r.id, r.content, r.user_id])).toEqual([['d1', 'x', ME]]);
   });
 
   it('lỗi giữa batch: không ghi gì, trạng thái không đổi', async () => {

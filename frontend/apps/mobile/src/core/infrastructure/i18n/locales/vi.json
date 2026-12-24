@@ -1909,7 +1909,11 @@
       "invalid_one": "{{count}} bài làm offline không được máy chủ chấp nhận nên không được tính. Vui lòng làm lại bài đó.",
       "invalid_other": "{{count}} bài làm offline không được máy chủ chấp nhận nên không được tính. Vui lòng làm lại các bài đó.",
       "report_one": "{{count}} báo lỗi không gửi được vì máy chủ từ chối. Vui lòng gửi lại nếu lỗi vẫn còn.",
-      "report_other": "{{count}} báo lỗi không gửi được vì máy chủ từ chối. Vui lòng gửi lại nếu lỗi vẫn còn."
+      "report_other": "{{count}} báo lỗi không gửi được vì máy chủ từ chối. Vui lòng gửi lại nếu lỗi vẫn còn.",
+      "draftCopy_one": "{{count}} bản nháp Writing đã được cập nhật từ máy chủ. Nội dung trước đó trên máy được giữ thành một bản nháp riêng. Vui lòng mở danh sách nháp để xem lại.",
+      "draftCopy_other": "{{count}} bản nháp Writing đã được cập nhật từ máy chủ. Nội dung trước đó trên máy được giữ thành các bản nháp riêng. Vui lòng mở danh sách nháp để xem lại.",
+      "draftHeld_one": "{{count}} bản nháp Writing chưa lưu được lên máy chủ. Nháp vẫn còn trên máy. Vui lòng mở và lưu lại sau.",
+      "draftHeld_other": "{{count}} bản nháp Writing chưa lưu được lên máy chủ. Các nháp vẫn còn trên máy. Vui lòng mở và lưu lại sau."
     }
   }
 }

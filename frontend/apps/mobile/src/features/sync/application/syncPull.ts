@@ -10,8 +10,8 @@ import { SYNC_TABLES, type SyncConfig, type SyncPullPage, type SyncPullSource, t
  * - Dòng còn chờ trong outbox (`protectedIds`) không bị ghi đè hay xóa.
  */
 
-/** Bảng áp dụng ở bước này. Nháp Writing (`writingDraft`) nối ở bước đồng bộ nháp; tới lúc đó giữ nguyên trên máy. */
-export const APPLIED_TABLES: readonly SyncTableName[] = SYNC_TABLES.filter((t) => t !== 'writingDraft');
+/** Bảng áp dụng: đủ 11 bảng. Nháp Writing theo luật riêng (`decideDraftPull`, draftSync.ts). */
+export const APPLIED_TABLES: readonly SyncTableName[] = SYNC_TABLES;
 
 /** Không có trang nào thì dừng sau bấy nhiêu trang; lần đồng bộ sau kéo tiếp từ cursor đã lưu. */
 export const MAX_PULL_PAGES = 50;
