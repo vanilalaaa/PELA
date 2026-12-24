@@ -192,6 +192,8 @@ export function EditProfileScreen() {
             action={
               vm.avatarError === 'denied' ? (
                 <Button size="sm" variant="ghost" label={t('editProfile.openSettings')} onPress={() => void Linking.openSettings()} />
+              ) : vm.canRetryAvatar ? (
+                <Button size="sm" variant="ghost" label={t('common.retry')} onPress={() => void vm.retryAvatar()} testID="edit-avatar-retry" />
               ) : undefined
             }
             testID="edit-avatar-error"

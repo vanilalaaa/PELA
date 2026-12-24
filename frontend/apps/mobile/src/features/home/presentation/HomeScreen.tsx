@@ -77,7 +77,7 @@ export function HomeScreen() {
     >
       {vm.stale ? <StaleNotice online={vm.online} onRetry={() => void vm.refresh()} /> : null}
       {vm.status === 'loading' || vm.status === 'offline' || vm.status === 'network' || vm.status === 'unknown' ? (
-        <LearningStateView kind={vm.status} onRetry={() => void vm.refresh()} retrying={vm.refreshing} />
+        <LearningStateView kind={vm.status} onRetry={() => void vm.refresh()} retrying={vm.refreshing} loadingLabel={t('learning.state.loading')} />
       ) : s ? (
         <>
           <View style={styles.chips}>

@@ -15,6 +15,9 @@ export function LearningStateView({
   retrying = false,
   offlineBody,
   errorBody,
+  emptyTitle,
+  emptyBody,
+  loadingLabel,
 }: {
   kind: 'loading' | 'empty' | LoadError;
   onRetry?: () => void;
@@ -23,21 +26,26 @@ export function LearningStateView({
   offlineBody?: string;
   /** Chữ riêng cho trạng thái lỗi (thay câu lỗi chung), vd. bài học chưa mở. */
   errorBody?: string;
+  /** Chữ riêng cho trạng thái rỗng (mặc định nói về lộ trình), vd. cấp chưa có bài nghe. */
+  emptyTitle?: string;
+  emptyBody?: string;
+  /** Nhãn đọc màn hình khi đang tải (mặc định "Đang tải"); vd. "Đang tải lộ trình", "Đang nộp bài". */
+  loadingLabel?: string;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
   if (kind === 'loading') {
     return (
-      <View style={styles.box} accessible accessibilityLabel={t('learning.state.loading')} testID="learning-loading">
+      <View style={styles.box} accessible accessibilityLabel={loadingLabel ?? t('common.loading')} testID="learning-loading">
         <ActivityIndicator color={theme.colors.bgPrimary} />
       </View>
     );
   }
   const title =
-    kind === 'empty' ? t('learning.state.emptyTitle') : kind === 'offline' ? t('learning.state.offlineTitle') : t('learning.state.errorTitle');
+    kind === 'empty' ? (emptyTitle ?? t('learning.state.emptyTitle')) : kind === 'offline' ? t('learning.state.offlineTitle') : t('learning.state.errorTitle');
   const body =
     kind === 'empty'
-      ? t('learning.state.emptyBody')
+      ? (emptyBody ?? t('learning.state.emptyBody'))
       : kind === 'offline'
         ? (offlineBody ?? t('learning.state.offlineBody'))
         : (errorBody ?? (kind === 'network' ? t('learning.state.errorNetwork') : t('learning.state.errorUnknown')));

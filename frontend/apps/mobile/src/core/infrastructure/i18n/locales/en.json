@@ -802,7 +802,8 @@
     },
     "expired_one": "{{count}} offline lesson was submitted too late and was not counted. Please do it again.",
     "expired_other": "{{count}} offline lessons were submitted too late and were not counted. Please do them again.",
-    "offlineBody": "Connect to the internet to download this lesson the first time. After that you can learn offline."
+    "offlineBody": "Connect to the internet to download this lesson the first time. After that you can learn offline.",
+    "submitting": "Submitting…"
   },
   "finalTest": {
     "attemptsLeft": "{{left}}/{{total}} attempts left",
@@ -1492,7 +1493,9 @@
     }
   },
   "listening": {
+    "emptyBody": "Listening practice for your level is coming soon. Please check back later.",
     "topics": {
+      "emptyTitle": "No listening practice for your level yet",
       "title": "Listening",
       "subtitle": "Choose a topic to hear a short dialogue.",
       "count_one": "{{count}} clip",
@@ -1502,6 +1505,7 @@
       "offlineBody": "Please connect to the internet to load the listening topics for the first time."
     },
     "clips": {
+      "emptyTitle": "This topic has no listening practice yet",
       "subtitle": "Choose a clip to begin.",
       "questions_one": "{{count}} question",
       "questions_other": "{{count}} questions",
@@ -1668,7 +1672,8 @@
       "queuedOffline": "Saved on this device. It will be sent when you are online.",
       "queuedOnline": "Could not send yet. It is saved on this device.",
       "send": "Send again"
-    }
+    },
+    "submitting": "Submitting…"
   },
   "leaderboard": {
     "title": "Leaderboard",

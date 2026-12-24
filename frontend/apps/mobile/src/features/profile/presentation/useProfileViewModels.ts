@@ -8,8 +8,9 @@ import { useSnapshotResource } from '../../../app/hooks/useSnapshotResource';
 import { useLogoutFlow } from './useLogoutFlow';
 import { createSingleFlight } from '../../../core/ui/logic/singleFlight';
 import { CEFR_ORDER, CEFR_TIER } from '../../../core/ui/logic/cefrTier';
-import { FULL_NAME_MAX, avatarUploadError, changedFields, cooldownDaysFor, fieldLockedUntil, type ProfileFormValues } from '../application/profileUseCases';
-import type { FieldSaveError, Profile, ProfileField } from '../application/types';
+import { AVATAR_RETRY_IDLE, nextAvatarRetry, type AvatarRetryEvent, type AvatarRetryState } from '../application/avatarRetry';
+import { FULL_NAME_MAX, avatarUploadError, canRetryAvatar, changedFields, cooldownDaysFor, fieldLockedUntil, type ProfileFormValues } from '../application/profileUseCases';
+import type { AvatarUpload, FieldSaveError, Profile, ProfileField } from '../application/types';
 
 /** Hồ sơ dùng chung giữa 28 và 43 (cùng khoá ảnh chụp). */
 function useProfileResource() {
@@ -45,7 +46,7 @@ export function useProfileViewModel() {
   };
 }
 
-export type AvatarError = 'format' | 'tooLarge' | 'denied' | 'storage' | 'upload';
+export type { AvatarError } from '../application/avatarRetry';
 
 /** ViewModel 43 Sửa hồ sơ (UC-04, BR-32, Profile.Edit.*). */
 export function useEditProfileViewModel() {
@@ -87,7 +88,9 @@ export function useEditProfileViewModel() {
   const [saveErrors, setSaveErrors] = useState<Partial<Record<ProfileField, FieldSaveError>>>({});
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<{ nonce: number } | null>(null);
-  const [avatarError, setAvatarError] = useState<AvatarError | null>(null);
+  // Câu lỗi ảnh và ảnh giữ lại cho "Thử lại" đổi cùng nhau qua `nextAvatarRetry` (application/avatarRetry.ts).
+  const [avatar, setAvatar] = useState<AvatarRetryState<AvatarUpload>>(AVATAR_RETRY_IDLE);
+  const onAvatar = (event: AvatarRetryEvent<AvatarUpload>) => setAvatar((s) => nextAvatarRetry(s, event));
   const [uploading, setUploading] = useState(false);
   const [singleFlight] = useState(createSingleFlight);
 
@@ -122,23 +125,48 @@ export function useEditProfileViewModel() {
 
   const pickAvatar = (source: 'library' | 'camera') =>
     singleFlight(async () => {
-      setAvatarError(null);
       const picked = await imagePicker.pick(source);
-      if (picked.status === 'denied') return setAvatarError('denied');
-      if (picked.status !== 'picked') return undefined;
+      if (picked.status === 'denied') return onAvatar({ type: 'denied' });
+      if (picked.status !== 'picked') return onAvatar({ type: 'cancelled' });
+      onAvatar({ type: 'picked' });
       setUploading(true);
       try {
-        const checked = await uc.prepareAvatar(picked.image);
-        if (!checked.ok) return setAvatarError(checked.reason);
-        await uc.uploadAvatar(checked.file);
-        await res.refresh();
-        setToast((t) => ({ nonce: (t?.nonce ?? 0) + 1 }));
-      } catch (e) {
-        setAvatarError(avatarUploadError(e));
+        let checked: Awaited<ReturnType<typeof uc.prepareAvatar>>;
+        try {
+          checked = await uc.prepareAvatar(picked.image);
+        } catch (e) {
+          return onAvatar({ type: 'localFailed', reason: avatarUploadError(e) });
+        }
+        if (!checked.ok) return onAvatar({ type: 'localFailed', reason: checked.reason });
+        await sendAvatar(checked.file);
       } finally {
         setUploading(false);
       }
       return undefined;
+    });
+
+  const sendAvatar = async (file: AvatarUpload) => {
+    try {
+      await uc.uploadAvatar(file);
+    } catch (e) {
+      return onAvatar({ type: 'sendFailed', file, error: avatarUploadError(e), retryable: canRetryAvatar(e) });
+    }
+    onAvatar({ type: 'sent' });
+    await res.refresh();
+    setToast((t) => ({ nonce: (t?.nonce ?? 0) + 1 }));
+  };
+
+  const retryAvatar = () =>
+    singleFlight(async () => {
+      const file = avatar.file;
+      if (!file) return;
+      onAvatar({ type: 'retrying' });
+      setUploading(true);
+      try {
+        await sendAvatar(file);
+      } finally {
+        setUploading(false);
+      }
     });
 
   return {
@@ -160,8 +188,10 @@ export function useEditProfileViewModel() {
     cancelConfirm: () => setConfirm(null),
     confirmSave: () => void doSave(),
     uploading,
-    avatarError,
-    clearAvatarError: () => setAvatarError(null),
+    avatarError: avatar.error,
+    clearAvatarError: () => onAvatar({ type: 'dismissed' }),
+    canRetryAvatar: avatar.file !== null && !uploading,
+    retryAvatar,
     pickAvatar,
     toast,
     clearToast: () => setToast(null),
