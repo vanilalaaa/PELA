@@ -2,6 +2,7 @@ import {
   GENERATOR_VERSION,
   composeChallenge,
   deterministicQuestionId,
+  distinctVocabCount,
   fnv1a32,
   generateItems,
   type DueVocabInput,
@@ -10,7 +11,7 @@ import {
 import type { ChallengeQuestion, ChallengeSession, ChallengeType, OfflineSessionPayload } from './types';
 
 /**
- * UC-21 A1 (ADR 0014): sinh Daily Challenge trên máy khi mất mạng và chưa có phiên của hôm nay, từ dữ liệu đã kéo về bằng
+ * UC-21 A1, UC-22 (ADR 0014): sinh Daily (và Weekly vào Chủ nhật) trên máy khi mất mạng và chưa có phiên của hôm nay, từ dữ liệu đã kéo về bằng
  * `GET /sync/pull`. Cùng luật với server (`ChallengeService.create`): seed = fnv1a32("{userId}:{date}:{type}"), sessionId =
  * `deterministicQuestionId(seed, 0)`, chọn từ bằng `composeChallenge`, sinh câu bằng `generateItems`. Server dựng lại và
  * chấm từ đáp án thô (BR-23); đáp án đúng ở đây chỉ để báo đúng/sai tạm trên máy.
@@ -51,10 +52,18 @@ export interface OfflineChallengeData {
   /** Cấp CEFR hiện tại của learner; null = chưa xếp cấp. */
   level: string | null;
   /** `config.values` của lần pull gần nhất; null = chưa pull lần nào. */
-  config: { dailySizeByMinutes: Record<string, number>; generatorVersion: number } | null;
+  config: {
+    dailySizeByMinutes: Record<string, number>;
+    generatorVersion: number;
+    /** Vắng (dữ liệu cũ) thì không sinh Weekly offline. */
+    weeklySizeByMinutes?: Record<string, number>;
+    weeklyMinWords?: number;
+  } | null;
   cards: LocalReviewCard[];
   vocabulary: LocalVocab[];
   lessonWords: LocalLessonWord[];
+  /** Từ của các Lesson learner đã học xong (K9: nguồn của Weekly khi thẻ trong pool không đủ). */
+  learnedVocabIds?: string[];
 }
 
 /** Đọc dữ liệu đã kéo về của một learner. */
@@ -100,6 +109,37 @@ export const offlineSeed = (userId: string, date: string, type: ChallengeType) =
 
 export type OfflineBuild = { kind: 'built'; session: ChallengeSession } | { kind: 'unavailable'; reason: OfflineUnavailable };
 
+/** Ngày YYYY-MM-DD là Chủ nhật (ngày Weekly, BR-17). */
+export const isSunday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay() === 0;
+
+/**
+ * Sinh phiên của ngày `today` (YYYY-MM-DD theo giờ learner) cho loại `requested`. Weekly chỉ vào Chủ nhật; ít từ khác nhau hơn
+ * `weeklyMinWords` thì phát Daily thay (K9), như `ChallengeSelection.plan` của server.
+ */
+export function buildOfflineChallenge(userId: string, today: string, requested: ChallengeType, data: OfflineChallengeData): OfflineBuild {
+  if (requested === 'daily') return buildOfflineDaily(userId, today, data);
+  if (!data.config) return { kind: 'unavailable', reason: 'notSynced' };
+  if (data.config.generatorVersion !== GENERATOR_VERSION) return { kind: 'unavailable', reason: 'generatorMismatch' };
+  if (!data.level) return { kind: 'unavailable', reason: 'onboarding' };
+  const { weeklySizeByMinutes, weeklyMinWords } = data.config;
+  if (!isSunday(today) || !weeklySizeByMinutes || weeklyMinWords === undefined) return { kind: 'unavailable', reason: 'noContent' };
+  const vocab = new Set(data.vocabulary.map((v) => v.vocabId));
+  const poolIds = data.cards.filter((c) => c.inPool && vocab.has(c.vocabId)).map((c) => c.vocabId);
+  const inPool = new Set(poolIds);
+  const seed = offlineSeed(userId, today, 'weekly');
+  const targets = composeChallenge({
+    seed,
+    size: dailySize(weeklySizeByMinutes),
+    mode: 'weekly',
+    due: dueList(data.cards, today).filter((d) => vocab.has(d.vocabId)),
+    otherPool: poolIds,
+    newVocab: [],
+    learnedVocab: [...new Set(data.learnedVocabIds ?? [])].filter((v) => vocab.has(v) && !inPool.has(v)),
+  });
+  if (distinctVocabCount(targets) < weeklyMinWords) return buildOfflineDaily(userId, today, data);
+  return assemble(userId, today, 'weekly', seed, targets, data);
+}
+
 /** Sinh phiên Daily offline của ngày `today` (YYYY-MM-DD theo giờ learner). */
 export function buildOfflineDaily(userId: string, today: string, data: OfflineChallengeData): OfflineBuild {
   if (!data.config) return { kind: 'unavailable', reason: 'notSynced' };
@@ -107,11 +147,7 @@ export function buildOfflineDaily(userId: string, today: string, data: OfflineCh
   if (!data.level) return { kind: 'unavailable', reason: 'onboarding' };
 
   const vocab = new Map(data.vocabulary.map((v) => [v.vocabId, v]));
-  // Từ của cấp: từ trong Lesson của Topic đúng cấp; một từ ở nhiều Topic thì lấy Topic đứng trước (K23).
-  const levelWords = new Map<string, LocalLessonWord>();
-  for (const w of [...data.lessonWords].filter((w) => w.topicLevel === data.level).sort((a, b) => a.topicOrder - b.topicOrder)) {
-    if (!levelWords.has(w.vocabId) && vocab.has(w.vocabId)) levelWords.set(w.vocabId, w);
-  }
+  const levelWords = levelWordsOf(data, vocab);
   const poolIds = data.cards.filter((c) => c.inPool).map((c) => c.vocabId);
   const inPool = new Set(poolIds);
   const seed = offlineSeed(userId, today, 'daily');
@@ -123,8 +159,20 @@ export function buildOfflineDaily(userId: string, today: string, data: OfflineCh
     otherPool: poolIds,
     newVocab: [...levelWords.keys()].filter((v) => !inPool.has(v)),
   });
-  if (targets.length === 0) return { kind: 'unavailable', reason: 'noContent' };
+  return assemble(userId, today, 'daily', seed, targets, data);
+}
 
+function assemble(
+  userId: string,
+  today: string,
+  type: ChallengeType,
+  seed: number,
+  targets: ReturnType<typeof composeChallenge>,
+  data: OfflineChallengeData,
+): OfflineBuild {
+  if (targets.length === 0) return { kind: 'unavailable', reason: 'noContent' };
+  const vocab = new Map(data.vocabulary.map((v) => [v.vocabId, v]));
+  const levelWords = levelWordsOf(data, vocab);
   const entry = (id: string): VocabItemInput => {
     const v = vocab.get(id)!;
     const t = levelWords.get(id);
@@ -157,7 +205,7 @@ export function buildOfflineDaily(userId: string, today: string, data: OfflineCh
     };
   });
   const offline: OfflineSessionPayload = {
-    type: 'daily',
+    type,
     challengeDate: today,
     items: generated.map((g) => ({
       itemId: g.questionId,
@@ -174,15 +222,25 @@ export function buildOfflineDaily(userId: string, today: string, data: OfflineCh
     kind: 'built',
     session: {
       sessionId: deterministicQuestionId(seed, 0),
-      type: 'daily',
+      type,
       challengeDate: today,
       status: 'in_progress',
       starsEarned: null,
-      maxStars: 5,
+      // BR-16, BR-17: Daily tối đa 5 sao, Weekly 6.
+      maxStars: type === 'weekly' ? 6 : 5,
       correctCount: null,
       totalCount: items.length,
       items,
       offline,
     },
   };
+}
+
+/** Từ của cấp: từ trong Lesson của Topic đúng cấp; một từ ở nhiều Topic thì lấy Topic đứng trước (K23). */
+function levelWordsOf(data: OfflineChallengeData, vocab: ReadonlyMap<string, LocalVocab>): Map<string, LocalLessonWord> {
+  const levelWords = new Map<string, LocalLessonWord>();
+  for (const w of [...data.lessonWords].filter((w) => w.topicLevel === data.level).sort((a, b) => a.topicOrder - b.topicOrder)) {
+    if (!levelWords.has(w.vocabId) && vocab.has(w.vocabId)) levelWords.set(w.vocabId, w);
+  }
+  return levelWords;
 }

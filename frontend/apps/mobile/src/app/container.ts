@@ -271,13 +271,21 @@ export const useCases: UseCases = {
       session: createWatermelonSnapshotStore(getDatabase, 'challenge.session', parseChallengeSession),
       progress: createWatermelonSnapshotStore(getDatabase, 'challenge.progress', parseChallengeProgress),
       outbox: createWatermelonChallengeOutbox(getDatabase),
-      // UC-21 A1: Daily sinh trên máy từ dữ liệu pull của đúng learner đang đăng nhập.
+      // UC-21 A1, UC-22: Daily (Weekly vào Chủ nhật) sinh trên máy từ dữ liệu pull của đúng learner đang đăng nhập.
       offline: createWatermelonOfflineChallengeSource(getDatabase, async (userId) => {
         const s = useSession.getState();
         const me = s.status === 'signedIn' && s.me?.userId === userId ? s.me : null;
         const state = await createWatermelonSyncStore(getDatabase).readState();
         const config = state?.userId === userId ? state.config?.values ?? null : null;
-        return { level: me?.cefrLevel ?? null, config: config && { dailySizeByMinutes: config.dailySizeByMinutes, generatorVersion: config.generatorVersion } };
+        return {
+          level: me?.cefrLevel ?? null,
+          config: config && {
+            dailySizeByMinutes: config.dailySizeByMinutes,
+            generatorVersion: config.generatorVersion,
+            weeklySizeByMinutes: config.weeklySizeByMinutes,
+            weeklyMinWords: config.weeklyMinWords,
+          },
+        };
       }),
     },
   ),

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import challengeFixture from '@pela/fixtures/mock/challenge.json';
 import { GENERATOR_VERSION, deterministicQuestionId, fnv1a32, isPayloadConsistentWithVocab } from '@pela/domain';
-import { buildOfflineDaily, dailySize, dueList, type LocalReviewCard, type OfflineChallengeData } from './offlineChallenge';
+import { buildOfflineChallenge, buildOfflineDaily, dailySize, dueList, isSunday, type LocalReviewCard, type OfflineChallengeData } from './offlineChallenge';
 
 const ME = 'de5e0000-0000-4000-8000-000000000001';
 const TODAY = '2026-12-18';
@@ -111,3 +111,43 @@ describe('buildOfflineDaily (UC-21 A1)', () => {
     expect(built.session.items.some((i) => i.vocabId === missing.vocabId)).toBe(false);
   });
 });
+
+describe('buildOfflineChallenge Weekly (UC-22, K9)', () => {
+  const SUNDAY = '2026-12-20';
+  const weekly = { dailySizeByMinutes: SIZES, generatorVersion: GENERATOR_VERSION, weeklySizeByMinutes: { '5': 25, '10': 30 }, weeklyMinWords: 10 };
+  const a2 = words.filter((w) => w.cefrLevel === 'A2');
+
+  it('Chủ nhật: thẻ trong pool rồi từ đã học, lặp tối đa 2 lần; đúng luật server', () => {
+    expect(isSunday(SUNDAY)).toBe(true);
+    const cards = a2.slice(0, 8).map((w, i) => card(0, { cardId: `c${i}`, vocabId: w.vocabId, nextReviewDate: i < 3 ? '2026-12-19' : '2026-12-30' }));
+    const learned = a2.slice(8, 14).map((w) => w.vocabId);
+    const built = buildOfflineChallenge(ME, SUNDAY, 'weekly', data({ config: weekly, cards, learnedVocabIds: [...learned, cards[0]!.vocabId] }));
+    if (built.kind !== 'built') throw new Error(built.reason);
+    const { session } = built;
+    const seed = fnv1a32(`${ME}:${SUNDAY}:weekly`);
+    expect(session).toMatchObject({ type: 'weekly', maxStars: 6, totalCount: 25, sessionId: deterministicQuestionId(seed, 0) });
+    expect(session.offline?.type).toBe('weekly');
+    const uses = new Map<string, number>();
+    for (const i of session.items) uses.set(i.vocabId, (uses.get(i.vocabId) ?? 0) + 1);
+    expect(uses.size).toBe(14);
+    expect([...uses.values()].every((n) => n <= 2)).toBe(true);
+    // Thẻ đến hạn trước, rồi thẻ khác trong pool, rồi từ đã học chưa vào pool (nguồn new_vocab).
+    expect(session.items.slice(0, 3).every((i) => i.source === 'due_review')).toBe(true);
+    expect(session.items.filter((i) => learned.includes(i.vocabId)).every((i) => i.source === 'new_vocab')).toBe(true);
+    expect(session.items.map((i) => i.position)).toEqual(session.items.map((_, k) => k + 1));
+  });
+
+  it('ít từ khác nhau hơn weeklyMinWords: phát Daily thay (seed của Daily)', () => {
+    const cards = a2.slice(0, 3).map((w, i) => card(0, { cardId: `c${i}`, vocabId: w.vocabId }));
+    const built = buildOfflineChallenge(ME, SUNDAY, 'weekly', data({ config: weekly, cards }));
+    if (built.kind !== 'built') throw new Error(built.reason);
+    expect(built.session).toMatchObject({ type: 'daily', maxStars: 5, sessionId: deterministicQuestionId(fnv1a32(`${ME}:${SUNDAY}:daily`), 0) });
+  });
+
+  it('không phải Chủ nhật hoặc thiếu config Weekly: không sinh', () => {
+    expect(buildOfflineChallenge(ME, TODAY, 'weekly', data({ config: weekly }))).toEqual({ kind: 'unavailable', reason: 'noContent' });
+    expect(buildOfflineChallenge(ME, SUNDAY, 'weekly', data())).toEqual({ kind: 'unavailable', reason: 'noContent' });
+    expect(buildOfflineChallenge(ME, SUNDAY, 'weekly', data({ config: null }))).toEqual({ kind: 'unavailable', reason: 'notSynced' });
+  });
+});
+

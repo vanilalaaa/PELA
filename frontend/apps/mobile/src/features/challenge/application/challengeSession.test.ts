@@ -465,7 +465,8 @@ describe('Daily sinh offline (UC-21 A1)', () => {
     await expect(weekly.open('u', 'weekly', false)).rejects.toEqual(new ChallengeOpenFailure('offline'));
     const noContent = createChallengeUseCases({ getSession: async () => Promise.reject({ status: 409, code: 'NO_CHALLENGE_CONTENT' }), getHub: vi.fn(), submit: vi.fn() }, { ...s, offline: { load } }, now);
     await expect(noContent.open('u', 'daily', true)).rejects.toEqual(new ChallengeOpenFailure('noContent'));
-    expect(load).not.toHaveBeenCalled();
+    // Weekly đọc dữ liệu nhưng hôm nay (thứ Sáu) không phải ngày Weekly nên không sinh; 409 thì không đọc.
+    expect(load).toHaveBeenCalledTimes(1);
     expect(await s.session.load('u')).toBeNull();
   });
 
@@ -517,5 +518,12 @@ describe('Daily sinh offline (UC-21 A1)', () => {
     await useCases.applySyncFate('u', sub, { kind: 'done', status: 'accepted', outcome: { correctCount: 1, totalCount: 2, starsEarned: 3 } });
     expect(s.outbox.rows('u')).toEqual([]);
     expect(await s.session.load('u')).toMatchObject({ sessionId: 'off-1', status: 'completed', starsEarned: 3, correctCount: 1 });
+  });
+
+  it('Weekly thiếu từ đã phát Daily thay (K9): mở lại Weekly lúc offline thì làm tiếp đúng phiên đó', async () => {
+    const s = stores();
+    await s.session.save('u', built);
+    const useCases = createChallengeUseCases(failing(), s, now);
+    await expect(useCases.open('u', 'weekly', false)).resolves.toMatchObject({ session: { sessionId: 'off-1', type: 'daily' } });
   });
 });

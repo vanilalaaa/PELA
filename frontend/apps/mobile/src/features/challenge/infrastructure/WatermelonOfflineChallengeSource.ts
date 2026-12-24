@@ -18,14 +18,16 @@ export function createWatermelonOfflineChallengeSource(
     async load(userId) {
       const database = await getDatabase();
       const rows = async (table: string, ...where: Q.Clause[]) => (await database.get<RawRecord>(table).query(...where).fetch()).map((r): Row => ({ ...(r._raw as Record<string, unknown>), id: r.id }));
-      const [ctx, cards, vocabulary, lessonVocab, lessons, topics] = await Promise.all([
+      const [ctx, cards, vocabulary, lessonVocab, lessons, topics, progress] = await Promise.all([
         context(userId),
         rows('review_card', Q.where('user_id', userId)),
         rows('vocabulary'),
         rows('lesson_vocab'),
         rows('lesson'),
         rows('topic'),
+        rows('lesson_progress', Q.where('user_id', userId), Q.where('status', 'completed')),
       ]);
+      const completed = new Set(progress.map((p) => String(p.lesson_id)));
       const topicById = new Map(topics.map((t) => [t.id, t]));
       const topicOfLesson = new Map(lessons.map((l) => [l.id, topicById.get(String(l.topic_id))]));
       return {
@@ -48,6 +50,7 @@ export function createWatermelonOfflineChallengeSource(
           exampleMeaning: str(v.example_meaning),
           audioUrl: str(v.audio_url),
         })),
+        learnedVocabIds: lessonVocab.filter((lv) => completed.has(String(lv.lesson_id))).map((lv) => String(lv.vocab_id)),
         lessonWords: lessonVocab.flatMap((lv) => {
           const topic = topicOfLesson.get(String(lv.lesson_id));
           return topic ? [{ vocabId: String(lv.vocab_id), topicName: String(topic.name), topicLevel: String(topic.cefr_level), topicOrder: Number(topic.order_index) }] : [];

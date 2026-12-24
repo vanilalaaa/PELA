@@ -5,7 +5,7 @@ import { learningModel } from '../../../../core/infrastructure/fakeServer/learni
 import { createApiClient } from '../../../../core/infrastructure/http/createApiClient';
 import { createMemoryTokenStore } from '../../../../core/infrastructure/http/tokenStore';
 import { GENERATOR_VERSION } from '@pela/domain';
-import { buildOfflineDaily } from '../../../challenge/application/offlineChallenge';
+import { buildOfflineChallenge, buildOfflineDaily } from '../../../challenge/application/offlineChallenge';
 import { CHALLENGE_FIXTURE, registerChallengeHandlers } from '../../../challenge/infrastructure/mock/challengeHandlers';
 import { registerLessonHandlers } from '../../../lesson/infrastructure/mock/lessonHandlers';
 import { registerSettingsHandlers } from '../../../settings/infrastructure/mock/settingsHandlers';
@@ -20,8 +20,8 @@ const DAILY_A2_L2 = '1e550000-0000-4000-8000-000000000062';
 const iso = (offsetMs: number) => new Date(NOW + offsetMs).toISOString();
 const rid = (n: number) => `0b000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
-async function setup() {
-  const server = createFakeServer({ now: () => NOW });
+async function setup(now = NOW) {
+  const server = createFakeServer({ now: () => now });
   const model = learningModel(server);
   registerLessonHandlers(server, { learnerLevel: () => 'A2', model });
   registerSettingsHandlers(server);
@@ -151,6 +151,27 @@ describe('server giả POST /sync/push', () => {
       expect(first.results[0]).toMatchObject({ status: 'accepted', outcome: { correctCount: 10, totalCount: 10, starsEarned: 5 } });
       const again = await source.push('device-1', [record(2, session.sessionId, session.offline, answers)], false);
       expect(again.results[0]!.status).toBe('duplicate');
+    });
+
+    it('Weekly sinh offline vào Chủ nhật: server dựng lại và chấm', async () => {
+      const sunday = Date.parse('2026-12-20T03:00:00Z');
+      const { source } = await setup(sunday);
+      const a2 = words.filter((w) => w.cefrLevel === 'A2').slice(0, 14);
+      const built = buildOfflineChallenge(ME, '2026-12-20', 'weekly', {
+        level: 'A2',
+        config: { dailySizeByMinutes: { '5': 10 }, generatorVersion: GENERATOR_VERSION, weeklySizeByMinutes: { '5': 25 }, weeklyMinWords: 10 },
+        cards: [],
+        vocabulary: words.map((w) => ({ vocabId: w.vocabId, word: w.word, meaning: w.meaning, ipa: null, partOfSpeech: null, exampleSentence: w.exampleSentence, exampleMeaning: null, audioUrl: null })),
+        lessonWords: [],
+        learnedVocabIds: a2.map((w) => w.vocabId),
+      });
+      if (built.kind !== 'built') throw new Error(built.reason);
+      expect(built.session.type).toBe('weekly');
+      const at = new Date(sunday).toISOString();
+      const answers = built.session.items.map((i) => ({ itemId: i.itemId, answer: i.correctAnswer!, answeredAt: at }));
+      const rec = { id: rid(1), kind: 'challenge_answers', createdAt: at, payload: { sessionId: built.session.sessionId, answers, completedAt: at, offlineSession: built.session.offline } } as unknown as SyncPushRecord;
+      const res = await source.push('device-1', [rec], false);
+      expect(res.results[0]).toMatchObject({ status: 'accepted', outcome: { correctCount: built.session.totalCount, totalCount: built.session.totalCount } });
     });
 
     it('sai sessionId, sai ngày, câu không khớp từ vựng: OFFLINE_SESSION_INVALID', async () => {

@@ -3,7 +3,7 @@ import { readErrorWait } from '../../../core/application/errorWait';
 import type { SnapshotStore } from '../../../core/application/snapshot';
 import type { ChallengeOutbox } from './ChallengeOutbox';
 import type { ChallengeRepository } from './ChallengeRepository';
-import { buildOfflineDaily, type OfflineChallengeSource } from './offlineChallenge';
+import { buildOfflineChallenge, type OfflineChallengeSource } from './offlineChallenge';
 import { isResumable, localDay, wordsToReview, toOpenError, type ChallengeOpenError, type ChallengeProgress, type ChallengeSubmission } from './challengeSession';
 import type { ChallengeAnswer, ChallengeResult, ChallengeSession, ChallengeType, PracticeHub, ReviewWord } from './types';
 
@@ -176,7 +176,9 @@ export function createChallengeUseCases(
       const today = localDay(now());
       // Phiên sinh offline của hôm nay: làm tiếp và nộp qua sync push; server dùng cùng sessionId và itemId nên không lấy
       // phiên của server đè lên các câu đã trả lời.
-      if (previous?.offline && isResumable(previous, type, today)) {
+      // Weekly sinh offline mà thiếu từ thì đã phát Daily thay (K9): mở lại đúng phiên đó.
+      const offlineToday = previous?.offline && (isResumable(previous, type, today) || (type === 'weekly' && isResumable(previous, 'daily', today)));
+      if (previous && offlineToday) {
         const progress = await stores.progress.load(userId).catch(() => null);
         return { session: previous, answers: progress?.sessionId === previous.sessionId ? progress.answers : [], review: previous.reviewWords ?? [] };
       }
@@ -192,7 +194,8 @@ export function createChallengeUseCases(
         if (isResumable(previous, type, today)) {
           session = previous;
         } else {
-          const built = type === 'daily' && stores.offline ? buildOfflineDaily(userId, today, await stores.offline.load(userId).catch(() => null) ?? { level: null, config: null, cards: [], vocabulary: [], lessonWords: [] }) : null;
+          const data = stores.offline ? await stores.offline.load(userId).catch(() => null) : null;
+          const built = data ? buildOfflineChallenge(userId, today, type, data) : null;
           if (built?.kind !== 'built') throw new ChallengeOpenFailure(kind);
           session = built.session;
           await stores.session.save(userId, session);

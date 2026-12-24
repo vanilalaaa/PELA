@@ -27,6 +27,11 @@ describe('WatermelonOfflineChallengeSource', () => {
       { ...card, id: 'c1', user_id: 'u1', in_pool: true, needs_reinforcement: true, consecutive_incorrect_count: 3 },
       { ...card, id: 'c2', user_id: 'u2', in_pool: false, needs_reinforcement: false, consecutive_incorrect_count: 0 },
     ]);
+    await insert(db, 'lesson_progress', [
+      { id: 'p1', user_id: 'u1', lesson_id: 'l1', status: 'completed' },
+      { id: 'p2', user_id: 'u2', lesson_id: 'l9', status: 'completed' },
+      { id: 'p3', user_id: 'u1', lesson_id: 'l9', status: 'in_progress' },
+    ]);
     const config = { dailySizeByMinutes: { '5': 10 }, generatorVersion: 1 };
     const source = createWatermelonOfflineChallengeSource(async () => db, async () => ({ level: 'A2', config }));
     const data = await source.load('u1');
@@ -36,6 +41,7 @@ describe('WatermelonOfflineChallengeSource', () => {
     expect(data.vocabulary).toEqual([
       { vocabId: 'v1', word: 'uncle', meaning: 'chú', ipa: '/ˈʌŋkl/', partOfSpeech: null, exampleSentence: 'My uncle is a doctor.', exampleMeaning: null, audioUrl: null },
     ]);
+    expect(data.learnedVocabIds).toEqual(['v1']);
     expect(data.lessonWords).toEqual([{ vocabId: 'v1', topicName: 'Family', topicLevel: 'A2', topicOrder: 3 }]);
   });
 });
