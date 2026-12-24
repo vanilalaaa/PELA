@@ -1,0 +1,72 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { OutboxFate } from '../../../core/application/outboxFate';
+import { OUTBOX_ENTITY, createSyncOutbox, toSyncRecord, type OutboxRow, type SyncFateHandlers } from './outboxRecords';
+
+const AT = '2026-12-24T01:00:00.000Z';
+const row = (entityTable: string, payload: unknown, id = 'a0000000-0000-4000-8000-000000000001'): OutboxRow => ({ id, entityTable, createdAt: AT, payload });
+const lesson = { sessionId: 's1', lessonId: 'l1', startedAt: '2026-12-24T00:50:00Z', completedAt: null, answers: [{ questionId: 'q1', answer: 'a', answeredAt: AT, attemptNo: 1 }] };
+const done: OutboxFate = { kind: 'done', status: 'accepted', outcome: null };
+
+describe('toSyncRecord', () => {
+  it('Lesson: lessonId vào payload; completedAt null thì lấy giờ ghi outbox (K36)', () => {
+    expect(toSyncRecord(row(OUTBOX_ENTITY.lesson, lesson))).toEqual({
+      id: 'a0000000-0000-4000-8000-000000000001',
+      kind: 'lesson_answers',
+      createdAt: AT,
+      payload: { ...lesson, completedAt: AT },
+    });
+    expect(toSyncRecord(row(OUTBOX_ENTITY.lesson, { ...lesson, completedAt: '2026-12-24T00:59:00Z' }))?.payload).toMatchObject({ completedAt: '2026-12-24T00:59:00Z' });
+  });
+
+  it('Challenge: phiên lấy từ server, offlineSession null, completedAt = giờ ghi', () => {
+    const answers = [{ itemId: 'i1', answer: 'x', answeredAt: AT }];
+    expect(toSyncRecord(row(OUTBOX_ENTITY.challenge, { sessionId: 's2', answers }))).toMatchObject({
+      kind: 'challenge_answers',
+      payload: { sessionId: 's2', answers, completedAt: AT, offlineSession: null },
+    });
+  });
+
+  it('Listening và báo lỗi: payload giữ nguyên', () => {
+    const listening = { sessionId: 's3', clipId: 'c1', answers: [] };
+    expect(toSyncRecord(row(OUTBOX_ENTITY.listening, listening))).toMatchObject({ kind: 'listening_answers', payload: listening });
+    const report = { reportId: 'r1', category: 'bug', message: 'x', source: 'settings' };
+    expect(toSyncRecord(row(OUTBOX_ENTITY.report, report))).toMatchObject({ kind: 'app_report', payload: report });
+  });
+
+  it.each([
+    ['payload hỏng', row(OUTBOX_ENTITY.lesson, 'junk')],
+    ['Lesson thiếu lessonId', row(OUTBOX_ENTITY.lesson, { sessionId: 's', answers: [] })],
+    ['Challenge thiếu answers', row(OUTBOX_ENTITY.challenge, { sessionId: 's' })],
+    ['báo lỗi thiếu reportId', row(OUTBOX_ENTITY.report, {})],
+    ['loại lạ', row('writing_draft', { a: 1 })],
+  ])('%s: null (ở lại outbox, không gửi)', (_name, r) => {
+    expect(toSyncRecord(r)).toBeNull();
+  });
+});
+
+describe('createSyncOutbox', () => {
+  const handlers = (): SyncFateHandlers => ({ lesson: vi.fn(async () => undefined), challenge: vi.fn(async () => undefined), listening: vi.fn(async () => undefined), report: vi.fn(async () => undefined) });
+
+  it('pending bỏ dòng không dựng được, giữ thứ tự', async () => {
+    const outbox = createSyncOutbox(async () => [row(OUTBOX_ENTITY.report, { reportId: 'r1' }, 'id1'), row('x', {}, 'id2'), row(OUTBOX_ENTITY.lesson, lesson, 'id3')], handlers());
+    expect((await outbox.pending('u')).map((r) => r.id)).toEqual(['id1', 'id3']);
+  });
+
+  it('settle chuyển số phận về đúng tính năng', async () => {
+    const h = handlers();
+    const outbox = createSyncOutbox(
+      async () => [
+        row(OUTBOX_ENTITY.lesson, lesson, 'id1'),
+        row(OUTBOX_ENTITY.challenge, { sessionId: 's2', answers: [] }, 'id2'),
+        row(OUTBOX_ENTITY.listening, { sessionId: 's3', clipId: 'c', answers: [] }, 'id3'),
+        row(OUTBOX_ENTITY.report, { reportId: 'r4' }, 'id4'),
+      ],
+      h,
+    );
+    for (const r of await outbox.pending('u')) await outbox.settle('u', r, done);
+    expect(h.lesson).toHaveBeenCalledWith('u', expect.objectContaining({ sessionId: 's1', lessonId: 'l1' }), done);
+    expect(h.challenge).toHaveBeenCalledWith('u', { sessionId: 's2', answers: [] }, done);
+    expect(h.listening).toHaveBeenCalledWith('u', expect.objectContaining({ sessionId: 's3' }), done);
+    expect(h.report).toHaveBeenCalledWith('u', expect.objectContaining({ reportId: 'r4' }), done);
+  });
+});

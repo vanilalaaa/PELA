@@ -118,44 +118,73 @@ describe('lessonUseCases', () => {
     expect(progressMap.size).toBe(0);
   });
 
-  it('finish offline: sao tạm tính, còn trong outbox; có mạng thì syncPending gửi lại cùng sessionId', async () => {
-    const { uc, calls, out } = setup();
+  it('finish offline: sao tạm tính, còn trong outbox với giờ thiết bị; push xong (done) thì lưu kết quả chuẩn và báo onSynced', async () => {
+    const { uc, out } = setup();
     const o = await uc.open('u1', content.lessonId, true);
     const f = await uc.finish('u1', o.content, finishAll(o.session), false);
     expect(f.server).toBeNull();
     expect(out.get(f.sessionId)?.status).toBe('pending');
-    expect(await uc.syncPending('u1')).toBe(1);
-    expect(calls.submit[0]).toMatchObject({ sessionId: f.sessionId, completedAt: '2026-11-26T10:00:00.000Z' });
-    expect(await uc.result('u1', f.sessionId)).toEqual(RESULT);
-    expect(await uc.syncPending('u1')).toBe(0);
+    const input = out.get(f.sessionId)?.input;
+    expect(input).toMatchObject({ sessionId: f.sessionId, completedAt: '2026-11-26T10:00:00.000Z' });
+    const seen: [string, number][] = [];
+    uc.onSynced((id, r) => seen.push([id, r.starsEarned]));
+    await uc.applySyncFate('u1', input!, { kind: 'done', status: 'accepted', outcome: { correctCount: 5, totalCount: 6, starsEarned: 4, starsAdded: 4 } });
+    expect(await uc.result('u1', f.sessionId)).toEqual({ lessonId: content.lessonId, correctCount: 5, totalCount: 6, starsEarned: 4, starsAdded: 4 });
+    expect(seen).toEqual([[f.sessionId, 4]]);
+    expect(await uc.pendingCount('u1')).toBe(0);
   });
 
-  it('nộp lỗi mạng: giữ trong outbox (failed), lần sau vẫn gửi lại', async () => {
+  it('duplicate cũng là done: lưu outcome của server (sao cộng thêm 0)', async () => {
+    const { uc, out } = setup();
+    const o = await uc.open('u1', content.lessonId, true);
+    const f = await uc.finish('u1', o.content, finishAll(o.session), false);
+    const input = out.get(f.sessionId)?.input;
+    await uc.applySyncFate('u1', input!, { kind: 'done', status: 'duplicate', outcome: { correctCount: 6, totalCount: 6, starsEarned: 5, starsAdded: 0 } });
+    expect(await uc.result('u1', f.sessionId)).toMatchObject({ starsEarned: 5, starsAdded: 0 });
+  });
+
+  it('nộp lỗi mạng: giữ trong outbox (failed); retry và unanswered cũng giữ lại để gửi lần sau', async () => {
     const { uc, setFail, out } = setup();
     const o = await uc.open('u1', content.lessonId, true);
     setFail(true);
     const f = await uc.finish('u1', o.content, finishAll(o.session), true);
     expect(f.server).toBeNull();
     expect(out.get(f.sessionId)?.status).toBe('failed');
-    setFail(false);
-    expect(await uc.syncPending('u1')).toBe(1);
+    const input = out.get(f.sessionId)?.input;
+    await uc.applySyncFate('u1', input!, { kind: 'retry', code: 'SERVICE_UNAVAILABLE' });
+    await uc.applySyncFate('u1', input!, { kind: 'unanswered' });
+    expect(out.get(f.sessionId)?.status).toBe('failed');
+    expect(await uc.pendingCount('u1')).toBe(1);
   });
 
-  it('nộp quá hạn (K36): bỏ khỏi outbox, báo một lần, không gửi lại', async () => {
-    const { uc, setExpired, out } = setup();
+  it('nộp quá hạn (K36, drop OFFLINE_SESSION_EXPIRED): bỏ khỏi outbox, báo onExpired', async () => {
+    const { uc, out } = setup();
     const o = await uc.open('u1', content.lessonId, true);
     const f = await uc.finish('u1', o.content, finishAll(o.session), false);
     const seen: string[] = [];
     const off = uc.onExpired((id) => seen.push(id));
-    setExpired(true);
-    expect(await uc.syncPending('u1')).toBe(0);
-    expect(await uc.syncPending('u1')).toBe(0);
+    const input = out.get(f.sessionId)?.input;
+    await uc.applySyncFate('u1', input!, { kind: 'drop', code: 'OFFLINE_SESSION_EXPIRED', details: null });
     off();
     expect(seen).toEqual([f.sessionId]);
     expect(out.size).toBe(0);
   });
 
-  it('LESSON_INCOMPLETE là lỗi vĩnh viễn: đánh dấu rejected, báo một lần, không gửi lại', async () => {
+  it('drop mã khác (LESSON_LOCKED, LESSON_INCOMPLETE): rejected, báo onRejected, giữ dòng để người học thấy, không gửi lại', async () => {
+    const { uc, out } = setup();
+    const o = await uc.open('u1', content.lessonId, true);
+    const f = await uc.finish('u1', o.content, finishAll(o.session), false);
+    const seen: string[] = [];
+    uc.onRejected((id) => seen.push(id));
+    const input = out.get(f.sessionId)?.input;
+    await uc.applySyncFate('u1', input!, { kind: 'drop', code: 'LESSON_LOCKED', details: null });
+    expect(out.get(f.sessionId)?.status).toBe('rejected');
+    expect(await uc.isRejected('u1', f.sessionId)).toBe(true);
+    expect(await uc.pendingCount('u1')).toBe(0);
+    expect(seen).toEqual([f.sessionId]);
+  });
+
+  it('LESSON_INCOMPLETE khi nộp ngay: rejected, báo một lần', async () => {
     const { uc, setIncomplete, out } = setup();
     const o = await uc.open('u1', content.lessonId, true);
     const seen: string[] = [];
@@ -164,15 +193,12 @@ describe('lessonUseCases', () => {
     const f = await uc.finish('u1', o.content, finishAll(o.session), true);
     expect(f.server).toBeNull();
     expect(out.get(f.sessionId)?.status).toBe('rejected');
-    expect(await uc.syncPending('u1')).toBe(0);
     expect(await uc.pendingCount('u1')).toBe(0);
-    expect(await uc.isRejected('u1', f.sessionId)).toBe(true);
     off();
     expect(seen).toEqual([f.sessionId]);
-    expect(out.has(f.sessionId)).toBe(true); // giữ lại để người học thấy
   });
 
-  it('422 mã khác (VALIDATION_FAILED) cũng là lỗi vĩnh viễn: rejected, báo, không gửi lại', async () => {
+  it('422 mã khác (VALIDATION_FAILED) khi nộp ngay cũng là lỗi vĩnh viễn: rejected, báo', async () => {
     const { uc, out, calls } = setup({ submitError: { status: 422, code: 'VALIDATION_FAILED' } });
     const o = await uc.open('u1', content.lessonId, true);
     const seen: string[] = [];
@@ -180,7 +206,6 @@ describe('lessonUseCases', () => {
     const f = await uc.finish('u1', o.content, finishAll(o.session), true);
     expect(out.get(f.sessionId)?.status).toBe('rejected');
     expect(seen).toEqual([f.sessionId]);
-    expect(await uc.syncPending('u1')).toBe(0);
     expect(calls.submit).toHaveLength(0);
   });
 

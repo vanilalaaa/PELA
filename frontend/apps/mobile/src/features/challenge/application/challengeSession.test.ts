@@ -5,7 +5,8 @@ import type { SnapshotStore } from '../../../core/application/snapshot';
 import type { ChallengeOutbox } from './ChallengeOutbox';
 import { currentQuestion, judge, mcqDirection, provisionalScore, toOpenError, wordsToReview, type ChallengeProgress, type ChallengeSubmission } from './challengeSession';
 import { ChallengeOpenFailure, createChallengeUseCases } from './challengeUseCases';
-import type { ChallengeQuestion, ChallengeSession } from './types';
+import type { OutboxFate, OutboxOutcome } from '../../../core/application/outboxFate';
+import type { ChallengeQuestion, ChallengeResult, ChallengeSession } from './types';
 
 const item = (over: Partial<ChallengeQuestion> = {}): ChallengeQuestion => ({
   itemId: 'i1',
@@ -145,56 +146,99 @@ describe('phiên hết hạn', () => {
   });
 });
 
-describe('lỗi khi gửi bài chờ', () => {
-  const queued = async (error: unknown, clock = now) => {
-    const s = stores();
-    const submit = vi.fn<() => Promise<typeof graded>>().mockRejectedValue(error);
-    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit }, s, clock);
-    await s.outbox.enqueue('u', { sessionId: 's1', answers: [answer] });
-    return { s, submit, useCases };
-  };
-
-  it.each([
-    ['401 (đã làm mới token mà vẫn bị từ chối)', { status: 401, code: 'UNAUTHORIZED' }],
-    ['429', { status: 429, code: 'TOO_MANY_REQUESTS' }],
-    ['mất mạng', { status: 0, code: 'NETWORK_ERROR' }],
-    ['5xx', { status: 503, code: 'SERVICE_UNAVAILABLE' }],
-    ['mã lạ', { status: 400, code: 'SOMETHING_ELSE' }],
-  ])('%s: giữ trong hàng chờ để gửi lại', async (_name, error) => {
-    const { useCases } = await queued(error);
-    await expect(useCases.syncPending('u')).resolves.toBe(0);
-    expect(await useCases.pendingCount('u')).toBe(1);
-    await expect(useCases.submit('u', 's1', [answer], true)).resolves.toEqual({ kind: 'queued' });
-    expect(await useCases.pendingCount('u')).toBe(1);
-  });
-
-  it('404: bỏ khỏi hàng chờ khi đồng bộ nền', async () => {
-    const { useCases } = await queued({ status: 404, code: 'CHALLENGE_NOT_FOUND' });
-    await expect(useCases.syncPending('u')).resolves.toBe(0);
-    expect(await useCases.pendingCount('u')).toBe(0);
-  });
-
+describe('lỗi khi nộp trực tiếp', () => {
   it('429: tôn trọng Retry-After, hết hạn mới gửi lại', async () => {
     let t = new Date(2026, 11, 18, 9).getTime();
-    const { useCases, submit } = await queued({ status: 429, code: 'TOO_MANY_REQUESTS', retryAfterSec: 30 }, () => new Date(t));
-    await useCases.syncPending('u');
-    expect(submit).toHaveBeenCalledTimes(1);
+    const s = stores();
+    const submit = vi.fn<() => Promise<typeof graded>>().mockRejectedValue({ status: 429, code: 'TOO_MANY_REQUESTS', retryAfterSec: 30 });
+    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit }, s, () => new Date(t));
+    await expect(useCases.submit('u', 's1', [answer], true)).resolves.toEqual({ kind: 'queued' });
     t += 29_000;
-    await useCases.syncPending('u');
     await expect(useCases.submit('u', 's1', [answer], true)).resolves.toEqual({ kind: 'queued' });
     expect(submit).toHaveBeenCalledTimes(1);
     t += 2_000;
-    await useCases.syncPending('u');
+    await useCases.submit('u', 's1', [answer], true);
     expect(submit).toHaveBeenCalledTimes(2);
+    expect(await useCases.pendingCount('u')).toBe(1);
+  });
+});
+
+const accepted = (over: Partial<OutboxOutcome> = {}): OutboxFate => ({
+  kind: 'done',
+  status: 'accepted',
+  outcome: { correctCount: 1, totalCount: 2, starsEarned: 2, starsAdded: 2, ...over },
+});
+const submission = { sessionId: 's1', answers: [answer] };
+
+describe('số phận sau sync push (applySyncFate)', () => {
+  const make = async () => {
+    const s = stores();
+    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit: vi.fn() }, s, now);
+    await s.outbox.enqueue('u', submission);
+    const rejected: [string, string][] = [];
+    const synced: ChallengeResult[] = [];
+    useCases.onRejected((id, reason) => rejected.push([id, reason]));
+    useCases.onSynced((r) => synced.push(r));
+    return { s, useCases, rejected, synced };
+  };
+
+  it('accepted: bỏ khỏi hàng chờ, phiên đã lưu thành xong theo số liệu của server và báo onSynced', async () => {
+    const { s, useCases, synced } = await make();
+    await s.session.save('u', session);
+    await useCases.applySyncFate('u', submission, accepted());
+    expect(await useCases.pendingCount('u')).toBe(0);
+    expect(synced).toMatchObject([{ sessionId: 's1', correctCount: 1, totalCount: 2, starsEarned: 2, alreadyCompleted: false }]);
+    expect(await s.session.load('u')).toMatchObject({ status: 'completed', correctCount: 1, starsEarned: 2, reviewWords: [] });
   });
 
-  it('429 không có Retry-After: giữ một khoảng mặc định', async () => {
-    let t = new Date(2026, 11, 18, 9).getTime();
-    const { useCases, submit } = await queued({ status: 429 }, () => new Date(t));
-    await useCases.syncPending('u');
-    t += 59_000;
-    await useCases.syncPending('u');
-    expect(submit).toHaveBeenCalledTimes(1);
+  it('duplicate: bài đã nộp trước đó, coi là đã xong', async () => {
+    const { useCases, synced } = await make();
+    await useCases.applySyncFate('u', submission, { kind: 'done', status: 'duplicate', outcome: { correctCount: 2, totalCount: 2, starsEarned: 4, starsAdded: 0 } });
+    expect(synced).toMatchObject([{ starsEarned: 4, alreadyCompleted: true }]);
+    expect(await useCases.pendingCount('u')).toBe(0);
+  });
+
+  it('push không trả danh sách từ cần ôn: tính tạm từ đáp án đã trả lời', async () => {
+    const { s, useCases } = await make();
+    await s.session.save('u', session);
+    const wrong = { ...answer, itemId: 'i2', answer: 'cô' };
+    await useCases.applySyncFate('u', { sessionId: 's1', answers: [answer, wrong] }, accepted());
+    expect((await s.session.load('u'))?.reviewWords).toEqual([{ word: 'uncle', meaning: 'chú' }]);
+  });
+
+  it.each([
+    ['retry', { kind: 'retry', code: 'INTERNAL_ERROR' } as OutboxFate],
+    ['unanswered', { kind: 'unanswered' } as OutboxFate],
+  ])('%s: giữ trong hàng chờ, không báo gì', async (_name, fate) => {
+    const { useCases, rejected, synced } = await make();
+    await useCases.applySyncFate('u', submission, fate);
+    expect(await useCases.pendingCount('u')).toBe(1);
+    expect(rejected).toEqual([]);
+    expect(synced).toEqual([]);
+  });
+
+  it.each(['CHALLENGE_INCOMPLETE', 'VALIDATION_FAILED'])('drop %s: giữ bản ghi bị từ chối và báo "incomplete"', async (code) => {
+    const { s, useCases, rejected } = await make();
+    await useCases.applySyncFate('u', submission, { kind: 'drop', code, details: null });
+    expect(rejected).toEqual([['s1', 'incomplete']]);
+    expect(await s.outbox.rejectedCode('u', 's1')).toBe(code);
+    expect(await useCases.pendingCount('u')).toBe(0);
+  });
+
+  it.each(['CHALLENGE_NOT_FOUND', 'OFFLINE_SESSION_EXPIRED', 'OFFLINE_SESSION_INVALID'])('drop %s: bỏ khỏi hàng chờ và báo "gone"', async (code) => {
+    const { s, useCases, rejected } = await make();
+    await useCases.applySyncFate('u', submission, { kind: 'drop', code, details: null });
+    expect(rejected).toEqual([['s1', 'gone']]);
+    expect(s.outbox.rows('u')).toEqual([]);
+  });
+
+  it('huỷ theo dõi thì không nhận nữa', async () => {
+    const s = stores();
+    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit: vi.fn() }, s, now);
+    const listener = vi.fn();
+    useCases.onRejected(listener)();
+    await useCases.applySyncFate('u', submission, { kind: 'drop', code: 'CHALLENGE_NOT_FOUND', details: null });
+    expect(listener).not.toHaveBeenCalled();
   });
 });
 
@@ -230,80 +274,15 @@ describe('từ cần ôn lại của phiên đã xong', () => {
     expect((await useCases.open('u', 'daily', true)).review).toEqual([]);
   });
 
-  it('đồng bộ nền cũng lưu danh sách', async () => {
-    const s = stores();
-    await s.session.save('u', session);
-    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit: vi.fn(async () => graded) }, s, now);
-    await useCases.submit('u', 's1', [answer, wrong], false);
-    await useCases.syncPending('u');
-    expect((await s.session.load('u'))?.reviewWords).toEqual([{ word: 'uncle', meaning: 'chú' }]);
-  });
-});
-
-describe('đồng bộ nền bị từ chối (onRejected)', () => {
-  const run = async (error: unknown) => {
-    const s = stores();
-    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit: vi.fn().mockRejectedValue(error) }, s, now);
-    await s.outbox.enqueue('u', { sessionId: 's1', answers: [answer] });
-    const seen: [string, string][] = [];
-    useCases.onRejected((id, reason) => seen.push([id, reason]));
-    await useCases.syncPending('u');
-    return { s, useCases, seen };
-  };
-
-  it('404: bỏ khỏi hàng chờ và báo "gone"', async () => {
-    const { useCases, seen } = await run({ status: 404, code: 'CHALLENGE_NOT_FOUND' });
-    expect(seen).toEqual([['s1', 'gone']]);
-    expect(await useCases.pendingCount('u')).toBe(0);
-  });
-
-  it('422 CHALLENGE_INCOMPLETE: giữ bản ghi bị từ chối và báo "incomplete"', async () => {
-    const { s, useCases, seen } = await run({ status: 422, code: 'CHALLENGE_INCOMPLETE' });
-    expect(seen).toEqual([['s1', 'incomplete']]);
-    expect(await s.outbox.rejectedCode('u', 's1')).toBe('CHALLENGE_INCOMPLETE');
-    expect(await useCases.pendingCount('u')).toBe(0);
-  });
-
-  it('422 VALIDATION_FAILED (mã khác): vẫn là lỗi vĩnh viễn, báo "incomplete", Hub hết chờ đồng bộ', async () => {
-    const { s, useCases, seen } = await run({ status: 422, code: 'VALIDATION_FAILED' });
-    expect(seen).toEqual([['s1', 'incomplete']]);
-    expect(await s.outbox.rejectedCode('u', 's1')).toBe('VALIDATION_FAILED');
-    expect(await useCases.pendingCount('u')).toBe(0);
-  });
-
-  it('422 khi nộp trực tiếp: đánh dấu rejected và ném lỗi cho màn hình', async () => {
-    const s = stores();
-    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit: vi.fn().mockRejectedValue({ status: 422, code: 'VALIDATION_FAILED' }) }, s, now);
-    await expect(useCases.submit('u', 's1', [answer], true)).rejects.toMatchObject({ status: 422 });
-    expect(await s.outbox.rejectedCode('u', 's1')).toBe('VALIDATION_FAILED');
-    expect(await useCases.pendingCount('u')).toBe(0);
-  });
-
-  it.each([[401], [429], [503], [0]])('lỗi tạm %i: không báo từ chối, vẫn chờ gửi', async (status) => {
-    const { useCases, seen } = await run({ status });
-    expect(seen).toEqual([]);
-    expect(await useCases.pendingCount('u')).toBe(1);
-  });
-
-  it('huỷ theo dõi thì không nhận nữa', async () => {
-    const s = stores();
-    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit: vi.fn().mockRejectedValue({ status: 404 }) }, s, now);
-    await s.outbox.enqueue('u', { sessionId: 's1', answers: [answer] });
-    const listener = vi.fn();
-    useCases.onRejected(listener)();
-    await useCases.syncPending('u');
-    expect(listener).not.toHaveBeenCalled();
-  });
 });
 
 describe('đồng bộ không đụng tiến độ phiên khác', () => {
   const run = async (progressOf: string) => {
     const s = stores();
-    const submit = vi.fn(async () => graded);
-    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit }, s, now);
-    await s.outbox.enqueue('u', { sessionId: 's1', answers: [answer] });
+    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit: vi.fn() }, s, now);
+    await s.outbox.enqueue('u', submission);
     await s.progress.save('u', { sessionId: progressOf, answers: [answer] });
-    await useCases.syncPending('u');
+    await useCases.applySyncFate('u', submission, accepted());
     return s;
   };
 
@@ -320,10 +299,19 @@ describe('đồng bộ không đụng tiến độ phiên khác', () => {
   it('bản lưu phiên hôm nay cũng không bị đánh dấu xong nhầm', async () => {
     const s = stores();
     await s.session.save('u', { ...session, sessionId: 'today-session' });
-    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit: vi.fn(async () => graded) }, s, now);
-    await s.outbox.enqueue('u', { sessionId: 's1', answers: [answer] });
-    await useCases.syncPending('u');
+    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit: vi.fn() }, s, now);
+    await useCases.applySyncFate('u', submission, accepted());
     expect((await s.session.load('u'))?.status).toBe('in_progress');
+  });
+});
+
+describe('422 khi nộp trực tiếp', () => {
+  it('422 khi nộp trực tiếp: đánh dấu rejected và ném lỗi cho màn hình', async () => {
+    const s = stores();
+    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit: vi.fn().mockRejectedValue({ status: 422, code: 'VALIDATION_FAILED' }) }, s, now);
+    await expect(useCases.submit('u', 's1', [answer], true)).rejects.toMatchObject({ status: 422 });
+    expect(await s.outbox.rejectedCode('u', 's1')).toBe('VALIDATION_FAILED');
+    expect(await useCases.pendingCount('u')).toBe(0);
   });
 });
 
@@ -344,17 +332,6 @@ describe('409 ALREADY_COMPLETED', () => {
     expect(await useCases.pendingCount('u')).toBe(0);
     expect(s.outbox.rows('u')).toEqual([]);
     expect((await s.session.load('u'))?.status).toBe('completed');
-  });
-
-  it('đồng bộ nền: bỏ khỏi hàng chờ, tính là đã đồng bộ và báo cho màn hình', async () => {
-    const { useCases } = await make();
-    await useCases.submit('u', 's1', [answer], false);
-    expect(await useCases.pendingCount('u')).toBe(1);
-    const seen: number[] = [];
-    useCases.onSynced((r) => seen.push(r.starsEarned));
-    await expect(useCases.syncPending('u')).resolves.toBe(1);
-    expect(seen).toEqual([4]);
-    expect(await useCases.pendingCount('u')).toBe(0);
   });
 
   it('409 mã khác hoặc thiếu details thì không coi là đã xong: giữ lại', async () => {
@@ -385,7 +362,7 @@ describe('nộp bài', () => {
 
     const seen: number[] = [];
     useCases.onSynced((r) => seen.push(r.starsEarned));
-    await expect(useCases.syncPending('u')).resolves.toBe(1);
+    await useCases.applySyncFate('u', submission, accepted());
     expect(seen).toEqual([2]);
     expect(await useCases.pendingCount('u')).toBe(0);
     expect((await s.session.load('u'))?.status).toBe('completed');
@@ -403,22 +380,7 @@ describe('nộp bài', () => {
     await expect(useCases.submit('u', 's1', [answer], true)).rejects.toMatchObject({ status: 422, code: 'CHALLENGE_INCOMPLETE' });
     expect(s.outbox.rows('u')).toEqual([{ sessionId: 's1', rejected: 'CHALLENGE_INCOMPLETE' }]);
     expect(await useCases.pendingCount('u')).toBe(0);
-    await expect(useCases.syncPending('u')).resolves.toBe(0);
     expect(submit).toHaveBeenCalledTimes(1);
-  });
-
-  it('bài chờ bị 422 CHALLENGE_INCOMPLETE khi đồng bộ thì đánh dấu rejected, lần sau không gửi lại', async () => {
-    const submit = vi
-      .fn<() => Promise<typeof graded>>()
-      .mockRejectedValueOnce({ status: 503 })
-      .mockRejectedValueOnce({ status: 422, code: 'CHALLENGE_INCOMPLETE' });
-    const { s, useCases } = make(submit);
-    await expect(useCases.submit('u', 's1', [answer], true)).resolves.toEqual({ kind: 'queued' });
-    await expect(useCases.syncPending('u')).resolves.toBe(0);
-    expect(await s.outbox.rejectedCode('u', 's1')).toBe('CHALLENGE_INCOMPLETE');
-    expect(await useCases.pendingCount('u')).toBe(0);
-    await expect(useCases.syncPending('u')).resolves.toBe(0);
-    expect(submit).toHaveBeenCalledTimes(2);
   });
 
   it('số câu đúng tạm và từ cần ôn', () => {
@@ -431,29 +393,6 @@ describe('nộp bài', () => {
 describe('từ cần ôn lại từ server (API-60)', () => {
   const serverWords = [{ word: 'server-word', meaning: 'nghĩa server' }];
 
-  it('đồng bộ: dùng danh sách của server và lưu cùng bản phiên đã xong', async () => {
-    const s = stores();
-    await s.session.save('u', session);
-    const useCases = createChallengeUseCases(
-      { getSession: vi.fn(), getHub: vi.fn(), submit: vi.fn(async () => ({ ...graded, reviewWords: serverWords })) },
-      s,
-      now,
-    );
-    await s.outbox.enqueue('u', { sessionId: 's1', answers: [answer] });
-    await useCases.syncPending('u');
-    expect((await s.session.load('u'))?.reviewWords).toEqual(serverWords);
-  });
-
-  it('server không trả (409 đã nộp): giữ bản tính tạm từ đáp án đã trả lời', async () => {
-    const s = stores();
-    await s.session.save('u', session);
-    const conflict = { status: 409, code: 'ALREADY_COMPLETED', details: { starsEarned: 4, correctCount: 10, totalCount: 12 } };
-    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit: vi.fn().mockRejectedValue(conflict) }, s, now);
-    await s.outbox.enqueue('u', { sessionId: 's1', answers: [answer] });
-    await useCases.syncPending('u');
-    expect((await s.session.load('u'))?.reviewWords).toEqual(wordsToReview(session, [answer]));
-  });
-
   it('mở lại phiên đã xong: danh sách của server thắng bản đã lưu', async () => {
     const s = stores();
     await s.session.save('u', { ...session, reviewWords: [{ word: 'cũ', meaning: 'cũ' }] });
@@ -464,31 +403,31 @@ describe('từ cần ôn lại từ server (API-60)', () => {
 });
 
 describe('onSettled (Hub bỏ nhãn "Chờ đồng bộ")', () => {
-  const settle = async (submit: () => Promise<typeof graded>) => {
+  const settle = async (fate: OutboxFate) => {
     const s = stores();
-    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit: vi.fn(submit) }, s, now);
+    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit: vi.fn() }, s, now);
     const listener = vi.fn();
     const off = useCases.onSettled(listener);
-    await s.outbox.enqueue('u', { sessionId: 's1', answers: [answer] });
-    await useCases.syncPending('u');
+    await s.outbox.enqueue('u', submission);
+    await useCases.applySyncFate('u', submission, fate);
     return { listener, off, useCases };
   };
 
   it('báo khi bài được chấm', async () => {
-    const { listener } = await settle(async () => graded);
+    const { listener } = await settle(accepted());
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
-  it('báo khi bài bị từ chối (422 CHALLENGE_INCOMPLETE)', async () => {
-    const { listener } = await settle(() => Promise.reject({ status: 422, code: 'CHALLENGE_INCOMPLETE' }));
+  it('báo khi bài bị từ chối (CHALLENGE_INCOMPLETE)', async () => {
+    const { listener } = await settle({ kind: 'drop', code: 'CHALLENGE_INCOMPLETE', details: null });
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
-  it('không báo khi giữ lại để gửi lại (5xx) và sau khi hủy theo dõi', async () => {
-    const { listener, off, useCases } = await settle(() => Promise.reject({ status: 503 }));
+  it('không báo khi giữ lại để gửi lại và sau khi hủy theo dõi', async () => {
+    const { listener, off, useCases } = await settle({ kind: 'retry', code: 'INTERNAL_ERROR' });
     expect(listener).not.toHaveBeenCalled();
     off();
-    await useCases.syncPending('u');
+    await useCases.applySyncFate('u', submission, accepted());
     expect(listener).not.toHaveBeenCalled();
   });
 });

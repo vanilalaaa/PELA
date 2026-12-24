@@ -1,10 +1,10 @@
+import type { OutboxFate } from '../../../core/application/outboxFate';
 import {
   SYNC_PUSH_BATCH_MAX,
   type DeviceIdStore,
   type SyncCanonical,
   type SyncPushRecord,
   type SyncPushSource,
-  type SyncRecordOutcome,
   type SyncRecordResult,
 } from './syncPushTypes';
 
@@ -17,11 +17,7 @@ import {
  *   lần sau gửi lại cả lô (server chống trùng theo id).
  */
 
-export type RecordFate =
-  | { kind: 'done'; status: 'accepted' | 'duplicate' | 'conflict'; outcome: SyncRecordOutcome | null }
-  | { kind: 'retry'; code: string }
-  | { kind: 'drop'; code: string; details: unknown }
-  | { kind: 'unanswered' };
+export type RecordFate = OutboxFate;
 
 export function fateOf(result: SyncRecordResult | undefined): RecordFate {
   if (!result) return { kind: 'unanswered' };

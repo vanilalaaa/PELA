@@ -253,7 +253,7 @@ export function useChangeEmailViewModel(onSent: (email: string) => void) {
 
 /** ViewModel 46 / 46b Xóa tài khoản (Account.Delete, BR-33): xem mất gì, kiểm outbox, nhập mật khẩu, xóa. */
 export function useDeleteAccountViewModel() {
-  const { account, profile, lesson, listening, challenge, settings } = useUseCases();
+  const { account, profile, lesson, listening, challenge, settings, sync } = useUseCases();
   const online = useOnlineStatus();
   const userId = useSession((s) => s.me?.userId ?? null);
   const res = useSnapshotResource('profile', profile.snapshots, profile.getProfile);
@@ -283,7 +283,7 @@ export function useDeleteAccountViewModel() {
   /** Trước khi sang 46b: đồng bộ outbox, còn bài chưa đồng bộ thì cảnh báo mất kết quả (BR-13). */
   const checkOutbox = async (): Promise<LogoutCheck> => {
     if (!userId) return { kind: 'clear' };
-    return prepareLogout({ online, ...learnerOutboxes(userId, { lesson, listening, challenge, settings }) });
+    return prepareLogout({ online, ...learnerOutboxes(userId, { lesson, listening, challenge, settings }, () => sync.worker.request('manual')) });
   };
 
   /** Gửi (hoặc gửi lại) OTP; true khi được vào ô nhập mã (đã gửi, hoặc 429 vì mã cũ còn hạn). Lỗi khác hiện banner. */

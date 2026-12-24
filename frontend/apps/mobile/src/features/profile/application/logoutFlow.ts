@@ -63,26 +63,33 @@ export function combineOutboxes(sources: readonly OutboxSource[]): Pick<LogoutDe
 
 /** Chủ sở hữu outbox theo từng tính năng, tên hàm đúng như use case tương ứng. */
 export interface OutboxOwners {
-  lesson: { pendingCount(userId: string): Promise<number>; syncPending(userId: string): Promise<unknown> };
-  listening: { pendingCount(userId: string): Promise<number>; syncPending(userId: string): Promise<unknown> };
-  challenge: { pendingCount(userId: string): Promise<number>; syncPending(userId: string): Promise<unknown> };
+  lesson: { pendingCount(userId: string): Promise<number> };
+  listening: { pendingCount(userId: string): Promise<number> };
+  challenge: { pendingCount(userId: string): Promise<number> };
   /** Báo lỗi ứng dụng (`app_report`, UC-31). */
-  settings: { pendingReportCount(userId: string): Promise<number>; syncPendingReports(userId: string): Promise<unknown> };
+  settings: { pendingReportCount(userId: string): Promise<number> };
 }
 
 /**
  * Mọi outbox của learner phải rỗng trước khi đăng xuất hoặc xóa tài khoản (BR-13): Lesson, Listening, Challenge và báo lỗi
- * ứng dụng. Một nơi duy nhất để thêm nguồn mới, dùng cho Cài đặt, Hồ sơ và Xóa tài khoản.
+ * ứng dụng. Một nơi duy nhất để thêm nguồn mới, dùng cho Cài đặt, Hồ sơ và Xóa tài khoản. Mọi outbox được gửi chung một lượt
+ * `POST /sync/push` (UC-14), nên `syncNow` là lần đồng bộ của worker; mỗi nguồn chỉ còn đếm bản chờ.
  */
-export function learnerOutboxes(userId: string, o: OutboxOwners): Pick<LogoutDeps, 'pendingCount' | 'syncPending' | 'pendingKinds'> {
+export function learnerOutboxes(
+  userId: string,
+  o: OutboxOwners,
+  syncNow: () => Promise<unknown>,
+): Pick<LogoutDeps, 'pendingCount' | 'syncPending' | 'pendingKinds'> {
+  const noSync = async () => undefined;
   const combined = combineOutboxes([
-    { pendingCount: () => o.lesson.pendingCount(userId), syncPending: () => o.lesson.syncPending(userId) },
-    { pendingCount: () => o.listening.pendingCount(userId), syncPending: () => o.listening.syncPending(userId) },
-    { pendingCount: () => o.challenge.pendingCount(userId), syncPending: () => o.challenge.syncPending(userId) },
-    { pendingCount: () => o.settings.pendingReportCount(userId), syncPending: () => o.settings.syncPendingReports(userId) },
+    { pendingCount: () => o.lesson.pendingCount(userId), syncPending: noSync },
+    { pendingCount: () => o.listening.pendingCount(userId), syncPending: noSync },
+    { pendingCount: () => o.challenge.pendingCount(userId), syncPending: noSync },
+    { pendingCount: () => o.settings.pendingReportCount(userId), syncPending: noSync },
   ]);
   return {
-    ...combined,
+    pendingCount: combined.pendingCount,
+    syncPending: syncNow,
     pendingKinds: async () => {
       const [lesson, listening, challenge, report] = await Promise.all([
         o.lesson.pendingCount(userId),

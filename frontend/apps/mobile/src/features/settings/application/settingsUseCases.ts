@@ -1,6 +1,7 @@
+import type { OutboxFate } from '../../../core/application/outboxFate';
 import type { IdGeneratorPort } from '../../../core/application/idGenerator';
 import type { AppReportOutbox } from './AppReportOutbox';
-import { flushReports, submitOrQueue, type ReportOutcome } from './reportOutbox';
+import { applyReportFate, submitOrQueue, type ReportOutcome } from './reportOutbox';
 import type { SettingsRepository } from './SettingsRepository';
 import type { AppRatingInput, AppReportInput, NotificationPreference } from './types';
 
@@ -38,7 +39,8 @@ export interface SettingsUseCases extends SettingsRepository {
   newReportId(): string;
   /** Gửi báo lỗi; mất mạng thì xếp hàng gửi sau ('queued'). Server từ chối thì ném lỗi. */
   submitReport(userId: string, input: AppReportInput): Promise<ReportOutcome>;
-  syncPendingReports(userId: string): Promise<number>;
+  /** Ghi số phận của một báo cáo chờ sau sync push: xong hoặc bị từ chối thì bỏ, lỗi tạm thì giữ. */
+  applyReportFate(userId: string, input: AppReportInput, fate: OutboxFate): Promise<void>;
   pendingReportCount(userId: string): Promise<number>;
   isValidAppReport: typeof isValidAppReport;
   isValidRating: typeof isValidRating;
@@ -49,7 +51,7 @@ export function createSettingsUseCases(repo: SettingsRepository, reportOutbox: A
   return {
     newReportId: () => ids.newId(),
     submitReport: (userId, input) => submitOrQueue(userId, input, (i) => repo.reportProblem(i), reportOutbox),
-    syncPendingReports: (userId) => flushReports(userId, (i) => repo.reportProblem(i), reportOutbox),
+    applyReportFate: (userId, input, fate) => applyReportFate(userId, input.reportId, fate, reportOutbox),
     pendingReportCount: async (userId) => (await reportOutbox.pending(userId)).length,
     getNotificationPreference: () => repo.getNotificationPreference(),
     updateNotificationPreference: (patch) => repo.updateNotificationPreference(patch),

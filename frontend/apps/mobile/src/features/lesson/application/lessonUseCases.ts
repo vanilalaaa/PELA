@@ -1,3 +1,4 @@
+import type { OutboxFate } from '../../../core/application/outboxFate';
 import type { AudioPrefetchPort } from '../../../core/application/audio';
 import type { IdGeneratorPort } from '../../../core/application/idGenerator';
 import type { LessonRepository } from './LessonRepository';
@@ -10,7 +11,7 @@ import {
   toSubmitInput,
   type LessonSessionState,
 } from './lessonSession';
-import type { LessonContent, LessonResult } from './types';
+import type { LessonContent, LessonResult, LessonSubmitInput } from './types';
 
 /** Server từ chối hẳn bài nộp quá hạn (K36): báo người học, không gửi lại. */
 const OFFLINE_SESSION_EXPIRED = 'OFFLINE_SESSION_EXPIRED';
@@ -45,8 +46,13 @@ export interface LessonUseCases {
   saveProgress(userId: string, state: LessonSessionState): Promise<void>;
   /** Ghi outbox, xoá phiên dở; online thì nộp ngay. */
   finish(userId: string, content: LessonContent, state: LessonSessionState, online: boolean): Promise<FinishedLesson>;
-  /** Gửi lại mọi bài chờ; trả số bài đã đồng bộ. */
-  syncPending(userId: string): Promise<number>;
+  /**
+   * Ghi số phận của một bài trong outbox sau `POST /sync/push` (UC-14): xong thì lưu kết quả chuẩn của server (BR-23) và
+   * báo `onSynced`; quá hạn thì bỏ và báo `onExpired`; bị từ chối thì ngừng gửi và báo `onRejected`; lỗi tạm thì giữ lại.
+   */
+  applySyncFate(userId: string, input: LessonSubmitInput, fate: OutboxFate): Promise<void>;
+  /** Nghe bài vừa có kết quả chuẩn từ server; trả hàm huỷ. */
+  onSynced(listener: (sessionId: string, result: LessonResult) => void): () => void;
   /** Nghe bài bị bỏ vì nộp quá hạn; trả hàm huỷ. */
   onExpired(listener: (sessionId: string) => void): () => void;
   /** Nghe bài bị server từ chối vì chưa làm đủ câu (LESSON_INCOMPLETE): không gửi lại nữa; trả hàm huỷ. */
@@ -93,6 +99,7 @@ export function createLessonUseCases(
     parseLessonContent(await stores.content.load(userId, lessonId).catch(() => null), lessonId);
 
   const expiredListeners = new Set<(sessionId: string) => void>();
+  const syncedListeners = new Set<(sessionId: string, result: LessonResult) => void>();
   const rejectedListeners = new Set<(sessionId: string) => void>();
   const submitFailed = async (userId: string, sessionId: string, e: unknown) => {
     const code = String((e as { code?: string } | null)?.code ?? 'ERROR');
@@ -165,19 +172,36 @@ export function createLessonUseCases(
         return { ...base, server: null };
       }
     },
-    async syncPending(userId) {
-      const pending = await stores.outbox.pending(userId).catch(() => []);
-      let synced = 0;
-      for (const input of pending) {
-        try {
-          const result = await repo.submit(input);
-          await stores.outbox.markSynced(userId, input.sessionId, result);
-          synced += 1;
-        } catch (e) {
-          await submitFailed(userId, input.sessionId, e);
-        }
+    async applySyncFate(userId, input, fate) {
+      const { sessionId } = input;
+      if (fate.kind === 'done') {
+        const o = fate.outcome ?? {};
+        const result: LessonResult = {
+          lessonId: input.lessonId,
+          correctCount: o.correctCount ?? 0,
+          totalCount: o.totalCount ?? 0,
+          starsEarned: o.starsEarned ?? 0,
+          starsAdded: o.starsAdded ?? 0,
+        };
+        await stores.outbox.markSynced(userId, sessionId, result);
+        syncedListeners.forEach((listener) => listener(sessionId, result));
+        return;
       }
-      return synced;
+      if (fate.kind === 'retry' || fate.kind === 'unanswered') {
+        await stores.outbox.markFailed(userId, sessionId, fate.kind === 'retry' ? fate.code : 'NO_RESULT');
+        return;
+      }
+      if (fate.code === OFFLINE_SESSION_EXPIRED) {
+        await stores.outbox.discard(userId, sessionId);
+        expiredListeners.forEach((listener) => listener(sessionId));
+        return;
+      }
+      await stores.outbox.markRejected(userId, sessionId, fate.code);
+      rejectedListeners.forEach((listener) => listener(sessionId));
+    },
+    onSynced(listener) {
+      syncedListeners.add(listener);
+      return () => void syncedListeners.delete(listener);
     },
     isRejected: (userId, sessionId) => stores.outbox.isRejected(userId, sessionId).catch(() => false),
     onRejected(listener) {

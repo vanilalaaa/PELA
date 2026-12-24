@@ -9,7 +9,7 @@ import type { LessonResult } from '../application/types';
  * tạm tính; có mạng trở lại thì gửi lại outbox rồi đọc lại (BR-13, BR-23).
  */
 export function useLessonResultViewModel(sessionId: string) {
-  const { lesson } = useUseCases();
+  const { lesson, sync } = useUseCases();
   const userId = useSession((s) => s.me?.userId ?? null);
   const online = useOnlineStatus();
   const [server, setServer] = useState<LessonResult | null>(null);
@@ -27,7 +27,7 @@ export function useLessonResultViewModel(sessionId: string) {
       if (await lesson.isRejected(userId, sessionId)) setRejected(true);
       let r = await lesson.result(userId, sessionId);
       if (!r && online) {
-        await lesson.syncPending(userId);
+        await sync.worker.request('manual');
         r = await lesson.result(userId, sessionId);
       }
       if (!active) return;

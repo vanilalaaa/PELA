@@ -62,7 +62,7 @@ import { createApiOnboardingRepository } from '../features/onboarding/infrastruc
 import { createApiPlacementRepository } from '../features/placement/infrastructure/ApiPlacementRepository';
 import { createApiLevelRepository } from '../features/level/infrastructure/ApiLevelRepository';
 import { createAccountUseCases } from '../features/profile/application/accountUseCases';
-import { resetSnapshotResources } from './hooks/useSnapshotResource';
+import { patchSnapshotResources, resetSnapshotResources } from './hooks/useSnapshotResource';
 import { createExpoImagePicker, createExpoImageProcessor } from '../core/infrastructure/image/expoImage';
 import { createSocialUseCases, parseFriendsSnapshot } from '../features/social/application/socialUseCases';
 import { createGamificationUseCases } from '../features/gamification/application/gamificationUseCases';
@@ -79,6 +79,11 @@ import { createWatermelonLevelProgressStore } from '../features/level/infrastruc
 import { useSession } from './session/sessionStore';
 import { onlineManager } from '@tanstack/react-query';
 import { createSyncUseCases } from '../features/sync/application/syncUseCases';
+import { createSyncOutbox } from '../features/sync/application/outboxRecords';
+import { createApiSyncPushSource } from '../features/sync/infrastructure/ApiSyncPushSource';
+import { createWatermelonDeviceIdStore } from '../features/sync/infrastructure/WatermelonDeviceIdStore';
+import { createWatermelonOutboxRows } from '../features/sync/infrastructure/WatermelonOutboxRows';
+import { applyCanonical } from '../core/application/canonical';
 import { createApiSyncPullSource } from '../features/sync/infrastructure/ApiSyncPullSource';
 import { createWatermelonLocalRoadmap, createWatermelonSyncStore } from '../features/sync/infrastructure/WatermelonSyncStore';
 import { FEATURES, resolveDataSource, type DataSource, type FeatureName } from './config/dataSources';
@@ -311,6 +316,17 @@ export const useCases: UseCases = {
     store: createWatermelonSyncStore(getDatabase),
     now: () => Date.now(),
     isOnline: () => onlineManager.isOnline(),
+    push: {
+      source: createApiSyncPushSource(clientFor('sync')),
+      deviceId: createWatermelonDeviceIdStore(getDatabase, () => idGenerator.newId()),
+      outbox: createSyncOutbox(createWatermelonOutboxRows(getDatabase), {
+        lesson: (userId, input, fate) => useCases.lesson.applySyncFate(userId, input, fate),
+        challenge: (userId, submission, fate) => useCases.challenge.applySyncFate(userId, submission, fate),
+        listening: (userId, input, fate) => useCases.listening.applySyncFate(userId, input, fate),
+        report: (userId, input, fate) => useCases.settings.applyReportFate(userId, input, fate),
+      }),
+    },
+    onCanonical: (userId, canonical) => patchSnapshotResources(['home', 'profile'], userId, (data) => applyCanonical(data, canonical)),
     lessons: {
       readRoadmap: createWatermelonLocalRoadmap(getDatabase),
       hasContent: (userId, lessonId) => useCases.lesson.hasContent(userId, lessonId),

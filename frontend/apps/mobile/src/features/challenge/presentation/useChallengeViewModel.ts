@@ -18,7 +18,7 @@ export interface ChallengeFeedback {
 
 /** ViewModel phiên Thử thách (36, UC-08/09). Chấm tạm và lưu tiến độ ở application; sao và streak do server trả. */
 export function useChallengeViewModel(type: ChallengeType) {
-  const { challenge, audio } = useUseCases();
+  const { challenge, audio, sync } = useUseCases();
   const userId = useSession((s) => s.me?.userId ?? null);
   const online = useOnlineStatus();
   const [session, setSession] = useState<ChallengeSession | null>(null);
@@ -179,7 +179,7 @@ export function useChallengeViewModel(type: ChallengeType) {
       await challenge.restart();
       await load();
     },
-    syncNow: () => (userId ? void challenge.syncPending(userId).catch(() => undefined) : undefined),
+    syncNow: () => void sync.worker.request('manual').catch(() => undefined),
     select: (value: Selection | null) => {
       if (itemId) setChosen({ itemId, value });
     },

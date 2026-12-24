@@ -1,8 +1,9 @@
+import type { OutboxFate } from '../../../core/application/outboxFate';
 import { readErrorWait } from '../../../core/application/errorWait';
 import type { SnapshotStore } from '../../../core/application/snapshot';
 import type { ChallengeOutbox } from './ChallengeOutbox';
 import type { ChallengeRepository } from './ChallengeRepository';
-import { isResumable, localDay, wordsToReview, toOpenError, type ChallengeOpenError, type ChallengeProgress } from './challengeSession';
+import { isResumable, localDay, wordsToReview, toOpenError, type ChallengeOpenError, type ChallengeProgress, type ChallengeSubmission } from './challengeSession';
 import type { ChallengeAnswer, ChallengeResult, ChallengeSession, ChallengeType, PracticeHub, ReviewWord } from './types';
 
 export interface ChallengeStores {
@@ -20,6 +21,9 @@ export type SubmitOutcome = { kind: 'graded'; result: ChallengeResult } | { kind
 
 /** 422 `CHALLENGE_INCOMPLETE`: còn câu chưa trả lời. Mọi 422 đều là lỗi vĩnh viễn (gửi lại cùng đáp án vẫn bị từ chối). */
 export const CHALLENGE_INCOMPLETE = 'CHALLENGE_INCOMPLETE';
+
+/** Mã từ chối của push nghĩa là bài thiếu câu (như 422 khi nộp thẳng): giữ bản ghi kèm mã, không gửi lại. */
+const PERMANENT_INCOMPLETE = new Set([CHALLENGE_INCOMPLETE, 'VALIDATION_FAILED']);
 /** 409: cùng ngày đã có phiên khác hoàn thành (K10); `details` = {starsEarned, correctCount, totalCount}. */
 export const ALREADY_COMPLETED = 'ALREADY_COMPLETED';
 
@@ -71,8 +75,12 @@ export interface ChallengeUseCases {
   saveProgress(userId: string, sessionId: string, answers: ChallengeAnswer[]): Promise<void>;
   /** Ghi vào hàng chờ rồi gửi ngay nếu `online`; chấm và sao luôn do server (BR-23). */
   submit(userId: string, sessionId: string, answers: ChallengeAnswer[], online: boolean): Promise<SubmitOutcome>;
-  /** Gửi lại mọi bài chờ; trả số bài đã đồng bộ. */
-  syncPending(userId: string): Promise<number>;
+  /**
+   * Ghi số phận của một bài trong outbox sau `POST /sync/push` (UC-14): xong thì ghi kết quả chuẩn, bỏ khỏi hàng chờ và báo
+   * `onSynced`; bị từ chối vì thiếu câu (CHALLENGE_INCOMPLETE, VALIDATION_FAILED) thì ngừng gửi và báo `incomplete`; từ chối
+   * khác (phiên không còn, quá hạn, sai luật) thì bỏ và báo `gone`; lỗi tạm thì giữ lại.
+   */
+  applySyncFate(userId: string, submission: ChallengeSubmission, fate: OutboxFate): Promise<void>;
   pendingCount(userId: string): Promise<number>;
   /** Báo khi một bài chờ được server chấm; trả hàm huỷ theo dõi. */
   onSynced(listener: (result: ChallengeResult) => void): () => void;
@@ -193,22 +201,35 @@ export function createChallengeUseCases(
         throw e;
       }
     },
-    async syncPending(userId) {
-      let synced = 0;
-      for (const item of await stores.outbox.pending(userId)) {
-        if (held()) break;
-        try {
-          await send(userId, item.sessionId, item.answers);
-          synced += 1;
-        } catch (e) {
-          const fate = handleFailure(e);
-          if (fate.kind === 'incomplete') await reject(userId, item.sessionId, fate.code);
-          else if (fate.kind === 'gone') await remove(userId, item.sessionId);
-          else continue;
-          rejectedListeners.forEach((l) => l(item.sessionId, fate.kind as RejectReason));
-        }
+    async applySyncFate(userId, { sessionId, answers }, fate) {
+      if (fate.kind === 'retry' || fate.kind === 'unanswered') return;
+      if (fate.kind === 'drop') {
+        const reason: RejectReason = PERMANENT_INCOMPLETE.has(fate.code) ? 'incomplete' : 'gone';
+        if (reason === 'incomplete') await reject(userId, sessionId, fate.code);
+        else await remove(userId, sessionId);
+        rejectedListeners.forEach((l) => l(sessionId, reason));
+        return;
       }
-      return synced;
+      const o = fate.outcome ?? {};
+      const cached = await stores.session.load(userId).catch(() => null);
+      const known = cached?.sessionId === sessionId ? cached : null;
+      const starsEarned = o.starsEarned ?? 0;
+      await settle(
+        userId,
+        {
+          sessionId,
+          type: known?.type ?? 'daily',
+          correctCount: o.correctCount ?? 0,
+          totalCount: o.totalCount ?? known?.items.length ?? 0,
+          starsEarned,
+          maxStars: Math.max(known?.maxStars ?? 5, starsEarned),
+          currentStreak: null,
+          reviewCardsUpdated: 0,
+          alreadyCompleted: fate.status === 'duplicate',
+          reviewWords: null,
+        },
+        answers,
+      );
     },
     pendingCount: async (userId) => (await stores.outbox.pending(userId)).length,
     onSynced(listener) {

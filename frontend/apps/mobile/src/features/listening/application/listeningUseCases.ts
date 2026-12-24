@@ -1,4 +1,5 @@
 import type { AudioPrefetchPort } from '../../../core/application/audio';
+import type { OutboxFate } from '../../../core/application/outboxFate';
 import { isAudioReady, toListeningError, type ListeningError } from './listeningErrors';
 import { provisionalScore, startSession, type ListeningSessionState } from './listeningSession';
 import type { IdGeneratorPort } from '../../../core/application/idGenerator';
@@ -33,8 +34,12 @@ export interface ListeningUseCases {
   prefetchClips(userId: string, clipIds: readonly string[]): Promise<void>;
   /** Ghi vào outbox rồi gửi ngay nếu `online`; lỗi thì bài ở lại hàng đợi. Chấm và sao luôn do server (BR-23). */
   submit(userId: string, clip: ListeningClip, input: ListeningSubmitInput, online: boolean): Promise<SubmitOutcome>;
-  /** Gửi lại mọi bài chờ; trả số bài đã đồng bộ. */
-  syncPending(userId: string): Promise<number>;
+  /**
+   * Ghi số phận của một bài trong outbox sau `POST /sync/push` (UC-14). Xong thì lấy kết quả đầy đủ (từng câu, lời thoại) bằng
+   * cách gửi lại cùng `sessionId` (idempotent, không cộng thêm sao, BR-23) rồi báo `onSynced`; lấy không được thì giữ lại để lần
+   * sau thử tiếp. Lỗi tạm thì giữ; bị từ chối vĩnh viễn thì bỏ khỏi hàng đợi.
+   */
+  applySyncFate(userId: string, input: ListeningSubmitInput, fate: OutboxFate): Promise<void>;
   /** Số bài nghe còn trong outbox chưa đồng bộ (BR-13). */
   pendingCount(userId: string): Promise<number>;
   /** Kết quả server đã chấm cho phiên (sau khi đồng bộ); null khi chưa có. */
@@ -146,20 +151,18 @@ export function createListeningUseCases(
       }
     },
     start: (clip) => startSession(ids.newId(), clip, now().toISOString()),
-    async syncPending(userId) {
-      const pending = await stores.outbox.pending(userId).catch(() => []);
-      let synced = 0;
-      for (const input of pending) {
-        try {
-          const result = await repo.submit(input);
-          await stores.outbox.markSynced(userId, input.sessionId, result);
-          synced += 1;
-          emit(input.sessionId, result);
-        } catch (e) {
-          await stores.outbox.markFailed(userId, input.sessionId, String((e as { code?: string })?.code ?? 'ERROR')).catch(() => undefined);
-        }
+    async applySyncFate(userId, input, fate) {
+      const failed = (code: string) => stores.outbox.markFailed(userId, input.sessionId, code).catch(() => undefined);
+      if (fate.kind === 'unanswered') return failed('NO_RESULT');
+      if (fate.kind === 'retry') return failed(fate.code);
+      if (fate.kind === 'drop') return stores.outbox.discard(userId, input.sessionId);
+      try {
+        const result = await repo.submit(input);
+        await stores.outbox.markSynced(userId, input.sessionId, result);
+        emit(input.sessionId, result);
+      } catch (e) {
+        await failed(String((e as { code?: string })?.code ?? 'ERROR'));
       }
-      return synced;
     },
     pendingCount: async (userId) => (await stores.outbox.pending(userId)).length,
     result: (userId, sessionId) => stores.outbox.result(userId, sessionId).catch(() => null),
