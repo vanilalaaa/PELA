@@ -99,6 +99,14 @@ describe('lessonUseCases', () => {
     expect(prefetched).toEqual(['mock://audio/uncle']);
   });
 
+  it('hasContent: false trước khi tải, true sau khi tải sẵn; theo từng người học', async () => {
+    const { uc } = setup();
+    expect(await uc.hasContent('u1', content.lessonId)).toBe(false);
+    await uc.prefetch('u1', content.lessonId);
+    expect(await uc.hasContent('u1', content.lessonId)).toBe(true);
+    expect(await uc.hasContent('u2', content.lessonId)).toBe(false);
+  });
+
   it('finish online: ghi outbox, nộp, đánh dấu synced, xoá phiên dở', async () => {
     const { uc, calls, out, progressMap } = setup();
     const o = await uc.open('u1', content.lessonId, true);

@@ -80,7 +80,7 @@ import { useSession } from './session/sessionStore';
 import { onlineManager } from '@tanstack/react-query';
 import { createSyncUseCases } from '../features/sync/application/syncUseCases';
 import { createApiSyncPullSource } from '../features/sync/infrastructure/ApiSyncPullSource';
-import { createWatermelonSyncStore } from '../features/sync/infrastructure/WatermelonSyncStore';
+import { createWatermelonLocalRoadmap, createWatermelonSyncStore } from '../features/sync/infrastructure/WatermelonSyncStore';
 import { FEATURES, resolveDataSource, type DataSource, type FeatureName } from './config/dataSources';
 import { createMockWiring } from './mockWiring';
 import type { DevMockTools } from './mockWiringTypes';
@@ -311,6 +311,11 @@ export const useCases: UseCases = {
     store: createWatermelonSyncStore(getDatabase),
     now: () => Date.now(),
     isOnline: () => onlineManager.isOnline(),
+    lessons: {
+      readRoadmap: createWatermelonLocalRoadmap(getDatabase),
+      hasContent: (userId, lessonId) => useCases.lesson.hasContent(userId, lessonId),
+      prefetch: (userId, lessonId) => useCases.lesson.prefetch(userId, lessonId),
+    },
   }),
   level: createLevelUseCases(
     createApiLevelRepository(clientFor('level')),

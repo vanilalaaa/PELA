@@ -1,5 +1,6 @@
 import { Q, type Database, type Model } from '@nozbe/watermelondb';
 import type { ApplyPageInput, SyncLocalStore, SyncPullState } from '../application/syncPull';
+import type { LocalRoadmap, LocalTopic } from '../application/lessonPrefetch';
 import type { SyncTableName } from '../application/syncPullTypes';
 import { LOCAL_TABLE, toRawColumns } from './syncRowMapper';
 
@@ -57,5 +58,25 @@ export function createWatermelonSyncStore(getDatabase: () => Promise<Database>):
       });
       await database.localStorage.set(SYNC_PULL_STATE_KEY, input.next);
     },
+  };
+}
+
+/** Topic, Lesson và tiến độ đã kéo về máy, để chọn bài tải sẵn (lessonPrefetch.ts). */
+export function createWatermelonLocalRoadmap(getDatabase: () => Promise<Database>): (userId: string) => Promise<LocalRoadmap> {
+  return async (userId) => {
+    const database = await getDatabase();
+    const rows = async (table: string, ...where: Q.Clause[]) => (await database.get<RawRecord>(table).query(...where).fetch()).map((r) => r._raw);
+    const [topics, topicProgress, lessons, lessonProgress] = await Promise.all([
+      rows('topic'),
+      rows('topic_progress', Q.where('user_id', userId)),
+      rows('lesson'),
+      rows('lesson_progress', Q.where('user_id', userId)),
+    ]);
+    const topicStatus = new Map(topicProgress.map((p) => [String(p.topic_id), p.status as LocalTopic['status']]));
+    const done = new Set(lessonProgress.filter((p) => p.status === 'completed').map((p) => String(p.lesson_id)));
+    return {
+      topics: topics.map((t) => ({ topicId: String(t.id), orderIndex: Number(t.order_index), status: topicStatus.get(String(t.id)) ?? null })),
+      lessons: lessons.map((l) => ({ lessonId: String(l.id), topicId: String(l.topic_id), orderIndex: Number(l.order_index), completed: done.has(String(l.id)) })),
+    };
   };
 }

@@ -40,6 +40,8 @@ export interface LessonUseCases {
   open(userId: string, lessonId: string, online: boolean): Promise<OpenedLesson>;
   /** Tải sẵn nội dung để học offline (vd. bài "Tiếp tục học"). Lỗi bỏ qua. */
   prefetch(userId: string, lessonId: string): Promise<LessonContent | null>;
+  /** Máy đã có nội dung bài (đã mở hoặc đã tải sẵn). */
+  hasContent(userId: string, lessonId: string): Promise<boolean>;
   saveProgress(userId: string, state: LessonSessionState): Promise<void>;
   /** Ghi outbox, xoá phiên dở; online thì nộp ngay. */
   finish(userId: string, content: LessonContent, state: LessonSessionState, online: boolean): Promise<FinishedLesson>;
@@ -144,6 +146,7 @@ export function createLessonUseCases(
         return null;
       }
     },
+    hasContent: async (userId, lessonId) => (await cached(userId, lessonId)) !== null,
     saveProgress: (userId, state) => stores.progress.save(userId, state.lessonId, state).catch(() => undefined),
     async finish(userId, content, state, online) {
       const input = toSubmitInput(state, now().toISOString());

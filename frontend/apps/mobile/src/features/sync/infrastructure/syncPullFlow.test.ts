@@ -6,7 +6,8 @@ import { createMemoryTokenStore } from '../../../core/infrastructure/http/tokenS
 import { createTestDatabase } from '../../../test/createTestDatabase';
 import { pullChanges } from '../application/syncPull';
 import { createApiSyncPullSource } from './ApiSyncPullSource';
-import { createWatermelonSyncStore } from './WatermelonSyncStore';
+import { selectLessonsToPrefetch } from '../application/lessonPrefetch';
+import { createWatermelonLocalRoadmap, createWatermelonSyncStore } from './WatermelonSyncStore';
 import { registerSyncPullHandlers } from './mock/syncPullHandlers';
 
 const ME = '6f1c2a3b-0000-4000-8000-000000000001';
@@ -30,6 +31,14 @@ describe('kéo đồng bộ từ server giả vào WatermelonDB', () => {
     expect(full.vocabulary).toBeGreaterThan(0);
     expect(full.streak).toBe(1);
 
+    // Chọn bài tải sẵn từ dữ liệu vừa kéo: Topic đầu của cấp, bài theo thứ tự.
+    const local = await createWatermelonLocalRoadmap(async () => db)(ME);
+    expect(local.topics.length).toBe(full.topic);
+    const picked = selectLessonsToPrefetch(local);
+    const firstTopic = [...local.topics].sort((a, b) => a.orderIndex - b.orderIndex)[0]!.topicId;
+    expect(picked.length).toBeGreaterThan(0);
+    expect(local.lessons.find((l) => l.lessonId === picked[0])!.topicId).toBe(firstTopic);
+
     const paged = createTestDatabase();
     const small = { source: { pull: (since: string | null) => deps.source.pull(since, 25) }, store: createWatermelonSyncStore(async () => paged) };
     const server2Pages = await pullChanges(small, ME);
@@ -44,5 +53,7 @@ describe('kéo đồng bộ từ server giả vào WatermelonDB', () => {
     expect(after.records).toBeGreaterThan(0);
     const progress = await db.get('lesson_progress').query().fetch();
     expect(progress.map((p) => (p as unknown as { _raw: Record<string, unknown> })._raw)).toContainEqual(expect.objectContaining({ lesson_id: lessonId, stars_earned: 5, user_id: ME }));
+    // Bài đã xong không còn được chọn tải sẵn.
+    expect(selectLessonsToPrefetch(await createWatermelonLocalRoadmap(async () => db)(ME))).not.toContain(lessonId);
   });
 });
