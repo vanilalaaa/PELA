@@ -11,7 +11,6 @@ import com.pela.shared.domain.CefrLevel;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -36,98 +35,93 @@ public class JdbcRoadmapReadAdapter implements RoadmapReadPort {
         this.named = named;
     }
 
+    /**
+     * Mỗi dòng là một Lesson; Topic chưa có Lesson phát hành vẫn có một dòng với lesson_id null. Lượt Final Test chỉ đếm
+     * trong chu kỳ hiện tại của topic_progress.
+     */
+    private static final String LEVEL = """
+            SELECT t.topic_id, t.cefr_level, t.name, t.order_index AS topic_order,
+                   tp.status AS topic_status, tp.unlock_cycle, tp.stars_earned_since_lock, tp.locked_at, tp.completed_at,
+                   COALESCE(a.attempts, 0) AS attempts,
+                   l.lesson_id, l.order_index AS lesson_order, l.new_word_count,
+                   lp.status AS lesson_status, lp.stars_earned, lp.resume_state::text AS resume_state
+            FROM topic t
+            LEFT JOIN topic_progress tp ON tp.topic_id = t.topic_id AND tp.user_id = :user
+            LEFT JOIN (SELECT topic_id, unlock_cycle, count(*) AS attempts FROM final_test_attempt
+                       WHERE user_id = :user GROUP BY topic_id, unlock_cycle) a
+                   ON a.topic_id = t.topic_id AND a.unlock_cycle = COALESCE(tp.unlock_cycle, 1)
+            LEFT JOIN lesson l ON l.topic_id = t.topic_id AND l.status = 'published'
+            LEFT JOIN lesson_progress lp ON lp.lesson_id = l.lesson_id AND lp.user_id = :user
+            WHERE t.status = 'published' AND t.cefr_level = %s
+            ORDER BY t.order_index, t.topic_id, l.order_index
+            """;
+    private static final String BY_LEVEL = LEVEL.formatted(":level");
+    private static final String BY_TOPIC = LEVEL.formatted(
+            "(SELECT cefr_level FROM topic WHERE topic_id = :topic AND status = 'published')");
+    private static final String BY_LESSON = LEVEL.formatted("""
+            (SELECT pt.cefr_level FROM lesson pl JOIN topic pt ON pt.topic_id = pl.topic_id AND pt.status = 'published'
+             WHERE pl.lesson_id = :lesson AND pl.status = 'published')""");
+
+    @Override
+    public LevelContent level(UUID userId, CefrLevel level) {
+        return read(BY_LEVEL, new MapSqlParameterSource("user", userId).addValue("level", level.name()))
+                .orElseGet(() -> new LevelContent(level, List.of(), Map.of(), Map.of(), Map.of(), Map.of()));
+    }
+
+    @Override
+    public Optional<LevelContent> levelOfTopic(UUID userId, UUID topicId) {
+        return read(BY_TOPIC, new MapSqlParameterSource("user", userId).addValue("topic", topicId));
+    }
+
+    @Override
+    public Optional<LevelContent> levelOfLesson(UUID userId, UUID lessonId) {
+        return read(BY_LESSON, new MapSqlParameterSource("user", userId).addValue("lesson", lessonId));
+    }
+
+    private Optional<LevelContent> read(String sql, MapSqlParameterSource params) {
+        Map<UUID, RoadmapTopic> topics = new LinkedHashMap<>();
+        Map<UUID, List<RoadmapLesson>> lessons = new HashMap<>();
+        Map<UUID, TopicProgress> topicProgress = new HashMap<>();
+        Map<UUID, LessonProgress> lessonProgress = new HashMap<>();
+        Map<UUID, Integer> attempts = new HashMap<>();
+        named.query(sql, params, rs -> {
+            UUID topicId = rs.getObject("topic_id", UUID.class);
+            if (!topics.containsKey(topicId)) {
+                topics.put(topicId, new RoadmapTopic(topicId, CefrLevel.of(rs.getString("cefr_level")),
+                        rs.getString("name"), rs.getInt("topic_order")));
+                attempts.put(topicId, rs.getInt("attempts"));
+                if (rs.getString("topic_status") != null) {
+                    topicProgress.put(topicId, new TopicProgress(topicId, rs.getString("topic_status"),
+                            rs.getInt("unlock_cycle"), rs.getInt("stars_earned_since_lock"),
+                            instant(rs.getTimestamp("locked_at")), instant(rs.getTimestamp("completed_at"))));
+                }
+            }
+            UUID lessonId = rs.getObject("lesson_id", UUID.class);
+            if (lessonId == null) {
+                return;
+            }
+            lessons.computeIfAbsent(topicId, k -> new ArrayList<>()).add(new RoadmapLesson(lessonId, topicId,
+                    rs.getInt("lesson_order"), rs.getInt("new_word_count")));
+            if (rs.getString("lesson_status") != null) {
+                Integer[] progress = progress(rs.getString("resume_state"));
+                lessonProgress.put(lessonId, new LessonProgress(lessonId, rs.getString("lesson_status"),
+                        (Integer) rs.getObject("stars_earned"), progress[0], progress[1]));
+            }
+        });
+        if (topics.isEmpty()) {
+            return Optional.empty();
+        }
+        List<RoadmapTopic> ordered = List.copyOf(topics.values());
+        return Optional.of(new LevelContent(ordered.getFirst().level(), ordered, lessons, topicProgress, lessonProgress,
+                attempts));
+    }
+
     @Override
     public List<RoadmapTopic> publishedTopics(CefrLevel level) {
         return jdbc.query("SELECT topic_id, cefr_level, name, order_index FROM topic "
                         + "WHERE cefr_level = ? AND status = 'published' ORDER BY order_index",
                 (rs, i) -> new RoadmapTopic(rs.getObject(1, UUID.class), CefrLevel.of(rs.getString(2)), rs.getString(3),
                         rs.getInt(4)), level.name());
-    }
-
-    @Override
-    public Optional<RoadmapTopic> publishedTopic(UUID topicId) {
-        return jdbc.query("SELECT topic_id, cefr_level, name, order_index FROM topic WHERE topic_id = ? AND status = 'published'",
-                (rs, i) -> new RoadmapTopic(rs.getObject(1, UUID.class), CefrLevel.of(rs.getString(2)), rs.getString(3),
-                        rs.getInt(4)), topicId).stream().findFirst();
-    }
-
-    @Override
-    public Map<UUID, List<RoadmapLesson>> publishedLessons(Collection<UUID> topicIds) {
-        Map<UUID, List<RoadmapLesson>> result = new LinkedHashMap<>();
-        if (topicIds.isEmpty()) {
-            return result;
-        }
-        named.query("""
-                SELECT lesson_id, topic_id, order_index, new_word_count FROM lesson
-                WHERE topic_id IN (:ids) AND status = 'published' ORDER BY topic_id, order_index
-                """, new MapSqlParameterSource("ids", topicIds), rs -> {
-            RoadmapLesson l = new RoadmapLesson(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getInt(3),
-                    rs.getInt(4));
-            result.computeIfAbsent(l.topicId(), k -> new ArrayList<>()).add(l);
-        });
-        return result;
-    }
-
-    @Override
-    public Optional<RoadmapLesson> publishedLesson(UUID lessonId) {
-        return jdbc.query("""
-                SELECT l.lesson_id, l.topic_id, l.order_index, l.new_word_count FROM lesson l
-                JOIN topic t ON t.topic_id = l.topic_id AND t.status = 'published'
-                WHERE l.lesson_id = ? AND l.status = 'published'
-                """, (rs, i) -> new RoadmapLesson(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getInt(3),
-                rs.getInt(4)), lessonId).stream().findFirst();
-    }
-
-    @Override
-    public Map<UUID, TopicProgress> topicProgress(UUID userId, Collection<UUID> topicIds) {
-        Map<UUID, TopicProgress> result = new HashMap<>();
-        if (topicIds.isEmpty()) {
-            return result;
-        }
-        named.query("""
-                SELECT topic_id, status, unlock_cycle, stars_earned_since_lock, locked_at, completed_at
-                FROM topic_progress WHERE user_id = :user AND topic_id IN (:ids)
-                """, new MapSqlParameterSource("user", userId).addValue("ids", topicIds), rs -> {
-            UUID id = rs.getObject(1, UUID.class);
-            result.put(id, new TopicProgress(id, rs.getString(2), rs.getInt(3), rs.getInt(4),
-                    instant(rs.getTimestamp(5)), instant(rs.getTimestamp(6))));
-        });
-        return result;
-    }
-
-    @Override
-    public Map<UUID, LessonProgress> lessonProgress(UUID userId, Collection<UUID> lessonIds) {
-        Map<UUID, LessonProgress> result = new HashMap<>();
-        if (lessonIds.isEmpty()) {
-            return result;
-        }
-        named.query("""
-                SELECT lesson_id, status, stars_earned, resume_state::text FROM lesson_progress
-                WHERE user_id = :user AND lesson_id IN (:ids)
-                """, new MapSqlParameterSource("user", userId).addValue("ids", lessonIds), rs -> {
-            UUID id = rs.getObject(1, UUID.class);
-            Integer[] progress = progress(rs.getString(4));
-            result.put(id, new LessonProgress(id, rs.getString(2), (Integer) rs.getObject(3), progress[0], progress[1]));
-        });
-        return result;
-    }
-
-    @Override
-    public Map<UUID, Integer> finalTestAttemptsInCycle(UUID userId, Collection<UUID> topicIds) {
-        Map<UUID, Integer> result = new HashMap<>();
-        if (topicIds.isEmpty()) {
-            return result;
-        }
-        named.query("""
-                SELECT a.topic_id, count(*) FROM final_test_attempt a
-                LEFT JOIN topic_progress tp ON tp.user_id = a.user_id AND tp.topic_id = a.topic_id
-                WHERE a.user_id = :user AND a.topic_id IN (:ids) AND a.unlock_cycle = COALESCE(tp.unlock_cycle, 1)
-                GROUP BY a.topic_id
-                """, new MapSqlParameterSource("user", userId).addValue("ids", topicIds),
-                rs -> {
-                    result.put(rs.getObject(1, UUID.class), rs.getInt(2));
-                });
-        return result;
     }
 
     /** resume_state do app gửi (PUT /lessons/{id}/progress): đọc {@code passed}, {@code total} nếu là số. */

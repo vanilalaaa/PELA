@@ -151,26 +151,27 @@ public class JdbcWritingSubmissionAdapter implements WritingSubmissionPort {
             if (updated == 0) {
                 return false; // Đã được chấm ở nơi khác
             }
-            for (IssueRecord r : g.issues()) {
-                var i = r.issue();
-                jdbc.update("""
-                        INSERT INTO writing_issue (issue_id, submission_id, sentence_index, start_offset, end_offset,
-                                                   original, suggestion, category, severity, explanation_vi, detected_by)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'llm')
-                        """, r.issueId(), g.submissionId(), i.sentenceIndex(), i.start(), i.end(), i.original(),
-                        i.suggestion(), i.category().dbValue(), i.severity().dbValue(), i.explanationVi());
-            }
-            for (SuggestionToSave s : g.suggestions()) {
-                var w = s.word();
-                jdbc.update("""
-                        INSERT INTO writing_vocab_suggestion (suggestion_id, submission_id, user_id, learner_form, word,
-                                                              reason, meaning_vi, cefr_level, vocab_id, status, review_card_id)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                        ON CONFLICT (submission_id, word) DO NOTHING
-                        """, s.suggestionId(), g.submissionId(), s.userId(), w.learnerForm(), w.word(),
-                        w.reason().dbValue(), w.meaningVi(), w.cefrLevel() == null ? null : w.cefrLevel().name(),
-                        s.vocabId(), s.status(), s.reviewCardId());
-            }
+            jdbc.batchUpdate("""
+                    INSERT INTO writing_issue (issue_id, submission_id, sentence_index, start_offset, end_offset,
+                                               original, suggestion, category, severity, explanation_vi, detected_by)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'llm')
+                    """, g.issues().stream().map(r -> new Object[] {
+                            r.issueId(), g.submissionId(), r.issue().sentenceIndex(), r.issue().start(),
+                            r.issue().end(), r.issue().original(), r.issue().suggestion(),
+                            r.issue().category().dbValue(), r.issue().severity().dbValue(),
+                            r.issue().explanationVi()})
+                            .toList());
+            jdbc.batchUpdate("""
+                    INSERT INTO writing_vocab_suggestion (suggestion_id, submission_id, user_id, learner_form, word,
+                                                          reason, meaning_vi, cefr_level, vocab_id, status, review_card_id)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT (submission_id, word) DO NOTHING
+                    """, g.suggestions().stream().map(s -> new Object[] {
+                            s.suggestionId(), g.submissionId(), s.userId(), s.word().learnerForm(), s.word().word(),
+                            s.word().reason().dbValue(), s.word().meaningVi(),
+                            s.word().cefrLevel() == null ? null : s.word().cefrLevel().name(), s.vocabId(),
+                            s.status(), s.reviewCardId()})
+                            .toList());
             return true;
         }));
     }

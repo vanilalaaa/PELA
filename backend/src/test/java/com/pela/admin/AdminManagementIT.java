@@ -18,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.pela.identity.application.port.in.UserAdministrationUseCase;
+import com.pela.identity.application.port.out.SupabaseAuthException;
 import com.pela.identity.application.port.out.SupabaseAuthPort;
 import com.pela.shared.application.port.out.EmailPort;
 import com.pela.shared.application.port.out.StoragePort;
@@ -350,6 +351,47 @@ class AdminManagementIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.total").value(8));
     }
 
+    /** API-83: from/to là ngày theo giờ Việt Nam, tính cả hai đầu. */
+    @Test
+    void activityLogFiltersByDateRange() throws Exception {
+        log("topic.publish", "topic", null, null);
+        log("topic.delete", "topic", null, null);
+        log("question.retire", "question_bank", null, null);
+        at("topic.publish", "2026-03-10T00:00:00+07:00");
+        at("topic.delete", "2026-03-12T23:59:59+07:00");
+        at("question.retire", "2026-03-13T00:00:00+07:00");
+
+        activityLog("2026-03-10", "2026-03-12").value(2);
+        activityLog("2026-03-13", null).value(1);
+        activityLog(null, "2026-03-10").value(1);
+        call(admin, get("/v1/admin/activity-log").param("adminId", admin.toString()).param("actionType", "topic.delete")
+                        .param("from", "2026-03-10").param("to", "2026-03-12"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1));
+    }
+
+    private void at(String type, String time) {
+        jdbc.update("UPDATE admin_action_log SET acted_at = ?::timestamptz WHERE admin_id = ? AND action_type = ?", time,
+                admin, type);
+    }
+
+    private ActivityTotal activityLog(String from, String to) {
+        return expected -> {
+            var request = get("/v1/admin/activity-log").param("adminId", admin.toString());
+            if (from != null) {
+                request.param("from", from);
+            }
+            if (to != null) {
+                request.param("to", to);
+            }
+            call(admin, request).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(expected))
+                    .andExpect(jsonPath("$.items.length()").value(expected));
+        };
+    }
+
+    private interface ActivityTotal {
+        void value(int expected) throws Exception;
+    }
+
     private void log(String type, String entity, String id, String detail) {
         jdbc.update("INSERT INTO admin_action_log (admin_id, action_type, target_entity, target_id, detail) "
                 + "VALUES (?, ?, ?, ?, ?::jsonb)", admin, type, entity, id, detail);
@@ -631,6 +673,28 @@ class AdminManagementIT extends PostgresIntegrationTest {
 
     void purgeScreenshots() {
         feedback.purgeClosedScreenshots();
+    }
+
+    /** API-85: learner tạo bằng SQL không có trong Supabase Auth. */
+    @Test
+    void accountMissingInSupabaseAuthIsNotLeftInTheQueue() throws Exception {
+        SupabaseAuthException missing = new SupabaseAuthException(SupabaseAuthException.Reason.USER_NOT_FOUND, "404");
+        doThrow(missing).when(supabase).setBan(eq(learner), anyString());
+        json(admin, post("/v1/admin/users/suspend"), "{\"userIds\":[\"" + learner + "\"],\"days\":1,\"reason\":\"x\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.succeeded[0].authSync").value("done"));
+        call(learner, get("/v1/me")).andExpect(status().isForbidden());
+        assertThat(pendingBans()).isZero();
+
+        // Tác vụ kẹt từ trước khi sửa cũng được dọn ở lần thử lại kế tiếp
+        jdbc.update("INSERT INTO auth_ban_sync (user_id, action, attempts, next_attempt_at) "
+                + "VALUES (?, 'unban', 5, now() - interval '1 minute')", learner);
+        administration.retryAuthSync();
+        assertThat(pendingBans()).isZero();
+    }
+
+    private Integer pendingBans() {
+        return jdbc.queryForObject("SELECT count(*) FROM auth_ban_sync WHERE user_id = ?", Integer.class, learner);
     }
 
     @Test

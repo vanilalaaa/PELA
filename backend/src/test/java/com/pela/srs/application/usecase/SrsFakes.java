@@ -110,12 +110,14 @@ final class SrsFakes {
         }
 
         @Override
-        public void saveReview(UUID cardId, Sm2State state, CardStatus status, LocalDate nextReviewDate,
-                Instant reviewedAt) {
-            Card old = poolByVocab.values().stream().filter(c -> c.cardId().equals(cardId)).findFirst().orElseThrow();
-            poolByVocab.put(old.vocabId(), new Card(cardId, old.vocabId(), state, status));
-            nextReview.put(old.vocabId(), nextReviewDate);
-            saveOrder.add(old.vocabId());
+        public void saveReviews(List<ReviewUpdate> updates) {
+            for (ReviewUpdate u : updates) {
+                Card old = poolByVocab.values().stream().filter(c -> c.cardId().equals(u.cardId())).findFirst()
+                        .orElseThrow();
+                poolByVocab.put(old.vocabId(), new Card(u.cardId(), old.vocabId(), u.state(), u.status()));
+                nextReview.put(old.vocabId(), u.nextReviewDate());
+                saveOrder.add(old.vocabId());
+            }
         }
 
         @Override

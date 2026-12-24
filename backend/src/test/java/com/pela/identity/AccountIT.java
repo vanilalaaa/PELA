@@ -186,6 +186,23 @@ class AccountIT extends PostgresIntegrationTest {
         verify(storage).delete(StoragePort.AVATARS_BUCKET, userId + "/old.png");
     }
 
+    /** API-84: tài khoản chưa có ảnh. */
+    @Test
+    void firstAvatarUploadWorksWithoutAnOldFile() throws Exception {
+        assertThat(jdbc.queryForObject("SELECT avatar_url FROM users WHERE user_id = ?", String.class, userId)).isNull();
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(64, 64, BufferedImage.TYPE_INT_RGB), "png", png);
+
+        mvc.perform(as(multipart("/v1/account/avatar")
+                        .file(new MockMultipartFile("file", "me.png", "image/png", png.toByteArray()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.avatarUrl").isString());
+
+        assertThat(jdbc.queryForObject("SELECT avatar_url FROM users WHERE user_id = ?", String.class, userId))
+                .startsWith(userId + "/");
+        verify(storage, org.mockito.Mockito.never()).delete(any(), any());
+    }
+
     @Test
     void avatarRejectsWrongTypeAndOversize() throws Exception {
         mvc.perform(as(multipart("/v1/account/avatar")

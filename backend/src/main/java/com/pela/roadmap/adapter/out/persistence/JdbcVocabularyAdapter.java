@@ -74,15 +74,20 @@ public class JdbcVocabularyAdapter implements VocabularyPort {
     }
 
     @Override
-    public List<com.pela.roadmap.domain.LessonWord> lessonWords(UUID lessonId) {
-        return jdbc.query("""
+    public Map<UUID, List<com.pela.roadmap.domain.LessonWord>> lessonWords(Collection<UUID> lessonIds) {
+        Map<UUID, List<com.pela.roadmap.domain.LessonWord>> result = new HashMap<>();
+        jdbc.query("""
                 SELECT v.vocab_id, v.word, v.meaning, v.part_of_speech, v.ipa, v.example_sentence, v.example_meaning,
-                       v.audio_url, v.image_url, v.topic, v.cefr_level, lv.is_new_word
+                       v.audio_url, v.image_url, v.topic, v.cefr_level, lv.is_new_word, lv.lesson_id
                 FROM lesson_vocab lv JOIN vocabulary v ON v.vocab_id = lv.vocab_id
-                WHERE lv.lesson_id = ? ORDER BY v.vocab_id
-                """, (rs, i) -> new com.pela.roadmap.domain.LessonWord(rs.getObject(1, UUID.class), rs.getString(2),
-                rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6), rs.getString(7), rs.getString(8),
-                rs.getString(9), rs.getString(10), rs.getString(11), rs.getBoolean(12)), lessonId);
+                WHERE lv.lesson_id = ANY (?) ORDER BY v.vocab_id
+                """, ps -> ps.setArray(1, ps.getConnection().createArrayOf("uuid", lessonIds.toArray())), rs -> {
+            result.computeIfAbsent(rs.getObject(13, UUID.class), k -> new ArrayList<>())
+                    .add(new com.pela.roadmap.domain.LessonWord(rs.getObject(1, UUID.class), rs.getString(2),
+                            rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6), rs.getString(7),
+                            rs.getString(8), rs.getString(9), rs.getString(10), rs.getString(11), rs.getBoolean(12)));
+        });
+        return result;
     }
 
     @Override
