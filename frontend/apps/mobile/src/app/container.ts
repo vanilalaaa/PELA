@@ -83,6 +83,7 @@ import { createSyncOutbox } from '../features/sync/application/outboxRecords';
 import { createApiSyncPushSource } from '../features/sync/infrastructure/ApiSyncPushSource';
 import { createWatermelonDeviceIdStore } from '../features/sync/infrastructure/WatermelonDeviceIdStore';
 import { createWatermelonOutboxRows } from '../features/sync/infrastructure/WatermelonOutboxRows';
+import { createWatermelonSyncRejections } from '../features/sync/infrastructure/WatermelonSyncRejections';
 import { applyCanonical } from '../core/application/canonical';
 import { createApiSyncPullSource } from '../features/sync/infrastructure/ApiSyncPullSource';
 import { createWatermelonLocalRoadmap, createWatermelonSyncStore } from '../features/sync/infrastructure/WatermelonSyncStore';
@@ -190,6 +191,7 @@ export const sessionSnapshots: SessionSnapshotStore = {
 
 /** Bản nháp khảo sát (ROB-1) trên WatermelonDB localStorage. */
 const surveyDrafts = createWatermelonSurveyDraftStore(getDatabase);
+const syncRejections = createWatermelonSyncRejections(getDatabase);
 
 /** Server giả và công cụ dev; null ở bản production (metro.config.js thay bằng mockWiring.stub.ts). */
 const mockWiring = createMockWiring({
@@ -329,8 +331,9 @@ export const useCases: UseCases = {
         challenge: (userId, submission, fate) => useCases.challenge.applySyncFate(userId, submission, fate),
         listening: (userId, input, fate) => useCases.listening.applySyncFate(userId, input, fate),
         report: (userId, input, fate) => useCases.settings.applyReportFate(userId, input, fate),
-      }),
+      }, syncRejections),
     },
+    rejections: syncRejections,
     onCanonical: (userId, canonical) => patchSnapshotResources(['home', 'profile'], userId, (data) => applyCanonical(data, canonical)),
     lessons: {
       readRoadmap: createWatermelonLocalRoadmap(getDatabase),

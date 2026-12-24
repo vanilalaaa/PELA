@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { OutboxFate } from '../../../core/application/outboxFate';
+import type { SyncRejection, SyncRejectionStore } from './syncRejections';
 import { OUTBOX_ENTITY, createSyncOutbox, toSyncRecord, type OutboxRow, type SyncFateHandlers } from './outboxRecords';
 
 const AT = '2026-12-24T01:00:00.000Z';
@@ -44,11 +45,24 @@ describe('toSyncRecord', () => {
   });
 });
 
+function memoryRejections(fail = false) {
+  const items: SyncRejection[] = [];
+  const store: SyncRejectionStore = {
+    add: async (_u, r) => {
+      if (fail) throw new Error('disk');
+      items.push(r);
+    },
+    list: async () => items,
+    dismiss: async () => undefined,
+  };
+  return { store, items };
+}
+
 describe('createSyncOutbox', () => {
   const handlers = (): SyncFateHandlers => ({ lesson: vi.fn(async () => undefined), challenge: vi.fn(async () => undefined), listening: vi.fn(async () => undefined), report: vi.fn(async () => undefined) });
 
   it('pending bỏ dòng không dựng được, giữ thứ tự', async () => {
-    const outbox = createSyncOutbox(async () => [row(OUTBOX_ENTITY.report, { reportId: 'r1' }, 'id1'), row('x', {}, 'id2'), row(OUTBOX_ENTITY.lesson, lesson, 'id3')], handlers());
+    const outbox = createSyncOutbox(async () => [row(OUTBOX_ENTITY.report, { reportId: 'r1' }, 'id1'), row('x', {}, 'id2'), row(OUTBOX_ENTITY.lesson, lesson, 'id3')], handlers(), memoryRejections().store);
     expect((await outbox.pending('u')).map((r) => r.id)).toEqual(['id1', 'id3']);
   });
 
@@ -62,11 +76,43 @@ describe('createSyncOutbox', () => {
         row(OUTBOX_ENTITY.report, { reportId: 'r4' }, 'id4'),
       ],
       h,
+      memoryRejections().store,
     );
     for (const r of await outbox.pending('u')) await outbox.settle('u', r, done);
     expect(h.lesson).toHaveBeenCalledWith('u', expect.objectContaining({ sessionId: 's1', lessonId: 'l1' }), done);
     expect(h.challenge).toHaveBeenCalledWith('u', { sessionId: 's2', answers: [] }, done);
     expect(h.listening).toHaveBeenCalledWith('u', expect.objectContaining({ sessionId: 's3' }), done);
     expect(h.report).toHaveBeenCalledWith('u', expect.objectContaining({ reportId: 'r4' }), done);
+  });
+
+  it('bị từ chối hẳn: ghi thông báo cho người học trước, rồi tính năng mới xóa', async () => {
+    const order: string[] = [];
+    const h = handlers();
+    h.listening = vi.fn(async () => void order.push('feature'));
+    const rej = memoryRejections();
+    const add = rej.store.add;
+    rej.store.add = async (u, r) => (order.push('notice'), add(u, r));
+    const outbox = createSyncOutbox(async () => [row(OUTBOX_ENTITY.listening, { sessionId: 's3', clipId: 'c', answers: [] }, 'id3')], h, rej.store);
+    const [record] = await outbox.pending('u');
+    await outbox.settle('u', record!, { kind: 'drop', code: 'VALIDATION_FAILED', details: null });
+    expect(order).toEqual(['notice', 'feature']);
+    expect(rej.items).toEqual([{ recordId: 'id3', kind: 'listening_answers', code: 'VALIDATION_FAILED' }]);
+  });
+
+  it('ghi thông báo lỗi: không chuyển số phận, bản ghi ở lại outbox (không xóa âm thầm)', async () => {
+    const h = handlers();
+    const outbox = createSyncOutbox(async () => [row(OUTBOX_ENTITY.report, { reportId: 'r4' }, 'id4')], h, memoryRejections(true).store);
+    const [record] = await outbox.pending('u');
+    await expect(outbox.settle('u', record!, { kind: 'drop', code: 'REPORT_ID_CONFLICT', details: null })).rejects.toThrow('disk');
+    expect(h.report).not.toHaveBeenCalled();
+  });
+
+  it('xong hoặc lỗi tạm: không ghi thông báo', async () => {
+    const rej = memoryRejections();
+    const outbox = createSyncOutbox(async () => [row(OUTBOX_ENTITY.lesson, lesson, 'id1')], handlers(), rej.store);
+    const [record] = await outbox.pending('u');
+    await outbox.settle('u', record!, done);
+    await outbox.settle('u', record!, { kind: 'retry', code: 'INTERNAL_ERROR' });
+    expect(rej.items).toEqual([]);
   });
 });

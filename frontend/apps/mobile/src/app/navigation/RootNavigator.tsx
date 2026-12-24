@@ -13,7 +13,7 @@ import { DbCheckScreen } from '../dev/DbCheckScreen';
 import { useSession } from '../session/sessionStore';
 import { selectRootBranch } from '../session/rootBranch';
 import { useSessionBootstrap } from '../session/useSessionActions';
-import { useLessonOutboxSync } from '../hooks/useLessonOutboxSync';
+import { useSyncRejections } from '../../features/sync/presentation/useSyncRejections';
 import { useSyncWorker } from '../hooks/useSyncWorker';
 import { StaleSessionBanner } from '../session/StaleSessionBanner';
 import { AuthNavigator } from './AuthNavigator';
@@ -103,7 +103,7 @@ export function RootNavigator() {
   const { t } = useTranslation();
   const theme = useTheme();
   useSessionBootstrap();
-  const { expiredCount, clearExpired } = useLessonOutboxSync();
+  const rejections = useSyncRejections();
   useSyncWorker();
   const navigationRef = useNavigationContainerRef<RootStackParamList>();
   const [navLog] = React.useState(createDevNavigationLog);
@@ -198,12 +198,12 @@ export function RootNavigator() {
       </Stack.Navigator>
     </NavigationContainer>
     <Toast
-      message={expiredCount > 0 ? t('lesson.expired', { count: expiredCount }) : null}
+      message={rejections.message}
       tone="warn"
-      nonce={expiredCount}
-      durationMs={5000}
-      onHide={clearExpired}
-      testID="lesson-expired-toast"
+      nonce={rejections.nonce}
+      durationMs={6000}
+      onHide={rejections.onHide}
+      testID="sync-rejected-toast"
     />
     </StaleSessionBanner>
   );

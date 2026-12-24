@@ -22,6 +22,7 @@ function setup(push: () => Promise<SyncPushResult>) {
     isOnline: () => true,
     push: { source: { push: async () => (order.push('push'), push()) }, outbox, deviceId: { get: async () => 'dev' } },
     onCanonical,
+    rejections: { add: async () => undefined, list: async () => [], dismiss: async () => undefined },
   });
   return { sync, order, onCanonical };
 }

@@ -800,8 +800,6 @@
       },
       "continue": "Continue roadmap"
     },
-    "expired_one": "{{count}} offline lesson was submitted too late and was not counted. Please do it again.",
-    "expired_other": "{{count}} offline lessons were submitted too late and were not counted. Please do them again.",
     "offlineBody": "Connect to the internet to download this lesson the first time. After that you can learn offline."
   },
   "finalTest": {
@@ -1910,6 +1908,16 @@
     "delete": {
       "generic": "Some data has not been synced. If you delete your account now, this data will be lost.",
       "listed": "Some data has not been synced: {{list}}. If you delete your account now, this data will be lost."
+    }
+  },
+  "sync": {
+    "rejected": {
+      "expired_one": "{{count}} offline session was submitted too late and was not counted. Please do it again.",
+      "expired_other": "{{count}} offline sessions were submitted too late and were not counted. Please do them again.",
+      "invalid_one": "{{count}} offline session was not accepted by the server and was not counted. Please do it again.",
+      "invalid_other": "{{count}} offline sessions were not accepted by the server and were not counted. Please do them again.",
+      "report_one": "{{count}} problem report could not be sent because the server rejected it. Please send it again if the problem persists.",
+      "report_other": "{{count}} problem reports could not be sent because the server rejected them. Please send them again if the problem persists."
     }
   }
 }

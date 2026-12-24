@@ -1,12 +1,15 @@
 import { prefetchLessons, type LessonPrefetchDeps } from './lessonPrefetch';
 import { pushOutbox, type SyncPushDeps } from './syncPush';
 import type { SyncCanonical } from './syncPushTypes';
+import type { SyncRejectionStore } from './syncRejections';
 import { pullChanges, type ProtectedIds, type SyncLocalStore } from './syncPull';
 import type { SyncPullSource } from './syncPullTypes';
 import { createSyncWorker, type SyncWorker } from './syncWorker';
 
 export interface SyncUseCases {
   worker: SyncWorker;
+  /** Bản ghi bị từ chối hẳn chờ báo người học. */
+  rejections: SyncRejectionStore;
 }
 
 export interface SyncUseCaseDeps {
@@ -21,6 +24,7 @@ export interface SyncUseCaseDeps {
   push?: SyncPushDeps;
   /** Tổng chuẩn của server sau push (BR-23): thay số tạm trên Home, Hồ sơ. */
   onCanonical?: (userId: string, canonical: SyncCanonical) => void;
+  rejections: SyncRejectionStore;
 }
 
 /**
@@ -40,5 +44,5 @@ export function createSyncUseCases(deps: SyncUseCaseDeps): SyncUseCases {
       if (deps.lessons) await prefetchLessons(deps.lessons, userId).catch(() => 0);
     },
   });
-  return { worker };
+  return { worker, rejections: deps.rejections };
 }

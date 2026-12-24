@@ -800,8 +800,6 @@
       },
       "continue": "Tiếp tục lộ trình"
     },
-    "expired_one": "{{count}} bài học offline đã quá hạn nộp nên không được tính. Hãy làm lại bài đó.",
-    "expired_other": "{{count}} bài học offline đã quá hạn nộp nên không được tính. Hãy làm lại các bài đó.",
     "offlineBody": "Kết nối mạng để tải bài học này lần đầu. Sau đó bạn học được cả khi không có mạng."
   },
   "finalTest": {
@@ -1902,6 +1900,16 @@
     "delete": {
       "generic": "Còn dữ liệu chưa đồng bộ. Nếu xóa tài khoản bây giờ, dữ liệu này sẽ mất.",
       "listed": "Còn dữ liệu chưa đồng bộ: {{list}}. Nếu xóa tài khoản bây giờ, dữ liệu này sẽ mất."
+    }
+  },
+  "sync": {
+    "rejected": {
+      "expired_one": "{{count}} bài làm offline đã quá hạn nộp nên không được tính. Vui lòng làm lại bài đó.",
+      "expired_other": "{{count}} bài làm offline đã quá hạn nộp nên không được tính. Vui lòng làm lại các bài đó.",
+      "invalid_one": "{{count}} bài làm offline không được máy chủ chấp nhận nên không được tính. Vui lòng làm lại bài đó.",
+      "invalid_other": "{{count}} bài làm offline không được máy chủ chấp nhận nên không được tính. Vui lòng làm lại các bài đó.",
+      "report_one": "{{count}} báo lỗi không gửi được vì máy chủ từ chối. Vui lòng gửi lại nếu lỗi vẫn còn.",
+      "report_other": "{{count}} báo lỗi không gửi được vì máy chủ từ chối. Vui lòng gửi lại nếu lỗi vẫn còn."
     }
   }
 }

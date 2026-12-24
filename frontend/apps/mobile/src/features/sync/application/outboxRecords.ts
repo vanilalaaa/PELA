@@ -4,6 +4,7 @@ import type { LessonSubmitInput } from '../../lesson/application/types';
 import type { ListeningSubmitInput } from '../../listening/application/types';
 import type { AppReportInput } from '../../settings/application/types';
 import type { SyncOutbox } from './syncPush';
+import type { SyncRejectionStore } from './syncRejections';
 import type { SyncPushRecord } from './syncPushTypes';
 
 /** Một dòng bảng `outbox` (đã đọc ra), đủ để dựng bản ghi `POST /sync/push`. */
@@ -93,10 +94,17 @@ export async function settleRecord(handlers: SyncFateHandlers, userId: string, r
   }
 }
 
-/** `SyncOutbox` từ nguồn dòng outbox (cũ trước) và các tính năng nhận số phận. */
-export function createSyncOutbox(rows: (userId: string) => Promise<OutboxRow[]>, handlers: SyncFateHandlers): SyncOutbox {
+/**
+ * `SyncOutbox` từ nguồn dòng outbox (cũ trước) và các tính năng nhận số phận. Bản ghi bị từ chối hẳn được ghi vào `rejections`
+ * trước, rồi tính năng mới được xóa; ghi thông báo lỗi thì không chuyển số phận, bản ghi ở lại outbox và lần sau server lại từ
+ * chối, lại báo. Không bao giờ xóa âm thầm.
+ */
+export function createSyncOutbox(rows: (userId: string) => Promise<OutboxRow[]>, handlers: SyncFateHandlers, rejections: SyncRejectionStore): SyncOutbox {
   return {
     pending: async (userId) => (await rows(userId)).map(toSyncRecord).filter((r): r is SyncPushRecord => r !== null),
-    settle: (userId, record, fate) => settleRecord(handlers, userId, record, fate),
+    async settle(userId, record, fate) {
+      if (fate.kind === 'drop') await rejections.add(userId, { recordId: record.id, kind: record.kind, code: fate.code });
+      await settleRecord(handlers, userId, record, fate);
+    },
   };
 }

@@ -5,6 +5,7 @@ import { createSyncOutbox, type SyncFateHandlers } from '../application/outboxRe
 import { pushOutbox } from '../application/syncPush';
 import type { SyncPushRecord, SyncPushResult } from '../application/syncPushTypes';
 import { createWatermelonOutboxRows } from './WatermelonOutboxRows';
+import { createWatermelonSyncRejections } from './WatermelonSyncRejections';
 
 const lesson = (sessionId: string) => ({ sessionId, lessonId: 'l1', startedAt: 'x', completedAt: null, answers: [] });
 
@@ -34,7 +35,7 @@ describe('outbox theo người học khi đổi tài khoản (BR-13, SEC-4)', ()
       listening: async () => undefined,
       report: async () => undefined,
     };
-    const deps = { source, outbox: createSyncOutbox(createWatermelonOutboxRows(async () => db), handlers), deviceId: { get: async () => 'dev' }, isCurrentUser: (u: string) => u === signedIn };
+    const deps = { source, outbox: createSyncOutbox(createWatermelonOutboxRows(async () => db), handlers, createWatermelonSyncRejections(async () => db)), deviceId: { get: async () => 'dev' }, isCurrentUser: (u: string) => u === signedIn };
 
     await pushOutbox(deps, 'B');
     expect(sent).toEqual([{ token: 'B', ids: ['b1'] }]);
