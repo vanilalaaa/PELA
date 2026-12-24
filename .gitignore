@@ -16,6 +16,9 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 
+# Phiếu rà nội dung, tạo bằng tools/content/check_roadmap_csv.py --review-sheet
+tools/content/review-sheet.csv
+
 # Backend (Gradle / Java)
 backend/.gradle/
 backend/build/
