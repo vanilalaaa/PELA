@@ -27,6 +27,11 @@ describe('toSyncRecord', () => {
     });
   });
 
+  it('Challenge sinh offline: offlineSession đi kèm bản ghi (UC-21 A1)', () => {
+    const offlineSession = { type: 'daily', challengeDate: '2026-12-24', items: [{ itemId: 'i1', position: 1, vocabId: 'v1', type: 'spelling', direction: null, source: 'new_vocab', prompt: 'chú', options: ['U', 'N', 'C', 'L', 'E'] }] };
+    expect(toSyncRecord(row(OUTBOX_ENTITY.challenge, { sessionId: 's2', answers: [], offlineSession }))?.payload).toMatchObject({ sessionId: 's2', completedAt: AT, offlineSession });
+  });
+
   it('Listening và báo lỗi: payload giữ nguyên', () => {
     const listening = { sessionId: 's3', clipId: 'c1', answers: [] };
     expect(toSyncRecord(row(OUTBOX_ENTITY.listening, listening))).toMatchObject({ kind: 'listening_answers', payload: listening });

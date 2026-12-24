@@ -45,6 +45,7 @@ import { createWatermelonFinalTestProgressStore } from '../features/finalTest/in
 import { createChallengeUseCases } from '../features/challenge/application/challengeUseCases';
 import { parseChallengeProgress, parseChallengeSession } from '../features/challenge/application/challengeSession';
 import { createWatermelonChallengeOutbox } from '../features/challenge/infrastructure/WatermelonChallengeOutbox';
+import { createWatermelonOfflineChallengeSource } from '../features/challenge/infrastructure/WatermelonOfflineChallengeSource';
 import { parsePracticeHub } from '../features/challenge/application/practiceHub';
 import { createApiChallengeRepository } from '../features/challenge/infrastructure/ApiChallengeRepository';
 import { createApiHomeRepository } from '../features/home/infrastructure/ApiHomeRepository';
@@ -269,6 +270,14 @@ export const useCases: UseCases = {
       session: createWatermelonSnapshotStore(getDatabase, 'challenge.session', parseChallengeSession),
       progress: createWatermelonSnapshotStore(getDatabase, 'challenge.progress', parseChallengeProgress),
       outbox: createWatermelonChallengeOutbox(getDatabase),
+      // UC-21 A1: Daily sinh trên máy từ dữ liệu pull của đúng learner đang đăng nhập.
+      offline: createWatermelonOfflineChallengeSource(getDatabase, async (userId) => {
+        const s = useSession.getState();
+        const me = s.status === 'signedIn' && s.me?.userId === userId ? s.me : null;
+        const state = await createWatermelonSyncStore(getDatabase).readState();
+        const config = state?.userId === userId ? state.config?.values ?? null : null;
+        return { level: me?.cefrLevel ?? null, config: config && { dailySizeByMinutes: config.dailySizeByMinutes, generatorVersion: config.generatorVersion } };
+      }),
     },
   ),
   writing: createWritingUseCases(createApiWritingRepository(clientFor('writing'))),

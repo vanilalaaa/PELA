@@ -1,4 +1,5 @@
 import { fail, reply, type FakeServer } from '../../../../core/infrastructure/fakeServer';
+import { adoptOfflineChallenge } from '../../../challenge/infrastructure/mock/challengeHandlers';
 import { learnerStats } from '../../../../core/infrastructure/fakeServer/learnerStats';
 import { SYNC_PUSH_BATCH_MAX, type SyncPushRecord, type SyncRecordOutcome, type SyncRecordResult } from '../../application/syncPushTypes';
 
@@ -10,7 +11,9 @@ import { SYNC_PUSH_BATCH_MAX, type SyncPushRecord, type SyncRecordOutcome, type 
  * - Lesson, Challenge có `completedAt` cũ hơn 3 ngày → `OFFLINE_SESSION_EXPIRED`; ở tương lai quá 5 phút: Challenge
  *   `OFFLINE_SESSION_INVALID`, Lesson dùng giờ server (K36).
  * - Quá 50 bản ghi hoặc trùng id trong lô → 422 cả lô.
- * Nháp Writing và Challenge sinh offline nối ở các bước sau; tới lúc đó trả `rejected` `UNKNOWN_RECORD_KIND`.
+ * - Challenge sinh offline (`offlineSession`): dựng lại phiên như `OfflineSessions` (sai → `OFFLINE_SESSION_INVALID`), rồi chấm
+ *   như phiên của server.
+ * Nháp Writing nối ở bước sau; tới lúc đó trả `rejected` `UNKNOWN_RECORD_KIND`.
  */
 
 const OFFLINE_MAX_AGE_MS = 3 * 86_400_000;
@@ -35,7 +38,6 @@ function route(record: SyncPushRecord, completedAt: string | null): Routed | nul
       return { method: 'POST', path: `/lessons/${lessonId}/complete`, body: { ...body, completedAt }, key: record.payload.sessionId };
     }
     case 'challenge_answers':
-      if (record.payload.offlineSession) return null;
       return { method: 'POST', path: `/challenge/${record.payload.sessionId}/complete`, body: { answers: record.payload.answers }, key: record.payload.sessionId };
     case 'listening_answers':
       return { method: 'POST', path: '/practice/listening/sessions', body: record.payload, key: record.payload.sessionId };
@@ -114,6 +116,13 @@ export function registerSyncPushHandlers(server: FakeServer): void {
           continue;
         }
         completedAt = future ? null : record.payload.completedAt;
+      }
+      if (record.kind === 'challenge_answers' && record.payload.offlineSession) {
+        const invalid = adoptOfflineChallenge(server, userId, record.payload.sessionId, record.payload.offlineSession, record.payload.completedAt);
+        if (invalid) {
+          results.push(rejected('OFFLINE_SESSION_INVALID', false, invalid));
+          continue;
+        }
       }
       const target = route(record, completedAt);
       if (!target) {

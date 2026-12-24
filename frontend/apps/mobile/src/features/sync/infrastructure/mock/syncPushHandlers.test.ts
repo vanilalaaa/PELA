@@ -4,6 +4,9 @@ import { BASE_STAR_TOTAL } from '../../../../core/infrastructure/fakeServer/lear
 import { learningModel } from '../../../../core/infrastructure/fakeServer/learningModel';
 import { createApiClient } from '../../../../core/infrastructure/http/createApiClient';
 import { createMemoryTokenStore } from '../../../../core/infrastructure/http/tokenStore';
+import { GENERATOR_VERSION } from '@pela/domain';
+import { buildOfflineDaily } from '../../../challenge/application/offlineChallenge';
+import { CHALLENGE_FIXTURE, registerChallengeHandlers } from '../../../challenge/infrastructure/mock/challengeHandlers';
 import { registerLessonHandlers } from '../../../lesson/infrastructure/mock/lessonHandlers';
 import { registerSettingsHandlers } from '../../../settings/infrastructure/mock/settingsHandlers';
 import type { SyncPushRecord } from '../../application/syncPushTypes';
@@ -22,6 +25,7 @@ async function setup() {
   const model = learningModel(server);
   registerLessonHandlers(server, { learnerLevel: () => 'A2', model });
   registerSettingsHandlers(server);
+  registerChallengeHandlers(server);
   registerSyncPushHandlers(server);
   const tokenStore = createMemoryTokenStore();
   const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: server.fetch });
@@ -105,5 +109,55 @@ describe('server giả POST /sync/push', () => {
     const r = report(1, 'cccccccc-0000-4000-8000-000000000009');
     await expect(source.push('device-1', [r, r], false)).rejects.toMatchObject({ status: 422 });
     await expect(source.push('', [], false)).rejects.toMatchObject({ status: 422 });
+  });
+
+  describe('Challenge sinh offline (UC-21 A1)', () => {
+    const words = CHALLENGE_FIXTURE.vocabulary;
+    const offlineDaily = (date = '2026-12-18') => {
+      const built = buildOfflineDaily(ME, date, {
+        level: 'A2',
+        config: { dailySizeByMinutes: { '5': 10 }, generatorVersion: GENERATOR_VERSION },
+        cards: [],
+        vocabulary: words.map((w) => ({ vocabId: w.vocabId, word: w.word, meaning: w.meaning, ipa: null, partOfSpeech: null, exampleSentence: w.exampleSentence, exampleMeaning: null, audioUrl: null })),
+        lessonWords: words.map((w, i) => ({ vocabId: w.vocabId, topicName: w.topic ?? '', topicLevel: w.cefrLevel ?? '', topicOrder: i })),
+      });
+      if (built.kind !== 'built') throw new Error(built.reason);
+      return built.session;
+    };
+    const record = (n: number, sessionId: string, offline: unknown, answers: { itemId: string; answer: string; answeredAt: string }[] = []): SyncPushRecord =>
+      ({ id: rid(n), kind: 'challenge_answers', createdAt: iso(0), payload: { sessionId, answers, completedAt: iso(0), offlineSession: offline } }) as unknown as SyncPushRecord;
+
+    it('dựng lại phiên rồi chấm từ đáp án thô; gửi lại là duplicate', async () => {
+      const { source } = await setup();
+      const session = offlineDaily();
+      const answers = session.items.map((i) => ({ itemId: i.itemId, answer: i.correctAnswer!, answeredAt: iso(0) }));
+      const first = await source.push('device-1', [record(1, session.sessionId, session.offline, answers)], false);
+      expect(first.results[0]).toMatchObject({ status: 'accepted', outcome: { correctCount: 10, totalCount: 10, starsEarned: 5 } });
+      const again = await source.push('device-1', [record(2, session.sessionId, session.offline, answers)], false);
+      expect(again.results[0]!.status).toBe('duplicate');
+    });
+
+    it('sai sessionId, sai ngày, câu không khớp từ vựng: OFFLINE_SESSION_INVALID', async () => {
+      const { source } = await setup();
+      const session = offlineDaily();
+      const other = offlineDaily('2026-12-17');
+      const tampered = { ...session.offline!, items: session.offline!.items.map((i, k) => (k === 0 ? { ...i, options: ['x', 'y', 'z', 'w'], type: 'mcq' as const, direction: 'word_to_meaning' as const } : i)) };
+      const res = await source.push(
+        'device-1',
+        [
+          record(1, other.sessionId, session.offline),
+          record(2, other.sessionId, other.offline),
+          record(3, session.sessionId, tampered),
+          record(4, session.sessionId, { ...session.offline!, type: 'weekly' }),
+        ],
+        false,
+      );
+      expect(res.results.map((r) => [r.status, r.error?.code, (r.error?.details as { field?: string } | null)?.field])).toEqual([
+        ['rejected', 'OFFLINE_SESSION_INVALID', 'sessionId'],
+        ['rejected', 'OFFLINE_SESSION_INVALID', 'challengeDate'],
+        ['rejected', 'OFFLINE_SESSION_INVALID', 'items'],
+        ['rejected', 'OFFLINE_SESSION_INVALID', 'type'],
+      ]);
+    });
   });
 });

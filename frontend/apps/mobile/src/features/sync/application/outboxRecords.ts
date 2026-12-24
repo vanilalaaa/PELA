@@ -55,7 +55,7 @@ export function toSyncRecord(row: OutboxRow): SyncPushRecord | null {
     case OUTBOX_ENTITY.challenge: {
       if (!hasAnswers(p)) return null;
       const s = p as unknown as ChallengeSubmission;
-      return { ...base, kind: 'challenge_answers', payload: { sessionId: s.sessionId, answers: s.answers, completedAt: row.createdAt, offlineSession: null } };
+      return { ...base, kind: 'challenge_answers', payload: { sessionId: s.sessionId, answers: s.answers, completedAt: row.createdAt, offlineSession: s.offlineSession ?? null } };
     }
     case OUTBOX_ENTITY.listening: {
       if (!Array.isArray(p.answers) || typeof p.sessionId !== 'string') return null;

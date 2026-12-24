@@ -431,3 +431,91 @@ describe('onSettled (Hub bỏ nhãn "Chờ đồng bộ")', () => {
     expect(listener).not.toHaveBeenCalled();
   });
 });
+
+describe('Daily sinh offline (UC-21 A1)', () => {
+  const offline: NonNullable<ChallengeSession['offline']> = {
+    type: 'daily',
+    challengeDate: '2026-12-18',
+    items: [{ itemId: 'i1', position: 1, vocabId: 'v1', type: 'mcq', direction: 'word_to_meaning', source: 'new_vocab', prompt: 'uncle', options: ['chú', 'cô'] }],
+  };
+  const built: ChallengeSession = { ...session, sessionId: 'off-1', offline };
+  const offlineData = { level: 'A2', config: { dailySizeByMinutes: { '5': 10 }, generatorVersion: 1 }, cards: [], vocabulary: [], lessonWords: [] };
+  const failing = () => ({ getSession: vi.fn(async () => Promise.reject({ status: 0 })), getHub: vi.fn(), submit: vi.fn() });
+
+  it('mất mạng, chưa có phiên hôm nay: sinh từ dữ liệu pull và lưu lại', async () => {
+    const s = stores();
+    const words = Array.from({ length: 10 }, (_, i) => ({ vocabId: `v${i}`, word: `word${i}`, meaning: `nghĩa ${i}`, ipa: null, partOfSpeech: null, exampleSentence: null, exampleMeaning: null, audioUrl: null }));
+    const load = vi.fn(async () => ({ ...offlineData, vocabulary: words, lessonWords: words.map((w, i) => ({ vocabId: w.vocabId, topicName: 'Family', topicLevel: 'A2', topicOrder: i })) }));
+    const useCases = createChallengeUseCases(failing(), { ...s, offline: { load } }, now);
+    const opened = await useCases.open('u', 'daily', false);
+    expect(load).toHaveBeenCalledWith('u');
+    expect(opened.session).toMatchObject({ type: 'daily', challengeDate: '2026-12-18', totalCount: 10 });
+    expect(opened.session.offline?.items).toHaveLength(10);
+    expect(await s.session.load('u')).toEqual(opened.session);
+  });
+
+  it('không đủ dữ liệu, lỗi đọc, Weekly hoặc lỗi không phải mất mạng: báo lỗi như cũ', async () => {
+    const s = stores();
+    const none = createChallengeUseCases(failing(), { ...s, offline: { load: async () => ({ ...offlineData, config: null }) } }, now);
+    await expect(none.open('u', 'daily', false)).rejects.toEqual(new ChallengeOpenFailure('offline'));
+    const broken = createChallengeUseCases(failing(), { ...s, offline: { load: async () => Promise.reject(new Error('db')) } }, now);
+    await expect(broken.open('u', 'daily', false)).rejects.toEqual(new ChallengeOpenFailure('offline'));
+    const load = vi.fn(async () => offlineData);
+    const weekly = createChallengeUseCases(failing(), { ...s, offline: { load } }, now);
+    await expect(weekly.open('u', 'weekly', false)).rejects.toEqual(new ChallengeOpenFailure('offline'));
+    const noContent = createChallengeUseCases({ getSession: async () => Promise.reject({ status: 409, code: 'NO_CHALLENGE_CONTENT' }), getHub: vi.fn(), submit: vi.fn() }, { ...s, offline: { load } }, now);
+    await expect(noContent.open('u', 'daily', true)).rejects.toEqual(new ChallengeOpenFailure('noContent'));
+    expect(load).not.toHaveBeenCalled();
+    expect(await s.session.load('u')).toBeNull();
+  });
+
+  it('có mạng lại: làm tiếp phiên offline đã lưu, không lấy phiên server đè các câu đã trả lời', async () => {
+    const s = stores();
+    await s.session.save('u', built);
+    await s.progress.save('u', { sessionId: 'off-1', answers: [answer] });
+    const getSession = vi.fn(async () => session);
+    const useCases = createChallengeUseCases({ getSession, getHub: vi.fn(), submit: vi.fn() }, s, now);
+    await expect(useCases.open('u', 'daily', true)).resolves.toEqual({ session: built, answers: [answer], review: [] });
+    expect(getSession).not.toHaveBeenCalled();
+    // Phiên offline của ngày trước thì lấy phiên server.
+    await s.session.save('u', { ...built, challengeDate: '2026-12-17' });
+    await expect(useCases.open('u', 'daily', true)).resolves.toMatchObject({ session: { sessionId: 's1' } });
+  });
+
+  it('nộp: chỉ ghi outbox kèm phiên, không nộp thẳng dù có mạng', async () => {
+    const s = stores();
+    await s.session.save('u', built);
+    const submit = vi.fn();
+    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit }, s, now);
+    await expect(useCases.submit('u', 'off-1', [answer], true)).resolves.toEqual({ kind: 'queued' });
+    expect(submit).not.toHaveBeenCalled();
+    expect(await s.outbox.pending('u')).toEqual([{ sessionId: 'off-1', answers: [answer], offlineSession: offline }]);
+  });
+
+  it('server từ chối phiên offline (OFFLINE_SESSION_INVALID): bỏ bản ghi và bản lưu để mở lại phiên server', async () => {
+    const s = stores();
+    await s.session.save('u', built);
+    await s.progress.save('u', { sessionId: 'off-1', answers: [answer] });
+    const sub = { sessionId: 'off-1', answers: [answer], offlineSession: offline };
+    await s.outbox.enqueue('u', sub);
+    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit: vi.fn() }, s, now);
+    const rejected = vi.fn();
+    useCases.onRejected(rejected);
+    await useCases.applySyncFate('u', sub, { kind: 'drop', code: 'OFFLINE_SESSION_INVALID', details: { field: 'items' } });
+    expect(s.outbox.rows('u')).toEqual([]);
+    expect(await s.session.load('u')).toBeNull();
+    expect(await s.progress.load('u')).toBeNull();
+    expect(rejected).toHaveBeenCalledWith('off-1', 'gone');
+  });
+
+  it('server chấm phiên offline: ghi kết quả vào bản lưu', async () => {
+    const s = stores();
+    await s.session.save('u', built);
+    const sub = { sessionId: 'off-1', answers: [answer], offlineSession: offline };
+    await s.outbox.enqueue('u', sub);
+    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit: vi.fn() }, s, now);
+    await useCases.applySyncFate('u', sub, { kind: 'done', status: 'accepted', outcome: { correctCount: 1, totalCount: 2, starsEarned: 3 } });
+    expect(s.outbox.rows('u')).toEqual([]);
+    expect(await s.session.load('u')).toMatchObject({ sessionId: 'off-1', status: 'completed', starsEarned: 3, correctCount: 1 });
+  });
+});

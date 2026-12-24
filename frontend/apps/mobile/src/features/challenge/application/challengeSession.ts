@@ -1,5 +1,5 @@
 import { gradeItemAnswer } from '@pela/domain';
-import type { ChallengeAnswer, ChallengeQuestion, ChallengeSession, ChallengeType, ReviewWord } from './types';
+import type { OfflineSessionPayload, ChallengeAnswer, ChallengeQuestion, ChallengeSession, ChallengeType, ReviewWord } from './types';
 
 /** Tiến độ đang làm, lưu trên máy để thoát giữa chừng rồi làm tiếp. */
 export interface ChallengeProgress {
@@ -76,6 +76,8 @@ export function parseChallengeProgress(raw: unknown): ChallengeProgress | null {
 export interface ChallengeSubmission {
   sessionId: string;
   answers: ChallengeAnswer[];
+  /** Có khi phiên do app sinh lúc offline (UC-21 A1); vắng = phiên lấy từ server. */
+  offlineSession?: OfflineSessionPayload | null;
 }
 
 /** Số câu đúng tính tạm tại máy; null khi server không trả đáp án. */
