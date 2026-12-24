@@ -22,3 +22,8 @@ export function mapProfileError(error: unknown): ProfileFailure {
   if (error.status >= 500) return { kind: 'server' }
   return { kind: 'unknown' }
 }
+
+/** Lỗi tạm thời (mạng, máy chủ, không rõ) thì cho gửi lại đúng ảnh vừa chọn; lỗi do ảnh hoặc quyền thì phải chọn ảnh khác. */
+export function canRetryAvatar(failure: ProfileFailure): boolean {
+  return failure.kind === 'network' || failure.kind === 'server' || failure.kind === 'unknown'
+}
