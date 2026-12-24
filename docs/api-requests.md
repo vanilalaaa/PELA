@@ -299,3 +299,9 @@ Thử đăng nhập Google thật (24/12/2026): `POST /auth/social-login` thành
 |---|---|---|---|---|---|
 | API-81 | Backend · xác thực JWT (mọi API cần đăng nhập) | UC-01, SEC-3 | Khai `spring.security.oauth2.resourceserver.jwt.jws-algorithms: ES256` trong `application.yml` và `application-prod.yml`; thêm test backend có một ca token ký ES256 (khóa trong JWKS) | Supabase JWT Signing Keys dùng ES256; thiếu cấu hình thì Spring chỉ nhận RS256 và mọi API cần đăng nhập trả 401 `INVALID_TOKEN` (đăng nhập email lẫn Google), dù chữ ký và kid đúng | xong 24/12/2026: đã khai ở cả hai tệp, chỉ nhận ES256; test `SupabaseJwtAlgorithmTest` |
 
+## Nối API thật · mobile (24/12/2026, nhánh `integration/uyen-real-api`)
+
+| Id | Chỗ | UC/BR | Cần gì | Vì sao | Trạng thái |
+|---|---|---|---|---|---|
+| API-82 | Dữ liệu seed · Luyện nghe cấp A1 | UC-11, BR-37, SRS 4.2.3 | Seed (hoặc nhập qua admin) ít nhất một bài nghe đã phát hành, có audio, cho cấp A1. Tái hiện: learner mới xếp lớp vào A1 → Trang chủ không có mục Nghe; Luyện tập → Luyện nghe → `GET /practice/listening/topics?level=A1` trả danh sách rỗng ("Chưa có bài nghe cho bậc này") | Không thử được luồng nghe (phát, replay, nộp) với backend thật ở cấp A1; người học A1 không có bài nghe | cần Văn (dữ liệu, không phải lỗi code) |
+
