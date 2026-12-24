@@ -1,8 +1,27 @@
-import type { SyncRepository } from './SyncRepository';
+import { pullChanges, type ProtectedIds, type SyncLocalStore } from './syncPull';
+import type { SyncPullSource } from './syncPullTypes';
+import { createSyncWorker, type SyncWorker } from './syncWorker';
 
-export type SyncUseCases = SyncRepository;
+export interface SyncUseCases {
+  worker: SyncWorker;
+}
 
-/** Đọc outbox thật (WatermelonDB) sẽ nối ở bước sync; hiện chỉ có cổng gửi. */
-export function createSyncUseCases(repo: SyncRepository): SyncUseCases {
-  return { push: (deviceId, entries) => repo.push(deviceId, entries), getLastSync: () => repo.getLastSync() };
+export interface SyncUseCaseDeps {
+  source: SyncPullSource;
+  store: SyncLocalStore;
+  now: () => number;
+  isOnline: () => boolean;
+  protectedIds?: (userId: string) => Promise<ProtectedIds>;
+}
+
+/** UC-14: mỗi lần đồng bộ kéo thay đổi về máy. Gửi outbox qua `POST /sync/push` nối ở bước sau; tới lúc đó mỗi outbox tự gửi. */
+export function createSyncUseCases(deps: SyncUseCaseDeps): SyncUseCases {
+  const worker = createSyncWorker({
+    now: deps.now,
+    isOnline: deps.isOnline,
+    runOnce: async (userId) => {
+      await pullChanges({ source: deps.source, store: deps.store, protectedIds: deps.protectedIds }, userId);
+    },
+  });
+  return { worker };
 }

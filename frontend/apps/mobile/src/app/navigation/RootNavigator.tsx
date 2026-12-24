@@ -17,6 +17,7 @@ import { useLessonOutboxSync } from '../hooks/useLessonOutboxSync';
 import { useChallengeOutboxSync } from '../hooks/useChallengeOutboxSync';
 import { useAppReportOutboxSync } from '../hooks/useAppReportOutboxSync';
 import { useListeningOutboxSync } from '../hooks/useListeningOutboxSync';
+import { useSyncWorker } from '../hooks/useSyncWorker';
 import { StaleSessionBanner } from '../session/StaleSessionBanner';
 import { AuthNavigator } from './AuthNavigator';
 import { MainTabs } from './MainTabs';
@@ -109,6 +110,7 @@ export function RootNavigator() {
   useListeningOutboxSync();
   useChallengeOutboxSync();
   useAppReportOutboxSync();
+  useSyncWorker();
   const navigationRef = useNavigationContainerRef<RootStackParamList>();
   const [navLog] = React.useState(createDevNavigationLog);
   const branch = selectRootBranch(

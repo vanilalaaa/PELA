@@ -77,9 +77,11 @@ import { createSettingsUseCases } from '../features/settings/application/setting
 import { createLevelUseCases } from '../features/level/application/levelUseCases';
 import { createWatermelonLevelProgressStore } from '../features/level/infrastructure/WatermelonLevelProgressStore';
 import { useSession } from './session/sessionStore';
+import { onlineManager } from '@tanstack/react-query';
 import { createSyncUseCases } from '../features/sync/application/syncUseCases';
+import { createApiSyncPullSource } from '../features/sync/infrastructure/ApiSyncPullSource';
+import { createWatermelonSyncStore } from '../features/sync/infrastructure/WatermelonSyncStore';
 import { FEATURES, resolveDataSource, type DataSource, type FeatureName } from './config/dataSources';
-import { createLegacyMocks } from './legacyMocks';
 import { createMockWiring } from './mockWiring';
 import type { DevMockTools } from './mockWiringTypes';
 
@@ -141,15 +143,6 @@ export function resolvedDataSources(): Record<FeatureName, DataSource> {
 /** Hạ tầng dùng chung để tạo Api<Feature>Repository (bước c). */
 export const infrastructure = { apiClient, tokenStore } as const;
 
-/**
- * Tính năng chưa chuyển sang `Api<Feature>Repository` (nguồn 'mock' trong config/dataSources.ts): mock kiểu cũ.
- * Bảng ghi 'api' mà vẫn gọi đây là sai cấu hình: báo ở bản dev.
- */
-function legacy<R>(feature: FeatureName, mock: () => R): R {
-  if (__DEV__ && dataSourceOf(feature) === 'api') console.warn(`[container] ${feature}: chưa có Api repository, dùng mock`);
-  return mock();
-}
-
 /** Base URL chắc chắn không tới được (TLD .invalid): bản production chưa cấu hình backend thì báo lỗi mạng. */
 const UNCONFIGURED_API_BASE_URL = 'http://api.not-configured.invalid/v1';
 let unconfiguredClient: PelaClient | null = null;
@@ -201,9 +194,6 @@ const mockWiring = createMockWiring({
   getDatabase,
   getUseCases: () => useCases,
 });
-
-/** Mock kiểu cũ (tạm, xem legacyMocks.ts). */
-const legacyMocks = createLegacyMocks();
 
 const googleWebClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim() || null;
 
@@ -316,7 +306,12 @@ export const useCases: UseCases = {
     createWatermelonSnapshotStore(getDatabase, `leaderboard.${key}`, parseLeaderboard),
   ),
   settings: createSettingsUseCases(createApiSettingsRepository(clientFor('settings')), createWatermelonAppReportOutbox(getDatabase), idGenerator),
-  sync: createSyncUseCases(legacy('sync', legacyMocks.sync)),
+  sync: createSyncUseCases({
+    source: createApiSyncPullSource(clientFor('sync')),
+    store: createWatermelonSyncStore(getDatabase),
+    now: () => Date.now(),
+    isOnline: () => onlineManager.isOnline(),
+  }),
   level: createLevelUseCases(
     createApiLevelRepository(clientFor('level')),
     createWatermelonLevelProgressStore(getDatabase),

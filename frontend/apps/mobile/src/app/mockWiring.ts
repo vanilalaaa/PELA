@@ -1,5 +1,5 @@
 /**
- * Nơi DUY NHẤT (ngoài test và các mock cũ ở `legacyMocks.ts`) được import server giả, `core/infrastructure/mock` và
+ * Nơi DUY NHẤT (ngoài test) được import server giả, `core/infrastructure/mock` và
  * `@pela/fixtures/mock` (luật dependency-cruiser). Bản production không có file này: metro.config.js trỏ
  * `app/mockWiring` sang `mockWiring.stub.ts` (trả null), nên server giả và công cụ dev không vào bundle.
  */

@@ -12,7 +12,7 @@ import { orderedTopics, topicView } from '../../roadmap/application/roadmapUseCa
  * Roadmap). Mọi số do server tính; VM chỉ chọn cách hiển thị.
  */
 export function useHomeViewModel() {
-  const { home, roadmap, lesson, settings } = useUseCases();
+  const { home, roadmap, lesson, settings, sync } = useUseCases();
   const summary = useSnapshotResource('home', home.snapshots, home.getSummary);
   const road = useSnapshotResource('roadmap', roadmap.snapshots, roadmap.getRoadmap);
   const fullName = useSession((s) => s.me?.fullName ?? null);
@@ -46,6 +46,8 @@ export function useHomeViewModel() {
   const [refreshing, setRefreshing] = useState(false);
   const refresh = async () => {
     setRefreshing(true);
+    // Kéo để làm mới cũng là một trigger đồng bộ (UC-14); không chờ để vòng xoay không kéo dài theo.
+    void sync.worker.request('manual');
     await Promise.all([summary.refresh(), road.refresh()]);
     setRefreshing(false);
   };
