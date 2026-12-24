@@ -299,3 +299,11 @@ Thử đăng nhập Google thật (24/12/2026): `POST /auth/social-login` thành
 |---|---|---|---|---|---|
 | API-81 | Backend · xác thực JWT (mọi API cần đăng nhập) | UC-01, SEC-3 | Khai `spring.security.oauth2.resourceserver.jwt.jws-algorithms: ES256` trong `application.yml` và `application-prod.yml`; thêm test backend có một ca token ký ES256 (khóa trong JWKS) | Supabase JWT Signing Keys dùng ES256; thiếu cấu hình thì Spring chỉ nhận RS256 và mọi API cần đăng nhập trả 401 `INVALID_TOKEN` (đăng nhập email lẫn Google), dù chữ ký và kid đúng | xong 24/12/2026: đã khai ở cả hai tệp, chỉ nhận ES256; test `SupabaseJwtAlgorithmTest` |
 
+
+## Nối API thật · admin-web (24/12/2026)
+
+Chạy admin-web (Vite) với backend cục bộ `http://localhost:8080`, dữ liệu Supabase dùng chung.
+
+| Id | Chỗ | UC/BR | Cần gì | Vì sao | Trạng thái |
+|---|---|---|---|---|---|
+| API-83 | Admin · Nhật ký hoạt động lọc theo thời gian (`GET /admin/activity-log?from&to`) | BR-35 | Lọc theo `from`/`to` (YYYY-MM-DD, tính cả hai đầu) trả 200 như hợp đồng | Gửi `from` và `to` hợp lệ thì backend trả 500 `INTERNAL_ERROR`; bỏ hai tham số thì 200. Tái hiện: đăng nhập admin → Nhật ký hoạt động → bấm "Tuần" (FE gửi `GET /admin/activity-log?from=2026-12-18&to=2026-12-24&page=1&limit=20`) → "Không thể tải dữ liệu". Cùng lỗi khi kèm `actionType=user.suspend`. Chưa xem log backend | chờ backend |
