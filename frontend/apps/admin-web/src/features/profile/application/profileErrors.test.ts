@@ -1,6 +1,6 @@
 import { ApiRequestError } from '@pela/api-contract'
 import { describe, expect, it } from 'vitest'
-import { mapProfileError } from './profileErrors'
+import { canRetryAvatar, mapProfileError } from './profileErrors'
 import { profileSchema } from './profileSchema'
 
 const err = (status: number, code: string, details?: unknown) => new ApiRequestError(status, code, code, details)
@@ -33,5 +33,16 @@ describe('loginAccountOf', () => {
     const { loginAccountOf } = await import('./types')
     expect(loginAccountOf({ username: 'admin.ha', email: 'a@x' })).toBe('admin.ha')
     expect(loginAccountOf({ username: null, email: 'a@x' })).toBe('a@x')
+  })
+})
+
+describe('canRetryAvatar', () => {
+  it('mạng, máy chủ (500 khi tải ảnh lần đầu, API-84) và lỗi không rõ thì cho thử lại; lỗi do ảnh hoặc quyền thì không', () => {
+    expect(canRetryAvatar(mapProfileError(err(500, 'INTERNAL_ERROR')))).toBe(true)
+    expect(canRetryAvatar(mapProfileError(err(0, 'NETWORK_ERROR')))).toBe(true)
+    expect(canRetryAvatar(mapProfileError(new Error('x')))).toBe(true)
+    expect(canRetryAvatar(mapProfileError(err(422, 'AVATAR_TOO_LARGE')))).toBe(false)
+    expect(canRetryAvatar(mapProfileError(err(422, 'AVATAR_UNSUPPORTED_TYPE')))).toBe(false)
+    expect(canRetryAvatar(mapProfileError(err(403, 'ADMIN_REQUIRED')))).toBe(false)
   })
 })

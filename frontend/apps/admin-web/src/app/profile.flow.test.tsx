@@ -131,6 +131,34 @@ describe('Hồ sơ của tôi', () => {
     expect(useSession.getState().me?.avatarUrl).toBeNull()
   })
 
+  it('tải ảnh lỗi máy chủ (500, API-84): hiện câu lỗi chung và Thử lại gửi lại đúng ảnh; nút đổi ảnh không bị treo', async () => {
+    const { ApiRequestError } = await import('@pela/api-contract')
+    const changeAvatar = vi.fn().mockRejectedValueOnce(new ApiRequestError(500, 'INTERNAL_ERROR', 'x')).mockResolvedValueOnce({ avatarUrl: 'blob:new-avatar' })
+    const { user } = await setup(null, { changeAvatar })
+    await screen.findByDisplayValue('Trần Thu Hà')
+    const input = screen.getAllByLabelText(t('profile.changeAvatar')).find((el) => el.tagName === 'INPUT') as HTMLInputElement
+    const file = new File(['x'], 'a.png', { type: 'image/png' })
+    await user.upload(input, file)
+    expect(await screen.findByText(t('profile.errors.server'))).toBeInTheDocument()
+    expect(screen.getAllByLabelText(t('profile.changeAvatar')).find((el) => el.tagName === 'BUTTON')).toBeEnabled()
+    await user.click(screen.getByRole('button', { name: t('common.retry') }))
+    await waitFor(() => expect(useSession.getState().me?.avatarUrl).toBe('blob:new-avatar'))
+    expect(changeAvatar).toHaveBeenCalledTimes(2)
+    expect(changeAvatar).toHaveBeenLastCalledWith(file)
+    expect(screen.queryByText(t('profile.errors.server'))).not.toBeInTheDocument()
+  })
+
+  it('lỗi do ảnh (422) không có Thử lại', async () => {
+    const { ApiRequestError } = await import('@pela/api-contract')
+    const changeAvatar = vi.fn().mockRejectedValueOnce(new ApiRequestError(422, 'AVATAR_UNSUPPORTED_TYPE', 'x'))
+    const { user } = await setup(null, { changeAvatar })
+    await screen.findByDisplayValue('Trần Thu Hà')
+    const input = screen.getAllByLabelText(t('profile.changeAvatar')).find((el) => el.tagName === 'INPUT') as HTMLInputElement
+    await user.upload(input, new File(['x'], 'b.png', { type: 'image/png' }))
+    expect(await screen.findByText(t('profile.errors.avatarUnsupported'))).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: t('common.retry') })).not.toBeInTheDocument()
+  })
+
   it('lỗi tải hồ sơ hiện Thử lại', async () => {
     await setup('error')
     expect(await screen.findByText(t('state.error.title'))).toBeInTheDocument()

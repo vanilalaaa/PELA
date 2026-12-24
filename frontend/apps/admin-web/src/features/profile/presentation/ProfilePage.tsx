@@ -15,6 +15,7 @@ import { errorId } from '@/core/ui/lib/ids'
 import { LoadingButton } from '@/core/ui/loading-button'
 import { Skeleton } from '@/core/ui/skeleton'
 import { UnsavedChangesGuard } from '@/core/ui/unsaved-changes-guard'
+import { canRetryAvatar, mapProfileError } from '../application/profileErrors'
 import { FULL_NAME_MAX, profileSchema, type ProfileForm } from '../application/profileSchema'
 import { loginAccountOf, type MyProfile } from '../application/types'
 import { useChangeAvatar, useMyProfile, useSaveName } from './useProfileData'
@@ -61,12 +62,20 @@ function ProfileCard({ profile }: { profile: MyProfile }) {
     formState: { errors, isDirty },
   } = form
   const save = useSaveName(setError)
+  // Ảnh vừa gửi lỗi tạm thời (mạng, máy chủ): giữ lại để "Thử lại" gửi đúng ảnh đó.
+  const [retryFile, setRetryFile] = useState<File | null>(null)
   const avatar = useChangeAvatar(setError)
+  const sendAvatar = (file: File) => {
+    setError(null)
+    setRetryFile(null)
+    avatar.mutate(file, { onError: (e) => setRetryFile(canRetryAvatar(mapProfileError(e)) ? file : null) })
+  }
   const busy = save.isPending
 
   const onSubmit = handleSubmit(({ fullName }) => {
     if (busy) return
     setError(null)
+    setRetryFile(null)
     save.mutate(fullName, { onSuccess: ({ fullName: saved }) => reset({ fullName: saved }) })
   })
   const nameError = errors.fullName?.message ? t(`profile.validation.${errors.fullName.message}`, { max: FULL_NAME_MAX }) : undefined
@@ -97,8 +106,7 @@ function ProfileCard({ profile }: { profile: MyProfile }) {
               const file = e.target.files?.[0]
               e.target.value = ''
               if (!file) return
-              setError(null)
-              avatar.mutate(file)
+              sendAvatar(file)
             }}
           />
         </div>
@@ -108,7 +116,16 @@ function ProfileCard({ profile }: { profile: MyProfile }) {
       </div>
       <hr className="border-gray-200" />
 
-      {error ? <InlineAlert>{error}</InlineAlert> : null}
+      {error ? (
+        <InlineAlert>
+          {error}
+          {retryFile && !avatar.isPending ? (
+            <Button variant="secondary" size="sm" className="mt-2 flex" onClick={() => sendAvatar(retryFile)}>
+              {t('common.retry')}
+            </Button>
+          ) : null}
+        </InlineAlert>
+      ) : null}
 
       <FormField label={t('profile.fullName')} htmlFor="profile-name" error={nameError}>
         <Input id="profile-name" autoComplete="name" invalid={!!errors.fullName} aria-describedby={errors.fullName ? errorId('profile-name') : undefined} readOnly={busy} {...register('fullName')} />
