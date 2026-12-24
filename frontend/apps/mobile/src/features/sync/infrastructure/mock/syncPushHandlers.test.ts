@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import { createFakeServer } from '../../../../core/infrastructure/fakeServer';
+import { BASE_STAR_TOTAL } from '../../../../core/infrastructure/fakeServer/learnerStats';
+import { learningModel } from '../../../../core/infrastructure/fakeServer/learningModel';
+import { createApiClient } from '../../../../core/infrastructure/http/createApiClient';
+import { createMemoryTokenStore } from '../../../../core/infrastructure/http/tokenStore';
+import { registerLessonHandlers } from '../../../lesson/infrastructure/mock/lessonHandlers';
+import { registerSettingsHandlers } from '../../../settings/infrastructure/mock/settingsHandlers';
+import type { SyncPushRecord } from '../../application/syncPushTypes';
+import { createApiSyncPushSource } from '../ApiSyncPushSource';
+import { SYNC_PUSH_SCENARIOS, registerSyncPushHandlers } from './syncPushHandlers';
+
+const ME = 'de5e0000-0000-4000-8000-000000000001';
+const NOW = Date.parse('2026-12-18T03:00:00Z');
+const DAILY_A2_L1 = '1e550000-0000-4000-8000-000000000061';
+const DAILY_A2_L2 = '1e550000-0000-4000-8000-000000000062';
+const iso = (offsetMs: number) => new Date(NOW + offsetMs).toISOString();
+const rid = (n: number) => `0b000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+async function setup() {
+  const server = createFakeServer({ now: () => NOW });
+  const model = learningModel(server);
+  registerLessonHandlers(server, { learnerLevel: () => 'A2', model });
+  registerSettingsHandlers(server);
+  registerSyncPushHandlers(server);
+  const tokenStore = createMemoryTokenStore();
+  const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: server.fetch });
+  await tokenStore.set(server.sessions.issue(ME));
+
+  const lesson = async (n: number, lessonId: string, sessionId: string, completedAt: string): Promise<SyncPushRecord> => {
+    const content = (await client.GET('/lessons/{lessonId}', { params: { path: { lessonId } } })).data!;
+    const answers = content.items.filter((i) => i.kind === 'question').map((i) => ({ questionId: i.question!.questionId!, answer: i.question!.correctAnswer!, attemptNo: 1, answeredAt: completedAt }));
+    return { id: rid(n), kind: 'lesson_answers', createdAt: completedAt, payload: { lessonId, sessionId, startedAt: iso(-600_000), completedAt, answers } } as SyncPushRecord;
+  };
+  const report = (n: number, reportId: string): SyncPushRecord =>
+    ({ id: rid(n), kind: 'app_report', createdAt: iso(0), payload: { reportId, category: 'bug', message: 'Ứng dụng bị treo khi mở bài', source: 'settings' } }) as unknown as SyncPushRecord;
+  return { server, client, source: createApiSyncPushSource(client), lesson, report };
+}
+
+describe('server giả POST /sync/push', () => {
+  it('lô rỗng: success, canonical theo sổ chung', async () => {
+    const { source } = await setup();
+    const res = await source.push('device-1', [], false);
+    expect(res).toMatchObject({ status: 'success', recordsSynced: 0, results: [], canonical: { starTotal: BASE_STAR_TOTAL } });
+  });
+
+  it('Lesson accepted có outcome, gửi lại cùng sessionId là duplicate không cộng sao; canonical tăng một lần', async () => {
+    const { source, lesson } = await setup();
+    const rec = await lesson(1, DAILY_A2_L1, 'aaaaaaaa-0000-4000-8000-000000000001', iso(-60_000));
+    const first = await source.push('device-1', [rec], false);
+    expect(first.results[0]).toMatchObject({ id: rec.id, kind: 'lesson_answers', status: 'accepted', outcome: { correctCount: 8, totalCount: 8, starsEarned: 5, starsAdded: 5 }, error: null });
+    expect(first.canonical.starTotal).toBe(BASE_STAR_TOTAL + 5);
+    const again = await source.push('device-1', [{ ...rec, id: rid(2) }], false);
+    expect(again.results[0]).toMatchObject({ status: 'duplicate', outcome: { starsAdded: 0 } });
+    expect(again.canonical.starTotal).toBe(BASE_STAR_TOTAL + 5);
+  });
+
+  it('Lesson quá 3 ngày: OFFLINE_SESSION_EXPIRED không retryable; ở tương lai: dùng giờ server, vẫn nhận', async () => {
+    const { source, lesson } = await setup();
+    const old = await lesson(1, DAILY_A2_L1, 'aaaaaaaa-0000-4000-8000-000000000011', iso(-4 * 86_400_000));
+    const future = await lesson(2, DAILY_A2_L1, 'aaaaaaaa-0000-4000-8000-000000000012', iso(3_600_000));
+    const res = await source.push('device-1', [old, future], false);
+    expect(res.results.map((r) => [r.status, r.error?.code ?? null, r.error?.retryable ?? null])).toEqual([
+      ['rejected', 'OFFLINE_SESSION_EXPIRED', false],
+      ['accepted', null, null],
+    ]);
+    expect(res).toMatchObject({ status: 'partial', recordsSynced: 1 });
+  });
+
+  it('lỗi của endpoint giữ nguyên mã, không retryable (bài khóa); bản ghi khác trong lô vẫn được ghi theo thứ tự', async () => {
+    const { source, lesson, report } = await setup();
+    const locked = await lesson(1, DAILY_A2_L2, 'aaaaaaaa-0000-4000-8000-000000000021', iso(-60_000));
+    const res = await source.push('device-1', [locked, report(2, 'cccccccc-0000-4000-8000-000000000001')], false);
+    expect(res.results.map((r) => [r.kind, r.status, r.error?.code ?? null])).toEqual([
+      ['lesson_answers', 'rejected', 'LESSON_LOCKED'],
+      ['app_report', 'accepted', null],
+    ]);
+    expect(res.results[0]!.error!.retryable).toBe(false);
+  });
+
+  it('báo lỗi gửi lại là duplicate', async () => {
+    const { source, report } = await setup();
+    await source.push('device-1', [report(1, 'cccccccc-0000-4000-8000-000000000002')], false);
+    expect((await source.push('device-1', [report(2, 'cccccccc-0000-4000-8000-000000000002')], false)).results[0]!.status).toBe('duplicate');
+  });
+
+  it('kịch bản lỗi tạm thời: rejected retryable, status failed', async () => {
+    const { source, report, server } = await setup();
+    server.setScenario(SYNC_PUSH_SCENARIOS.retryable, true);
+    const res = await source.push('device-1', [report(1, 'cccccccc-0000-4000-8000-000000000003')], false);
+    expect(res).toMatchObject({ status: 'failed', recordsSynced: 0 });
+    expect(res.results[0]!.error).toMatchObject({ retryable: true });
+  });
+
+  it('loại chưa hỗ trợ: UNKNOWN_RECORD_KIND', async () => {
+    const { source } = await setup();
+    const res = await source.push('device-1', [{ id: rid(1), kind: 'writing_draft_delete', createdAt: iso(0), payload: { draftId: rid(9) } }], false);
+    expect(res.results[0]).toMatchObject({ status: 'rejected', error: { code: 'UNKNOWN_RECORD_KIND', retryable: false } });
+  });
+
+  it('cả lô 422: quá 50 bản ghi, trùng id, deviceId sai', async () => {
+    const { source, report } = await setup();
+    const many = Array.from({ length: 51 }, (_, i) => report(i + 1, `cccccccc-0000-4000-8000-${String(i).padStart(12, '0')}`));
+    await expect(source.push('device-1', many, true)).rejects.toMatchObject({ status: 422, code: 'VALIDATION_FAILED' });
+    const r = report(1, 'cccccccc-0000-4000-8000-000000000009');
+    await expect(source.push('device-1', [r, r], false)).rejects.toMatchObject({ status: 422 });
+    await expect(source.push('', [], false)).rejects.toMatchObject({ status: 422 });
+  });
+});
