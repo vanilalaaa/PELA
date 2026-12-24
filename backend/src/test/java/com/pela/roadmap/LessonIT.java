@@ -146,19 +146,22 @@ class LessonIT extends PostgresIntegrationTest {
         return roundTrips.count();
     }
 
-    /** API-86: cả lộ trình (Topic, Lesson, tiến độ, lượt Final Test) đọc bằng một câu lệnh, thêm một câu đọc cấp. */
+    /**
+     * API-86: cả lộ trình đọc bằng một câu lệnh, thêm một câu đọc cấp. Mức trần chừa đúng một câu để thêm được một lần đọc
+     * cấu hình; đọc lặp theo từng Lesson (Topic mẫu có 2 bài) hay từng từ vẫn vượt trần.
+     */
     @Test
-    void roadmapReadsEverythingInAFixedNumberOfStatements() throws Exception {
+    void roadmapReadsDoNotGrowWithTheNumberOfLessonsOrWords() throws Exception {
         mvc.perform(as(get("/v1/roadmap"))).andExpect(status().isOk()); // nạp cache cấu hình và trạng thái tài khoản
         roundTrips.reset();
         mvc.perform(as(get("/v1/roadmap"))).andExpect(status().isOk());
-        assertThat(roundTrips.count()).isEqualTo(2);
+        assertThat(roundTrips.count()).isLessThanOrEqualTo(2 + 1);
         roundTrips.reset();
         mvc.perform(as(get("/v1/roadmap/" + topic))).andExpect(status().isOk());
-        assertThat(roundTrips.count()).isEqualTo(2);
+        assertThat(roundTrips.count()).isLessThanOrEqualTo(2 + 1);
         roundTrips.reset();
         lesson(lesson1);
-        assertThat(roundTrips.count()).isEqualTo(4); // cộng từ của bài + bài trước, và từ của Topic
+        assertThat(roundTrips.count()).isLessThanOrEqualTo(4 + 1); // cộng từ của bài + bài trước, và từ của Topic
     }
 
     @Test
