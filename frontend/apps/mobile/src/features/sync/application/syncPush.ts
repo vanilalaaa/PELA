@@ -4,6 +4,7 @@ import {
   type DeviceIdStore,
   type SyncCanonical,
   type SyncPushRecord,
+  type SyncPushResult,
   type SyncPushSource,
   type SyncRecordResult,
 } from './syncPushTypes';
@@ -13,8 +14,9 @@ import {
  * - `accepted`, `duplicate`, `conflict`: đã ghi trên server → `done` (tính năng ghi kết quả chuẩn rồi bỏ khỏi hàng đợi).
  * - `rejected` có `retryable`: giữ lại, lần sau gửi lại → `retry`.
  * - `rejected` không `retryable`: báo cho người học rồi bỏ khỏi hàng đợi → `drop`.
- * - Server không trả kết quả cho bản ghi (thiếu trong `results`), mất phản hồi, lỗi mạng, 5xx hay 422 cả lô: giữ nguyên,
- *   lần sau gửi lại cả lô (server chống trùng theo id).
+ * - Server không trả kết quả cho bản ghi (thiếu trong `results`), mất phản hồi, lỗi mạng hay 5xx: giữ nguyên, lần sau gửi lại
+ *   cả lô (server chống trùng theo id).
+ * - 422 cả lô: chia nhỏ lô để cô lập bản ghi gây lỗi (`MAX_BATCH_SPLITS`).
  */
 
 export type RecordFate = OutboxFate;
@@ -72,6 +74,15 @@ export interface SyncPushOutcome {
   canonical: SyncCanonical | null;
 }
 
+/**
+ * 422 cả lô (một bản ghi sai khuôn làm server từ chối cả lô): chia đôi lô và gửi lại từng nửa để cô lập bản ghi gây lỗi; còn
+ * một bản ghi mà vẫn 422 thì bản đó là `drop` (báo người học), phần còn lại gửi tiếp. Mỗi lần đồng bộ chia tối đa bấy nhiêu
+ * lần (đủ cô lập vài bản ghi lỗi trong lô 50); hết lượt thì ném 422, mọi bản ghi chưa có kết quả còn nguyên chờ lần sau.
+ */
+export const MAX_BATCH_SPLITS = 16;
+
+const isBatchRejection = (e: unknown) => (e as { status?: unknown } | null)?.status === 422;
+
 export async function pushOutbox(deps: SyncPushDeps, userId: string, max = SYNC_PUSH_BATCH_MAX): Promise<SyncPushOutcome> {
   const ensureUser = () => {
     if (deps.isCurrentUser && !deps.isCurrentUser(userId)) throw new SyncUserChangedError();
@@ -80,21 +91,40 @@ export async function pushOutbox(deps: SyncPushDeps, userId: string, max = SYNC_
   const deviceId = await deps.deviceId.get();
   const records = await deps.outbox.pending(userId);
   const out: SyncPushOutcome = { batches: 0, done: 0, retry: 0, drop: 0, canonical: null };
-  for (const batch of splitBatches(records, max)) {
-    // Lỗi cả lô (mạng, 5xx, 422): ném ra, mọi bản ghi còn nguyên trong outbox.
+  let splitsLeft = MAX_BATCH_SPLITS;
+
+  const settle = async (record: SyncPushRecord, fate: RecordFate) => {
+    if (fate.kind === 'done') out.done += 1;
+    else if (fate.kind === 'drop') out.drop += 1;
+    else out.retry += 1;
+    // Ghi số phận lỗi thì bản ghi vẫn còn trong outbox; lần sau gửi lại, server trả duplicate.
+    await deps.outbox.settle(userId, record, fate).catch(() => undefined);
+  };
+
+  const send = async (batch: SyncPushRecord[], hasMore: boolean): Promise<void> => {
     ensureUser();
-    const res = await deps.source.push(deviceId, batch.records, batch.hasMore);
+    let res: SyncPushResult;
+    try {
+      res = await deps.source.push(deviceId, batch, hasMore);
+    } catch (e) {
+      // Lỗi khác (mạng, 5xx, 401…): ném ra, mọi bản ghi chưa có kết quả còn nguyên trong outbox.
+      if (!isBatchRejection(e) || batch.length === 0) throw e;
+      if (batch.length === 1) {
+        const { code, details } = e as { code?: string; details?: unknown };
+        return settle(batch[0]!, { kind: 'drop', code: code ?? 'VALIDATION_FAILED', details: details ?? null });
+      }
+      if (splitsLeft <= 0) throw e;
+      splitsLeft -= 1;
+      const half = Math.ceil(batch.length / 2);
+      await send(batch.slice(0, half), true);
+      return send(batch.slice(half), hasMore);
+    }
     out.batches += 1;
     out.canonical = res.canonical;
     const byId = new Map(res.results.map((r) => [r.id, r]));
-    for (const record of batch.records) {
-      const fate = fateOf(byId.get(record.id));
-      if (fate.kind === 'done') out.done += 1;
-      else if (fate.kind === 'drop') out.drop += 1;
-      else out.retry += 1;
-      // Ghi số phận lỗi thì bản ghi vẫn còn trong outbox; lần sau gửi lại, server trả duplicate.
-      await deps.outbox.settle(userId, record, fate).catch(() => undefined);
-    }
-  }
+    for (const record of batch) await settle(record, fateOf(byId.get(record.id)));
+  };
+
+  for (const batch of splitBatches(records, max)) await send(batch.records, batch.hasMore);
   return out;
 }

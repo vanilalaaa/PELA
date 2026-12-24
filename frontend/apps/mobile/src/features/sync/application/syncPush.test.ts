@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { SyncUserChangedError, fateOf, pushOutbox, splitBatches, type RecordFate, type SyncOutbox } from './syncPush';
+import { MAX_BATCH_SPLITS, SyncUserChangedError, fateOf, pushOutbox, splitBatches, type RecordFate, type SyncOutbox } from './syncPush';
 import type { SyncPushRecord, SyncPushResult, SyncRecordResult } from './syncPushTypes';
 
 const rec = (n: number): SyncPushRecord => ({ id: `r${n}`, kind: 'app_report', createdAt: 'x', payload: { reportId: `p${n}` } }) as unknown as SyncPushRecord;
@@ -81,7 +81,7 @@ describe('pushOutbox', () => {
     expect(settled.map((s) => s[0])).toEqual(['r1', 'r2', 'r3', 'r4', 'r5']);
   });
 
-  it('lỗi cả lô (mạng, 422, mất phản hồi): ném ra, không ghi số phận nào; lô trước đó đã ghi giữ nguyên', async () => {
+  it('lỗi cả lô (mạng, 5xx, mất phản hồi): ném ra, không ghi số phận nào; lô trước đó đã ghi giữ nguyên', async () => {
     const { outbox, settled } = memoryOutbox([rec(1), rec(2), rec(3)]);
     let n = 0;
     const source = { push: async (_d: string, r: SyncPushRecord[]) => (++n === 2 ? Promise.reject({ status: 0, code: 'NETWORK_ERROR' }) : pushResult(r.map((x) => result(x.id, {})))) };
@@ -118,5 +118,65 @@ describe('pushOutbox', () => {
     await expect(pushOutbox({ deviceId, outbox, source, isCurrentUser: (u) => u === current }, 'u1', 2)).rejects.toBeInstanceOf(SyncUserChangedError);
     expect(sent).toEqual(['r1', 'r2']);
     expect(settled.map((x) => x[0])).toEqual(['r1', 'r2']);
+  });
+});
+
+describe('422 cả lô: chia nhỏ để cô lập bản ghi lỗi', () => {
+  /** Server giả: lô có bản ghi trong `bad` thì 422 cả lô. */
+  const strict = (bad: Set<string>) => {
+    const calls: { ids: string[]; hasMore: boolean }[] = [];
+    const source = {
+      push: async (_d: string, r: SyncPushRecord[], hasMore: boolean) => {
+        calls.push({ ids: r.map((x) => x.id), hasMore });
+        if (r.some((x) => bad.has(x.id))) return Promise.reject({ status: 422, code: 'VALIDATION_FAILED', details: { field: 'records' } });
+        return pushResult(r.map((x) => result(x.id, {})));
+      },
+    };
+    return { source, calls };
+  };
+
+  it('một bản ghi lỗi trong lô: bản đó drop kèm mã, phần còn lại gửi tiếp và xong, giữ thứ tự', async () => {
+    const records = Array.from({ length: 5 }, (_, i) => rec(i + 1));
+    const { outbox, settled } = memoryOutbox(records);
+    const { source, calls } = strict(new Set(['r4']));
+    const out = await pushOutbox({ deviceId, outbox, source }, 'u1');
+    expect(settled).toEqual([['r1', 'done'], ['r2', 'done'], ['r3', 'done'], ['r4', 'drop'], ['r5', 'done']]);
+    expect(out).toMatchObject({ done: 4, drop: 1, retry: 0 });
+    // Lô cuối cùng vẫn mang hasMore=false để server ghi mốc đã gửi hết.
+    expect(calls.at(-1)).toEqual({ ids: ['r5'], hasMore: false });
+  });
+
+  it('drop mang mã lỗi của server', async () => {
+    const fates: RecordFate[] = [];
+    const outbox: SyncOutbox = { pending: async () => [rec(1)], settle: async (_u, _r, f) => void fates.push(f) };
+    await pushOutbox({ deviceId, outbox, source: strict(new Set(['r1'])).source }, 'u1');
+    expect(fates).toEqual([{ kind: 'drop', code: 'VALIDATION_FAILED', details: { field: 'records' } }]);
+  });
+
+  it('nhiều bản ghi lỗi: cô lập từng bản', async () => {
+    const records = Array.from({ length: 8 }, (_, i) => rec(i + 1));
+    const { outbox, settled } = memoryOutbox(records);
+    await pushOutbox({ deviceId, outbox, source: strict(new Set(['r2', 'r7'])).source }, 'u1');
+    expect(settled.filter((x) => x[1] === 'drop').map((x) => x[0])).toEqual(['r2', 'r7']);
+    expect(settled.filter((x) => x[1] === 'done')).toHaveLength(6);
+  });
+
+  it('có giới hạn số lần chia: hết lượt thì ném 422, bản ghi chưa có kết quả còn nguyên chờ lần sau', async () => {
+    const records = Array.from({ length: 50 }, (_, i) => rec(i + 1));
+    const { outbox, settled } = memoryOutbox(records);
+    const { source, calls } = strict(new Set(records.map((r) => r.id)));
+    await expect(pushOutbox({ deviceId, outbox, source }, 'u1')).rejects.toMatchObject({ status: 422 });
+    expect(calls.length).toBeLessThanOrEqual(1 + 2 * MAX_BATCH_SPLITS);
+    expect(settled.length).toBeLessThan(50);
+    expect(settled.every((x) => x[1] === 'drop')).toBe(true);
+  });
+
+  it('lỗi khác 422 (503) không chia lô', async () => {
+    const { outbox, settled } = memoryOutbox([rec(1), rec(2)]);
+    const calls: number[] = [];
+    const source = { push: async () => (calls.push(1), Promise.reject({ status: 503 })) };
+    await expect(pushOutbox({ deviceId, outbox, source }, 'u1')).rejects.toMatchObject({ status: 503 });
+    expect(calls).toHaveLength(1);
+    expect(settled).toEqual([]);
   });
 });
