@@ -17,6 +17,7 @@ import { SYNC_TABLES, type SyncChanges, type SyncConfig, type SyncTableName } fr
 
 export const SYNC_PULL_MAX_LIMIT = 1000;
 const DEFAULT_LIMIT = 500;
+const CURSORS_PER_USER = 100;
 
 /** Giá trị như `system_setting` của backend (V1, V13, V25). */
 export const MOCK_SYNC_CONFIG: SyncConfig = {
@@ -184,8 +185,9 @@ export function registerSyncPullHandlers(server: FakeServer, deps: SyncPullDeps)
     s.seq += 1;
     const cursor = `mock-cursor-${s.seq}`;
     s.cursors[cursor] = { userId, level, configVersion: config.version, sent };
-    // Chỉ cần cursor mới nhất của mỗi người (server thật đọc được cursor bất kỳ còn hạn); giữ gọn bộ nhớ.
-    for (const [id, c] of Object.entries(s.cursors)) if (c.userId === userId && id !== cursor && id !== since) delete s.cursors[id];
+    // Server thật đọc được cursor bất kỳ còn hạn (nhiều máy của cùng người); server giả giữ bấy nhiêu cursor gần nhất mỗi người.
+    const mine = Object.keys(s.cursors).filter((id) => s.cursors[id]!.userId === userId);
+    for (const id of mine.slice(0, Math.max(0, mine.length - CURSORS_PER_USER))) delete s.cursors[id];
     state.set(s);
 
     const sendConfig = !previous || previous.configVersion !== config.version;
