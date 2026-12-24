@@ -40,6 +40,7 @@ describe('outbox theo người học khi đổi tài khoản (BR-13, SEC-4)', ()
     await pushOutbox(deps, 'B');
     expect(sent).toEqual([{ token: 'B', ids: ['b1'] }]);
     expect((await lessons.pending('A')).map((p) => p.sessionId)).toEqual(['a1']);
+    expect(await lessons.pending('B')).toEqual([]);
 
     // Worker còn chạy lượt cũ cho A sau khi B đã đăng nhập: bị chặn, không gửi gì.
     await expect(pushOutbox(deps, 'A')).rejects.toThrow('SYNC_USER_CHANGED');

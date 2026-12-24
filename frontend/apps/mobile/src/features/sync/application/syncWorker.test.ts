@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { classifySyncFailure, createSyncWorker } from './syncWorker';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SYNC_RETRY_DELAYS_MS, classifySyncFailure, createSyncWorker } from './syncWorker';
 
 function setup(online = true) {
   const runs: string[] = [];
@@ -99,5 +99,66 @@ describe('syncWorker', () => {
     expect(classifySyncFailure({ status: 0 })).toBe('offline');
     expect(classifySyncFailure({ status: 500 })).toBe('server');
     expect(classifySyncFailure(new Error('x'))).toBe('unknown');
+  });
+});
+
+describe('syncWorker thử lại sau thất bại', () => {
+  afterEach(() => vi.useRealTimers());
+
+  const make = (results: unknown[]) => {
+    vi.useFakeTimers();
+    const runs: number[] = [];
+    const worker = createSyncWorker({
+      now: () => Date.now(),
+      isOnline: () => true,
+      runOnce: async () => {
+        runs.push(Date.now());
+        const r = results.shift();
+        if (r) throw r;
+      },
+    });
+    return { worker, runs };
+  };
+
+  it('thất bại liên tiếp: thử lại sau 5s, 15s, 30s rồi dừng (chờ chu kỳ 5 phút)', async () => {
+    const offline = { status: 0 };
+    const { worker, runs } = make([offline, offline, offline, offline, offline]);
+    worker.setUser('u');
+    const start = Date.now();
+    await worker.request('reconnect');
+    for (const ms of [...SYNC_RETRY_DELAYS_MS, 600_000]) await vi.advanceTimersByTimeAsync(ms);
+    expect(runs.map((t) => t - start)).toEqual([0, 5_000, 20_000, 50_000]);
+    expect(worker.status().lastFailure).toBe('offline');
+  });
+
+  it('thử lại thành công thì ngừng; lần thất bại sau bắt đầu lại từ 5s', async () => {
+    const { worker, runs } = make([{ status: 503 }, null, { status: 0 }, null]);
+    worker.setUser('u');
+    const start = Date.now();
+    await worker.request('reconnect');
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(worker.status().lastFailure).toBeNull();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(runs).toHaveLength(2);
+    await worker.request('interval');
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(runs.map((t) => t - start)).toEqual([0, 5_000, 65_000, 70_000]);
+  });
+
+  it('không chạy chồng và không hẹn hai lượt; đổi người học thì hủy lượt hẹn; onboarding không thử lại', async () => {
+    const { worker, runs } = make([{ status: 0 }, { status: 0 }]);
+    worker.setUser('u');
+    await worker.request('reconnect');
+    await worker.request('manual');
+    expect(runs).toHaveLength(2);
+    worker.setUser('v');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(runs).toHaveLength(2);
+
+    const b = make([{ status: 409, code: 'ONBOARDING_INCOMPLETE' }]);
+    b.worker.setUser('u');
+    await b.worker.request('appOpen');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(b.runs).toHaveLength(1);
   });
 });
