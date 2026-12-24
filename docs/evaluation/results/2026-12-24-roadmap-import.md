@@ -68,8 +68,8 @@ Chạy `tools/content/smoke_roadmap.py` bằng một tài khoản học viên m�
 - **Lưu chậm:** request lưu 240 từ mất khoảng 3 phút (hơn 700 câu SQL chạy lần lượt tới Supabase). Lần đầu script chỉ chờ
   60 giây nên báo lỗi, nhưng backend vẫn lưu xong. Script nay chờ tối đa 10 phút; backend chưa sửa.
 - **Tài liệu:** nhóm đã chốt cách nạp bằng script CSV qua API admin ở review #57; GAP-124 đã sửa theo.
-- **Nội dung trên dev cũ hơn CSV:** CSV được sửa sau lần nhập này theo review #57. Cần chạy `import_roadmap.py --update` để
-  đưa các câu đã sửa lên Supabase dev.
+- **Cập nhật sau review #57 (25/12/2026):** đã sửa 102 từ trên Supabase dev bằng `import_roadmap.py --update` (A1 55, A2 13,
+  B1 10, B2 8, C1 11, C2 5). Đối chiếu lại sau khi sửa: không còn từ nào khác CSV. Không chạy lại smoke test.
 
 ## Chưa kiểm chứng
 
