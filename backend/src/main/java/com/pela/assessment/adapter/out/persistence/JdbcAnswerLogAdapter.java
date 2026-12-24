@@ -19,16 +19,16 @@ public class JdbcAnswerLogAdapter implements AnswerLogPort {
 
     @Override
     public void saveAll(UUID userId, String contextType, UUID contextId, List<LoggedAnswer> answers) {
-        for (LoggedAnswer a : answers) {
-            jdbc.update("""
-                    INSERT INTO answer_log (answer_id, user_id, context_type, context_id, vocab_id, attempt_no, is_correct,
-                        answered_at, question_type, question_payload, user_answer)
-                    VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?::jsonb, ?::jsonb)
-                    ON CONFLICT (answer_id) DO NOTHING
-                    """, a.answerId(), userId, contextType, contextId, a.vocabId(), a.correct(),
-                    Timestamp.from(a.answeredAt()), a.questionType(), AssessmentJson.write(a.questionPayload()),
-                    AssessmentJson.write(a.userAnswer()));
-        }
+        jdbc.batchUpdate("""
+                INSERT INTO answer_log (answer_id, user_id, context_type, context_id, vocab_id, attempt_no, is_correct,
+                    answered_at, question_type, question_payload, user_answer)
+                VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?::jsonb, ?::jsonb)
+                ON CONFLICT (answer_id) DO NOTHING
+                """, answers.stream().map(a -> new Object[] {
+                        a.answerId(), userId, contextType, contextId, a.vocabId(), a.correct(),
+                        Timestamp.from(a.answeredAt()), a.questionType(), AssessmentJson.write(a.questionPayload()),
+                        AssessmentJson.write(a.userAnswer())})
+                        .toList());
     }
 
     @Override

@@ -30,7 +30,10 @@ public interface ReviewCardPort {
     /** Thẻ đang ở pool của learner cho các vocab_id, khoá dòng (FOR UPDATE) tới hết transaction. */
     Map<UUID, Card> lockPoolCards(UUID userId, Collection<UUID> vocabIds);
 
-    void saveReview(UUID cardId, Sm2State state, CardStatus status, LocalDate nextReviewDate, Instant reviewedAt);
+    void saveReviews(List<ReviewUpdate> updates);
+
+    record ReviewUpdate(UUID cardId, Sm2State state, CardStatus status, LocalDate nextReviewDate, Instant reviewedAt) {
+    }
 
     /** AS-14: số thẻ ở trạng thái review hoặc mastered. */
     int countLearned(UUID userId);

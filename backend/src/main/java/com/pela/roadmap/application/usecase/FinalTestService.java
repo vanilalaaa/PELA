@@ -260,9 +260,11 @@ public class FinalTestService implements FinalTestUseCase {
         Map<UUID, Integer> missedByVocab = new HashMap<>();
         finalTests.missedVocab(a.userId(), a.attemptId()).forEach(v -> missedByVocab.merge(v, 1, Integer::sum));
         List<RecommendedLesson> result = new ArrayList<>();
+        Map<UUID, List<LessonWord>> words = vocabulary.lessonWords(
+                topic.lessons().stream().map(LessonView::lessonId).toList());
         for (LessonView l : topic.lessons()) {
             int missed = 0;
-            for (LessonWord w : vocabulary.lessonWords(l.lessonId())) {
+            for (LessonWord w : words.getOrDefault(l.lessonId(), List.of())) {
                 missed += missedByVocab.getOrDefault(w.vocabId(), 0);
             }
             if (missed > 0) {

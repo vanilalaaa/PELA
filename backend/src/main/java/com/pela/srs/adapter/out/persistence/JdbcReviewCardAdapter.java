@@ -45,12 +45,12 @@ public class JdbcReviewCardAdapter implements ReviewCardPort {
 
     @Override
     public void incrementErrorCounts(UUID userId, Collection<UUID> vocabIds) {
-        for (UUID vocabId : vocabIds) {
-            jdbc.update("""
-                    INSERT INTO review_card (user_id, vocab_id, error_count, in_pool) VALUES (?, ?, 1, false)
-                    ON CONFLICT (user_id, vocab_id) DO UPDATE SET error_count = review_card.error_count + 1
-                    """, userId, vocabId);
-        }
+        jdbc.batchUpdate("""
+                INSERT INTO review_card (user_id, vocab_id, error_count, in_pool) VALUES (?, ?, 1, false)
+                ON CONFLICT (user_id, vocab_id) DO UPDATE SET error_count = review_card.error_count + 1
+                """, vocabIds.stream().map(vocabId -> new Object[] {
+                        userId, vocabId})
+                        .toList());
     }
 
     public JdbcReviewCardAdapter(JdbcTemplate jdbc, NamedParameterJdbcTemplate named, TransactionTemplate tx) {
@@ -107,16 +107,19 @@ public class JdbcReviewCardAdapter implements ReviewCardPort {
     }
 
     @Override
-    public void saveReview(UUID cardId, Sm2State s, CardStatus status, LocalDate nextReviewDate, Instant reviewedAt) {
-        jdbc.update("""
+    public void saveReviews(List<ReviewUpdate> updates) {
+        jdbc.batchUpdate("""
                 UPDATE review_card
                 SET easiness_factor = ?, repetition_count = ?, interval_days = ?, consecutive_incorrect_count = ?,
                     needs_reinforcement = ?, error_count = ?, status = ?, next_review_date = ?,
                     last_reviewed_at = GREATEST(last_reviewed_at, ?)
                 WHERE card_id = ?
-                """, s.easinessFactor(), s.repetitionCount(), s.intervalDays(), s.consecutiveIncorrectCount(),
-                s.needsReinforcement(), s.errorCount(), status.dbValue(), Date.valueOf(nextReviewDate),
-                Timestamp.from(reviewedAt), cardId);
+                """, updates.stream().map(u -> new Object[] {
+                        u.state().easinessFactor(), u.state().repetitionCount(), u.state().intervalDays(),
+                        u.state().consecutiveIncorrectCount(), u.state().needsReinforcement(),
+                        u.state().errorCount(), u.status().dbValue(), Date.valueOf(u.nextReviewDate()),
+                        Timestamp.from(u.reviewedAt()), u.cardId()})
+                        .toList());
     }
 
     @Override
