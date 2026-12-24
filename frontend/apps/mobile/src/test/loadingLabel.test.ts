@@ -35,7 +35,7 @@ describe('nhãn đang tải', () => {
   it('chỉ Trang chủ và Lộ trình dùng nhãn "Đang tải lộ trình"', () => {
     const users = files(SRC)
       .filter((f) => !f.endsWith('LearningStates.tsx') && readFileSync(f, 'utf8').includes("'learning.state.loading'"))
-      .map((f) => f.slice(SRC.length + 1))
+      .map((f) => f.slice(SRC.length + 1).replaceAll('\\', '/'))
       .sort();
     expect(users).toEqual(['features/home/presentation/HomeScreen.tsx', 'features/roadmap/presentation/RoadmapScreen.tsx']);
   });
