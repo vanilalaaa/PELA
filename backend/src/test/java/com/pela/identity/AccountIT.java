@@ -360,8 +360,8 @@ class AccountIT extends PostgresIntegrationTest {
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.expiresAt").isString());
         ArgumentCaptor<Map<String, String>> vars = ArgumentCaptor.captor();
-        verify(email).send(eq(email()), eq("reauth-otp-delete_account"), vars.capture());
-        String code = vars.getValue().get("code");
+        verify(email).send(eq(email()), eq("reauth-otp"), vars.capture());
+        String code = vars.getValue().get("otp");
         assertThat(code).matches("[0-9]{6}");
         assertThat(jdbc.queryForObject("SELECT code_hash FROM reauth_otp WHERE user_id = ?", String.class, userId))
                 .doesNotContain(code);
@@ -399,7 +399,7 @@ class AccountIT extends PostgresIntegrationTest {
                 .andExpect(status().isAccepted());
         ArgumentCaptor<Map<String, String>> vars = ArgumentCaptor.captor();
         verify(email).send(anyString(), anyString(), vars.capture());
-        String code = vars.getValue().get("code");
+        String code = vars.getValue().get("otp");
         String wrong = code.equals("000000") ? "111111" : "000000";
         for (int i = 0; i < 5; i++) {
             mvc.perform(as(post("/v1/me/reauth")).contentType(MediaType.APPLICATION_JSON)
@@ -426,7 +426,7 @@ class AccountIT extends PostgresIntegrationTest {
                 .andExpect(status().isAccepted());
         ArgumentCaptor<Map<String, String>> vars = ArgumentCaptor.captor();
         verify(email).send(anyString(), anyString(), vars.capture());
-        String wrong = vars.getValue().get("code").equals("000000") ? "111111" : "000000";
+        String wrong = vars.getValue().get("otp").equals("000000") ? "111111" : "000000";
 
         List<String> bodies = Concurrently.run(12, i -> () -> mvc.perform(as(post("/v1/me/reauth"))
                         .contentType(MediaType.APPLICATION_JSON)

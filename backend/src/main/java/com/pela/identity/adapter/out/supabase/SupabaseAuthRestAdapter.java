@@ -101,11 +101,22 @@ public class SupabaseAuthRestAdapter implements SupabaseAuthPort {
     }
 
     @Override
-    public void resetPasswordForEmail(String email) {
-        call("recover", Reason.UNKNOWN, () -> publicPost("/recover")
-                .body(Map.of("email", email))
-                .retrieve().onStatus(HttpStatusCode::isError, errors("recover", Reason.UNKNOWN))
-                .toBodilessEntity());
+    public String issueRecoveryCode(String email) {
+        if (properties.serviceRoleKey().isEmpty()) {
+            throw new SupabaseAuthException(Reason.UNAVAILABLE, "SUPABASE_SERVICE_ROLE_KEY is not configured");
+        }
+        String key = properties.serviceRoleKey();
+        JsonNode body = call("generateRecoveryLink", Reason.UNKNOWN, () -> client.post().uri("/admin/generate_link")
+                .headers(h -> adminKeyHeaders(h, key))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("type", "recovery", "email", email))
+                .retrieve().onStatus(HttpStatusCode::isError, errors("generateRecoveryLink", Reason.UNKNOWN))
+                .body(JsonNode.class));
+        String code = body == null ? "" : body.path("email_otp").asText("");
+        if (code.isEmpty()) {
+            throw new SupabaseAuthException(Reason.UNKNOWN, "Supabase Auth generate_link returned no email_otp");
+        }
+        return code;
     }
 
     @Override

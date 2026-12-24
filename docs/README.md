@@ -7,6 +7,9 @@
 | [`diagrams/`](diagrams/) | Sơ đồ Mermaid (`*.mmd`): use case, ERD, sequence, … |
 | [`api/openapi.yaml`](api/openapi.yaml) | Hợp đồng REST API `/v1` (OpenAPI 3.1) |
 | [`decisions/`](decisions/) | Architecture Decision Records (ADR) |
+| [`deploy.md`](deploy.md) | Triển khai backend, admin-web, app Android |
+| [`email/`](email/) | Mẫu email, ảnh và cách dán vào Supabase |
+| [`evaluation/`](evaluation/) | Bộ dữ liệu và kết quả đo AI |
 | [`backlog.md`](backlog.md) | Việc đã biết, chưa làm |
 
 ## ADR
@@ -25,6 +28,8 @@
 - [0012 — Khoá tài khoản khi đã bị khoá, ban từ báo cáo, tạo đề Writing thủ công](decisions/0012-admin-moderation.md)
 - [0013 — Xác thực lại bằng token cho thao tác nhạy cảm của tài khoản](decisions/0013-account-reauth.md)
 - [0014 — Hợp đồng đồng bộ push/pull](decisions/0014-sync-push-pull.md)
+- [0015 — Nhập tệp đề Writing](decisions/0015-writing-file-import.md)
+- [0016 — Mã khôi phục mật khẩu do backend gửi](decisions/0016-email-do-backend-gui.md)
 
 
 ## Thứ tự ưu tiên khi mâu thuẫn

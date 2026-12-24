@@ -5,9 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.pela.support.PgvectorContainer;
+import java.io.IOException;
 import java.util.List;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
@@ -22,6 +24,9 @@ import org.springframework.core.io.FileSystemResource;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.boot.env.YamlPropertySourceLoader;
+import org.springframework.core.env.EnumerablePropertySource;
+import org.springframework.core.io.FileSystemResource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -43,7 +48,16 @@ class ProdProfileIT {
             "pela.supabase.anon-key", "pela.supabase.service-role-key", "pela.gemini.api-key");
 
     @DynamicPropertySource
-    static void datasource(DynamicPropertyRegistry registry) {
+    static void datasource(DynamicPropertyRegistry registry) throws IOException {
+        // application.yml của test che bản thật cùng tên. Chỉ lấy khối management của bản thật: nạp cả tệp thì Spring đọc
+        // luôn backend/.env và test sẽ dùng tài khoản SMTP, Firebase thật.
+        var real = (EnumerablePropertySource<?>) new YamlPropertySourceLoader()
+                .load("real", new FileSystemResource("src/main/resources/application.yml")).get(0);
+        for (String name : real.getPropertyNames()) {
+            if (name.startsWith("management.")) {
+                registry.add(name, () -> real.getProperty(name));
+            }
+        }
         registry.add("DB_URL", () -> PgvectorContainer.jdbcUrlFor("prod_profile_check"));
         registry.add("DB_USER", () -> PgvectorContainer.instance().getUsername());
         registry.add("DB_PASSWORD", () -> PgvectorContainer.instance().getPassword());
@@ -59,7 +73,14 @@ class ProdProfileIT {
     void startsWithMigrationsOnlyAndHealthIsPublic() throws Exception {
         assertThat(flyway.info().pending()).isEmpty();
         assertThat(flyway.info().all()).noneMatch(m -> m.getScript().contains("seed"));
-        mvc.perform(get("/actuator/health")).andExpect(status().isOk());
+        // Trạng thái sống không phụ thuộc Storage và mail: Supabase lỗi không làm container bị khởi động lại
+        mvc.perform(get("/actuator/health/liveness")).andExpect(status().isOk());
+        // Supabase giả (example.invalid) không kết nối được nên storage DOWN; không lộ chi tiết khi chưa đăng nhập
+        mvc.perform(get("/actuator/health")).andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.components.db.status").value("UP"))
+                .andExpect(jsonPath("$.components.mail.status").value("UNKNOWN"))
+                .andExpect(jsonPath("$.components.storage.status").value("DOWN"))
+                .andExpect(jsonPath("$.components.storage.details").doesNotExist());
     }
 
     @Test

@@ -11,11 +11,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.pela.identity.adapter.out.memory.InMemoryPasswordResetSessionAdapter;
+import com.pela.identity.adapter.out.memory.InMemoryRecoveryThrottleAdapter;
 import com.pela.identity.application.port.out.SupabaseAuthException;
 import com.pela.identity.application.port.out.SupabaseAuthException.Reason;
 import com.pela.identity.application.port.out.SupabaseAuthPort;
 import com.pela.identity.application.port.out.SupabaseAuthPort.LogoutScope;
 import com.pela.identity.application.port.out.SupabaseSession;
+import com.pela.shared.application.port.out.EmailPort;
 import com.pela.shared.application.port.out.SettingsPort;
 import com.pela.shared.domain.exception.PelaException;
 import com.pela.shared.domain.exception.TooManyRequestsException;
@@ -39,9 +41,11 @@ class PasswordRecoveryServiceTest {
     private final MutableClock clock = new MutableClock(Instant.parse("2026-11-01T08:00:00Z"));
     private final AtomicInteger tokenCounter = new AtomicInteger();
     private final SettingsPort settings = key -> Optional.ofNullable(
-            Map.of("auth.password_reset_ttl_minutes", "10").get(key));
+            Map.of("auth.password_reset_ttl_minutes", "10", "auth.password_reset_otp_ttl_minutes", "5",
+                    "auth.password_reset_resend_seconds", "60", "auth.password_reset_max_per_hour", "3").get(key));
+    private final EmailPort email = mock(EmailPort.class);
     private final PasswordRecoveryService service = new PasswordRecoveryService(auth,
-            new InMemoryPasswordResetSessionAdapter(), new com.pela.shared.application.port.out.SecureTokenPort() {
+            new InMemoryPasswordResetSessionAdapter(), new InMemoryRecoveryThrottleAdapter(), email, new com.pela.shared.application.port.out.SecureTokenPort() {
                 @Override
                 public String newToken() {
                     return "reset-token-" + tokenCounter.incrementAndGet();
@@ -64,18 +68,42 @@ class PasswordRecoveryServiceTest {
     }
 
     @Test
-    void requestResetNormalizesEmail() {
+    void requestResetEmailsTheCodeToTheNormalizedAddress() {
+        when(auth.issueRecoveryCode(EMAIL)).thenReturn("654321");
+
         service.requestReset(" A@Example.test ");
 
-        verify(auth).resetPasswordForEmail(EMAIL);
+        verify(email).sendLater(EMAIL, "password-reset-otp",
+                Map.of("email", EMAIL, "otp", "654321", "expires_minutes", "5"));
+    }
+
+    /** Email không tồn tại cũng bị giới hạn như email có thật, nên 429 không để lộ tài khoản. */
+    @Test
+    void repeatedRequestsAreLimitedForKnownAndUnknownEmails() {
+        when(auth.issueRecoveryCode("x@example.test")).thenThrow(new SupabaseAuthException(Reason.USER_NOT_FOUND, "x"));
+        when(auth.issueRecoveryCode(EMAIL)).thenReturn("654321");
+        for (String address : new String[] {EMAIL, "x@example.test"}) {
+            service.requestReset(address);
+            assertThatThrownBy(() -> service.requestReset(address)).isInstanceOf(TooManyRequestsException.class)
+                    .satisfies(e -> assertThat(code(e)).isEqualTo("OTP_RESEND_TOO_SOON"));
+        }
+        for (int i = 0; i < 2; i++) {
+            clock.advance(Duration.ofSeconds(61));
+            service.requestReset(EMAIL);
+        }
+        clock.advance(Duration.ofSeconds(61)); // đủ khoảng chờ nhưng đã 3 lần trong một giờ
+        assertThatThrownBy(() -> service.requestReset(EMAIL)).isInstanceOf(TooManyRequestsException.class);
+        clock.advance(Duration.ofHours(1));
+        service.requestReset(EMAIL);
+        verify(email, times(4)).sendLater(anyString(), anyString(), org.mockito.ArgumentMatchers.anyMap());
     }
 
     @Test
     void requestResetHidesUnknownEmailButReportsRateLimit() {
-        doThrow(new SupabaseAuthException(Reason.USER_NOT_FOUND, "x")).when(auth).resetPasswordForEmail("x@example.test");
+        doThrow(new SupabaseAuthException(Reason.USER_NOT_FOUND, "x")).when(auth).issueRecoveryCode("x@example.test");
         service.requestReset("x@example.test");
 
-        doThrow(new SupabaseAuthException(Reason.RATE_LIMITED, "x")).when(auth).resetPasswordForEmail("y@example.test");
+        doThrow(new SupabaseAuthException(Reason.RATE_LIMITED, "x")).when(auth).issueRecoveryCode("y@example.test");
         assertThatThrownBy(() -> service.requestReset("y@example.test")).isInstanceOf(TooManyRequestsException.class);
     }
 
