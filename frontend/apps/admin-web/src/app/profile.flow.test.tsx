@@ -148,6 +148,26 @@ describe('Hồ sơ của tôi', () => {
     expect(screen.queryByText(t('profile.errors.server'))).not.toBeInTheDocument()
   })
 
+  it('lưu tên lỗi khi đang giữ ảnh chờ thử lại: câu lỗi là của tên và không còn nút Thử lại gửi ảnh (review #54)', async () => {
+    const { ApiRequestError } = await import('@pela/api-contract')
+    let failName: (e: unknown) => void = () => {}
+    const saveName = vi.fn(() => new Promise<never>((_, reject) => (failName = reject)))
+    const changeAvatar = vi.fn().mockRejectedValue(new ApiRequestError(500, 'INTERNAL_ERROR', 'x'))
+    const { user } = await setup(null, { saveName, changeAvatar })
+    await screen.findByDisplayValue('Trần Thu Hà')
+    await user.clear(nameInput())
+    await user.type(nameInput(), 'Tran Thu Ha 2')
+    await user.click(screen.getByRole('button', { name: t('profile.save') }))
+    await waitFor(() => expect(saveName).toHaveBeenCalled())
+    const input = screen.getAllByLabelText(t('profile.changeAvatar')).find((el) => el.tagName === 'INPUT') as HTMLInputElement
+    await user.upload(input, new File(['x'], 'a.png', { type: 'image/png' }))
+    expect(await screen.findByRole('button', { name: t('common.retry') })).toBeInTheDocument()
+    failName(new ApiRequestError(422, 'VALIDATION_FAILED', 'x'))
+    expect(await screen.findByText(t('profile.errors.invalid'))).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: t('common.retry') })).not.toBeInTheDocument()
+    expect(changeAvatar).toHaveBeenCalledTimes(1)
+  })
+
   it('lỗi do ảnh (422) không có Thử lại', async () => {
     const { ApiRequestError } = await import('@pela/api-contract')
     const changeAvatar = vi.fn().mockRejectedValueOnce(new ApiRequestError(422, 'AVATAR_UNSUPPORTED_TYPE', 'x'))

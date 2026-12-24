@@ -53,6 +53,8 @@ export function ProfilePage() {
 function ProfileCard({ profile }: { profile: MyProfile }) {
   const { t } = useTranslation()
   const [error, setError] = useState<string | null>(null)
+  // Ảnh vừa gửi lỗi tạm thời (mạng, máy chủ): giữ lại để "Thử lại" gửi đúng ảnh đó.
+  const [retryFile, setRetryFile] = useState<File | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const form = useForm<ProfileForm>({ resolver: zodResolver(profileSchema), mode: 'onBlur', reValidateMode: 'onChange', values: { fullName: profile.fullName } })
   const {
@@ -61,9 +63,11 @@ function ProfileCard({ profile }: { profile: MyProfile }) {
     reset,
     formState: { errors, isDirty },
   } = form
-  const save = useSaveName(setError)
-  // Ảnh vừa gửi lỗi tạm thời (mạng, máy chủ): giữ lại để "Thử lại" gửi đúng ảnh đó.
-  const [retryFile, setRetryFile] = useState<File | null>(null)
+  // Lỗi lưu tên thay câu lỗi đang hiện, nên bỏ ảnh đang chờ thử lại: nút Thử lại không được đi kèm lỗi của tên.
+  const save = useSaveName((message) => {
+    setError(message)
+    setRetryFile(null)
+  })
   const avatar = useChangeAvatar(setError)
   const sendAvatar = (file: File) => {
     setError(null)
