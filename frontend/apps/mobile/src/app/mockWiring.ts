@@ -34,6 +34,7 @@ import { registerBadgeHandlers } from '../features/gamification/infrastructure/m
 import { registerSocialHandlers } from '../features/social/infrastructure/mock/socialHandlers';
 import { registerStreakHandlers } from '../features/streak/infrastructure/mock/streakHandlers';
 import { registerSettingsHandlers } from '../features/settings/infrastructure/mock/settingsHandlers';
+import { registerSyncPullHandlers } from '../features/sync/infrastructure/mock/syncPullHandlers';
 import { resetSnapshotResources } from './hooks/useSnapshotResource';
 import type { CreateMockWiring, DevMockMode } from './mockWiringTypes';
 
@@ -96,6 +97,7 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
   registerHomeHandlers(server, { learnerLevel, model: learning });
   registerLessonHandlers(server, { learnerLevel, model: learning });
   registerFinalTestHandlers(server, { learnerLevel, model: learning });
+  registerSyncPullHandlers(server, { model: learning, learnerLevel: () => (levels.me().onboardingStatus === 'done' ? levels.currentLevel() : null) });
   followDevMockMode(server, () => useDevMockSettings.getState().mode, (listener) => useDevMockSettings.subscribe(listener));
   const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired, fetchFn });
 
