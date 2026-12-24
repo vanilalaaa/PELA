@@ -17,6 +17,7 @@ export function LearningStateView({
   errorBody,
   emptyTitle,
   emptyBody,
+  loadingLabel,
 }: {
   kind: 'loading' | 'empty' | LoadError;
   onRetry?: () => void;
@@ -28,12 +29,14 @@ export function LearningStateView({
   /** Chữ riêng cho trạng thái rỗng (mặc định nói về lộ trình), vd. cấp chưa có bài nghe. */
   emptyTitle?: string;
   emptyBody?: string;
+  /** Nhãn đọc màn hình khi đang tải (mặc định "Đang tải"); vd. "Đang tải lộ trình", "Đang nộp bài". */
+  loadingLabel?: string;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
   if (kind === 'loading') {
     return (
-      <View style={styles.box} accessible accessibilityLabel={t('learning.state.loading')} testID="learning-loading">
+      <View style={styles.box} accessible accessibilityLabel={loadingLabel ?? t('common.loading')} testID="learning-loading">
         <ActivityIndicator color={theme.colors.bgPrimary} />
       </View>
     );

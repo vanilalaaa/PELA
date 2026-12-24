@@ -802,7 +802,8 @@
     },
     "expired_one": "{{count}} bài học offline đã quá hạn nộp nên không được tính. Hãy làm lại bài đó.",
     "expired_other": "{{count}} bài học offline đã quá hạn nộp nên không được tính. Hãy làm lại các bài đó.",
-    "offlineBody": "Kết nối mạng để tải bài học này lần đầu. Sau đó bạn học được cả khi không có mạng."
+    "offlineBody": "Kết nối mạng để tải bài học này lần đầu. Sau đó bạn học được cả khi không có mạng.",
+    "submitting": "Đang nộp bài…"
   },
   "finalTest": {
     "attemptsLeft": "Còn {{left}}/{{total}} lượt thi",
@@ -1663,7 +1664,8 @@
       "queuedOffline": "Bài đã lưu trên máy và sẽ được gửi khi có mạng.",
       "queuedOnline": "Chưa gửi được bài. Bài đã lưu trên máy.",
       "send": "Gửi lại"
-    }
+    },
+    "submitting": "Đang nộp bài…"
   },
   "leaderboard": {
     "title": "Xếp hạng",

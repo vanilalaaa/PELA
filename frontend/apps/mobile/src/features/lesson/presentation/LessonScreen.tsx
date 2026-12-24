@@ -144,7 +144,7 @@ export function LessonScreen() {
     // Đang nộp (finishing) hoặc vừa xong.
     return (
       <Screen>
-        <LearningStateView kind="loading" />
+        <LearningStateView kind="loading" loadingLabel={t('lesson.submitting')} />
       </Screen>
     );
   }

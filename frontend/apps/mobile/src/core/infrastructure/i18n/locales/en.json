@@ -802,7 +802,8 @@
     },
     "expired_one": "{{count}} offline lesson was submitted too late and was not counted. Please do it again.",
     "expired_other": "{{count}} offline lessons were submitted too late and were not counted. Please do them again.",
-    "offlineBody": "Connect to the internet to download this lesson the first time. After that you can learn offline."
+    "offlineBody": "Connect to the internet to download this lesson the first time. After that you can learn offline.",
+    "submitting": "Submitting…"
   },
   "finalTest": {
     "attemptsLeft": "{{left}}/{{total}} attempts left",
@@ -1671,7 +1672,8 @@
       "queuedOffline": "Saved on this device. It will be sent when you are online.",
       "queuedOnline": "Could not send yet. It is saved on this device.",
       "send": "Send again"
-    }
+    },
+    "submitting": "Submitting…"
   },
   "leaderboard": {
     "title": "Leaderboard",

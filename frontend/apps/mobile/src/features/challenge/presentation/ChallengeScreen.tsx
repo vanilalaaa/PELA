@@ -120,7 +120,7 @@ export function ChallengeScreen() {
             <View style={styles.action}><Button label={t('common.retry')} variant="secondary" onPress={vm.retrySubmit} testID="challenge-retry-submit" /></View>
           </View>
         ) : (
-          <LearningStateView kind="loading" />
+          <LearningStateView kind="loading" loadingLabel={t('challenge.submitting')} />
         )}
       </Screen>
     );
