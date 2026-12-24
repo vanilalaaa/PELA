@@ -5,6 +5,7 @@ import { createApiClient } from '../../../core/infrastructure/http/createApiClie
 import { createMemoryTokenStore } from '../../../core/infrastructure/http/tokenStore';
 import { createTestDatabase } from '../../../test/createTestDatabase';
 import { APPLIED_TABLES, pullChanges } from '../application/syncPull';
+import type { SyncPullPage } from '../application/syncPullTypes';
 import { createApiSyncPullSource } from './ApiSyncPullSource';
 import { selectLessonsToPrefetch } from '../application/lessonPrefetch';
 import { createWatermelonLocalRoadmap, createWatermelonSyncStore } from './WatermelonSyncStore';
@@ -67,7 +68,7 @@ describe('pull idempotent', () => {
     const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: server.fetch });
     await tokenStore.set(server.sessions.issue(ME));
     const source = createApiSyncPullSource(client);
-    const pages = [];
+    const pages: SyncPullPage[] = [];
     for (let cursor: string | null = null; ; ) {
       const page = await source.pull(cursor, 40);
       pages.push(page);
