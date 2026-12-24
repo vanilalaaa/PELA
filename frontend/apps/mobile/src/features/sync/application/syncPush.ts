@@ -1,0 +1,85 @@
+import {
+  SYNC_PUSH_BATCH_MAX,
+  type DeviceIdStore,
+  type SyncCanonical,
+  type SyncPushRecord,
+  type SyncPushSource,
+  type SyncRecordOutcome,
+  type SyncRecordResult,
+} from './syncPushTypes';
+
+/**
+ * Gửi outbox qua `POST /sync/push` (UC-14, BR-13, ADR 0014). Không bao giờ xóa bản ghi khi chưa có kết quả của chính nó:
+ * - `accepted`, `duplicate`, `conflict`: đã ghi trên server → `done` (tính năng ghi kết quả chuẩn rồi bỏ khỏi hàng đợi).
+ * - `rejected` có `retryable`: giữ lại, lần sau gửi lại → `retry`.
+ * - `rejected` không `retryable`: báo cho người học rồi bỏ khỏi hàng đợi → `drop`.
+ * - Server không trả kết quả cho bản ghi (thiếu trong `results`), mất phản hồi, lỗi mạng, 5xx hay 422 cả lô: giữ nguyên,
+ *   lần sau gửi lại cả lô (server chống trùng theo id).
+ */
+
+export type RecordFate =
+  | { kind: 'done'; status: 'accepted' | 'duplicate' | 'conflict'; outcome: SyncRecordOutcome | null }
+  | { kind: 'retry'; code: string }
+  | { kind: 'drop'; code: string; details: unknown }
+  | { kind: 'unanswered' };
+
+export function fateOf(result: SyncRecordResult | undefined): RecordFate {
+  if (!result) return { kind: 'unanswered' };
+  if (result.status !== 'rejected') return { kind: 'done', status: result.status, outcome: result.outcome ?? null };
+  const error = result.error;
+  // Server luôn kèm error khi rejected; thiếu thì coi là lỗi tạm để không mất bản ghi.
+  if (!error || error.retryable) return { kind: 'retry', code: error?.code ?? 'UNKNOWN' };
+  return { kind: 'drop', code: error.code, details: error.details ?? null };
+}
+
+/** Chia theo thứ tự tạo thành các lô tối đa `max`; luôn có ít nhất một lô (lô rỗng để server ghi mốc "đã gửi hết"). */
+export function splitBatches<T>(records: readonly T[], max = SYNC_PUSH_BATCH_MAX): { records: T[]; hasMore: boolean }[] {
+  if (records.length === 0) return [{ records: [], hasMore: false }];
+  const out: { records: T[]; hasMore: boolean }[] = [];
+  for (let i = 0; i < records.length; i += max) out.push({ records: records.slice(i, i + max), hasMore: i + max < records.length });
+  return out;
+}
+
+export interface SyncOutbox {
+  /** Bản ghi còn phải gửi của người học, theo thứ tự tạo (`record.id` = id dòng outbox). */
+  pending(userId: string): Promise<SyncPushRecord[]>;
+  /** Ghi số phận của một bản ghi (tính năng tương ứng tự cập nhật kết quả, thông báo, xóa hay giữ). */
+  settle(userId: string, record: SyncPushRecord, fate: RecordFate): Promise<void>;
+}
+
+export interface SyncPushDeps {
+  source: SyncPushSource;
+  outbox: SyncOutbox;
+  deviceId: DeviceIdStore;
+}
+
+export interface SyncPushOutcome {
+  batches: number;
+  done: number;
+  retry: number;
+  drop: number;
+  /** Tổng chuẩn của lô cuối (BR-23); null khi không lô nào có phản hồi. */
+  canonical: SyncCanonical | null;
+}
+
+export async function pushOutbox(deps: SyncPushDeps, userId: string, max = SYNC_PUSH_BATCH_MAX): Promise<SyncPushOutcome> {
+  const deviceId = await deps.deviceId.get();
+  const records = await deps.outbox.pending(userId);
+  const out: SyncPushOutcome = { batches: 0, done: 0, retry: 0, drop: 0, canonical: null };
+  for (const batch of splitBatches(records, max)) {
+    // Lỗi cả lô (mạng, 5xx, 422): ném ra, mọi bản ghi còn nguyên trong outbox.
+    const res = await deps.source.push(deviceId, batch.records, batch.hasMore);
+    out.batches += 1;
+    out.canonical = res.canonical;
+    const byId = new Map(res.results.map((r) => [r.id, r]));
+    for (const record of batch.records) {
+      const fate = fateOf(byId.get(record.id));
+      if (fate.kind === 'done') out.done += 1;
+      else if (fate.kind === 'drop') out.drop += 1;
+      else out.retry += 1;
+      // Ghi số phận lỗi thì bản ghi vẫn còn trong outbox; lần sau gửi lại, server trả duplicate.
+      await deps.outbox.settle(userId, record, fate).catch(() => undefined);
+    }
+  }
+  return out;
+}

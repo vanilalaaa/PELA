@@ -4,7 +4,7 @@ import { learningModel } from '../../../core/infrastructure/fakeServer/learningM
 import { createApiClient } from '../../../core/infrastructure/http/createApiClient';
 import { createMemoryTokenStore } from '../../../core/infrastructure/http/tokenStore';
 import { createTestDatabase } from '../../../test/createTestDatabase';
-import { pullChanges } from '../application/syncPull';
+import { APPLIED_TABLES, pullChanges } from '../application/syncPull';
 import { createApiSyncPullSource } from './ApiSyncPullSource';
 import { selectLessonsToPrefetch } from '../application/lessonPrefetch';
 import { createWatermelonLocalRoadmap, createWatermelonSyncStore } from './WatermelonSyncStore';
@@ -55,5 +55,58 @@ describe('kéo đồng bộ từ server giả vào WatermelonDB', () => {
     expect(progress.map((p) => (p as unknown as { _raw: Record<string, unknown> })._raw)).toContainEqual(expect.objectContaining({ lesson_id: lessonId, stars_earned: 5, user_id: ME }));
     // Bài đã xong không còn được chọn tải sẵn.
     expect(selectLessonsToPrefetch(await createWatermelonLocalRoadmap(async () => db)(ME))).not.toContain(lessonId);
+  });
+});
+
+describe('pull idempotent', () => {
+  it('áp lại cùng các trang (mất điện trước khi lưu cursor) cho đúng cùng dữ liệu trên máy', async () => {
+    const server = createFakeServer({ now: () => Date.parse('2026-12-24T03:00:00Z') });
+    const model = learningModel(server);
+    registerSyncPullHandlers(server, { model, learnerLevel: () => 'A1' });
+    const tokenStore = createMemoryTokenStore();
+    const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: server.fetch });
+    await tokenStore.set(server.sessions.issue(ME));
+    const source = createApiSyncPullSource(client);
+    const pages = [];
+    for (let cursor: string | null = null; ; ) {
+      const page = await source.pull(cursor, 40);
+      pages.push(page);
+      cursor = page.cursor;
+      if (!page.hasMore) break;
+    }
+    expect(pages.length).toBeGreaterThan(1);
+
+    const db = createTestDatabase();
+    const store = createWatermelonSyncStore(async () => db);
+    const tables = ['topic', 'lesson', 'lesson_vocab', 'vocabulary', 'lesson_progress', 'topic_progress', 'streak', 'user_stats'];
+    const dump = async () =>
+      Object.fromEntries(
+        await Promise.all(
+          tables.map(async (t) => [
+            t,
+            (await db.get(t).query().fetch())
+              .map((r) => {
+                const { _status, _changed, ...raw } = (r as unknown as { _raw: Record<string, unknown> })._raw;
+                void _status;
+                void _changed;
+                return raw;
+              })
+              .sort((a, b) => String(a.id).localeCompare(String(b.id))),
+          ]),
+        ),
+      );
+    const apply = async (pageIdx: number, wipe: boolean) => {
+      const page = pages[pageIdx]!;
+      await store.applyPage({ userId: ME, page, wipe, tables: APPLIED_TABLES, protectedIds: {}, next: { userId: ME, cursor: page.cursor, config: page.config } });
+    };
+    for (let i = 0; i < pages.length; i++) await apply(i, i === 0);
+    const once = await dump();
+    // Áp lại toàn bộ (lần kéo bị gián đoạn rồi kéo lại từ cursor cũ), rồi áp lại riêng một trang giữa.
+    for (let i = 1; i < pages.length; i++) await apply(i, false);
+    await apply(1, false);
+    expect(await dump()).toEqual(once);
+    // Kéo lại từ đầu với reset (trang đầu xóa bảng) cũng ra đúng dữ liệu đó.
+    for (let i = 0; i < pages.length; i++) await apply(i, i === 0);
+    expect(await dump()).toEqual(once);
   });
 });
