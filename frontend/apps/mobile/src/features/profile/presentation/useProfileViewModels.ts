@@ -8,8 +8,8 @@ import { useSnapshotResource } from '../../../app/hooks/useSnapshotResource';
 import { useLogoutFlow } from './useLogoutFlow';
 import { createSingleFlight } from '../../../core/ui/logic/singleFlight';
 import { CEFR_ORDER, CEFR_TIER } from '../../../core/ui/logic/cefrTier';
-import { FULL_NAME_MAX, avatarUploadError, changedFields, cooldownDaysFor, fieldLockedUntil, type ProfileFormValues } from '../application/profileUseCases';
-import type { FieldSaveError, Profile, ProfileField } from '../application/types';
+import { FULL_NAME_MAX, avatarUploadError, canRetryAvatar, changedFields, cooldownDaysFor, fieldLockedUntil, type ProfileFormValues } from '../application/profileUseCases';
+import type { AvatarUpload, FieldSaveError, Profile, ProfileField } from '../application/types';
 
 /** Hồ sơ dùng chung giữa 28 và 43 (cùng khoá ảnh chụp). */
 function useProfileResource() {
@@ -89,6 +89,8 @@ export function useEditProfileViewModel() {
   const [toast, setToast] = useState<{ nonce: number } | null>(null);
   const [avatarError, setAvatarError] = useState<AvatarError | null>(null);
   const [uploading, setUploading] = useState(false);
+  // Ảnh vừa gửi lỗi tạm thời: giữ lại để "Thử lại" gửi đúng ảnh đó, không bắt chọn lại.
+  const [retryFile, setRetryFile] = useState<AvatarUpload | null>(null);
   const [singleFlight] = useState(createSingleFlight);
 
   const askSave = form.handleSubmit(() => {
@@ -130,15 +132,39 @@ export function useEditProfileViewModel() {
       try {
         const checked = await uc.prepareAvatar(picked.image);
         if (!checked.ok) return setAvatarError(checked.reason);
-        await uc.uploadAvatar(checked.file);
-        await res.refresh();
-        setToast((t) => ({ nonce: (t?.nonce ?? 0) + 1 }));
+        await sendAvatar(checked.file);
       } catch (e) {
         setAvatarError(avatarUploadError(e));
       } finally {
         setUploading(false);
       }
       return undefined;
+    });
+
+  const sendAvatar = async (file: AvatarUpload) => {
+    setRetryFile(null);
+    try {
+      await uc.uploadAvatar(file);
+    } catch (e) {
+      const error = avatarUploadError(e);
+      setAvatarError(error);
+      if (canRetryAvatar(error)) setRetryFile(file);
+      return;
+    }
+    await res.refresh();
+    setToast((t) => ({ nonce: (t?.nonce ?? 0) + 1 }));
+  };
+
+  const retryAvatar = () =>
+    singleFlight(async () => {
+      if (!retryFile) return;
+      setAvatarError(null);
+      setUploading(true);
+      try {
+        await sendAvatar(retryFile);
+      } finally {
+        setUploading(false);
+      }
     });
 
   return {
@@ -162,6 +188,8 @@ export function useEditProfileViewModel() {
     uploading,
     avatarError,
     clearAvatarError: () => setAvatarError(null),
+    canRetryAvatar: retryFile !== null && !uploading,
+    retryAvatar,
     pickAvatar,
     toast,
     clearToast: () => setToast(null),
