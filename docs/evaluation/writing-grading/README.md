@@ -33,8 +33,15 @@ Quy ước gán loại lỗi (để các câu ranh giới nhất quán):
 
 | Cột | Ý nghĩa |
 | --- | --- |
+| `id` | Số thứ tự câu, không trùng. |
 | `sentence` | Câu/đoạn ngắn learner viết (đặt trong `"..."` nếu có dấu phẩy). |
 | `expected_issues` | Các lỗi THẬT, cách nhau bởi `\|`, mỗi lỗi dạng `category:đoạn_sai`. Để trống nếu câu không có lỗi. |
+| `reviewer` | Người được giao rà câu này (Văn 74 câu, Uyên 74 câu). |
+| `reviewed` | Trống = chưa rà; `1` = người rà đã đọc và đồng ý với đáp án; `x` = bỏ câu này. |
+| `note` | Ghi chú của người rà (tuỳ chọn). |
+
+**Chỉ câu có `reviewed = 1` được đưa vào phép đo.** Người rà điền cột này, không để AI hay script điền thay. Rà xong **trước** khi
+xem kết quả đo; không sửa đáp án để số đẹp hơn.
 
 - `category` ∈ `grammar`, `spelling`, `word_choice`, `repetition`, `punctuation`.
 - `style` là gợi ý, không phải lỗi, nên không chú thích và không tính vào điểm.
@@ -55,7 +62,8 @@ Quy ước gán loại lỗi (để các câu ranh giới nhất quán):
   - Recall = issue kỳ vọng được tìm thấy / tổng issue kỳ vọng.
 - JSON hợp lệ = số câu nhận được output qua kiểm tra schema / tổng số câu. Output không hợp lệ là lỗi `INVALID_JSON`.
   Lỗi mạng hoặc quá tải (`TIMEOUT`, `UPSTREAM_ERROR`, `RATE_LIMITED`) được thống kê riêng và không tính vào mẫu số.
-- Mỗi câu chỉ gọi một lần, không thử lại, để đo đúng tỉ lệ JSON hợp lệ của một lần gọi.
+- Output không hợp lệ không được gọi lại, để đo đúng tỉ lệ JSON hợp lệ của một lần gọi. Chỉ lỗi mạng, quá tải và hạn mức phút được
+  thử lại, tối đa 3 lần, giãn cách 5/15/45 giây hoặc theo gợi ý của Gemini. Hết hạn mức ngày thì dừng.
 
 ## Chạy
 
@@ -73,6 +81,9 @@ Biến tuỳ chọn:
 
 - `WRITING_EVAL_DATASET`: đường dẫn CSV khác. Mặc định là `../docs/evaluation/writing-grading/dataset.csv`.
 - `WRITING_EVAL_LEVEL`: trình độ learner.
+- `WRITING_EVAL_BATCH`: số câu gọi AI mới trong một lần chạy (mặc định không giới hạn). Câu đã gọi được giữ trong
+  `backend/build/evaluation/writing-grading-cache.jsonl`; chạy lại là làm tiếp. Xoá tệp này nếu muốn đo lại từ đầu.
+- `WRITING_EVAL_PAUSE_MS`: nghỉ giữa các lượt gọi, vd `4000` khi hạn mức 15 lượt/phút.
 - `GEMINI_TEXT_MODEL`: model. Mặc định `gemini-3.8-flash`, giống seed `ai.model.text`.
 
 Kết quả:
@@ -81,5 +92,5 @@ Kết quả:
   `valid_json_rate`.
 - `backend/build/evaluation/writing-grading-details.csv`: từng câu, gồm trạng thái, lỗi kỳ vọng và lỗi dự đoán.
 
-Khi bộ dữ liệu có từ 100 câu trở lên, test sẽ **fail** nếu grammar Precision/Recall < 0.85 hoặc tỉ lệ JSON hợp lệ < 0.98.
-Với ít hơn 100 câu, test chỉ ghi báo cáo.
+Khi đã gọi hết và có từ 100 câu đã rà trở lên, test sẽ **fail** nếu grammar Precision/Recall < 0.85 hoặc tỉ lệ JSON hợp lệ < 0.98.
+Với ít hơn 100 câu hoặc còn câu chưa gọi, test chỉ ghi báo cáo.

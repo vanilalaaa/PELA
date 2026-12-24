@@ -13,7 +13,9 @@ class WritingEvaluationDatasetTest {
     void everyExpectedExcerptOccursInItsSentence() throws IOException {
         var rows = WritingGradingEvaluationTest.readDataset(Path.of("../docs/evaluation/writing-grading/dataset.csv"));
 
-        assertThat(rows).isNotEmpty();
+        // PER-2: 100–150 câu, id không trùng
+        assertThat(rows).hasSizeBetween(100, 150);
+        assertThat(rows).extracting(WritingGradingEvaluationTest.Row::id).doesNotHaveDuplicates();
         for (var row : rows) {
             assertThat(row.sentence()).isNotBlank();
             for (var expected : row.expected()) {
@@ -22,5 +24,15 @@ class WritingEvaluationDatasetTest {
                         .isTrue();
             }
         }
+    }
+
+    /** Bài đo PER-2 chỉ chạy khi gọi Gemini thật: kiểm ở đây để không phát hiện lỗi đọc prompt lúc đã tốn hạn mức. */
+    @Test
+    void gradingPromptIsReadFromItsMigration() throws IOException {
+        var prompt = WritingGradingEvaluationTest.promptFromMigration();
+        assertThat(prompt.systemText()).startsWith("You are a strict");
+        assertThat(prompt.body()).contains("{{prompt_text}}");
+        assertThat(new com.fasterxml.jackson.databind.ObjectMapper().readTree(prompt.responseSchema()).has("properties"))
+                .isTrue();
     }
 }

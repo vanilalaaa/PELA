@@ -33,7 +33,7 @@ class MergeRatingsTest(unittest.TestCase):
 
     def test_takes_each_raters_own_columns(self):
         a = self.rows([rating_row(1, r1=("y", "n"))])
-        b = self.rows([rating_row(1, r2=("N", "Y"))])
+        b = self.rows([rating_row(1, r2=("0", "Y"))])
         merged, problems = merge_ratings.merge(a, b)
         self.assertEqual(problems, [])
         self.assertEqual([merged[0][c] for c in HEADER[4:]], ["y", "n", "n", "y"])

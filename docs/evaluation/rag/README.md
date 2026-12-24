@@ -180,7 +180,7 @@ fallback và cache hit trên dữ liệu thật; các bài đo ở đây rollbac
 ### 4. Chất lượng đề sinh ra (PER-3): CẦN NGƯỜI CHẤM
 
 1. `RagGenerationSampleTest` (**đo chất lượng đề, không đo thời gian**: hạn chót mỗi lượt là `RAG_SAMPLE_DEADLINE_MS`, mặc định
-   60000 ms, và nghỉ giữa các lượt bằng `RAG_SAMPLE_PAUSE_MS`, mặc định 0, để không vượt hạn mức Gemini) sinh 50 đề do AI mới tạo (xen kẽ các cặp topic + level và các sở thích) vào `generated.csv` với cột
+   60000 ms, và nghỉ giữa các lượt bằng `RAG_SAMPLE_PAUSE_MS`, mặc định 0, để không vượt hạn mức Gemini; `RAG_SAMPLE_MODE=local` để không chạm Supabase; 5 lượt AI lỗi liên tiếp thì dừng và giữ phần đã sinh) sinh 50 đề do AI mới tạo (xen kẽ các cặp topic + level và các sở thích) vào `generated.csv` với cột
    `id,topic,level,prompt_text,on_topic_r1,right_level_r1,on_topic_r2,right_level_r2`; 4 cột cuối để trống.
 2. **Hai người chấm độc lập** điền `y`/`n` vào cột của mình (`_r1` hoặc `_r2`), không xem cột của người kia:
    - `on_topic`: đề đúng chủ đề được yêu cầu;
