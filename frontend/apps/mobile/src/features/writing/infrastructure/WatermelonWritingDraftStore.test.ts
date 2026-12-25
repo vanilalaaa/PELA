@@ -156,5 +156,29 @@ describe('WatermelonWritingDraftStore (LokiJS)', () => {
       expect(await store.get('u1', draft().draftId)).toBeNull();
       expect(await outboxOf(db, 'u1')).toEqual([]);
     });
+
+    it('chấm hỏng (GAP-10): restoreSnapshot gọi hai lần cùng lúc chỉ tạo một nháp, bỏ bản chụp, một lệnh lưu với base null', async () => {
+      const db = createTestDatabase();
+      const store = createWatermelonWritingDraftStore(async () => db);
+      const sub = draft({ submissionId: draft().draftId, status: 'submitted' });
+      await store.save(sub, 'clear');
+      let n = 0;
+      const restore = (s: WritingDraft): WritingDraft => {
+        const id = `00000000-0000-4000-8000-00000000010${++n}`;
+        return { ...s, draftId: id, submissionId: id, status: 'editing' };
+      };
+      const [a, b] = await Promise.all([store.restoreSnapshot('u1', sub.submissionId, restore), store.restoreSnapshot('u1', sub.submissionId, restore)]);
+      const made = [a, b].filter((x) => x !== null);
+      expect(made).toHaveLength(1);
+      expect(await store.list('u1')).toEqual([made[0]]);
+      expect(await store.findBySubmission('u1', sub.submissionId)).toBeNull();
+      expect((await outboxOf(db, 'u1')).map((r) => [r.id, r.op, r.payload.text, r.payload.baseUpdatedAt])).toEqual([
+        [made[0]!.draftId, 'update', 'Hello there', null],
+      ]);
+      // Không còn bản chụp: không làm gì; nháp đang viết cùng id bài nộp không bị coi là bản chụp.
+      expect(await store.restoreSnapshot('u1', sub.submissionId, restore)).toBeNull();
+      expect(await store.restoreSnapshot('u1', made[0]!.submissionId, restore)).toBeNull();
+      expect(await store.list('u1')).toHaveLength(1);
+    });
   });
 });

@@ -5,6 +5,7 @@ import type { CefrLevel } from '../../../../domain/types';
 import type { WritingHistoryPageDto, WritingSubmissionDto, WritingSubmitRequestDto } from '../../../../core/infrastructure/http/contractTypes';
 import { EMPTY_SCENARIO, fail, intParam, missingParam, reply, type FakeRequest, type FakeServer } from '../../../../core/infrastructure/fakeServer';
 import { learnerStats } from '../../../../core/infrastructure/fakeServer/learnerStats';
+import { writingDraftModel } from './writingDraftModel';
 
 /**
  * Handler của server giả cho /practice/writing/* (openapi).
@@ -181,6 +182,8 @@ export function removeHeldWritingSubmission(server: FakeServer, userId: string, 
 export function registerWritingHandlers(server: FakeServer, deps: WritingHandlerDeps): void {
   const data = WRITING_FIXTURE;
   const state = writingSlice(server);
+  // Nháp đồng bộ: cùng bảng `writing_submission` với bài nộp ở backend (nộp nháp với submissionId = draftId).
+  const draftRows = writingDraftModel(server);
   const stats = learnerStats(server);
   const nowIso = () => new Date(server.now()).toISOString();
 
@@ -485,7 +488,9 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
       title = body.title.trim() || null;
     }
 
-    const wordCount = countWords(body.text);
+    // Như backend (`command.text().strip()`): bài nộp được cắt khoảng trắng đầu cuối trước khi lưu.
+    const text = body.text.trim();
+    const wordCount = countWords(text);
     if (wordCount < range.minWords || wordCount > range.maxWords) {
       return fail(422, 'WORD_COUNT_OUT_OF_RANGE', { details: { wordCount, ...range } });
     }
@@ -498,7 +503,7 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
       promptQuestionId: body.promptSource === 'bank' ? body.promptQuestionId! : null,
       promptText,
       title,
-      text: body.text,
+      text,
       wordCount,
       status: 'pending',
       receivedMs: now,
@@ -509,11 +514,23 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
 
     if (server.isScenario(WRITING_SCENARIOS.quotaExceeded) || usedToday(userId) >= data.settings.dailyLimit) {
       state.get().submissions[sub.submissionId] = { ...sub, status: 'draft', submittedAt: null };
+      // Backend: bài giữ lại là chính dòng nháp cùng id, không thêm dòng thứ hai (GAP-142).
+      draftRows.hold(userId, {
+        id: sub.submissionId,
+        promptSource: sub.promptSource,
+        promptQuestionId: sub.promptQuestionId,
+        ragCacheId: body.promptSource === 'ai_generated' ? (body.ragCacheId ?? null) : null,
+        promptText,
+        title,
+        text,
+      });
       return fail(429, 'WRITING_QUOTA_EXCEEDED', {
         details: { submissionId: sub.submissionId, status: 'draft', dailyLimit: data.settings.dailyLimit, resetsAt: nextMidnightIso(now) },
       });
     }
     state.get().submissions[sub.submissionId] = sub;
+    // Dòng nháp cùng id thành bài nộp: không còn là nháp.
+    draftRows.remove(userId, sub.submissionId);
     return reply<Schemas['WritingSubmitResult']>(202, { submissionId: sub.submissionId, status: 'pending' });
   }
 

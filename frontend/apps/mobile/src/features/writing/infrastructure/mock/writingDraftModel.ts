@@ -81,6 +81,16 @@ export function writingDraftModel(server: FakeServer) {
       save(userId, { ...current, title, text, wordCount: countWords(text), updatedAt: at });
       return { kind: 'ok', status: conflict ? 'conflict' : 'accepted', updatedAt: at };
     },
+    /**
+     * Bài nộp bị giữ vì hết lượt (429): như backend, bài là chính dòng nháp cùng id (`grading_status = draft`), tạo mới nếu
+     * chưa có (không kiểm `writing.max_drafts`, như `insert` của backend).
+     */
+    hold(userId: string, d: Pick<SyncWritingDraft, 'id' | 'promptSource' | 'promptQuestionId' | 'ragCacheId' | 'promptText' | 'title' | 'text'>) {
+      const current = mine(userId)[d.id];
+      const at = nextAt(current?.updatedAt ?? null);
+      save(userId, { ...d, wordCount: countWords(d.text), createdAt: current?.createdAt ?? at, updatedAt: at });
+    },
+    has: (userId: string, draftId: string): boolean => !!mine(userId)[draftId],
     /** true khi đã xóa nháp của đúng người. */
     remove(userId: string, draftId: string): boolean {
       if (!mine(userId)[draftId]) return false;

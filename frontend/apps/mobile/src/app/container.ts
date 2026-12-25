@@ -352,7 +352,18 @@ export const useCases: UseCases = {
         challenge: (userId, submission, fate) => useCases.challenge.applySyncFate(userId, submission, fate),
         listening: (userId, input, fate) => useCases.listening.applySyncFate(userId, input, fate),
         report: (userId, input, fate) => useCases.settings.applyReportFate(userId, input, fate),
-        writingDraft: (userId, sent, fate) => applyDraftSyncFate(createWatermelonDraftSyncState(getDatabase), userId, sent, fate),
+        writingDraft: (userId, sent, fate) =>
+          applyDraftSyncFate(
+            createWatermelonDraftSyncState(getDatabase),
+            {
+              ids: idGenerator,
+              now: () => new Date(),
+              submittedText: async (_userId, id) => (await useCases.writing.getSubmission(id)).submittedText,
+            },
+            userId,
+            sent,
+            fate,
+          ),
       }, syncRejections),
     },
     rejections: syncRejections,

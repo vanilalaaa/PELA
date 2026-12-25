@@ -5,7 +5,7 @@ import type { ListeningSubmitInput } from '../../listening/application/types';
 import type { AppReportInput } from '../../settings/application/types';
 import type { SyncOutbox } from './syncPush';
 import type { SyncRejectionStore } from './syncRejections';
-import type { DraftDeletePayload, DraftUpsertPayload } from './draftSync';
+import { DRAFT_ALREADY_SUBMITTED, type DraftDeletePayload, type DraftUpsertPayload } from './draftSync';
 import type { SyncPushRecord } from './syncPushTypes';
 
 /** Một dòng bảng `outbox` (đã đọc ra), đủ để dựng bản ghi `POST /sync/push`. */
@@ -123,6 +123,9 @@ export async function settleRecord(handlers: SyncFateHandlers, userId: string, r
   }
 }
 
+const silentDrop = (record: SyncPushRecord, code: string) =>
+  record.kind === 'writing_draft_delete' || (record.kind === 'writing_draft' && code === DRAFT_ALREADY_SUBMITTED);
+
 /**
  * `SyncOutbox` từ nguồn dòng outbox (cũ trước) và các tính năng nhận số phận. Bản ghi bị từ chối hẳn được ghi vào `rejections`
  * trước, rồi tính năng mới được xóa; ghi thông báo lỗi thì không chuyển số phận, bản ghi ở lại outbox và lần sau server lại từ
@@ -133,7 +136,8 @@ export function createSyncOutbox(rows: (userId: string) => Promise<OutboxRow[]>,
     pending: async (userId) => (await rows(userId)).map(toSyncRecord).filter((r): r is SyncPushRecord => r !== null),
     async settle(userId, record, fate) {
       // Lệnh xóa nháp bị từ chối (nháp không còn hoặc không phải của mình) không làm mất gì của người học: không cần báo.
-      if (fate.kind === 'drop' && record.kind !== 'writing_draft_delete') await rejections.add(userId, { recordId: record.id, kind: record.kind, code: fate.code });
+      // Lưu nháp vào id đã là bài nộp (mất phản hồi lúc nộp): bài đã nộp, nháp được đổi thành bản chụp; cũng không báo.
+      if (fate.kind === 'drop' && !silentDrop(record, fate.code)) await rejections.add(userId, { recordId: record.id, kind: record.kind, code: fate.code });
       await settleRecord(handlers, userId, record, fate);
     },
   };
