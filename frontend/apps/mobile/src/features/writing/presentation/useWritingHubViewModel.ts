@@ -3,7 +3,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useUseCases } from '../../../app/UseCasesContext';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useSession } from '../../../app/session/sessionStore';
-import { assistantView, choiceFromBankPrompt, nextQuota, toWritingError, visibleWritingTopics } from '../application';
+import { assistantView, choiceFromBankPrompt, failureForTopic, nextQuota, toWritingError, visibleWritingTopics, type GenerateFailure } from '../application';
 import type {
   GradingQuota,
   WritingBankPrompt,
@@ -36,7 +36,7 @@ export function useWritingHubViewModel() {
   const [drafts, setDrafts] = useState<WritingDraft[]>([]);
   const [stale, setStale] = useState(false);
   const [generating, setGenerating] = useState(false);
-  const [generateFailed, setGenerateFailed] = useState(false);
+  const [generateFailed, setGenerateFailed] = useState<false | GenerateFailure>(false);
   // Chỉ nhận kết quả của topic đang chọn (người dùng đổi topic khi lần tải trước chưa xong).
   const topicRef = useRef<string | null>(null);
   // Dữ liệu đã tải thành công gần nhất, dùng lại khi tải lại lỗi.
@@ -135,8 +135,10 @@ export function useWritingHubViewModel() {
       setGenerateFailed(false);
       try {
         return await writing.generatePrompt({ topic });
-      } catch {
-        setGenerateFailed(true);
+      } catch (e) {
+        // Người học đổi chủ đề trong lúc chờ thì bỏ lỗi, như loadPrompts.
+        const failure = failureForTopic(topic, topicRef.current, e);
+        if (failure) setGenerateFailed(failure);
         return null;
       } finally {
         setGenerating(false);

@@ -528,7 +528,12 @@
       "network": "Can't reach the server. Check your connection and try again.",
       "unknown": "Something went wrong. Try again later.",
       "submitNetwork": "Couldn't submit because the server can't be reached. Your answers are kept. Try again.",
-      "submit": "Couldn't submit. Your answers are kept. Try again."
+      "submit": "Couldn't submit. Your answers are kept. Try again.",
+      "surveyRequired": "You have not finished the survey yet. Please complete the survey before taking the placement test.",
+      "toSurvey": "Take the survey",
+      "notRequired": "You already have a level, so you no longer need to take the placement test. Please start learning from Home.",
+      "toHome": "Start learning",
+      "unavailable": "The placement test for your level does not have enough questions yet. Please try again later or choose “Start from the beginning”."
     },
     "alreadyTaken": "You've already taken the placement test.",
     "continueToApp": "Start learning"
@@ -828,7 +833,8 @@
       "locked": "The Final Test is locked. Please check the unlock conditions above.",
       "unavailable": "This Topic's Final Test does not have enough questions yet. Please try again later.",
       "network": "Could not connect. Check your connection and try again.",
-      "unknown": "The service is busy. Try again in a few minutes."
+      "unknown": "The service is busy. Try again in a few minutes.",
+      "attemptInProgress": "Your Final Test is still in progress, so there is no result yet. Please finish and submit it first."
     },
     "session": {
       "eyebrow": "Final Test · {{topic}}",
@@ -1081,7 +1087,8 @@
     "toast": {
       "saved": "Featured badges saved",
       "max": "You can pin up to 3 badges. Unpin one to replace it.",
-      "saveFailed": "Unable to save changes. Your pinned badges are unchanged."
+      "saveFailed": "Unable to save changes. Your pinned badges are unchanged.",
+      "notEarned": "Some badges have not been earned yet, so they could not be pinned. Your pinned badges stay the same."
     },
     "offline": "An internet connection is needed to pin badges.",
     "offlineBody": "Connect to the internet to load your badges."
@@ -1207,7 +1214,8 @@
       "tooManyWait_other": "Please try again in {{count}} seconds.",
       "lockedUntil": "You can try again {{time}}.",
       "tooManyLater": "Please try again in a few minutes.",
-      "passwordNotSet": "This account signs in with Google and has no password, so this action is not available."
+      "passwordNotSet": "This account signs in with Google and has no password, so this action is not available.",
+      "notDeletable": "This account cannot be deleted right now. If you just requested deletion on another device, please reopen the app to see your account status."
     },
     "error": {
       "required": "This field is required.",
@@ -1308,7 +1316,8 @@
       "error": "The prompt could not be created. Please try again.",
       "offline": "Please connect to the internet so PELA Bunny can create a new prompt.",
       "create": "Create prompt",
-      "retry": "Try again"
+      "retry": "Try again",
+      "noPrompt": "A prompt for {{topic}} at your level could not be created yet. Please try again later or choose another topic."
     },
     "source": {
       "ai": "AI",
@@ -1675,7 +1684,8 @@
       "queuedOnline": "Could not send yet. It is saved on this device.",
       "send": "Send again"
     },
-    "submitting": "Submitting…"
+    "submitting": "Submitting…",
+    "notFound": "This challenge session could not be found, so it cannot be submitted. Please start a new session."
   },
   "leaderboard": {
     "title": "Leaderboard",

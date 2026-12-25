@@ -5,7 +5,7 @@ import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useSession } from '../../../app/session/sessionStore';
 import { createSingleFlight } from '../../../core/ui/logic/singleFlight';
 import { currentQuestion, judge, slotCount, type ChallengeOpenError } from '../application/challengeSession';
-import { CHALLENGE_DAY_PASSED, ChallengeOpenFailure, type SubmitOutcome } from '../application/challengeUseCases';
+import { CHALLENGE_DAY_PASSED, ChallengeOpenFailure, goneMessage, type GoneMessage, type SubmitOutcome } from '../application/challengeUseCases';
 import type { ChallengeAnswer, ChallengeQuestion, ChallengeSession, ChallengeType, ReviewWord } from '../application/types';
 
 export type Selection = { kind: 'option'; value: string } | { kind: 'letters'; picked: number[] };
@@ -33,6 +33,7 @@ export function useChallengeViewModel(type: ChallengeType) {
   const [expired, setExpired] = useState(false);
   const [incomplete, setIncomplete] = useState(false);
   const [dayPassed, setDayPassed] = useState(false);
+  const [gone, setGone] = useState<GoneMessage>('expired');
   const [playing, setPlaying] = useState(false);
   const [audioErrorFor, setAudioErrorFor] = useState<string | null>(null);
   const [rate, setRate] = useState(1);
@@ -62,6 +63,7 @@ export function useChallengeViewModel(type: ChallengeType) {
     setOutcome(null);
     setSubmitFailed(false);
     setExpired(false);
+    setGone('expired');
     setDayPassed(false);
     setIncomplete(false);
     await fetchSession();
@@ -105,7 +107,10 @@ export function useChallengeViewModel(type: ChallengeType) {
             // Phiên offline của ngày trước: không nộp được, làm phiên của hôm nay.
             setDayPassed(true);
             setExpired(true);
-          } else if (err?.status === 404) setExpired(true);
+          } else if (err?.status === 404) {
+            setGone(goneMessage(err.code));
+            setExpired(true);
+          }
           // Mọi 422 (CHALLENGE_INCOMPLETE, VALIDATION_FAILED…): gửi lại cùng đáp án cũng bị từ chối, nên làm lại phiên.
           else if (err?.status === 422) setIncomplete(true);
           else setSubmitFailed(true);
@@ -132,11 +137,14 @@ export function useChallengeViewModel(type: ChallengeType) {
   // Đồng bộ nền bị từ chối (404 / 422): bỏ trạng thái "chờ đồng bộ" và hiện thông báo kèm nút làm lại phiên.
   useEffect(
     () =>
-      challenge.onRejected((id, reason) => {
+      challenge.onRejected((id, reason, code) => {
         if (id !== session?.sessionId) return;
         setOutcome(null);
         setSubmitFailed(false);
-        if (reason === 'gone') setExpired(true);
+        if (reason === 'gone') {
+          setGone(goneMessage(code));
+          setExpired(true);
+        }
         else setIncomplete(true);
       }),
     [challenge, session?.sessionId],
@@ -172,6 +180,8 @@ export function useChallengeViewModel(type: ChallengeType) {
     outcome,
     submitFailed,
     expired,
+    /** Câu của phiên không còn trên server: "không tìm thấy" (CHALLENGE_NOT_FOUND) hay "hết hạn". */
+    gone,
     dayPassed,
     incomplete,
     playing,

@@ -4,7 +4,7 @@ import { expectedAnswerForVocab, type GeneratedQuestionType, type McqDirection }
 import type { SnapshotStore } from '../../../core/application/snapshot';
 import type { ChallengeOutbox } from './ChallengeOutbox';
 import { currentQuestion, judge, mcqDirection, provisionalScore, toOpenError, wordsToReview, type ChallengeProgress, type ChallengeSubmission } from './challengeSession';
-import { ChallengeDayPassedError, ChallengeOpenFailure, createChallengeUseCases } from './challengeUseCases';
+import { ChallengeDayPassedError, ChallengeOpenFailure, createChallengeUseCases, goneMessage } from './challengeUseCases';
 import type { OutboxFate, OutboxOutcome } from '../../../core/application/outboxFate';
 import type { ChallengeQuestion, ChallengeResult, ChallengeSession } from './types';
 
@@ -230,6 +230,19 @@ describe('số phận sau sync push (applySyncFate)', () => {
     await useCases.applySyncFate('u', submission, { kind: 'drop', code, details: null });
     expect(rejected).toEqual([['s1', 'gone']]);
     expect(s.outbox.rows('u')).toEqual([]);
+  });
+
+  it('báo kèm mã lỗi để màn chọn câu: CHALLENGE_NOT_FOUND → "không tìm thấy", mã khác giữ "hết hạn"', async () => {
+    const s = stores();
+    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit: vi.fn() }, s, now);
+    await s.outbox.enqueue('u', submission);
+    const codes: (string | undefined)[] = [];
+    useCases.onRejected((_id, _reason, code) => codes.push(code));
+    await useCases.applySyncFate('u', submission, { kind: 'drop', code: 'CHALLENGE_NOT_FOUND', details: null });
+    expect(codes).toEqual(['CHALLENGE_NOT_FOUND']);
+    expect(goneMessage(codes[0])).toBe('notFound');
+    expect(goneMessage('OFFLINE_SESSION_EXPIRED')).toBe('expired');
+    expect(goneMessage(undefined)).toBe('expired');
   });
 
   it('huỷ theo dõi thì không nhận nữa', async () => {
@@ -516,7 +529,7 @@ describe('Daily sinh offline (UC-21 A1)', () => {
     expect(s.outbox.rows('u')).toEqual([]);
     expect(await s.session.load('u')).toBeNull();
     expect(await s.progress.load('u')).toBeNull();
-    expect(rejected).toHaveBeenCalledWith('off-1', 'gone');
+    expect(rejected).toHaveBeenCalledWith('off-1', 'gone', 'OFFLINE_SESSION_INVALID');
   });
 
   it('server chấm phiên offline: ghi kết quả vào bản lưu', async () => {

@@ -80,6 +80,10 @@ export function registerPlacementHandlers(server: FakeServer, model: LevelModel)
       return fail(409, 'PLACEMENT_ALREADY_TAKEN');
     }
     if (s.onboardingStatus === 'done' || !s.orientedLevel || s.orientedLevel === 'A1') return fail(409, 'PLACEMENT_NOT_REQUIRED');
+    // Như `PlacementTestService.start`: cấp ra đề có ít từ hơn placement.question_count_min → 503.
+    if (server.isScenario(LEVEL_SCENARIOS.placementUnavailable)) {
+      return fail(503, 'PLACEMENT_UNAVAILABLE', { details: { testedLevel: levelBelow(s.orientedLevel) } });
+    }
     const startedAt = new Date(server.now()).toISOString();
     const attempt: AssessmentAttempt = {
       attemptId: server.nextId('c2000000'),

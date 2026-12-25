@@ -30,10 +30,11 @@ export type AlertState = { kind: AccountAlert; retryAfterSec?: number | null; lo
 /** Thời gian chờ đi kèm banner "thử quá nhiều lần" (429 giây chờ, 423 thời điểm mở khóa). */
 const waitOf = (m: AccountError) => (m.kind === 'tooMany' ? { retryAfterSec: m.retryAfterSec, lockedUntil: m.lockedUntil } : {});
 
-export type AccountAlert = Exclude<AccountError['kind'], 'wrongPassword' | 'samePassword' | 'emailTaken' | 'wrongConfirmation' | 'otpExpired' | 'otpResendTooSoon' | 'reauthRequired'> | null;
+type FieldErrorKind = 'wrongPassword' | 'samePassword' | 'emailTaken' | 'sameEmail' | 'wrongConfirmation' | 'otpExpired' | 'otpResendTooSoon' | 'reauthRequired';
+export type AccountAlert = Exclude<AccountError['kind'], FieldErrorKind> | null;
+const FIELD_ERRORS: ReadonlySet<AccountError['kind']> = new Set<FieldErrorKind>(['wrongPassword', 'samePassword', 'emailTaken', 'sameEmail', 'wrongConfirmation', 'otpExpired', 'otpResendTooSoon', 'reauthRequired']);
 /** Lỗi theo ô hoặc theo mã OTP không có banner riêng: màn không xử lý thì báo lỗi chung. */
-const alertKind = (m: AccountError): NonNullable<AccountAlert> =>
-  m.kind === 'wrongPassword' || m.kind === 'samePassword' || m.kind === 'emailTaken' || m.kind === 'wrongConfirmation' || m.kind === 'otpExpired' || m.kind === 'otpResendTooSoon' || m.kind === 'reauthRequired' ? 'unknown' : m.kind;
+const alertKind = (m: AccountError): NonNullable<AccountAlert> => (FIELD_ERRORS.has(m.kind) ? 'unknown' : (m.kind as NonNullable<AccountAlert>));
 
 /**
  * ViewModel 44 Đổi mật khẩu (Profile.Edit.Password): bước 1 kiểm mật khẩu hiện tại, bước 2 đặt mật khẩu mới.
@@ -156,7 +157,7 @@ export function useChangeEmailViewModel(onSent: (email: string) => void) {
   const [pending, setPending] = useState<PendingEmailChange | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [availableAt, setAvailableAt] = useState<number | null>(null);
-  const [fieldError, setFieldError] = useState<'emailTaken' | 'wrongPassword' | null>(null);
+  const [fieldError, setFieldError] = useState<'emailTaken' | 'sameEmail' | 'wrongPassword' | null>(null);
   const [alert, setAlert] = useState<AlertState | null>(null);
   const [busy, setBusy] = useState(false);
   const [once] = useState(createSingleFlight);
@@ -174,7 +175,7 @@ export function useChangeEmailViewModel(onSent: (email: string) => void) {
 
   const fail = (e: unknown) => {
     const m = mapAccountError(e);
-    if (m.kind === 'emailTaken') setFieldError('emailTaken');
+    if (m.kind === 'emailTaken' || m.kind === 'sameEmail') setFieldError(m.kind);
     else if (m.kind === 'wrongPassword') setFieldError('wrongPassword');
     else setAlert({ kind: alertKind(m), ...waitOf(m) });
   };

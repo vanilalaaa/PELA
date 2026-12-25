@@ -7,6 +7,10 @@ export type AccountError =
   | { kind: 'samePassword' }
   | { kind: 'wrongConfirmation' }
   | { kind: 'emailTaken' }
+  /** 422 SAME_EMAIL: email mới trùng email hiện tại (email trên máy đã cũ, vd. vừa đổi ở thiết bị khác); báo dưới ô. */
+  | { kind: 'sameEmail' }
+  /** 409 ACCOUNT_NOT_DELETABLE: tài khoản không còn ở trạng thái xóa được (vd. vừa yêu cầu xóa trên thiết bị khác). */
+  | { kind: 'notDeletable' }
   /** 401 REAUTH_REQUIRED: `reauthToken` thiếu, hết hạn (5 phút), đã dùng hoặc sai mục đích: phải xác thực lại. */
   | { kind: 'reauthRequired' }
   /** 409 PASSWORD_NOT_SET: tài khoản chỉ đăng nhập Google, chưa có mật khẩu để xác thực lại. */
@@ -31,10 +35,22 @@ export function mapAccountError(e: unknown, nowMs: number = Date.now()): Account
   if (err?.code === 'OTP_RESEND_TOO_SOON') return { kind: 'otpResendTooSoon', retryAfterSec: readErrorWait(e, nowMs).retryAfterSec };
   if (err?.code === 'SAME_PASSWORD') return { kind: 'samePassword' };
   if (err?.code === 'EMAIL_TAKEN' || err?.code === 'EMAIL_ALREADY_REGISTERED') return { kind: 'emailTaken' };
+  if (err?.code === 'SAME_EMAIL') return { kind: 'sameEmail' };
+  if (err?.code === 'ACCOUNT_NOT_DELETABLE') return { kind: 'notDeletable' };
   // 423 ACCOUNT_LOCKED: sai mật khẩu quá nhiều lần (SEC-5), chờ rồi thử lại.
   if (err?.status === 429 || err?.status === 423) return { kind: 'tooMany', ...readErrorWait(e, nowMs) };
   return { kind: 'unknown' };
 }
+
+/** Khóa i18n của banner lỗi chung ở các màn tài khoản (trừ "quá nhiều lần", có chi tiết riêng); kind lạ dùng câu chung. */
+export const accountAlertKey = (kind: AccountError['kind']): string =>
+  kind === 'offline'
+    ? 'account.alert.offline'
+    : kind === 'passwordNotSet'
+      ? 'account.alert.passwordNotSet'
+      : kind === 'notDeletable'
+        ? 'account.alert.notDeletable'
+        : 'account.alert.unknown';
 
 /** Kết quả xử lý lỗi khi bấm "Cập nhật mật khẩu" (bước 2 của 44). */
 export type PasswordChangeFailure =

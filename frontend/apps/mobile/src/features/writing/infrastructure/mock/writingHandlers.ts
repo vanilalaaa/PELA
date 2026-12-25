@@ -55,6 +55,7 @@ export const WRITING_FIXTURE = writingFixture as unknown as WritingFixture;
 export const WRITING_SCENARIOS = {
   quotaExceeded: 'writing.quotaExceeded',
   aiFallback: 'writing.aiFallback',
+  noPrompt: 'writing.noPrompt',
   retryQueued: 'writing.retryQueued',
   gradeFailed: 'writing.gradeFailed',
   vocabConflict: 'writing.vocabConflict',
@@ -388,14 +389,16 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
     const userId = req.userId!;
     const today = localDay(server.now());
     const aiUsed = Object.values(state.get().rag).filter((r) => r.userId === userId && r.issuedDay === today).length;
-    const fallbackReason = server.isScenario(WRITING_SCENARIOS.aiFallback)
+    const noPrompt = server.isScenario(WRITING_SCENARIOS.noPrompt);
+    const fallbackReason = server.isScenario(WRITING_SCENARIOS.aiFallback) || noPrompt
       ? 'TIMEOUT'
       : aiUsed >= data.settings.aiPromptDailyLimit
         ? 'DAILY_LIMIT'
         : null;
 
     if (fallbackReason) {
-      const candidates = promptsForLearner(body.topic);
+      // Kịch bản noPrompt: AI lỗi và kho không có đề cho chủ đề + trình độ (như `WritingPromptService.generate`).
+      const candidates = noPrompt ? [] : promptsForLearner(body.topic);
       const prompt = candidates.find((p) => !hasDone(userId, p.questionId)) ?? candidates[0];
       if (!prompt) return fail(404, 'NO_PROMPT_AVAILABLE');
       return reply<Schemas['WritingPromptChoice']>(200, {
@@ -590,6 +593,7 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
   for (const [id, description] of [
     [WRITING_SCENARIOS.quotaExceeded, 'Writing: hết lượt chấm hôm nay (429)'],
     [WRITING_SCENARIOS.aiFallback, 'Writing: AI tạo đề lỗi, trả đề có sẵn'],
+    [WRITING_SCENARIOS.noPrompt, 'Writing: AI tạo đề lỗi và kho không có đề cho chủ đề này (404 NO_PROMPT_AVAILABLE)'],
     [WRITING_SCENARIOS.retryQueued, 'Writing: AI chấm lỗi, hẹn chấm lại'],
     [WRITING_SCENARIOS.gradeFailed, 'Writing: chấm hỏng hết số lần thử (failed, hoàn lượt)'],
     [WRITING_SCENARIOS.vocabConflict, 'Writing: từ gợi ý đã được đổi ở máy khác (409)'],

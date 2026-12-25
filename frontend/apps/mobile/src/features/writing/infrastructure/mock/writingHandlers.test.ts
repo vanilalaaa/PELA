@@ -346,3 +346,13 @@ describe('server giả: Writing (ApiWritingRepository)', () => {
     expect(byId('5d000000-0000-4000-8000-0000000000f3')).toMatchObject({ title: null, excerpt: null });
   });
 });
+
+describe('kịch bản writing.noPrompt', () => {
+  it('AI lỗi và kho không có đề cho chủ đề + trình độ: 404 NO_PROMPT_AVAILABLE như WritingPromptService', async () => {
+    const { repo, server } = await setup();
+    server.setScenario(WRITING_SCENARIOS.noPrompt, true);
+    await expect(repo.generatePrompt({ topic: 'Travel' })).rejects.toMatchObject({ status: 404, code: 'NO_PROMPT_AVAILABLE' });
+    server.setScenario(WRITING_SCENARIOS.noPrompt, false);
+    await expect(repo.generatePrompt({ topic: 'Travel' })).resolves.toMatchObject({ promptSource: 'ai_generated' });
+  });
+});

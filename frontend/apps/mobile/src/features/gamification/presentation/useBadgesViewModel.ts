@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { useUseCases } from '../../../app/UseCasesContext';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
-import { applyPins, groupBadges, pinnedIds, togglePin } from '../application/badgeRules';
+import { applyPins, groupBadges, pinSaveFailure, pinnedIds, togglePin } from '../application/badgeRules';
 import type { Badge } from '../application/types';
 
-export type BadgesToast = { kind: 'saved' } | { kind: 'max' } | { kind: 'saveFailed' };
+export type BadgesToast = { kind: 'saved' } | { kind: 'max' } | { kind: 'saveFailed' } | { kind: 'notEarned' };
 
 /** ViewModel 32 Huy hiệu (UC-13, BR-22): ghim tối đa 3, lưu ngay, lỗi thì hoàn tác. */
 export function useBadgesViewModel() {
@@ -48,9 +48,9 @@ export function useBadgesViewModel() {
       // Hồ sơ đọc lại danh sách ghim lần vào sau (Profile.Badges.Sync).
       await profile.snapshots.clear().catch(() => undefined);
       show({ kind: 'saved' });
-    } catch {
+    } catch (e) {
       setBadges(prev);
-      show({ kind: 'saveFailed' });
+      show({ kind: pinSaveFailure(e) });
     } finally {
       setSaving(false);
     }
