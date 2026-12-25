@@ -56,8 +56,11 @@ export interface WritingDraftUseCases {
   saveDraft(draft: WritingDraft, text: string): Promise<WritingDraft>;
   /** Hết lượt chấm (429): giữ nháp với cùng `submissionId` để nộp lại ngày sau (BR-29). */
   holdForQuota(draft: WritingDraft, text: string): Promise<WritingDraft>;
-  /** Bỏ nháp. */
-  discardDraft(userId: string, draftId: string): Promise<void>;
+  /**
+   * Bỏ nháp: xóa trên máy và ghi `writing_draft_delete` vào outbox (chạy được offline, đồng bộ như bản ghi khác). Bản chụp
+   * của bài đã nộp (`submitted`, đang chấm) không bỏ được: trả false, không đụng gì.
+   */
+  discardDraft(userId: string, draftId: string): Promise<boolean>;
   /** Nộp thành công (202): giữ bản chụp ẩn tới khi biết kết quả chấm (GAP-10). */
   markSubmitted(draft: WritingDraft, text: string): Promise<WritingDraft>;
   /**
@@ -84,6 +87,14 @@ export async function settleSubmittedDrafts(
     if (await drafts.settleSubmitted(userId, x.submissionId, x.status).catch(() => null)) restored += 1;
   }
   return restored;
+}
+
+/**
+ * Nút "Bỏ nháp" ở 40 Soạn bài (GAP-141): chỉ khi nháp đã lưu trên máy, chưa nộp và không đang nộp. Bài đã nộp hoặc đang chấm
+ * (`submitted`) thì ẩn.
+ */
+export function canDiscardDraft(input: { saved: boolean; status: WritingDraft['status'] | null; submitting: boolean; submitted: boolean }): boolean {
+  return input.saved && input.status !== null && input.status !== 'submitted' && !input.submitting && !input.submitted;
 }
 
 export function createWritingDraftUseCases(store: WritingDraftStore, ids: IdGeneratorPort, now: () => Date): WritingDraftUseCases {
@@ -114,7 +125,12 @@ export function createWritingDraftUseCases(store: WritingDraftStore, ids: IdGene
     // Nháp đã giữ vì hết lượt mà người học sửa tiếp thì vẫn là nháp chờ nộp lại; giữ trạng thái cũ.
     saveDraft: (draft, text) => write(draft, text, draft.status),
     holdForQuota: (draft, text) => write(draft, text, 'quotaHeld'),
-    discardDraft: (userId, draftId) => store.remove(userId, draftId),
+    async discardDraft(userId, draftId) {
+      const current = await store.get(userId, draftId);
+      if (current?.status === 'submitted') return false;
+      await store.remove(userId, draftId);
+      return true;
+    },
     markSubmitted: (draft, text) => write(draft, text, 'submitted'),
     async settleSubmitted(userId, submissionId, status) {
       if (status !== 'graded' && status !== 'failed') return null;

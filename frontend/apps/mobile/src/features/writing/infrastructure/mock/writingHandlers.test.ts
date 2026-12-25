@@ -5,6 +5,9 @@ import { createMemoryTokenStore } from '../../../../core/infrastructure/http/tok
 import { createMemoryKeyValueStore } from '../../../../core/infrastructure/storage/keyValueStore';
 import type { CefrLevel } from '../../../../domain/types';
 import { createWritingUseCases } from '../../application';
+import { createApiSyncPushSource } from '../../../sync/infrastructure/ApiSyncPushSource';
+import { registerSyncPushHandlers } from '../../../sync/infrastructure/mock/syncPushHandlers';
+import type { SyncPushRecord } from '../../../sync/application/syncPushTypes';
 import { createApiWritingRepository } from '../ApiWritingRepository';
 import { LONG_HISTORY_COUNT, WRITING_FIXTURE, WRITING_SCENARIOS, registerWritingHandlers, topicPreferenceRank } from './writingHandlers';
 
@@ -354,5 +357,32 @@ describe('kịch bản writing.noPrompt', () => {
     await expect(repo.generatePrompt({ topic: 'Travel' })).rejects.toMatchObject({ status: 404, code: 'NO_PROMPT_AVAILABLE' });
     server.setScenario(WRITING_SCENARIOS.noPrompt, false);
     await expect(repo.generatePrompt({ topic: 'Travel' })).resolves.toMatchObject({ promptSource: 'ai_generated' });
+  });
+});
+
+describe('server giả: bỏ nháp qua đồng bộ (writing_draft_delete, GAP-141)', () => {
+  it('như WritingDraftService.delete: id đã là bài nộp (đang chấm, đã chấm) → DRAFT_ALREADY_SUBMITTED kèm status; id lạ → duplicate', async () => {
+    let now = START;
+    const server = createFakeServer({ now: () => now });
+    registerWritingHandlers(server, { learnerLevel: () => 'A2', learnerInterests: () => [] });
+    registerSyncPushHandlers(server);
+    const tokenStore = createMemoryTokenStore();
+    const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: server.fetch });
+    await tokenStore.set(server.sessions.issue(ME));
+    const repo = createApiWritingRepository(client);
+    const push = createApiSyncPushSource(client);
+    const del = (n: number, draftId: string) =>
+      ({ id: `7e000000-0000-4000-8000-00000000000${n}`, kind: 'writing_draft_delete', createdAt: new Date(now).toISOString(), payload: { draftId } }) as SyncPushRecord;
+
+    const id = '5d000000-0000-4000-8000-0000000000d1';
+    await repo.submit(bankSubmit(id));
+    expect((await push.push('device-1', [del(1, id)], false)).results[0]).toMatchObject({
+      status: 'rejected',
+      error: { code: 'DRAFT_ALREADY_SUBMITTED', details: { status: 'pending' }, retryable: false },
+    });
+    now += WRITING_FIXTURE.settings.gradeDelayMs;
+    expect((await push.push('device-1', [del(2, id)], false)).results[0]).toMatchObject({ error: { code: 'DRAFT_ALREADY_SUBMITTED', details: { status: 'graded' } } });
+
+    expect((await push.push('device-1', [del(3, '5d000000-0000-4000-8000-0000000000d9')], false)).results[0]).toMatchObject({ status: 'duplicate', error: null });
   });
 });

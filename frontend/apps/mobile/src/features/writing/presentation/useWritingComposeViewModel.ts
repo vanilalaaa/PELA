@@ -3,7 +3,7 @@ import { useUseCases } from '../../../app/UseCasesContext';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useSession } from '../../../app/session/sessionStore';
 import type { WritingComposeParams } from '../../../app/navigation/types';
-import { checkWordCount, normalizeTitle, saveWithin, submitDraft, wordRangeOf } from '../application';
+import { canDiscardDraft, checkWordCount, normalizeTitle, saveWithin, submitDraft, wordRangeOf } from '../application';
 import type { WritingDraft, WritingError, WritingSubmitResult } from '../application';
 
 export type ComposeState =
@@ -31,7 +31,11 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
   const [savedTitle, setSavedTitle] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<WritingError | null>(null);
-  const [toast, setToast] = useState<{ kind: 'saved' | 'saveFailed'; nonce: number } | null>(null);
+  const [toast, setToast] = useState<{ kind: 'saved' | 'saveFailed' | 'discarded' | 'discardFailed'; nonce: number } | null>(null);
+  // Nháp đã có trên máy (mở từ danh sách hoặc đã lưu ít nhất một lần): mới hiện nút "Bỏ nháp" (GAP-141).
+  const [saved, setSaved] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
   // Chữ đã lưu gần nhất, để biết khi rời màn có cần lưu không.
   const [savedText, setSavedText] = useState('');
   // Đã nộp (202): không lưu nháp nữa khi rời màn. Ref để hàm lưu chạy sau khi rời màn vẫn đọc đúng.
@@ -47,6 +51,7 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
         if (!alive) return;
         if (!found) return setState({ kind: 'missing' });
         setDraft(found);
+        setSaved(true);
         setText(found.text);
         setSavedText(found.text);
         setTitle(found.title ?? '');
@@ -74,6 +79,7 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
       try {
         const next = await writingDrafts.saveDraft(withTitle(draft), text);
         setDraft(next);
+        setSaved(true);
         setSavedText(text);
         setSavedTitle(title);
         if (!silent) setToast((t) => ({ kind: 'saved', nonce: (t?.nonce ?? 0) + 1 }));
@@ -114,6 +120,36 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
     autoSave: () => save(true),
     toast,
     clearToast: () => setToast(null),
+    /** Nút "Bỏ nháp": nháp đã lưu, chưa nộp, không đang nộp (GAP-141). */
+    canDiscard: !discarding && canDiscardDraft({ saved, status: draft?.status ?? null, submitting, submitted }),
+    confirmDiscard,
+    askDiscard: () => setConfirmDiscard(true),
+    cancelDiscard: () => setConfirmDiscard(false),
+    /**
+     * Xác nhận bỏ nháp: xóa trên máy và ghi `writing_draft_delete` vào outbox (offline cũng được). Ở lại màn với ô trống và
+     * một nháp mới cùng đề (id mới), để gõ tiếp không ghi đè lên nháp vừa bỏ.
+     */
+    discard: async () => {
+      setConfirmDiscard(false);
+      if (!draft || !userId || discarding) return;
+      setDiscarding(true);
+      try {
+        const done = await writingDrafts.discardDraft(userId, draft.draftId);
+        if (!done) return;
+        setDraft(writingDrafts.newDraft(userId, draft.prompt, draft.topic));
+        setSaved(false);
+        setText('');
+        setSavedText('');
+        setTitle('');
+        setSavedTitle('');
+        setError(null);
+        setToast((t) => ({ kind: 'discarded', nonce: (t?.nonce ?? 0) + 1 }));
+      } catch {
+        setToast((t) => ({ kind: 'discardFailed', nonce: (t?.nonce ?? 0) + 1 }));
+      } finally {
+        setDiscarding(false);
+      }
+    },
     /** Trả kết quả 202 để màn chuyển sang Đang chấm; các trường hợp khác cập nhật trạng thái màn. */
     submit: async (): Promise<WritingSubmitResult | null> => {
       if (!draft || submitting) return null;
@@ -126,6 +162,8 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
           setSubmitted(true);
           return r.result;
         }
+        // Lưu lỗi thì submitDraft trả lại đúng nháp cũ: chỉ coi là đã lưu khi có bản mới.
+        if (r.draft !== draft) setSaved(true);
         setDraft(r.draft);
         setSavedText(r.draft.text);
         setSavedTitle(title);

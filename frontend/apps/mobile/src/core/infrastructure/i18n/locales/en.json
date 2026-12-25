@@ -1383,7 +1383,9 @@
       "tooLong": "Your text is longer than {{max}} words. Please shorten it.",
       "toast": {
         "saved": "Draft saved.",
-        "saveFailed": "Could not save the draft. Please try again."
+        "saveFailed": "Could not save the draft. Please try again.",
+        "discarded": "Draft discarded.",
+        "discardFailed": "Could not discard the draft. Please try again."
       },
       "error": {
         "submissionNotFound": "This piece of writing is no longer available. Please check your submitted list.",
@@ -1396,7 +1398,10 @@
         "wordCountPlain": "The word count does not match the prompt.",
         "promptNotFound": "This prompt is no longer available. Your work is saved as a draft; please choose another prompt.",
         "conflict": "Could not submit this text. Please try again."
-      }
+      },
+      "discard": "Discard draft",
+      "discardTitle": "Discard this draft?",
+      "discardMessage": "What you have written will be deleted and cannot be restored."
     },
     "limit": {
       "title": "No gradings left today",

@@ -1375,7 +1375,9 @@
       "tooLong": "Bài dài hơn {{max}} từ. Vui lòng rút gọn.",
       "toast": {
         "saved": "Đã lưu nháp.",
-        "saveFailed": "Chưa lưu được nháp. Vui lòng thử lại."
+        "saveFailed": "Chưa lưu được nháp. Vui lòng thử lại.",
+        "discarded": "Đã bỏ bản nháp.",
+        "discardFailed": "Chưa bỏ được nháp. Vui lòng thử lại."
       },
       "error": {
         "submissionNotFound": "Bài viết không còn hợp lệ. Vui lòng xem lại danh sách Đã nộp.",
@@ -1388,7 +1390,10 @@
         "wordCountPlain": "Số từ chưa đúng yêu cầu của đề.",
         "promptNotFound": "Đề này không còn dùng được. Bài đã được lưu nháp; vui lòng chọn đề khác.",
         "conflict": "Chưa nộp được bài này. Vui lòng thử lại."
-      }
+      },
+      "discard": "Bỏ nháp",
+      "discardTitle": "Bỏ bản nháp này?",
+      "discardMessage": "Nội dung đã viết sẽ bị xóa và không khôi phục được."
     },
     "limit": {
       "title": "Hết lượt chấm hôm nay",
