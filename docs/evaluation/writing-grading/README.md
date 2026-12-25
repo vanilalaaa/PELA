@@ -4,10 +4,17 @@ PER-2 (SRS): chấm Writing bằng AI phải phát hiện lỗi ngữ pháp vớ
 đáp án do người chú thích, và ≥ 98% phản hồi là JSON hợp lệ, đúng định dạng. Precision/Recall báo cáo theo từng loại lỗi:
 grammar, spelling, word_choice, repetition, punctuation.
 
-## Kết quả gần nhất (25/12/2026): chưa đạt
+## Kết quả gần nhất (25/12/2026)
 
-Grammar precision **57,1%** (cần ≥ 85%), recall 100%; JSON hợp lệ 100% (cần ≥ 98%). Chi tiết và nguyên nhân:
-[kết quả đo](../results/2026-12-25-gemini/README.md).
+| Prompt | Grammar precision | Grammar recall | JSON hợp lệ | PER-2 | Trạng thái |
+| --- | --- | --- | --- | --- | --- |
+| [v3](../results/2026-12-25-gemini/README.md) | 57,1% | 100% | 100% | Không đạt | Đang dùng |
+| [v4](../results/2026-12-25-gemini-v4/README.md) | 97,6% | 100% | 100% | Đạt | Chưa bật (precision `repetition` tụt 9,5 điểm) |
+
+## Bộ dev — `dev-set.csv`
+
+35 câu do AI soạn, chỉ để chỉnh prompt, không dùng để kết luận PER-2 nên không cần người rà. Không được trùng bộ test; ví dụ trong
+prompt cũng không được trùng hai bộ này (`WritingEvaluationDatasetTest` kiểm).
 
 ## Bộ dữ liệu — `dataset.csv`
 
@@ -57,7 +64,7 @@ xem kết quả đo; không sửa đáp án để số đẹp hơn.
 
 ## Cách chấm điểm
 
-- Mỗi câu được gửi tới prompt `writing_grading` v3, đọc thẳng từ `db/migrations/V8__writing_grading_prompt_v3.sql`
+- Mỗi câu được gửi tới prompt `writing_grading`, đọc thẳng từ migration của phiên bản đang đo (v3: V8, v4: V38)
   (system, body, response schema, temperature 0.2). Biến prompt được dựng giống `WritingGradingService`; đề là
   "free writing", trình độ lấy từ `WRITING_EVAL_LEVEL` (mặc định B1).
 - Issue AI trả về được định vị bằng chính `WritingGrading.locate` của server. Issue không định vị được thì bị bỏ, giống
@@ -84,18 +91,21 @@ Windows: `.\gradlew.bat externalTest --tests "com.pela.writing.WritingGradingEva
 
 Biến tuỳ chọn:
 
-- `WRITING_EVAL_DATASET`: đường dẫn CSV khác. Mặc định là `../docs/evaluation/writing-grading/dataset.csv`.
+- `WRITING_EVAL_SET`: `test` (mặc định, chỉ câu đã rà) hoặc `dev`.
+- `WRITING_EVAL_PROMPT_VERSION`: `3` hoặc `4` (mặc định).
+- `WRITING_EVAL_PARALLEL`: số lượt gọi cùng lúc (mặc định 1).
 - `WRITING_EVAL_LEVEL`: trình độ learner.
 - `WRITING_EVAL_BATCH`: số câu gọi AI mới trong một lần chạy (mặc định không giới hạn). Câu đã gọi được giữ trong
-  `backend/build/evaluation/writing-grading-cache.jsonl`; chạy lại là làm tiếp. Xoá tệp này nếu muốn đo lại từ đầu.
+  `writing-grading-cache.jsonl` trong thư mục kết quả; chạy lại là làm tiếp. Xoá tệp này nếu muốn đo lại từ đầu.
 - `WRITING_EVAL_PAUSE_MS`: nghỉ giữa các lượt gọi, vd `4000` khi hạn mức 15 lượt/phút.
 - `GEMINI_TEXT_MODEL`: model. Mặc định `gemini-3.8-flash`, giống seed `ai.model.text`.
 
-Kết quả:
+Kết quả nằm trong `backend/build/evaluation/writing-grading-v{phiên bản}` (bộ dev thêm đuôi `-dev`):
 
-- `backend/build/evaluation/writing-grading-results.csv`: Precision/Recall theo loại, cộng các dòng `overall` và
-  `valid_json_rate`.
-- `backend/build/evaluation/writing-grading-details.csv`: từng câu, gồm trạng thái, lỗi kỳ vọng và lỗi dự đoán.
+- `writing-grading-results.csv`: Precision/Recall theo loại, cộng các dòng `overall`, `valid_json_rate` và `latency_ms`.
+- `writing-grading-details.csv`: từng câu, gồm trạng thái, lỗi kỳ vọng, lỗi dự đoán kèm vị trí, và độ trễ.
+
+Ma trận nhầm lẫn và chỉ số phát hiện lỗi không xét loại: `python tools/evaluation/grading_confusion.py DATASET.csv DETAILS.csv [OUT_DIR]`.
 
 Khi đã gọi hết và có từ 100 câu đã rà trở lên, test sẽ **fail** nếu grammar Precision/Recall < 0.85 hoặc tỉ lệ JSON hợp lệ < 0.98.
 Với ít hơn 100 câu hoặc còn câu chưa gọi, test chỉ ghi báo cáo.
