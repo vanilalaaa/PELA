@@ -7,8 +7,8 @@ Bộ công cụ đo phần truy hồi và sinh đề Writing bằng RAG. Các b�
 | --- | --- | --- | --- | --- |
 | 1 | Hiệu chỉnh ngưỡng truy hồi | AS-7, BR-8 | `RagThresholdCalibrationTest` + `queries.csv` | Chạy được |
 | 2 | Recall@5 của HNSW ≥ 0.90 | COM-3 | `RagHnswRecallTest` | Chạy được |
-| 3 | P95 sinh đề ≤ 4 s; P95 cache hit ≤ 300 ms (không tính embed) | PER-3, PER-9 | `RagLatencyTest` (chế độ `local` để kết luận) | Chạy được; lần đo từ máy dev chưa kết luận được |
-| 4 | ≥ 90% đề sinh ra đúng chủ đề và đúng trình độ (mẫu 50 đề, 2 người chấm) | PER-3 | `RagGenerationSampleTest`, `RagRatingReportTest`, `generated.csv` | Sinh đề và script chấm đều chạy được |
+| 3 | P95 sinh đề ≤ 4 s; P95 cache hit ≤ 300 ms (không tính embed) | PER-3, PER-9 | `RagLatencyTest` (chế độ `local` để kết luận) | **Đạt** (25/12/2026): P95 3,73 s và 24 ms, xem [kết quả](../results/2026-12-25-gemini/README.md) |
+| 4 | ≥ 90% đề sinh ra đúng chủ đề và đúng trình độ (mẫu 50 đề, 2 người chấm) | PER-3 | `RagGenerationSampleTest`, `RagRatingReportTest`, `generated.csv` | Đã sinh 50 đề (25/12/2026) vào `generated.csv`; **chờ hai người chấm** |
 
 Mục 3 và mục sinh đề của mục 4 chạy trên pipeline UC-24 thật (`GenerateWritingPromptService` nối với DB Supabase dev và
 Gemini). Chúng chạy trong **một transaction ghi rồi rollback** (không để lại cache, lần phát hay nhật ký) và dùng learner
@@ -195,4 +195,5 @@ fallback và cache hit trên dữ liệu thật; các bài đo ở đây rollbac
      khi kết luận.
 
 Kết quả sinh đề nằm ở `backend/build/evaluation/rag/generated.csv`; chép sang `docs/evaluation/rag/generated.csv` (hoặc đặt
-`RAG_RATED_CSV`) để hai người chấm. `generated.csv` trong repo chỉ có dòng tiêu đề cho tới khi có bản đã chấm.
+`RAG_RATED_CSV`) để hai người chấm. `generated.csv` trong repo là 50 đề sinh ngày
+25/12/2026, bốn cột chấm còn trống. Mỗi người chấm trên một bản sao riêng theo [RATING-GUIDE.md](RATING-GUIDE.md).

@@ -18,7 +18,8 @@ Chọn vùng **cùng vùng với Supabase** (mỗi câu SQL là một lượt m�
    account). Cho service account của Cloud Run quyền *Secret Manager Secret Accessor*.
 3. Các biến không bí mật (`DB_URL`, `DB_USER`, `SUPABASE_*`, `CORS_ALLOWED_ORIGINS`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`,
    `MAIL_FROM`, `FCM_SERVICE_ACCOUNT_PATH=/secrets/fcm/key.json`) ghi vào một tệp YAML **ngoài repo**.
-4. Triển khai:
+4. Triển khai (hoặc chạy `tools/deploy/cloud-run.ps1`, script làm bước 1 đến 4 từ một tệp env, không in secret; thêm
+   `-CheckOnly` để chỉ kiểm tệp env):
 
    ```bash
    gcloud run deploy pela-backend \
