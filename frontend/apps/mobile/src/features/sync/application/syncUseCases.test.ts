@@ -10,7 +10,7 @@ const CANON = { starTotal: 42, currentStreak: 5, longestStreak: 9, lastActiveDat
 const rec = { id: 'r1', kind: 'app_report', createdAt: 'x', payload: { reportId: 'r1' } } as unknown as SyncPushRecord;
 const okPush = (): SyncPushResult => ({ syncId: 's', status: 'success', recordsSynced: 1, syncStartedAt: 'a', syncCompletedAt: 'b', canonical: CANON, results: [{ id: 'r1', kind: 'app_report', status: 'accepted', outcome: null, error: null }] });
 
-function setup(push: () => Promise<SyncPushResult>) {
+function setup(push: () => Promise<SyncPushResult>, isCurrentUser?: (u: string) => boolean) {
   const order: string[] = [];
   const store: SyncLocalStore = { readState: async () => null, applyPage: async () => void order.push('apply') };
   const outbox: SyncOutbox = { pending: async () => [rec], settle: async (_u, r, f) => void order.push(`settle:${r.id}:${f.kind}`) };
@@ -22,6 +22,7 @@ function setup(push: () => Promise<SyncPushResult>) {
     isOnline: () => true,
     push: { source: { push: async () => (order.push('push'), push()) }, outbox, deviceId: { get: async () => 'dev' } },
     onCanonical,
+    isCurrentUser,
     rejections: { add: async () => undefined, list: async () => [], dismiss: async () => undefined },
   });
   return { sync, order, onCanonical };
@@ -42,5 +43,19 @@ describe('createSyncUseCases: push rồi pull', () => {
     await sync.worker.request('manual');
     expect(order).toEqual(['push']);
     expect(sync.worker.status().lastFailure).toBe('server');
+  });
+});
+
+describe('createSyncUseCases: đổi tài khoản giữa lượt (SEC-4)', () => {
+  it('người khác đăng nhập trong lúc push: không áp tổng chuẩn, không kéo', async () => {
+    let current = 'u';
+    const { sync, order, onCanonical } = setup(async () => {
+      current = 'v';
+      return okPush();
+    }, (u) => u === current);
+    sync.worker.setUser('u');
+    await sync.worker.request('manual');
+    expect(onCanonical).not.toHaveBeenCalled();
+    expect(order).not.toContain('pull');
   });
 });

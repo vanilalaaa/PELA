@@ -57,3 +57,25 @@ describe('prefetchLessons', () => {
     expect(calls).toEqual(['l2b', 'l2c', 'l3a']);
   });
 });
+
+describe('prefetchLessons: đổi tài khoản', () => {
+  it('người khác đăng nhập giữa chừng: dừng tải', async () => {
+    let current = 'u';
+    const fetched: string[] = [];
+    const n = await prefetchLessons(
+      {
+        readRoadmap: async () => roadmap,
+        hasContent: async () => false,
+        prefetch: async (_u, id) => {
+          fetched.push(id);
+          current = 'v';
+          return {};
+        },
+        isCurrentUser: (u) => u === current,
+      },
+      'u',
+    );
+    expect(fetched).toEqual(['l2b']);
+    expect(n).toBe(1);
+  });
+});

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SyncUserChangedError } from './syncPush';
 import { APPLIED_TABLES, pullChanges, type ApplyPageInput, type SyncLocalStore, type SyncPullState } from './syncPull';
 import { SYNC_TABLES, type SyncChanges, type SyncConfig, type SyncPullPage } from './syncPullTypes';
 
@@ -100,5 +101,38 @@ describe('pullChanges', () => {
     const ids = { lessonProgress: new Set(['p1']) };
     await pullChanges({ source: source([page('c1')]), store, protectedIds: async () => ids }, ME);
     expect(applied[0]!.protectedIds).toBe(ids);
+  });
+
+  it('đổi tài khoản giữa hai trang: dừng, không áp trang của người sau dưới tên người trước (SEC-4)', async () => {
+    const { store, applied } = memoryStore();
+    let current = ME;
+    const pages = [page('c1', { hasMore: true }), page('c2')];
+    const src = { pull: async () => { const p = pages.shift()!; if (pages.length === 0) current = 'u-2'; return p; } };
+    // Trang 2 tới sau khi người khác đăng nhập: không áp.
+    await expect(pullChanges({ source: src, store, isCurrentUser: (u) => u === current }, ME)).rejects.toBeInstanceOf(SyncUserChangedError);
+    expect(applied.map((a) => a.next.cursor)).toEqual(['c1']);
+  });
+
+  it('không còn là người đang đăng nhập: không gọi pull', async () => {
+    const { store } = memoryStore();
+    const src = source([page('c1')]);
+    await expect(pullChanges({ source: src, store, isCurrentUser: () => false }, ME)).rejects.toBeInstanceOf(SyncUserChangedError);
+    expect(src.calls).toEqual([]);
+  });
+
+  it('wipe nhiều trang: mọi trang của đợt dùng chung một sweep, chỉ trang cuối final', async () => {
+    const { store, applied } = memoryStore();
+    const finals: (boolean | undefined)[] = [];
+    const spy: SyncLocalStore = { readState: store.readState, applyPage: async (i) => (finals.push(i.sweep?.final), store.applyPage(i)) };
+    const src = source([page('c1', { hasMore: true }), page('c2', { hasMore: true }), page('c3')]);
+    await pullChanges({ source: src, store: spy }, ME);
+    expect(finals).toEqual([false, false, true]);
+    expect(new Set(applied.map((a) => a.sweep?.seenDrafts)).size).toBe(1);
+  });
+
+  it('không wipe: không quét', async () => {
+    const { store, applied } = memoryStore({ userId: ME, cursor: 'c1', config: null });
+    await pullChanges({ source: source([page('c2')]), store }, ME);
+    expect(applied[0]!.sweep).toBeUndefined();
   });
 });

@@ -5,7 +5,7 @@ import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useSession } from '../../../app/session/sessionStore';
 import { createSingleFlight } from '../../../core/ui/logic/singleFlight';
 import { currentQuestion, judge, slotCount, type ChallengeOpenError } from '../application/challengeSession';
-import { ChallengeOpenFailure, type SubmitOutcome } from '../application/challengeUseCases';
+import { CHALLENGE_DAY_PASSED, ChallengeOpenFailure, type SubmitOutcome } from '../application/challengeUseCases';
 import type { ChallengeAnswer, ChallengeQuestion, ChallengeSession, ChallengeType, ReviewWord } from '../application/types';
 
 export type Selection = { kind: 'option'; value: string } | { kind: 'letters'; picked: number[] };
@@ -32,6 +32,7 @@ export function useChallengeViewModel(type: ChallengeType) {
   const [submitFailed, setSubmitFailed] = useState(false);
   const [expired, setExpired] = useState(false);
   const [incomplete, setIncomplete] = useState(false);
+  const [dayPassed, setDayPassed] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [audioErrorFor, setAudioErrorFor] = useState<string | null>(null);
   const [rate, setRate] = useState(1);
@@ -61,6 +62,7 @@ export function useChallengeViewModel(type: ChallengeType) {
     setOutcome(null);
     setSubmitFailed(false);
     setExpired(false);
+    setDayPassed(false);
     setIncomplete(false);
     await fetchSession();
   }, [fetchSession]);
@@ -99,7 +101,11 @@ export function useChallengeViewModel(type: ChallengeType) {
         } catch (e) {
           // 404: phiên không còn trên server, gửi lại cũng vô ích; mở phiên mới.
           const err = e as { status?: number; code?: string } | null;
-          if (err?.status === 404) setExpired(true);
+          if (err?.code === CHALLENGE_DAY_PASSED) {
+            // Phiên offline của ngày trước: không nộp được, làm phiên của hôm nay.
+            setDayPassed(true);
+            setExpired(true);
+          } else if (err?.status === 404) setExpired(true);
           // Mọi 422 (CHALLENGE_INCOMPLETE, VALIDATION_FAILED…): gửi lại cùng đáp án cũng bị từ chối, nên làm lại phiên.
           else if (err?.status === 422) setIncomplete(true);
           else setSubmitFailed(true);
@@ -166,6 +172,7 @@ export function useChallengeViewModel(type: ChallengeType) {
     outcome,
     submitFailed,
     expired,
+    dayPassed,
     incomplete,
     playing,
     audioError,

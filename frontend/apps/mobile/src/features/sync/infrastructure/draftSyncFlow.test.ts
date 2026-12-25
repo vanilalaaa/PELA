@@ -13,7 +13,7 @@ import { createWatermelonWritingDraftStore } from '../../writing/infrastructure/
 import { DRAFT_COPY_KEPT } from '../application/draftSync';
 import { createSyncOutbox } from '../application/outboxRecords';
 import { pullChanges } from '../application/syncPull';
-import { pushOutbox } from '../application/syncPush';
+import { SyncUserChangedError, pushOutbox } from '../application/syncPush';
 import { createApiSyncPullSource } from './ApiSyncPullSource';
 import { createApiSyncPushSource } from './ApiSyncPushSource';
 import { registerSyncPullHandlers } from './mock/syncPullHandlers';
@@ -49,7 +49,17 @@ async function setup() {
   );
   let signedIn = A;
   const pushDeps = { source: createApiSyncPushSource(client), outbox, deviceId: { get: async () => 'device-1' }, isCurrentUser: (u: string) => u === signedIn };
-  const pullDeps = { source: createApiSyncPullSource(client), store: createWatermelonSyncStore(getDb, { newId: ids.newId, now: () => new Date(clock), notices: rejections }) };
+  const apiPull = createApiSyncPullSource(client);
+  // Test chỉnh cỡ trang và chen việc (vd. đổi tài khoản) trước lần gọi pull thứ n.
+  const pulls = { limit: undefined as number | undefined, before: null as ((call: number) => Promise<void>) | null, calls: 0 };
+  const source = {
+    pull: async (since: string | null) => {
+      pulls.calls += 1;
+      await pulls.before?.(pulls.calls);
+      return apiPull.pull(since, pulls.limit);
+    },
+  };
+  const pullDeps = { source, isCurrentUser: (u: string) => u === signedIn, store: createWatermelonSyncStore(getDb, { newId: ids.newId, now: () => new Date(clock), notices: rejections }) };
   const signIn = async (u: string) => {
     signedIn = u;
     await tokenStore.set(server.sessions.issue(u));
@@ -62,7 +72,7 @@ async function setup() {
   };
   const outboxRows = async (u: string) =>
     (await db.get<Outbox>('outbox').query(Q.where('user_id', u), Q.where('entity_table', 'writing_draft')).fetch()).map((o) => ({ id: o.entityId, op: o.operation, status: o.status }));
-  return { server, serverDrafts, db, drafts, rejections, sync, signIn, tick, outboxRows };
+  return { server, serverDrafts, db, drafts, rejections, sync, signIn, tick, outboxRows, pulls };
 }
 
 describe('đồng bộ nháp Writing (UC-14, K31)', () => {
@@ -185,6 +195,28 @@ describe('đồng bộ nháp Writing (UC-14, K31)', () => {
     await sync(A);
     expect(serverDrafts.list(A).map((x) => x.id)).toEqual([a.draftId]);
     expect((await drafts.listDrafts(B)).map((x) => x.text)).toEqual(['of B']);
+  });
+
+  it('đổi tài khoản giữa hai trang pull: dừng, nháp của B không nằm dưới tên A, lượt sau của B đồng bộ được', async () => {
+    const { drafts, sync, signIn, pulls } = await setup();
+    await signIn(B);
+    await drafts.saveDraft(drafts.newDraft(B, null, null), 'secret of B');
+    await drafts.saveDraft(drafts.newDraft(B, null, null), 'second of B');
+    await sync(B);
+    await signIn(A);
+    await drafts.saveDraft(drafts.newDraft(A, null, null), 'of A');
+    pulls.limit = 1;
+    pulls.before = async (call) => {
+      if (call === pulls.calls && call === 3) await signIn(B);
+    };
+    pulls.calls = 0;
+    await expect(sync(A)).rejects.toBeInstanceOf(SyncUserChangedError);
+    expect((await drafts.listDrafts(A)).map((x) => x.text)).toEqual(['of A']);
+    pulls.before = null;
+    pulls.limit = undefined;
+    await sync(B);
+    await sync(B);
+    expect((await drafts.listDrafts(B)).map((x) => x.text).sort()).toEqual(['second of B', 'secret of B']);
   });
 
   it('server từ chối (quá số nháp): nháp còn trên máy, dòng outbox bị từ chối, báo người học', async () => {

@@ -57,6 +57,16 @@ export function classifySubmitError(e: unknown): Fate {
   return { kind: 'keep', holdSec: null };
 }
 
+/** Phiên sinh offline của ngày trước, nộp khi đã sang ngày mới. */
+export const CHALLENGE_DAY_PASSED = 'CHALLENGE_DAY_PASSED';
+export class ChallengeDayPassedError extends Error {
+  readonly code = CHALLENGE_DAY_PASSED;
+  constructor() {
+    super(CHALLENGE_DAY_PASSED);
+    this.name = 'ChallengeDayPassedError';
+  }
+}
+
 export class ChallengeOpenFailure extends Error {
   constructor(readonly kind: ChallengeOpenError) {
     super(`Challenge open failed: ${kind}`);
@@ -209,6 +219,9 @@ export function createChallengeUseCases(
       const cached = await stores.session.load(userId).catch(() => null);
       const offlineSession = cached?.sessionId === sessionId ? cached.offline : undefined;
       if (offlineSession) {
+        // Server chỉ nhận phiên offline nộp trong đúng ngày của phiên (OFFLINE_SESSION_INVALID): sang ngày mới thì báo ngay,
+        // không đưa vào outbox một bài chắc chắn bị từ chối.
+        if (offlineSession.challengeDate !== localDay(now())) throw new ChallengeDayPassedError();
         // Server chưa có phiên này: chỉ nộp qua `POST /sync/push` kèm phiên (UC-21 A1), không gọi nộp thẳng.
         await stores.outbox.enqueue(userId, { sessionId, answers, offlineSession });
         return { kind: 'queued' };

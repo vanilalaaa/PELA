@@ -76,6 +76,22 @@ describe('WatermelonSyncStore', () => {
     expect((await raw('writing_draft')).map((r) => [r.id, r.content, r.user_id])).toEqual([['d1', 'x', ME]]);
   });
 
+  it('wipe nhiều trang: nháp ở trang sau giữ trạng thái trên máy và submissionId; nháp không thấy cả đợt bị xóa ở trang cuối', async () => {
+    const d = (id: string, text: string) => ({ id, promptSource: 'freeform' as const, text, wordCount: 1, createdAt: T, updatedAt: T });
+    await store().applyPage(input({ writingDraft: { created: [], updated: [d('d1', 'x'), d('d2', 'y')], deleted: [] } }));
+    await db.write(async () => {
+      const r = await db.get('writing_draft').find('d1');
+      await r.update((x) => Object.assign((x as unknown as { _raw: Record<string, unknown> })._raw, { status: 'quota_held', submission_id: 's1' }));
+    });
+    const sweep = { seenDrafts: new Set<string>(), final: false };
+    // Trang đầu của đợt wipe: chưa có nháp nào, không xóa nháp.
+    await store().applyPage(input({}, { wipe: true, sweep }));
+    expect((await raw('writing_draft')).map((r) => r.id).sort()).toEqual(['d1', 'd2']);
+    sweep.final = true;
+    await store().applyPage(input({ writingDraft: { created: [], updated: [d('d1', 'x2')], deleted: [] } }, { sweep }));
+    expect((await raw('writing_draft')).map((r) => [r.id, r.content, r.status, r.submission_id])).toEqual([['d1', 'x2', 'quota_held', 's1']]);
+  });
+
   it('lỗi giữa batch: không ghi gì, trạng thái không đổi', async () => {
     const s = store();
     await s.applyPage(input({ topic: { created: [], updated: [topic('t1')], deleted: [] } }));

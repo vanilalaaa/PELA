@@ -1620,6 +1620,7 @@
     "submitFailed": "Không thể nộp bài. Câu trả lời vẫn được giữ, vui lòng thử lại.",
     "expired": "Phiên thử thách đã hết hạn nên không thể nộp. Vui lòng làm lại phiên mới.",
     "incomplete": "Bài chưa hoàn thành nên chưa được tính. Vui lòng trả lời hết các câu rồi nộp lại.",
+    "dayPassed": "Phiên thử thách này thuộc ngày hôm trước nên không thể nộp. Vui lòng làm phiên của hôm nay.",
     "expiredAction": "Làm lại",
     "done": {
       "back": "Về Luyện tập"

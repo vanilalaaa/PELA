@@ -4,7 +4,7 @@ import { expectedAnswerForVocab, type GeneratedQuestionType, type McqDirection }
 import type { SnapshotStore } from '../../../core/application/snapshot';
 import type { ChallengeOutbox } from './ChallengeOutbox';
 import { currentQuestion, judge, mcqDirection, provisionalScore, toOpenError, wordsToReview, type ChallengeProgress, type ChallengeSubmission } from './challengeSession';
-import { ChallengeOpenFailure, createChallengeUseCases } from './challengeUseCases';
+import { ChallengeDayPassedError, ChallengeOpenFailure, createChallengeUseCases } from './challengeUseCases';
 import type { OutboxFate, OutboxOutcome } from '../../../core/application/outboxFate';
 import type { ChallengeQuestion, ChallengeResult, ChallengeSession } from './types';
 
@@ -491,6 +491,16 @@ describe('Daily sinh offline (UC-21 A1)', () => {
     await expect(useCases.submit('u', 'off-1', [answer], true)).resolves.toEqual({ kind: 'queued' });
     expect(submit).not.toHaveBeenCalled();
     expect(await s.outbox.pending('u')).toEqual([{ sessionId: 'off-1', answers: [answer], offlineSession: offline }]);
+  });
+
+  it('làm qua nửa đêm: nộp khi đã sang ngày mới thì báo ngay, không đưa vào outbox bài chắc chắn bị từ chối', async () => {
+    const s = stores();
+    await s.session.save('u', built);
+    const submit = vi.fn();
+    const useCases = createChallengeUseCases({ getSession: vi.fn(), getHub: vi.fn(), submit }, s, () => new Date(2026, 11, 19, 0, 10));
+    await expect(useCases.submit('u', 'off-1', [answer], true)).rejects.toBeInstanceOf(ChallengeDayPassedError);
+    expect(await s.outbox.pending('u')).toEqual([]);
+    expect(submit).not.toHaveBeenCalled();
   });
 
   it('server từ chối phiên offline (OFFLINE_SESSION_INVALID): bỏ bản ghi và bản lưu để mở lại phiên server', async () => {

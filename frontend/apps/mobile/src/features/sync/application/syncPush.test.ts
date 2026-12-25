@@ -121,6 +121,30 @@ describe('pushOutbox', () => {
   });
 });
 
+describe('hasMore khi lô trước còn bản ghi phải gửi lại', () => {
+  it('r1 lỗi tạm ở lô đầu: lô cuối vẫn báo hasMore = true để server không ghi mốc "đã gửi hết" (K36)', async () => {
+    const { outbox } = memoryOutbox([rec(1), rec(2), rec(3)]);
+    const flags: boolean[] = [];
+    const source = {
+      push: async (_d: string, r: SyncPushRecord[], hasMore: boolean) => {
+        flags.push(hasMore);
+        return pushResult(r.map((x) => (x.id === 'r1' ? result(x.id, { status: 'rejected', error: { code: 'SERVICE_UNAVAILABLE', message: '', retryable: true } }) : result(x.id, {}))));
+      },
+    };
+    const out = await pushOutbox({ deviceId, outbox, source }, 'u1', 2);
+    expect(flags).toEqual([true, true]);
+    expect(out).toMatchObject({ done: 2, retry: 1 });
+  });
+
+  it('không bản ghi nào phải gửi lại: lô cuối hasMore = false', async () => {
+    const { outbox } = memoryOutbox([rec(1), rec(2), rec(3)]);
+    const flags: boolean[] = [];
+    const source = { push: async (_d: string, r: SyncPushRecord[], hasMore: boolean) => (flags.push(hasMore), pushResult(r.map((x) => result(x.id, {})))) };
+    await pushOutbox({ deviceId, outbox, source }, 'u1', 2);
+    expect(flags).toEqual([true, false]);
+  });
+});
+
 describe('422 cả lô: chia nhỏ để cô lập bản ghi lỗi', () => {
   /** Server giả: lô có bản ghi trong `bad` thì 422 cả lô. */
   const strict = (bad: Set<string>) => {

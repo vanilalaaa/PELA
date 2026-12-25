@@ -105,7 +105,8 @@ export async function pushOutbox(deps: SyncPushDeps, userId: string, max = SYNC_
     ensureUser();
     let res: SyncPushResult;
     try {
-      res = await deps.source.push(deviceId, batch, hasMore);
+      // Lô trước còn bản ghi phải gửi lại thì outbox chưa hết: không để server ghi mốc "đã gửi hết" (K36).
+      res = await deps.source.push(deviceId, batch, hasMore || out.retry > 0);
     } catch (e) {
       // Lỗi khác (mạng, 5xx, 401…): ném ra, mọi bản ghi chưa có kết quả còn nguyên trong outbox.
       if (!isBatchRejection(e) || batch.length === 0) throw e;

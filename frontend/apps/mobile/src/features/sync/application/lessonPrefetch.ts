@@ -43,6 +43,8 @@ export interface LessonPrefetchDeps {
   hasContent(userId: string, lessonId: string): Promise<boolean>;
   /** Tải nội dung và audio; lỗi (vd. bài còn khóa) trả null, không ném. */
   prefetch(userId: string, lessonId: string): Promise<unknown>;
+  /** Đổi tài khoản giữa chừng thì dừng tải (không tải bằng token của người khác). */
+  isCurrentUser?: (userId: string) => boolean;
 }
 
 /**
@@ -55,6 +57,7 @@ export async function prefetchLessons(deps: LessonPrefetchDeps, userId: string, 
   let fetched = 0;
   for (const lessonId of selectLessonsToPrefetch(roadmap, Number.MAX_SAFE_INTEGER)) {
     if (attempts >= limit) break;
+    if (deps.isCurrentUser && !deps.isCurrentUser(userId)) break;
     if (await deps.hasContent(userId, lessonId).catch(() => false)) continue;
     attempts += 1;
     if ((await deps.prefetch(userId, lessonId).catch(() => null)) !== null) fetched += 1;

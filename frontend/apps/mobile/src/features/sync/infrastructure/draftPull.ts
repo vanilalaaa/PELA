@@ -86,10 +86,13 @@ export async function prepareDraftRows(
     return true;
   };
 
+  // Wipe không kèm `sweep` (một trang duy nhất, test cũ): quét ngay trên trang này.
+  const sweep = input.sweep ?? (input.wipe ? { seenDrafts: new Set<string>(), final: true } : null);
   const seen = new Set<string>();
   for (const row of incoming) {
     if (seen.has(row.id)) continue;
     seen.add(row.id);
+    sweep?.seenDrafts.add(row.id);
     const current = byId.get(row.id);
     const decision = decideDraftPull({ local: stateOf(current), incoming: { title: row.title ?? null, text: row.text }, ack: acks[row.id] ?? null, pending: pending.has(row.id) });
     if (!decision.apply) continue;
@@ -121,7 +124,9 @@ export async function prepareDraftRows(
       ops.push(prepareDraftOutbox(db, null, userId, record.id, 'upsert', payload));
       continue;
     }
-    if (!input.wipe && !deleted.has(record.id)) continue;
+    // Wipe: chỉ xóa ở trang cuối của đợt, nháp không thấy ở trang nào; nháp có ở trang sau được ghi đè theo id, giữ trạng thái.
+    const swept = !!sweep?.final && !sweep.seenDrafts.has(record.id);
+    if (!deleted.has(record.id) && !swept) continue;
     if (!decision.apply) continue;
     if (decision.keepCopy && !keepCopy(record)) continue;
     ops.push(record.prepareDestroyPermanently());

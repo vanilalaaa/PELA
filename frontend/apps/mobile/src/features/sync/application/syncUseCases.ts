@@ -1,5 +1,5 @@
 import { prefetchLessons, type LessonPrefetchDeps } from './lessonPrefetch';
-import { pushOutbox, type SyncPushDeps } from './syncPush';
+import { SyncUserChangedError, pushOutbox, type SyncPushDeps } from './syncPush';
 import type { SyncCanonical } from './syncPushTypes';
 import type { SyncRejectionStore } from './syncRejections';
 import { pullChanges, type ProtectedIds, type SyncLocalStore } from './syncPull';
@@ -25,6 +25,8 @@ export interface SyncUseCaseDeps {
   /** Tổng chuẩn của server sau push (BR-23): thay số tạm trên Home, Hồ sơ. */
   onCanonical?: (userId: string, canonical: SyncCanonical) => void;
   rejections: SyncRejectionStore;
+  /** Người học còn đăng nhập (SEC-4): đổi tài khoản giữa lượt thì dừng push, pull, tải sẵn và không áp tổng chuẩn. */
+  isCurrentUser?: (userId: string) => boolean;
 }
 
 /**
@@ -36,12 +38,18 @@ export function createSyncUseCases(deps: SyncUseCaseDeps): SyncUseCases {
     now: deps.now,
     isOnline: deps.isOnline,
     runOnce: async (userId) => {
+      const isCurrentUser = deps.isCurrentUser;
+      const ensureUser = () => {
+        if (isCurrentUser && !isCurrentUser(userId)) throw new SyncUserChangedError();
+      };
       if (deps.push) {
-        const pushed = await pushOutbox(deps.push, userId);
+        const pushed = await pushOutbox({ ...deps.push, isCurrentUser: deps.push.isCurrentUser ?? isCurrentUser }, userId);
+        ensureUser();
         if (pushed.canonical && deps.onCanonical) deps.onCanonical(userId, pushed.canonical);
       }
-      await pullChanges({ source: deps.source, store: deps.store, protectedIds: deps.protectedIds }, userId);
-      if (deps.lessons) await prefetchLessons(deps.lessons, userId).catch(() => 0);
+      await pullChanges({ source: deps.source, store: deps.store, protectedIds: deps.protectedIds, isCurrentUser }, userId);
+      ensureUser();
+      if (deps.lessons) await prefetchLessons({ ...deps.lessons, isCurrentUser }, userId).catch(() => 0);
     },
   });
   return { worker, rejections: deps.rejections };
