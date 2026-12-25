@@ -37,6 +37,8 @@ Chọn vùng **cùng vùng với Supabase** (mỗi câu SQL là một lượt m�
 - Probe dùng `/actuator/health/liveness`, **không** dùng `/actuator/health`: mục sau trả 503 khi mail hay Storage lỗi, và khởi động
   lại container không sửa được các lỗi đó.
 - Backend tự chạy migration còn thiếu khi khởi động: sao lưu DB trước.
+- Dùng chung DB với dev thì được: profile `prod` bỏ qua seed dev đã nạp (`R__dev_seed*.sql`), nhưng dữ liệu mẫu và learner giả vẫn
+  hiện trên bản triển khai. Đừng chạy `bootRun` ở máy cùng lúc: job nền của hai backend sẽ cùng xử lý một DB.
 
 ## 2. Kiểm tra sau khi lên
 
