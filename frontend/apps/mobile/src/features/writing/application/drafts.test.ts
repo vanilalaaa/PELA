@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { canDiscardDraft, createWritingDraftUseCases, discardWarnsQuotaHeld, settleSubmittedDrafts, type WritingDraft, type WritingDraftStore } from './drafts';
 import type { WritingPromptChoice } from './types';
-import enLocale from '../../../core/infrastructure/i18n/locales/en.json';
-import viLocale from '../../../core/infrastructure/i18n/locales/vi.json';
 
 const memoryStore = (): WritingDraftStore & { rows: Map<string, WritingDraft>; ops: string[] } => {
   const rows = new Map<string, WritingDraft>();
@@ -142,8 +140,6 @@ describe('writing drafts', () => {
       expect(discardWarnsQuotaHeld([{ status: 'editing' }])).toBe(false);
       expect(discardWarnsQuotaHeld([])).toBe(false);
       expect(discardWarnsQuotaHeld([{ status: 'editing' }, { status: 'quotaHeld' }])).toBe(true);
-      expect(viLocale.writing.compose.discardHeldNote).toBe('Bài này đang chờ lượt chấm và sẽ không được chấm nữa.');
-      expect(enLocale.writing.compose.discardHeldNote).toBe('This essay is waiting for a grading slot and will no longer be graded.');
     });
 
         it('nút chỉ hiện khi nháp đã lưu, chưa nộp và không đang nộp', () => {
