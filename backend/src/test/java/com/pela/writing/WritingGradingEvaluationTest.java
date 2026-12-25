@@ -123,7 +123,9 @@ class WritingGradingEvaluationTest {
         // Bộ dev chỉ để chỉnh prompt, không kết luận PER-2, nên được dùng cả câu chưa có người rà
         String set = config("WRITING_EVAL_SET", "test");
         boolean dev = !"test".equals(set);
-        String thinking = config("WRITING_EVAL_THINKING", "");
+        // v4 chạy thật với LOW (V39); "default" = không gửi mức suy nghĩ
+        String requested = config("WRITING_EVAL_THINKING", version == 4 ? "LOW" : "default");
+        String thinking = "default".equals(requested) ? "" : requested;
         Path out = Path.of("build", "evaluation", "writing-grading-v" + version + (dev ? "-" + set : "")
                 + (thinking.isEmpty() ? "" : "-" + thinking.toLowerCase(Locale.ROOT)));
         List<Row> all = "dev-essay".equals(set) ? essays(readDataset(DEV_SET)) : readDataset(dev ? DEV_SET : TEST_SET);

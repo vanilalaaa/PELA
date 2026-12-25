@@ -9,7 +9,8 @@ grammar, spelling, word_choice, repetition, punctuation.
 | Prompt | Grammar precision | Grammar recall | JSON hợp lệ | PER-2 | Trạng thái |
 | --- | --- | --- | --- | --- | --- |
 | [v3](../results/2026-12-25-gemini/README.md) | 57,1% | 100% | 100% | Không đạt | Giữ để so sánh |
-| [v4](../results/2026-12-25-gemini-v4/README.md) | 97,6% | 100% | 100% | Đạt | **Đang dùng** (V38) |
+| [v4](../results/2026-12-25-gemini-v4/README.md), suy nghĩ mặc định | 97,6% | 100% | 100% | Đạt | Quá 8 giây với bài dài |
+| [v4, suy nghĩ LOW](../results/2026-12-25-gemini-v4/README.md) | 93,0% | 100% | 100% | Đạt | **Đang dùng** (V38, V39) |
 
 ## Bộ dev — `dev-set.csv`
 
@@ -92,7 +93,8 @@ Windows: `.\gradlew.bat externalTest --tests "com.pela.writing.WritingGradingEva
 Biến tuỳ chọn:
 
 - `WRITING_EVAL_SET`: `test` (mặc định, chỉ câu đã rà), `dev`, hoặc `dev-essay` (ghép 7 câu dev thành một bài, để đo độ trễ).
-- `WRITING_EVAL_THINKING`: mức suy nghĩ của model, vd `LOW`. Để trống là mặc định của model, như prompt đang chạy.
+- `WRITING_EVAL_THINKING`: mức suy nghĩ của model, vd `LOW`. Mặc định theo prompt: v4 là `LOW` (V39), v3 là
+  `default` (không gửi, để model tự chọn).
 - `WRITING_EVAL_PROMPT_VERSION`: `3` hoặc `4` (mặc định).
 - `WRITING_EVAL_PARALLEL`: số lượt gọi cùng lúc (mặc định 1).
 - `WRITING_EVAL_LEVEL`: trình độ learner.

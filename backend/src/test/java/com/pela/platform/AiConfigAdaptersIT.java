@@ -48,7 +48,8 @@ class AiConfigAdaptersIT extends PostgresIntegrationTest {
     @Test
     void readsThinkingLevelPerPromptTemplate() {
         assertThat(prompts.active("rag_question_generation").orElseThrow().thinkingLevel()).isEqualTo("LOW");
-        assertThat(prompts.active("writing_grading").orElseThrow().thinkingLevel()).isNull();
+        assertThat(prompts.active("writing_grading").orElseThrow().thinkingLevel()).isEqualTo("LOW");
+        assertThat(prompts.active("writing_file_extraction").orElseThrow().thinkingLevel()).isNull();
     }
 
     @Test

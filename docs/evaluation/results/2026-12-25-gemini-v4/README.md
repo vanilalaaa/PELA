@@ -54,10 +54,34 @@ bộ đếm trong server; đáp án chỉ ghi `bag` và `coat`. Đáp án không
 ## Vấn đề phát hiện thêm: giới hạn 8 giây
 
 `ai.grading_timeout_ms` là 8000 (SI-1.2), thử lại một lần rồi đưa vào hàng đợi. Bài đo chờ tới 60 giây nên không thấy lỗi, nhưng khi chạy
-thật khoảng 27–32% lượt gọi cho **một câu** đã quá 8 giây; bài viết dài có thể còn chậm hơn. Cả v3 và v4 đều bị. Hướng cần thử là đặt
-`prompt_template.thinking_level = LOW` như prompt sinh đề, nhưng phải đo lại độ chính xác trước khi dùng.
+thật khoảng 27–32% lượt gọi cho **một câu** đã quá 8 giây; bài viết dài có thể còn chậm hơn. Cả v3 và v4 đều bị. Đã xử lý bằng
+`prompt_template.thinking_level = LOW` như prompt sinh đề, kết quả ở dưới.
 
-### Thử `thinking_level = LOW` trên bộ dev (chưa áp dụng)
+### `thinking_level = LOW` trên bộ test: đạt, đã bật (V39)
+
+Chạy bộ test 147 câu đúng một lần với LOW, cùng prompt v4, theo quyết định của người phụ trách ngày 25/12/2026.
+
+| Loại | Precision v3 | v4 mặc định | v4 LOW | Recall v3 | v4 mặc định | v4 LOW |
+|---|---|---|---|---|---|---|
+| **grammar (≥ 85%)** | 57,1% | 97,6% | **93,0%** | 100% | 100% | **100%** |
+| spelling | 100% | 100% | 100% | 100% | 100% | 100% |
+| word_choice | 87,5% | 100% | 96,6% | 48,3% | 96,6% | 96,6% |
+| repetition | 100% | 90,5% | 100% | 100% | 100% | 100% |
+| punctuation | 87,5% | 95,2% | 95,2% | 35,0% | 100% | 100% |
+| Tất cả | 78,4% | 97,2% | 96,5% | 79,7% | 99,3% | 99,3% |
+
+| | v4 mặc định | v4 LOW |
+|---|---|---|
+| Độ trễ p50 / P95 / lâu nhất | 6,4 / 13,8 / 41,3 s | 3,3 / 5,3 / 8,0 s |
+| Lượt quá 8 s | 39/147 (27%) | 0/147 |
+| JSON hợp lệ | 147/147 | 147/147 |
+| Token trung bình mỗi lượt | 2010 | 1410 |
+| Câu đúng bị báo lỗi | 0/21 | 0/21 |
+
+LOW đủ cả hai điều kiện đặt ra ban đầu so với v3: tốt hơn ở tổng thể và không loại nào tụt. Ba lỗi grammar sai: câu 007 (`is`) và 028
+(`this`) là lỗi không có thật; câu 071 (`near of`) sai loại. Đây là lần thứ hai bộ test được dùng cho v4, nên các lần đo sau cần câu mới.
+
+### Thử trên bộ dev trước khi chạy bộ test
 
 Cùng prompt v4, gọi 5 luồng song song. "Bài ghép" là 5 bài, mỗi bài nối 7 câu dev (khoảng 60 từ).
 
@@ -76,4 +100,4 @@ Cùng prompt v4, gọi 5 luồng song song. "Bài ghép" là 5 bài, mỗi bài 
 - LOW đưa mọi lượt xuống dưới 8 giây nhưng bài khoảng 60 từ chỉ còn dư 0,7 giây; bài dài hơn vẫn có thể hết giờ.
 - LOW báo thừa vài lỗi grammar (từ lặp hai lần, dấu phẩy nối câu một lần). Bộ dev quá nhỏ để kết luận về mức 85%.
 
-Tệp thô: `writing-grading-*.csv`; vòng dev ở `dev/`, thử LOW ở `dev-low/`, bài ghép ở `dev-essay/` và `dev-essay-low/`.
+Tệp thô: `writing-grading-*.csv`; vòng dev ở `dev/`, thử LOW ở `dev-low/`, bộ test với LOW ở `low/`, bài ghép ở `dev-essay/` và `dev-essay-low/`.
