@@ -360,7 +360,7 @@
       "resend": "Resend code",
       "resending": "Resending code…",
       "resendIn": "Resend code in {{time}}",
-      "resent": "A new code has been sent. Check your email.",
+      "resent": "A new code has been sent. Please check your email.",
       "submit": "Continue"
     },
     "reset": {
