@@ -1,6 +1,7 @@
 # PER-2: chấm Writing bằng prompt v4 + thinking LOW, 25/12/2026
 
-**Kết luận: cấu hình đang chạy đạt PER-2.** Cấu hình: prompt `writing_grading` v4 (V38) với `thinking_level = LOW` (V39), model
+**Kết luận: cấu hình đang chạy đạt các ngưỡng của PER-2 trên bộ 147 câu này, nhưng chưa phải kết quả PER-2 chính thức.** PER-2 yêu cầu
+tập held-out, mà quy ước của v4 được viết sau khi xem lỗi của v3 trên chính bộ này; cần đo lại trên câu mới. Cấu hình: prompt `writing_grading` v4 (V38) với `thinking_level = LOW` (V39), model
 `gemini-3.8-flash`, trình độ B1, temperature 0.2. Đo trên 147 câu:
 
 - grammar: precision **93,0%**, recall **100%** (cần ≥ 85%);
@@ -13,7 +14,8 @@ v4 với mức suy nghĩ mặc định (chỉ V38) là bước trung gian, đã 
 **Giới hạn cần đọc cùng kết luận:**
 
 - Bộ test đã được dùng **3 lần** (v3, v4 mặc định, v4 LOW), và quy ước phân loại của v4 được viết **sau khi xem lỗi của v3** trên chính bộ
-  này. Câu và ví dụ của bộ test không nằm trong prompt, nhưng số của v4 vẫn có thể đẹp hơn thực tế. Lần đo sau phải dùng câu mới do người rà.
+  này. Câu và ví dụ của bộ test không nằm trong prompt, nhưng số của v4 vẫn có thể đẹp hơn thực tế. Kết quả PER-2 chính thức
+  phải đo trên 100–150 câu mới do người rà.
 - Bài dài khoảng 300 từ có lượt quá 8 s (2/3 bài), nên giới hạn chờ đã tăng lên 20 s (V40), xem [Độ trễ với bài dài](#độ-trễ-với-bài-dài).
 
 ## Kết quả của cấu hình đang chạy
