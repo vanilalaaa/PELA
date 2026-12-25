@@ -27,4 +27,16 @@ export function relatedItemPath(related: AppReport['related']): string | null {
  * Người bị report đang bị đình chỉ mà report không kèm ngày hết hạn (server chưa có API-74): drawer hỏi chi tiết tài khoản để
  * biết "đến ngày nào" hay "vĩnh viễn".
  */
+/** Số dòng lịch sử report hiện sẵn trong drawer; còn lại mở bằng "Xem thêm n report" (Figma 986:78507). */
+export const HISTORY_COLLAPSED = 3
+
+/**
+ * "Lịch sử report của người này (n)" ở drawer (GAP-127): `items` là tối đa 10 report gần nhất server trả, `total` là tổng.
+ * Thu gọn thì hiện `HISTORY_COLLAPSED` dòng đầu; `onAccount` = còn report cũ hơn chỉ xem được ở trang tài khoản.
+ */
+export function reportHistoryView<T>(items: readonly T[], total: number, expanded: boolean): { shown: T[]; hidden: number; onAccount: boolean } {
+  const shown = expanded ? [...items] : items.slice(0, HISTORY_COLLAPSED)
+  return { shown, hidden: items.length - shown.length, onAccount: expanded && total > items.length }
+}
+
 export const needsTargetLookup = (target: Pick<ReportTarget, 'status' | 'suspendedUntil'>): boolean => target.status === 'suspended' && target.suspendedUntil === undefined

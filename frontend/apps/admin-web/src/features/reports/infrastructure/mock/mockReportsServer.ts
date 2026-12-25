@@ -9,7 +9,7 @@ import type { AppReportDto, AppReportListDto, BanBodyDto, BanResultDto, IgnoreBa
  * SERVER GIẢ cho Report và Báo lỗi: một `fetch` mô phỏng `/admin/reports` và `/admin/app-reports` theo openapi (PR #45) với mã trạng
  * thái và body lỗi `{"error":{code,message,details}}` để `ApiReportsRepository` chạy nguyên vẹn, kể cả bộ chuyển DTO → domain.
  * Chỗ khác server thật: `ReportParty.suspendedUntil` (API-74, `MOCK_PENDING_FIELDS`); `omitPending: true` bỏ trường đó để thử đường
- * của server thật. Server giả cũng trả `GET /admin/users/{userId}` tối thiểu (trạng thái, đình chỉ) cho drawer Report.
+ * của server thật. Server giả cũng trả `GET /admin/users/{userId}` tối thiểu (trạng thái, đình chỉ, lịch sử report về người này) cho drawer Report.
  */
 /** Trường tùy chọn mà `omitPending: true` bỏ để thử đường dự phòng (server không trả). */
 export const MOCK_PENDING_FIELDS = ['ReportParty.suspendedUntil (API-74)'] as const
@@ -228,10 +228,12 @@ export function createMockReportsServer(options: MockServerOptions = {}) {
     return reply(200, out)
   }
 
-  /** `GET /admin/users/{userId}` tối thiểu: trạng thái và đình chỉ của người bị report (drawer, API-74). */
+  /** `GET /admin/users/{userId}` tối thiểu: trạng thái, đình chỉ (API-74) và lịch sử report về người này (GAP-127) cho drawer Report. */
   async function learner(id: string): Promise<Response> {
     const e = await directory.lookup(id)
     if (!e) return fail(404, 'USER_NOT_FOUND')
+    // Như backend: report VỀ người này, mới nhất trước, tối đa 10 (total là tổng số).
+    const about = (empty ? [] : d().userReports.filter((r) => r.targetId === id)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     const body: LearnerDetailDto = {
       user: { userId: id, fullName: e.fullName, username: e.username, avatarUrl: e.avatarUrl, role: 'learner', status: e.status, createdAt: new Date(now()).toISOString(), suspendedUntil: e.status === 'suspended' ? e.suspendedUntil : null },
       starTotal: 0,
@@ -240,7 +242,7 @@ export function createMockReportsServer(options: MockServerOptions = {}) {
       lessonsCompleted: 0,
       wordsLearned: 0,
       finalTestsPassed: 0,
-      reportsAbout: { total: 0, openCount: 0, items: [] },
+      reportsAbout: { total: about.length, openCount: about.filter((r) => r.status === 'open').length, items: await Promise.all(about.slice(0, 10).map(toUserDto)) },
       reportsBy: { total: 0, items: [] },
       activity: [],
     }

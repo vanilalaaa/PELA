@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canBanReport, canIgnoreReport, canViewTargetAccount, relatedItemPath, needsTargetLookup } from './reportActions'
+import { canBanReport, canIgnoreReport, canViewTargetAccount, relatedItemPath, needsTargetLookup, reportHistoryView } from './reportActions'
 import type { TargetStatus, UserReport } from './types'
 
 const report = (status: UserReport['status'], target: TargetStatus): UserReport => ({
@@ -51,5 +51,17 @@ describe('needsTargetLookup', () => {
     expect(needsTargetLookup({ status: 'suspended', suspendedUntil: null })).toBe(false)
     expect(needsTargetLookup({ status: 'suspended', suspendedUntil: '2026-12-30T00:00:00Z' })).toBe(false)
     expect(needsTargetLookup({ status: 'active', suspendedUntil: undefined })).toBe(false)
+  })
+})
+
+describe('reportHistoryView (GAP-127)', () => {
+  const ten = Array.from({ length: 10 }, (_, i) => i)
+  it('thu gọn: 3 dòng đầu, còn lại đếm để "Xem thêm"; không có liên kết trang tài khoản', () => {
+    expect(reportHistoryView(ten, 12, false)).toEqual({ shown: [0, 1, 2], hidden: 7, onAccount: false })
+    expect(reportHistoryView([0, 1], 2, false)).toEqual({ shown: [0, 1], hidden: 0, onAccount: false })
+  })
+  it('mở rộng: hiện hết; tổng nhiều hơn số server trả (tối đa 10) thì chỉ sang trang tài khoản', () => {
+    expect(reportHistoryView(ten, 12, true)).toEqual({ shown: ten, hidden: 0, onAccount: true })
+    expect(reportHistoryView(ten, 10, true).onAccount).toBe(false)
   })
 })

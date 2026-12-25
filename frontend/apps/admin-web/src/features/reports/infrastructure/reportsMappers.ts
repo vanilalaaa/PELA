@@ -39,6 +39,7 @@ export const toBanResult = (dto: BanResultDto) => ({ suspendedUntil: dto.user.su
 export const toTargetAccount = (dto: LearnerDetailDto): TargetAccount => ({
   status: pick(TARGET_STATUSES, dto.user.status, 'active'),
   suspendedUntil: dto.user.suspendedUntil ?? null,
+  reportsAbout: { total: dto.reportsAbout.total, items: dto.reportsAbout.items.map(toUserReport) },
 })
 
 const text = (v: unknown): string => (typeof v === 'string' ? v : '')
