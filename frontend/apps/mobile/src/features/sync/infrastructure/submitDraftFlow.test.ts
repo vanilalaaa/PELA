@@ -48,7 +48,7 @@ async function setup() {
   const noop = async () => undefined;
   const outbox = createSyncOutbox(
     createWatermelonOutboxRows(getDb),
-    { lesson: noop, challenge: noop, listening: noop, report: noop, writingDraft: (u, sent, fate) => applyDraftSyncFate(createWatermelonDraftSyncState(getDb), u, sent, fate) },
+    { lesson: noop, challenge: noop, listening: noop, report: noop, writingDraft: (u, sent, fate) => applyDraftSyncFate(createWatermelonDraftSyncState(getDb), { ids, now: () => new Date(clock), submittedText: async (_u, id) => (await writing.getSubmission(id)).submittedText }, u, sent, fate) },
     rejections,
   );
   const pushDeps = { source: createApiSyncPushSource(client), outbox, deviceId: { get: async () => 'device-1' }, isCurrentUser: (u: string) => u === A };
@@ -64,8 +64,16 @@ async function setup() {
   const outboxRows = async () =>
     (await db.get<Outbox>('outbox').query(Q.where('user_id', A), Q.where('entity_table', 'writing_draft')).fetch()).map((o) => ({ id: o.entityId, op: o.operation }));
   const submit = (d: Parameters<typeof submitDraft>[2], text = ESSAY) => submitDraft(writing, drafts, d, text, true);
+  // Bài tới server và được nhận, nhưng phản hồi mất trên đường về (app coi là lỗi mạng, giữ nháp).
+  const lossy: Pick<typeof writing, 'submitForPrompt'> = {
+    submitForPrompt: async (...args) => {
+      await writing.submitForPrompt(...args);
+      throw new TypeError('Network request failed');
+    },
+  };
+  const submitLosingResponse = (d: Parameters<typeof submitDraft>[2], text = ESSAY) => submitDraft(lossy, drafts, d, text, true);
   const serverStatus = async (id: string) => (await writing.getSubmission(id)).status;
-  return { server, serverDrafts, drafts, writing, rejections, sync, tick, outboxRows, submit, serverStatus };
+  return { server, serverDrafts, drafts, writing, rejections, sync, tick, outboxRows, submit, submitLosingResponse, serverStatus };
 }
 
 describe('nộp nháp với submissionId = draftId (openapi, GAP-142)', () => {
@@ -163,6 +171,81 @@ describe('nộp nháp với submissionId = draftId (openapi, GAP-142)', () => {
     expect(await serverStatus(restored!.draftId)).toBe('pending');
     await sync();
     expect(serverDrafts.list(A)).toEqual([]);
+    expect(await rejections.list(A)).toEqual([]);
+  });
+
+  it('hai màn cùng khôi phục bài chấm hỏng (Đang chấm và tab Đã nộp): chỉ một nháp mới, trên máy và trên server', async () => {
+    const { server, serverDrafts, drafts, rejections, sync, tick, submit } = await setup();
+    const d = await drafts.saveDraft(drafts.newDraft(A, null, null), 'first version');
+    await submit(d);
+    server.setScenario(WRITING_SCENARIOS.gradeFailed, true);
+    tick(WRITING_FIXTURE.settings.gradeDelayMs);
+    const both = await Promise.all([drafts.settleSubmitted(A, d.draftId, 'failed'), drafts.settleSubmitted(A, d.draftId, 'failed')]);
+    server.setScenario(WRITING_SCENARIOS.gradeFailed, false);
+    const made = both.filter((x) => x !== null);
+    expect(made).toHaveLength(1);
+    expect((await drafts.listDrafts(A)).map((x) => x.draftId)).toEqual([made[0]!.draftId]);
+    await sync();
+    expect(serverDrafts.list(A).map((x) => x.id)).toEqual([made[0]!.draftId]);
+    expect(await rejections.list(A)).toEqual([]);
+  });
+
+  it('mất phản hồi khi nộp: lệnh lưu sau đó bị DRAFT_ALREADY_SUBMITTED, app coi là đã nộp, không kẹt outbox, không báo lỗi', async () => {
+    const { serverDrafts, drafts, rejections, sync, outboxRows, submitLosingResponse, serverStatus } = await setup();
+    const d = await drafts.saveDraft(drafts.newDraft(A, null, null), 'first version');
+    const r = await submitLosingResponse(d);
+    expect(r.kind).toBe('failed');
+    expect(await serverStatus(d.draftId)).toBe('pending');
+    expect(await outboxRows()).toEqual([{ id: d.draftId, op: 'update' }]);
+
+    await sync();
+    expect(await outboxRows()).toEqual([]);
+    expect(await rejections.list(A)).toEqual([]);
+    expect(await drafts.listDrafts(A)).toEqual([]);
+    expect(await drafts.getDraft(A, d.draftId)).toMatchObject({ status: 'submitted', text: ESSAY });
+    await sync();
+    expect(serverDrafts.list(A)).toEqual([]);
+    expect(await rejections.list(A)).toEqual([]);
+  });
+
+  it('mất phản hồi khi nộp rồi sửa tiếp: phần sửa thành nháp mới id mới, đồng bộ lên server; bản chụp giữ chữ đã nộp', async () => {
+    const { serverDrafts, drafts, rejections, sync, tick, outboxRows, submitLosingResponse } = await setup();
+    const d = await drafts.saveDraft(drafts.newDraft(A, null, null), 'first version');
+    const r = await submitLosingResponse(d);
+    if (r.kind !== 'failed') throw new Error('expected failed');
+    tick();
+    await drafts.saveDraft(r.draft, `${ESSAY} extra`);
+
+    await sync();
+    const left = await drafts.listDrafts(A);
+    expect(left).toHaveLength(1);
+    expect(left[0]).toMatchObject({ text: `${ESSAY} extra`, status: 'editing' });
+    expect(left[0]!.draftId).not.toBe(d.draftId);
+    expect(left[0]!.submissionId).toBe(left[0]!.draftId);
+    expect(await drafts.getDraft(A, d.draftId)).toMatchObject({ status: 'submitted', text: ESSAY });
+    expect(await rejections.list(A)).toEqual([]);
+
+    await sync();
+    expect(await outboxRows()).toEqual([]);
+    expect(serverDrafts.list(A).map((x) => x.id)).toEqual([left[0]!.draftId]);
+    expect((await drafts.listDrafts(A)).map((x) => x.draftId)).toEqual([left[0]!.draftId]);
+    expect(await rejections.list(A)).toEqual([]);
+  });
+
+  it('bị 429 rồi bỏ nháp: server giả xóa cả dòng nháp lẫn bài đang giữ (không còn gì để chấm)', async () => {
+    const { server, serverDrafts, drafts, writing, rejections, sync, outboxRows, submit } = await setup();
+    const d = await drafts.saveDraft(drafts.newDraft(A, null, null), 'first version');
+    server.setScenario(WRITING_SCENARIOS.quotaExceeded, true);
+    expect((await submit(d)).kind).toBe('quota');
+    server.setScenario(WRITING_SCENARIOS.quotaExceeded, false);
+    expect(serverDrafts.list(A).map((x) => x.id)).toEqual([d.draftId]);
+    expect(await writing.getSubmission(d.draftId)).toMatchObject({ status: 'draft' });
+
+    expect(await drafts.discardDraft(A, d.draftId)).toBe(true);
+    await sync();
+    expect(await outboxRows()).toEqual([]);
+    expect(serverDrafts.list(A)).toEqual([]);
+    await expect(writing.getSubmission(d.draftId)).rejects.toBeDefined();
     expect(await rejections.list(A)).toEqual([]);
   });
 });

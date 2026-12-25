@@ -45,6 +45,11 @@ export interface WritingDraftStore {
   save(draft: WritingDraft, sync: DraftSyncOp): Promise<void>;
   /** Bỏ nháp trên máy và ghi bản ghi xóa nháp trên server. */
   remove(userId: string, draftId: string): Promise<void>;
+  /**
+   * Bài chấm hỏng: trong cùng một lần ghi, tìm bản chụp `submitted` theo id bài nộp, ghi nháp `restore(bản chụp)` kèm lệnh lưu
+   * lên server và bỏ bản chụp. Không còn bản chụp (đã khôi phục ở màn khác) thì không làm gì, trả null.
+   */
+  restoreSnapshot(userId: string, submissionId: string, restore: (snapshot: WritingDraft) => WritingDraft): Promise<WritingDraft | null>;
   /** Bỏ bản chụp bài đã nộp (chỉ có trên máy, không có gì phải đồng bộ). */
   removeSnapshot(userId: string, draftId: string): Promise<void>;
 }
@@ -172,14 +177,10 @@ export function createWritingDraftUseCases(store: WritingDraftStore, ids: IdGene
         await store.removeSnapshot(userId, snapshot.draftId);
         return null;
       }
-      // Id cũ đã là bài `failed` trên server (lưu nháp vào đó bị từ chối, nộp lại chỉ trả trạng thái cũ): tạo nháp mới. Ghi nháp
-      // mới trước rồi mới bỏ bản chụp, để lỗi giữa chừng không làm mất bài.
+      // Id cũ đã là bài `failed` trên server (lưu nháp vào đó bị từ chối, nộp lại chỉ trả trạng thái cũ): tạo nháp mới id mới.
       const id = ids.newId();
       const at = now().toISOString();
-      const restored: WritingDraft = { ...snapshot, draftId: id, submissionId: id, status: 'editing', createdAt: at, updatedAt: at };
-      await store.save(restored, 'upsert');
-      await store.removeSnapshot(userId, snapshot.draftId);
-      return restored;
+      return store.restoreSnapshot(userId, submissionId, (s) => ({ ...s, draftId: id, submissionId: id, status: 'editing', createdAt: at, updatedAt: at }));
     },
   };
 }

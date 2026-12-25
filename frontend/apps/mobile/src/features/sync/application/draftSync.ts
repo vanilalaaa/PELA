@@ -63,6 +63,12 @@ export function decideDraftPull(input: {
 }
 
 /** Payload outbox của `writing_draft` (đúng `SyncRecordWritingDraft.payload`). */
+/**
+ * Mã từ chối của `POST /sync/push` khi id nháp đã là bài nộp (server đổi chính dòng nháp thành bài nộp khi nộp với
+ * `submissionId = draftId`). Không phải lỗi của người học: app coi nháp là đã nộp, không báo.
+ */
+export const DRAFT_ALREADY_SUBMITTED = 'DRAFT_ALREADY_SUBMITTED';
+
 export interface DraftUpsertPayload {
   draftId: string;
   promptSource: 'bank' | 'ai_generated' | 'freeform';

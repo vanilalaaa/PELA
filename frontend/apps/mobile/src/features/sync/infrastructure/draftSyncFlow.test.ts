@@ -48,7 +48,7 @@ async function setup() {
   const noop = async () => undefined;
   const outbox = createSyncOutbox(
     createWatermelonOutboxRows(getDb),
-    { lesson: noop, challenge: noop, listening: noop, report: noop, writingDraft: (u, sent, fate) => applyDraftSyncFate(createWatermelonDraftSyncState(getDb), u, sent, fate) },
+    { lesson: noop, challenge: noop, listening: noop, report: noop, writingDraft: (u, sent, fate) => applyDraftSyncFate(createWatermelonDraftSyncState(getDb), { ids, now: () => new Date(clock), submittedText: async () => null }, u, sent, fate) },
     rejections,
   );
   let signedIn = A;

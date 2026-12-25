@@ -3,6 +3,7 @@ import { Outbox } from '../../../core/infrastructure/database/models';
 import type { DraftDeletePayload, DraftUpsertPayload } from '../../sync/application/draftSync';
 import { updateDraftAcks } from '../../sync/infrastructure/WatermelonDraftAcks';
 import type { DraftSyncOp, DraftSyncState, WritingDraft } from '../application';
+import { findDraftRow, prepareDraftRow, toDraft } from './draftRecord';
 
 /** `entity_table` của nháp Writing trong outbox; `operation` `update` = `writing_draft`, `delete` = `writing_draft_delete`. */
 export const DRAFT_ENTITY = 'writing_draft';
@@ -85,6 +86,19 @@ export function createWatermelonDraftSyncState(getDatabase: () => Promise<Databa
             o.payload = { ...o.payload, baseUpdatedAt: action.baseUpdatedAt };
           }
         });
+      });
+    },
+    async takeOverSubmitted(userId, draftId, decide) {
+      const db = await getDatabase();
+      await db.write(async () => {
+        const row = await findDraftRow(db, userId, draftId);
+        const plan = decide(row ? toDraft(row) : null);
+        if (!row || plan.kind === 'none') return;
+        const pending = await findAllDraftOutbox(db, userId, draftId);
+        const fork = plan.fork
+          ? [prepareDraftRow(db, null, plan.fork), prepareDraftOutbox(db, null, userId, plan.fork.draftId, 'upsert', upsertPayload(plan.fork, null))]
+          : [];
+        await db.batch(prepareDraftRow(db, row, plan.snapshot), ...pending.map((o) => o.prepareDestroyPermanently()), ...fork);
       });
     },
     async setAck(userId, draftId, ack) {

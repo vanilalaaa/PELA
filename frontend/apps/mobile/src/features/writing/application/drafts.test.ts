@@ -24,6 +24,15 @@ const memoryStore = (): WritingDraftStore & { rows: Map<string, WritingDraft>; o
       rows.delete(id);
       ops.push(`delete:${id}`);
     },
+    restoreSnapshot: async (userId, submissionId, restore) => {
+      const snapshot = [...rows.values()].find((d) => d.userId === userId && d.submissionId === submissionId && d.status === 'submitted');
+      if (!snapshot) return null;
+      const restored = restore(snapshot);
+      rows.delete(snapshot.draftId);
+      rows.set(restored.draftId, restored);
+      ops.push(`upsert:${restored.draftId}`, `local:${snapshot.draftId}`);
+      return restored;
+    },
     removeSnapshot: async (_userId, id) => {
       rows.delete(id);
       ops.push(`local:${id}`);
