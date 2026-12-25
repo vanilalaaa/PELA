@@ -1,6 +1,6 @@
 # Bàn giao: đếm ngược "Gửi lại mã" ở Quên mật khẩu (mobile)
 
-Nhánh `feature/uyen-mobile-forgot-password-countdown`, tách từ `develop` ở `a3abc83`. Chưa push, chưa mở PR. Tạm dừng ngày 25/12/2026 để làm API-88, thử tiếp trên máy cùng ngày sau khi sửa cấu hình gửi email.
+Nhánh `feature/uyen-mobile-forgot-password-countdown`, tách từ `develop` ở `a3abc83`. Đã push, PR #62 vào `develop` (mở ngày 25/12/2026). Ngày 26/12/2026 sửa theo review của Văn: màn nhập mã của "Quên mật khẩu hiện tại?" ở Cài đặt dùng chung link "Gửi lại mã" với 44c (trước đó sau 429 link vẫn sáng mà bấm không phản hồi), và "Quên mật khẩu hiện tại?" gặp 429 thì mở màn nhập mã kèm câu báo như 44b (GAP-139).
 
 ## Đã làm
 
@@ -10,6 +10,8 @@ Nhánh `feature/uyen-mobile-forgot-password-countdown`, tách từ `develop` ở
 | `d91929a` test(mobile) | Server giả chặn gửi lại giống backend: cách nhau 60 giây, tối đa 5 lần mỗi giờ, 429 `OTP_RESEND_TOO_SOON` kèm `details.retryAfterSeconds` và header `Retry-After`; áp cả cho email không có tài khoản; 503 không tốn lượt. `busy@example.com` trả 503 `AUTH_PROVIDER_UNAVAILABLE`. |
 | `71ffea7` feat(mobile) | `createPasswordResetCodes` (application) lưu **thời điểm hết chờ** theo từng email (bỏ hoa thường, lưu trong bộ nhớ), không trừ từng giây. Nút "Gửi lại mã sau 0:45" khóa tới khi hết giờ. Câu riêng cho `OTP_RESEND_TOO_SOON` và cho 503. |
 | `bd3da61` docs(docs) | API-89 trong `docs/api-requests.md`; GAP-35 (bảng mã lỗi → câu hiển thị ở 44b/44c), GAP-139 (44b gặp 429 thì sang 44c); `ui/todo.md`, `ui/flow-review.md`. |
+| `ed6f307`, `8e4cdcf` fix(mobile) | Câu "Mã mới đã được gửi. Vui lòng kiểm tra email." (vi, en). |
+| Sửa theo review PR #62 | `ResendCodeLink` dùng chung cho 44c và màn nhập mã ở Cài đặt; `nextAfterResetRequest` dùng chung cho 44b và "Quên mật khẩu hiện tại?"; GAP-139 thêm luồng Cài đặt. |
 
 ## Quyết định đã chốt
 
