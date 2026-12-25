@@ -189,6 +189,25 @@ public class SupabaseStorageRestAdapter implements StoragePort {
         return urls;
     }
 
+    boolean configured() {
+        return !serviceRoleKey.isEmpty() && storageBaseUrl.startsWith("http");
+    }
+
+    /** Storage API {@code GET /bucket}: tên bucket → công khai hay không. */
+    Map<String, Boolean> bucketVisibility() {
+        JsonNode body = call("list buckets", () -> client.get().uri(URI.create(storageBaseUrl + "/bucket"))
+                .headers(this::auth)
+                .retrieve().onStatus(HttpStatusCode::isError, (req, res) -> {
+                    throw failure("list buckets", res.getStatusCode());
+                })
+                .body(JsonNode.class));
+        Map<String, Boolean> buckets = new java.util.HashMap<>();
+        if (body != null && body.isArray()) {
+            body.forEach(b -> buckets.put(b.path("id").asText(), b.path("public").asBoolean()));
+        }
+        return buckets;
+    }
+
     private URI objectUri(String bucket, String path) {
         return URI.create(storageBaseUrl + "/object/" + encodeSegment(bucket) + "/" + encodePath(path));
     }

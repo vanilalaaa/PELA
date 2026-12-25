@@ -34,7 +34,7 @@ class FlywayMigrationIT extends PostgresIntegrationTest {
                 .extracting(MigrationInfo::getState)
                 .containsOnly(MigrationState.SUCCESS);
         assertThat(Arrays.stream(all).map(m -> m.getVersion().getVersion()))
-                .containsExactly("0.1", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36");
+                .containsExactly("0.1", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40");
     }
 
     /** Supabase mở schema public qua PostgREST: bảng không bật RLS thì anon key đọc/ghi được. */
@@ -190,20 +190,26 @@ class FlywayMigrationIT extends PostgresIntegrationTest {
     }
 
     @Test
-    void v11AddsThinkingLevelAndSetsItForRagQuestionGeneration() {
+    void thinkingLevelIsLowForPromptsWithATimeBudget() {
         assertThat(columns("prompt_template")).contains("thinking_level");
         assertThat(jdbc.queryForList("SELECT name || ' v' || version || '=' || thinking_level FROM prompt_template "
-                + "WHERE thinking_level IS NOT NULL AND name <> 'writing_extraction'", String.class))
-                .containsExactly("rag_question_generation v2=LOW");
+                + "WHERE thinking_level IS NOT NULL AND name <> 'writing_extraction' ORDER BY name", String.class))
+                .containsExactly("rag_question_generation v2=LOW", "writing_grading v4=LOW");
     }
 
     @Test
-    void v8ActivatesWritingGradingV3() {
+    void v40GivesEachGradingCallTwentySeconds() {
+        assertThat(jdbc.queryForObject("SELECT value::text FROM system_setting WHERE setting_key = 'ai.grading_timeout_ms'",
+                String.class)).isEqualTo("20000");
+    }
+
+    @Test
+    void v38ActivatesWritingGradingV4AndKeepsV3() {
         List<Integer> active = jdbc.queryForList(
                 "SELECT version FROM prompt_template WHERE name = 'writing_grading' AND is_active", Integer.class);
-        assertThat(active).containsExactly(3);
+        assertThat(active).containsExactly(4);
         assertThat(jdbc.queryForList("SELECT version FROM prompt_template WHERE name = 'writing_grading' AND NOT is_active"
-                + " ORDER BY version", Integer.class)).containsExactly(1, 2);
+                + " ORDER BY version", Integer.class)).containsExactly(1, 2, 3);
     }
 
     @Test

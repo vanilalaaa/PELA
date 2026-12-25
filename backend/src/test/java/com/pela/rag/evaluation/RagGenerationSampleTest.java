@@ -6,12 +6,15 @@ import com.pela.rag.application.port.in.GenerateWritingPromptUseCase.GenerateCom
 import com.pela.rag.application.port.in.GenerationResult;
 import com.pela.rag.application.port.in.GenerationResult.Generated;
 import com.pela.rag.application.port.in.GenerationResult.NeedsFallback;
+import com.pela.rag.domain.FallbackReason;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -24,18 +27,23 @@ import org.junit.jupiter.api.Test;
  *
  * <p>Bài này đo CHẤT LƯỢNG đề, KHÔNG đo thời gian (dùng {@link RagLatencyTest} cho độ trễ), nên hạn chót mỗi lượt là
  * {@code RAG_SAMPLE_DEADLINE_MS} (mặc định 60000 ms, không phải ngân sách 4 s của UC-24) và có thể nghỉ giữa các lượt bằng
- * {@code RAG_SAMPLE_PAUSE_MS} (mặc định 0) để không vượt hạn mức Gemini (RPM).
+ * {@code RAG_SAMPLE_PAUSE_MS} (mặc định 0) để không vượt hạn mức Gemini (RPM). {@code RAG_SAMPLE_MODE=local} dùng Postgres
+ * Testcontainers nạp cùng bộ đề từ fixture, không chạm Supabase.
  */
 @Tag("external")
 class RagGenerationSampleTest {
 
     static final int SAMPLE_SIZE = 50;
+    private static final int MAX_FAILURES_IN_A_ROW = 5;
+    private static final Set<FallbackReason> AI_DOWN = EnumSet.of(FallbackReason.UPSTREAM_ERROR,
+            FallbackReason.NO_EMBEDDING, FallbackReason.TIMEOUT);
     static final long DEFAULT_DEADLINE_MS = 60_000;
     static final String HEADER = "id,topic,level,prompt_text,on_topic_r1,right_level_r1,on_topic_r2,right_level_r2";
 
     @Test
     void generateFiftyPromptsForManualReview() throws Exception {
-        try (RagEvalSupport support = RagEvalSupport.connect()) {
+        boolean local = "local".equalsIgnoreCase(RagEvalSupport.config("RAG_SAMPLE_MODE"));
+        try (RagEvalSupport support = local ? RagEvalSupport.connectLocal() : RagEvalSupport.connect()) {
             RagEvalSupport.Pipeline pipeline = support.pipeline();
             List<RagEvalSupport.QueryRow> requests = interleavedByPair(RagEvalSupport.readQueries());
             long deadlineMillis = Long.parseLong(Optional.ofNullable(RagEvalSupport.config("RAG_SAMPLE_DEADLINE_MS"))
@@ -48,6 +56,7 @@ class RagGenerationSampleTest {
             pipeline.inRolledBackTransaction(() -> {
                 int generated = 0;
                 int made = 0;
+                int failuresInARow = 0;
                 for (RagEvalSupport.QueryRow row : requests) {
                     if (generated >= SAMPLE_SIZE) {
                         break;
@@ -60,12 +69,19 @@ class RagGenerationSampleTest {
                             row.topic(), row.level(), null, Instant.now().plusMillis(deadlineMillis)));
                     if (result instanceof Generated g && g.source() == GenerationResult.Source.GENERATED) {
                         generated++;
+                        failuresInARow = 0;
                         outcomes.merge("generated", 1, Integer::sum);
                         rows.add(String.join(",", String.format("g%02d", generated), RagEvalSupport.csvCell(row.topic()),
                                 row.level(), RagEvalSupport.csvCell(g.prompt().promptText()), "", "", "", ""));
                     } else {
                         outcomes.merge(result instanceof Generated ? "cache_hit"
                                 : "fallback:" + ((NeedsFallback) result).reason(), 1, Integer::sum);
+                        // Gemini lỗi liên tiếp (thường là hết hạn mức): dừng, không đốt nốt các lượt còn lại
+                        if (result instanceof NeedsFallback f && AI_DOWN.contains(f.reason())
+                                && ++failuresInARow >= MAX_FAILURES_IN_A_ROW) {
+                            System.out.println("  stopped after " + failuresInARow + " AI failures in a row");
+                            break;
+                        }
                     }
                 }
                 return null;

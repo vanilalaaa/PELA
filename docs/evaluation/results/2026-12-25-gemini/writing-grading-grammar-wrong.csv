@@ -1,0 +1,31 @@
+kind,row,expected,predicted
+a_wrong_category,003,word_choice:in,grammar:in
+a_wrong_category,007,"grammar:buy|punctuation:, it","grammar:, it is"
+b_not_an_error,028,grammar:did I buy,grammar:this
+a_wrong_category,063,word_choice:interested on,grammar:interested on
+a_wrong_category,064,word_choice:afraid with,grammar:with
+a_wrong_category,065,word_choice:bad in,grammar:bad in
+a_wrong_category,066,word_choice:in the television,grammar:in the television
+a_wrong_category,067,word_choice:to home,grammar:to home
+a_wrong_category,068,word_choice:married with,grammar:married with
+a_wrong_category,069,word_choice:proud with,grammar:with
+a_wrong_category,070,word_choice:at Ho Chi Minh City,grammar:at
+a_wrong_category,071,word_choice:near of,grammar:near of
+b_not_an_error,072,word_choice:on 8 o'clock,grammar:on
+a_wrong_category,073,word_choice:since three years,grammar:since
+a_wrong_category,074,word_choice:during three days,grammar:during
+a_wrong_category,085,word_choice:looked the window,grammar:looked the window
+a_wrong_category,092,repetition:shops,"grammar:shops, many shops sell clothes"
+a_wrong_category,105,"punctuation:, we","grammar:raining, we"
+a_wrong_category,107,"punctuation:, I","grammar:, I"
+a_wrong_category,108,"punctuation:, I","grammar:,"
+a_wrong_category,109,"punctuation:, we","grammar:late, we"
+a_wrong_category,110,"punctuation:, my","grammar:doctor, my sister"
+a_wrong_category,111,"punctuation:, the","grammar:bad, the"
+a_wrong_category,112,"punctuation:, he","grammar:hungry, he"
+a_wrong_category,113,"punctuation:, she","grammar:, she"
+a_wrong_category,114,"punctuation:, I","grammar:, "
+a_wrong_category,123,"spelling:Tomorow|punctuation:, we","grammar:, we"
+a_wrong_category,126,"word_choice:afraid with|punctuation:, she|grammar:go",grammar:afraid with
+a_wrong_category,126,"word_choice:afraid with|punctuation:, she|grammar:go","grammar:, she"
+a_wrong_category,128,"word_choice:proud with|punctuation:, he|grammar:ride","grammar:, he"

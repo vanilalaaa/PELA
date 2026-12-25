@@ -1,0 +1,21 @@
+topic,level,interests,branch,total_ms,db_ms,embed_ms,llm_ms,filter_ms,cache_write_ms,other_ms
+Travel,A1,,generated,3404,81,811,2461,1,7,43
+Work,A1,school,generated,2488,12,792,1667,0,3,14
+Technology,A1,tech|movie,generated,3007,14,719,2254,0,3,18
+Daily Life,A1,tech,generated,2701,15,778,1891,0,3,12
+Travel,A2,school|health,generated,2769,14,726,2009,0,7,14
+Technology,A2,,generated,3561,18,759,2763,0,3,18
+Daily Life,A2,family,generated,3351,12,778,2548,0,2,12
+Travel,B1,travel|food,generated,3732,38,761,2880,1,8,45
+Work,B1,animal,generated,3741,16,790,2920,0,3,13
+Technology,B1,animal|food,generated,2739,49,759,1902,0,2,26
+Technology,B2,,generated,3686,17,751,2905,0,2,12
+Work,B2,school,generated,2844,14,783,2034,0,2,11
+Society,B2,school|family,generated,2952,63,744,2119,0,7,18
+Environment,B2,music,generated,2917,11,733,2157,0,2,14
+Work,C1,animal|food,generated,3336,61,736,2478,1,2,57
+Technology,C1,,generated,2743,24,727,1973,0,2,17
+Society,C1,school,generated,2560,28,730,1778,0,3,22
+Society,C2,school|family,generated,2740,13,726,1986,0,3,12
+Technology,C2,animal,generated,3164,11,697,2435,0,2,19
+Work,C2,animal|food,generated,3165,13,717,2418,0,4,12

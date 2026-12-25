@@ -474,7 +474,7 @@ Backend là thành phần duy nhất gọi Google Gemini. Các chức năng AI �
 
 | Chức năng                    | Port                  | Module sử dụng | Hành vi khi lỗi                                                                                                                                    |
 |------------------------------|-----------------------|----------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
-| Chấm bài Writing             | GradingPort           | writing        | Timeout 8 giây, thử lại 1 lần, sau đó đưa vào hàng đợi chấm lại; bài ở trạng thái “đang chấm”                                                      |
+| Chấm bài Writing             | GradingPort           | writing        | Timeout 20 giây, thử lại 1 lần, sau đó đưa vào hàng đợi chấm lại; bài ở trạng thái “đang chấm”                                                      |
 | Tạo đề Writing               | PromptGeneratorPort   | rag            | Ngân sách P95 4 giây; còn dưới rag.generation.min_llm_ms (2000 ms) thì không gọi AI (BUDGET_EXHAUSTED); lỗi thì trả một đề có sẵn trong kho (BR-7) |
 | Tính embedding               | EmbeddingPort         | rag, admin     | Thử lại; đề chưa có embedding được bổ sung bởi EmbedMissingPromptsJob hoặc POST /admin/question-bank/embeddings/backfill                           |
 | Tạo audio bài nghe (TTS)     | TtsPort               | admin          | Clip giữ trạng thái chưa có audio, quản trị viên bấm “Tạo lại audio”; không cho lưu khi audio không khớp lời thoại và giọng hiện tại (BR-37)       |

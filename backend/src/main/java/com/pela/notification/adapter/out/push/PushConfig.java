@@ -51,21 +51,21 @@ class PushConfig {
             ObjectMapper json, ClockPort clock,
             @Qualifier("pushExecutor") ThreadPoolTaskExecutor executor) {
         if (path.isBlank()) {
-            log.info("Push notifications are logged only: FCM_SERVICE_ACCOUNT_PATH is not set");
+            log.info("PushPort=LOG (FCM_SERVICE_ACCOUNT_PATH is not set)");
             return new LoggingPushAdapter();
         }
         FcmServiceAccount account;
         try {
             account = FcmServiceAccount.load(Path.of(path.trim()), json);
         } catch (RuntimeException e) {
-            log.error("Push notifications are logged only: {}", e.getMessage());
+            log.error("PushPort=LOG ({})", e.getMessage());
             return new LoggingPushAdapter();
         }
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(CONNECT_TIMEOUT);
         requestFactory.setReadTimeout(READ_TIMEOUT);
         RestClient client = builder.clone().requestFactory(requestFactory).build();
-        log.info("Push notifications use FCM");
+        log.info("PushPort=FCM(project={})", account.projectId());
         return new FcmPushAdapter(client, baseUrl, account.projectId(),
                 new FcmAccessTokens(client, account, json, clock), devices, json, executor, ttl);
     }

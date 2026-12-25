@@ -10,7 +10,7 @@ Hai việc cần người thật chấm. Công cụ trong `tools/evaluation/` ch
 2. Mỗi người nhận **một bản sao riêng**, không xem bản của người kia.
    - Người 1 chỉ điền `on_topic_r1` và `right_level_r1`.
    - Người 2 chỉ điền `on_topic_r2` và `right_level_r2`.
-3. Cách chấm, mỗi ô là `y` hoặc `n`:
+3. Cách chấm, mỗi ô là `y`/`n` hoặc `1`/`0`:
    - `on_topic`: đề đúng chủ đề (topic) ghi trong dòng đó.
    - `right_level`: độ khó và từ vựng phù hợp trình độ CEFR ghi trong dòng đó (không quá dễ, không quá khó).
 4. Ghép hai bản:
@@ -19,8 +19,9 @@ Hai việc cần người thật chấm. Công cụ trong `tools/evaluation/` ch
    python3 tools/evaluation/merge_ratings.py --rater1 rater1.csv --rater2 rater2.csv --out generated-rated.csv
    ```
 
-   Script từ chối ghép và liệt kê theo `id` nếu: hai file không cùng bộ đề, một người điền cột của người kia (mất tính độc lập), hoặc có ô khác `y`/`n`.
-5. Chạy `RagRatingReportTest` với biến `RAG_RATED_CSV` trỏ tới `generated-rated.csv` để lấy tỷ lệ đạt và độ đồng thuận của hai người.
+   Script từ chối ghép và liệt kê theo `id` nếu: hai file không cùng bộ đề, một người điền cột của người kia (mất tính độc lập), hoặc có ô khác `y`/`n`/`1`/`0`.
+5. Chạy `RagRatingReportTest` với biến `RAG_RATED_CSV` trỏ tới `generated-rated.csv` để lấy tỷ lệ đạt và độ đồng thuận của hai người. Báo cáo liệt kê `id` hai người chấm khác nhau: hai người bàn
+   lại và ghi kết luận, nhưng tỷ lệ chính thức và độ đồng thuận tính trên bản chấm độc lập ban đầu.
 
 ## Việc 12: A/B mù, đề RAG so với đề trong kho
 

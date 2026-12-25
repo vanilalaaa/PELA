@@ -86,9 +86,25 @@ Tạo `app-report-screenshots`: bucket **không** public, không thêm policy ch
 
 1. Firebase Console → tạo project → thêm app Android (package của mobile).
 2. Project settings → Service accounts → Generate new private key. Để tệp JSON ngoài repo.
-3. Đặt `FCM_SERVICE_ACCOUNT_PATH` là đường dẫn tới tệp đó rồi khởi động lại. Log ghi `Push notifications use FCM` là đã bật.
+3. Đặt `FCM_SERVICE_ACCOUNT_PATH` là đường dẫn tới tệp đó rồi khởi động lại. Log ghi `PushPort=FCM(project=…)` là đã bật; `PushPort=LOG` là chưa.
 
 Để trống hoặc tệp đọc không được thì backend chỉ ghi log, không gửi (ADR 0009).
+
+## Email, log khởi động và health
+
+Email do backend gửi, mẫu và ảnh: [docs/email](../docs/email/README.md).
+
+Khi khởi động, log cho biết adapter nào đang dùng (không in tài khoản, mật khẩu hay key):
+
+| Dòng log | Ý nghĩa |
+|---|---|
+| `EmailPort=SMTP(host=…)` / `EmailPort=LOG` | gửi thật / thiếu `SMTP_HOST`, không gửi |
+| `PushPort=FCM(project=…)` / `PushPort=LOG` | gửi thật / thiếu hoặc không đọc được tệp service account |
+| `Storage buckets OK: …` | đủ bucket, đúng công khai/riêng tư; ngược lại là cảnh báo nêu bucket sai |
+
+`GET /actuator/health` hiện trạng thái `db`, `mail`, `storage`, không trả chi tiết cho ai; nguyên nhân DOWN nằm trong log. `mail` là `UNKNOWN` khi chưa cấu hình
+SMTP. `mail` hoặc `storage` DOWN thì endpoint trả 503, nên kiểm tra sống của container dùng `/actuator/health/liveness`. Kết quả
+`mail` và `storage` được giữ 2 phút.
 
 ## Triển khai (Docker)
 
@@ -109,7 +125,8 @@ docker run --env-file backend/.env.prod -p 8080:8080 pela-backend
 | `SUPABASE_JWT_ISSUER`, `SUPABASE_JWKS_URL` | có | đổi loại khóa ký ở Supabase thì đọc mục "Đổi khóa ký JWT" |
 | `GEMINI_API_KEY` | có | |
 | `CORS_ALLOWED_ORIGINS` | có | origin của admin-web, cách nhau bởi dấu phẩy |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM` | không | thiếu `SMTP_HOST` thì OTP và email chỉ được ghi log, không gửi |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM` | không | thiếu `SMTP_HOST` thì mã khôi phục mật khẩu, OTP và email khoá tài khoản không được gửi |
+| `MAIL_ASSET_URL`, `MAIL_LOGO_URL` | không | ảnh trong email, mặc định suy từ `SUPABASE_URL` |
 | `FCM_SERVICE_ACCOUNT_PATH` | không | gắn tệp vào container: `-v /duong/dan/fcm.json:/run/secrets/fcm.json:ro`, biến là `/run/secrets/fcm.json`; uid 10001 phải đọc được tệp |
 | `PORT`, `DB_POOL_SIZE`, `FLYWAY_LOCATIONS` | không | mặc định 8080, 5, `/app/db/migrations` |
 
@@ -122,7 +139,8 @@ Trước lần triển khai đầu:
   `update`; `LessonIT` đếm số câu lệnh để chặn lỗi này quay lại.
 - Nên chạy **một** container: job nền (chấm Writing, bảng xếp hạng, nhắc học, dọn dẹp) chạy ngay trong backend, chưa thử khi chạy
   nhiều bản cùng lúc.
-- Đặt reverse proxy có HTTPS ở trước. Kiểm tra sống bằng `GET /actuator/health`.
+- Đặt reverse proxy có HTTPS ở trước. Kiểm tra sống bằng `GET /actuator/health/liveness`.
+- Các bước cụ thể cho Cloud Run, admin-web và app: [docs/deploy.md](../docs/deploy.md).
 
 ### Đổi khóa ký JWT
 

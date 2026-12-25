@@ -154,7 +154,11 @@ export interface paths {
         put?: never;
         /**
          * Gửi mã khôi phục 6 số (Auth.Recover.Request)
-         * @description Luôn trả 202 dù email có tồn tại hay không. Mã hết hạn sau 5 phút (Auth.Recover.Expire, cấu hình ở Supabase Auth).
+         * @description Luôn trả 202 dù email có tồn tại hay không. Backend gửi mã qua email (ADR 0016), hạn
+         *     `auth.password_reset_otp_ttl_minutes` phút (mặc định 5, Auth.Recover.Expire). Gửi lại sớm hơn
+         *     `auth.password_reset_resend_seconds` giây hoặc quá `auth.password_reset_max_per_hour` lần mỗi giờ → 429
+         *     OTP_RESEND_TOO_SOON, details {retryAfterSeconds}; áp dụng cả với email không có tài khoản.
+         *     Mã được cấp và gửi ở nền sau khi trả lời: 202 không có nghĩa là thư đã gửi được.
          */
         post: operations["forgotPassword"];
         delete?: never;
@@ -5122,7 +5126,16 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationFailed"];
-            429: components["responses"]["TooManyRequests"];
+            /** @description OTP_RESEND_TOO_SOON, details {retryAfterSeconds} */
+            429: {
+                headers: {
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             503: components["responses"]["AuthProviderUnavailable"];
         };
     };

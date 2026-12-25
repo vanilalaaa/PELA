@@ -52,7 +52,7 @@ class WritingGradingServiceTest {
     private static final UUID USER = UUID.randomUUID();
     private static final String TEXT = "I goes to school every day. My school is big. I like my school very much.";
     private static final Map<String, String> SETTINGS = Map.of(
-            "ai.grading_timeout_ms", "8000",
+            "ai.grading_timeout_ms", "20000",
             "writing.grading_max_attempts", "3",
             "writing.grading_retry_delay_minutes", "5",
             "writing.repetition_min_count", "3",
@@ -350,6 +350,6 @@ class WritingGradingServiceTest {
 
         service.gradeOne(SUBMISSION);
 
-        verify(submissions).claim(SUBMISSION, NOW, NOW.plusMillis(16000).plusSeconds(60));
+        verify(submissions).claim(SUBMISSION, NOW, NOW.plusMillis(40000).plusSeconds(60));
     }
 }
