@@ -96,9 +96,9 @@ describe('server giả: auth (ApiAuthRepository)', () => {
     await expect(repo.register({ ...input, email: 'taken@example.com' })).rejects.toMatchObject({ status: 409, code: 'EMAIL_ALREADY_REGISTERED' });
   });
 
-  it('quên mật khẩu: 429 kèm Retry-After, mã sai/hết hạn, hạn ngắn, token hỏng, trùng mật khẩu', async () => {
+  it('quên mật khẩu: 503 khi dịch vụ bận, mã sai/hết hạn, hạn ngắn, token hỏng, trùng mật khẩu', async () => {
     const { repo } = setup();
-    await expect(repo.requestPasswordReset('busy@example.com')).rejects.toMatchObject({ code: 'TOO_MANY_REQUESTS', retryAfterSec: 30 });
+    await expect(repo.requestPasswordReset('busy@example.com')).rejects.toMatchObject({ status: 503, code: 'AUTH_PROVIDER_UNAVAILABLE' });
     await expect(repo.requestPasswordReset('learner1@pela.local')).resolves.toBeUndefined();
     await expect(repo.verifyPasswordOtp('learner1@pela.local', '000000')).rejects.toMatchObject({ status: 422, code: 'INVALID_OTP' });
     await expect(repo.verifyPasswordOtp('expired@example.com', '123456')).rejects.toMatchObject({ code: 'INVALID_OTP' });
@@ -182,5 +182,54 @@ describe('server giả: đăng nhập Google (POST /auth/social-login, UC-01 3.0
     expect(await post({ provider: 'google', idToken: 'x'.repeat(4097) })).toMatchObject({ status: 422 });
     expect(await post({ provider: 'google', idToken: 'x', nonce: 'n'.repeat(256) })).toMatchObject({ status: 422, error: { error: { details: [{ field: 'nonce' }] } } });
     expect(await post({ provider: 'facebook', idToken: 'x' })).toMatchObject({ status: 400, error: { error: { code: 'MALFORMED_REQUEST' } } });
+  });
+});
+
+describe('server giả: giới hạn gửi lại mã khôi phục (như InMemoryRecoveryThrottleAdapter)', () => {
+  function clocked() {
+    let now = NOW;
+    const server = createFakeServer({ now: () => now });
+    registerAuthHandlers(server);
+    const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore: createMemoryTokenStore(), onSessionExpired: () => undefined, fetchFn: server.fetch });
+    return { repo: createApiAuthRepository(client), advance: (ms: number) => { now += ms; } };
+  }
+  const tooSoon = (retryAfterSeconds: number) => ({
+    status: 429,
+    code: 'OTP_RESEND_TOO_SOON',
+    details: { retryAfterSeconds },
+    retryAfterSec: retryAfterSeconds,
+  });
+
+  it('gửi lại trong 60 giây → 429 kèm details.retryAfterSeconds và Retry-After; đủ 60 giây → 202', async () => {
+    const { repo, advance } = clocked();
+    await expect(repo.requestPasswordReset('learner1@pela.local')).resolves.toBeUndefined();
+    advance(15_000);
+    await expect(repo.requestPasswordReset(' Learner1@Pela.local ')).rejects.toMatchObject(tooSoon(46));
+    advance(45_000);
+    await expect(repo.requestPasswordReset('learner1@pela.local')).resolves.toBeUndefined();
+  });
+
+  it('email không có tài khoản cũng bị giới hạn (không lộ tài khoản)', async () => {
+    const { repo } = clocked();
+    await expect(repo.requestPasswordReset('nobody@example.com')).resolves.toBeUndefined();
+    await expect(repo.requestPasswordReset('nobody@example.com')).rejects.toMatchObject(tooSoon(61));
+  });
+
+  it('quá 5 lần trong 1 giờ trượt → chờ tới khi lần đầu ra khỏi cửa sổ', async () => {
+    const { repo, advance } = clocked();
+    for (let i = 0; i < 5; i += 1) {
+      await expect(repo.requestPasswordReset('learner1@pela.local')).resolves.toBeUndefined();
+      advance(60_000);
+    }
+    // Lần đầu ở NOW, đang ở NOW + 5 phút: còn 55 phút.
+    await expect(repo.requestPasswordReset('learner1@pela.local')).rejects.toMatchObject(tooSoon(55 * 60 + 1));
+    advance(55 * 60_000);
+    await expect(repo.requestPasswordReset('learner1@pela.local')).resolves.toBeUndefined();
+  });
+
+  it('503 không tốn lượt', async () => {
+    const { repo } = clocked();
+    await expect(repo.requestPasswordReset('busy@example.com')).rejects.toMatchObject({ status: 503 });
+    await expect(repo.requestPasswordReset('busy@example.com')).rejects.toMatchObject({ status: 503 });
   });
 });

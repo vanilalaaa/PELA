@@ -87,6 +87,21 @@ class ProdProfileIT {
                 .andExpect(jsonPath("$.components.storage.details").doesNotExist());
     }
 
+    /** Bản triển khai dùng chung DB đã nạp seed dev nhưng image không có db/seed: vẫn phải khởi động được. */
+    @Test
+    void migratesADatabaseThatAlreadyHasTheDevSeed() {
+        String url = PgvectorContainer.jdbcUrlFor("prod_profile_seeded");
+        var c = PgvectorContainer.instance();
+        Flyway.configure().dataSource(url, c.getUsername(), c.getPassword())
+                .locations("classpath:db/stub", "filesystem:../db/migrations", "filesystem:../db/seed").load().migrate();
+
+        Flyway prod = Flyway.configure().configuration(flyway.getConfiguration())
+                .dataSource(url, c.getUsername(), c.getPassword()).load();
+
+        assertThat(prod.info().applied()).anyMatch(m -> m.getScript().equals("R__dev_seed.sql"));
+        assertThat(prod.migrate().migrationsExecuted).isZero();
+    }
+
     @Test
     void swaggerIsClosed() throws Exception {
         for (String path : List.of("/v3/api-docs", "/swagger-ui.html", "/swagger-ui/index.html")) {

@@ -18,7 +18,8 @@ export type AuthStackParamList = {
   VerifyEmail: { email: string; fullName?: string };
   /** `source`: mở từ Login (nhập email) hay Cài đặt (email đã biết, U12 — chưa dựng). */
   ForgotPassword: { email?: string; source: 'login' | 'settings' };
-  ForgotPasswordOtp: { email: string };
+  /** `notice`: 44b nhận 429 OTP_RESEND_TOO_SOON (vừa xin mã) nên mở 44c kèm câu báo và đếm ngược. */
+  ForgotPasswordOtp: { email: string; notice?: 'resendTooSoon' };
   /** `expiresAt`: ISO, hạn phiên đặt lại tính từ `expiresIn` server trả. */
   ResetPassword: { resetToken: string; email: string; expiresAt: string };
 };
@@ -137,7 +138,7 @@ export type RootStackParamList = {
   EditProfile: undefined;
   ChangePassword: undefined;
   /** Quên mật khẩu hiện tại (từ 44): nhập mã rồi đặt mật khẩu mới, không đăng xuất. */
-  RecoverPasswordOtp: { email: string };
+  RecoverPasswordOtp: { email: string; notice?: 'resendTooSoon' };
   RecoverPasswordReset: { resetToken: string; email: string; expiresAt: string };
   ChangeEmail: undefined;
   DeleteAccount: undefined;

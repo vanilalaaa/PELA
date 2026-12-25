@@ -15,7 +15,8 @@ import { createSecureTokenStore } from '../core/infrastructure/http/secureTokenS
 import { createRememberableTokenStore } from '../core/infrastructure/http/rememberableTokenStore';
 import { createSecureKeyValueStore } from '../core/infrastructure/storage/secureKeyValueStore';
 import type { UseCases } from './UseCasesContext';
-import { createAuthUseCases, nativeGoogleEnabled, type GoogleIdentityPort } from '../features/auth/application';
+import { createAuthUseCases, createPasswordResetCodes, nativeGoogleEnabled, type GoogleIdentityPort } from '../features/auth/application';
+import { createMemoryResendCooldownStore } from '../features/auth/infrastructure/memoryResendCooldownStore';
 import { createApiAuthRepository } from '../features/auth/infrastructure/ApiAuthRepository';
 import { createNativeGoogleIdentity } from '../features/auth/infrastructure/NativeGoogleIdentity';
 import { applyDraftSyncFate, createWritingDraftUseCases, createWritingUseCases } from '../features/writing/application';
@@ -231,9 +232,12 @@ export async function clearLearningSnapshotsForDev(): Promise<void> {
   ]);
 }
 
+const authUseCases = createAuthUseCases(createApiAuthRepository(clientFor('auth')), tokenStore, googleIdentityForAuth());
+
 /** Use case của mọi tính năng, đã tiêm repository (mock hoặc API). */
 export const useCases: UseCases = {
-  auth: createAuthUseCases(createApiAuthRepository(clientFor('auth')), tokenStore, googleIdentityForAuth()),
+  auth: authUseCases,
+  passwordResetCodes: createPasswordResetCodes(authUseCases, createMemoryResendCooldownStore()),
   onboarding: createOnboardingUseCases(createApiOnboardingRepository(clientFor('onboarding')), surveyDrafts),
   placement: createPlacementUseCases(
     createApiPlacementRepository(clientFor('placement')),

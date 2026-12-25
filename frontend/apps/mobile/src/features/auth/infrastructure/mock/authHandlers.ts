@@ -24,6 +24,10 @@ export interface AuthFixture {
   me: Schemas['Me'];
   otpCode: string;
   resetTokenTtlSec: number;
+  /** auth.password_reset_resend_seconds (V37): khoảng chờ tối thiểu giữa hai lần xin mã khôi phục cho cùng email. */
+  recoveryResendSeconds: number;
+  /** auth.password_reset_max_per_hour (V37). */
+  recoveryMaxPerHour: number;
   lockMinutes: number;
   expiredResetToken: string;
   errorAccounts: Record<string, ErrorAccount>;
@@ -59,6 +63,30 @@ function socialLoginViolations(body: { provider?: unknown; idToken?: unknown; no
   else if (body.idToken.length > 4096) out.push({ field: 'idToken', message: 'size must be between 0 and 4096' });
   if (typeof body.nonce === 'string' && body.nonce.length > 255) out.push({ field: 'nonce', message: 'size must be between 0 and 255' });
   return out;
+}
+
+const HOUR_MS = 60 * 60 * 1000;
+
+/**
+ * Giới hạn xin mã khôi phục theo email như `InMemoryRecoveryThrottleAdapter` của backend: cách nhau ít nhất `gapMs`, tối đa `max`
+ * lần trong 1 giờ trượt. Trả số ms phải chờ (0 = được gửi và đã ghi lượt này).
+ */
+function createRecoveryThrottle(gapMs: number, max: number) {
+  const recent = new Map<string, number[]>();
+  return (email: string, now: number): number => {
+    const times = (recent.get(email) ?? []).filter((t) => t + HOUR_MS > now);
+    let wait = 0;
+    if (times.length > 0) {
+      wait = times[times.length - 1]! + gapMs - now;
+      if (times.length >= max) wait = Math.max(wait, times[0]! + HOUR_MS - now);
+    }
+    if (wait > 0) {
+      recent.set(email, times);
+      return wait;
+    }
+    recent.set(email, [...times, now]);
+    return 0;
+  };
 }
 
 const emailOf = (body: unknown) => String((body as { email?: unknown } | undefined)?.email ?? '').trim().toLowerCase();
@@ -148,7 +176,30 @@ export function registerAuthHandlers(server: FakeServer, deps: AuthHandlerDeps =
     return noContent();
   });
 
-  server.on('POST /auth/password/forgot', (req) => errorFor(emailOf(req.body), 'forgot') ?? noContent(202), { public: true });
+  const recoveryThrottle = createRecoveryThrottle(data.recoveryResendSeconds * 1000, data.recoveryMaxPerHour);
+
+  // Auth.Recover.Request: luôn 202 (không lộ email có tài khoản). Xin lại sớm hoặc quá số lần mỗi giờ → 429 OTP_RESEND_TOO_SOON
+  // với `details.retryAfterSeconds` (giây chờ, cộng 1 như backend) và header Retry-After, áp dụng cả với email không có tài khoản.
+  // Email mẫu lỗi (vd 503 khi hàng đợi gửi mã đầy) không tính lượt, như backend trả lại lượt khi không gửi được.
+  server.on(
+    'POST /auth/password/forgot',
+    (req) => {
+      const email = emailOf(req.body);
+      const error = errorFor(email, 'forgot');
+      if (error) return error;
+      const waitMs = recoveryThrottle(email, server.now());
+      if (waitMs > 0) {
+        const retryAfterSeconds = Math.floor(waitMs / 1000) + 1;
+        return fail(429, 'OTP_RESEND_TOO_SOON', {
+          message: 'Please wait before requesting a new code',
+          details: { retryAfterSeconds },
+          retryAfterSec: retryAfterSeconds,
+        });
+      }
+      return noContent(202);
+    },
+    { public: true },
+  );
 
   server.on(
     'POST /auth/password/verify-otp',

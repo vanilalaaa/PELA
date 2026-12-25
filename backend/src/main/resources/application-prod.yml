@@ -20,6 +20,9 @@ spring:
     # Chỉ migration thật, không có seed dev
     locations: ${FLYWAY_LOCATIONS:filesystem:/app/db/migrations}
     fail-on-missing-locations: true
+    # DB dùng chung với dev đã nạp seed (R__dev_seed*.sql) mà image không có. Chỉ bỏ qua migration lặp lại bị thiếu; thiếu
+    # migration V vẫn là lỗi. *:future là mặc định của Flyway, khai lại vì khoá này ghi đè mặc định.
+    ignore-migration-patterns: "*:future,repeatable:missing"
   security:
     oauth2:
       resourceserver:
