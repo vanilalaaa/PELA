@@ -208,6 +208,20 @@ describe('nộp nháp với submissionId = draftId (openapi, GAP-142)', () => {
     expect(await rejections.list(A)).toEqual([]);
   });
 
+  it.each([' ', '\n', ' \n'])('mất phản hồi khi nộp bài có khoảng trắng cuối %j: server cắt khi lưu, app vẫn coi là đã nộp, không sinh nháp trùng', async (tail) => {
+    const { serverDrafts, drafts, writing, rejections, sync, outboxRows, submitLosingResponse } = await setup();
+    const d = await drafts.saveDraft(drafts.newDraft(A, null, null), 'first version');
+    expect((await submitLosingResponse(d, ESSAY + tail)).kind).toBe('failed');
+    expect((await writing.getSubmission(d.draftId)).submittedText).toBe(ESSAY);
+
+    await sync();
+    await sync();
+    expect(await drafts.listDrafts(A)).toEqual([]);
+    expect(await outboxRows()).toEqual([]);
+    expect(serverDrafts.list(A)).toEqual([]);
+    expect(await rejections.list(A)).toEqual([]);
+  });
+
   it('mất phản hồi khi nộp rồi sửa tiếp: phần sửa thành nháp mới id mới, đồng bộ lên server; bản chụp giữ chữ đã nộp', async () => {
     const { serverDrafts, drafts, rejections, sync, tick, outboxRows, submitLosingResponse } = await setup();
     const d = await drafts.saveDraft(drafts.newDraft(A, null, null), 'first version');

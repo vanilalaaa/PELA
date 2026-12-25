@@ -488,7 +488,9 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
       title = body.title.trim() || null;
     }
 
-    const wordCount = countWords(body.text);
+    // Như backend (`command.text().strip()`): bài nộp được cắt khoảng trắng đầu cuối trước khi lưu.
+    const text = body.text.trim();
+    const wordCount = countWords(text);
     if (wordCount < range.minWords || wordCount > range.maxWords) {
       return fail(422, 'WORD_COUNT_OUT_OF_RANGE', { details: { wordCount, ...range } });
     }
@@ -501,7 +503,7 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
       promptQuestionId: body.promptSource === 'bank' ? body.promptQuestionId! : null,
       promptText,
       title,
-      text: body.text,
+      text,
       wordCount,
       status: 'pending',
       receivedMs: now,
@@ -520,7 +522,7 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
         ragCacheId: body.promptSource === 'ai_generated' ? (body.ragCacheId ?? null) : null,
         promptText,
         title,
-        text: body.text,
+        text,
       });
       return fail(429, 'WRITING_QUOTA_EXCEEDED', {
         details: { submissionId: sub.submissionId, status: 'draft', dailyLimit: data.settings.dailyLimit, resetsAt: nextMidnightIso(now) },

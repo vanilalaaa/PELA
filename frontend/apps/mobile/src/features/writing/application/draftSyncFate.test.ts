@@ -97,6 +97,12 @@ describe('planSubmittedDraft (lưu nháp vào id đã là bài nộp)', () => {
     });
   });
 
+  it('chỉ khác khoảng trắng đầu cuối (server cắt khi nhận bài): vẫn là bài đã nộp, không tách nháp mới', () => {
+    for (const text of ['one two ', 'one two\n', ' one two \n']) {
+      expect(planSubmittedDraft(local(text), 'one two', DEPS)).toMatchObject({ kind: 'submitted', snapshot: { status: 'submitted' }, fork: null });
+    }
+  });
+
   it('người học sửa sau lần nộp: bản chụp mang chữ đã nộp, chữ trên máy thành nháp mới id mới', () => {
     expect(planSubmittedDraft(local('one two three', { title: 'New' }), 'one two', DEPS)).toEqual({
       kind: 'submitted',

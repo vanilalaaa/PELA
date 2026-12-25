@@ -47,12 +47,14 @@ export type SentDraft = { op: 'upsert'; payload: DraftUpsertPayload } | { op: 'd
 /**
  * Lưu nháp bị từ chối vì id đã là bài nộp: lần nộp đã tới server nhưng app không nhận được phản hồi, nên vẫn giữ nháp và gửi
  * lệnh lưu. Coi như đã nộp: nháp thành bản chụp `submitted` với chữ đã nộp. Chữ trên máy khác chữ đã nộp (người học sửa tiếp
- * sau lần nộp), hoặc không đọc được chữ đã nộp: chữ trên máy thành nháp mới (id mới, `submissionId` = id mới), không mất chữ.
+ * sau lần nộp, không tính khoảng trắng đầu cuối), hoặc không đọc được chữ đã nộp: chữ trên máy thành nháp mới (id mới,
+ * `submissionId` = id mới), không mất chữ.
  */
 export function planSubmittedDraft(draft: WritingDraft | null, submittedText: string | null, deps: Pick<DraftSyncDeps, 'ids' | 'now'>): SubmittedDraftPlan {
   if (!draft || draft.status === 'submitted') return { kind: 'none' };
   const at = deps.now().toISOString();
-  if (submittedText !== null && submittedText === draft.text) {
+  // Server cắt khoảng trắng đầu cuối khi nhận bài (bàn phím gợi ý từ hay để lại dấu cách, xuống dòng ở cuối): so sau khi cắt.
+  if (submittedText !== null && submittedText.trim() === draft.text.trim()) {
     return { kind: 'submitted', snapshot: { ...draft, status: 'submitted', updatedAt: at }, fork: null };
   }
   const text = submittedText ?? draft.text;
