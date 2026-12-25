@@ -5,6 +5,7 @@ import { learningModel } from '../../../core/infrastructure/fakeServer/learningM
 import type { Outbox } from '../../../core/infrastructure/database/models';
 import { createApiClient } from '../../../core/infrastructure/http/createApiClient';
 import { createMemoryTokenStore } from '../../../core/infrastructure/http/tokenStore';
+import type { CefrLevel } from '../../../domain/types';
 import { createTestDatabase } from '../../../test/createTestDatabase';
 import { applyDraftSyncFate, createWritingDraftUseCases } from '../../writing/application';
 import { createWatermelonDraftSyncState } from '../../writing/infrastructure/draftOutbox';
@@ -30,7 +31,10 @@ async function setup() {
   let clock = Date.parse('2026-12-25T03:00:00Z');
   const tick = (ms = 60_000) => (clock += ms);
   const server = createFakeServer({ now: () => clock });
-  registerSyncPullHandlers(server, { model: learningModel(server), learnerLevel: () => 'A1' });
+  // Đổi cấp thì cursor cũ không dùng được: server kéo lại toàn bộ (`reset`).
+  let level: CefrLevel = 'A1';
+  const setLevel = (next: CefrLevel) => (level = next);
+  registerSyncPullHandlers(server, { model: learningModel(server), learnerLevel: () => level });
   registerSyncPushHandlers(server);
   const serverDrafts = writingDraftModel(server);
   const tokenStore = createMemoryTokenStore();
@@ -72,7 +76,7 @@ async function setup() {
   };
   const outboxRows = async (u: string) =>
     (await db.get<Outbox>('outbox').query(Q.where('user_id', u), Q.where('entity_table', 'writing_draft')).fetch()).map((o) => ({ id: o.entityId, op: o.operation, status: o.status }));
-  return { server, serverDrafts, db, drafts, rejections, sync, signIn, tick, outboxRows, pulls };
+  return { server, serverDrafts, db, drafts, rejections, sync, signIn, tick, outboxRows, pulls, setLevel };
 }
 
 describe('đồng bộ nháp Writing (UC-14, K31)', () => {
@@ -217,6 +221,26 @@ describe('đồng bộ nháp Writing (UC-14, K31)', () => {
     await sync(B);
     await sync(B);
     expect((await drafts.listDrafts(B)).map((x) => x.text).sort()).toEqual(['second of B', 'secret of B']);
+  });
+
+  it('đợt kéo toàn bộ bị ngắt giữa chừng: lượt sau kéo tiếp vẫn bỏ nháp đã xóa trên server, nháp còn lại giữ nguyên', async () => {
+    const { serverDrafts, drafts, sync, pulls, setLevel } = await setup();
+    const keep = await drafts.saveDraft(drafts.newDraft(A, null, null), 'keep me');
+    const gone = await drafts.saveDraft(drafts.newDraft(A, null, null), 'deleted elsewhere');
+    await sync();
+    serverDrafts.remove(A, gone.draftId);
+    setLevel('A2');
+    pulls.limit = 1;
+    pulls.calls = 0;
+    pulls.before = async (call) => {
+      if (call === 2) throw new Error('network');
+    };
+    await expect(sync()).rejects.toThrow('network');
+    expect((await drafts.listDrafts(A)).map((x) => x.draftId).sort()).toEqual([keep.draftId, gone.draftId].sort());
+    pulls.before = null;
+    pulls.limit = undefined;
+    await sync();
+    expect((await drafts.listDrafts(A)).map((x) => [x.draftId, x.text])).toEqual([[keep.draftId, 'keep me']]);
   });
 
   it('server từ chối (quá số nháp): nháp còn trên máy, dòng outbox bị từ chối, báo người học', async () => {

@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Database } from '@nozbe/watermelondb';
 import { createTestDatabase } from '../../../test/createTestDatabase';
-import { APPLIED_TABLES, type ApplyPageInput } from '../application/syncPull';
+import { draftHash } from '../application/draftSync';
+import { APPLIED_TABLES, pullChanges, type ApplyPageInput } from '../application/syncPull';
 import { SYNC_TABLES, type SyncChanges, type SyncPullPage } from '../application/syncPullTypes';
+import { updateDraftAcks } from './WatermelonDraftAcks';
+import { draftSweepKey } from './WatermelonDraftSweep';
 import { SYNC_PULL_STATE_KEY, createWatermelonSyncStore } from './WatermelonSyncStore';
 
 const ME = 'u-1';
@@ -76,22 +79,6 @@ describe('WatermelonSyncStore', () => {
     expect((await raw('writing_draft')).map((r) => [r.id, r.content, r.user_id])).toEqual([['d1', 'x', ME]]);
   });
 
-  it('wipe nhiều trang: nháp ở trang sau giữ trạng thái trên máy và submissionId; nháp không thấy cả đợt bị xóa ở trang cuối', async () => {
-    const d = (id: string, text: string) => ({ id, promptSource: 'freeform' as const, text, wordCount: 1, createdAt: T, updatedAt: T });
-    await store().applyPage(input({ writingDraft: { created: [], updated: [d('d1', 'x'), d('d2', 'y')], deleted: [] } }));
-    await db.write(async () => {
-      const r = await db.get('writing_draft').find('d1');
-      await r.update((x) => Object.assign((x as unknown as { _raw: Record<string, unknown> })._raw, { status: 'quota_held', submission_id: 's1' }));
-    });
-    const sweep = { seenDrafts: new Set<string>(), final: false };
-    // Trang đầu của đợt wipe: chưa có nháp nào, không xóa nháp.
-    await store().applyPage(input({}, { wipe: true, sweep }));
-    expect((await raw('writing_draft')).map((r) => r.id).sort()).toEqual(['d1', 'd2']);
-    sweep.final = true;
-    await store().applyPage(input({ writingDraft: { created: [], updated: [d('d1', 'x2')], deleted: [] } }, { sweep }));
-    expect((await raw('writing_draft')).map((r) => [r.id, r.content, r.status, r.submission_id])).toEqual([['d1', 'x2', 'quota_held', 's1']]);
-  });
-
   it('lỗi giữa batch: không ghi gì, trạng thái không đổi', async () => {
     const s = store();
     await s.applyPage(input({ topic: { created: [], updated: [topic('t1')], deleted: [] } }));
@@ -105,5 +92,108 @@ describe('WatermelonSyncStore', () => {
   it('trạng thái hỏng trong localStorage: coi như chưa kéo', async () => {
     await db.localStorage.set(SYNC_PULL_STATE_KEY, { userId: 1 });
     expect(await store().readState()).toBeNull();
+  });
+});
+
+describe('WatermelonSyncStore: nháp Writing trong đợt kéo toàn bộ (reset)', () => {
+  const T2 = '2026-12-25T03:00:00.000Z';
+  let db: Database;
+  const store = () => createWatermelonSyncStore(async () => db);
+  const draft = (id: string, text: string, updatedAt = T) => ({ id, promptSource: 'freeform' as const, text, wordCount: 1, createdAt: T, updatedAt });
+  const pageOf = (cursor: string, drafts: ReturnType<typeof draft>[], over: Partial<SyncPullPage> = {}): SyncPullPage => ({
+    cursor,
+    hasMore: false,
+    reset: false,
+    config: null,
+    changes: { ...empty(), writingDraft: { created: [], updated: drafts, deleted: [] } },
+    ...over,
+  });
+  /** Nguồn pull theo kịch bản: 'fail' = mất mạng ở lần gọi đó. */
+  const scripted = (steps: (SyncPullPage | 'fail')[]) => ({
+    pull: async () => {
+      const step = steps.shift();
+      if (!step || step === 'fail') throw new Error('network');
+      return step;
+    },
+  });
+  const drafts = async () =>
+    (await db.get('writing_draft').query().fetch())
+      .map((r) => (r as unknown as { _raw: Record<string, unknown> })._raw)
+      .map((r) => [r.id, r.content, r.status, r.submission_id])
+      .sort();
+  const setRaw = (id: string, values: Record<string, unknown>) =>
+    db.write(async () => {
+      const r = await db.get('writing_draft').find(id);
+      await r.update((x) => Object.assign((x as unknown as { _raw: Record<string, unknown> })._raw, values));
+    });
+
+  beforeEach(async () => {
+    db = createTestDatabase();
+    // Máy đã có d1, d2 (server đã xác nhận) và cursor của lần kéo trước; d1 đang giữ vì hết lượt chấm.
+    await store().applyPage(input({ writingDraft: { created: [], updated: [draft('d1', 'x'), draft('d2', 'y')], deleted: [] } }));
+    await setRaw('d1', { status: 'quota_held', submission_id: 's1' });
+  });
+
+  it('nhiều trang trong một lần: nháp ở trang sau giữ trạng thái và submissionId; nháp không thấy cả đợt bị xóa ở trang cuối', async () => {
+    const source = scripted([pageOf('r1', [], { reset: true, hasMore: true }), pageOf('r2', [draft('d1', 'x2')])]);
+    await pullChanges({ source, store: store() }, ME);
+    expect(await drafts()).toEqual([['d1', 'x2', 'quota_held', 's1']]);
+    expect(await db.localStorage.get(draftSweepKey(ME))).toBeUndefined();
+  });
+
+  it('đợt bị ngắt (mất mạng) rồi kéo tiếp ở lượt sau: vẫn quét ở trang cuối, nháp đã thấy trước khi ngắt được giữ', async () => {
+    // Server đã xóa d2 ở máy khác rồi cursor hết hạn: đợt kéo toàn bộ, trang 1 có d1, trang 2 mất mạng.
+    const source = scripted([pageOf('r1', [draft('d1', 'x')], { reset: true, hasMore: true }), 'fail', pageOf('r2', [])]);
+    await expect(pullChanges({ source, store: store() }, ME)).rejects.toThrow('network');
+    expect((await drafts()).map((d) => d[0])).toEqual(['d1', 'd2']);
+    await pullChanges({ source, store: store() }, ME);
+    expect(await drafts()).toEqual([['d1', 'x', 'quota_held', 's1']]);
+    expect(await db.localStorage.get(draftSweepKey(ME))).toBeUndefined();
+  });
+
+  it('đợt dừng vì chạm số trang tối đa: lượt sau kéo tiếp và quét ở trang cuối', async () => {
+    const source = scripted([pageOf('r1', [], { reset: true, hasMore: true }), pageOf('r2', [draft('d1', 'x')])]);
+    await expect(pullChanges({ source, store: store() }, ME, 1)).resolves.toMatchObject({ pages: 1, hasMore: true });
+    expect((await drafts()).map((d) => d[0])).toEqual(['d1', 'd2']);
+    await pullChanges({ source, store: store() }, ME);
+    expect((await drafts()).map((d) => d[0])).toEqual(['d1']);
+  });
+
+  it('nháp được gửi lên server sau khi đợt bắt đầu (server đã đi qua vị trí id của nó) không bị quét nhầm', async () => {
+    const source = scripted([pageOf('r1', [], { reset: true, hasMore: true }), 'fail', pageOf('r2', [])]);
+    await expect(pullChanges({ source, store: store() }, ME)).rejects.toThrow('network');
+    // Giữa hai lượt: d1 sửa trên máy và gửi lên được; d3 tạo trên máy và gửi lên được. Trang còn lại không có cả hai.
+    await setRaw('d1', { content: 'x3' });
+    await db.write(async () => {
+      await db.get('writing_draft').create((r) =>
+        Object.assign((r as unknown as { _raw: Record<string, unknown> })._raw, { id: 'd3', user_id: ME, content: 'z', word_count: 1, status: 'quota_held', submission_id: 's3', created_at: 1, updated_at: 1 }),
+      );
+    });
+    await updateDraftAcks(db, ME, { d1: { updatedAt: T2, hash: draftHash(null, 'x3') }, d3: { updatedAt: T2, hash: draftHash(null, 'z') } });
+    await pullChanges({ source, store: store() }, ME);
+    // d2 có từ đầu đợt, bản xác nhận không đổi, không thấy ở trang nào: đã xóa trên server.
+    expect(await drafts()).toEqual([
+      ['d1', 'x3', 'quota_held', 's1'],
+      ['d3', 'z', 'quota_held', 's3'],
+    ]);
+  });
+
+  it('server mở đợt mới khi đợt cũ còn dở: không dùng lại id đã thấy của đợt cũ', async () => {
+    // Đợt cũ thấy d1 rồi bị ngắt; cursor hết hạn nên server kéo lại từ đầu, đợt mới chỉ có d2 (d1 đã xóa trên server).
+    const source = scripted([pageOf('r1', [draft('d1', 'x')], { reset: true, hasMore: true }), 'fail', pageOf('s1', [draft('d2', 'y')], { reset: true })]);
+    await expect(pullChanges({ source, store: store() }, ME)).rejects.toThrow('network');
+    await pullChanges({ source, store: store() }, ME);
+    expect((await drafts()).map((d) => d[0])).toEqual(['d2']);
+  });
+
+  it('trạng thái đợt hỏng trên máy: không quét, không lỗi', async () => {
+    await db.localStorage.set(draftSweepKey(ME), { start: 5, seen: 'x' });
+    await store().applyPage(input({}));
+    expect((await drafts()).map((d) => d[0])).toEqual(['d1', 'd2']);
+  });
+
+  it('kéo bình thường (không reset) không quét: nháp không có trong trang được giữ', async () => {
+    await pullChanges({ source: scripted([pageOf('c2', [])]), store: store() }, ME);
+    expect((await drafts()).map((d) => d[0])).toEqual(['d1', 'd2']);
   });
 });

@@ -31,17 +31,15 @@ export type ProtectedIds = Partial<Record<SyncTableName, ReadonlySet<string>>>;
 export interface ApplyPageInput {
   userId: string;
   page: SyncPullPage;
-  /** Xóa các bảng trong `tables` trước khi áp (trừ dòng được bảo vệ). */
+  /**
+   * Xóa các bảng trong `tables` trước khi áp (trừ dòng được bảo vệ). Riêng nháp Writing: mở một đợt kéo toàn bộ, chỉ xóa nháp
+   * không thấy ở trang cuối của đợt (`page.hasMore = false`), kể cả khi đợt kéo dài qua nhiều lần đồng bộ (draftPull.ts).
+   */
   wipe: boolean;
   tables: readonly SyncTableName[];
   protectedIds: ProtectedIds;
   /** Trạng thái lưu sau khi batch ghi xong. */
   next: SyncPullState;
-  /**
-   * Có từ trang `wipe` tới hết đợt kéo đó. Nháp Writing không xóa ngay khi wipe (nháp ở trang sau sẽ mất trạng thái trên máy
-   * như `quota_held`, `submissionId`): ghi id đã thấy vào `seenDrafts`, tới trang cuối (`final`) mới xóa nháp không thấy.
-   */
-  sweep?: { seenDrafts: Set<string>; final: boolean };
 }
 
 export interface SyncLocalStore {
@@ -75,7 +73,6 @@ export async function pullChanges(deps: SyncPullDeps, userId: string, maxPages =
   let cursor = own?.cursor ?? null;
   let config = own?.config ?? null;
   let wipeFirst = own === null;
-  let sweep: ApplyPageInput['sweep'];
   const ensureUser = () => {
     if (deps.isCurrentUser && !deps.isCurrentUser(userId)) throw new SyncUserChangedError();
   };
@@ -86,11 +83,8 @@ export async function pullChanges(deps: SyncPullDeps, userId: string, maxPages =
     const wipe = wipeFirst || page.reset;
     config = page.config ?? config;
     const protectedIds = (await deps.protectedIds?.(userId)) ?? {};
-    // Dừng giữa đợt (chạm `maxPages`, lỗi) thì không quét: nháp không thấy được giữ lại, không xóa nhầm.
-    if (wipe) sweep = { seenDrafts: new Set(), final: false };
-    if (sweep) sweep.final = !page.hasMore;
     ensureUser();
-    await deps.store.applyPage({ userId, page, wipe, tables: APPLIED_TABLES, protectedIds, next: { userId, cursor: page.cursor, config }, sweep });
+    await deps.store.applyPage({ userId, page, wipe, tables: APPLIED_TABLES, protectedIds, next: { userId, cursor: page.cursor, config } });
     wipeFirst = false;
     cursor = page.cursor;
     outcome.pages += 1;

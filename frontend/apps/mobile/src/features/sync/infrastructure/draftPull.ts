@@ -5,6 +5,7 @@ import { DRAFT_COPY_KEPT, decideDraftPull, draftHash, type DraftAck } from '../a
 import type { ApplyPageInput } from '../application/syncPull';
 import type { SyncRejectionStore } from '../application/syncRejections';
 import { readDraftAcks, updateDraftAcks } from './WatermelonDraftAcks';
+import { readDraftSweep, writeDraftSweep, type DraftSweep } from './WatermelonDraftSweep';
 import { toRawColumns } from './syncRowMapper';
 
 type RawRecord = Model & { _raw: Record<string, unknown> };
@@ -48,6 +49,10 @@ const parsePrompt = (json: unknown) => {
  * Áp bảng `writingDraft` của một trang pull cho người đang kéo (theo `decideDraftPull`): nháp còn chờ gửi giữ nguyên; nháp có
  * nội dung server chưa xác nhận mà bị đổi hoặc xóa thì giữ thành nháp riêng (kèm bản ghi outbox để gửi lên) trong cùng batch.
  * Không có `options` (chỉ trong test cũ) thì không ghi đè nháp nào cần giữ bản sao.
+ *
+ * Đợt kéo toàn bộ (`wipe` ở trang đầu, hết khi trang không còn `hasMore`) không gửi tombstone: nháp không xóa ngay ở trang đầu
+ * mà ghi đè theo id khi các trang sau tới (giữ `quota_held`, `submission_id`), tới trang cuối mới xóa nháp không thấy trong cả
+ * đợt. Trạng thái đợt lưu trên máy (`WatermelonDraftSweep`) nên đợt bị ngắt vẫn quét được khi kéo tiếp từ cursor.
  */
 export async function prepareDraftRows(
   db: Database,
@@ -67,6 +72,12 @@ export async function prepareDraftRows(
     .fetch();
   const pending = new Set(outboxRows.map((o) => o.entityId));
   const acks = await readDraftAcks(db, userId);
+  // Trang `wipe` mở đợt mới (chụp bản đã xác nhận của từng nháp lúc này); trang khác đọc đợt đang dở, không có thì không quét.
+  const round: DraftSweep | null = input.wipe
+    ? { start: Object.fromEntries(local.map((r) => [r.id, acks[r.id]?.updatedAt ?? null])), seen: [] }
+    : await readDraftSweep(db, userId);
+  const roundEnds = round !== null && !input.page.hasMore;
+  const seenInRound = new Set(round?.seen ?? []);
   const ackChanges: Record<string, DraftAck | null> = {};
   const copies: string[] = [];
   const ops: Model[] = [];
@@ -86,13 +97,11 @@ export async function prepareDraftRows(
     return true;
   };
 
-  // Wipe không kèm `sweep` (một trang duy nhất, test cũ): quét ngay trên trang này.
-  const sweep = input.sweep ?? (input.wipe ? { seenDrafts: new Set<string>(), final: true } : null);
   const seen = new Set<string>();
   for (const row of incoming) {
     if (seen.has(row.id)) continue;
     seen.add(row.id);
-    sweep?.seenDrafts.add(row.id);
+    seenInRound.add(row.id);
     const current = byId.get(row.id);
     const decision = decideDraftPull({ local: stateOf(current), incoming: { title: row.title ?? null, text: row.text }, ack: acks[row.id] ?? null, pending: pending.has(row.id) });
     if (!decision.apply) continue;
@@ -124,8 +133,10 @@ export async function prepareDraftRows(
       ops.push(prepareDraftOutbox(db, null, userId, record.id, 'upsert', payload));
       continue;
     }
-    // Wipe: chỉ xóa ở trang cuối của đợt, nháp không thấy ở trang nào; nháp có ở trang sau được ghi đè theo id, giữ trạng thái.
-    const swept = !!sweep?.final && !sweep.seenDrafts.has(record.id);
+    // Cuối đợt kéo toàn bộ: xóa nháp có từ đầu đợt mà không thấy ở trang nào. Bỏ qua nháp có bản xác nhận mới sau khi đợt bắt
+    // đầu: nó vừa được gửi lên server, server có thể đã đi qua vị trí id của nó nên đợt này không gửi lại.
+    const startAck = round?.start[record.id];
+    const swept = roundEnds && !seenInRound.has(record.id) && startAck !== undefined && (acks[record.id]?.updatedAt ?? null) === startAck;
     if (!deleted.has(record.id) && !swept) continue;
     if (!decision.apply) continue;
     if (decision.keepCopy && !keepCopy(record)) continue;
@@ -137,6 +148,7 @@ export async function prepareDraftRows(
     ops,
     after: async () => {
       await updateDraftAcks(db, userId, ackChanges);
+      if (round) await writeDraftSweep(db, userId, roundEnds ? null : { start: round.start, seen: [...seenInRound] });
       for (const recordId of copies) await options?.notices.add(userId, { recordId, kind: 'writing_draft', code: DRAFT_COPY_KEPT });
     },
   };

@@ -120,19 +120,4 @@ describe('pullChanges', () => {
     expect(src.calls).toEqual([]);
   });
 
-  it('wipe nhiều trang: mọi trang của đợt dùng chung một sweep, chỉ trang cuối final', async () => {
-    const { store, applied } = memoryStore();
-    const finals: (boolean | undefined)[] = [];
-    const spy: SyncLocalStore = { readState: store.readState, applyPage: async (i) => (finals.push(i.sweep?.final), store.applyPage(i)) };
-    const src = source([page('c1', { hasMore: true }), page('c2', { hasMore: true }), page('c3')]);
-    await pullChanges({ source: src, store: spy }, ME);
-    expect(finals).toEqual([false, false, true]);
-    expect(new Set(applied.map((a) => a.sweep?.seenDrafts)).size).toBe(1);
-  });
-
-  it('không wipe: không quét', async () => {
-    const { store, applied } = memoryStore({ userId: ME, cursor: 'c1', config: null });
-    await pullChanges({ source: source([page('c2')]), store }, ME);
-    expect(applied[0]!.sweep).toBeUndefined();
-  });
 });
