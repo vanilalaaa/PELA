@@ -16,6 +16,7 @@ export const ACCOUNT_SCENARIOS = {
   emailTaken: 'email.taken',
   otpExpired: 'account.otpExpired',
   otpResendTooSoon: 'account.otpResendTooSoon',
+  notDeletable: 'account.notDeletable',
 } as const;
 export const ACCOUNT_SCENARIO_DESCRIPTIONS: Record<string, string> = {
   [ACCOUNT_SCENARIOS.reauthLocked]: 'Tài khoản: xác thực lại bị khóa do sai mật khẩu nhiều lần (423)',
@@ -23,6 +24,7 @@ export const ACCOUNT_SCENARIO_DESCRIPTIONS: Record<string, string> = {
   [ACCOUNT_SCENARIOS.emailTaken]: 'Tài khoản: email mới đã được dùng (409)',
   [ACCOUNT_SCENARIOS.otpExpired]: 'Tài khoản: mã OTP xác thực lại đã hết hạn hoặc bị hủy (422 OTP_EXPIRED)',
   [ACCOUNT_SCENARIOS.otpResendTooSoon]: 'Tài khoản: gửi lại OTP quá sớm (429 OTP_RESEND_TOO_SOON, mã cũ còn hạn)',
+  [ACCOUNT_SCENARIOS.notDeletable]: 'Tài khoản: không còn ở trạng thái xóa được, vd. vừa yêu cầu xóa ở máy khác (409 ACCOUNT_NOT_DELETABLE)',
 };
 
 type Purpose = Schemas['ReauthPurpose'];
@@ -131,7 +133,9 @@ export function registerAccountHandlers(server: FakeServer): void {
     if (!consume(body.reauthToken, 'change_email')) return fail(401, 'REAUTH_REQUIRED');
     const email = (body.newEmail ?? '').trim().toLowerCase();
     if (!email) return fail(422, 'VALIDATION_FAILED', { details: [{ field: 'newEmail', code: 'REQUIRED' }] });
-    if (email === community.email()) return fail(422, 'SAME_EMAIL');
+    if (email === community.email()) {
+      return fail(422, 'SAME_EMAIL', { message: 'New email must be different from the current one', details: [{ field: 'newEmail', message: 'must differ from current email' }] });
+    }
     // Email của learner khác trong seed (learnerN@pela.local) hoặc kịch bản `email.taken` (BR-1).
     if (server.isScenario(ACCOUNT_SCENARIOS.emailTaken) || /^learner[2-8]@pela\.local$/.test(email)) return fail(409, 'EMAIL_ALREADY_REGISTERED');
     return noContent(202);
@@ -140,6 +144,8 @@ export function registerAccountHandlers(server: FakeServer): void {
   server.on('DELETE /account', (req) => {
     const body = (req.body ?? {}) as { reauthToken?: string };
     if (!consume(body.reauthToken, 'delete_account')) return fail(401, 'REAUTH_REQUIRED');
+    // Như `AccountDeletionService`: reauthToken đã dùng rồi mới kiểm trạng thái tài khoản.
+    if (server.isScenario(ACCOUNT_SCENARIOS.notDeletable)) return fail(409, 'ACCOUNT_NOT_DELETABLE');
     const at = community.scheduleDeletion();
     community.commit();
     // Đăng xuất mọi thiết bị ngay (BR-33); phản hồi này vẫn tới được máy gọi.

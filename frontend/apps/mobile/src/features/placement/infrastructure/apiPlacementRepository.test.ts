@@ -128,3 +128,13 @@ describe('ApiPlacementRepository (server giả, BR-19)', () => {
     expect(levels.questions('placement', { ...attempt }).map((q) => q.questionId)).toEqual(a.map((q) => q.questionId));
   });
 });
+
+describe('kịch bản placement.unavailable', () => {
+  it('503 PLACEMENT_UNAVAILABLE kèm details.testedLevel như backend; không tạo lượt', async () => {
+    const { repo, server } = await setup('B2');
+    server.setScenario(LEVEL_SCENARIOS.placementUnavailable, true);
+    await expect(repo.start()).rejects.toMatchObject({ status: 503, code: 'PLACEMENT_UNAVAILABLE', details: { testedLevel: 'B1' } });
+    server.setScenario(LEVEL_SCENARIOS.placementUnavailable, false);
+    await expect(repo.start()).resolves.toBeTruthy();
+  });
+});

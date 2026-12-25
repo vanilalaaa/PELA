@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import communityFixture from '@pela/fixtures/mock/community.json';
 import { createFakeServer } from '../../../core/infrastructure/fakeServer';
 import { createApiClient } from '../../../core/infrastructure/http/createApiClient';
 import { createMemoryTokenStore } from '../../../core/infrastructure/http/tokenStore';
@@ -123,5 +124,23 @@ describe('ApiAccountRepository (server giả, reauth)', () => {
       server.setScenario(ACCOUNT_SCENARIOS.otpExpired, true);
       await expect(account.deleteAccount({ kind: 'otp', code: '123456' })).rejects.toMatchObject({ status: 422, code: 'OTP_EXPIRED' });
     });
+  });
+});
+
+describe('mã lỗi riêng của đổi email và xóa tài khoản', () => {
+  it('đổi sang đúng email hiện tại (khác hoa thường, có khoảng trắng): 422 SAME_EMAIL kèm details newEmail như backend', async () => {
+    const { account } = await setup();
+    await expect(account.requestEmailChange(`  ${communityFixture.email.toUpperCase()} `, 'Abcdef12')).rejects.toMatchObject({
+      status: 422,
+      code: 'SAME_EMAIL',
+      details: [{ field: 'newEmail' }],
+    });
+  });
+
+  it('kịch bản account.notDeletable: 409 ACCOUNT_NOT_DELETABLE sau khi đã dùng reauthToken, tài khoản không bị đặt lịch xóa', async () => {
+    const { account, server, profile } = await setup();
+    server.setScenario(ACCOUNT_SCENARIOS.notDeletable, true);
+    await expect(account.deleteAccount({ kind: 'password', password: 'Abcdef12' })).rejects.toMatchObject({ status: 409, code: 'ACCOUNT_NOT_DELETABLE' });
+    await expect(profile.getProfile()).resolves.toMatchObject({ userId: ME });
   });
 });
