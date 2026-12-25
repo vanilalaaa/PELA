@@ -728,8 +728,7 @@
         "dialogue_question": "Hỏi về đoạn hội thoại"
       },
       "questionLabel": "Câu hỏi",
-      "explanationLabel": "Giải thích",
-      "metaFixed": "Chưa đổi được topic và level của bài đã lưu."
+      "explanationLabel": "Giải thích"
     },
     "audio": {
       "label": "Audio",
@@ -822,12 +821,14 @@
       "save": "Lưu thay đổi",
       "saving": "Đang lưu",
       "saved": "Đã lưu bài nghe.",
+      "savedMoved": "Đã lưu bài nghe. Bài nghe được xếp cuối nhóm {{topic}} · {{level}}.",
+      "levelWarning": "Đổi trình độ sẽ tạo lại audio cho bài nghe này.",
+      "movedReloaded": "Bài nghe vừa được Admin khác chuyển sang nhóm khác. Đã tải lại bài nghe, vui lòng kiểm tra rồi sửa lại nếu cần.",
       "retiredNote": "Bài nghe đã ngừng sử dụng nên chỉ xem, không sửa được.",
       "noAudioNote": "Bài nghe này chưa có audio. Chọn giọng cho từng người nói rồi tạo audio trước khi lưu.",
       "needAudio": "Cần tạo lại audio trước khi lưu",
       "nothingChanged": "Chưa có thay đổi",
-      "loadFailed": "Không thể tải bài nghe. Vui lòng thử lại.",
-      "metaFixed": "Topic và level của bài đã lưu không đổi được ở đây."
+      "loadFailed": "Không thể tải bài nghe. Vui lòng thử lại."
     }
   },
   "writing": {

@@ -384,6 +384,62 @@ describe('mock Listening: danh sách, thứ tự và bài đã lưu', () => {
     expect((await failureOf(m.import.updateClip(id, { lines: newLines, audioToken: preview.audioToken }))).failure).toEqual({ kind: 'regenerationRequired' })
   })
 
+  describe('đổi topic, level của bài đã lưu (API-40, GAP-130)', () => {
+    const WITH_AUDIO = 'c1c00000-0000-4000-8000-000000000001'
+    const groupIds = async (m: MockListening, topic: string, cefrLevel: string) =>
+      (await m.catalog.listClips(query({ topic, cefrLevel, sort: { field: 'orderIndex', dir: 'asc' }, pageSize: 100 }))).items.map((i) => [i.clipId, i.orderIndex])
+
+    it('đổi topic: không cần audio mới; bài xuống cuối nhóm mới, nhóm cũ đánh số lại liền mạch', async () => {
+      const m = createMockListening()
+      const clip = await m.import.getClip(WITH_AUDIO)
+      const before = await groupIds(m, clip.topic, clip.cefrLevel)
+      const target = await groupIds(m, 'Travel', clip.cefrLevel)
+      const saved = await m.import.updateClip(WITH_AUDIO, { topic: ' Travel ' })
+      expect(saved).toMatchObject({ topic: 'Travel', cefrLevel: clip.cefrLevel, orderIndex: target.length + 1, hasAudio: true })
+      const after = await groupIds(m, clip.topic, clip.cefrLevel)
+      expect(after.map(([id]) => id)).toEqual(before.map(([id]) => id).filter((id) => id !== WITH_AUDIO))
+      expect(after.map(([, n]) => n)).toEqual(after.map((_, i) => i + 1))
+    })
+
+    it('đổi level: thiếu token hoặc token của level cũ → AUDIO_REGENERATION_REQUIRED; tạo audio với level mới rồi lưu được', async () => {
+      const m = createMockListening()
+      const clip = await m.import.getClip(WITH_AUDIO)
+      expect((await failureOf(m.import.updateClip(WITH_AUDIO, { cefrLevel: 'B1' }))).failure).toEqual({ kind: 'regenerationRequired' })
+      const oldLevel = await m.import.previewClipAudio(WITH_AUDIO, clip.voices, clip.lines)
+      expect((await failureOf(m.import.updateClip(WITH_AUDIO, { cefrLevel: 'B1', audioToken: oldLevel.audioToken }))).failure).toEqual({ kind: 'regenerationRequired' })
+      const preview = await m.import.previewClipAudio(WITH_AUDIO, clip.voices, clip.lines, 'B1')
+      expect(preview.fingerprint).not.toBe(oldLevel.fingerprint)
+      const saved = await m.import.updateClip(WITH_AUDIO, { cefrLevel: 'B1', audioToken: preview.audioToken })
+      expect(saved).toMatchObject({ topic: clip.topic, cefrLevel: 'B1', hasAudio: true })
+      expect(saved.questions.length).toBe(clip.questions.length)
+    })
+
+    it('TTS lỗi: POST …/tts trả 500 INTERNAL_ERROR như backend, bài giữ nguyên level và audio cũ', async () => {
+      const m = createMockListening()
+      const clip = await m.import.updateClip(WITH_AUDIO, { title: 'Ordering TTSFAIL' })
+      const { error, failure } = await failureOf(m.import.previewClipAudio(WITH_AUDIO, clip.voices, clip.lines, 'B1'))
+      expect(error).toMatchObject({ status: 500, code: 'INTERNAL_ERROR' })
+      expect(failure).toEqual({ kind: 'server' })
+      expect(await m.import.getClip(WITH_AUDIO)).toMatchObject({ cefrLevel: clip.cefrLevel, audioUrl: clip.audioUrl })
+    })
+
+    it('Admin khác chuyển bài trong lúc chờ khóa nhóm → 409 CLIP_MOVED, không lưu gì của lần này', async () => {
+      let m: MockListening
+      let raced = false
+      m = createMockListening({
+        whileMoving: async (id) => {
+          if (raced) return
+          raced = true
+          await m.import.updateClip(id, { topic: 'Work' })
+        },
+      })
+      const { error, failure } = await failureOf(m.import.updateClip(WITH_AUDIO, { topic: 'Travel', title: 'Không lưu' }))
+      expect(error).toMatchObject({ status: 409, code: 'CLIP_MOVED' })
+      expect(failure).toEqual({ kind: 'clipMoved' })
+      expect(await m.import.getClip(WITH_AUDIO)).toMatchObject({ topic: 'Work', title: 'Ordering a Meal' })
+    })
+  })
+
   it('ngừng sử dụng: retired, giữ nguyên dữ liệu, sửa tiếp → CLIP_RETIRED; gọi lại không đổi', async () => {
     const m = createMockListening()
     const id = 'c1100000-0000-4000-8000-000000000002'

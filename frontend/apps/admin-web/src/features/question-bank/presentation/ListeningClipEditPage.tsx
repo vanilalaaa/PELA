@@ -33,9 +33,9 @@ const toDraft = (clip: SavedClip): ListeningClipDraft => ({
   questions: clip.questions.map((q) => ({ row: null, type: q.type, text: q.text, options: [...q.options], answer: q.answer, explanation: q.explanation, evidenceLine: q.evidenceLine ?? null })),
 })
 
-/** Phần của bản nháp quyết định audio: người nói, tiếng Anh và giọng (đổi thì phải tạo lại audio, BR-37). */
+/** Phần của bản nháp quyết định audio: cấp (giọng đọc theo cấp), người nói, tiếng Anh và giọng (đổi thì phải tạo lại audio, BR-37). */
 const audioKey = (d: ListeningClipDraft) =>
-  JSON.stringify([d.lines.map((l) => [l.speaker.trim(), l.en.trim()]), speakersOf(d).map((s) => [s, (d.voices[s] ?? '').trim()])])
+  JSON.stringify([d.cefrLevel.trim().toUpperCase(), d.lines.map((l) => [l.speaker.trim(), l.en.trim()]), speakersOf(d).map((s) => [s, (d.voices[s] ?? '').trim()])])
 
 /** Sửa bài nghe đã lưu: `/question-bank/listening/:itemId` (UC-19 A1). Dùng lại thẻ bài nghe của màn xem trước. */
 export function ListeningClipEditPage() {
@@ -44,6 +44,8 @@ export function ListeningClipEditPage() {
   const { itemId = '' } = useParams()
   const options = useListeningOptions()
   const [version, setVersion] = useState(0)
+  /** Báo ở lần dựng lại form sau khi tự tải lại vì 409 CLIP_MOVED; bỏ khi lưu xong. */
+  const [movedNotice, setMovedNotice] = useState(false)
   const clip = useQuery({ queryKey: listeningKeys.clip(itemId), queryFn: () => listening.import.getClip(itemId), retry: false })
   useDocumentTitle(t('listening.edit.title'))
 
@@ -68,14 +70,31 @@ export function ListeningClipEditPage() {
       </>
     )
   }
-  return <EditForm key={`${clip.data.clipId}-${version}`} clip={clip.data} options={options} onSaved={() => setVersion((v) => v + 1)} />
+  return (
+    <EditForm
+      key={`${clip.data.clipId}-${version}`}
+      clip={clip.data}
+      options={options}
+      movedNotice={movedNotice}
+      onSaved={() => {
+        setMovedNotice(false)
+        setVersion((v) => v + 1)
+      }}
+      onMoved={async () => {
+        // Admin khác vừa chuyển bài sang nhóm khác: tải lại bài và dựng lại form theo bản mới (phần đang sửa dở bỏ đi).
+        await clip.refetch()
+        setMovedNotice(true)
+        setVersion((v) => v + 1)
+      }}
+    />
+  )
 }
 
 interface Token extends ClipAudioPreview {
   key: string
 }
 
-function EditForm({ clip, options, onSaved }: { clip: SavedClip; options: ListeningOptions; onSaved: () => void }) {
+function EditForm({ clip, options, movedNotice, onSaved, onMoved }: { clip: SavedClip; options: ListeningOptions; movedNotice: boolean; onSaved: () => void; onMoved: () => Promise<void> }) {
   const { t } = useTranslation()
   const { listening } = useUseCases()
   const qc = useQueryClient()
@@ -94,6 +113,10 @@ function EditForm({ clip, options, onSaved }: { clip: SavedClip; options: Listen
   const dirty = JSON.stringify(draft) !== JSON.stringify(base)
   const key = audioKey(draft)
   const changedAudio = key !== audioKey(base)
+  const topic = draft.topic.trim()
+  const level = draft.cefrLevel.trim().toUpperCase()
+  const levelChanged = level !== base.cefrLevel
+  const groupChanged = topic !== base.topic || levelChanged
 
   let state: AudioState
   let audio: ClipAudio = { state: 'none', durationSec: clip.durationSec, audioUrl: clip.audioUrl, fingerprint: null, error: null }
@@ -113,7 +136,7 @@ function EditForm({ clip, options, onSaved }: { clip: SavedClip; options: Listen
     setGenerating(true)
     setAudioError(null)
     try {
-      const out = await listening.import.previewClipAudio(clip.clipId, draft.voices, draft.lines)
+      const out = await listening.import.previewClipAudio(clip.clipId, draft.voices, draft.lines, levelChanged ? level : undefined)
       setToken({ ...out, key })
     } catch (error) {
       setAudioError(mapImportError(error))
@@ -126,18 +149,25 @@ function EditForm({ clip, options, onSaved }: { clip: SavedClip; options: Listen
     mutationFn: () =>
       listening.import.updateClip(clip.clipId, {
         title: draft.title,
+        ...(topic !== base.topic ? { topic } : {}),
+        ...(levelChanged ? { cefrLevel: level } : {}),
         voices: draft.voices,
         lines: draft.lines,
         questions: draft.questions.map((q, i) => ({ questionId: clip.questions[i]!.questionId, text: q.text, options: q.options, answer: q.answer as AnswerKey, explanation: q.explanation, evidenceLine: q.evidenceLine ?? null })),
         audioToken: needsToken ? token?.audioToken : undefined,
       }),
-    onSuccess: () => {
-      notify.success(t('listening.edit.saved'))
+    onSuccess: (saved) => {
+      notify.success(groupChanged ? t('listening.edit.savedMoved', { topic: saved.topic, level: saved.cefrLevel }) : t('listening.edit.saved'))
       void invalidate()
       onSaved()
     },
     onError: (error) => {
       const f = mapImportError(error)
+      if (f.kind === 'clipMoved') {
+        void invalidate()
+        void onMoved()
+        return
+      }
       if (f.kind === 'regenerationRequired') setToken(null)
       setBanner(f)
     },
@@ -189,6 +219,11 @@ function EditForm({ clip, options, onSaved }: { clip: SavedClip; options: Listen
           <InlineAlert tone="info">{t('listening.edit.noAudioNote')}</InlineAlert>
         </div>
       ) : null}
+      {movedNotice ? (
+        <div className="mx-7 mt-5">
+          <InlineAlert tone="info">{t('listening.edit.movedReloaded')}</InlineAlert>
+        </div>
+      ) : null}
       <ImportIssuesPanel issues={issues} />
       {banner ? (
         <div className="mx-7 mt-5">
@@ -222,6 +257,7 @@ function EditForm({ clip, options, onSaved }: { clip: SavedClip; options: Listen
         issues={issues}
         voices={options.voices}
         topics={options.topics}
+        metaNote={!retired && levelChanged ? <InlineAlert tone="info">{t('listening.edit.levelWarning')}</InlineAlert> : null}
         audioBlockedReason={retired ? t('listening.edit.retiredNote') : issues.length > 0 ? t('listening.audio.blockedIssues', { count: issues.length }) : null}
         audioError={audioError ? audioFailureText(audioError, t) : null}
         onChange={setDraft}

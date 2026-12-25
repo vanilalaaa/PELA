@@ -127,6 +127,9 @@ export type AnswerKey = 'A' | 'B' | 'C' | 'D'
 
 export interface ClipUpdate {
   title?: string
+  /** Đổi topic hoặc level: bài xuống cuối nhóm mới (API-40). Đổi level phải kèm `audioToken` tạo với level mới (BR-37). */
+  topic?: string
+  cefrLevel?: string
   voices?: Record<string, string>
   lines?: ListeningLineDraft[]
   questions?: { questionId: string; text: string; options: string[]; answer: AnswerKey; explanation: string; evidenceLine: number | null }[]

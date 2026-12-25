@@ -40,6 +40,11 @@ export interface MockServerOptions {
    * thì lưu trả 409 `IMPORT_PREVIEW_CHANGED` và không lưu gì, như backend (#51). Test dùng để chen bản sửa vào đúng lúc.
    */
   whileSaving?: () => Promise<void>
+  /**
+   * Chạy khi PATCH bài đã lưu sắp chuyển nhóm (đổi topic hoặc level), trước khi "khóa nhóm". Bài bị chuyển nhóm ở nơi khác trong
+   * lúc này thì PATCH trả 409 `CLIP_MOVED` (details null) và không lưu gì, như backend (API-40). Test dùng để chen lần chuyển vào.
+   */
+  whileMoving?: (clipId: string) => Promise<void>
   /** Mặc định `AUDIO_MATCH`. */
   audioMatch?: AudioMatch
   /** Job chuyển queued → processing → preview_ready theo từng mốc này (ms). */
@@ -56,6 +61,7 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
   const latency = options.latencyMs ?? 0
   const ttsMs = options.ttsMs ?? 0
   const whileSaving = options.whileSaving
+  const whileMoving = options.whileMoving
   const audioMatch = options.audioMatch ?? AUDIO_MATCH
   const queuedMs = options.jobQueuedMs ?? 0
   const processingMs = options.jobProcessingMs ?? 0
@@ -145,7 +151,7 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
       }
       if (method === 'PATCH') return patchClip(m[1]!, (await req.json()) as ClipPatch)
     }
-    if ((m = path.match(/^\/admin\/listening\/clips\/([^/]+)\/tts$/)) && method === 'POST') return clipTts(m[1]!, (await req.json()) as { voices: Record<string, string>; lines: Schemas['ListeningLineDraft'][] })
+    if ((m = path.match(/^\/admin\/listening\/clips\/([^/]+)\/tts$/)) && method === 'POST') return clipTts(m[1]!, (await req.json()) as { cefrLevel?: string; voices: Record<string, string>; lines: Schemas['ListeningLineDraft'][] })
     if ((m = path.match(/^\/admin\/listening\/clips\/([^/]+)\/retire$/)) && method === 'POST') return retire(m[1]!)
 
     if (method === 'GET' && path === '/admin/question-bank') return listQuestionBank(url.searchParams)
@@ -348,6 +354,8 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
 
   interface ClipPatch {
     title?: string
+    topic?: string
+    cefrLevel?: string
     voices?: Record<string, string>
     lines?: Schemas['ListeningLineDraft'][]
     questions?: { questionId: string; text?: string; options?: string[]; answer?: string; explanation?: string; evidenceLine?: number | null }[]
@@ -357,13 +365,33 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
   const savedFingerprint = (c: SavedClipDto) => fingerprintOf({ cefrLevel: c.cefrLevel, voices: c.voices, lines: c.lines.map((l) => ({ row: null, speaker: l.speaker ?? '', en: l.en ?? '', vi: l.vi ?? '' })) })
   const hasAudio = (c: SavedClipDto) => !!c.audioUrl && !c.audioUrl.startsWith('pending://') && Object.keys(c.voices).length > 0
 
-  function patchClip(id: string, patch: ClipPatch): Response {
+  /** Bài đang phát hành và đã ngừng của một nhóm (topic + level), theo `orderIndex`. */
+  const groupOf = (topic: string, cefrLevel: string) =>
+    Object.values(d().saved)
+      .filter((s) => s.dto.topic === topic && s.dto.cefrLevel === cefrLevel)
+      .sort((a, b) => a.dto.orderIndex - b.dto.orderIndex)
+
+  /**
+   * Như `JdbcListeningClipAdapter.move`: bài xuống cuối nhóm mới (max `orderIndex` + 1, kể cả bài đã ngừng), nhóm cũ đánh số
+   * lại 1..n liền mạch; câu hỏi đi theo bài.
+   */
+  function moveClip(stored: { dto: SavedClipDto }, topic: string, cefrLevel: string) {
+    const from = { topic: stored.dto.topic, cefrLevel: stored.dto.cefrLevel }
+    stored.dto.orderIndex = Math.max(0, ...groupOf(topic, cefrLevel).map((s) => s.dto.orderIndex)) + 1
+    stored.dto.topic = topic
+    stored.dto.cefrLevel = cefrLevel as SavedClipDto['cefrLevel']
+    groupOf(from.topic, from.cefrLevel).forEach((s, i) => (s.dto.orderIndex = i + 1))
+  }
+
+  async function patchClip(id: string, patch: ClipPatch): Promise<Response> {
     const stored = d().saved[id]
     if (!stored) return notFound('CLIP_NOT_FOUND')
     const c = stored.dto
     if (c.status === 'retired') return fail(409, 'CLIP_RETIRED', 'CLIP_RETIRED')
     const next: SavedClipDto = structuredClone(c)
     if (patch.title !== undefined) next.title = patch.title
+    if (patch.topic != null) next.topic = patch.topic.trim()
+    if (patch.cefrLevel != null) next.cefrLevel = patch.cefrLevel.trim().toUpperCase() as SavedClipDto['cefrLevel']
     if (patch.voices) next.voices = { ...patch.voices }
     if (patch.lines) next.lines = patch.lines.map((l) => ({ row: null, speaker: l.speaker ?? '', en: l.en ?? '', vi: l.vi ?? '' }))
     for (const q of patch.questions ?? []) {
@@ -398,23 +426,38 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
       next.audioFingerprint = token.fingerprint
       next.ttsModel = adminData.ttsModel
     }
-    stored.dto = next
+    if (next.topic !== c.topic || next.cefrLevel !== c.cefrLevel) {
+      const source = `${c.topic}\u001f${c.cefrLevel}`
+      await whileMoving?.(id)
+      const current = d().saved[id]!.dto
+      // Admin khác vừa chuyển bài này trong lúc chờ khóa nhóm: không lưu gì.
+      if (`${current.topic}\u001f${current.cefrLevel}` !== source) return fail(409, 'CLIP_MOVED', 'CLIP_MOVED', null)
+      const { topic, cefrLevel } = next
+      stored.dto = { ...next, topic: c.topic, cefrLevel: c.cefrLevel, orderIndex: c.orderIndex }
+      moveClip(stored, topic, cefrLevel)
+    } else {
+      stored.dto = next
+    }
     store.save()
-    return reply(200, next)
+    return reply(200, stored.dto)
   }
 
-  async function clipTts(id: string, body: { voices: Record<string, string>; lines: Schemas['ListeningLineDraft'][] }): Promise<Response> {
+  async function clipTts(id: string, body: { cefrLevel?: string; voices: Record<string, string>; lines: Schemas['ListeningLineDraft'][] }): Promise<Response> {
     const stored = d().saved[id]
     if (!stored) return notFound('CLIP_NOT_FOUND')
     const lines = body.lines.map((l) => ({ row: null, speaker: l.speaker ?? '', en: l.en ?? '', vi: l.vi ?? '' }))
     const speakers = speakersOf({ lines })
     const missing = speakers.find((s) => !(body.voices[s] ?? '').trim())
     if (missing) return fail(422, 'VOICE_REQUIRED', 'VOICE_REQUIRED', { speaker: missing })
-    const draft = { cefrLevel: stored.dto.cefrLevel, voices: body.voices, lines }
-    const issues = validateListeningClip({ clipCode: id, row: null, title: stored.dto.title, topic: stored.dto.topic, cefrLevel: stored.dto.cefrLevel, voices: body.voices, lines, questions: [] }, rules(), 0).filter((i) => i.code !== 'NO_QUESTIONS')
+    // Cấp mới khi đang đổi cấp; bỏ trống = cấp hiện tại (giọng đọc theo cấp, AS-16).
+    const cefrLevel = body.cefrLevel ? body.cefrLevel.trim().toUpperCase() : stored.dto.cefrLevel
+    const draft = { cefrLevel, voices: body.voices, lines }
+    const issues = validateListeningClip({ clipCode: id, row: null, title: stored.dto.title, topic: stored.dto.topic, cefrLevel, voices: body.voices, lines, questions: [] }, rules(), 0).filter((i) => i.code !== 'NO_QUESTIONS')
     if (issues.length > 0) return fail(422, 'LISTENING_CLIP_INVALID', 'LISTENING_CLIP_INVALID', { issues })
     if (adminData.ttsRateLimitCodes.some((c) => stored.dto.title.includes(c))) return fail(429, 'TOO_MANY_REQUESTS', 'TOO_MANY_REQUESTS', {}, { 'Retry-After': '60' })
     await sleep(ttsMs)
+    // Backend không bắt riêng lỗi Gemini TTS ở endpoint này: GlobalExceptionHandler trả 500 INTERNAL_ERROR, không lưu gì.
+    if (adminData.ttsFailCodes.some((c) => stored.dto.title.includes(c))) return fail(500, 'INTERNAL_ERROR', 'INTERNAL_ERROR', null)
     const fingerprint = fingerprintOf(draft)
     const durationSec = Math.max(2, Math.ceil(transcriptChars({ lines }) / 14))
     const audioToken = `tok-${fingerprint}`
