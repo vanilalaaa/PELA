@@ -213,7 +213,7 @@ export function WritingComposeScreen() {
       <ConfirmDialog
         visible={vm.confirmDiscard}
         title={t('writing.compose.discardTitle')}
-        message={t('writing.compose.discardMessage')}
+        message={vm.discardWarnsHeld ? `${t('writing.compose.discardMessage')} ${t('writing.compose.discardHeldNote')}` : t('writing.compose.discardMessage')}
         confirmLabel={t('writing.compose.discard')}
         cancelLabel={t('common.cancel')}
         destructive

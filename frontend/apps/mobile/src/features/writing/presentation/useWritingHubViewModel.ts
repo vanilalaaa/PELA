@@ -3,7 +3,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useUseCases } from '../../../app/UseCasesContext';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useSession } from '../../../app/session/sessionStore';
-import { assistantView, choiceFromBankPrompt, failureForTopic, nextQuota, toWritingError, visibleWritingTopics, type GenerateFailure } from '../application';
+import { assistantView, choiceFromBankPrompt, discardWarnsQuotaHeld, failureForTopic, nextQuota, toWritingError, visibleWritingTopics, type GenerateFailure } from '../application';
 import type {
   GradingQuota,
   WritingBankPrompt,
@@ -128,6 +128,10 @@ export function useWritingHubViewModel() {
     /** Xóa nháp ngay ở hàng "Bài nháp" (GAP-141): nút trên từng thẻ, và "Xóa tất cả nháp (n)". */
     discarding,
     discardAsk,
+    /** Trong số nháp sắp xóa có nháp đang chờ lượt chấm: hộp xác nhận báo bài sẽ không được chấm nữa. */
+    discardWarnsHeld:
+      discardAsk !== null &&
+      discardWarnsQuotaHeld(discardAsk.kind === 'one' ? drafts.filter((d) => d.draftId === discardAsk.draftId) : drafts),
     askDiscard: (draftId: string) => setDiscardAsk({ kind: 'one', draftId }),
     askDiscardAll: () => (drafts.length > 0 ? setDiscardAsk({ kind: 'all', count: drafts.length }) : undefined),
     cancelDiscard: () => setDiscardAsk(null),

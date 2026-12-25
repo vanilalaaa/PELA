@@ -1404,7 +1404,8 @@
       },
       "discard": "Bỏ nháp",
       "discardTitle": "Bỏ bản nháp này?",
-      "discardMessage": "Nội dung đã viết sẽ bị xóa và không khôi phục được."
+      "discardMessage": "Nội dung đã viết sẽ bị xóa và không khôi phục được.",
+      "discardHeldNote": "Bài này đang chờ lượt chấm và sẽ không được chấm nữa."
     },
     "limit": {
       "title": "Hết lượt chấm hôm nay",

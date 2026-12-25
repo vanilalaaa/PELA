@@ -1412,7 +1412,8 @@
       },
       "discard": "Discard draft",
       "discardTitle": "Discard this draft?",
-      "discardMessage": "What you have written will be deleted and cannot be restored."
+      "discardMessage": "What you have written will be deleted and cannot be restored.",
+      "discardHeldNote": "This essay is waiting for a grading slot and will no longer be graded."
     },
     "limit": {
       "title": "No gradings left today",

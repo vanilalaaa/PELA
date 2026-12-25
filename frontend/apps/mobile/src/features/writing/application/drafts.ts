@@ -102,6 +102,14 @@ export function canDiscardDraft(input: { saved: boolean; status: WritingDraft['s
   return input.saved && input.status !== null && input.status !== 'submitted' && !input.submitting && !input.submitted;
 }
 
+/**
+ * Hộp xác nhận bỏ nháp (GAP-141) thêm câu "đang chờ lượt chấm và sẽ không được chấm nữa" khi trong số nháp sắp bỏ có nháp giữ
+ * vì hết lượt (`quotaHeld`, BR-29): bỏ đi thì bài không còn được nộp lại để chấm.
+ */
+export function discardWarnsQuotaHeld(drafts: readonly Pick<WritingDraft, 'status'>[]): boolean {
+  return drafts.some((d) => d.status === 'quotaHeld');
+}
+
 export function createWritingDraftUseCases(store: WritingDraftStore, ids: IdGeneratorPort, now: () => Date): WritingDraftUseCases {
   const write = async (draft: WritingDraft, text: string, status: WritingDraft['status']) => {
     const next: WritingDraft = { ...draft, text, wordCount: countWords(text), status, updatedAt: now().toISOString() };

@@ -3,7 +3,7 @@ import { useUseCases } from '../../../app/UseCasesContext';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useSession } from '../../../app/session/sessionStore';
 import type { WritingComposeParams } from '../../../app/navigation/types';
-import { canDiscardDraft, checkWordCount, normalizeTitle, saveWithin, submitDraft, wordRangeOf } from '../application';
+import { canDiscardDraft, checkWordCount, discardWarnsQuotaHeld, normalizeTitle, saveWithin, submitDraft, wordRangeOf } from '../application';
 import type { WritingDraft, WritingError, WritingSubmitResult } from '../application';
 
 export type ComposeState =
@@ -123,6 +123,8 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
     /** Nút "Bỏ nháp": nháp đã lưu, chưa nộp, không đang nộp (GAP-141). */
     canDiscard: !discarding && canDiscardDraft({ saved, status: draft?.status ?? null, submitting, submitted }),
     confirmDiscard,
+    /** Nháp đang chờ lượt chấm: hộp xác nhận báo bài sẽ không được chấm nữa. */
+    discardWarnsHeld: discardWarnsQuotaHeld(draft ? [draft] : []),
     askDiscard: () => setConfirmDiscard(true),
     cancelDiscard: () => setConfirmDiscard(false),
     /**

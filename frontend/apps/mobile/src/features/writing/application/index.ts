@@ -2,7 +2,7 @@ export type { WritingRepository } from './WritingRepository';
 export { buildSubmitInput, createWritingUseCases } from './writingUseCases';
 export type { WaitForGradingOptions, WritingUseCases } from './writingUseCases';
 export type * from './types';
-export { canDiscardDraft, createWritingDraftUseCases, settleSubmittedDrafts } from './drafts';
+export { canDiscardDraft, createWritingDraftUseCases, discardWarnsQuotaHeld, settleSubmittedDrafts } from './drafts';
 export type { DraftSyncOp, WritingDraft, WritingDraftStore, WritingDraftUseCases } from './drafts';
 export { applyDraftSyncFate } from './draftSyncFate';
 export type { DraftOutboxAction, DraftOutboxRow, DraftSyncState, SentDraft } from './draftSyncFate';

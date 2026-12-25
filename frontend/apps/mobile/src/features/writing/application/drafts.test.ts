@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { canDiscardDraft, createWritingDraftUseCases, settleSubmittedDrafts, type WritingDraft, type WritingDraftStore } from './drafts';
+import { canDiscardDraft, createWritingDraftUseCases, discardWarnsQuotaHeld, settleSubmittedDrafts, type WritingDraft, type WritingDraftStore } from './drafts';
 import type { WritingPromptChoice } from './types';
+import enLocale from '../../../core/infrastructure/i18n/locales/en.json';
+import viLocale from '../../../core/infrastructure/i18n/locales/vi.json';
 
 const memoryStore = (): WritingDraftStore & { rows: Map<string, WritingDraft>; ops: string[] } => {
   const rows = new Map<string, WritingDraft>();
@@ -135,7 +137,16 @@ describe('writing drafts', () => {
       expect(store.rows.get(sent.draftId)?.status).toBe('submitted');
     });
 
-    it('nút chỉ hiện khi nháp đã lưu, chưa nộp và không đang nộp', () => {
+    it('nháp chờ lượt chấm: hộp xác nhận thêm câu "sẽ không được chấm nữa" (một nháp, hoặc khi "Xóa tất cả" có nháp loại này)', () => {
+      expect(discardWarnsQuotaHeld([{ status: 'quotaHeld' }])).toBe(true);
+      expect(discardWarnsQuotaHeld([{ status: 'editing' }])).toBe(false);
+      expect(discardWarnsQuotaHeld([])).toBe(false);
+      expect(discardWarnsQuotaHeld([{ status: 'editing' }, { status: 'quotaHeld' }])).toBe(true);
+      expect(viLocale.writing.compose.discardHeldNote).toBe('Bài này đang chờ lượt chấm và sẽ không được chấm nữa.');
+      expect(enLocale.writing.compose.discardHeldNote).toBe('This essay is waiting for a grading slot and will no longer be graded.');
+    });
+
+        it('nút chỉ hiện khi nháp đã lưu, chưa nộp và không đang nộp', () => {
       const base = { saved: true, status: 'editing' as const, submitting: false, submitted: false };
       expect(canDiscardDraft(base)).toBe(true);
       expect(canDiscardDraft({ ...base, status: 'quotaHeld' })).toBe(true);
