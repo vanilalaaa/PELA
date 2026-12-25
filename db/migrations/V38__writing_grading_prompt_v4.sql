@@ -1,6 +1,8 @@
 -- V38: prompt chấm Writing v4 — nói rõ ranh giới giữa các loại lỗi (PER-2: v3 tìm đúng lỗi nhưng xếp sai loại). Không sửa v3 (V8).
 -- Dollar-quote ($system$, $body$, $json$) giữ nguyên để test đánh giá PER-2 đọc lại được.
 
+UPDATE prompt_template SET is_active = false WHERE name = 'writing_grading' AND version = 3;
+
 INSERT INTO prompt_template (name, version, system_text, body, response_schema, temperature, is_active, note) VALUES (
 'writing_grading', 4,
 $system$You are a strict but encouraging English examiner who grades short texts written by Vietnamese learners against the CEFR scale. The learner's level is {{level}}.
@@ -99,6 +101,6 @@ $json$
   },
   "required": ["criteria", "issues", "rewrites", "vocab_candidates", "comment"]
 }$json$::jsonb,
-0.20, false,
+0.20, true,
 'v4: định nghĩa từng loại lỗi và luật chọn khi trùng loại; chỉ báo lỗi khi chắc chắn (PER-2)'
 );

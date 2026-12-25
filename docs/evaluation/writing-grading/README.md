@@ -8,8 +8,8 @@ grammar, spelling, word_choice, repetition, punctuation.
 
 | Prompt | Grammar precision | Grammar recall | JSON hợp lệ | PER-2 | Trạng thái |
 | --- | --- | --- | --- | --- | --- |
-| [v3](../results/2026-12-25-gemini/README.md) | 57,1% | 100% | 100% | Không đạt | Đang dùng |
-| [v4](../results/2026-12-25-gemini-v4/README.md) | 97,6% | 100% | 100% | Đạt | Chưa bật (precision `repetition` tụt 9,5 điểm) |
+| [v3](../results/2026-12-25-gemini/README.md) | 57,1% | 100% | 100% | Không đạt | Giữ để so sánh |
+| [v4](../results/2026-12-25-gemini-v4/README.md) | 97,6% | 100% | 100% | Đạt | **Đang dùng** (V38) |
 
 ## Bộ dev — `dev-set.csv`
 

@@ -3,8 +3,9 @@
 Model `gemini-3.8-flash`, trình độ B1, temperature 0.2. Prompt v4 ở `db/migrations/V38__writing_grading_prompt_v4.sql`. Số của v3 ở
 [2026-12-25-gemini](../2026-12-25-gemini/README.md), giữ nguyên.
 
-**Kết luận: v4 đạt PER-2, nhưng chưa được bật.** Điều kiện bật là v4 tốt hơn v3 ở tổng thể và không loại nào tụt quá 5 điểm. Tổng thể
-tốt hơn rõ, nhưng precision của `repetition` tụt 9,5 điểm (100% xuống 90,5%).
+**Kết luận: v4 đạt PER-2 và được bật (V38).** Điều kiện đặt ra trước khi đo là v4 tốt hơn v3 ở tổng thể và không loại nào tụt quá 5 điểm.
+Tổng thể tốt hơn rõ, nhưng precision của `repetition` tụt 9,5 điểm (100% xuống 90,5%), tức **không đủ điều kiện thứ hai**. Người phụ trách
+đã xem số liệu và quyết định vẫn bật ngày 25/12/2026.
 
 ## Cách đo
 

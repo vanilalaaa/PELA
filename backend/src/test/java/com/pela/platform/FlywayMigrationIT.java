@@ -198,12 +198,12 @@ class FlywayMigrationIT extends PostgresIntegrationTest {
     }
 
     @Test
-    void v8ActivatesWritingGradingV3() {
+    void v38ActivatesWritingGradingV4AndKeepsV3() {
         List<Integer> active = jdbc.queryForList(
                 "SELECT version FROM prompt_template WHERE name = 'writing_grading' AND is_active", Integer.class);
-        assertThat(active).containsExactly(3);
+        assertThat(active).containsExactly(4);
         assertThat(jdbc.queryForList("SELECT version FROM prompt_template WHERE name = 'writing_grading' AND NOT is_active"
-                + " ORDER BY version", Integer.class)).containsExactly(1, 2, 4);
+                + " ORDER BY version", Integer.class)).containsExactly(1, 2, 3);
     }
 
     @Test

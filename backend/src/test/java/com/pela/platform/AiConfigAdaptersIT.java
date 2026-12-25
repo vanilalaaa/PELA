@@ -55,7 +55,7 @@ class AiConfigAdaptersIT extends PostgresIntegrationTest {
     void readsActivePromptTemplate() {
         var template = prompts.active("writing_grading").orElseThrow();
 
-        assertThat(template.version()).isEqualTo(3);
+        assertThat(template.version()).isEqualTo(4);
         assertThat(template.body()).contains("{{numbered_sentences}}", "{{repeated_words}}");
         assertThat(template.systemText()).contains("{{level}}");
         assertThat(template.responseSchema()).contains("\"vocab_candidates\"", "\"cefr_level\"");
