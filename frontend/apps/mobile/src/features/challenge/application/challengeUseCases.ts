@@ -104,8 +104,10 @@ export interface ChallengeUseCases {
   pendingCount(userId: string): Promise<number>;
   /** Báo khi một bài chờ được server chấm; trả hàm huỷ theo dõi. */
   onSynced(listener: (result: ChallengeResult) => void): () => void;
-  /** Báo khi đồng bộ nền bị server từ chối vĩnh viễn (404, mọi 422); trả hàm huỷ theo dõi. */
-  /** `code`: mã lỗi server khi có (vd. CHALLENGE_NOT_FOUND). */
+  /**
+   * Báo khi đồng bộ nền bị server từ chối vĩnh viễn (404, mọi 422); trả hàm huỷ theo dõi.
+   * `code`: mã lỗi server khi có (vd. CHALLENGE_NOT_FOUND).
+   */
   onRejected(listener: (sessionId: string, reason: RejectReason, code?: string) => void): () => void;
   /** Báo khi một bài chờ có kết quả cuối, dù được chấm hay bị từ chối: nơi chỉ cần bỏ nhãn "Chờ đồng bộ" nghe cái này. */
   onSettled(listener: () => void): () => void;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assistantView, generateFailure, type AssistantInput } from './assistant';
+import { assistantView, failureForTopic, generateFailure, type AssistantInput } from './assistant';
 
 const base: AssistantInput = { online: true, generating: false, failed: false, hasTopic: true, otherMascot: false };
 
@@ -39,5 +39,19 @@ describe('generateFailure: mã lỗi khi tạo đề', () => {
     expect(generateFailure({ status: 503, code: 'AI_UNAVAILABLE' })).toBe('error');
     expect(generateFailure({ status: 404, code: 'SOMETHING_NEW' })).toBe('error');
     expect(generateFailure(null)).toBe('error');
+  });
+});
+
+describe('failureForTopic: lỗi tạo đề chỉ áp cho chủ đề vừa yêu cầu', () => {
+  const noPrompt = { status: 404, code: 'NO_PROMPT_AVAILABLE' };
+
+  it('vẫn ở chủ đề đã yêu cầu: hiện lỗi theo mã', () => {
+    expect(failureForTopic('Travel', 'Travel', noPrompt)).toBe('noPrompt');
+    expect(failureForTopic('Travel', 'Travel', { status: 503, code: 'AI_UNAVAILABLE' })).toBe('error');
+  });
+
+  it('đã đổi chủ đề trong lúc chờ (tạo cho Travel, đang ở Food): bỏ lỗi, không báo noPrompt cho Food', () => {
+    expect(failureForTopic('Travel', 'Food', noPrompt)).toBeNull();
+    expect(failureForTopic('Travel', null, noPrompt)).toBeNull();
   });
 });

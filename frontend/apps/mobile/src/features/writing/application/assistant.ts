@@ -17,6 +17,13 @@ export type GenerateFailure = 'error' | 'noPrompt';
 export const generateFailure = (e: unknown): GenerateFailure =>
   (e as { code?: unknown } | null)?.code === 'NO_PROMPT_AVAILABLE' ? 'noPrompt' : 'error';
 
+/**
+ * Lỗi tạo đề chỉ áp cho chủ đề vừa yêu cầu: người học đã đổi chủ đề trong lúc chờ thì bỏ (null), để câu noPrompt
+ * không nêu tên chủ đề chưa hề được thử.
+ */
+export const failureForTopic = (requested: string, current: string | null, e: unknown): GenerateFailure | null =>
+  requested === current ? generateFailure(e) : null;
+
 export interface AssistantView {
   kind: AssistantKind;
   message: AssistantMessage;

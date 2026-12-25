@@ -3,7 +3,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useUseCases } from '../../../app/UseCasesContext';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useSession } from '../../../app/session/sessionStore';
-import { assistantView, choiceFromBankPrompt, generateFailure, nextQuota, toWritingError, visibleWritingTopics, type GenerateFailure } from '../application';
+import { assistantView, choiceFromBankPrompt, failureForTopic, nextQuota, toWritingError, visibleWritingTopics, type GenerateFailure } from '../application';
 import type {
   GradingQuota,
   WritingBankPrompt,
@@ -136,7 +136,9 @@ export function useWritingHubViewModel() {
       try {
         return await writing.generatePrompt({ topic });
       } catch (e) {
-        setGenerateFailed(generateFailure(e));
+        // Người học đổi chủ đề trong lúc chờ thì bỏ lỗi, như loadPrompts.
+        const failure = failureForTopic(topic, topicRef.current, e);
+        if (failure) setGenerateFailed(failure);
         return null;
       } finally {
         setGenerating(false);
