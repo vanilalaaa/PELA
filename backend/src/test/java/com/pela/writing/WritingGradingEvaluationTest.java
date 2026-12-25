@@ -24,7 +24,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -32,6 +34,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -42,19 +48,23 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 /**
- * PER-2: đo Precision/Recall theo loại lỗi và tỉ lệ JSON hợp lệ của prompt writing_grading v3 trên bộ câu có chú thích
+ * PER-2: đo Precision/Recall theo loại lỗi và tỉ lệ JSON hợp lệ của prompt writing_grading trên bộ câu có chú thích
  * (docs/evaluation/writing-grading). Gọi Gemini thật — chỉ chạy bằng {@code ./gradlew externalTest}. Không in key, không
  * log nội dung câu; kết quả ghi vào build/evaluation.
  *
  * <p>Chỉ dùng câu đã có người rà ({@code reviewed = 1}). Câu đã gọi AI được giữ trong {@code writing-grading-cache.jsonl} nên
  * chạy lại là làm tiếp, không gọi lại: chia lô bằng {@code WRITING_EVAL_BATCH} (số lượt gọi mới mỗi lần chạy), nghỉ giữa các
- * lượt bằng {@code WRITING_EVAL_PAUSE_MS}. Lỗi mạng hay hạn mức được thử lại có giãn cách; hết hạn mức ngày thì dừng.
+ * lượt bằng {@code WRITING_EVAL_PAUSE_MS}, gọi song song bằng {@code WRITING_EVAL_PARALLEL}. Lỗi mạng hay hạn mức được thử lại có giãn cách; hết hạn mức ngày thì dừng.
  */
 @Tag("external")
 class WritingGradingEvaluationTest {
 
     private static final String BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
-    private static final Path MIGRATION = Path.of("../db/migrations/V8__writing_grading_prompt_v3.sql");
+    static final Map<Integer, Path> MIGRATIONS = Map.of(
+            3, Path.of("../db/migrations/V8__writing_grading_prompt_v3.sql"),
+            4, Path.of("../db/migrations/V38__writing_grading_prompt_v4.sql"));
+    static final Path TEST_SET = Path.of("../docs/evaluation/writing-grading/dataset.csv");
+    static final Path DEV_SET = Path.of("../docs/evaluation/writing-grading/dev-set.csv");
     private static final List<IssueCategory> REPORTED = List.of(IssueCategory.GRAMMAR, IssueCategory.SPELLING,
             IssueCategory.WORD_CHOICE, IssueCategory.REPETITION, IssueCategory.PUNCTUATION);
     /** PER-2 chỉ kết luận được với bộ ≥ 100 câu. */
@@ -72,7 +82,7 @@ class WritingGradingEvaluationTest {
     }
 
     /** Kết quả một lần gọi AI, đã định vị; lưu lại để lần chạy sau dùng tiếp. */
-    record Prediction(String key, String status, List<Found> issues) {
+    record Prediction(String key, String status, List<Found> issues, long latencyMs) {
     }
 
     record Found(IssueCategory category, String original, int start, int end) {
@@ -84,8 +94,6 @@ class WritingGradingEvaluationTest {
     }
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final Path OUT = Path.of("build", "evaluation");
-    private static final int PROMPT_VERSION = 3;
     private static final int[] BACKOFF_SECONDS = {5, 15, 45};
 
     /** Đếm cho một loại lỗi. */
@@ -111,54 +119,72 @@ class WritingGradingEvaluationTest {
             throw new IllegalStateException("GEMINI_API_KEY is not set (environment or backend/.env)");
         }
         String level = config("WRITING_EVAL_LEVEL", "B1");
-        List<Row> all = readDataset(Path.of(config("WRITING_EVAL_DATASET", "../docs/evaluation/writing-grading/dataset.csv")));
-        List<Row> rows = all.stream().filter(Row::usable).toList();
+        int version = Integer.parseInt(config("WRITING_EVAL_PROMPT_VERSION", "4"));
+        // Bộ dev chỉ để chỉnh prompt, không kết luận PER-2, nên được dùng cả câu chưa có người rà
+        boolean dev = "dev".equals(config("WRITING_EVAL_SET", "test"));
+        Path out = Path.of("build", "evaluation", "writing-grading-v" + version + (dev ? "-dev" : ""));
+        List<Row> all = readDataset(dev ? DEV_SET : TEST_SET);
+        List<Row> rows = dev ? all : all.stream().filter(Row::usable).toList();
         System.out.println("PER-2 dataset: " + all.size() + " rows, reviewed " + rows.size() + ", dropped "
                 + all.stream().filter(r -> "x".equals(r.reviewed())).count());
         Assumptions.assumeFalse(rows.isEmpty(), "No reviewed rows (reviewed = 1) in the dataset: nothing to measure");
         String model = config("GEMINI_TEXT_MODEL", "gemini-3.8-flash");
         int batch = Integer.parseInt(config("WRITING_EVAL_BATCH", String.valueOf(Integer.MAX_VALUE)));
         long pauseMillis = Long.parseLong(config("WRITING_EVAL_PAUSE_MS", "0"));
-        Files.createDirectories(OUT);
-        Path cacheFile = OUT.resolve("writing-grading-cache.jsonl");
+        Files.createDirectories(out);
+        Path cacheFile = out.resolve("writing-grading-cache.jsonl");
         Map<String, Prediction> cache = readCache(cacheFile);
-        int calls = 0;
+        PromptTemplate template = promptFromMigration(version);
+        GeminiLlmAdapter llm = adapter(apiKey, template);
+        // Sửa prompt thì không dùng lại câu trả lời của bản trước
+        String prefix = String.join("|", config("GEMINI_BASE_URL", ""), model, "v" + version,
+                Integer.toHexString((template.systemText() + template.body()).hashCode()), level, "");
+        int parallel = Integer.parseInt(config("WRITING_EVAL_PARALLEL", "1"));
+        Map<String, AiCallException> failed = new ConcurrentHashMap<>();
+        AtomicBoolean stopped = new AtomicBoolean();
+        try (ExecutorService pool = Executors.newFixedThreadPool(parallel)) {
+            rows.stream().filter(r -> !cache.containsKey(prefix + r.sentence())).limit(batch).forEach(r -> pool.submit(() -> {
+                if (stopped.get()) {
+                    return;
+                }
+                try {
+                    Prediction p = predict(llm, prefix + r.sentence(), r, level);
+                    synchronized (cache) {
+                        cache.put(p.key(), p);
+                        Files.writeString(cacheFile, JSON.writeValueAsString(p) + "\n", StandardCharsets.UTF_8,
+                                StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+                    }
+                    sleep(pauseMillis);
+                } catch (StopCalling e) {
+                    stopped.set(true);
+                } catch (AiCallException e) {
+                    failed.put(r.id(), e);
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            }));
+        }
         int pending = 0;
-        boolean stopped = false;
-        GeminiLlmAdapter llm = adapter(apiKey, promptFromMigration());
 
         Map<IssueCategory, Tally> tallies = new EnumMap<>(IssueCategory.class);
         REPORTED.forEach(c -> tallies.put(c, new Tally()));
         Map<String, Integer> errors = new HashMap<>();
         int valid = 0;
         int invalidJson = 0;
+        List<Long> latencies = new ArrayList<>();
         List<String> details = new ArrayList<>();
-        details.add("row,status,expected_issues,predicted_issues");
+        details.add("row,status,expected_issues,predicted_issues,predicted_spans,latency_ms");
 
         for (int i = 0; i < rows.size(); i++) {
             Row row = rows.get(i);
-            String key = String.join("|", config("GEMINI_BASE_URL", ""), model, "v" + PROMPT_VERSION, level,
-                    row.sentence());
-            Prediction prediction = cache.get(key);
-            if (prediction == null && !stopped && calls < batch) {
-                if (calls++ > 0) {
-                    sleep(pauseMillis);
-                }
-                try {
-                    prediction = predict(llm, key, row, level);
-                    Files.writeString(cacheFile, JSON.writeValueAsString(prediction) + "\n", StandardCharsets.UTF_8,
-                            StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-                } catch (StopCalling e) {
-                    stopped = true;
-                } catch (AiCallException e) {
-                    errors.merge(e.kind().name(), 1, Integer::sum);
-                    details.add(csv(row.id(), e.kind().name(), format(row.expected()), ""));
-                    pending++;
-                    continue;
-                }
-            }
+            Prediction prediction = cache.get(prefix + row.sentence());
             if (prediction == null) {
                 pending++;
+                if (failed.containsKey(row.id())) {
+                    String kind = failed.get(row.id()).kind().name();
+                    errors.merge(kind, 1, Integer::sum);
+                    details.add(csv(row.id(), kind, format(row.expected()), "", "", ""));
+                }
                 continue;
             }
             if (!"ok".equals(prediction.status())) {
@@ -167,7 +193,7 @@ class WritingGradingEvaluationTest {
                 } else {
                     errors.merge(prediction.status(), 1, Integer::sum);
                 }
-                details.add(csv(row.id(), prediction.status(), format(row.expected()), ""));
+                details.add(csv(row.id(), prediction.status(), format(row.expected()), "", "", prediction.latencyMs()));
                 continue;
             }
             valid++;
@@ -175,7 +201,10 @@ class WritingGradingEvaluationTest {
             score(row, predicted, tallies);
             details.add(csv(row.id(), "ok", format(row.expected()), predicted.stream()
                     .map(p -> p.category().dbValue() + ":" + p.original())
-                    .collect(Collectors.joining("|"))));
+                    .collect(Collectors.joining("|")), predicted.stream()
+                    .map(p -> p.start() + "-" + p.end())
+                    .collect(Collectors.joining("|")), prediction.latencyMs()));
+            latencies.add(prediction.latencyMs());
         }
 
         int counted = valid + invalidJson;
@@ -193,9 +222,13 @@ class WritingGradingEvaluationTest {
         }
         results.add(tallyRow("overall", overall));
         results.add("valid_json_rate,%d,%d,,,%s,".formatted(counted, valid, num(validJsonRate)));
+        Collections.sort(latencies);
+        if (!latencies.isEmpty()) {
+            results.add("latency_ms,p50=" + percentile(latencies, 0.5) + ",p95=" + percentile(latencies, 0.95) + ",max="
+                    + latencies.getLast() + ",,,");
+        }
         errors.forEach((kind, n) -> results.add("error_" + kind.toLowerCase(Locale.ROOT) + "," + n + ",,,,,"));
 
-        Path out = OUT;
         Files.write(out.resolve("writing-grading-results.csv"), results, StandardCharsets.UTF_8);
         Files.write(out.resolve("writing-grading-details.csv"), details, StandardCharsets.UTF_8);
         System.out.println("PER-2 writing grading: " + rows.size() + " rows, valid JSON " + valid + "/" + counted
@@ -203,11 +236,11 @@ class WritingGradingEvaluationTest {
         results.forEach(System.out::println);
 
         if (pending > 0) {
-            System.out.println("  NOT FINISHED: " + pending + " sentences left" + (stopped ? " (daily quota exhausted)" : "")
+            System.out.println("  NOT FINISHED: " + pending + " sentences left" + (stopped.get() ? " (daily quota exhausted)" : "")
                     + "; run again to continue");
             return;
         }
-        if (rows.size() >= MIN_SENTENCES_FOR_VERDICT) {
+        if (!dev && rows.size() >= MIN_SENTENCES_FOR_VERDICT) {
             Tally grammar = tallies.get(IssueCategory.GRAMMAR);
             assertThat(validJsonRate).as("valid JSON rate").isGreaterThanOrEqualTo(0.98);
             assertThat(grammar.precision()).as("grammar precision").isGreaterThanOrEqualTo(0.85);
@@ -219,6 +252,7 @@ class WritingGradingEvaluationTest {
     private static Prediction predict(GeminiLlmAdapter llm, String key, Row row, String level) {
         List<Sentence> sentences = TextAnalysis.splitSentences(row.sentence());
         for (int attempt = 0; ; attempt++) {
+            long started = System.nanoTime();
             try {
                 GradingResponse response = llm.generateJson("writing_grading", vars(row.sentence(), sentences, level),
                         GradingResponse.class, Duration.ofSeconds(60)).value();
@@ -226,11 +260,12 @@ class WritingGradingEvaluationTest {
                         .map(x -> new AiIssue(x.sentenceIndex(), x.original(), x.suggestion(), x.category(), x.severity(),
                                 x.explanationVi()))
                         .toList());
-                return new Prediction(key, "ok", located.stream().filter(x -> x.category() != IssueCategory.STYLE)
-                        .map(x -> new Found(x.category(), x.original(), x.start(), x.end())).toList());
+                // Giữ cả style để lập ma trận nhầm lẫn; score() không tính style
+                return new Prediction(key, "ok", located.stream()
+                        .map(x -> new Found(x.category(), x.original(), x.start(), x.end())).toList(), millisSince(started));
             } catch (AiCallException e) {
                 if (e.kind() == AiCallException.Kind.INVALID_JSON || e.kind() == AiCallException.Kind.SAFETY_BLOCKED) {
-                    return new Prediction(key, e.kind().name(), List.of());
+                    return new Prediction(key, e.kind().name(), List.of(), millisSince(started));
                 }
                 if (e.dailyQuotaExhausted()) {
                     throw new StopCalling();
@@ -242,6 +277,14 @@ class WritingGradingEvaluationTest {
                 sleep(Math.max(wait, e.retryAfter().orElse(Duration.ZERO).toMillis()));
             }
         }
+    }
+
+    private static long millisSince(long startedNanos) {
+        return (System.nanoTime() - startedNanos) / 1_000_000;
+    }
+
+    private static long percentile(List<Long> sorted, double p) {
+        return sorted.get((int) Math.ceil(p * sorted.size()) - 1);
     }
 
     private static Map<String, Prediction> readCache(Path file) throws IOException {
@@ -322,22 +365,22 @@ class WritingGradingEvaluationTest {
         return vars;
     }
 
-    /** Đọc prompt v3 từ migration V8 (dollar-quote $system$, $body$, $json$), để đánh giá đúng bản sẽ chạy. */
-    static PromptTemplate promptFromMigration() throws IOException {
-        // Bỏ dòng ghi chú: ghi chú của V8 cũng nhắc tới $system$, $body$, $json$
-        String sql = Files.readAllLines(MIGRATION, StandardCharsets.UTF_8).stream().filter(l -> !l.startsWith("--"))
+    /** Đọc prompt từ migration (dollar-quote $system$, $body$, $json$), để đánh giá đúng bản sẽ chạy. */
+    static PromptTemplate promptFromMigration(int version) throws IOException {
+        // Bỏ dòng ghi chú: ghi chú cũng nhắc tới $system$, $body$, $json$
+        String sql = Files.readAllLines(MIGRATIONS.get(version), StandardCharsets.UTF_8).stream().filter(l -> !l.startsWith("--"))
                 .collect(Collectors.joining("\n"));
         String system = between(sql, "$system$");
         String body = between(sql, "$body$");
         String schema = between(sql, "$json$");
-        return new PromptTemplate("writing_grading", PROMPT_VERSION, system, body, schema, 0.2);
+        return new PromptTemplate("writing_grading", version, system, body, schema, 0.2);
     }
 
     private static String between(String sql, String tag) {
         int start = sql.indexOf(tag);
         int end = sql.indexOf(tag, start + tag.length());
         if (start < 0 || end < 0) {
-            throw new IllegalStateException("Tag " + tag + " not found in " + MIGRATION);
+            throw new IllegalStateException("Tag " + tag + " not found in the migration");
         }
         return sql.substring(start + tag.length(), end);
     }
