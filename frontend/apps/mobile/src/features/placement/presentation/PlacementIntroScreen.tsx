@@ -23,6 +23,7 @@ export function PlacementIntroScreen() {
   const vm = usePlacementIntroViewModel(
     () => nav.navigate('PlacementTest'),
     () => nav.replace('PlacementResult', { kind: 'a1', placedLevel: 'A1' }),
+    () => nav.replace('Survey'),
   );
   const minutes = vm.progress ? Math.round(durationSec(vm.progress.attempt.deadline, vm.progress.attempt.serverTime) / 60) : null;
   const count = vm.progress?.attempt.questions.length ?? null;
@@ -90,7 +91,22 @@ export function PlacementIntroScreen() {
       <InlineAlert message={t('placement.intro.oneShot')} detail={t('placement.intro.oneShotDetail')} testID="placement-oneshot" />
       {!vm.online && !vm.resuming ? <InlineAlert tone="info" message={t('placement.intro.offline')} testID="placement-offline" /> : null}
       {vm.error ? (
-        <InlineAlert message={t(vm.error === 'network' ? 'placement.error.network' : 'placement.error.unknown')} testID="placement-intro-error" />
+        <InlineAlert
+          message={t(`placement.error.${vm.error}`)}
+          action={
+            vm.followUp ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                label={t(vm.followUp === 'survey' ? 'placement.error.toSurvey' : 'placement.error.toHome')}
+                loading={vm.following}
+                onPress={() => void vm.follow()}
+                testID="placement-intro-follow-up"
+              />
+            ) : undefined
+          }
+          testID="placement-intro-error"
+        />
       ) : null}
       <ConfirmDialog
         visible={confirmA1}

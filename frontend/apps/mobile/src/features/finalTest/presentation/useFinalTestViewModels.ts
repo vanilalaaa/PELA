@@ -6,11 +6,12 @@ import { useSession } from '../../../app/session/sessionStore';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { createSingleFlight } from '../../../core/ui/logic/singleFlight';
 import { answer, isLast, next, type FinalTestProgress } from '../application/finalTestProgress';
-import { finalTestStartError, isConflict, type FinalTestStartError } from '../application/finalTestUseCases';
+import { finalTestLoadError, finalTestStartError, isConflict, type FinalTestLoadError, type FinalTestStartError } from '../application/finalTestUseCases';
 import type { FinalTestResult, FinalTestStatus } from '../application/types';
 
 type LoadError = 'offline' | 'network' | 'unknown';
 const errKind = (e: unknown): LoadError => ((e as { status?: number } | null)?.status === 0 ? 'network' : 'unknown');
+type IntroLoadError = 'offline' | FinalTestLoadError;
 
 /** ViewModel 25 Intro: trạng thái lượt (server), lượt dở trên máy, bắt đầu (cần mạng, FLOW-13). */
 export function useFinalTestIntroViewModel(topicId: string) {
@@ -19,7 +20,7 @@ export function useFinalTestIntroViewModel(topicId: string) {
   const online = useOnlineStatus();
   const [status, setStatus] = useState<FinalTestStatus | null>(null);
   const [resumeAvailable, setResumeAvailable] = useState(false);
-  const [error, setError] = useState<LoadError | null>(null);
+  const [error, setError] = useState<IntroLoadError | null>(null);
   const [startError, setStartError] = useState<FinalTestStartError | null>(null);
   const [busy, setBusy] = useState(false);
   const [singleFlight] = useState(createSingleFlight);
@@ -35,7 +36,7 @@ export function useFinalTestIntroViewModel(topicId: string) {
     try {
       setStatus(await finalTest.getStatus(topicId));
     } catch (e) {
-      setError(errKind(e));
+      setError(finalTestLoadError(e));
     }
   }, [finalTest, userId, topicId, online]);
 

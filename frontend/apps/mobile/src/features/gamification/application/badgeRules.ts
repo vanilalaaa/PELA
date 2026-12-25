@@ -33,6 +33,14 @@ export function togglePin(badges: readonly Badge[], badgeId: string): PinToggle 
   return { ok: true, ids: [...ids, badgeId] };
 }
 
+/**
+ * Lỗi khi lưu huy hiệu ghim (`PUT /profile/featured-badges`): 422 BADGE_NOT_EARNED có câu riêng; lỗi khác câu chung.
+ * App chỉ cho ghim huy hiệu đã đạt (`togglePin`), nên mã này chỉ gặp khi dữ liệu trên máy lệch với server.
+ */
+export type PinSaveFailure = 'saveFailed' | 'notEarned';
+export const pinSaveFailure = (e: unknown): PinSaveFailure =>
+  (e as { code?: unknown } | null)?.code === 'BADGE_NOT_EARNED' ? 'notEarned' : 'saveFailed';
+
 /** Áp danh sách ghim mới lên danh sách (cập nhật lạc quan trước khi server trả). */
 export const applyPins = (badges: readonly Badge[], ids: readonly string[]): Badge[] =>
   badges.map((b) => ({ ...b, isDisplayed: ids.includes(b.badgeId) }));

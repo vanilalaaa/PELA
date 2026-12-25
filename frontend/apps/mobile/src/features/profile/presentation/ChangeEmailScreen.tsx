@@ -145,7 +145,7 @@ export function ChangeEmailScreen() {
             returnKeyType="done"
             onSubmitEditing={vm.submit}
             renderLeftIcon={(c, s) => <UIIcon name="Mail" size={s} color={c} />}
-            errorMessage={field(fieldState.error?.message ?? (vm.fieldError === 'emailTaken' ? 'emailTaken' : undefined))}
+            errorMessage={field(fieldState.error?.message ?? (vm.fieldError === 'emailTaken' || vm.fieldError === 'sameEmail' ? vm.fieldError : undefined))}
             testID="email-new"
           />
         )}

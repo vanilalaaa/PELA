@@ -54,6 +54,18 @@ export function finalTestStartError(e: unknown): FinalTestStartError {
   }
 }
 
+/**
+ * Lỗi khi tải trạng thái Final Test (gồm `GET …/final-test/{attemptId}/result` của lượt trượt gần nhất): 409 ATTEMPT_IN_PROGRESS
+ * (lượt chưa nộp, còn hạn) có câu riêng. App chỉ lấy kết quả của lượt đã trượt nên mã này chỉ gặp khi dữ liệu lệch.
+ */
+export type FinalTestLoadError = 'network' | 'unknown' | 'attemptInProgress';
+
+export function finalTestLoadError(e: unknown): FinalTestLoadError {
+  const err = e as { status?: number; code?: string } | null;
+  if (err?.status === 0) return 'network';
+  return err?.code === 'ATTEMPT_IN_PROGRESS' ? 'attemptInProgress' : 'unknown';
+}
+
 export const isConflict = (e: unknown) =>
   typeof e === 'object' && e !== null && ((e as { status?: number }).status === 409 || (e as { code?: string }).code === FINAL_TEST_CONFLICT);
 

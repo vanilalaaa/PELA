@@ -2,6 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { InlineAlert } from '../../../core/ui/components';
 import { formatDateTime } from '../../../core/ui/logic/dateFormat';
+import { accountAlertKey } from '../application/accountRules';
 import type { AlertState } from './useAccountViewModels';
 
 /** Banner lỗi chung của các màn tài khoản (mất mạng, quá nhiều lần, lỗi không rõ). */
@@ -23,8 +24,7 @@ export function AccountAlertView({ alert }: { alert: AlertState | null }) {
       />
     );
   }
-  const key = alert.kind === 'offline' ? 'account.alert.offline' : alert.kind === 'passwordNotSet' ? 'account.alert.passwordNotSet' : 'account.alert.unknown';
-  return <InlineAlert testID="account-alert" message={t(key)} />;
+  return <InlineAlert testID="account-alert" message={t(accountAlertKey(alert.kind))} />;
 }
 
 /** Banner thông tin khi không có mạng (PRE-2): thao tác ghi bị khóa. */

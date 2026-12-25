@@ -20,6 +20,13 @@ export interface ChallengeStores {
 /** Lý do server từ chối bài chờ khi đồng bộ nền: còn câu chưa trả lời, hoặc phiên không còn trên server. */
 export type RejectReason = 'incomplete' | 'gone';
 
+/**
+ * Câu khi phiên không nộp được vì không còn trên server (404, hoặc đồng bộ nền bị bỏ): 404 CHALLENGE_NOT_FOUND có câu riêng
+ * "không tìm thấy"; mã khác (OFFLINE_SESSION_EXPIRED, OFFLINE_SESSION_INVALID, mã lạ) giữ câu "hết hạn".
+ */
+export type GoneMessage = 'notFound' | 'expired';
+export const goneMessage = (code: unknown): GoneMessage => (code === 'CHALLENGE_NOT_FOUND' ? 'notFound' : 'expired');
+
 export type SubmitOutcome = { kind: 'graded'; result: ChallengeResult } | { kind: 'queued' };
 
 /** 422 `CHALLENGE_INCOMPLETE`: còn câu chưa trả lời. Mọi 422 đều là lỗi vĩnh viễn (gửi lại cùng đáp án vẫn bị từ chối). */
@@ -98,7 +105,8 @@ export interface ChallengeUseCases {
   /** Báo khi một bài chờ được server chấm; trả hàm huỷ theo dõi. */
   onSynced(listener: (result: ChallengeResult) => void): () => void;
   /** Báo khi đồng bộ nền bị server từ chối vĩnh viễn (404, mọi 422); trả hàm huỷ theo dõi. */
-  onRejected(listener: (sessionId: string, reason: RejectReason) => void): () => void;
+  /** `code`: mã lỗi server khi có (vd. CHALLENGE_NOT_FOUND). */
+  onRejected(listener: (sessionId: string, reason: RejectReason, code?: string) => void): () => void;
   /** Báo khi một bài chờ có kết quả cuối, dù được chấm hay bị từ chối: nơi chỉ cần bỏ nhãn "Chờ đồng bộ" nghe cái này. */
   onSettled(listener: () => void): () => void;
   /** Phiên không còn trên server (404 khi nộp): bỏ phiên và các câu đã trả lời đã lưu để mở lại phiên mới. */
@@ -113,7 +121,7 @@ export function createChallengeUseCases(
   now: () => Date = () => new Date(),
 ): ChallengeUseCases {
   const listeners = new Set<(result: ChallengeResult) => void>();
-  const rejectedListeners = new Set<(sessionId: string, reason: RejectReason) => void>();
+  const rejectedListeners = new Set<(sessionId: string, reason: RejectReason, code?: string) => void>();
   const sending = new Map<string, Promise<ChallengeResult>>();
   /** 429: không gửi lại trước mốc này (theo `Retry-After`). */
   let holdUntil = 0;
@@ -249,7 +257,7 @@ export function createChallengeUseCases(
           const cached = await stores.session.load(userId).catch(() => null);
           if (cached?.sessionId === sessionId && cached.offline) await Promise.all([stores.session.clear(), stores.progress.clear()]);
         }
-        rejectedListeners.forEach((l) => l(sessionId, reason));
+        rejectedListeners.forEach((l) => l(sessionId, reason, fate.code));
         return;
       }
       const o = fate.outcome ?? {};

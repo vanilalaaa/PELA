@@ -45,7 +45,12 @@ export function FinalTestIntroScreen() {
     return (
       <Screen>
         {back}
-        <LearningStateView kind={vm.error ?? 'loading'} onRetry={vm.retry} offlineBody={t('finalTest.offlineBody')} />
+        <LearningStateView
+          kind={vm.error === 'attemptInProgress' ? 'unknown' : (vm.error ?? 'loading')}
+          onRetry={vm.retry}
+          offlineBody={t('finalTest.offlineBody')}
+          errorBody={vm.error === 'attemptInProgress' ? t('finalTest.error.attemptInProgress') : undefined}
+        />
       </Screen>
     );
   }

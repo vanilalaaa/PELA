@@ -525,7 +525,12 @@
       "network": "Không kết nối được máy chủ. Hãy kiểm tra kết nối mạng và thử lại.",
       "unknown": "Đã có lỗi xảy ra. Hãy thử lại sau.",
       "submitNetwork": "Không thể nộp bài do mất kết nối với máy chủ. Bài làm vẫn được giữ. Vui lòng thử lại.",
-      "submit": "Không thể nộp bài. Bài làm vẫn được giữ. Vui lòng thử lại."
+      "submit": "Không thể nộp bài. Bài làm vẫn được giữ. Vui lòng thử lại.",
+      "surveyRequired": "Bạn chưa hoàn tất khảo sát. Vui lòng làm khảo sát trước khi làm bài kiểm tra xếp lớp.",
+      "toSurvey": "Làm khảo sát",
+      "notRequired": "Bạn đã được xếp bậc nên không cần làm bài kiểm tra xếp lớp nữa. Vui lòng vào học từ Trang chủ.",
+      "toHome": "Vào học",
+      "unavailable": "Bài kiểm tra xếp lớp cho trình độ của bạn chưa có đủ câu hỏi. Vui lòng thử lại sau hoặc chọn “Bắt đầu từ đầu”."
     },
     "alreadyTaken": "Bạn đã làm bài kiểm tra xếp lớp.",
     "continueToApp": "Vào học"
@@ -825,7 +830,8 @@
       "locked": "Final Test đang khóa. Vui lòng xem điều kiện mở khóa ở trên.",
       "unavailable": "Final Test của Topic này chưa có đủ câu hỏi. Vui lòng thử lại sau.",
       "network": "Không kết nối được. Kiểm tra mạng rồi thử lại.",
-      "unknown": "Hệ thống đang bận. Vui lòng thử lại sau ít phút."
+      "unknown": "Hệ thống đang bận. Vui lòng thử lại sau ít phút.",
+      "attemptInProgress": "Final Test đang làm dở nên chưa có kết quả. Vui lòng hoàn thành và nộp bài trước."
     },
     "session": {
       "eyebrow": "Final Test · {{topic}}",
@@ -1070,7 +1076,8 @@
     "toast": {
       "saved": "Đã lưu huy hiệu nổi bật",
       "max": "Chỉ có thể ghim tối đa 3 huy hiệu. Hãy bỏ ghim một huy hiệu để thay.",
-      "saveFailed": "Không thể lưu thay đổi. Huy hiệu ghim được giữ nguyên."
+      "saveFailed": "Không thể lưu thay đổi. Huy hiệu ghim được giữ nguyên.",
+      "notEarned": "Có huy hiệu chưa đạt nên chưa ghim được. Huy hiệu ghim được giữ nguyên."
     },
     "offline": "Cần kết nối mạng để ghim huy hiệu.",
     "offlineBody": "Kết nối mạng để tải danh sách huy hiệu."
@@ -1196,7 +1203,8 @@
       "tooManyWait_other": "Vui lòng thử lại sau {{count}} giây.",
       "lockedUntil": "Có thể thử lại {{time}}.",
       "tooManyLater": "Vui lòng thử lại sau ít phút.",
-      "passwordNotSet": "Tài khoản này đăng nhập bằng Google và chưa có mật khẩu nên không thực hiện được thao tác này."
+      "passwordNotSet": "Tài khoản này đăng nhập bằng Google và chưa có mật khẩu nên không thực hiện được thao tác này.",
+      "notDeletable": "Tài khoản hiện không thể xóa. Nếu bạn vừa yêu cầu xóa trên thiết bị khác, vui lòng mở lại ứng dụng để xem trạng thái tài khoản."
     },
     "error": {
       "required": "Không được để trống. Hãy nhập thông tin này.",
@@ -1297,7 +1305,8 @@
       "error": "Chưa tạo được đề. Vui lòng thử lại.",
       "offline": "Vui lòng kết nối mạng để Thỏ PELA tạo đề mới.",
       "create": "Tạo đề mới",
-      "retry": "Thử lại"
+      "retry": "Thử lại",
+      "noPrompt": "Hiện chưa tạo được đề cho chủ đề {{topic}} ở trình độ của bạn. Vui lòng thử lại sau hoặc chọn chủ đề khác."
     },
     "source": {
       "ai": "AI tạo",
@@ -1664,7 +1673,8 @@
       "queuedOnline": "Chưa gửi được bài. Bài đã lưu trên máy.",
       "send": "Gửi lại"
     },
-    "submitting": "Đang nộp bài…"
+    "submitting": "Đang nộp bài…",
+    "notFound": "Không tìm thấy phiên thử thách này nên không nộp được. Vui lòng làm lại phiên mới."
   },
   "leaderboard": {
     "title": "Xếp hạng",
