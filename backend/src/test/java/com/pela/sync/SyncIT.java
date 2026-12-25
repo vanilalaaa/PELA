@@ -590,6 +590,24 @@ class SyncIT extends PostgresIntegrationTest {
         assertThat(delta.get("config").isNull()).isTrue();
     }
 
+    /** API-88: Daily sinh offline phải dài bằng Daily online và dùng cùng luật thẻ yếu (BR-6). */
+    @Test
+    void configCarriesTheLearnersGoalAndIsSentAgainWhenItChanges() throws Exception {
+        JsonNode first = pullAll(null);
+        assertThat(first.at("/config/values").has("dailyGoalMinutes")).isTrue();
+        assertThat(first.at("/config/values/dailyGoalMinutes").isNull()).isTrue();
+        assertThat(first.at("/config/values/weakErrorCount").asInt()).isEqualTo(jdbc.queryForObject(
+                "SELECT value::text::int FROM system_setting WHERE setting_key = 'srs.weak_error_count'", Integer.class));
+
+        jdbc.update("INSERT INTO learner_profile (user_id, daily_goal_minutes) VALUES (?, 20)", userId);
+        JsonNode changed = pullAll(first.get("cursor").asText());
+        assertThat(changed.at("/config/values/dailyGoalMinutes").asInt()).isEqualTo(20);
+        assertThat(changed.at("/config/version").asText()).isNotEqualTo(first.at("/config/version").asText());
+        assertThat(changed.get("reset").asBoolean()).isFalse();
+
+        assertThat(pullAll(changed.get("cursor").asText()).get("config").isNull()).isTrue();
+    }
+
     @Test
     void pagingReturnsEveryRowOnceAndKeepsChangesMadeMeanwhile() throws Exception {
         push(lessonRecord(UUID.randomUUID(), NOW, 1));

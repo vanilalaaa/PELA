@@ -5689,17 +5689,24 @@ components:
         gửi cả `system_setting`. Server luôn chấm lại từ đáp án thô (BR-23).
       required: [version, values]
       properties:
-        version: {type: string, description: Đổi khi bất kỳ giá trị nào đổi}
+        version: {type: string, description: "Đổi khi bất kỳ giá trị nào đổi, kể cả mục tiêu phút học của learner"}
         values:
           type: object
-          required: [dailySizeByMinutes, weeklySizeByMinutes, weeklyMinWords, defaultEf, efFloor, weakGraduationEf, reinforceAfterIncorrect, starBands, generatorVersion]
+          required: [dailySizeByMinutes, weeklySizeByMinutes, dailyGoalMinutes, weeklyMinWords, defaultEf, efFloor, weakGraduationEf, weakErrorCount, reinforceAfterIncorrect, starBands, generatorVersion]
           properties:
             dailySizeByMinutes: {type: object, additionalProperties: {type: integer}, description: 'challenge.daily.size_by_minutes: số phút học mỗi ngày → số câu'}
             weeklySizeByMinutes: {type: object, additionalProperties: {type: integer}, description: challenge.weekly.size_by_minutes}
+            dailyGoalMinutes:
+              type: [integer, 'null']
+              enum: [5, 10, 20, 30, null]
+              description: |
+                Mục tiêu phút học mỗi ngày của learner, là khoá để tra `dailySizeByMinutes` và `weeklySizeByMinutes`. null khi chưa có
+                mục tiêu hoặc không có khoá tương ứng: dùng mức của khoá nhỏ nhất, như server.
             weeklyMinWords: {type: integer, description: 'challenge.weekly.min_words: ít từ hơn thì Chủ nhật phát Daily (K9)'}
             defaultEf: {type: number, description: srs.default_ef}
             efFloor: {type: number, description: srs.ef_floor}
             weakGraduationEf: {type: number, description: srs.weak_graduation_ef}
+            weakErrorCount: {type: integer, description: 'srs.weak_error_count (BR-6): thẻ chưa ôn lần nào (`lastReviewedAt` null) có `errorCount` từ mức này trở lên là thẻ yếu'}
             reinforceAfterIncorrect: {type: integer, description: srs.reinforce_after_incorrect}
             starBands:
               type: array
