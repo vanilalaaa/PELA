@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import homeFixture from '@pela/fixtures/mock/home.json';
-import { challengeCard, dayPart, overallProgress, parseHomeSummary, percent, visibleSkills } from './homeUseCases';
+import { challengeCard, dayPart, overallPercent, overallProgress, parseHomeSummary, percent, visibleSkills } from './homeUseCases';
 import type { HomeSummary } from './types';
 
 const base = homeFixture as HomeSummary;
@@ -31,7 +31,20 @@ describe('home.visibleSkills (SRS 4.2.3)', () => {
   });
 });
 
-describe('home.overallProgress (SRS 4.2.3, D2)', () => {
+describe('home.overallPercent (SRS 4.2.3, API-79)', () => {
+  it('đọc overall server trả, làm tròn như các kỹ năng', () => {
+    expect(overallPercent({ overall: { done: 1, total: 3 } })).toBe(33);
+    expect(overallPercent({ overall: { done: 2, total: 3 } })).toBe(67);
+    expect(overallPercent({ overall: { done: 0, total: 4 } })).toBe(0);
+    expect(overallPercent(base)).toBe(33);
+  });
+  it('null hoặc tổng 0 → null (ẩn vòng tiến độ)', () => {
+    expect(overallPercent({ overall: null })).toBeNull();
+    expect(overallPercent({ overall: { done: 0, total: 0 } })).toBeNull();
+  });
+});
+
+describe('home.overallProgress: tiêu đề Lộ trình (SRS 4.2.3, D2)', () => {
   const topic = (status: string) => ({ status });
   it('Topic completed ÷ Topic của cấp hiện tại', () => {
     expect(overallProgress({ cefrLevel: 'A2' }, { cefrLevel: 'A2', topics: [topic('completed'), topic('in_progress'), topic('locked')] })).toEqual({ done: 1, total: 3 });
@@ -79,5 +92,12 @@ describe('home.parseHomeSummary', () => {
     expect(parseHomeSummary(base)).toEqual(base);
     expect(parseHomeSummary({ cefrLevel: 'B1' })).toBeNull();
     expect(parseHomeSummary(null)).toBeNull();
+  });
+  it('ảnh chụp cũ (lưu trước API-79, không có overall) vẫn đọc được, overall = null nên Home ẩn vòng tiến độ', () => {
+    const { overall: _drop, ...old } = base;
+    const parsed = parseHomeSummary(old);
+    expect(parsed).toEqual({ ...base, overall: null });
+    expect(overallPercent(parsed!)).toBeNull();
+    expect(parseHomeSummary({ ...base, overall: { done: 'x' } })?.overall).toBeNull();
   });
 });

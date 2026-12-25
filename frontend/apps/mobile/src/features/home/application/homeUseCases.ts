@@ -10,10 +10,16 @@ export function percent(ratio: Ratio): number {
 
 const SKILL_ORDER: readonly SkillKey[] = ['vocabulary', 'listening', 'writing'];
 
+/** Phần trăm tổng quan trên Home: đọc `overall` server trả (API-79); null (ẩn vòng tiến độ) khi không có. */
+export function overallPercent(summary: Pick<HomeSummary, 'overall'>): number | null {
+  const o = summary.overall;
+  return o && o.total > 0 ? percent(o) : null;
+}
+
 /**
- * Tiến độ tổng quan theo SRS 4.2.3: Topic đã hoàn thành ÷ Topic của cấp hiện tại, đếm theo trạng thái server trả ở Lộ trình
- * (API-79 xin đưa vào `/home/summary`). Không có Lộ trình, Lộ trình của cấp khác (vừa đổi cấp, ảnh chụp cũ) hoặc cấp chưa có
- * Topic thì null (ẩn vòng tiến độ).
+ * Tiến độ tổng quan của một Lộ trình đang xem (tiêu đề 17 Roadmap): Topic đã hoàn thành ÷ Topic của cấp hiện tại, đếm theo
+ * trạng thái server trả, cùng công thức `overall` của `/home/summary`. Không có Lộ trình, Lộ trình của cấp khác hoặc cấp chưa
+ * có Topic thì null. Home dùng `overallPercent`.
  */
 export function overallProgress(
   summary: Pick<HomeSummary, 'cefrLevel'>,
@@ -74,7 +80,10 @@ export function parseHomeSummary(raw: unknown): HomeSummary | null {
   if (!raw || typeof raw !== 'object') return null;
   const s = raw as Partial<HomeSummary>;
   if (typeof s.cefrLevel !== 'string' || typeof s.starTotal !== 'number' || !s.skills || typeof s.skills !== 'object' || s.challenge === undefined) return null;
-  return s as HomeSummary;
+  // Ảnh chụp lưu trước API-79 không có `overall`: coi là null (ẩn vòng tiến độ tới lần tải mới), không tính lại.
+  const o = s.overall as Partial<Ratio> | null | undefined;
+  const overall = o && typeof o.done === 'number' && typeof o.total === 'number' ? { done: o.done, total: o.total } : null;
+  return { ...(s as HomeSummary), overall };
 }
 
 export interface HomeUseCases {
