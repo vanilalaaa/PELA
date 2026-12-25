@@ -484,13 +484,15 @@
       "allSources": "Tất cả nguồn",
       "reporterDeleted": "Tài khoản đã bị xóa",
       "cols": {
-        "category": "Loại",
-        "message": "Nội dung",
         "reporter": "Người gửi",
+        "category": "Loại",
         "source": "Nguồn",
+        "screen": "Màn hình / phiên bản",
         "sent": "Ngày gửi",
-        "result": "Kết quả"
+        "status": "Trạng thái"
       },
+      "version": "v{{version}}",
+      "noScreen": "Không rõ",
       "categories": {
         "bug": "Lỗi ứng dụng",
         "wrong_content": "Sai nội dung",
