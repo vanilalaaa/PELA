@@ -34,7 +34,7 @@ class FlywayMigrationIT extends PostgresIntegrationTest {
                 .extracting(MigrationInfo::getState)
                 .containsOnly(MigrationState.SUCCESS);
         assertThat(Arrays.stream(all).map(m -> m.getVersion().getVersion()))
-                .containsExactly("0.1", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39");
+                .containsExactly("0.1", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40");
     }
 
     /** Supabase mở schema public qua PostgREST: bảng không bật RLS thì anon key đọc/ghi được. */
@@ -195,6 +195,12 @@ class FlywayMigrationIT extends PostgresIntegrationTest {
         assertThat(jdbc.queryForList("SELECT name || ' v' || version || '=' || thinking_level FROM prompt_template "
                 + "WHERE thinking_level IS NOT NULL AND name <> 'writing_extraction' ORDER BY name", String.class))
                 .containsExactly("rag_question_generation v2=LOW", "writing_grading v4=LOW");
+    }
+
+    @Test
+    void v40GivesEachGradingCallTwentySeconds() {
+        assertThat(jdbc.queryForObject("SELECT value::text FROM system_setting WHERE setting_key = 'ai.grading_timeout_ms'",
+                String.class)).isEqualTo("20000");
     }
 
     @Test

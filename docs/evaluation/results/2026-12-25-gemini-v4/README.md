@@ -14,7 +14,7 @@ v4 với mức suy nghĩ mặc định (chỉ V38) là bước trung gian, đã 
 
 - Bộ test đã được dùng **3 lần** (v3, v4 mặc định, v4 LOW), và quy ước phân loại của v4 được viết **sau khi xem lỗi của v3** trên chính bộ
   này. Câu và ví dụ của bộ test không nằm trong prompt, nhưng số của v4 vẫn có thể đẹp hơn thực tế. Lần đo sau phải dùng câu mới do người rà.
-- Bài dài khoảng 300 từ vẫn có lượt quá 8 s (2/3 bài), xem [Độ trễ với bài dài](#độ-trễ-với-bài-dài).
+- Bài dài khoảng 300 từ có lượt quá 8 s (2/3 bài), nên giới hạn chờ đã tăng lên 20 s (V40), xem [Độ trễ với bài dài](#độ-trễ-với-bài-dài).
 
 ## Kết quả của cấu hình đang chạy
 
@@ -70,7 +70,7 @@ khách quan; hai lỗi này vẫn bị tính là FP trong bảng. v4 LOW không 
 
 ## Độ trễ với bài dài
 
-`ai.grading_timeout_ms` là 8000 (SI-1.2): quá giờ thì thử lại một lần rồi đưa bài vào hàng đợi. Bài đo chờ tới 60 giây để thấy thời gian thật. Prompt v4 LOW,
+Khi đo, `ai.grading_timeout_ms` là 8000 (SI-1.2): quá giờ thì thử lại một lần rồi đưa bài vào hàng đợi. Bài đo chờ tới 60 giây để thấy thời gian thật. Prompt v4 LOW,
 6 lượt gọi, 2 luồng song song:
 
 | Bài | Số từ | Độ trễ |
@@ -88,8 +88,8 @@ khách quan; hai lỗi này vẫn bị tính là FP trong bảng. v4 LOW không 
 | Khoảng 300 từ (3) | 8,2 s | 10,8 s | **2/3** |
 | Tất cả (6) | 6,7 s | 10,8 s | **2/6** |
 
-Cả 6 lượt đều trả JSON hợp lệ. Mẫu nhỏ nên chỉ đủ để thấy giới hạn 8 s là quá sát, chưa đủ để ước lượng P95. Đề xuất đổi giới hạn, **chưa áp dụng**:
-[timeout-proposal.md](timeout-proposal.md). Bài đo là `docs/evaluation/writing-grading/latency-essays.csv`, do AI soạn, không có đáp án nên không
+Cả 6 lượt đều trả JSON hợp lệ. Mẫu nhỏ nên chỉ đủ để thấy giới hạn 8 s là quá sát, chưa đủ để ước lượng P95. Giới hạn đã được
+duyệt tăng lên 20 s (V40): [timeout-proposal.md](timeout-proposal.md). Bài đo là `docs/evaluation/writing-grading/latency-essays.csv`, do AI soạn, không có đáp án nên không
 dùng để tính precision và recall.
 
 ## Cách đo

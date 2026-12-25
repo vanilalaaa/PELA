@@ -1,6 +1,6 @@
 # Đề xuất: giới hạn chờ chấm Writing 8 giây thành 20 giây
 
-**Trạng thái: chờ duyệt. Chưa sửa SRS, chưa tạo migration.**
+**Trạng thái: đã duyệt và áp dụng ngày 25/12/2026** (V40, SRS 4.3.1 bản Markdown, sơ đồ, tài liệu kiến trúc). Bản SRS `.docx` chưa sửa.
 
 ## Lý do
 
@@ -16,7 +16,7 @@ nên bài dài dễ hết giờ cả hai lần rồi vào hàng đợi; lượt 
 - Thời gian giữ bài tự tính theo setting (2 × timeout + 60 s) nên không phải sửa code.
 - PER-2 không đổi.
 
-## Migration (số tiếp theo còn trống, hiện là V40)
+## Migration (V40)
 
 ```sql
 -- SI-1.2, UC-23 E1: bài khoảng 300 từ chấm mất tới 10,8 s (docs/evaluation/results/2026-12-25-gemini-v4)
