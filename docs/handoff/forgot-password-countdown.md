@@ -1,0 +1,42 @@
+# Bàn giao: đếm ngược "Gửi lại mã" ở Quên mật khẩu (mobile)
+
+Nhánh `feature/uyen-mobile-forgot-password-countdown`, tách từ `develop` ở `a3abc83`. Chưa push, chưa mở PR. Tạm dừng ngày 25/12/2026 để làm API-88.
+
+## Đã làm
+
+| Commit | Nội dung |
+|---|---|
+| `f33da7a` refactor(mobile) | Chuyển `secondsUntil`, `countdownSeconds`, `formatMinSec` (m:ss) và hook `useSecondsLeft` từ profile sang `core`. |
+| `d91929a` test(mobile) | Server giả chặn gửi lại giống backend: cách nhau 60 giây, tối đa 5 lần mỗi giờ, 429 `OTP_RESEND_TOO_SOON` kèm `details.retryAfterSeconds` và header `Retry-After`; áp cả cho email không có tài khoản; 503 không tốn lượt. `busy@example.com` trả 503 `AUTH_PROVIDER_UNAVAILABLE`. |
+| `71ffea7` feat(mobile) | `createPasswordResetCodes` (application) lưu **thời điểm hết chờ** theo từng email (bỏ hoa thường, lưu trong bộ nhớ), không trừ từng giây. Nút "Gửi lại mã sau 0:45" khóa tới khi hết giờ. Câu riêng cho `OTP_RESEND_TOO_SOON` và cho 503. |
+| `bd3da61` docs(docs) | API-89 trong `docs/api-requests.md`; GAP-35 (bảng mã lỗi → câu hiển thị ở 44b/44c), GAP-139 (44b gặp 429 thì sang 44c); `ui/todo.md`, `ui/flow-review.md`. |
+
+## Quyết định đã chốt
+
+- **1(c):** gửi thành công (202) thì không khóa nút và không đặt sẵn số giây. Đếm ngược chỉ khi backend trả 429. Đã ghi **API-89**: đề nghị backend trả `retryAfterSeconds` trong 202 và `details.reason` trong 429.
+- **Fallback:** thiếu `details.retryAfterSeconds` thì dùng header `Retry-After`. Thiếu cả hai thì chỉ hiện câu báo, không đếm, không khóa.
+- **44b gặp 429:** chuyển sang 44c, kèm câu trung tính "Bạn vừa yêu cầu mã xác thực. Nếu mã đã nhận vẫn còn hạn, vui lòng nhập mã đó." và đếm ngược.
+- 503 hiện "Hệ thống đang bận. Vui lòng thử lại sau ít phút." và không khóa. 202 luôn hiện cùng một câu.
+- Hiển thị m:ss, tối đa khoảng 1 giờ (giới hạn 5 lần mỗi giờ).
+
+## Kiểm tra gần nhất
+
+`pnpm typecheck && pnpm lint && pnpm test && pnpm depcruise && echo ALL_GREEN` trong `frontend/`: in ALL_GREEN. mobile 149 tệp / 1133 test, admin-web 997, domain 169, api-contract 26; depcruise không vi phạm.
+
+## Thử trên máy (Huawei NLA-LX1, backend `a3abc83`)
+
+Đã thử và đạt:
+
+- **429:** gửi lại quá sớm thì nhãn "Gửi lại mã sau 0:xx" xuất hiện và bấm không có tác dụng.
+- **Vào nền:** vào nền khoảng 20 giây rồi quay lại, số giây giảm đúng thời gian đã trôi.
+- **Hết giờ:** nút mở lại khi hết giờ, gửi lại được.
+
+Đã thử với hai email giả và email thật của người thử.
+
+Còn thiếu:
+
+- **44c nhập đúng mã → 44d:** chưa thử được vì thư mã OTP không tới. Đã kiểm: tài khoản tạo bằng app, đã xác minh và đăng nhập được, nhưng backend vẫn ghi `Recovery code email failed`. Backend bỏ mất lý do Gmail từ chối, nên cần một yêu cầu backend ghi log lớp lỗi và mã trả lời SMTP (dự kiến API-90, chưa ghi) hoặc so cấu hình SMTP với máy Văn. Thư xác nhận đăng ký (Supabase gửi) thì tới bình thường.
+- **503:** chỉ thử được ở mock mode với `busy@example.com`; mới có unit test.
+- **Thiếu cả hai nguồn số giây, giới hạn 5 lần mỗi giờ:** mới có unit test.
+- Ghi chú hành vi: câu đỏ của 429 vẫn hiện sau khi nút mở lại, tới lần gửi tiếp theo.
+- Liên kết xác minh email mở ra trang không truy cập được: do Site URL / Redirect URL trong dashboard Supabase, ngoài phạm vi nhánh này.
