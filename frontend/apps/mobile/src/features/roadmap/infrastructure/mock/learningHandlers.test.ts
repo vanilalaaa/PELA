@@ -64,10 +64,13 @@ describe('server giả: học chính theo seed', () => {
     expect(tech).toMatchObject({ status: 'locked', lockReason: 'previous_topic' });
   });
 
-  it('Home: tiếp tục Daily Life bài 1/3, từ vựng 3/9 bài, tổng sao đúng sổ chung', async () => {
-    const { client } = await setup();
+  it('Home: tiếp tục Daily Life bài 1/3, từ vựng 3/9 bài, tổng quan đúng Lộ trình (API-79), tổng sao đúng sổ chung', async () => {
+    const { client, roadmap } = await setup();
     const { data } = await client.GET('/home/summary');
+    const topics = await roadmap();
+    expect(data?.overall).toEqual({ done: topics.filter((t) => t.status === 'completed').length, total: topics.length });
     expect(data).toMatchObject({
+      overall: { done: 1, total: 3 },
       cefrLevel: 'A2',
       starTotal: BASE_STAR_TOTAL,
       vocabulary: { done: 3, total: 9 },
@@ -189,7 +192,7 @@ describe('server giả: học chính theo seed', () => {
 
     server.setScenario(LEARNING_SCENARIOS.roadmapEmpty, true);
     expect((await client.GET('/roadmap')).data!.topics).toEqual([]);
-    expect((await client.GET('/home/summary')).data).toMatchObject({ vocabulary: { done: 0, total: 0 }, continueLesson: null });
+    expect((await client.GET('/home/summary')).data).toMatchObject({ overall: null, vocabulary: { done: 0, total: 0 }, continueLesson: null });
     server.setScenario(LEARNING_SCENARIOS.roadmapEmpty, false);
 
     expect((await client.GET('/home/summary')).data).not.toHaveProperty('challenge');

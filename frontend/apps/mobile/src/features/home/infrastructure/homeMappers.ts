@@ -3,13 +3,14 @@ import type { HomeSummaryDto } from '../../../core/infrastructure/http/contractT
 import type { HomeSummary } from '../application/types';
 
 /**
- * `GET /home/summary` → `HomeSummary`: Từ vựng, Nghe, Viết (API-23); kỹ năng null thì không hiện (SRS 4.2.3). Tổng quan
- * không có trong phản hồi (API-79), Home tính từ Lộ trình (`overallProgress`).
+ * `GET /home/summary` → `HomeSummary`: Từ vựng, Nghe, Viết (API-23); kỹ năng null thì không hiện (SRS 4.2.3). Tổng quan lấy
+ * đúng `overall` server trả (API-79); thiếu hoặc null thì null.
  */
 export const toHomeSummary = (dto: HomeSummaryDto): HomeSummary => ({
   cefrLevel: dto.cefrLevel as CefrLevel,
   starTotal: dto.starTotal,
   currentStreak: dto.currentStreak,
+  overall: dto.overall ?? null,
   skills: {
     // null = cấp chưa có từ / bài nghe / đề Writing: ẩn kỹ năng đó.
     ...(dto.vocabulary ? { vocabulary: dto.vocabulary } : {}),

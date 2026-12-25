@@ -11,7 +11,8 @@ import type { HomeSummaryDto } from '../../../../core/infrastructure/http/contra
 /**
  * `GET /home/summary` của server giả (SRS 4.2.3, USE-2). Mọi số lấy từ cùng nguồn với các màn khác: sổ sao và streak
  * (`learnerStats`), tiến độ học (`learningModel`), thử thách hôm nay và số thẻ đến hạn (`GET /practice/hub`), số thông
- * báo chưa đọc (`GET /notifications`). openapi chưa có kỹ năng Nghe, Viết (API-23) nên chỉ trả Từ vựng.
+ * báo chưa đọc (`GET /notifications`). `overall` như backend (API-79): Topic `completed` ÷ Topic của cấp, null khi cấp
+ * chưa có Topic.
  */
 
 export interface HomeHandlerDeps {
@@ -56,6 +57,7 @@ export function registerHomeHandlers(server: FakeServer, deps: HomeHandlerDeps):
       currentStreak: totals.currentStreak,
       dueReviewCount: hub?.dueReviewCount ?? 0,
       unreadNotificationCount: unread?.unreadCount ?? 0,
+      overall: ratio(topics.filter((t) => t.status === 'completed').length, topics.length),
       vocabulary: { done: lessons.filter((l) => l.status === 'completed').length, total: lessons.length },
       listening: ratio(
         listeningTopics.reduce((n, t) => n + t.completedCount, 0),
