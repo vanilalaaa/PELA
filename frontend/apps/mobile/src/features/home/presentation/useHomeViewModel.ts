@@ -4,7 +4,7 @@ import { useUseCases } from '../../../app/UseCasesContext';
 import { useSession } from '../../../app/session/sessionStore';
 import { useSnapshotResource } from '../../../app/hooks/useSnapshotResource';
 import { givenName } from '../../../core/ui/logic/display';
-import { challengeCard, dayPart, overallProgress, percent, visibleSkills } from '../application/homeUseCases';
+import { challengeCard, dayPart, overallPercent, visibleSkills } from '../application/homeUseCases';
 import { orderedTopics, topicView } from '../../roadmap/application/roadmapUseCases';
 
 /**
@@ -52,7 +52,6 @@ export function useHomeViewModel() {
     setRefreshing(false);
   };
 
-  const overall = data ? overallProgress(data, road.data) : null;
   const status: 'loading' | 'ready' | 'empty' | 'offline' | 'network' | 'unknown' = data
     ? visibleSkills(data).length === 0 && (topics?.length ?? 0) === 0
       ? 'empty'
@@ -73,8 +72,8 @@ export function useHomeViewModel() {
     dayPart: dayPart(now.getHours()),
     now,
     summary: data,
-    /** null: chưa có Lộ trình của cấp hiện tại hoặc cấp chưa có Topic → ẩn vòng tiến độ. */
-    overallPercent: overall ? percent(overall) : null,
+    /** Tổng quan server trả (API-79); null: cấp chưa có Topic hoặc ảnh chụp cũ chưa có trường này → ẩn vòng tiến độ. */
+    overallPercent: data ? overallPercent(data) : null,
     skills: data ? visibleSkills(data) : [],
     challenge: data ? challengeCard(data) : null,
     continueLesson: data?.continueLesson ?? null,

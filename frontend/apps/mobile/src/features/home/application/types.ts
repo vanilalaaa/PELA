@@ -13,7 +13,7 @@ export type SkillKey = 'vocabulary' | 'listening' | 'writing';
 
 /**
  * Tiến độ từng kỹ năng ở cấp hiện tại (`GET /home/summary`); thiếu = cấp chưa có nội dung kỹ năng đó (ẩn, SRS 4.2.3).
- * Tiến độ tổng quan (Topic đã xong ÷ Topic của cấp) không có trong phản hồi (API-79): tính bằng `overallProgress` từ Lộ trình.
+ * Tiến độ tổng quan nằm riêng ở `HomeSummary.overall` (API-79).
  */
 export interface SkillProgress {
   vocabulary?: Ratio;
@@ -49,6 +49,11 @@ export interface HomeSummary {
   cefrLevel: CefrLevel;
   starTotal: number;
   currentStreak: number;
+  /**
+   * Tiến độ tổng quan (SRS 4.2.3, API-79): Topic đã hoàn thành ÷ Topic của cấp hiện tại, đúng như server trả. null khi cấp
+   * chưa có Topic hoặc ảnh chụp cũ chưa có trường này (ẩn vòng tiến độ).
+   */
+  overall: Ratio | null;
   skills: SkillProgress;
   /** Thẻ SM-2 đến hạn ôn hôm nay. */
   dueReviewCount: number;
