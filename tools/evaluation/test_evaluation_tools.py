@@ -7,6 +7,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(__file__))
 import build_ab_sheet  # noqa: E402
+import grading_confusion  # noqa: E402
 import merge_ratings  # noqa: E402
 import summarize_ab  # noqa: E402
 
@@ -160,6 +161,33 @@ class SummarizeAbTest(unittest.TestCase):
 
     def test_bootstrap_interval_is_reproducible(self):
         self.assertEqual(summarize_ab.bootstrap_ci([4, 5, 4], [3, 3, 4]), summarize_ab.bootstrap_ci([4, 5, 4], [3, 3, 4]))
+
+
+class GradingConfusionTest(unittest.TestCase):
+    SENTENCES = {"001": "He is angry on me, he go away.", "002": "I like tea.", "003": "Playing in the rain is fun."}
+
+    @staticmethod
+    def row(i, expected, predicted, spans=""):
+        return {"row": i, "status": "ok", "expected_issues": expected, "predicted_issues": predicted,
+                "predicted_spans": spans}
+
+    def test_separates_wrong_category_from_invented_issues(self):
+        matrix, wrong, d = grading_confusion.analyse(self.SENTENCES, [
+            self.row("1", "word_choice:on|grammar:go", "grammar:on me|grammar:go|grammar:away"),
+            self.row("2", "", "grammar:like|style:tea")])
+        self.assertEqual(matrix[("word_choice", "grammar")], 1)
+        self.assertEqual(matrix[("grammar", "grammar")], 1)
+        self.assertEqual(matrix[("none", "style")], 1)
+        self.assertEqual([w["kind"] for w in wrong], ["a_wrong_category", "b_not_an_error", "c_clean_sentence"])
+        # style is advice: it neither finds an error nor counts as a false alarm
+        self.assertEqual((d["found"], d["expected"], d["real"], d["predicted"]), (2, 2, 2, 4))
+        self.assertEqual((d["clean_flagged"], d["clean"]), (1, 1))
+
+    def test_recorded_spans_win_over_the_first_occurrence(self):
+        _, _, d = grading_confusion.analyse(self.SENTENCES, [self.row("3", "word_choice:in", "word_choice:in", "8-10")])
+        self.assertEqual(d["found"], 1)
+        _, _, d = grading_confusion.analyse(self.SENTENCES, [self.row("3", "word_choice:in", "word_choice:in")])
+        self.assertEqual(d["found"], 0)
 
 
 if __name__ == "__main__":

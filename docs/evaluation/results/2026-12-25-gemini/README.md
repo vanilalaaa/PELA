@@ -39,4 +39,36 @@ Câu 085 được người rà ghi trước khi đo là "chấp nhận nếu AI 
 Đáp án và ngưỡng được giữ nguyên sau khi xem kết quả. Nếu sửa prompt để ghi rõ quy ước phân loại thì phải đo lại trên câu **mới**, vì
 bộ này đã dùng để tìm ra nguyên nhân.
 
+## Phân tích v3 (từ dữ liệu đã lưu, không gọi thêm Gemini)
+
+Ma trận nhầm lẫn: hàng là đáp án, cột là loại AI gán tại đúng vị trí đó. Hàng "không có" là lỗi AI báo ở chỗ đáp án không có lỗi.
+
+| Đáp án \ AI | grammar | spelling | word_choice | punctuation | repetition | style | không có |
+|---|---|---|---|---|---|---|---|
+| grammar | **40** | 0 | 0 | 0 | 0 | – | 0 |
+| spelling | 0 | **30** | 0 | 0 | 0 | – | 0 |
+| word_choice | 14 | 0 | **14** | 0 | 0 | – | 1 |
+| punctuation | 13 | 0 | 0 | **7** | 0 | – | 0 |
+| repetition | 0 | 0 | 0 | 0 | **19** | – | 0 |
+| không có | 2 | 0 | 2 | 1 | 0 | – | |
+
+Cột `style` không đo được ở v3: bài đo khi đó bỏ gợi ý `style` trước khi lưu. Từ v4 trở đi có lưu.
+
+30 lỗi grammar AI báo sai:
+
+| Nhóm | Số lỗi |
+|---|---|
+| (a) Đúng vị trí nhưng sai loại | 28 |
+| (b) Báo lỗi không có thật, trong câu có lỗi khác | 2 (câu 028 `this`; câu 072 là do server gạch nhầm chữ "on" trong "lesson") |
+| (c) Báo trên câu không có lỗi | 0 |
+
+Phát hiện lỗi không xét loại (chỉ khớp vị trí, bỏ `style`): recall **99,3%** (137/138), precision **96,7%** (148/153), câu đúng bị báo
+nhầm 1/21. Vậy v3 phát hiện tốt, chỉ yếu ở phân loại.
+
+Độ trễ một lượt chấm (144 lượt có log, gọi lần lượt): p50 7,1 s, P95 11,9 s, lâu nhất 18,3 s.
+
+Tạo lại bảng: `python tools/evaluation/grading_confusion.py docs/evaluation/writing-grading/dataset.csv
+docs/evaluation/results/2026-12-25-gemini/writing-grading-details.csv`. Tệp: `writing-grading-confusion.csv`,
+`writing-grading-detection.csv`, `writing-grading-grammar-wrong.csv`.
+
 Tệp thô: `writing-grading-results.csv`, `writing-grading-details.csv`, `latency-generate.csv`, `latency-cache-hit.csv`.
