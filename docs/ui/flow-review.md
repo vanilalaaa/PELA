@@ -106,7 +106,7 @@ Params có kiểu; id do server/client cấp. Màn kết quả nằm trong route
 | Register | – | AuthStack | 02, 03 |
 | VerifyEmail | `{ email }` | AuthStack | 04 |
 | ForgotPassword | `{ email? }` | AuthStack (cũng mở từ Settings) | 44b |
-| ForgotPasswordOtp | `{ email }` | AuthStack | 44c |
+| ForgotPasswordOtp | `{ email, notice? }` (`notice: 'resendTooSoon'` khi 44b gặp 429, GAP-139) | AuthStack | 44c |
 | ResetPassword | `{ resetToken }` | AuthStack | 44d |
 | Survey | – (bước 1–5 là state trong màn) | OnboardingStack | 09.1–09.5 |
 | SurveyAnalyzing | – | OnboardingStack | 10 |

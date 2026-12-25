@@ -22,7 +22,7 @@ export function ForgotPasswordScreen() {
   const theme = useTheme();
   const nav = useNavigation<NativeStackNavigationProp<AuthStackParamList>>();
   const { params } = useRoute<RouteProp<AuthStackParamList, 'ForgotPassword'>>();
-  const vm = useForgotPasswordViewModel((email) => nav.navigate('ForgotPasswordOtp', { email }), params?.email ?? '');
+  const vm = useForgotPasswordViewModel((email, notice) => nav.navigate('ForgotPasswordOtp', notice ? { email, notice } : { email }), params?.email ?? '');
   const msg = (client?: string, server?: string) => {
     const key = client ?? server;
     return key ? t(`auth.validation.${key}`) : undefined;

@@ -11,6 +11,8 @@ import {
   mapResetError,
   registerSchema,
   resetDeadline,
+  resendButton,
+  resendLinkText,
   resetSchema,
 } from './authForms';
 import { GoogleSignInError } from '../application';
@@ -132,7 +134,27 @@ describe('quên mật khẩu (UC-01 2.0.A2, Auth.Recover)', () => {
       fieldErrors: { email: 'invalidValue' },
     });
     expect(mapForgotError({ status: 0, code: 'NETWORK_ERROR' }).alert.key).toBe('network');
-    expect(mapForgotError({ status: 503, code: 'AUTH_PROVIDER_UNAVAILABLE' }).alert.key).toBe('providerUnavailable');
+    expect(mapForgotError({ status: 503, code: 'AUTH_PROVIDER_UNAVAILABLE' }).alert.key).toBe('serviceBusy');
+    expect(mapForgotError({ status: 503, code: 'SERVICE_UNAVAILABLE' }).alert.key).toBe('serviceBusy');
+  });
+
+  it('mapForgotError: OTP_RESEND_TOO_SOON có câu riêng, không khẳng định mã cũ còn hạn', () => {
+    const tooSoon = { status: 429, code: 'OTP_RESEND_TOO_SOON', details: { retryAfterSeconds: 45 }, retryAfterSec: 45 };
+    expect(mapForgotError(tooSoon)).toEqual({ alert: { key: 'resendTooSoon' }, fieldErrors: {} });
+  });
+
+  it('resendButton: khóa khi đang gửi hoặc còn giây chờ, mở khi hết giờ', () => {
+    expect(resendButton(0, false)).toEqual({ disabled: false, label: 'resend' });
+    expect(resendButton(45, false)).toEqual({ disabled: true, label: 'wait' });
+    expect(resendButton(45, true)).toEqual({ disabled: true, label: 'resending' });
+    expect(resendButton(0, true)).toEqual({ disabled: true, label: 'resending' });
+  });
+
+  it('resendLinkText: nhãn theo trạng thái nút; đang chờ (kể cả gần 1 giờ) ghi phút:giây', () => {
+    expect(resendLinkText(resendButton(0, false), 0)).toEqual({ key: 'auth.otp.resend' });
+    expect(resendLinkText(resendButton(45, true), 45)).toEqual({ key: 'auth.otp.resending' });
+    expect(resendLinkText(resendButton(45, false), 45)).toEqual({ key: 'auth.otp.resendIn', time: '0:45' });
+    expect(resendLinkText(resendButton(3300, false), 3300)).toEqual({ key: 'auth.otp.resendIn', time: '55:00' });
   });
 
   it('mapOtpError: INVALID_OTP (sai hoặc hết hạn) → invalidOtp', () => {

@@ -6,9 +6,11 @@ import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useSnapshotResource } from '../../../app/hooks/useSnapshotResource';
 import { useSession } from '../../../app/session/sessionStore';
 import { createSingleFlight } from '../../../core/ui/logic/singleFlight';
-import { canDelete, countdownSeconds, deletionSummary, mapAccountError, passwordChangeFailure, resendSecondsLeft, sendDeleteOtp, type AccountError } from '../application/accountRules';
+import { useSecondsLeft } from '../../../core/ui/hooks/useSecondsLeft';
+import { canDelete, deletionSummary, mapAccountError, passwordChangeFailure, sendDeleteOtp, type AccountError } from '../application/accountRules';
 import type { PendingEmailChange } from '../application/AccountRepository';
 import { learnerOutboxes, prepareLogout, type LogoutCheck } from '../application/logoutFlow';
+import { nextAfterResetRequest } from '../../auth/application';
 import {
   changeEmailSchema,
   changePasswordSchema,
@@ -24,17 +26,6 @@ import {
 /** Đồng hồ hệ thống (gọi trong handler, không lúc render). */
 const nowMs = () => Date.now();
 
-/** Đếm ngược giây đến một mốc (ms); 0 khi chưa đặt hoặc đã qua. Cập nhật mỗi giây khi còn đang đếm. */
-export function useSecondsLeft(availableAt: number | null): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (availableAt === null || availableAt <= Date.now()) return undefined;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [availableAt]);
-  return countdownSeconds(availableAt, now, Date.now());
-}
-
 export type AlertState = { kind: AccountAlert; retryAfterSec?: number | null; lockedUntil?: string | null };
 /** Thời gian chờ đi kèm banner "thử quá nhiều lần" (429 giây chờ, 423 thời điểm mở khóa). */
 const waitOf = (m: AccountError) => (m.kind === 'tooMany' ? { retryAfterSec: m.retryAfterSec, lockedUntil: m.lockedUntil } : {});
@@ -48,8 +39,8 @@ const alertKind = (m: AccountError): NonNullable<AccountAlert> =>
  * ViewModel 44 Đổi mật khẩu (Profile.Edit.Password): bước 1 kiểm mật khẩu hiện tại, bước 2 đặt mật khẩu mới.
  * Server kiểm lại mật khẩu hiện tại khi đổi; sai ở bước 2 thì quay về bước 1.
  */
-export function useChangePasswordViewModel(onChanged: () => void, onForgot: (email: string) => void) {
-  const { account, auth } = useUseCases();
+export function useChangePasswordViewModel(onChanged: () => void, onForgot: (email: string, notice?: 'resendTooSoon') => void) {
+  const { account, passwordResetCodes } = useUseCases();
   const online = useOnlineStatus();
   const email = useSession((s) => s.me?.email ?? '');
   const [step, setStep] = useState<1 | 2>(1);
@@ -114,17 +105,19 @@ export function useChangePasswordViewModel(onChanged: () => void, onForgot: (ema
     }),
   );
 
-  /** "Quên mật khẩu hiện tại?": gửi mã về email đang đăng nhập rồi sang màn nhập mã (không đăng xuất). */
+  /**
+   * "Quên mật khẩu hiện tại?": gửi mã về email đang đăng nhập rồi sang màn nhập mã (không đăng xuất). Vừa xin mã (429
+   * OTP_RESEND_TOO_SOON) cũng sang màn nhập mã, kèm câu báo và đếm ngược như 44b (GAP-139); lỗi khác báo tại chỗ.
+   */
   const forgot = () =>
     once(async () => {
       if (!online || busy || !email) return;
       setAlert(null);
       setBusy(true);
       try {
-        await auth.requestPasswordReset(email);
-        onForgot(email);
-      } catch (e) {
-        handle(e, () => undefined);
+        const next = nextAfterResetRequest(await passwordResetCodes.request(email));
+        if (next.kind === 'openOtp') onForgot(email, next.notice);
+        else handle(next.error, () => undefined);
       } finally {
         setBusy(false);
       }

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -22,6 +22,7 @@ import { useTheme } from '../../../core/ui/theme';
 import type { RootStackParamList } from '../../../app/navigation/types';
 import { AuthAlert } from '../../auth/presentation/AuthAlert';
 import { OfflineNotice } from '../../auth/presentation/OfflineNotice';
+import { ResendCodeLink } from '../../auth/presentation/ResendCodeLink';
 import { PASSWORD_MAX, resetDeadline } from '../../auth/presentation/authForms';
 import { useOtpViewModel } from '../../auth/presentation/useOtpViewModel';
 import { useResetPasswordViewModel } from '../../auth/presentation/useResetPasswordViewModel';
@@ -29,8 +30,8 @@ import { useResetPasswordViewModel } from '../../auth/presentation/useResetPassw
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 /**
- * Quên mật khẩu hiện tại, bước nhập mã (từ 44). Dùng lại ViewModel của 44c; mã gửi về email đang đăng nhập.
- * ← về 44 (giữ bước 1).
+ * Quên mật khẩu hiện tại, bước nhập mã (từ 44). Dùng lại ViewModel và link "Gửi lại mã" của 44c; mã gửi về email đang
+ * đăng nhập. 44 vừa nhận 429 thì mở màn này kèm câu báo (GAP-139). ← về 44 (giữ bước 1).
  */
 export function RecoverPasswordOtpScreen() {
   const { t } = useTranslation();
@@ -38,12 +39,15 @@ export function RecoverPasswordOtpScreen() {
   const nav = useNavigation<Nav>();
   const { params } = useRoute<RouteProp<RootStackParamList, 'RecoverPasswordOtp'>>();
   const otpRef = useRef<OtpInputHandle>(null);
-  const vm = useOtpViewModel(params.email, (ticket) =>
-    nav.navigate('RecoverPasswordReset', {
-      resetToken: ticket.resetToken,
-      email: params.email,
-      expiresAt: resetDeadline(Date.now(), ticket.expiresInSec),
-    }),
+  const vm = useOtpViewModel(
+    params.email,
+    (ticket) =>
+      nav.navigate('RecoverPasswordReset', {
+        resetToken: ticket.resetToken,
+        email: params.email,
+        expiresAt: resetDeadline(Date.now(), ticket.expiresInSec),
+      }),
+    params.notice,
   );
   return (
     <Screen
@@ -63,19 +67,13 @@ export function RecoverPasswordOtpScreen() {
       <OtpInput ref={otpRef} value={vm.code} onChange={vm.change} onComplete={(code) => void vm.verify(code)} status={vm.status} autoFocus testID="recover-otp-input" />
       {vm.alert ? <AuthAlert alert={vm.alert} /> : null}
       {vm.resent ? <InlineAlert tone="info" message={t('auth.otp.resent')} testID="recover-otp-resent" /> : null}
-      <Pressable
+      <ResendCodeLink
+        button={vm.resendButton}
+        secondsLeft={vm.resendSeconds}
+        busy={vm.resending}
         onPress={() => void vm.resend(() => otpRef.current?.focus())}
-        disabled={vm.resending}
-        accessibilityRole="button"
-        accessibilityState={{ disabled: vm.resending, busy: vm.resending }}
-        hitSlop={{ top: 11, bottom: 11 }}
-        style={styles.link}
         testID="recover-otp-resend"
-      >
-        <Text style={[theme.typeScale.bodyStrong, { color: vm.resending ? theme.colors.textTertiary : theme.colors.textLink }]}>
-          {vm.resending ? t('auth.otp.resending') : t('auth.otp.resend')}
-        </Text>
-      </Pressable>
+      />
     </Screen>
   );
 }
@@ -200,4 +198,3 @@ export function RecoverPasswordResetScreen() {
   );
 }
 
-const styles = StyleSheet.create({ link: { alignSelf: 'flex-start' } });
