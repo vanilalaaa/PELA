@@ -163,9 +163,24 @@ const EXCERPT_WORDS_SENT = 20;
 
 const invalid = (field: string, message: string) => fail(422, 'VALIDATION_FAILED', { details: [{ field, message }] });
 
+const writingSlice = (server: FakeServer) => server.slice<WritingState>('writing', () => ({ submissions: {}, rag: {}, suggestions: {} }));
+
+/**
+ * Bài giữ lại vì hết lượt chấm (`status` draft) vẫn là nháp ở backend: `WritingDraftService.delete` xóa nó
+ * (`DELETE … WHERE grading_status = 'draft'`). Dùng cho `writing_draft_delete` của `/sync/push` giả. Trả true khi đã xóa.
+ */
+export function removeHeldWritingSubmission(server: FakeServer, userId: string, submissionId: string): boolean {
+  const state = writingSlice(server);
+  const sub = state.get().submissions[submissionId];
+  if (!sub || sub.userId !== userId || sub.status !== 'draft') return false;
+  const { [submissionId]: _removed, ...rest } = state.get().submissions;
+  state.set({ ...state.get(), submissions: rest });
+  return true;
+}
+
 export function registerWritingHandlers(server: FakeServer, deps: WritingHandlerDeps): void {
   const data = WRITING_FIXTURE;
-  const state = server.slice<WritingState>('writing', () => ({ submissions: {}, rag: {}, suggestions: {} }));
+  const state = writingSlice(server);
   const stats = learnerStats(server);
   const nowIso = () => new Date(server.now()).toISOString();
 

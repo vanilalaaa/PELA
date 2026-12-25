@@ -3,7 +3,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useUseCases } from '../../../app/UseCasesContext';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useSession } from '../../../app/session/sessionStore';
-import { assistantView, choiceFromBankPrompt, failureForTopic, nextQuota, toWritingError, visibleWritingTopics, type GenerateFailure } from '../application';
+import { assistantView, choiceFromBankPrompt, discardWarnsQuotaHeld, failureForTopic, nextQuota, toWritingError, visibleWritingTopics, type GenerateFailure } from '../application';
 import type {
   GradingQuota,
   WritingBankPrompt,
@@ -13,6 +13,10 @@ import type {
   WritingPromptList,
   WritingTopic,
 } from '../application';
+
+/** Hộp xác nhận xóa nháp ở hàng "Bài nháp" (GAP-141): một nháp, hoặc tất cả (ghi số nháp). */
+export type DraftDiscardAsk = { kind: 'one'; draftId: string } | { kind: 'all'; count: number };
+export type DraftDiscardToast = { kind: 'discarded' | 'discardedAll' | 'discardFailed'; count: number; nonce: number };
 
 export type HubLoad<T> = { kind: 'loading' } | { kind: 'ready'; data: T } | { kind: 'error'; error: WritingError };
 
@@ -37,6 +41,9 @@ export function useWritingHubViewModel() {
   const [stale, setStale] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [generateFailed, setGenerateFailed] = useState<false | GenerateFailure>(false);
+  const [discardAsk, setDiscardAsk] = useState<DraftDiscardAsk | null>(null);
+  const [discarding, setDiscarding] = useState(false);
+  const [discardToast, setDiscardToast] = useState<DraftDiscardToast | null>(null);
   // Chỉ nhận kết quả của topic đang chọn (người dùng đổi topic khi lần tải trước chưa xong).
   const topicRef = useRef<string | null>(null);
   // Dữ liệu đã tải thành công gần nhất, dùng lại khi tải lại lỗi.
@@ -118,6 +125,36 @@ export function useWritingHubViewModel() {
     drafts,
     /** Tải lại nháp (tab Bài đã nộp vừa tạo lại nháp từ bài chấm hỏng, GAP-10). */
     reloadDrafts: loadDrafts,
+    /** Xóa nháp ngay ở hàng "Bài nháp" (GAP-141): nút trên từng thẻ, và "Xóa tất cả nháp (n)". */
+    discarding,
+    discardAsk,
+    /** Trong số nháp sắp xóa có nháp đang chờ lượt chấm: hộp xác nhận báo bài sẽ không được chấm nữa. */
+    discardWarnsHeld:
+      discardAsk !== null &&
+      discardWarnsQuotaHeld(discardAsk.kind === 'one' ? drafts.filter((d) => d.draftId === discardAsk.draftId) : drafts),
+    askDiscard: (draftId: string) => setDiscardAsk({ kind: 'one', draftId }),
+    askDiscardAll: () => (drafts.length > 0 ? setDiscardAsk({ kind: 'all', count: drafts.length }) : undefined),
+    cancelDiscard: () => setDiscardAsk(null),
+    /** Xác nhận: mỗi nháp một `writing_draft_delete` trong outbox (offline cũng được), rồi tải lại danh sách. */
+    confirmDiscard: async () => {
+      const ask = discardAsk;
+      setDiscardAsk(null);
+      if (!ask || !userId || discarding) return;
+      const ids = ask.kind === 'one' ? [ask.draftId] : drafts.map((d) => d.draftId);
+      setDiscarding(true);
+      const show = (kind: DraftDiscardToast['kind'], count: number) => setDiscardToast((t) => ({ kind, count, nonce: (t?.nonce ?? 0) + 1 }));
+      try {
+        const count = await writingDrafts.discardDrafts(userId, ids);
+        show(ask.kind === 'one' ? 'discarded' : 'discardedAll', count);
+      } catch {
+        show('discardFailed', 0);
+      } finally {
+        setDiscarding(false);
+        await loadDrafts();
+      }
+    },
+    discardToast,
+    clearDiscardToast: () => setDiscardToast(null),
     generating,
     generateFailed,
     /** Thẻ Trợ lý tạo đề: 4 trạng thái; Hub đang hiện lỗi có mascot thì thẻ ẩn Thỏ. */

@@ -3,7 +3,7 @@ import { useUseCases } from '../../../app/UseCasesContext';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useSession } from '../../../app/session/sessionStore';
 import type { WritingComposeParams } from '../../../app/navigation/types';
-import { checkWordCount, normalizeTitle, saveWithin, submitDraft, wordRangeOf } from '../application';
+import { canDiscardDraft, checkWordCount, discardWarnsQuotaHeld, normalizeTitle, saveWithin, shouldSaveDraft, submitDraft, wordRangeOf } from '../application';
 import type { WritingDraft, WritingError, WritingSubmitResult } from '../application';
 
 export type ComposeState =
@@ -31,12 +31,18 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
   const [savedTitle, setSavedTitle] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<WritingError | null>(null);
-  const [toast, setToast] = useState<{ kind: 'saved' | 'saveFailed'; nonce: number } | null>(null);
+  const [toast, setToast] = useState<{ kind: 'saved' | 'saveFailed' | 'discarded' | 'discardFailed'; nonce: number } | null>(null);
+  // Nháp đã có trên máy (mở từ danh sách hoặc đã lưu ít nhất một lần): mới hiện nút "Bỏ nháp" (GAP-141).
+  const [saved, setSaved] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
   // Chữ đã lưu gần nhất, để biết khi rời màn có cần lưu không.
   const [savedText, setSavedText] = useState('');
   // Đã nộp (202): không lưu nháp nữa khi rời màn. Ref để hàm lưu chạy sau khi rời màn vẫn đọc đúng.
   const [submitted, setSubmitted] = useState(false);
   const submittedRef = useRef(false);
+  // Nháp đang bỏ hoặc đã bỏ: tự lưu (app vào nền, rời màn) không được ghi lại, kể cả từ closure cũ chưa kịp vẽ lại.
+  const discardedIds = useRef(new Set<string>());
 
   useEffect(() => {
     if (!userId) return;
@@ -47,6 +53,7 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
         if (!alive) return;
         if (!found) return setState({ kind: 'missing' });
         setDraft(found);
+        setSaved(true);
         setText(found.text);
         setSavedText(found.text);
         setTitle(found.title ?? '');
@@ -70,10 +77,11 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
 
   const save = useCallback(
     async (silent: boolean): Promise<boolean> => {
-      if (!draft || !text.trim() || submittedRef.current) return true;
+      if (!draft || !shouldSaveDraft({ text, submitted: submittedRef.current, discarded: discardedIds.current.has(draft.draftId) })) return true;
       try {
         const next = await writingDrafts.saveDraft(withTitle(draft), text);
         setDraft(next);
+        setSaved(true);
         setSavedText(text);
         setSavedTitle(title);
         if (!silent) setToast((t) => ({ kind: 'saved', nonce: (t?.nonce ?? 0) + 1 }));
@@ -114,6 +122,43 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
     autoSave: () => save(true),
     toast,
     clearToast: () => setToast(null),
+    /** Nút "Bỏ nháp": nháp đã lưu, chưa nộp, không đang nộp (GAP-141). */
+    canDiscard: !discarding && canDiscardDraft({ saved, status: draft?.status ?? null, submitting, submitted }),
+    confirmDiscard,
+    /** Nháp đang chờ lượt chấm: hộp xác nhận báo bài sẽ không được chấm nữa. */
+    discardWarnsHeld: discardWarnsQuotaHeld(draft ? [draft] : []),
+    askDiscard: () => setConfirmDiscard(true),
+    cancelDiscard: () => setConfirmDiscard(false),
+    /**
+     * Xác nhận bỏ nháp: xóa trên máy và ghi `writing_draft_delete` vào outbox (offline cũng được). Ở lại màn với ô trống và
+     * một nháp mới cùng đề (id mới), để gõ tiếp không ghi đè lên nháp vừa bỏ.
+     */
+    discard: async () => {
+      setConfirmDiscard(false);
+      if (!draft || !userId || discarding) return;
+      setDiscarding(true);
+      discardedIds.current.add(draft.draftId);
+      try {
+        const done = await writingDrafts.discardDraft(userId, draft.draftId);
+        if (!done) {
+          discardedIds.current.delete(draft.draftId);
+          return;
+        }
+        setDraft(writingDrafts.newDraft(userId, draft.prompt, draft.topic));
+        setSaved(false);
+        setText('');
+        setSavedText('');
+        setTitle('');
+        setSavedTitle('');
+        setError(null);
+        setToast((t) => ({ kind: 'discarded', nonce: (t?.nonce ?? 0) + 1 }));
+      } catch {
+        discardedIds.current.delete(draft.draftId);
+        setToast((t) => ({ kind: 'discardFailed', nonce: (t?.nonce ?? 0) + 1 }));
+      } finally {
+        setDiscarding(false);
+      }
+    },
     /** Trả kết quả 202 để màn chuyển sang Đang chấm; các trường hợp khác cập nhật trạng thái màn. */
     submit: async (): Promise<WritingSubmitResult | null> => {
       if (!draft || submitting) return null;
@@ -126,6 +171,8 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
           setSubmitted(true);
           return r.result;
         }
+        // Lưu lỗi thì submitDraft trả lại đúng nháp cũ: chỉ coi là đã lưu khi có bản mới.
+        if (r.draft !== draft) setSaved(true);
         setDraft(r.draft);
         setSavedText(r.draft.text);
         setSavedTitle(title);

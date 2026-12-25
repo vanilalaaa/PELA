@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createWritingDraftUseCases, settleSubmittedDrafts, type WritingDraft, type WritingDraftStore } from './drafts';
+import { canDiscardDraft, createWritingDraftUseCases, discardWarnsQuotaHeld, settleSubmittedDrafts, shouldSaveDraft, type WritingDraft, type WritingDraftStore } from './drafts';
 import type { WritingPromptChoice } from './types';
 
 const memoryStore = (): WritingDraftStore & { rows: Map<string, WritingDraft>; ops: string[] } => {
@@ -88,6 +88,80 @@ describe('writing drafts', () => {
     expect((await uc.listDrafts('u1')).map((d) => d.draftId)).toEqual([b.draftId, a.draftId]);
     await uc.discardDraft('u1', a.draftId);
     expect((await uc.listDrafts('u1')).map((d) => d.draftId)).toEqual([b.draftId]);
+  });
+
+  describe('bỏ nháp (GAP-141)', () => {
+    it('xác nhận: xóa nháp trên máy và ghi lệnh xóa vào outbox (đồng bộ sau), giữ nháp khác; nháp giữ vì hết lượt cũng bỏ được', async () => {
+      const store = memoryStore();
+      const uc = createWritingDraftUseCases(store, sequentialIds(), () => new Date('2026-12-10T01:00:00Z'));
+      const a = await uc.saveDraft(uc.newDraft('u1', PROMPT, 'Travel'), 'first');
+      const held = await uc.holdForQuota(await uc.saveDraft(uc.newDraft('u1', null, null), 'later'), 'later');
+      store.ops.length = 0;
+      expect(await uc.discardDraft('u1', a.draftId)).toBe(true);
+      expect(await uc.discardDraft('u1', held.draftId)).toBe(true);
+      expect(store.ops).toEqual([`delete:${a.draftId}`, `delete:${held.draftId}`]);
+      expect(await uc.listDrafts('u1')).toEqual([]);
+    });
+
+    it('không bỏ được bản chụp của bài đã nộp hoặc đang chấm: trả false, không xóa, không ghi outbox', async () => {
+      const store = memoryStore();
+      const uc = createWritingDraftUseCases(store, sequentialIds(), () => new Date('2026-12-10T01:00:00Z'));
+      const sent = await uc.markSubmitted(await uc.saveDraft(uc.newDraft('u1', PROMPT, 'Travel'), 'done'), 'done');
+      store.ops.length = 0;
+      expect(await uc.discardDraft('u1', sent.draftId)).toBe(false);
+      expect(store.ops).toEqual([]);
+      expect(store.rows.get(sent.draftId)?.status).toBe('submitted');
+    });
+
+    it('xóa ở danh sách: một nháp hoặc tất cả, mỗi nháp một lệnh xóa; bỏ qua bản chụp bài đã nộp và trả số đã xóa', async () => {
+      const store = memoryStore();
+      const uc = createWritingDraftUseCases(store, sequentialIds(), () => new Date('2026-12-10T01:00:00Z'));
+      const a = await uc.saveDraft(uc.newDraft('u1', PROMPT, 'Travel'), 'one');
+      const b = await uc.saveDraft(uc.newDraft('u1', null, null), 'two');
+      const c = await uc.saveDraft(uc.newDraft('u1', PROMPT, 'Travel'), 'three');
+      const sent = await uc.markSubmitted(await uc.saveDraft(uc.newDraft('u1', PROMPT, 'Travel'), 'done'), 'done');
+      store.ops.length = 0;
+
+      // Nút trên một thẻ.
+      expect(await uc.discardDrafts('u1', [b.draftId])).toBe(1);
+      expect(store.ops).toEqual([`delete:${b.draftId}`]);
+      expect((await uc.listDrafts('u1')).map((d) => d.draftId).sort()).toEqual([a.draftId, c.draftId].sort());
+
+      // "Xóa tất cả": một id lạ lọt vào (bản chụp đã nộp) thì giữ nguyên.
+      store.ops.length = 0;
+      expect(await uc.discardDrafts('u1', [a.draftId, c.draftId, sent.draftId])).toBe(2);
+      expect(store.ops).toEqual([`delete:${a.draftId}`, `delete:${c.draftId}`]);
+      expect(await uc.listDrafts('u1')).toEqual([]);
+      expect(store.rows.get(sent.draftId)?.status).toBe('submitted');
+    });
+
+    it('nháp chờ lượt chấm: hộp xác nhận thêm câu "sẽ không được chấm nữa" (một nháp, hoặc khi "Xóa tất cả" có nháp loại này)', () => {
+      expect(discardWarnsQuotaHeld([{ status: 'quotaHeld' }])).toBe(true);
+      expect(discardWarnsQuotaHeld([{ status: 'editing' }])).toBe(false);
+      expect(discardWarnsQuotaHeld([])).toBe(false);
+      expect(discardWarnsQuotaHeld([{ status: 'editing' }, { status: 'quotaHeld' }])).toBe(true);
+    });
+
+    it('không lưu (kể cả tự lưu khi app vào nền) nháp đang bỏ hoặc vừa bỏ, bài đã nộp, hoặc ô trống', () => {
+      const base = { text: 'some words', submitted: false, discarded: false };
+      expect(shouldSaveDraft(base)).toBe(true);
+      expect(shouldSaveDraft({ ...base, discarded: true })).toBe(false);
+      expect(shouldSaveDraft({ ...base, submitted: true })).toBe(false);
+      expect(shouldSaveDraft({ ...base, text: '   ' })).toBe(false);
+    });
+
+    it('nút chỉ hiện khi nháp đã lưu, chưa nộp và không đang nộp', () => {
+      const base = { saved: true, status: 'editing' as const, submitting: false, submitted: false };
+      expect(canDiscardDraft(base)).toBe(true);
+      expect(canDiscardDraft({ ...base, status: 'quotaHeld' })).toBe(true);
+      // Nháp mới chưa lưu lần nào: chưa có gì để bỏ.
+      expect(canDiscardDraft({ ...base, saved: false })).toBe(false);
+      expect(canDiscardDraft({ ...base, status: null })).toBe(false);
+      // Bài đã nộp, đang chấm hoặc đang gửi: ẩn.
+      expect(canDiscardDraft({ ...base, status: 'submitted' })).toBe(false);
+      expect(canDiscardDraft({ ...base, submitting: true })).toBe(false);
+      expect(canDiscardDraft({ ...base, submitted: true })).toBe(false);
+    });
   });
 
   describe('bài đã nộp và chấm hỏng (GAP-10)', () => {

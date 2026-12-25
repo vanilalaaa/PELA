@@ -56,8 +56,16 @@ export interface WritingDraftUseCases {
   saveDraft(draft: WritingDraft, text: string): Promise<WritingDraft>;
   /** Hết lượt chấm (429): giữ nháp với cùng `submissionId` để nộp lại ngày sau (BR-29). */
   holdForQuota(draft: WritingDraft, text: string): Promise<WritingDraft>;
-  /** Bỏ nháp. */
-  discardDraft(userId: string, draftId: string): Promise<void>;
+  /**
+   * Bỏ nháp: xóa trên máy và ghi `writing_draft_delete` vào outbox (chạy được offline, đồng bộ như bản ghi khác). Bản chụp
+   * của bài đã nộp (`submitted`, đang chấm) không bỏ được: trả false, không đụng gì.
+   */
+  discardDraft(userId: string, draftId: string): Promise<boolean>;
+  /**
+   * "Xóa tất cả nháp" ở 39 Writing Hub (GAP-141): bỏ lần lượt từng nháp như `discardDraft` (mỗi nháp một
+   * `writing_draft_delete` trong outbox). Trả số nháp đã bỏ; lỗi ở một nháp thì dừng và ném, các nháp đã bỏ vẫn bỏ.
+   */
+  discardDrafts(userId: string, draftIds: readonly string[]): Promise<number>;
   /** Nộp thành công (202): giữ bản chụp ẩn tới khi biết kết quả chấm (GAP-10). */
   markSubmitted(draft: WritingDraft, text: string): Promise<WritingDraft>;
   /**
@@ -86,11 +94,41 @@ export async function settleSubmittedDrafts(
   return restored;
 }
 
+/**
+ * Nút "Bỏ nháp" ở 40 Soạn bài (GAP-141): chỉ khi nháp đã lưu trên máy, chưa nộp và không đang nộp. Bài đã nộp hoặc đang chấm
+ * (`submitted`) thì ẩn.
+ */
+export function canDiscardDraft(input: { saved: boolean; status: WritingDraft['status'] | null; submitting: boolean; submitted: boolean }): boolean {
+  return input.saved && input.status !== null && input.status !== 'submitted' && !input.submitting && !input.submitted;
+}
+
+/**
+ * Có lưu nháp không (lưu tay, tự lưu khi rời màn hay khi app vào nền): cần có chữ; không lưu sau khi đã nộp, và không lưu
+ * nháp đang bỏ hoặc vừa bỏ (GAP-141), kẻo tự lưu ghi lại đúng nháp người học vừa xóa.
+ */
+export function shouldSaveDraft(input: { text: string; submitted: boolean; discarded: boolean }): boolean {
+  return input.text.trim().length > 0 && !input.submitted && !input.discarded;
+}
+
+/**
+ * Hộp xác nhận bỏ nháp (GAP-141) thêm câu "đang chờ lượt chấm và sẽ không được chấm nữa" khi trong số nháp sắp bỏ có nháp giữ
+ * vì hết lượt (`quotaHeld`, BR-29): bỏ đi thì bài không còn được nộp lại để chấm.
+ */
+export function discardWarnsQuotaHeld(drafts: readonly Pick<WritingDraft, 'status'>[]): boolean {
+  return drafts.some((d) => d.status === 'quotaHeld');
+}
+
 export function createWritingDraftUseCases(store: WritingDraftStore, ids: IdGeneratorPort, now: () => Date): WritingDraftUseCases {
   const write = async (draft: WritingDraft, text: string, status: WritingDraft['status']) => {
     const next: WritingDraft = { ...draft, text, wordCount: countWords(text), status, updatedAt: now().toISOString() };
     await store.save(next, status === 'submitted' ? 'delete' : 'upsert');
     return next;
+  };
+  const discard = async (userId: string, draftId: string): Promise<boolean> => {
+    const current = await store.get(userId, draftId);
+    if (current?.status === 'submitted') return false;
+    await store.remove(userId, draftId);
+    return true;
   };
   return {
     listDrafts: (userId) => store.list(userId),
@@ -114,7 +152,12 @@ export function createWritingDraftUseCases(store: WritingDraftStore, ids: IdGene
     // Nháp đã giữ vì hết lượt mà người học sửa tiếp thì vẫn là nháp chờ nộp lại; giữ trạng thái cũ.
     saveDraft: (draft, text) => write(draft, text, draft.status),
     holdForQuota: (draft, text) => write(draft, text, 'quotaHeld'),
-    discardDraft: (userId, draftId) => store.remove(userId, draftId),
+    discardDraft: discard,
+    async discardDrafts(userId, draftIds) {
+      let done = 0;
+      for (const id of draftIds) if (await discard(userId, id)) done += 1;
+      return done;
+    },
     markSubmitted: (draft, text) => write(draft, text, 'submitted'),
     async settleSubmitted(userId, submissionId, status) {
       if (status !== 'graded' && status !== 'failed') return null;
