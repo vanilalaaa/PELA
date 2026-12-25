@@ -28,6 +28,7 @@ export function registerOnboardingHandlers(server: FakeServer, model: LevelModel
       const oriented = forced ?? mapSurveyToLevel(a);
       s.surveyAnswered = true;
       s.interests = a.interests ?? [];
+      s.dailyGoalMinutes = a.dailyGoalMinutes;
       s.orientedLevel = oriented;
       if (oriented === 'A1') {
         s.cefrLevel = 'A1';
