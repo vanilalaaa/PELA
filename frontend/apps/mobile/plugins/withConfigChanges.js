@@ -3,6 +3,7 @@
 // GAP-98: thiếu `fontScale` thì đổi cỡ chữ hệ thống làm Android tạo lại Activity; MainActivity gọi super.onCreate(null)
 // nên cây React dựng lại từ đầu và app quay về Trang chủ. Khai `fontScale` thì Activity nhận onConfigurationChanged,
 // React Native cập nhật số đo màn hình và cỡ chữ mà không dựng lại.
+// Không khai `density`: đã thử, đổi cỡ hiển thị lúc app đang chạy thì React Native cập nhật không hết, vỡ bố cục.
 const { AndroidConfig, withAndroidManifest } = require('expo/config-plugins');
 
 const DEFAULT_VALUES = ['fontScale'];
