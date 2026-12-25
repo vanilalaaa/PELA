@@ -12,6 +12,7 @@ import {
   registerSchema,
   resetDeadline,
   resendButton,
+  resendLinkText,
   resetSchema,
 } from './authForms';
 import { GoogleSignInError } from '../application';
@@ -147,6 +148,13 @@ describe('quên mật khẩu (UC-01 2.0.A2, Auth.Recover)', () => {
     expect(resendButton(45, false)).toEqual({ disabled: true, label: 'wait' });
     expect(resendButton(45, true)).toEqual({ disabled: true, label: 'resending' });
     expect(resendButton(0, true)).toEqual({ disabled: true, label: 'resending' });
+  });
+
+  it('resendLinkText: nhãn theo trạng thái nút; đang chờ (kể cả gần 1 giờ) ghi phút:giây', () => {
+    expect(resendLinkText(resendButton(0, false), 0)).toEqual({ key: 'auth.otp.resend' });
+    expect(resendLinkText(resendButton(45, true), 45)).toEqual({ key: 'auth.otp.resending' });
+    expect(resendLinkText(resendButton(45, false), 45)).toEqual({ key: 'auth.otp.resendIn', time: '0:45' });
+    expect(resendLinkText(resendButton(3300, false), 3300)).toEqual({ key: 'auth.otp.resendIn', time: '55:00' });
   });
 
   it('mapOtpError: INVALID_OTP (sai hoặc hết hạn) → invalidOtp', () => {

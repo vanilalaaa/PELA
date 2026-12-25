@@ -23,6 +23,19 @@ export type ResetCodeOutcome =
   | { kind: 'tooSoon'; availableAt: number | null }
   | { kind: 'failed'; error: unknown };
 
+/** Bước tiếp theo sau khi xin mã: mở màn nhập mã (kèm câu báo khi vừa xin mã), hoặc báo lỗi tại chỗ. */
+export type ResetCodeNext = { kind: 'openOtp'; notice?: 'resendTooSoon' } | { kind: 'failed'; error: unknown };
+
+/**
+ * Dùng chung cho 44b và "Quên mật khẩu hiện tại?" ở Cài đặt (GAP-139): 202 mở màn nhập mã; 429 cũng mở, kèm câu báo, vì mã
+ * vừa nhận có thể còn hạn và thời gian chờ đã lưu theo email để màn nhập mã đếm ngược; lỗi khác ở lại màn hiện tại.
+ */
+export function nextAfterResetRequest(outcome: ResetCodeOutcome): ResetCodeNext {
+  if (outcome.kind === 'sent') return { kind: 'openOtp' };
+  if (outcome.kind === 'tooSoon') return { kind: 'openOtp', notice: 'resendTooSoon' };
+  return { kind: 'failed', error: outcome.error };
+}
+
 export interface PasswordResetCodes {
   /** Gửi (hoặc gửi lại) mã khôi phục 6 số (Auth.Recover.Request, POST /auth/password/forgot). */
   request(email: string): Promise<ResetCodeOutcome>;

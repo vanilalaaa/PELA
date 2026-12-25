@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { countdownSeconds } from '../../../core/application/countdown';
-import { cooldownKey, createPasswordResetCodes, type ResendCooldownStore } from './passwordResetCodes';
+import { cooldownKey, createPasswordResetCodes, nextAfterResetRequest, type ResendCooldownStore } from './passwordResetCodes';
 
 const NOW = Date.parse('2026-12-10T08:00:00Z');
 const EMAIL = 'learner1@pela.local';
@@ -106,5 +106,21 @@ describe('createPasswordResetCodes (Auth.Recover.Request, POST /auth/password/fo
     const { codes } = setup(() => Promise.reject({ status: 429, code: 'TOO_MANY_REQUESTS', retryAfterSec: 30 }));
     await expect(codes.request(EMAIL)).resolves.toMatchObject({ kind: 'failed' });
     expect(codes.availableAt(EMAIL)).toBeNull();
+  });
+});
+
+describe('nextAfterResetRequest (GAP-139: 44b và "Quên mật khẩu hiện tại?" ở Cài đặt)', () => {
+  it('202 → mở màn nhập mã, không kèm câu báo', () => {
+    expect(nextAfterResetRequest({ kind: 'sent' })).toEqual({ kind: 'openOtp' });
+  });
+
+  it('429 OTP_RESEND_TOO_SOON (có hoặc không có mốc) → vẫn mở màn nhập mã kèm câu báo, mã vừa nhận có thể còn hạn', () => {
+    expect(nextAfterResetRequest({ kind: 'tooSoon', availableAt: 1_000 })).toEqual({ kind: 'openOtp', notice: 'resendTooSoon' });
+    expect(nextAfterResetRequest({ kind: 'tooSoon', availableAt: null })).toEqual({ kind: 'openOtp', notice: 'resendTooSoon' });
+  });
+
+  it('lỗi khác (503, mất mạng) → ở lại màn hiện tại với đúng lỗi đó', () => {
+    const error = { status: 503, code: 'AUTH_PROVIDER_UNAVAILABLE' };
+    expect(nextAfterResetRequest({ kind: 'failed', error })).toEqual({ kind: 'failed', error });
   });
 });

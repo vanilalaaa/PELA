@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { createSingleFlight } from '../../../core/ui/logic/singleFlight';
 import { useUseCases } from '../../../app/UseCasesContext';
+import { nextAfterResetRequest } from '../application';
 import { forgotSchema, mapForgotError, type FieldErrors, type ForgotAlert, type ForgotForm } from './authForms';
 
 /**
@@ -20,11 +21,10 @@ export function useForgotPasswordViewModel(onSent: (email: string, notice?: 'res
   const submitForm = form.handleSubmit(async ({ email }) => {
     setAlert(null);
     setServerFieldErrors({});
-    const outcome = await passwordResetCodes.request(email);
-    if (outcome.kind === 'sent') onSent(email);
-    else if (outcome.kind === 'tooSoon') onSent(email, 'resendTooSoon');
+    const next = nextAfterResetRequest(await passwordResetCodes.request(email));
+    if (next.kind === 'openOtp') onSent(email, next.notice);
     else {
-      const mapped = mapForgotError(outcome.error);
+      const mapped = mapForgotError(next.error);
       setAlert(mapped.alert);
       setServerFieldErrors(mapped.fieldErrors);
     }

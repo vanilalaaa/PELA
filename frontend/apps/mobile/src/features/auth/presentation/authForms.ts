@@ -4,6 +4,7 @@
  * Mã lỗi theo docs/api/openapi.yaml (không tự đặt mã mới).
  */
 import { z } from 'zod';
+import { formatMinSec } from '../../../core/application/countdown';
 import { readErrorWait } from '../../../core/application/errorWait';
 import { evaluatePassword } from '@pela/domain';
 import { isGoogleSignInError } from '../application';
@@ -250,4 +251,11 @@ export function resendButton(secondsLeft: number, resending: boolean): ResendBut
   if (resending) return { disabled: true, label: 'resending' };
   if (secondsLeft > 0) return { disabled: true, label: 'wait' };
   return { disabled: false, label: 'resend' };
+}
+
+/** Khóa i18n của nhãn "Gửi lại mã" theo trạng thái nút; `wait` kèm thời gian còn lại dạng phút:giây. */
+export function resendLinkText(button: ResendButton, secondsLeft: number): { key: string; time?: string } {
+  if (button.label === 'resending') return { key: 'auth.otp.resending' };
+  if (button.label === 'wait') return { key: 'auth.otp.resendIn', time: formatMinSec(secondsLeft) };
+  return { key: 'auth.otp.resend' };
 }

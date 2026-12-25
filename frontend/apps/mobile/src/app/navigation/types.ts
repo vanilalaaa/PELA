@@ -138,7 +138,7 @@ export type RootStackParamList = {
   EditProfile: undefined;
   ChangePassword: undefined;
   /** Quên mật khẩu hiện tại (từ 44): nhập mã rồi đặt mật khẩu mới, không đăng xuất. */
-  RecoverPasswordOtp: { email: string };
+  RecoverPasswordOtp: { email: string; notice?: 'resendTooSoon' };
   RecoverPasswordReset: { resetToken: string; email: string; expiresAt: string };
   ChangeEmail: undefined;
   DeleteAccount: undefined;
