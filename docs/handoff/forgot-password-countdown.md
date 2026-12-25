@@ -1,6 +1,6 @@
 # Bàn giao: đếm ngược "Gửi lại mã" ở Quên mật khẩu (mobile)
 
-Nhánh `feature/uyen-mobile-forgot-password-countdown`, tách từ `develop` ở `a3abc83`. Chưa push, chưa mở PR. Tạm dừng ngày 25/12/2026 để làm API-88.
+Nhánh `feature/uyen-mobile-forgot-password-countdown`, tách từ `develop` ở `a3abc83`. Chưa push, chưa mở PR. Tạm dừng ngày 25/12/2026 để làm API-88, thử tiếp trên máy cùng ngày sau khi sửa cấu hình gửi email.
 
 ## Đã làm
 
@@ -30,12 +30,15 @@ Nhánh `feature/uyen-mobile-forgot-password-countdown`, tách từ `develop` ở
 - **429:** gửi lại quá sớm thì nhãn "Gửi lại mã sau 0:xx" xuất hiện và bấm không có tác dụng.
 - **Vào nền:** vào nền khoảng 20 giây rồi quay lại, số giây giảm đúng thời gian đã trôi.
 - **Hết giờ:** nút mở lại khi hết giờ, gửi lại được.
+- **44c nhập đúng mã → 44d (thử lại ngày 25/12/2026):** thư mã tới hộp thư thật, nhập mã thì sang "Đặt mật khẩu mới" kèm "Đã xác thực …", đặt mật khẩu mới và đăng nhập lại được.
 
 Đã thử với hai email giả và email thật của người thử.
 
+Thư mã không tới ở lần thử đầu (backend ghi `Recovery code email failed`) là do `MAIL_FROM` trong tệp env cục bộ của backend đặt sai. Sửa giá trị và chạy lại backend thì thư tới, không cần yêu cầu backend mới (không ghi API-90). Backend chỉ đọc tệp env lúc khởi động.
+
 Còn thiếu:
 
-- **44c nhập đúng mã → 44d:** chưa thử được vì thư mã OTP không tới. Đã kiểm: tài khoản tạo bằng app, đã xác minh và đăng nhập được, nhưng backend vẫn ghi `Recovery code email failed`. Backend bỏ mất lý do Gmail từ chối, nên cần một yêu cầu backend ghi log lớp lỗi và mã trả lời SMTP (dự kiến API-90, chưa ghi) hoặc so cấu hình SMTP với máy Văn. Thư xác nhận đăng ký (Supabase gửi) thì tới bình thường.
+- **Nhập mã cũ sau khi đã gửi lại:** chưa thử trên máy vì thư của lần gửi đầu đi bằng cấu hình cũ nên không tới; mã đã nhập là mã của lần gửi lại.
 - **503:** chỉ thử được ở mock mode với `busy@example.com`; mới có unit test.
 - **Thiếu cả hai nguồn số giây, giới hạn 5 lần mỗi giờ:** mới có unit test.
 - Ghi chú hành vi: câu đỏ của 429 vẫn hiện sau khi nút mở lại, tới lần gửi tiếp theo.
