@@ -331,3 +331,9 @@ Phát hiện khi nối `GET /sync/pull` và `POST /sync/push` của mobile (ADR 
 | Id | Chỗ | UC/BR | Cần gì | Vì sao | Trạng thái |
 |---|---|---|---|---|---|
 | API-89 | `POST /auth/password/forgot` (202 và 429 `OTP_RESEND_TOO_SOON`) | Auth.Recover.Request, MNT-3 | 202 trả thêm `retryAfterSeconds` (số giây tới khi được gửi lại, theo `auth.password_reset_resend_seconds`). 429 `OTP_RESEND_TOO_SOON` thêm `details.reason` để phân biệt gửi lại quá sớm với vượt `auth.password_reset_max_per_hour` | 202 không có body nên app không biết khoảng chờ; không ghi cứng 60 giây (MNT-3), nên hiện app chỉ khóa "Gửi lại mã" sau khi gặp 429 (đếm theo `details.retryAfterSeconds`, thiếu thì `Retry-After`). Hai trường hợp 429 dùng chung một mã nên câu báo phải trung tính (GAP-35); có `reason` thì báo đúng hơn khi phải chờ gần 1 giờ. Có API-89 thì app khóa nút ngay sau khi gửi | cần đặc tả |
+
+## Bỏ nháp Writing · mobile (26/12/2026, nhánh `feature/uyen-mobile-discard-writing-draft`)
+
+| Id | Chỗ | UC/BR | Cần gì | Vì sao | Trạng thái |
+|---|---|---|---|---|---|
+| API-90 | Đồng bộ · `writing_draft_delete` của `POST /sync/push` (`SyncRecordWritingDraftDelete.payload`, `WritingDraftService.delete`) | UC-14 E1, K31 | `payload` có thêm `baseUpdatedAt` (giờ server của bản nháp máy đã thấy lần cuối, như `writing_draft`). Khi bản trên server mới hơn `baseUpdatedAt`: vẫn xóa (máy là bản mới nhất của người học), nhưng lưu bản server vào `sync_conflict` (giữ 30 ngày) và trả `conflict` thay cho `accepted` | Hiện `payload` chỉ có `draftId` và lệnh xóa chạy `DELETE … WHERE grading_status = 'draft'` không so giờ, nên không bao giờ trả `conflict`. Nháp vừa được sửa ở máy khác (bản mới hơn trên server) bị xóa mất mà không lưu vào `sync_conflict`, trái UC-14 E1 (giữ bản thua 30 ngày). Nút "Bỏ nháp" và "Xóa tất cả nháp" (GAP-141) làm trường hợp này dễ xảy ra hơn. Mobile đã lưu giờ server của từng nháp (`WatermelonDraftAcks`) nên gửi được ngay khi có trường | cần đặc tả |

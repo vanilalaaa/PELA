@@ -222,6 +222,33 @@ describe('đồng bộ nháp Writing (UC-14, K31)', () => {
     expect(await outboxRows(A)).toEqual([]);
   });
 
+  it('"Xóa tất cả nháp" lúc offline với hơn 50 nháp: mỗi nháp một lệnh xóa, gửi thành nhiều lô; server xóa đủ, không nháp nào quay lại', async () => {
+    const { serverDrafts, drafts, sync, pullOnly, tick, outboxRows } = await setup();
+    // 20 nháp đã lên server (writing.max_drafts), 35 nháp viết lúc offline chưa từng gửi.
+    for (let i = 0; i < 20; i++) await drafts.saveDraft(drafts.newDraft(A, null, null), `synced ${i}`);
+    await sync();
+    expect(serverDrafts.list(A)).toHaveLength(20);
+    tick();
+    for (let i = 0; i < 35; i++) await drafts.saveDraft(drafts.newDraft(A, null, null), `offline ${i}`);
+
+    const all = await drafts.listDrafts(A);
+    expect(all).toHaveLength(55);
+    expect(await drafts.discardDrafts(A, all.map((d) => d.draftId))).toBe(55);
+    const rows = await outboxRows(A);
+    expect(rows).toHaveLength(55);
+    expect(rows.every((r) => r.op === 'delete' && r.status === 'pending')).toBe(true);
+    await pullOnly();
+    expect(await drafts.listDrafts(A)).toEqual([]);
+
+    tick();
+    const pushed = await sync();
+    expect(pushed.batches).toBeGreaterThanOrEqual(2);
+    expect(pushed.done).toBe(55);
+    expect(serverDrafts.list(A)).toEqual([]);
+    expect(await drafts.listDrafts(A)).toEqual([]);
+    expect(await outboxRows(A)).toEqual([]);
+  });
+
   it('nháp cũ chỉ có trên máy (trước khi có đồng bộ): pull không xóa, đưa vào outbox rồi gửi lên', async () => {
     const { serverDrafts, db, drafts, sync } = await setup();
     await db.write(async () => {

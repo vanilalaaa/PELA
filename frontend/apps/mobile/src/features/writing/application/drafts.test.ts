@@ -113,6 +113,28 @@ describe('writing drafts', () => {
       expect(store.rows.get(sent.draftId)?.status).toBe('submitted');
     });
 
+    it('xóa ở danh sách: một nháp hoặc tất cả, mỗi nháp một lệnh xóa; bỏ qua bản chụp bài đã nộp và trả số đã xóa', async () => {
+      const store = memoryStore();
+      const uc = createWritingDraftUseCases(store, sequentialIds(), () => new Date('2026-12-10T01:00:00Z'));
+      const a = await uc.saveDraft(uc.newDraft('u1', PROMPT, 'Travel'), 'one');
+      const b = await uc.saveDraft(uc.newDraft('u1', null, null), 'two');
+      const c = await uc.saveDraft(uc.newDraft('u1', PROMPT, 'Travel'), 'three');
+      const sent = await uc.markSubmitted(await uc.saveDraft(uc.newDraft('u1', PROMPT, 'Travel'), 'done'), 'done');
+      store.ops.length = 0;
+
+      // Nút trên một thẻ.
+      expect(await uc.discardDrafts('u1', [b.draftId])).toBe(1);
+      expect(store.ops).toEqual([`delete:${b.draftId}`]);
+      expect((await uc.listDrafts('u1')).map((d) => d.draftId).sort()).toEqual([a.draftId, c.draftId].sort());
+
+      // "Xóa tất cả": một id lạ lọt vào (bản chụp đã nộp) thì giữ nguyên.
+      store.ops.length = 0;
+      expect(await uc.discardDrafts('u1', [a.draftId, c.draftId, sent.draftId])).toBe(2);
+      expect(store.ops).toEqual([`delete:${a.draftId}`, `delete:${c.draftId}`]);
+      expect(await uc.listDrafts('u1')).toEqual([]);
+      expect(store.rows.get(sent.draftId)?.status).toBe('submitted');
+    });
+
     it('nút chỉ hiện khi nháp đã lưu, chưa nộp và không đang nộp', () => {
       const base = { saved: true, status: 'editing' as const, submitting: false, submitted: false };
       expect(canDiscardDraft(base)).toBe(true);

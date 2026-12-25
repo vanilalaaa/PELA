@@ -384,5 +384,14 @@ describe('server giả: bỏ nháp qua đồng bộ (writing_draft_delete, GAP-1
     expect((await push.push('device-1', [del(2, id)], false)).results[0]).toMatchObject({ error: { code: 'DRAFT_ALREADY_SUBMITTED', details: { status: 'graded' } } });
 
     expect((await push.push('device-1', [del(3, '5d000000-0000-4000-8000-0000000000d9')], false)).results[0]).toMatchObject({ status: 'duplicate', error: null });
+
+    // Bài giữ lại vì hết lượt (status draft) vẫn là nháp ở backend: xóa, accepted; gửi lại thì duplicate.
+    const held = '5d000000-0000-4000-8000-0000000000d2';
+    server.setScenario(WRITING_SCENARIOS.quotaExceeded, true);
+    await expect(repo.submit(bankSubmit(held))).rejects.toMatchObject({ status: 429 });
+    server.setScenario(WRITING_SCENARIOS.quotaExceeded, false);
+    expect((await push.push('device-1', [del(4, held)], false)).results[0]).toMatchObject({ status: 'accepted', error: null });
+    await expect(repo.getSubmission(held)).rejects.toMatchObject({ status: 404 });
+    expect((await push.push('device-1', [del(5, held)], false)).results[0]).toMatchObject({ status: 'duplicate', error: null });
   });
 });

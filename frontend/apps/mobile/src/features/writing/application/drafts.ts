@@ -61,6 +61,11 @@ export interface WritingDraftUseCases {
    * của bài đã nộp (`submitted`, đang chấm) không bỏ được: trả false, không đụng gì.
    */
   discardDraft(userId: string, draftId: string): Promise<boolean>;
+  /**
+   * "Xóa tất cả nháp" ở 39 Writing Hub (GAP-141): bỏ lần lượt từng nháp như `discardDraft` (mỗi nháp một
+   * `writing_draft_delete` trong outbox). Trả số nháp đã bỏ; lỗi ở một nháp thì dừng và ném, các nháp đã bỏ vẫn bỏ.
+   */
+  discardDrafts(userId: string, draftIds: readonly string[]): Promise<number>;
   /** Nộp thành công (202): giữ bản chụp ẩn tới khi biết kết quả chấm (GAP-10). */
   markSubmitted(draft: WritingDraft, text: string): Promise<WritingDraft>;
   /**
@@ -103,6 +108,12 @@ export function createWritingDraftUseCases(store: WritingDraftStore, ids: IdGene
     await store.save(next, status === 'submitted' ? 'delete' : 'upsert');
     return next;
   };
+  const discard = async (userId: string, draftId: string): Promise<boolean> => {
+    const current = await store.get(userId, draftId);
+    if (current?.status === 'submitted') return false;
+    await store.remove(userId, draftId);
+    return true;
+  };
   return {
     listDrafts: (userId) => store.list(userId),
     getDraft: (userId, draftId) => store.get(userId, draftId),
@@ -125,11 +136,11 @@ export function createWritingDraftUseCases(store: WritingDraftStore, ids: IdGene
     // Nháp đã giữ vì hết lượt mà người học sửa tiếp thì vẫn là nháp chờ nộp lại; giữ trạng thái cũ.
     saveDraft: (draft, text) => write(draft, text, draft.status),
     holdForQuota: (draft, text) => write(draft, text, 'quotaHeld'),
-    async discardDraft(userId, draftId) {
-      const current = await store.get(userId, draftId);
-      if (current?.status === 'submitted') return false;
-      await store.remove(userId, draftId);
-      return true;
+    discardDraft: discard,
+    async discardDrafts(userId, draftIds) {
+      let done = 0;
+      for (const id of draftIds) if (await discard(userId, id)) done += 1;
+      return done;
     },
     markSubmitted: (draft, text) => write(draft, text, 'submitted'),
     async settleSubmitted(userId, submissionId, status) {

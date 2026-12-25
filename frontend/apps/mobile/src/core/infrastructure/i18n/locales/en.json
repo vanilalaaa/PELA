@@ -1360,6 +1360,17 @@
       "tabs": {
         "prompts": "Prompts",
         "submitted": "Submitted"
+      },
+      "discardOne": "Discard draft: {{title}}",
+      "discardAll": "Delete all drafts ({{count}})",
+      "discardAllTitle_one": "Delete {{count}} draft?",
+      "discardAllTitle_other": "Delete {{count}} drafts?",
+      "discardAllConfirm": "Delete all",
+      "discardToast": {
+        "discarded": "Draft discarded.",
+        "discardedAll_one": "Deleted {{count}} draft.",
+        "discardedAll_other": "Deleted {{count}} drafts.",
+        "discardFailed": "Could not delete the drafts. Please try again."
       }
     },
     "compose": {
