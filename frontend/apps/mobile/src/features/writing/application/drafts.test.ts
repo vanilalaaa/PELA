@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { canDiscardDraft, createWritingDraftUseCases, discardWarnsQuotaHeld, settleSubmittedDrafts, type WritingDraft, type WritingDraftStore } from './drafts';
+import { canDiscardDraft, createWritingDraftUseCases, discardWarnsQuotaHeld, settleSubmittedDrafts, shouldSaveDraft, type WritingDraft, type WritingDraftStore } from './drafts';
 import type { WritingPromptChoice } from './types';
 
 const memoryStore = (): WritingDraftStore & { rows: Map<string, WritingDraft>; ops: string[] } => {
@@ -142,7 +142,15 @@ describe('writing drafts', () => {
       expect(discardWarnsQuotaHeld([{ status: 'editing' }, { status: 'quotaHeld' }])).toBe(true);
     });
 
-        it('nút chỉ hiện khi nháp đã lưu, chưa nộp và không đang nộp', () => {
+    it('không lưu (kể cả tự lưu khi app vào nền) nháp đang bỏ hoặc vừa bỏ, bài đã nộp, hoặc ô trống', () => {
+      const base = { text: 'some words', submitted: false, discarded: false };
+      expect(shouldSaveDraft(base)).toBe(true);
+      expect(shouldSaveDraft({ ...base, discarded: true })).toBe(false);
+      expect(shouldSaveDraft({ ...base, submitted: true })).toBe(false);
+      expect(shouldSaveDraft({ ...base, text: '   ' })).toBe(false);
+    });
+
+    it('nút chỉ hiện khi nháp đã lưu, chưa nộp và không đang nộp', () => {
       const base = { saved: true, status: 'editing' as const, submitting: false, submitted: false };
       expect(canDiscardDraft(base)).toBe(true);
       expect(canDiscardDraft({ ...base, status: 'quotaHeld' })).toBe(true);

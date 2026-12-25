@@ -3,7 +3,7 @@ import { useUseCases } from '../../../app/UseCasesContext';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useSession } from '../../../app/session/sessionStore';
 import type { WritingComposeParams } from '../../../app/navigation/types';
-import { canDiscardDraft, checkWordCount, discardWarnsQuotaHeld, normalizeTitle, saveWithin, submitDraft, wordRangeOf } from '../application';
+import { canDiscardDraft, checkWordCount, discardWarnsQuotaHeld, normalizeTitle, saveWithin, shouldSaveDraft, submitDraft, wordRangeOf } from '../application';
 import type { WritingDraft, WritingError, WritingSubmitResult } from '../application';
 
 export type ComposeState =
@@ -41,6 +41,8 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
   // Đã nộp (202): không lưu nháp nữa khi rời màn. Ref để hàm lưu chạy sau khi rời màn vẫn đọc đúng.
   const [submitted, setSubmitted] = useState(false);
   const submittedRef = useRef(false);
+  // Nháp đang bỏ hoặc đã bỏ: tự lưu (app vào nền, rời màn) không được ghi lại, kể cả từ closure cũ chưa kịp vẽ lại.
+  const discardedIds = useRef(new Set<string>());
 
   useEffect(() => {
     if (!userId) return;
@@ -75,7 +77,7 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
 
   const save = useCallback(
     async (silent: boolean): Promise<boolean> => {
-      if (!draft || !text.trim() || submittedRef.current) return true;
+      if (!draft || !shouldSaveDraft({ text, submitted: submittedRef.current, discarded: discardedIds.current.has(draft.draftId) })) return true;
       try {
         const next = await writingDrafts.saveDraft(withTitle(draft), text);
         setDraft(next);
@@ -135,9 +137,13 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
       setConfirmDiscard(false);
       if (!draft || !userId || discarding) return;
       setDiscarding(true);
+      discardedIds.current.add(draft.draftId);
       try {
         const done = await writingDrafts.discardDraft(userId, draft.draftId);
-        if (!done) return;
+        if (!done) {
+          discardedIds.current.delete(draft.draftId);
+          return;
+        }
         setDraft(writingDrafts.newDraft(userId, draft.prompt, draft.topic));
         setSaved(false);
         setText('');
@@ -147,6 +153,7 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
         setError(null);
         setToast((t) => ({ kind: 'discarded', nonce: (t?.nonce ?? 0) + 1 }));
       } catch {
+        discardedIds.current.delete(draft.draftId);
         setToast((t) => ({ kind: 'discardFailed', nonce: (t?.nonce ?? 0) + 1 }));
       } finally {
         setDiscarding(false);

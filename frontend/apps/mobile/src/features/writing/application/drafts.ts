@@ -103,6 +103,14 @@ export function canDiscardDraft(input: { saved: boolean; status: WritingDraft['s
 }
 
 /**
+ * Có lưu nháp không (lưu tay, tự lưu khi rời màn hay khi app vào nền): cần có chữ; không lưu sau khi đã nộp, và không lưu
+ * nháp đang bỏ hoặc vừa bỏ (GAP-141), kẻo tự lưu ghi lại đúng nháp người học vừa xóa.
+ */
+export function shouldSaveDraft(input: { text: string; submitted: boolean; discarded: boolean }): boolean {
+  return input.text.trim().length > 0 && !input.submitted && !input.discarded;
+}
+
+/**
  * Hộp xác nhận bỏ nháp (GAP-141) thêm câu "đang chờ lượt chấm và sẽ không được chấm nữa" khi trong số nháp sắp bỏ có nháp giữ
  * vì hết lượt (`quotaHeld`, BR-29): bỏ đi thì bài không còn được nộp lại để chấm.
  */
