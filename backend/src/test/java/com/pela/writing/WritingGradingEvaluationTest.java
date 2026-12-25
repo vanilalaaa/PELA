@@ -64,6 +64,8 @@ class WritingGradingEvaluationTest {
             3, Path.of("../db/migrations/V8__writing_grading_prompt_v3.sql"),
             4, Path.of("../db/migrations/V38__writing_grading_prompt_v4.sql"));
     static final Path TEST_SET = Path.of("../docs/evaluation/writing-grading/dataset.csv");
+    /** Bài dài do AI soạn, không có đáp án: chỉ đọc độ trễ, không đọc Precision/Recall. */
+    static final Path LATENCY_SET = Path.of("../docs/evaluation/writing-grading/latency-essays.csv");
     static final Path DEV_SET = Path.of("../docs/evaluation/writing-grading/dev-set.csv");
     private static final List<IssueCategory> REPORTED = List.of(IssueCategory.GRAMMAR, IssueCategory.SPELLING,
             IssueCategory.WORD_CHOICE, IssueCategory.REPETITION, IssueCategory.PUNCTUATION);
@@ -128,7 +130,7 @@ class WritingGradingEvaluationTest {
         String thinking = "default".equals(requested) ? "" : requested;
         Path out = Path.of("build", "evaluation", "writing-grading-v" + version + (dev ? "-" + set : "")
                 + (thinking.isEmpty() ? "" : "-" + thinking.toLowerCase(Locale.ROOT)));
-        List<Row> all = "dev-essay".equals(set) ? essays(readDataset(DEV_SET)) : readDataset(dev ? DEV_SET : TEST_SET);
+        List<Row> all = "latency".equals(set) ? readDataset(LATENCY_SET) : "dev-essay".equals(set) ? essays(readDataset(DEV_SET)) : readDataset(dev ? DEV_SET : TEST_SET);
         List<Row> rows = dev ? all : all.stream().filter(Row::usable).toList();
         System.out.println("PER-2 dataset: " + all.size() + " rows, reviewed " + rows.size() + ", dropped "
                 + all.stream().filter(r -> "x".equals(r.reviewed())).count());

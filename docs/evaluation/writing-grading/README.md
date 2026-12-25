@@ -92,7 +92,8 @@ Windows: `.\gradlew.bat externalTest --tests "com.pela.writing.WritingGradingEva
 
 Biến tuỳ chọn:
 
-- `WRITING_EVAL_SET`: `test` (mặc định, chỉ câu đã rà), `dev`, hoặc `dev-essay` (ghép 7 câu dev thành một bài, để đo độ trễ).
+- `WRITING_EVAL_SET`: `test` (mặc định, chỉ câu đã rà), `dev`, `dev-essay` (ghép 7 câu dev thành một bài) hoặc `latency`
+  (`latency-essays.csv`: 6 bài khoảng 150 và 300 từ, không có đáp án, chỉ đọc độ trễ).
 - `WRITING_EVAL_THINKING`: mức suy nghĩ của model, vd `LOW`. Mặc định theo prompt: v4 là `LOW` (V39), v3 là
   `default` (không gửi, để model tự chọn).
 - `WRITING_EVAL_PROMPT_VERSION`: `3` hoặc `4` (mặc định).

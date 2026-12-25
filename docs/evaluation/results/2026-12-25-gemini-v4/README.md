@@ -1,87 +1,110 @@
-# PER-2: prompt chấm Writing v4 so với v3, 25/12/2026
+# PER-2: chấm Writing bằng prompt v4 + thinking LOW, 25/12/2026
 
-Model `gemini-3.8-flash`, trình độ B1, temperature 0.2. Prompt v4 ở `db/migrations/V38__writing_grading_prompt_v4.sql`. Số của v3 ở
-[2026-12-25-gemini](../2026-12-25-gemini/README.md), giữ nguyên.
+**Kết luận: cấu hình đang chạy đạt PER-2.** Cấu hình: prompt `writing_grading` v4 (V38) với `thinking_level = LOW` (V39), model
+`gemini-3.8-flash`, trình độ B1, temperature 0.2. Đo trên 147 câu:
 
-**Kết luận: v4 đạt PER-2 và được bật (V38).** Điều kiện đặt ra trước khi đo là v4 tốt hơn v3 ở tổng thể và không loại nào tụt quá 5 điểm.
-Tổng thể tốt hơn rõ, nhưng precision của `repetition` tụt 9,5 điểm (100% xuống 90,5%), tức **không đủ điều kiện thứ hai**. Người phụ trách
-đã xem số liệu và quyết định vẫn bật ngày 25/12/2026.
+- grammar: precision **93,0%**, recall **100%** (cần ≥ 85%);
+- JSON hợp lệ **147/147** (cần ≥ 98%);
+- độ trễ P95 **5,3 s**, không lượt nào quá 8 s với bài một câu;
+- không loại lỗi nào tụt so với v3, cả precision lẫn recall.
 
-## Cách đo
+v4 với mức suy nghĩ mặc định (chỉ V38) là bước trung gian, đã được thay bằng LOW vì quá chậm.
 
-1. Viết v4 theo định nghĩa ngôn ngữ học của từng loại lỗi. Ví dụ trong prompt không lấy từ bộ test hay bộ dev.
-2. Chỉnh trên bộ dev riêng 35 câu (`docs/evaluation/writing-grading/dev-set.csv`): vòng 1 đúng 29/29 lỗi và không báo nhầm, nên không
-   cần vòng 2.
-3. Commit để chốt prompt, rồi chạy bộ test 147 câu **đúng một lần** (147 lượt gọi). Không sửa prompt hay đáp án sau đó.
+**Giới hạn cần đọc cùng kết luận:**
 
-## Bộ test 147 câu
+- Bộ test đã được dùng **3 lần** (v3, v4 mặc định, v4 LOW), và quy ước phân loại của v4 được viết **sau khi xem lỗi của v3** trên chính bộ
+  này. Câu và ví dụ của bộ test không nằm trong prompt, nhưng số của v4 vẫn có thể đẹp hơn thực tế. Lần đo sau phải dùng câu mới do người rà.
+- Bài dài khoảng 300 từ vẫn có lượt quá 8 s (2/3 bài), xem [Độ trễ với bài dài](#độ-trễ-với-bài-dài).
 
-| Loại | Precision v3 | Precision v4 | Recall v3 | Recall v4 |
-|---|---|---|---|---|
-| **grammar (PER-2 ≥ 85%)** | 57,1% | **97,6%** | 100% | **100%** |
-| spelling | 100% | 100% | 100% | 100% |
-| word_choice | 87,5% | 100% | 48,3% | 96,6% |
-| repetition | 100% | **90,5%** | 100% | 100% |
-| punctuation | 87,5% | 95,2% | 35,0% | 100% |
-| Tất cả | 78,4% | 97,2% | 79,7% | 99,3% |
+## Kết quả của cấu hình đang chạy
 
-| Chỉ số khác | v3 | v4 |
-|---|---|---|
-| JSON hợp lệ (≥ 98%) | 100% (147/147) | 100% (147/147) |
-| Phát hiện lỗi không xét loại, recall | 99,3% (137/138) | 100% (138/138) |
-| Phát hiện lỗi không xét loại, precision | 96,7% (148/153) | 97,9% (138/141) |
-| Câu đúng bị báo lỗi | 1/21 | 0/21 |
-| Độ trễ p50 / P95 / lâu nhất | 7,1 / 11,9 / 18,3 s | 6,4 / 13,8 / 41,3 s |
-| Lượt lâu hơn 8 s | 46/144 (32%) | 39/147 (27%) |
-| Token trung bình mỗi lượt (vào / ra / tổng) | 526 / 312 / 1348 | 1105 / 299 / 2010 |
+n là số lỗi trong đáp án. TP: lỗi trong đáp án mà AI tìm được, đúng loại. FP: lỗi AI báo không khớp đáp án. FN: lỗi AI bỏ sót hoặc xếp sai loại.
+
+| Loại | n | TP | FP | FN | Precision | Recall |
+|---|---|---|---|---|---|---|
+| **grammar** | 40 | 40 | 3 | 0 | **93,0%** | **100%** |
+| spelling | 30 | 30 | 0 | 0 | 100% | 100% |
+| word_choice | 29 | 28 | 1 | 1 | 96,6% | 96,6% |
+| repetition | 19 | 19 | 0 | 0 | 100% | 100% |
+| punctuation | 20 | 20 | 1 | 0 | 95,2% | 100% |
+| Tất cả | 138 | 137 | 5 | 1 | 96,5% | 99,3% |
+
+Ba lỗi FP của grammar: câu 007 (`is`) và 028 (`this`) là lỗi không có thật; câu 071 (`near of`) đúng chỗ nhưng đáp án xếp `word_choice`, nên
+cũng là lỗi FN duy nhất của `word_choice`.
+
+## So với v3 và bước trung gian
+
+| Loại | n | v3: TP / FP / FN | v3: P / R | v4 mặc định: TP / FP / FN | v4 mặc định: P / R | v4 LOW: TP / FP / FN | v4 LOW: P / R |
+|---|---|---|---|---|---|---|---|
+| **grammar** | 40 | 40 / 30 / 0 | 57,1% / 100% | 40 / 1 / 0 | 97,6% / 100% | 40 / 3 / 0 | **93,0% / 100%** |
+| spelling | 30 | 30 / 0 / 0 | 100% / 100% | 30 / 0 / 0 | 100% / 100% | 30 / 0 / 0 | 100% / 100% |
+| word_choice | 29 | 14 / 2 / 15 | 87,5% / 48,3% | 28 / 0 / 1 | 100% / 96,6% | 28 / 1 / 1 | 96,6% / 96,6% |
+| repetition | 19 | 19 / 0 / 0 | 100% / 100% | 19 / 2 / 0 | 90,5% / 100% | 19 / 0 / 0 | 100% / 100% |
+| punctuation | 20 | 7 / 1 / 13 | 87,5% / 35,0% | 20 / 1 / 0 | 95,2% / 100% | 20 / 1 / 0 | 95,2% / 100% |
+| Tất cả | 138 | 110 / 33 / 28 | 78,4% / 79,7% | 137 / 4 / 1 | 97,2% / 99,3% | 137 / 5 / 1 | 96,5% / 99,3% |
+
+Precision = số lỗi AI báo đúng / tổng số lỗi AI báo. Ở `repetition`, v3 báo 29 lần, đều đúng, cho 19 lỗi vì có câu được báo nhiều chỗ; do đó
+precision "Tất cả" của v3 là 120/153, không phải TP / (TP + FP).
+
+| Chỉ số khác | v3 | v4 mặc định | v4 LOW |
+|---|---|---|---|
+| JSON hợp lệ | 147/147 | 147/147 | **147/147** |
+| Phát hiện lỗi không xét loại, recall | 137/138 | 138/138 | 138/138 |
+| Phát hiện lỗi không xét loại, precision | 148/153 | 138/141 | 139/142 |
+| Câu đúng bị báo lỗi | 1/21 | 0/21 | 0/21 |
+| Độ trễ p50 / P95 / lâu nhất | 7,1 / 11,9 / 18,3 s | 6,4 / 13,8 / 41,3 s | **3,3 / 5,3 / 8,0 s** |
+| Lượt quá 8 s | 46/144 (32%) | 39/147 (27%) | **0/147** |
+| Token trung bình mỗi lượt | 1348 | 2010 | 1410 |
+
+**Vì sao độ trễ của v3 chỉ có 144 lượt:** 3 câu đầu được gọi trước trong một lượt chạy thử để kiểm tra kết nối. Lượt đo chính dùng lại câu trả lời
+đã lưu của 3 câu đó nên không gọi lại, và độ trễ khi ấy chỉ nằm trong log của từng lượt chạy. Precision, recall và JSON vẫn tính đủ 147 câu. Ba lượt
+thử mất 5,7 đến 7,4 s; cộng vào thì p50 và P95 không đổi, số lượt quá 8 s là 46/147 (31%).
 
 v3 gọi lần lượt, v4 gọi 5 luồng song song, nên đừng so độ trễ quá sát.
 
-## Loại yếu nhất: repetition
+## Repetition: AI bắt đúng, đáp án ghi thiếu
 
-Hai lỗi thừa là `bought` (câu 089) và `wore` (câu 094). Cả hai từ đều lặp đúng 3 lần trong câu nên khớp luật "lặp ≥ 3 lần" của v4 và của
-bộ đếm trong server; đáp án chỉ ghi `bag` và `coat`. Đáp án không được sửa sau khi xem kết quả. Các lỗi còn lại: câu 067
-(`go to home`) AI ghi `grammar` vì sửa bằng cách bỏ "to"; câu 092 AI báo thêm nối câu bằng dấu phẩy, đáp án không ghi.
+Hai FP của v4 mặc định là `bought` (câu 089) và `wore` (câu 094). **AI bắt đúng:** cả hai từ đều lặp 3 lần trong câu, khớp luật "lặp ≥ 3 lần" của
+prompt và của bộ đếm trong server. Đáp án ghi thiếu vì chỉ có `bag` và `coat`. **Đáp án vẫn không sửa**, vì sửa sau khi xem kết quả sẽ làm phép đo mất
+khách quan; hai lỗi này vẫn bị tính là FP trong bảng. v4 LOW không báo hai từ này.
 
-## Giới hạn của phép đo
+## Độ trễ với bài dài
 
-- Quy ước phân loại của v4 được viết **sau khi** đã xem lỗi của v3 trên chính bộ test này. Câu và ví dụ không bị dùng lại, nhưng số v4 vẫn có
-  thể đẹp hơn thực tế. Muốn chắc thì đo thêm trên câu mới do người rà.
-- Yêu cầu ban đầu nêu một số ví dụ trùng bộ test (`interested in`, `married to`, `make/do`, `rob/steal`, `turn on the light`…). Prompt chỉ giữ
-  định nghĩa tổng quát và dùng ví dụ khác, để không lộ đáp án.
-- Bộ dev do AI soạn, chưa có người rà, chỉ dùng để chỉnh prompt.
+`ai.grading_timeout_ms` là 8000 (SI-1.2): quá giờ thì thử lại một lần rồi đưa bài vào hàng đợi. Bài đo chờ tới 60 giây để thấy thời gian thật. Prompt v4 LOW,
+6 lượt gọi, 2 luồng song song:
 
-## Vấn đề phát hiện thêm: giới hạn 8 giây
-
-`ai.grading_timeout_ms` là 8000 (SI-1.2), thử lại một lần rồi đưa vào hàng đợi. Bài đo chờ tới 60 giây nên không thấy lỗi, nhưng khi chạy
-thật khoảng 27–32% lượt gọi cho **một câu** đã quá 8 giây; bài viết dài có thể còn chậm hơn. Cả v3 và v4 đều bị. Đã xử lý bằng
-`prompt_template.thinking_level = LOW` như prompt sinh đề, kết quả ở dưới.
-
-### `thinking_level = LOW` trên bộ test: đạt, đã bật (V39)
-
-Chạy bộ test 147 câu đúng một lần với LOW, cùng prompt v4, theo quyết định của người phụ trách ngày 25/12/2026.
-
-| Loại | Precision v3 | v4 mặc định | v4 LOW | Recall v3 | v4 mặc định | v4 LOW |
-|---|---|---|---|---|---|---|
-| **grammar (≥ 85%)** | 57,1% | 97,6% | **93,0%** | 100% | 100% | **100%** |
-| spelling | 100% | 100% | 100% | 100% | 100% | 100% |
-| word_choice | 87,5% | 100% | 96,6% | 48,3% | 96,6% | 96,6% |
-| repetition | 100% | 90,5% | 100% | 100% | 100% | 100% |
-| punctuation | 87,5% | 95,2% | 95,2% | 35,0% | 100% | 100% |
-| Tất cả | 78,4% | 97,2% | 96,5% | 79,7% | 99,3% | 99,3% |
-
-| | v4 mặc định | v4 LOW |
+| Bài | Số từ | Độ trễ |
 |---|---|---|
-| Độ trễ p50 / P95 / lâu nhất | 6,4 / 13,8 / 41,3 s | 3,3 / 5,3 / 8,0 s |
-| Lượt quá 8 s | 39/147 (27%) | 0/147 |
-| JSON hợp lệ | 147/147 | 147/147 |
-| Token trung bình mỗi lượt | 2010 | 1410 |
-| Câu đúng bị báo lỗi | 0/21 | 0/21 |
+| L150-1 | 163 | 6,7 s |
+| L150-2 | 160 | 7,7 s |
+| L150-3 | 156 | 5,8 s |
+| L300-1 | 324 | **10,8 s** |
+| L300-2 | 317 | **8,2 s** |
+| L300-3 | 318 | 6,4 s |
 
-LOW đủ cả hai điều kiện đặt ra ban đầu so với v3: tốt hơn ở tổng thể và không loại nào tụt. Ba lỗi grammar sai: câu 007 (`is`) và 028
-(`this`) là lỗi không có thật; câu 071 (`near of`) sai loại. Đây là lần thứ hai bộ test được dùng cho v4, nên các lần đo sau cần câu mới.
+| Nhóm | p50 | Lâu nhất | Lượt quá 8 s |
+|---|---|---|---|
+| Khoảng 150 từ (3) | 6,7 s | 7,7 s | 0/3 |
+| Khoảng 300 từ (3) | 8,2 s | 10,8 s | **2/3** |
+| Tất cả (6) | 6,7 s | 10,8 s | **2/6** |
 
-### Thử trên bộ dev trước khi chạy bộ test
+Cả 6 lượt đều trả JSON hợp lệ. Mẫu nhỏ nên chỉ đủ để thấy giới hạn 8 s là quá sát, chưa đủ để ước lượng P95. Đề xuất đổi giới hạn, **chưa áp dụng**:
+[timeout-proposal.md](timeout-proposal.md). Bài đo là `docs/evaluation/writing-grading/latency-essays.csv`, do AI soạn, không có đáp án nên không
+dùng để tính precision và recall.
+
+## Cách đo
+
+1. Viết v4 theo định nghĩa ngôn ngữ học của từng loại lỗi. Yêu cầu ban đầu nêu một số ví dụ trùng bộ test (`interested in`, `married to`, `make/do`,
+   `rob/steal`, `turn on the light`…); prompt chỉ giữ định nghĩa tổng quát và dùng ví dụ khác, để không lộ đáp án.
+2. Chỉnh trên bộ dev riêng 35 câu (`docs/evaluation/writing-grading/dev-set.csv`, do AI soạn, chưa có người rà): vòng 1 đúng 29/29 lỗi và không báo
+   nhầm, nên không cần vòng 2.
+3. Commit để chốt prompt, rồi chạy bộ test một lần với mức suy nghĩ mặc định. Precision `repetition` tụt 9,5 điểm so với v3, quá mức 5 điểm đặt ra
+   trước; người phụ trách đã xem số liệu và quyết định vẫn bật (V38).
+4. Khoảng 27% lượt quá 8 s, nên thử LOW trên bộ dev, rồi chạy bộ test thêm một lần với LOW. LOW đủ cả hai điều kiện ban đầu so với v3 và được bật (V39).
+
+Không sửa prompt hay đáp án sau bước 2.
+
+### Thử LOW trên bộ dev
 
 Cùng prompt v4, gọi 5 luồng song song. "Bài ghép" là 5 bài, mỗi bài nối 7 câu dev (khoảng 60 từ).
 
@@ -95,9 +118,16 @@ Cùng prompt v4, gọi 5 luồng song song. "Bài ghép" là 5 bài, mỗi bài 
 | Bài ghép: precision / recall grammar | 7/7, 7/7 | 7/9, 7/7 |
 | JSON hợp lệ | 40/40 | 40/40 |
 
-- Với mức mặc định, cả 5 bài ghép đều quá 8 giây: khi chạy thật, phần lớn bài viết sẽ hết giờ ở cả hai lần gọi rồi vào hàng đợi, và lượt chấm
-  lại dùng cùng giới hạn 8 giây.
-- LOW đưa mọi lượt xuống dưới 8 giây nhưng bài khoảng 60 từ chỉ còn dư 0,7 giây; bài dài hơn vẫn có thể hết giờ.
-- LOW báo thừa vài lỗi grammar (từ lặp hai lần, dấu phẩy nối câu một lần). Bộ dev quá nhỏ để kết luận về mức 85%.
+LOW báo thừa vài lỗi grammar trên bộ dev (từ lặp hai lần, dấu phẩy nối câu một lần).
 
-Tệp thô: `writing-grading-*.csv`; vòng dev ở `dev/`, thử LOW ở `dev-low/`, bộ test với LOW ở `low/`, bài ghép ở `dev-essay/` và `dev-essay-low/`.
+## Tệp thô
+
+| Thư mục | Nội dung |
+|---|---|
+| `low/` | **Cấu hình đang chạy**, bộ test 147 câu |
+| (thư mục này) | v4 mặc định, bộ test 147 câu |
+| `latency-low/` | v4 LOW, 6 bài dài |
+| `dev/`, `dev-low/` | Bộ dev, mức mặc định và LOW |
+| `dev-essay/`, `dev-essay-low/` | Bài ghép từ bộ dev, mức mặc định và LOW |
+
+Số của v3: [2026-12-25-gemini](../2026-12-25-gemini/README.md), giữ nguyên.
