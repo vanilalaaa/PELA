@@ -9,6 +9,7 @@ import { useTheme } from '../../../core/ui/theme';
 import { APP_VERSION } from '../../../app/appInfo';
 import type { RootStackParamList } from '../../../app/navigation/types';
 import { LogoutDialog } from '../../profile/presentation/LogoutDialog';
+import { useSyncStatus } from '../../sync/presentation/useSyncStatus';
 import { settingsGroups, type SettingsRowId } from '../application/settingsRows';
 import { useSettingsViewModel } from './useSettingsViewModel';
 
@@ -35,6 +36,7 @@ export function SettingsScreen() {
   const nav = useNavigation<Nav>();
   const route = useRoute<RouteProp<RootStackParamList, 'Settings'>>();
   const vm = useSettingsViewModel();
+  const sync = useSyncStatus();
   const notice = route.params?.notice;
   const brand = theme.colors.textBrand;
 
@@ -98,6 +100,18 @@ export function SettingsScreen() {
             ))}
           </SettingsGroup>
         ))}
+        <SettingsGroup title={t('settings.group.sync')} testID="settings-group-sync">
+          <SettingsRow
+            label={t('settings.row.sync')}
+            icon={<UIIcon name="Restart" size={24} color={brand} />}
+            value={sync.label}
+            hideCaret
+            disabled={sync.running || !sync.online}
+            onPress={sync.syncNow}
+            accessibilityHint={t('settings.sync.hint')}
+            testID="settings-row-sync"
+          />
+        </SettingsGroup>
         <SettingsGroup>
           <SettingsRow
             label={t('settings.row.deleteAccount')}

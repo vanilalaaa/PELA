@@ -1,8 +1,10 @@
+import type { OutboxFate } from '../../../core/application/outboxFate';
 import { readErrorWait } from '../../../core/application/errorWait';
 import type { SnapshotStore } from '../../../core/application/snapshot';
 import type { ChallengeOutbox } from './ChallengeOutbox';
 import type { ChallengeRepository } from './ChallengeRepository';
-import { isResumable, localDay, wordsToReview, toOpenError, type ChallengeOpenError, type ChallengeProgress } from './challengeSession';
+import { buildOfflineChallenge, type OfflineChallengeSource } from './offlineChallenge';
+import { isResumable, localDay, wordsToReview, toOpenError, type ChallengeOpenError, type ChallengeProgress, type ChallengeSubmission } from './challengeSession';
 import type { ChallengeAnswer, ChallengeResult, ChallengeSession, ChallengeType, PracticeHub, ReviewWord } from './types';
 
 export interface ChallengeStores {
@@ -11,6 +13,8 @@ export interface ChallengeStores {
   session: SnapshotStore<ChallengeSession>;
   progress: SnapshotStore<ChallengeProgress>;
   outbox: ChallengeOutbox;
+  /** Dữ liệu đã kéo về để sinh Daily khi mất mạng (UC-21 A1); vắng = không sinh offline. */
+  offline?: OfflineChallengeSource;
 }
 
 /** Lý do server từ chối bài chờ khi đồng bộ nền: còn câu chưa trả lời, hoặc phiên không còn trên server. */
@@ -20,6 +24,9 @@ export type SubmitOutcome = { kind: 'graded'; result: ChallengeResult } | { kind
 
 /** 422 `CHALLENGE_INCOMPLETE`: còn câu chưa trả lời. Mọi 422 đều là lỗi vĩnh viễn (gửi lại cùng đáp án vẫn bị từ chối). */
 export const CHALLENGE_INCOMPLETE = 'CHALLENGE_INCOMPLETE';
+
+/** Mã từ chối của push nghĩa là bài thiếu câu (như 422 khi nộp thẳng): giữ bản ghi kèm mã, không gửi lại. */
+const PERMANENT_INCOMPLETE = new Set([CHALLENGE_INCOMPLETE, 'VALIDATION_FAILED']);
 /** 409: cùng ngày đã có phiên khác hoàn thành (K10); `details` = {starsEarned, correctCount, totalCount}. */
 export const ALREADY_COMPLETED = 'ALREADY_COMPLETED';
 
@@ -50,6 +57,16 @@ export function classifySubmitError(e: unknown): Fate {
   return { kind: 'keep', holdSec: null };
 }
 
+/** Phiên sinh offline của ngày trước, nộp khi đã sang ngày mới. */
+export const CHALLENGE_DAY_PASSED = 'CHALLENGE_DAY_PASSED';
+export class ChallengeDayPassedError extends Error {
+  readonly code = CHALLENGE_DAY_PASSED;
+  constructor() {
+    super(CHALLENGE_DAY_PASSED);
+    this.name = 'ChallengeDayPassedError';
+  }
+}
+
 export class ChallengeOpenFailure extends Error {
   constructor(readonly kind: ChallengeOpenError) {
     super(`Challenge open failed: ${kind}`);
@@ -71,8 +88,12 @@ export interface ChallengeUseCases {
   saveProgress(userId: string, sessionId: string, answers: ChallengeAnswer[]): Promise<void>;
   /** Ghi vào hàng chờ rồi gửi ngay nếu `online`; chấm và sao luôn do server (BR-23). */
   submit(userId: string, sessionId: string, answers: ChallengeAnswer[], online: boolean): Promise<SubmitOutcome>;
-  /** Gửi lại mọi bài chờ; trả số bài đã đồng bộ. */
-  syncPending(userId: string): Promise<number>;
+  /**
+   * Ghi số phận của một bài trong outbox sau `POST /sync/push` (UC-14): xong thì ghi kết quả chuẩn, bỏ khỏi hàng chờ và báo
+   * `onSynced`; bị từ chối vì thiếu câu (CHALLENGE_INCOMPLETE, VALIDATION_FAILED) thì ngừng gửi và báo `incomplete`; từ chối
+   * khác (phiên không còn, quá hạn, sai luật) thì bỏ và báo `gone`; lỗi tạm thì giữ lại.
+   */
+  applySyncFate(userId: string, submission: ChallengeSubmission, fate: OutboxFate): Promise<void>;
   pendingCount(userId: string): Promise<number>;
   /** Báo khi một bài chờ được server chấm; trả hàm huỷ theo dõi. */
   onSynced(listener: (result: ChallengeResult) => void): () => void;
@@ -162,6 +183,15 @@ export function createChallengeUseCases(
     async open(userId, type, online) {
       let session: ChallengeSession;
       const previous = await stores.session.load(userId).catch(() => null);
+      const today = localDay(now());
+      // Phiên sinh offline của hôm nay: làm tiếp và nộp qua sync push; server dùng cùng sessionId và itemId nên không lấy
+      // phiên của server đè lên các câu đã trả lời.
+      // Weekly sinh offline mà thiếu từ thì đã phát Daily thay (K9): mở lại đúng phiên đó.
+      const offlineToday = previous?.offline && (isResumable(previous, type, today) || (type === 'weekly' && isResumable(previous, 'daily', today)));
+      if (previous && offlineToday) {
+        const progress = await stores.progress.load(userId).catch(() => null);
+        return { session: previous, answers: progress?.sessionId === previous.sessionId ? progress.answers : [], review: previous.reviewWords ?? [] };
+      }
       try {
         session = await repo.getSession(type);
         // Server trả danh sách khi phiên đã xong (API-60); chưa có thì giữ bản đã lưu của chính phiên này (tính tạm trên máy).
@@ -170,17 +200,32 @@ export function createChallengeUseCases(
         await stores.session.save(userId, session).catch(() => undefined);
       } catch (e) {
         const kind = toOpenError(e, online);
-        const cached = previous;
-        if ((kind !== 'offline' && kind !== 'network') || !isResumable(cached, type, localDay(now()))) {
-          throw new ChallengeOpenFailure(kind);
+        if (kind !== 'offline' && kind !== 'network') throw new ChallengeOpenFailure(kind);
+        if (isResumable(previous, type, today)) {
+          session = previous;
+        } else {
+          const data = stores.offline ? await stores.offline.load(userId).catch(() => null) : null;
+          const built = data ? buildOfflineChallenge(userId, today, type, data) : null;
+          if (built?.kind !== 'built') throw new ChallengeOpenFailure(kind);
+          session = built.session;
+          await stores.session.save(userId, session);
         }
-        session = cached;
       }
       const progress = await stores.progress.load(userId).catch(() => null);
       return { session, answers: progress?.sessionId === session.sessionId ? progress.answers : [], review: session.reviewWords ?? [] };
     },
     saveProgress: (userId, sessionId, answers) => stores.progress.save(userId, { sessionId, answers }),
     async submit(userId, sessionId, answers, online) {
+      const cached = await stores.session.load(userId).catch(() => null);
+      const offlineSession = cached?.sessionId === sessionId ? cached.offline : undefined;
+      if (offlineSession) {
+        // Server chỉ nhận phiên offline nộp trong đúng ngày của phiên (OFFLINE_SESSION_INVALID): sang ngày mới thì báo ngay,
+        // không đưa vào outbox một bài chắc chắn bị từ chối.
+        if (offlineSession.challengeDate !== localDay(now())) throw new ChallengeDayPassedError();
+        // Server chưa có phiên này: chỉ nộp qua `POST /sync/push` kèm phiên (UC-21 A1), không gọi nộp thẳng.
+        await stores.outbox.enqueue(userId, { sessionId, answers, offlineSession });
+        return { kind: 'queued' };
+      }
       await stores.outbox.enqueue(userId, { sessionId, answers });
       if (!online || held()) return { kind: 'queued' };
       try {
@@ -193,22 +238,40 @@ export function createChallengeUseCases(
         throw e;
       }
     },
-    async syncPending(userId) {
-      let synced = 0;
-      for (const item of await stores.outbox.pending(userId)) {
-        if (held()) break;
-        try {
-          await send(userId, item.sessionId, item.answers);
-          synced += 1;
-        } catch (e) {
-          const fate = handleFailure(e);
-          if (fate.kind === 'incomplete') await reject(userId, item.sessionId, fate.code);
-          else if (fate.kind === 'gone') await remove(userId, item.sessionId);
-          else continue;
-          rejectedListeners.forEach((l) => l(item.sessionId, fate.kind as RejectReason));
+    async applySyncFate(userId, { sessionId, answers }, fate) {
+      if (fate.kind === 'retry' || fate.kind === 'unanswered') return;
+      if (fate.kind === 'drop') {
+        const reason: RejectReason = PERMANENT_INCOMPLETE.has(fate.code) ? 'incomplete' : 'gone';
+        if (reason === 'incomplete') await reject(userId, sessionId, fate.code);
+        else await remove(userId, sessionId);
+        if (reason === 'gone') {
+          // Phiên sinh offline bị từ chối (vd. OFFLINE_SESSION_INVALID): bỏ bản lưu để mở lại lấy phiên của server.
+          const cached = await stores.session.load(userId).catch(() => null);
+          if (cached?.sessionId === sessionId && cached.offline) await Promise.all([stores.session.clear(), stores.progress.clear()]);
         }
+        rejectedListeners.forEach((l) => l(sessionId, reason));
+        return;
       }
-      return synced;
+      const o = fate.outcome ?? {};
+      const cached = await stores.session.load(userId).catch(() => null);
+      const known = cached?.sessionId === sessionId ? cached : null;
+      const starsEarned = o.starsEarned ?? 0;
+      await settle(
+        userId,
+        {
+          sessionId,
+          type: known?.type ?? 'daily',
+          correctCount: o.correctCount ?? 0,
+          totalCount: o.totalCount ?? known?.items.length ?? 0,
+          starsEarned,
+          maxStars: Math.max(known?.maxStars ?? 5, starsEarned),
+          currentStreak: null,
+          reviewCardsUpdated: 0,
+          alreadyCompleted: fate.status === 'duplicate',
+          reviewWords: null,
+        },
+        answers,
+      );
     },
     pendingCount: async (userId) => (await stores.outbox.pending(userId)).length,
     onSynced(listener) {

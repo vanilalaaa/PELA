@@ -9,6 +9,10 @@ export const CHALLENGE_ENTITY = 'challenge_session';
 /** Khoá cũ: hàng chờ từng nằm trên `database.localStorage`, một khoá cho mỗi người dùng. */
 const legacyKey = (userId: string) => `challenge.outbox.${userId}`;
 
+/** Payload chỉ có đáp án thô (BR-23), cùng phiên do app sinh offline nếu có (UC-21 A1). */
+const payloadOf = (s: ChallengeSubmission): ChallengeSubmission =>
+  s.offlineSession ? { sessionId: s.sessionId, answers: s.answers, offlineSession: s.offlineSession } : { sessionId: s.sessionId, answers: s.answers };
+
 /** Hàng chờ trên bảng `outbox` (BR-13): payload chỉ có đáp án thô (BR-23). */
 export function createWatermelonChallengeOutbox(getDatabase: () => Promise<Database>): ChallengeOutbox {
   const rowOf = async (db: Database, userId: string, sessionId: string) =>
@@ -25,7 +29,7 @@ export function createWatermelonChallengeOutbox(getDatabase: () => Promise<Datab
       o.entityTable = CHALLENGE_ENTITY;
       o.entityId = s.sessionId;
       o.operation = 'create';
-      o.payload = { sessionId: s.sessionId, answers: s.answers } as unknown as Record<string, unknown>;
+      o.payload = payloadOf(s) as unknown as Record<string, unknown>;
       o.status = 'pending';
       o.retryCount = 0;
     });
@@ -75,7 +79,7 @@ export function createWatermelonChallengeOutbox(getDatabase: () => Promise<Datab
           return;
         }
         await row.update((o) => {
-          o.payload = { sessionId: submission.sessionId, answers: submission.answers } as unknown as Record<string, unknown>;
+          o.payload = payloadOf(submission) as unknown as Record<string, unknown>;
           o.status = 'pending';
           o.errorMessage = null;
         });

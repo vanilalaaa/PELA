@@ -3,7 +3,7 @@
  * - 'api': tính năng đã có `Api<Feature>Repository` và endpoint có trong openapi HOẶC Bảng 6.3–6.12 của tài liệu kiến trúc
  *   (DTO tạm ở `core/infrastructure/http/pendingContracts.ts`). Có EXPO_PUBLIC_API_BASE_URL thì gọi backend thật; không có
  *   (hoặc ép mock) thì chạy CÙNG repository đó trên server giả của `app/mockWiring.ts`. Không trộn mock với API trong một luồng.
- * - 'mock': tính năng chưa chuyển, chạy mock kiểu cũ (`app/legacyMocks.ts`).
+ * - 'mock': chạy server giả của `app/mockWiring.ts` (chỉ bản dev).
  * Thao tác không có trong cả openapi lẫn Bảng 6.x chỉ chạy ở mock; ở chế độ API thì ẩn hoặc dùng giá trị mặc định theo SRS.
  */
 export const FEATURES = [
@@ -63,7 +63,8 @@ export const dataSources: Record<FeatureName, DataSource> = {
   leaderboard: 'api',
   // /settings/notifications, /notifications*, /app-rating, /app-reports, /settings/help|about (openapi).
   settings: 'api',
-  sync: 'mock',
+  // GET /sync/pull (openapi, ADR 0014).
+  sync: 'api',
   // /level-change/*, /level-up-tests/* (openapi).
   level: 'api',
 };

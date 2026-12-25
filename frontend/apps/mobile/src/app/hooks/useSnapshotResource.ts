@@ -29,6 +29,18 @@ export function resetSnapshotResources() {
   inflight.clear();
 }
 
+/** Sửa dữ liệu đang giữ của các tài nguyên `names` của một người học (vd. thay tổng chuẩn sau sync push); chưa có thì bỏ qua. */
+export function patchSnapshotResources(names: readonly string[], userId: string, fn: (data: unknown) => unknown) {
+  const { states, set } = useResourceCache.getState();
+  for (const name of names) {
+    const key = `${name}:${userId}`;
+    const state = states[key];
+    if (!state || state.data === null) continue;
+    const data = fn(state.data);
+    if (data !== state.data) set(key, { ...state, data });
+  }
+}
+
 /**
  * Dữ liệu màn có ảnh chụp offline: lần đầu hiện ảnh chụp rồi làm mới; mỗi lần vào màn làm mới lại; có mạng
  * trở lại thì làm mới nếu đang hiện dữ liệu cũ hoặc lỗi. Nhiều màn cùng khoá dùng chung một lần tải.

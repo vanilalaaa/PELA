@@ -800,8 +800,6 @@
       },
       "continue": "Continue roadmap"
     },
-    "expired_one": "{{count}} offline lesson was submitted too late and was not counted. Please do it again.",
-    "expired_other": "{{count}} offline lessons were submitted too late and were not counted. Please do them again.",
     "offlineBody": "Connect to the internet to download this lesson the first time. After that you can learn offline.",
     "submitting": "Submitting…"
   },
@@ -1630,6 +1628,7 @@
     "submitFailed": "Could not submit. Your answers are kept, please try again.",
     "expired": "This challenge session has expired and cannot be submitted. Please start a new one.",
     "incomplete": "This challenge is incomplete, so it was not counted. Please answer every question and submit again.",
+    "dayPassed": "This challenge session belongs to a previous day and cannot be submitted. Please start today's session.",
     "expiredAction": "Start again",
     "done": {
       "back": "Back to Practice"
@@ -1700,7 +1699,8 @@
       "level": "Level",
       "notifications": "Notifications",
       "privacy": "Privacy",
-      "support": "Support"
+      "support": "Support",
+      "sync": "Data"
     },
     "row": {
       "editProfile": "Edit profile",
@@ -1715,7 +1715,8 @@
       "help": "Help",
       "about": "About",
       "deleteAccount": "Delete account",
-      "logout": "Log out"
+      "logout": "Log out",
+      "sync": "Sync data"
     },
     "value": {
       "on": "On",
@@ -1827,6 +1828,14 @@
       "sentBody": "Thank you. The PELA team will review your report.",
       "queuedTitle": "Report saved",
       "queuedBody": "The report will be sent automatically when the device is online."
+    },
+    "sync": {
+      "syncing": "Syncing",
+      "offline": "No connection",
+      "never": "Not synced yet",
+      "failed": "Could not sync",
+      "at": "At {{time}}",
+      "hint": "Tap to sync now"
     }
   },
   "streak": {
@@ -1905,6 +1914,20 @@
     "delete": {
       "generic": "Some data has not been synced. If you delete your account now, this data will be lost.",
       "listed": "Some data has not been synced: {{list}}. If you delete your account now, this data will be lost."
+    }
+  },
+  "sync": {
+    "rejected": {
+      "expired_one": "{{count}} offline session was submitted too late and was not counted. Please do it again.",
+      "expired_other": "{{count}} offline sessions were submitted too late and were not counted. Please do them again.",
+      "invalid_one": "{{count}} offline session was not accepted by the server and was not counted. Please do it again.",
+      "invalid_other": "{{count}} offline sessions were not accepted by the server and were not counted. Please do them again.",
+      "report_one": "{{count}} problem report could not be sent because the server rejected it. Please send it again if the problem persists.",
+      "report_other": "{{count}} problem reports could not be sent because the server rejected them. Please send them again if the problem persists.",
+      "draftCopy_one": "{{count}} Writing draft was updated from the server. The earlier content on this device was kept as a separate draft. Please open your drafts list to review it.",
+      "draftCopy_other": "{{count}} Writing drafts were updated from the server. The earlier content on this device was kept as separate drafts. Please open your drafts list to review them.",
+      "draftHeld_one": "{{count}} Writing draft could not be saved to the server. It is still on this device. Please open it and save it again later.",
+      "draftHeld_other": "{{count}} Writing drafts could not be saved to the server. They are still on this device. Please open them and save them again later."
     }
   }
 }

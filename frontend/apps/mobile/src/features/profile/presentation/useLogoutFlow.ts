@@ -10,13 +10,13 @@ import { learnerOutboxes, prepareLogout, type LogoutCheck } from '../application
  */
 export function useLogoutFlow(online: boolean) {
   const { logout } = useSessionActions();
-  const { lesson, listening, challenge, settings } = useUseCases();
+  const { lesson, listening, challenge, settings, sync } = useUseCases();
   const userId = useSession((s) => s.me?.userId ?? null);
   const [state, setState] = useState<LogoutCheck | 'checking' | null>(null);
 
   const request = async () => {
     setState('checking');
-    setState(userId ? await prepareLogout({ online, ...learnerOutboxes(userId, { lesson, listening, challenge, settings }) }) : { kind: 'clear' });
+    setState(userId ? await prepareLogout({ online, ...learnerOutboxes(userId, { lesson, listening, challenge, settings }, () => sync.worker.request('manual')) }) : { kind: 'clear' });
   };
 
   return {
