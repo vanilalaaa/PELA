@@ -57,4 +57,23 @@ bộ đếm trong server; đáp án chỉ ghi `bag` và `coat`. Đáp án không
 thật khoảng 27–32% lượt gọi cho **một câu** đã quá 8 giây; bài viết dài có thể còn chậm hơn. Cả v3 và v4 đều bị. Hướng cần thử là đặt
 `prompt_template.thinking_level = LOW` như prompt sinh đề, nhưng phải đo lại độ chính xác trước khi dùng.
 
-Tệp thô: `writing-grading-*.csv`; vòng dev ở `dev/`.
+### Thử `thinking_level = LOW` trên bộ dev (chưa áp dụng)
+
+Cùng prompt v4, gọi 5 luồng song song. "Bài ghép" là 5 bài, mỗi bài nối 7 câu dev (khoảng 60 từ).
+
+| | Mặc định | LOW |
+|---|---|---|
+| 35 câu đơn: p50 / P95 | 6,7 / 10,0 s | **3,3 / 4,1 s** |
+| 35 câu đơn: lượt quá 8 s | 6/35 | **0/35** |
+| 5 bài ghép: p50 / lâu nhất | 12,6 / 18,5 s | **7,0 / 7,3 s** |
+| 5 bài ghép: lượt quá 8 s | **5/5** | **0/5** |
+| Câu đơn: precision / recall grammar | 7/7, 7/7 | 7/8, 7/7 |
+| Bài ghép: precision / recall grammar | 7/7, 7/7 | 7/9, 7/7 |
+| JSON hợp lệ | 40/40 | 40/40 |
+
+- Với mức mặc định, cả 5 bài ghép đều quá 8 giây: khi chạy thật, phần lớn bài viết sẽ hết giờ ở cả hai lần gọi rồi vào hàng đợi, và lượt chấm
+  lại dùng cùng giới hạn 8 giây.
+- LOW đưa mọi lượt xuống dưới 8 giây nhưng bài khoảng 60 từ chỉ còn dư 0,7 giây; bài dài hơn vẫn có thể hết giờ.
+- LOW báo thừa vài lỗi grammar (từ lặp hai lần, dấu phẩy nối câu một lần). Bộ dev quá nhỏ để kết luận về mức 85%.
+
+Tệp thô: `writing-grading-*.csv`; vòng dev ở `dev/`, thử LOW ở `dev-low/`, bài ghép ở `dev-essay/` và `dev-essay-low/`.

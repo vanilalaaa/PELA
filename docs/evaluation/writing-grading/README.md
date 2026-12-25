@@ -91,7 +91,8 @@ Windows: `.\gradlew.bat externalTest --tests "com.pela.writing.WritingGradingEva
 
 Biến tuỳ chọn:
 
-- `WRITING_EVAL_SET`: `test` (mặc định, chỉ câu đã rà) hoặc `dev`.
+- `WRITING_EVAL_SET`: `test` (mặc định, chỉ câu đã rà), `dev`, hoặc `dev-essay` (ghép 7 câu dev thành một bài, để đo độ trễ).
+- `WRITING_EVAL_THINKING`: mức suy nghĩ của model, vd `LOW`. Để trống là mặc định của model, như prompt đang chạy.
 - `WRITING_EVAL_PROMPT_VERSION`: `3` hoặc `4` (mặc định).
 - `WRITING_EVAL_PARALLEL`: số lượt gọi cùng lúc (mặc định 1).
 - `WRITING_EVAL_LEVEL`: trình độ learner.

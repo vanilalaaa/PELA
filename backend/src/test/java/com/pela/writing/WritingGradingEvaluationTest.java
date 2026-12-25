@@ -121,9 +121,12 @@ class WritingGradingEvaluationTest {
         String level = config("WRITING_EVAL_LEVEL", "B1");
         int version = Integer.parseInt(config("WRITING_EVAL_PROMPT_VERSION", "4"));
         // Bộ dev chỉ để chỉnh prompt, không kết luận PER-2, nên được dùng cả câu chưa có người rà
-        boolean dev = "dev".equals(config("WRITING_EVAL_SET", "test"));
-        Path out = Path.of("build", "evaluation", "writing-grading-v" + version + (dev ? "-dev" : ""));
-        List<Row> all = readDataset(dev ? DEV_SET : TEST_SET);
+        String set = config("WRITING_EVAL_SET", "test");
+        boolean dev = !"test".equals(set);
+        String thinking = config("WRITING_EVAL_THINKING", "");
+        Path out = Path.of("build", "evaluation", "writing-grading-v" + version + (dev ? "-" + set : "")
+                + (thinking.isEmpty() ? "" : "-" + thinking.toLowerCase(Locale.ROOT)));
+        List<Row> all = "dev-essay".equals(set) ? essays(readDataset(DEV_SET)) : readDataset(dev ? DEV_SET : TEST_SET);
         List<Row> rows = dev ? all : all.stream().filter(Row::usable).toList();
         System.out.println("PER-2 dataset: " + all.size() + " rows, reviewed " + rows.size() + ", dropped "
                 + all.stream().filter(r -> "x".equals(r.reviewed())).count());
@@ -134,11 +137,13 @@ class WritingGradingEvaluationTest {
         Files.createDirectories(out);
         Path cacheFile = out.resolve("writing-grading-cache.jsonl");
         Map<String, Prediction> cache = readCache(cacheFile);
-        PromptTemplate template = promptFromMigration(version);
+        PromptTemplate migrated = promptFromMigration(version);
+        PromptTemplate template = thinking.isEmpty() ? migrated : new PromptTemplate(migrated.name(), version,
+                migrated.systemText(), migrated.body(), migrated.responseSchema(), migrated.temperature(), thinking);
         GeminiLlmAdapter llm = adapter(apiKey, template);
         // Sửa prompt thì không dùng lại câu trả lời của bản trước
         String prefix = String.join("|", config("GEMINI_BASE_URL", ""), model, "v" + version,
-                Integer.toHexString((template.systemText() + template.body()).hashCode()), level, "");
+                Integer.toHexString((template.systemText() + template.body()).hashCode()), level, thinking, "");
         int parallel = Integer.parseInt(config("WRITING_EVAL_PARALLEL", "1"));
         Map<String, AiCallException> failed = new ConcurrentHashMap<>();
         AtomicBoolean stopped = new AtomicBoolean();
@@ -398,6 +403,22 @@ class WritingGradingEvaluationTest {
         PromptTemplatePort prompts = name -> Optional.of(template);
         return new GeminiLlmAdapter(client, prompts, settings, Validation.buildDefaultValidatorFactory().getValidator(),
                 json);
+    }
+
+    /** Ghép 7 câu dev thành một bài, để đo độ trễ gần với bài viết thật hơn là một câu. */
+    private static List<Row> essays(List<Row> rows) {
+        List<Row> essays = new ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            int offset = i;
+            if (offset >= rows.size() / 7) {
+                break;
+            }
+            // Lấy cách quãng để mỗi bài có đủ các loại lỗi
+            List<Row> part = java.util.stream.IntStream.range(0, 7).mapToObj(k -> rows.get(offset + k * (rows.size() / 7))).toList();
+            essays.add(new Row("e" + (i + 1), part.stream().map(Row::sentence).collect(Collectors.joining(" ")),
+                    part.stream().flatMap(r -> r.expected().stream()).toList(), ""));
+        }
+        return essays;
     }
 
     static List<Row> readDataset(Path path) throws IOException {
