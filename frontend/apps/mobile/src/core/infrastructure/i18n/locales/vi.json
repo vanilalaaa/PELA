@@ -360,7 +360,7 @@
       "resend": "Gửi lại mã",
       "resending": "Đang gửi lại mã…",
       "resendIn": "Gửi lại mã sau {{time}}",
-      "resent": "Mã mới đã được gửi. Hãy kiểm tra email.",
+      "resent": "Mã mới đã được gửi. Vui lòng kiểm tra email.",
       "submit": "Tiếp tục"
     },
     "reset": {
