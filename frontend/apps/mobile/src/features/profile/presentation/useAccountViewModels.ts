@@ -6,7 +6,8 @@ import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useSnapshotResource } from '../../../app/hooks/useSnapshotResource';
 import { useSession } from '../../../app/session/sessionStore';
 import { createSingleFlight } from '../../../core/ui/logic/singleFlight';
-import { canDelete, countdownSeconds, deletionSummary, mapAccountError, passwordChangeFailure, resendSecondsLeft, sendDeleteOtp, type AccountError } from '../application/accountRules';
+import { useSecondsLeft } from '../../../core/ui/hooks/useSecondsLeft';
+import { canDelete, deletionSummary, mapAccountError, passwordChangeFailure, sendDeleteOtp, type AccountError } from '../application/accountRules';
 import type { PendingEmailChange } from '../application/AccountRepository';
 import { learnerOutboxes, prepareLogout, type LogoutCheck } from '../application/logoutFlow';
 import {
@@ -23,17 +24,6 @@ import {
 
 /** Đồng hồ hệ thống (gọi trong handler, không lúc render). */
 const nowMs = () => Date.now();
-
-/** Đếm ngược giây đến một mốc (ms); 0 khi chưa đặt hoặc đã qua. Cập nhật mỗi giây khi còn đang đếm. */
-export function useSecondsLeft(availableAt: number | null): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (availableAt === null || availableAt <= Date.now()) return undefined;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [availableAt]);
-  return countdownSeconds(availableAt, now, Date.now());
-}
 
 export type AlertState = { kind: AccountAlert; retryAfterSec?: number | null; lockedUntil?: string | null };
 /** Thời gian chờ đi kèm banner "thử quá nhiều lần" (429 giây chờ, 423 thời điểm mở khóa). */
