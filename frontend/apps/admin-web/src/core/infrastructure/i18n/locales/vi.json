@@ -237,6 +237,9 @@
       "registeredFrom": "Đăng ký từ ngày",
       "registeredTo": "Đăng ký đến ngày",
       "noLevel": "Chưa xếp",
+      "copyEmail": "Sao chép email {{email}}",
+      "emailCopied": "Đã sao chép email.",
+      "copyFailed": "Không sao chép được email. Vui lòng thử lại.",
       "empty": "Chưa có tài khoản người học",
       "emptyBody": "Khi người học đăng ký trên ứng dụng, tài khoản sẽ hiện ở đây.",
       "viewDetail": "Xem chi tiết"
