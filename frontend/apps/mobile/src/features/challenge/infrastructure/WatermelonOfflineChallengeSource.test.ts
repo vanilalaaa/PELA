@@ -24,7 +24,8 @@ describe('WatermelonOfflineChallengeSource', () => {
     await insert(db, 'vocabulary', [{ id: 'v1', word: 'uncle', meaning: 'chú', ipa: '/ˈʌŋkl/', example_sentence: 'My uncle is a doctor.', source: 'curated' }]);
     const card = { vocab_id: 'v1', easiness_factor: 2.5, interval_days: 1, repetition_count: 1, error_count: 0, next_review_date: '2026-12-20', status: 'learning', origin: 'lesson', created_at: 0, updated_at: 0 };
     await insert(db, 'review_card', [
-      { ...card, id: 'c1', user_id: 'u1', in_pool: true, needs_reinforcement: true, consecutive_incorrect_count: 3 },
+      { ...card, id: 'c1', user_id: 'u1', in_pool: true, needs_reinforcement: true, consecutive_incorrect_count: 3, error_count: 2 },
+      { ...card, id: 'c3', user_id: 'u1', in_pool: true, needs_reinforcement: false, consecutive_incorrect_count: 0, error_count: 4, last_reviewed_at: 1_766_000_000_000 },
       { ...card, id: 'c2', user_id: 'u2', in_pool: false, needs_reinforcement: false, consecutive_incorrect_count: 0 },
     ]);
     await insert(db, 'lesson_progress', [
@@ -37,7 +38,10 @@ describe('WatermelonOfflineChallengeSource', () => {
     const data = await source.load('u1');
     expect(data.level).toBe('A2');
     expect(data.config).toEqual(config);
-    expect(data.cards).toEqual([{ cardId: 'c1', vocabId: 'v1', inPool: true, nextReviewDate: '2026-12-20', needsReinforcement: true, consecutiveIncorrectCount: 3 }]);
+    expect([...data.cards].sort((x, y) => x.cardId.localeCompare(y.cardId))).toEqual([
+      { cardId: 'c1', vocabId: 'v1', inPool: true, nextReviewDate: '2026-12-20', needsReinforcement: true, consecutiveIncorrectCount: 3, errorCount: 2, lastReviewedAt: null },
+      { cardId: 'c3', vocabId: 'v1', inPool: true, nextReviewDate: '2026-12-20', needsReinforcement: false, consecutiveIncorrectCount: 0, errorCount: 4, lastReviewedAt: 1_766_000_000_000 },
+    ]);
     expect(data.vocabulary).toEqual([
       { vocabId: 'v1', word: 'uncle', meaning: 'chú', ipa: '/ˈʌŋkl/', partOfSpeech: null, exampleSentence: 'My uncle is a doctor.', exampleMeaning: null, audioUrl: null },
     ]);

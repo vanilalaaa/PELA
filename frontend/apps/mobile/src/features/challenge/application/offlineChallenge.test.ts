@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import challengeFixture from '@pela/fixtures/mock/challenge.json';
 import { GENERATOR_VERSION, deterministicQuestionId, fnv1a32, isPayloadConsistentWithVocab } from '@pela/domain';
-import { buildOfflineChallenge, buildOfflineDaily, dailySize, dueList, isSunday, type LocalReviewCard, type OfflineChallengeData } from './offlineChallenge';
+import { buildOfflineChallenge, buildOfflineDaily, dailySize, dueList, isSunday, isWeakCard, type LocalReviewCard, type OfflineChallengeData } from './offlineChallenge';
 
 const ME = 'de5e0000-0000-4000-8000-000000000001';
 const TODAY = '2026-12-18';
@@ -15,6 +15,8 @@ const card = (n: number, over: Partial<LocalReviewCard> = {}): LocalReviewCard =
   nextReviewDate: '2026-12-17',
   needsReinforcement: false,
   consecutiveIncorrectCount: 0,
+  errorCount: 0,
+  lastReviewedAt: null,
   ...over,
 });
 
@@ -56,6 +58,76 @@ describe('dueList (SM2.DueList)', () => {
     );
     expect(due.map((d) => d.vocabId)).toEqual([5, 4, 1, 7, 6].map((n) => words[n]!.vocabId));
     expect(due.map((d) => d.weak)).toEqual([true, true, false, false, false]);
+  });
+});
+
+describe('thẻ yếu theo srs.weak_error_count (BR-6, API-88)', () => {
+  it('như findDue của server: sai lần ôn gần nhất, hoặc chưa ôn và errorCount >= weakErrorCount', () => {
+    expect(isWeakCard(card(1, { consecutiveIncorrectCount: 1, lastReviewedAt: 1 }), 2)).toBe(true);
+    expect(isWeakCard(card(1, { errorCount: 2 }), 2)).toBe(true);
+    expect(isWeakCard(card(1, { errorCount: 1 }), 2)).toBe(false);
+    expect(isWeakCard(card(1, { errorCount: 5, lastReviewedAt: 1 }), 2)).toBe(false);
+  });
+
+  it('config cũ không có weakErrorCount: chỉ xét consecutiveIncorrectCount như trước', () => {
+    expect(isWeakCard(card(1, { errorCount: 9 }))).toBe(false);
+    expect(isWeakCard(card(1, { consecutiveIncorrectCount: 1 }))).toBe(true);
+  });
+
+  it('dueList xếp thẻ chưa ôn nhiều lỗi lên trước thẻ quá hạn lâu hơn', () => {
+    const cards = [card(1, { nextReviewDate: '2026-12-10' }), card(2, { errorCount: 3 })];
+    expect(dueList(cards, TODAY, 2).map((d) => [d.vocabId, d.weak])).toEqual([
+      [words[2]!.vocabId, true],
+      [words[1]!.vocabId, false],
+    ]);
+    expect(dueList(cards, TODAY).map((d) => d.vocabId)).toEqual([words[1]!.vocabId, words[2]!.vocabId]);
+  });
+});
+
+describe('cỡ bài theo mục tiêu phút học, khớp GET /challenge/daily (API-88)', () => {
+  // challenge.daily.size_by_minutes và challenge.weekly.size_by_minutes của server (V1, V13).
+  const DAILY = { '5': 10, '10': 12, '20': 15, '30': 15 };
+  const WEEKLY = { '5': 25, '10': 30, '20': 35, '30': 40 };
+  const config = (extra: Record<string, unknown>) => ({ dailySizeByMinutes: DAILY, generatorVersion: GENERATOR_VERSION, weakErrorCount: 2, ...extra });
+
+  it.each([
+    [5, 10],
+    [10, 12],
+    [20, 15],
+    [30, 15],
+    [null, 10],
+  ] as const)('Daily với mục tiêu %s phút: %i câu', (goal, size) => {
+    const built = buildOfflineDaily(ME, TODAY, data({ config: config({ dailyGoalMinutes: goal }) }));
+    if (built.kind !== 'built') throw new Error(built.reason);
+    expect(built.session.totalCount).toBe(size);
+    expect(built.session.items).toHaveLength(size);
+  });
+
+  it('mục tiêu không có trong bảng cỡ bài: dùng khóa nhỏ nhất như ChallengePolicy.size', () => {
+    const built = buildOfflineDaily(ME, TODAY, data({ config: config({ dailyGoalMinutes: 15 }) }));
+    if (built.kind !== 'built') throw new Error(built.reason);
+    expect(built.session.totalCount).toBe(10);
+  });
+
+  it('config lưu trước #60 (thiếu dailyGoalMinutes và weakErrorCount): giữ cách tính cũ, không lỗi', () => {
+    const old = buildOfflineDaily(ME, TODAY, data({ config: { dailySizeByMinutes: DAILY, generatorVersion: GENERATOR_VERSION } }));
+    const unset = buildOfflineDaily(ME, TODAY, data({ config: config({ dailyGoalMinutes: null }) }));
+    if (old.kind !== 'built' || unset.kind !== 'built') throw new Error('not built');
+    expect(old.session.totalCount).toBe(10);
+    expect(old.session.items).toEqual(unset.session.items);
+  });
+
+  it('Weekly cũng theo mục tiêu phút học', () => {
+    const SUNDAY = '2026-12-20';
+    const a2 = words.filter((w) => w.cefrLevel === 'A2');
+    const cards = a2.slice(0, 25).map((w, i) => card(0, { cardId: `c${i}`, vocabId: w.vocabId }));
+    const weekly = (goal: number | null) => config({ weeklySizeByMinutes: WEEKLY, weeklyMinWords: 10, dailyGoalMinutes: goal });
+    const sizes = [null, 10, 30].map((goal) => {
+      const built = buildOfflineChallenge(ME, SUNDAY, 'weekly', data({ config: weekly(goal), cards }));
+      if (built.kind !== 'built' || built.session.type !== 'weekly') throw new Error('not weekly');
+      return built.session.totalCount;
+    });
+    expect(sizes).toEqual([25, 30, 40]);
   });
 });
 

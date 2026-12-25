@@ -284,6 +284,9 @@ export const useCases: UseCases = {
             generatorVersion: config.generatorVersion,
             weeklySizeByMinutes: config.weeklySizeByMinutes,
             weeklyMinWords: config.weeklyMinWords,
+            // API-88: config lưu trước #60 thiếu hai trường này → undefined, giữ cách tính cũ.
+            dailyGoalMinutes: config.dailyGoalMinutes,
+            weakErrorCount: config.weakErrorCount,
           },
         };
       }),
