@@ -100,8 +100,7 @@ public class WritingDraftService implements WritingDraftUseCase {
             if (current.text().equals(text) && Objects.equals(current.title(), title)) {
                 return new UpdateResult(current, false); // Gửi lại do mất phản hồi: giữ nguyên, không tính là xung đột
             }
-            // Client JS chỉ giữ được mili giây
-            boolean conflict = millis(current.updatedAt()).isAfter(millis(baseUpdatedAt));
+            boolean conflict = isNewer(current, baseUpdatedAt);
             if (conflict) {
                 conflicts.record(userId, CONFLICT_ENTITY, draftId, losingVersion(current));
             }
@@ -115,14 +114,27 @@ public class WritingDraftService implements WritingDraftUseCase {
     }
 
     @Override
-    public boolean delete(UUID userId, UUID draftId) {
-        if (drafts.delete(userId, draftId)) {
-            return true;
-        }
-        submissions.find(draftId).filter(e -> e.userId().equals(userId)).ifPresent(e -> {
-            throw alreadySubmitted(e.status());
+    public DeleteResult delete(UUID userId, UUID draftId, Instant baseUpdatedAt) {
+        return tx.inTransaction(() -> {
+            DraftView current = drafts.lockDraft(userId, draftId).orElse(null);
+            if (current == null) {
+                submissions.find(draftId).filter(e -> e.userId().equals(userId)).ifPresent(e -> {
+                    throw alreadySubmitted(e.status());
+                });
+                return DeleteResult.NOT_FOUND;
+            }
+            boolean conflict = baseUpdatedAt != null && isNewer(current, baseUpdatedAt);
+            if (conflict) {
+                conflicts.record(userId, CONFLICT_ENTITY, draftId, losingVersion(current));
+            }
+            drafts.delete(userId, draftId);
+            return conflict ? DeleteResult.CONFLICT : DeleteResult.DELETED;
         });
-        return false;
+    }
+
+    /** Client JS chỉ giữ được mili giây. */
+    private static boolean isNewer(DraftView current, Instant baseUpdatedAt) {
+        return millis(current.updatedAt()).isAfter(millis(baseUpdatedAt));
     }
 
     private PelaException missingDraft(UUID userId, UUID draftId) {

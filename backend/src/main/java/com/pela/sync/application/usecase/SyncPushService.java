@@ -122,7 +122,7 @@ public class SyncPushService implements SyncPushUseCase {
                 case ChallengeAnswers x -> challenge(batch, x);
                 case ListeningAnswers x -> listening(batch.userId(), x);
                 case WritingDraft x -> draft(batch.userId(), x);
-                case WritingDraftDelete x -> result(x, status(!drafts.delete(batch.userId(), x.draftId())), null);
+                case WritingDraftDelete x -> draftDelete(batch.userId(), x);
                 case AppReport x -> appReport(batch.userId(), x);
                 case InvalidRecord x -> rejected(x, x.error());
             };
@@ -185,6 +185,14 @@ public class SyncPushService implements SyncPushUseCase {
         var updated = drafts.update(userId, c.draftId(), c.title(), c.text(), base);
         boolean unchanged = updated.draft().updatedAt().equals(created.draft().updatedAt());
         return result(r, updated.conflict() ? RecordStatus.CONFLICT : status(unchanged), draftOutcome(updated.draft()));
+    }
+
+    private RecordResult draftDelete(UUID userId, WritingDraftDelete r) {
+        return result(r, switch (drafts.delete(userId, r.draftId(), r.baseUpdatedAt())) {
+            case DELETED -> RecordStatus.ACCEPTED;
+            case CONFLICT -> RecordStatus.CONFLICT;
+            case NOT_FOUND -> RecordStatus.DUPLICATE;
+        }, null);
     }
 
     private static Outcome draftOutcome(WritingDraftUseCase.DraftView draft) {

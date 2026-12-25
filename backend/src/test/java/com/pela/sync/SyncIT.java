@@ -27,6 +27,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -500,6 +501,70 @@ class SyncIT extends PostgresIntegrationTest {
         ObjectNode delete = record("writing_draft_delete", Map.of("draftId", id));
         assertResult(push(delete), 0, "accepted", null);
         assertResult(push(delete), 0, "duplicate", null);
+    }
+
+    /** API-90, UC-14 E1: xoá từ bản cũ vẫn xoá, bản mới hơn của máy khác được giữ lại. */
+    @Test
+    void deletingADraftEditedElsewhereKeepsTheNewerVersion() throws Exception {
+        UUID id = UUID.randomUUID();
+        String base = outcome(push(draft(id, "First version.", null)), 0).get("updatedAt").asText();
+        clock.advance(Duration.ofMinutes(1));
+        assertResult(pushFrom("tablet", false, draft(id, "Tablet version.", base)), 0, "accepted", null);
+
+        ObjectNode delete = record("writing_draft_delete", Map.of("draftId", id, "baseUpdatedAt", base));
+        JsonNode deleted = push(delete);
+        assertResult(deleted, 0, "conflict", null);
+        assertThat(deleted.get("status").asText()).isEqualTo("success");
+        assertThat(draftCount(id)).isZero();
+        // Gửi lại do mất phản hồi: không lưu thêm bản nào
+        assertResult(push(delete), 0, "duplicate", null);
+        assertThat(jdbc.queryForList("SELECT losing_payload->>'text' FROM sync_conflict WHERE entity_id = ?",
+                String.class, id)).containsExactly("Tablet version.");
+    }
+
+    /** Đã thấy bản mới nhất (JS chỉ giữ mili giây), hoặc client không gửi baseUpdatedAt: không phải xung đột. */
+    @Test
+    void deletingTheVersionSeenOrWithoutABaseIsNotAConflict() throws Exception {
+        clock.set(NOW.plusNanos(123_456_000));
+        UUID seen = UUID.randomUUID();
+        String base = outcome(push(draft(seen, "Seen version.", null)), 0).get("updatedAt").asText();
+        String millis = Instant.parse(base).truncatedTo(ChronoUnit.MILLIS).toString();
+        assertThat(millis).isNotEqualTo(base);
+        assertResult(push(record("writing_draft_delete", Map.of("draftId", seen, "baseUpdatedAt", millis))), 0,
+                "accepted", null);
+        UUID noBase = UUID.randomUUID();
+        push(draft(noBase, "No base.", null));
+        ObjectNode nullBase = record("writing_draft_delete", Map.of("draftId", noBase));
+        ((ObjectNode) nullBase.get("payload")).putNull("baseUpdatedAt");
+        assertResult(push(nullBase), 0, "accepted", null);
+        assertThat(draftCount(seen) + draftCount(noBase)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sync_conflict WHERE user_id = ?", Integer.class, userId))
+                .isZero();
+    }
+
+    /** Nháp của người khác hoặc bài đã nộp: không xoá, không lưu xung đột. */
+    @Test
+    void deletingAnotherLearnersOrASubmittedDraftChangesNothing() throws Exception {
+        String old = "2026-01-01T00:00:00Z";
+        UUID id = UUID.randomUUID();
+        push(draft(id, "word ".repeat(25).strip(), null));
+        UUID owner = userId;
+        userId = createUser();
+        assertResult(push(record("writing_draft_delete", Map.of("draftId", id, "baseUpdatedAt", old))), 0,
+                "duplicate", null);
+        userId = owner;
+        jdbc.update("UPDATE writing_submission SET grading_status = 'pending', submitted_at = now() "
+                + "WHERE submission_id = ?", id);
+        assertResult(push(record("writing_draft_delete", Map.of("draftId", id, "baseUpdatedAt", old))), 0,
+                "rejected", "DRAFT_ALREADY_SUBMITTED");
+        assertThat(draftCount(id)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sync_conflict WHERE entity_id = ?", Integer.class, id))
+                .isZero();
+    }
+
+    private int draftCount(UUID id) {
+        return jdbc.queryForObject("SELECT count(*) FROM writing_submission WHERE submission_id = ?", Integer.class,
+                id);
     }
 
     // ---- pull ----

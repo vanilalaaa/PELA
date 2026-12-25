@@ -77,7 +77,8 @@ public interface SyncPushUseCase {
         }
     }
 
-    record WritingDraftDelete(UUID id, UUID draftId) implements PushRecord {
+    /** @param baseUpdatedAt updatedAt client đã thấy; null = xoá không so (client cũ, hoặc chưa từng thấy bản trên server) */
+    record WritingDraftDelete(UUID id, UUID draftId, Instant baseUpdatedAt) implements PushRecord {
         @Override
         public String kind() {
             return DRAFT_DELETE;

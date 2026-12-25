@@ -62,7 +62,7 @@ public class WritingDraftController {
     @DeleteMapping("/drafts/{draftId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@CurrentUserId UUID userId, @PathVariable UUID draftId) {
-        drafts.delete(userId, draftId);
+        drafts.delete(userId, draftId, null);
     }
 
     @GetMapping("/history")
