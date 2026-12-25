@@ -5709,7 +5709,7 @@ components:
               enum: [5, 10, 20, 30, null]
               description: |
                 Mục tiêu phút học mỗi ngày của learner, là khoá để tra `dailySizeByMinutes` và `weeklySizeByMinutes`. null khi chưa có
-                mục tiêu hoặc không có khoá tương ứng: dùng mức của khoá nhỏ nhất, như server.
+                mục tiêu. null hoặc không tìm thấy khoá thì dùng mức của khoá nhỏ nhất, như server.
             weeklyMinWords: {type: integer, description: 'challenge.weekly.min_words: ít từ hơn thì Chủ nhật phát Daily (K9)'}
             defaultEf: {type: number, description: srs.default_ef}
             efFloor: {type: number, description: srs.ef_floor}

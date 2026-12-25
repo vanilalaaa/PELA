@@ -3771,7 +3771,7 @@ export interface components {
                 };
                 /**
                  * @description Mục tiêu phút học mỗi ngày của learner, là khoá để tra `dailySizeByMinutes` và `weeklySizeByMinutes`. null khi chưa có
-                 *     mục tiêu hoặc không có khoá tương ứng: dùng mức của khoá nhỏ nhất, như server.
+                 *     mục tiêu. null hoặc không tìm thấy khoá thì dùng mức của khoá nhỏ nhất, như server.
                  * @enum {integer|null}
                  */
                 dailyGoalMinutes: 5 | 10 | 20 | 30 | null;
