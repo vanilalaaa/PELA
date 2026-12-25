@@ -26,10 +26,12 @@ export const MOCK_SYNC_CONFIG: SyncConfig = {
   values: {
     dailySizeByMinutes: { '5': 10, '10': 12, '20': 15, '30': 15 },
     weeklySizeByMinutes: { '5': 25, '10': 30, '20': 35, '30': 40 },
+    dailyGoalMinutes: null,
     weeklyMinWords: 10,
     defaultEf: 2.5,
     efFloor: 1.3,
     weakGraduationEf: 2.18,
+    weakErrorCount: 2,
     reinforceAfterIncorrect: 3,
     starBands: [
       { minPct: 100, stars: 5 },

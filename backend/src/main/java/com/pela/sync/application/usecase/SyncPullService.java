@@ -73,7 +73,7 @@ public class SyncPullService implements SyncPullUseCase {
         SyncCursor previous = firstPull ? null
                 : SyncCursor.decode(encoded).filter(c -> usable(c, userId, level, now)).orElse(null);
         boolean firstPage = previous == null || previous.finished();
-        Config current = config.current();
+        Config current = config.current(userId);
         // Mốc phải chụp trước khi đọc dữ liệu: thay đổi xen giữa sẽ được trả lại ở lần kéo sau
         SyncCursor page = firstPage
                 ? new SyncCursor(userId, level, previous == null ? null : previous.until(), changes.horizon(), 0, "",

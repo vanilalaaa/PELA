@@ -3758,7 +3758,7 @@ export interface components {
          *     gửi cả `system_setting`. Server luôn chấm lại từ đáp án thô (BR-23).
          */
         SyncConfig: {
-            /** @description Đổi khi bất kỳ giá trị nào đổi */
+            /** @description Đổi khi bất kỳ giá trị nào đổi, kể cả mục tiêu phút học của learner */
             version: string;
             values: {
                 /** @description challenge.daily.size_by_minutes: số phút học mỗi ngày → số câu */
@@ -3769,6 +3769,12 @@ export interface components {
                 weeklySizeByMinutes: {
                     [key: string]: number;
                 };
+                /**
+                 * @description Mục tiêu phút học mỗi ngày của learner, là khoá để tra `dailySizeByMinutes` và `weeklySizeByMinutes`. null khi chưa có
+                 *     mục tiêu. null hoặc không tìm thấy khoá thì dùng mức của khoá nhỏ nhất, như server.
+                 * @enum {integer|null}
+                 */
+                dailyGoalMinutes: 5 | 10 | 20 | 30 | null;
                 /** @description challenge.weekly.min_words: ít từ hơn thì Chủ nhật phát Daily (K9) */
                 weeklyMinWords: number;
                 /** @description srs.default_ef */
@@ -3777,6 +3783,8 @@ export interface components {
                 efFloor: number;
                 /** @description srs.weak_graduation_ef */
                 weakGraduationEf: number;
+                /** @description srs.weak_error_count (BR-6): thẻ chưa ôn lần nào (`lastReviewedAt` null) có `errorCount` từ mức này trở lên là thẻ yếu */
+                weakErrorCount: number;
                 /** @description srs.reinforce_after_incorrect */
                 reinforceAfterIncorrect: number;
                 /** @description star.bands */

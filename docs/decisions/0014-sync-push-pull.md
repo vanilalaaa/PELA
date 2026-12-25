@@ -53,6 +53,10 @@ K37 - cấu hình: `pull` trả `config { version, values }` theo whitelist (s�
 số SM-2, bảng sao, `generatorVersion`), chỉ khi version đổi. App có sẵn giá trị mặc định. Cấu hình phía app chỉ để sinh đề và
 hiển thị tạm, server vẫn chấm lại từ đáp án thô (BR-23).
 
+Bổ sung 25/12/2026 (API-88): whitelist thêm `weakErrorCount` (`srs.weak_error_count`, để xếp thẻ yếu đúng SM2.DueList) và
+`dailyGoalMinutes` của learner (để Daily, Weekly offline dài đúng bằng bài online). Version tính cả mục tiêu này nên learner đổi mục
+tiêu thì lần kéo sau nhận config mới.
+
 ## Áp dụng K36 cho Lesson (chốt 16/12/2026)
 
 Lesson cũng tính streak và nhận `completedAt` từ máy, nên theo cùng luật giờ.
