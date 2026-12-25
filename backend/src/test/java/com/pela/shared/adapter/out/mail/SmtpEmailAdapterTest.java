@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.pela.identity.domain.ReauthPurpose;
 import com.pela.shared.adapter.out.mail.EmailTemplates.Rendered;
 import com.pela.shared.application.port.out.EmailPort.EmailException;
 import com.pela.shared.application.port.out.SettingsPort;
@@ -29,11 +30,11 @@ class SmtpEmailAdapterTest {
     @Test
     void everyTemplateRendersInBothFormatsWithItsSubject() {
         Map<String, String> otp = Map.of("email", "a@example.test", "otp", "123456", "expires_minutes", "5");
-        Map<String, String> suspended = Map.of("email", "a@example.test", "reason", "Spam", "period_label", "P");
+        Map<String, String> suspended = Map.of("email", "a@example.test", "reason", "Spam", "days", "7", "until", "01/01/2027");
         Map<String, Rendered> mails = Map.of(
                 "Mã khôi phục mật khẩu PELA", render("password-reset-otp", otp),
                 "Mã xác nhận thao tác trên tài khoản PELA", render("reauth-otp",
-                        Map.of("otp", "123456", "expires_minutes", "5", "action_label", "Xoá tài khoản")),
+                        Map.of("otp", "123456", "expires_minutes", "5", "action", "delete_account")),
                 "Tài khoản PELA của bạn đã bị tạm khoá", render("account-suspended-temporary", suspended),
                 "Tài khoản PELA của bạn đã bị khoá vĩnh viễn", render("account-suspended-permanent", suspended));
         mails.forEach((subject, mail) -> {
@@ -47,16 +48,26 @@ class SmtpEmailAdapterTest {
     @Test
     void permanentSuspensionDoesNotPromiseAutomaticReopening() {
         Rendered mail = render("account-suspended-permanent",
-                Map.of("email", "a@example.test", "reason", "Spam", "period_label", "Vĩnh viễn"));
+                Map.of("email", "a@example.test", "reason", "Spam"));
         assertThat(mail.text() + mail.html()).contains("Vĩnh viễn").doesNotContain("mở lại tự động", "tạm khoá");
     }
 
     @Test
     void adminTextIsEscapedInHtmlAndNeverExpandedAgain() {
-        Rendered mail = render("account-suspended-temporary", Map.of("email", "a@example.test", "period_label", "P",
+        Rendered mail = render("account-suspended-temporary", Map.of("email", "a@example.test", "days", "7", "until", "01/01/2027",
                 "reason", "<img src=x onerror=\"a\"> {{email}} $1"));
         assertThat(mail.html()).contains("&lt;img src=x onerror=&quot;a&quot;&gt; {{email}} $1").doesNotContain("<img src=x");
         assertThat(mail.text()).contains("<img src=x onerror=\"a\"> {{email}} $1");
+    }
+
+    @Test
+    void everyReauthPurposeHasALabel() {
+        for (ReauthPurpose purpose : ReauthPurpose.values()) {
+            Rendered mail = render("reauth-otp", Map.of("otp", "1", "expires_minutes", "5", "action", purpose.code()));
+            assertThat(mail.text()).doesNotContain(purpose.code());
+        }
+        assertThat(render("reauth-otp", Map.of("otp", "1", "expires_minutes", "5", "action", "change_email")).text())
+                .contains("Đổi email");
     }
 
     @Test
@@ -69,7 +80,7 @@ class SmtpEmailAdapterTest {
     void withoutSmtpHostEmailIsSuppressedAndHealthIsUnknown() {
         SmtpEmailAdapter adapter = new SmtpEmailAdapter(properties(""), NO_SETTINGS);
         assertThatCode(() -> adapter.send("a@example.test", "reauth-otp",
-                Map.of("otp", "1", "expires_minutes", "5", "action_label", "Đổi email"))).doesNotThrowAnyException();
+                Map.of("otp", "1", "expires_minutes", "5", "action", "change_email"))).doesNotThrowAnyException();
         assertThat(adapter.describe()).isEqualTo("LOG");
         assertThat(new MailHealthIndicator(adapter, Instant::now).health().getStatus()).isEqualTo(Status.UNKNOWN);
     }
@@ -79,7 +90,7 @@ class SmtpEmailAdapterTest {
         SmtpEmailAdapter adapter = new SmtpEmailAdapter(properties("127.0.0.1"), NO_SETTINGS);
         assertThat(adapter.describe()).isEqualTo("SMTP(host=127.0.0.1)");
         assertThatThrownBy(() -> adapter.send("a@example.test", "reauth-otp",
-                Map.of("otp", "1", "expires_minutes", "5", "action_label", "Đổi email"))).isInstanceOf(EmailException.class);
+                Map.of("otp", "1", "expires_minutes", "5", "action", "change_email"))).isInstanceOf(EmailException.class);
         var health = new MailHealthIndicator(adapter, Instant::now).health();
         assertThat(health.getStatus()).isEqualTo(Status.DOWN);
         assertThat(health.getDetails().toString()).doesNotContain("smtp-user", "smtp-secret");

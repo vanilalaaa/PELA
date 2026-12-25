@@ -102,7 +102,7 @@ Khi khởi động, log cho biết adapter nào đang dùng (không in tài kho�
 | `PushPort=FCM(project=…)` / `PushPort=LOG` | gửi thật / thiếu hoặc không đọc được tệp service account |
 | `Storage buckets OK: …` | đủ bucket, đúng công khai/riêng tư; ngược lại là cảnh báo nêu bucket sai |
 
-`GET /actuator/health` hiện trạng thái `db`, `mail`, `storage`, không có chi tiết khi chưa đăng nhập. `mail` là `UNKNOWN` khi chưa cấu hình
+`GET /actuator/health` hiện trạng thái `db`, `mail`, `storage`, không trả chi tiết cho ai; nguyên nhân DOWN nằm trong log. `mail` là `UNKNOWN` khi chưa cấu hình
 SMTP. `mail` hoặc `storage` DOWN thì endpoint trả 503, nên kiểm tra sống của container dùng `/actuator/health/liveness`. Kết quả
 `mail` và `storage` được giữ 2 phút.
 

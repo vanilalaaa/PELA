@@ -2,6 +2,7 @@ package com.pela.platform;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -75,10 +76,13 @@ class ProdProfileIT {
         assertThat(flyway.info().all()).noneMatch(m -> m.getScript().contains("seed"));
         // Trạng thái sống không phụ thuộc Storage và mail: Supabase lỗi không làm container bị khởi động lại
         mvc.perform(get("/actuator/health/liveness")).andExpect(status().isOk());
-        // Supabase giả (example.invalid) không kết nối được nên storage DOWN; không lộ chi tiết khi chưa đăng nhập
+        // Supabase giả (example.invalid) không kết nối được nên storage DOWN; không lộ chi tiết kể cả với learner đã đăng nhập
         mvc.perform(get("/actuator/health")).andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.components.db.status").value("UP"))
                 .andExpect(jsonPath("$.components.mail.status").value("UNKNOWN"))
+                .andExpect(jsonPath("$.components.storage.status").value("DOWN"))
+                .andExpect(jsonPath("$.components.storage.details").doesNotExist());
+        mvc.perform(get("/actuator/health").with(jwt())).andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.components.storage.status").value("DOWN"))
                 .andExpect(jsonPath("$.components.storage.details").doesNotExist());
     }

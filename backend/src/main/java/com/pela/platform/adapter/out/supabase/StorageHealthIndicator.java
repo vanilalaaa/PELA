@@ -59,7 +59,7 @@ class StorageHealthIndicator extends CachedHealthIndicator {
         try {
             actual = storage.bucketVisibility();
         } catch (StoragePort.StorageException ex) {
-            return Health.down().withDetail("error", ex.getMessage()).build();
+            return Health.down().withDetail("error", (ex.getCause() == null ? ex : ex.getCause()).getClass().getSimpleName()).build();
         }
         List<String> problems = new ArrayList<>();
         EXPECTED.forEach((bucket, isPublic) -> {

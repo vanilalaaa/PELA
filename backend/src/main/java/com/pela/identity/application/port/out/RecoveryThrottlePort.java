@@ -13,6 +13,9 @@ public interface RecoveryThrottlePort {
      */
     Duration tryAcquire(String email, Duration minInterval, int maxPerHour, Instant now);
 
+    /** Trả lại lượt đã ghi nhận lúc {@code acquiredAt}. */
+    void release(String email, Instant acquiredAt);
+
     /** Bỏ các lần xin đã quá một giờ. */
     void removeExpired(Instant now);
 }

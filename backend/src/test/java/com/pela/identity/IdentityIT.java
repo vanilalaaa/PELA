@@ -225,7 +225,7 @@ class IdentityIT extends PostgresIntegrationTest {
         mvc.perform(post("/v1/auth/password/forgot").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"someone@example.test\"}"))
                 .andExpect(status().isAccepted());
-        verify(supabase).issueRecoveryCode("someone@example.test");
+        verify(supabase, org.mockito.Mockito.timeout(5000)).issueRecoveryCode("someone@example.test");
         // Xin lại ngay: 429 như nhau dù email có tài khoản hay không
         mvc.perform(post("/v1/auth/password/forgot").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"Someone@example.test\"}"))

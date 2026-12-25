@@ -158,6 +158,7 @@ export interface paths {
          *     `auth.password_reset_otp_ttl_minutes` phút (mặc định 5, Auth.Recover.Expire). Gửi lại sớm hơn
          *     `auth.password_reset_resend_seconds` giây hoặc quá `auth.password_reset_max_per_hour` lần mỗi giờ → 429
          *     OTP_RESEND_TOO_SOON, details {retryAfterSeconds}; áp dụng cả với email không có tài khoản.
+         *     Mã được cấp và gửi ở nền sau khi trả lời: 202 không có nghĩa là thư đã gửi được.
          */
         post: operations["forgotPassword"];
         delete?: never;

@@ -371,18 +371,15 @@ public class UserAdministrationService implements UserAdministrationUseCase {
         if (t.email() == null) {
             return;
         }
-        String template = until == null ? "account-suspended-permanent" : "account-suspended-temporary";
-        email.sendLater(t.email(), template,
-                Map.of("email", t.email(), "reason", reason, "period_label", periodLabel(until)));
-    }
-
-    /** "7 ngày, đến 01/01/2027" (ngày theo múi giờ hệ thống, làm tròn lên) hoặc "Vĩnh viễn". */
-    private String periodLabel(Instant until) {
         if (until == null) {
-            return "Vĩnh viễn";
+            email.sendLater(t.email(), "account-suspended-permanent", Map.of("email", t.email(), "reason", reason));
+            return;
         }
+        // Số ngày làm tròn lên; ngày hết hạn theo múi giờ hệ thống
         long days = Math.max(1, (Duration.between(clock.now(), until).toMinutes() + 1439) / 1440);
-        return days + " ngày, đến " + EMAIL_DATE.format(until.atZone(AdminInputs.zone(settings)));
+        email.sendLater(t.email(), "account-suspended-temporary", Map.of("email", t.email(), "reason", reason,
+                "days", String.valueOf(days),
+                "until", EMAIL_DATE.format(until.atZone(AdminInputs.zone(settings)))));
     }
 
     private static String hours(Instant now, Instant until) {

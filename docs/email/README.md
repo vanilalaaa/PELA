@@ -14,6 +14,7 @@ Lý do mã khôi phục do backend gửi: [ADR 0016](../decisions/0016-email-do-
 
 Nằm ở `backend/src/main/resources/templates/email/`, mỗi mẫu gồm `.txt` (dòng đầu là tiêu đề thư) và `.html`, gửi chung một thư
 `multipart/alternative`. Biến viết `{{ten_bien}}`: bản HTML được escape, thiếu biến thì báo lỗi chứ không gửi thư còn chỗ trống.
+`{{action_label}}` lấy chữ ở `labels.properties` theo giá trị của biến `action`.
 `{{ASSET_URL}}`, `{{LOGO_URL}}` đọc từ `MAIL_ASSET_URL`, `MAIL_LOGO_URL` (mặc định suy từ `SUPABASE_URL`); `{{SUPPORT_EMAIL}}` đọc
 từ `system_setting` `settings.about`, chưa đặt thì dùng địa chỉ trong `MAIL_FROM`.
 

@@ -40,9 +40,9 @@ management:
         include: health
   endpoint:
     health:
-      # Ai cũng xem được trạng thái từng thành phần; chi tiết chỉ khi đã đăng nhập
+      # Chỉ trạng thái từng thành phần. Không dùng when-authorized: learner đã đăng nhập cũng được coi là authorized
       show-components: always
-      show-details: when-authorized
+      show-details: never
       probes:
         # /actuator/health/liveness không phụ thuộc DB, mail, Storage: dùng cho Docker và nền tảng deploy
         enabled: true

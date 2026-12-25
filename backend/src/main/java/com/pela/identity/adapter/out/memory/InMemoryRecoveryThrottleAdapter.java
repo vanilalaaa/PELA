@@ -37,6 +37,14 @@ public class InMemoryRecoveryThrottleAdapter implements RecoveryThrottlePort {
     }
 
     @Override
+    public synchronized void release(String email, Instant acquiredAt) {
+        Deque<Instant> recent = requests.get(email);
+        if (recent != null) {
+            recent.removeLastOccurrence(acquiredAt);
+        }
+    }
+
+    @Override
     public synchronized void removeExpired(Instant now) {
         requests.values().removeIf(recent -> {
             dropOld(recent, now);
