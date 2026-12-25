@@ -56,8 +56,15 @@ public interface WritingDraftUseCase {
      */
     UpdateResult update(UUID userId, UUID draftId, String title, String text, Instant baseUpdatedAt);
 
-    /** K32: idempotent; không có nháp thì không làm gì và trả false. Nháp đã nộp → 409. */
-    boolean delete(UUID userId, UUID draftId);
+    enum DeleteResult { DELETED, CONFLICT, NOT_FOUND }
+
+    /**
+     * K32: idempotent; không có nháp thì không làm gì và trả NOT_FOUND. Nháp đã nộp → 409.
+     *
+     * @param baseUpdatedAt updatedAt client đã thấy: server có bản mới hơn thì vẫn xoá nhưng giữ bản đó ở sync_conflict và
+     *     trả CONFLICT (K31, API-90); null = không so
+     */
+    DeleteResult delete(UUID userId, UUID draftId, Instant baseUpdatedAt);
 
     List<DraftView> drafts(UUID userId);
 

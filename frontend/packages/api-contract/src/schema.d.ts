@@ -3593,6 +3593,12 @@ export interface components {
             payload: {
                 /** Format: uuid */
                 draftId: string;
+                /**
+                 * Format: date-time
+                 * @description `updatedAt` của bản client đã thấy từ server (API-90). Server có bản mới hơn → vẫn xoá, giữ bản đó ở
+                 *     `sync_conflict`, trả `conflict` (K31). So sánh tới mili giây. Không gửi hoặc null → xoá không so, trả `accepted`.
+                 */
+                baseUpdatedAt?: string | null;
             };
         };
         SyncRecordAppReport: {
@@ -3635,7 +3641,7 @@ export interface components {
                 /**
                  * @description accepted = đã ghi; duplicate = đã ghi ở lần gửi trước, hoặc ngày đó đã có Challenge khác hoàn thành (BR-5),
                  *     không tính lại; conflict = đã ghi và giữ lại bản cũ
-                 *     bị ghi đè (chỉ writing_draft); rejected = không ghi.
+                 *     bị ghi đè hoặc bị xoá (chỉ writing_draft, writing_draft_delete); rejected = không ghi.
                  * @enum {string}
                  */
                 status: "accepted" | "duplicate" | "conflict" | "rejected";

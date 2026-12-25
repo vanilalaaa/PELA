@@ -72,7 +72,7 @@ public class SyncRecordParser {
                     new WritingDraftUseCase.DraftCommand(p.draftId(), p.promptSource(), p.promptQuestionId(),
                             p.ragCacheId(), p.title(), p.text()), p.baseUpdatedAt()));
             case SyncPushUseCase.DRAFT_DELETE -> read(id, kind, payload, DraftDeletePayload.class,
-                    p -> new WritingDraftDelete(id, p.draftId()));
+                    p -> new WritingDraftDelete(id, p.draftId(), p.baseUpdatedAt()));
             case SyncPushUseCase.APP_REPORT -> read(id, kind, payload, AppReportPayload.class,
                     p -> new AppReport(id, new AppFeedbackUseCase.ReportCommand(p.reportId(), p.category(),
                             p.message(), p.source(), p.context(), p.questionId(), p.clipId(),
@@ -156,7 +156,7 @@ public class SyncRecordParser {
         }
     }
 
-    record DraftDeletePayload(@NotNull UUID draftId) {
+    record DraftDeletePayload(@NotNull UUID draftId, Instant baseUpdatedAt) {
     }
 
     record AppReportPayload(@NotNull UUID reportId, String category, String message, String source,
