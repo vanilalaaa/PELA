@@ -37,8 +37,15 @@ Chọn vùng **cùng vùng với Supabase** (mỗi câu SQL là một lượt m�
 - Probe dùng `/actuator/health/liveness`, **không** dùng `/actuator/health`: mục sau trả 503 khi mail hay Storage lỗi, và khởi động
   lại container không sửa được các lỗi đó.
 - Backend tự chạy migration còn thiếu khi khởi động: sao lưu DB trước.
-- Dùng chung DB với dev thì được: profile `prod` bỏ qua seed dev đã nạp (`R__dev_seed*.sql`), nhưng dữ liệu mẫu và learner giả vẫn
-  hiện trên bản triển khai. Đừng chạy `bootRun` ở máy cùng lúc: job nền của hai backend sẽ cùng xử lý một DB.
+- **Chỉ dùng chung DB với dev cho bản demo hoặc staging.** Profile `prod` khởi động được trên DB đã nạp seed dev
+  (`R__dev_seed*.sql`), nhưng dữ liệu mẫu, learner giả và tài khoản admin mẫu `seed-admin@pela.local` (không có mật khẩu nên không
+  đăng nhập được) vẫn hiện trên bản triển khai. Bản chính thức dùng project Supabase riêng, không nạp seed.
+- Khi dùng chung DB:
+  - Không chạy `bootRun` (profile `dev`) từ nhánh có migration `V` chưa merge: migration đó được áp ngay vào DB chung. Nếu sau này
+    nội dung nó đổi (lệch checksum), hoặc một migration số nhỏ hơn được merge sau, Flyway báo lỗi và bản triển khai không khởi động
+    được. Cần thử migration mới thì dùng project Supabase khác. Đổi `spring.flyway.table` hay schema không thay được: migration ghi
+    thẳng vào schema `public` và gắn trigger vào `auth.users`.
+  - Không chạy `bootRun` cùng lúc với bản triển khai: job nền của hai backend sẽ cùng xử lý một DB.
 
 ## 2. Kiểm tra sau khi lên
 
