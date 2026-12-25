@@ -30,6 +30,15 @@ describe('WatermelonListeningOutbox', () => {
     expect(await outbox.result('u1', 's1')).toMatchObject({ stars: 5 });
   });
 
+  it('discard: bỏ đúng phiên bị từ chối, phiên khác vẫn chờ', async () => {
+    const db = createTestDatabase();
+    const outbox = createWatermelonListeningOutbox(async () => db);
+    await outbox.enqueue('u1', input('s1'));
+    await outbox.enqueue('u1', input('s2'));
+    await outbox.discard('u1', 's1');
+    expect((await outbox.pending('u1')).map((p) => p.sessionId)).toEqual(['s2']);
+  });
+
   it('không lẫn với outbox của Lesson (khác entity_table)', async () => {
     const db = createTestDatabase();
     const outbox = createWatermelonListeningOutbox(async () => db);

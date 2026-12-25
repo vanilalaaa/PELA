@@ -800,8 +800,6 @@
       },
       "continue": "Tiếp tục lộ trình"
     },
-    "expired_one": "{{count}} bài học offline đã quá hạn nộp nên không được tính. Hãy làm lại bài đó.",
-    "expired_other": "{{count}} bài học offline đã quá hạn nộp nên không được tính. Hãy làm lại các bài đó.",
     "offlineBody": "Kết nối mạng để tải bài học này lần đầu. Sau đó bạn học được cả khi không có mạng.",
     "submitting": "Đang nộp bài…"
   },
@@ -1622,6 +1620,7 @@
     "submitFailed": "Không thể nộp bài. Câu trả lời vẫn được giữ, vui lòng thử lại.",
     "expired": "Phiên thử thách đã hết hạn nên không thể nộp. Vui lòng làm lại phiên mới.",
     "incomplete": "Bài chưa hoàn thành nên chưa được tính. Vui lòng trả lời hết các câu rồi nộp lại.",
+    "dayPassed": "Phiên thử thách này thuộc ngày hôm trước nên không thể nộp. Vui lòng làm phiên của hôm nay.",
     "expiredAction": "Làm lại",
     "done": {
       "back": "Về Luyện tập"
@@ -1692,7 +1691,8 @@
       "level": "Cấp bậc",
       "notifications": "Thông báo",
       "privacy": "Quyền riêng tư",
-      "support": "Hỗ trợ"
+      "support": "Hỗ trợ",
+      "sync": "Dữ liệu"
     },
     "row": {
       "editProfile": "Chỉnh sửa hồ sơ",
@@ -1707,7 +1707,8 @@
       "help": "Trợ giúp",
       "about": "Giới thiệu",
       "deleteAccount": "Xóa tài khoản",
-      "logout": "Đăng xuất"
+      "logout": "Đăng xuất",
+      "sync": "Đồng bộ dữ liệu"
     },
     "value": {
       "on": "Đang bật",
@@ -1819,6 +1820,14 @@
       "sentBody": "Cảm ơn bạn, đội ngũ PELA sẽ xem xét báo cáo của bạn.",
       "queuedTitle": "Đã lưu báo cáo",
       "queuedBody": "Báo cáo sẽ được gửi tự động khi thiết bị có mạng."
+    },
+    "sync": {
+      "syncing": "Đang đồng bộ",
+      "offline": "Không có mạng",
+      "never": "Chưa đồng bộ",
+      "failed": "Chưa đồng bộ được",
+      "at": "Lúc {{time}}",
+      "hint": "Chạm để đồng bộ ngay"
     }
   },
   "streak": {
@@ -1897,6 +1906,20 @@
     "delete": {
       "generic": "Còn dữ liệu chưa đồng bộ. Nếu xóa tài khoản bây giờ, dữ liệu này sẽ mất.",
       "listed": "Còn dữ liệu chưa đồng bộ: {{list}}. Nếu xóa tài khoản bây giờ, dữ liệu này sẽ mất."
+    }
+  },
+  "sync": {
+    "rejected": {
+      "expired_one": "{{count}} bài làm offline đã quá hạn nộp nên không được tính. Vui lòng làm lại bài đó.",
+      "expired_other": "{{count}} bài làm offline đã quá hạn nộp nên không được tính. Vui lòng làm lại các bài đó.",
+      "invalid_one": "{{count}} bài làm offline không được máy chủ chấp nhận nên không được tính. Vui lòng làm lại bài đó.",
+      "invalid_other": "{{count}} bài làm offline không được máy chủ chấp nhận nên không được tính. Vui lòng làm lại các bài đó.",
+      "report_one": "{{count}} báo lỗi không gửi được vì máy chủ từ chối. Vui lòng gửi lại nếu lỗi vẫn còn.",
+      "report_other": "{{count}} báo lỗi không gửi được vì máy chủ từ chối. Vui lòng gửi lại nếu lỗi vẫn còn.",
+      "draftCopy_one": "{{count}} bản nháp Writing đã được cập nhật từ máy chủ. Nội dung trước đó trên máy được giữ thành một bản nháp riêng. Vui lòng mở danh sách nháp để xem lại.",
+      "draftCopy_other": "{{count}} bản nháp Writing đã được cập nhật từ máy chủ. Nội dung trước đó trên máy được giữ thành các bản nháp riêng. Vui lòng mở danh sách nháp để xem lại.",
+      "draftHeld_one": "{{count}} bản nháp Writing chưa lưu được lên máy chủ. Nháp vẫn còn trên máy. Vui lòng mở và lưu lại sau.",
+      "draftHeld_other": "{{count}} bản nháp Writing chưa lưu được lên máy chủ. Các nháp vẫn còn trên máy. Vui lòng mở và lưu lại sau."
     }
   }
 }

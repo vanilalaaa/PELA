@@ -23,6 +23,7 @@ class RagRatingReportTest {
         Path file = override != null ? Path.of(override) : RagEvalSupport.EVAL_DIR.resolve("generated.csv");
         List<String> incomplete = new ArrayList<>();
         List<RatingStats.Rating> ratings = new ArrayList<>();
+        List<String> disagreed = new ArrayList<>();
         for (List<String> c : RagEvalSupport.readCsv(file, c -> c)) {
             Boolean ot1 = c.size() > 4 ? RatingStats.parse(c.get(4)) : null;
             Boolean rl1 = c.size() > 5 ? RatingStats.parse(c.get(5)) : null;
@@ -32,6 +33,9 @@ class RagRatingReportTest {
                 incomplete.add(c.get(0));
             } else {
                 ratings.add(new RatingStats.Rating(ot1, rl1, ot2, rl2));
+                if (!ot1.equals(ot2) || !rl1.equals(rl2)) {
+                    disagreed.add(c.get(0));
+                }
             }
         }
         Assumptions.assumeFalse(ratings.isEmpty() && incomplete.isEmpty(), "No generated prompts in " + file);
@@ -45,5 +49,6 @@ class RagRatingReportTest {
         System.out.println("  on_topic   " + r.onTopic());
         System.out.println("  right_level " + r.rightLevel());
         System.out.println("  pass       " + r.pass());
+        System.out.println("  raters disagree on " + disagreed.size() + ": " + String.join(", ", disagreed));
     }
 }

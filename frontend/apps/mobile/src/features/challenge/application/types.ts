@@ -1,3 +1,4 @@
+import type { Schemas } from '@pela/api-contract';
 import type { IsoDateTime, LocalDate, QuestionType, Uuid } from '../../../domain/types';
 
 /** UC-08/09 Daily/Weekly Challenge. Sinh theo luật, không gọi AI (BR-5); hình dạng theo openapi (`ChallengeSession`). */
@@ -51,7 +52,12 @@ export interface ChallengeSession {
   items: ChallengeQuestion[];
   /** Từ cần ôn lại của phiên đã xong: server trả (API-60); bản lưu cũ giữ bản tính tạm. */
   reviewWords?: ReviewWord[];
+  /** Phiên do app sinh khi mất mạng (UC-21 A1): server chưa biết phiên này, chỉ nộp được qua `POST /sync/push` kèm payload này. */
+  offline?: OfflineSessionPayload;
 }
+
+/** `offlineSession` của bản ghi `challenge_answers` trong `POST /sync/push`. */
+export type OfflineSessionPayload = NonNullable<Schemas['SyncRecordChallengeAnswers']['payload']['offlineSession']>;
 
 /** Đáp án thô gửi theo lô (BR-23); câu không gửi tính sai. */
 export interface ChallengeAnswer {

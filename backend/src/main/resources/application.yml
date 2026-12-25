@@ -38,6 +38,17 @@ management:
     web:
       exposure:
         include: health
+  endpoint:
+    health:
+      # Chỉ trạng thái từng thành phần. Không dùng when-authorized: learner đã đăng nhập cũng được coi là authorized
+      show-components: always
+      show-details: never
+      probes:
+        # /actuator/health/liveness không phụ thuộc DB, mail, Storage: dùng cho Docker và nền tảng deploy
+        enabled: true
+  health:
+    diskspace:
+      enabled: false # chi tiết có đường dẫn thư mục của máy chủ
 
 # Swagger UI / OpenAPI sinh tự động: tắt mặc định, profile dev bật lại.
 # Hợp đồng API chính thức vẫn là docs/api/openapi.yaml.
@@ -58,6 +69,9 @@ pela:
     username: ${SMTP_USERNAME:}
     password: ${SMTP_PASSWORD:}
     from: ${MAIL_FROM:}
+    # Ảnh trong email: thư mục công khai (docs/email/README.md); logo trống = mascot-badge.png trong thư mục đó
+    asset-url: ${MAIL_ASSET_URL:${SUPABASE_URL:}/storage/v1/object/public/vocabulary-media/brand/email}
+    logo-url: ${MAIL_LOGO_URL:}
   jobs:
     enabled: true
     # UC-16 A2: mở khoá tài khoản có suspended_until đã qua (mỗi 15 phút)

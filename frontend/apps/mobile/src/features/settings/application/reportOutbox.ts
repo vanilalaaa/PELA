@@ -1,3 +1,4 @@
+import type { OutboxFate } from '../../../core/application/outboxFate';
 import type { AppReportInput, AppReportReceipt } from './types';
 import type { AppReportOutbox } from './AppReportOutbox';
 
@@ -39,20 +40,9 @@ export async function submitOrQueue(
 }
 
 /**
- * Gửi lại mọi báo cáo chờ; trả số báo cáo đã gửi. Lỗi tạm thời giữ lại. 409/422 là bị từ chối: bỏ khỏi hàng chờ để không gửi
- * mãi (người dùng không được báo, GAP-111). Lỗi khác (401, 403, 404…) cũng giữ lại, vì không phải lỗi của riêng báo cáo.
- * Mỗi báo cáo xong thì xoá đúng bản ghi đó, không ghi đè cả hàng chờ.
+ * Ghi số phận của một báo cáo chờ sau `POST /sync/push` (UC-14): server đã ghi (kể cả gửi lại cùng `reportId`) hoặc từ chối hẳn
+ * thì xoá đúng bản ghi đó (bị từ chối thì người dùng không được báo, GAP-111); lỗi tạm hoặc không có kết quả thì giữ lại.
  */
-export async function flushReports(userId: string, send: (input: AppReportInput) => Promise<AppReportReceipt>, outbox: AppReportOutbox): Promise<number> {
-  let done = 0;
-  for (const item of await outbox.pending(userId)) {
-    try {
-      await send(item);
-      done += 1;
-    } catch (e) {
-      if (!isPermanentRejection(e)) continue;
-    }
-    await outbox.remove(userId, item.reportId);
-  }
-  return done;
+export async function applyReportFate(userId: string, reportId: string, fate: OutboxFate, outbox: AppReportOutbox): Promise<void> {
+  if (fate.kind === 'done' || fate.kind === 'drop') await outbox.remove(userId, reportId);
 }

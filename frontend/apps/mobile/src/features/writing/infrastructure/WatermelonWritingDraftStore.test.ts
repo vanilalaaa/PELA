@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createTestDatabase } from '../../../test/createTestDatabase';
 import type { WritingDraft } from '../application';
+import { Q } from '@nozbe/watermelondb';
+import type { Outbox } from '../../../core/infrastructure/database/models';
+import { updateDraftAcks } from '../../sync/infrastructure/WatermelonDraftAcks';
 import { createWatermelonWritingDraftStore } from './WatermelonWritingDraftStore';
 
 const draft = (over: Partial<WritingDraft> = {}): WritingDraft => ({
@@ -30,15 +33,15 @@ describe('WatermelonWritingDraftStore (LokiJS)', () => {
   it('lưu rồi đọc lại đủ trường, kể cả đề AI và submissionId', async () => {
     const db = createTestDatabase();
     const store = createWatermelonWritingDraftStore(async () => db);
-    await store.save(draft());
+    await store.save(draft(), 'upsert');
     expect(await store.get('u1', draft().draftId)).toEqual(draft());
   });
 
   it('save lần hai cập nhật bản ghi cũ, không tạo bản mới', async () => {
     const db = createTestDatabase();
     const store = createWatermelonWritingDraftStore(async () => db);
-    await store.save(draft());
-    await store.save(draft({ text: 'Hello there friend', wordCount: 3, status: 'quotaHeld', updatedAt: '2026-12-10T02:00:00.000Z' }));
+    await store.save(draft(), 'upsert');
+    await store.save(draft({ text: 'Hello there friend', wordCount: 3, status: 'quotaHeld', updatedAt: '2026-12-10T02:00:00.000Z' }), 'upsert');
     const all = await store.list('u1');
     expect(all).toHaveLength(1);
     expect(all[0]).toMatchObject({ text: 'Hello there friend', status: 'quotaHeld', submissionId: draft().submissionId });
@@ -49,9 +52,9 @@ describe('WatermelonWritingDraftStore (LokiJS)', () => {
     const store = createWatermelonWritingDraftStore(async () => db);
     const a = draft({ draftId: '00000000-0000-4000-8000-000000000002', prompt: null, topic: null });
     const b = draft({ draftId: '00000000-0000-4000-8000-000000000003', updatedAt: '2026-12-10T03:00:00.000Z' });
-    await store.save(a);
-    await store.save(b);
-    await store.save(draft({ draftId: '00000000-0000-4000-8000-000000000004', userId: 'u2' }));
+    await store.save(a, 'upsert');
+    await store.save(b, 'upsert');
+    await store.save(draft({ draftId: '00000000-0000-4000-8000-000000000004', userId: 'u2' }), 'upsert');
     expect((await store.list('u1')).map((d) => d.draftId)).toEqual([b.draftId, a.draftId]);
     expect((await store.get('u1', a.draftId))?.prompt).toBeNull();
     expect(await store.get('u2', a.draftId)).toBeNull();
@@ -63,7 +66,7 @@ describe('WatermelonWritingDraftStore (LokiJS)', () => {
     const db = createTestDatabase();
     const store = createWatermelonWritingDraftStore(async () => db);
     const snap = draft({ status: 'submitted' });
-    await store.save(snap);
+    await store.save(snap, 'upsert');
     expect(await store.list('u1')).toEqual([]);
     expect(await store.findBySubmission('u1', snap.submissionId)).toEqual(snap);
     expect(await store.findBySubmission('u2', snap.submissionId)).toBeNull();
@@ -73,7 +76,85 @@ describe('WatermelonWritingDraftStore (LokiJS)', () => {
     const db = createTestDatabase();
     const store = createWatermelonWritingDraftStore(async () => db);
     const d = draft({ prompt: null, title: 'My weekend' });
-    await store.save(d);
+    await store.save(d, 'upsert');
     expect((await store.get('u1', d.draftId))?.title).toBe('My weekend');
+  });
+
+  describe('outbox đi kèm (UC-14)', () => {
+    const outboxOf = async (db: ReturnType<typeof createTestDatabase>, userId: string) =>
+      (await db.get<Outbox>('outbox').query(Q.where('user_id', userId), Q.where('entity_table', 'writing_draft')).fetch()).map((o) => ({
+        id: o.entityId,
+        op: o.operation,
+        status: o.status,
+        payload: o.payload,
+      })).sort((a, b) => a.id.localeCompare(b.id));
+
+    it('lưu: một dòng chờ gửi cho mỗi nháp, nội dung mới nhất, base là bản server đã xác nhận', async () => {
+      const db = createTestDatabase();
+      const store = createWatermelonWritingDraftStore(async () => db);
+      await store.save(draft(), 'upsert');
+      await updateDraftAcks(db, 'u1', { [draft().draftId]: { updatedAt: '2026-12-10T01:30:00.000Z', hash: 1 } });
+      await store.save(draft({ text: 'Hello again' }), 'upsert');
+      expect(await outboxOf(db, 'u1')).toEqual([
+        {
+          id: draft().draftId,
+          op: 'update',
+          status: 'pending',
+          payload: {
+            draftId: draft().draftId,
+            promptSource: 'ai_generated',
+            promptQuestionId: null,
+            ragCacheId: '00000000-0000-4000-8000-0000000000cc',
+            title: null,
+            text: 'Hello again',
+            baseUpdatedAt: '2026-12-10T01:30:00.000Z',
+          },
+        },
+      ]);
+    });
+
+    it('bài tự do gửi tiêu đề; đề có sẵn gửi id đề', async () => {
+      const db = createTestDatabase();
+      const store = createWatermelonWritingDraftStore(async () => db);
+      await store.save(draft({ prompt: null, title: 'My day' }), 'upsert');
+      const bank = { promptSource: 'bank' as const, questionId: '9a000000-0000-4000-8000-000000000001', promptText: 'x', cacheHit: false };
+      await store.save(draft({ draftId: '00000000-0000-4000-8000-000000000002', prompt: bank, title: 'ignored' }), 'upsert');
+      const rows = await outboxOf(db, 'u1');
+      expect(rows.map((r) => [r.payload.promptSource, r.payload.title, r.payload.promptQuestionId])).toEqual([
+        ['freeform', 'My day', null],
+        ['bank', null, '9a000000-0000-4000-8000-000000000001'],
+      ]);
+    });
+
+    it('bỏ nháp: xóa trên máy và thay bằng bản ghi xóa của đúng người, đúng nháp; nháp người khác không đụng', async () => {
+      const db = createTestDatabase();
+      const store = createWatermelonWritingDraftStore(async () => db);
+      await store.save(draft(), 'upsert');
+      await store.save(draft({ userId: 'u2', draftId: '00000000-0000-4000-8000-000000000009' }), 'upsert');
+      await store.remove('u1', draft().draftId);
+      // Xóa nháp không phải của mình: không đụng nháp u2, chỉ ghi lệnh xóa của u1 (server cũng chỉ xóa nháp của đúng người).
+      await store.remove('u1', '00000000-0000-4000-8000-000000000009');
+      expect(await store.get('u1', draft().draftId)).toBeNull();
+      expect(await store.get('u2', '00000000-0000-4000-8000-000000000009')).not.toBeNull();
+      expect((await outboxOf(db, 'u1')).map((r) => [r.id, r.op, r.payload])).toEqual([
+        [draft().draftId, 'delete', { draftId: draft().draftId }],
+        ['00000000-0000-4000-8000-000000000009', 'delete', { draftId: '00000000-0000-4000-8000-000000000009' }],
+      ]);
+      expect((await outboxOf(db, 'u2')).map((r) => r.op)).toEqual(['update']);
+    });
+
+    it('nộp bài: giữ bản chụp trên máy và gửi lệnh xóa nháp; bỏ bản chụp không ghi outbox', async () => {
+      const db = createTestDatabase();
+      const store = createWatermelonWritingDraftStore(async () => db);
+      await store.save(draft({ status: 'submitted' }), 'delete');
+      expect((await outboxOf(db, 'u1')).map((r) => r.op)).toEqual(['delete']);
+      await db.write(async () => {
+        const rows = await db.get<Outbox>('outbox').query().fetch();
+        await db.batch(...rows.map((r) => r.prepareDestroyPermanently()));
+      });
+      await store.removeSnapshot('u1', draft().draftId);
+      expect(await store.get('u1', draft().draftId)).toBeNull();
+      expect(await outboxOf(db, 'u1')).toEqual([]);
+    });
   });
 });

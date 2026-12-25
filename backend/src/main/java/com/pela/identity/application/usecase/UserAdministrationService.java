@@ -48,7 +48,7 @@ public class UserAdministrationService implements UserAdministrationUseCase {
     /** Supabase không có "cấm vĩnh viễn": dùng 100 năm. */
     static final String PERMANENT_BAN = "876000h";
     static final Set<String> STATUSES = Set.of("active", "suspended", "pending_deletion");
-    private static final DateTimeFormatter EMAIL_TIME = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
+    private static final DateTimeFormatter EMAIL_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final UserAdminPort users;
     private final SupabaseAuthPort auth;
@@ -366,24 +366,20 @@ public class UserAdministrationService implements UserAdministrationUseCase {
         }
     }
 
-    /** C11: email báo khoá; lỗi gửi không làm hỏng thao tác (không ghi địa chỉ vào log). */
+    /** C11: email báo khoá, gửi ở nền: khoá hàng loạt không phải chờ SMTP, lỗi gửi không làm hỏng thao tác. */
     private void notifySuspended(UserRow t, Instant until, String reason) {
         if (t.email() == null) {
             return;
         }
-        Map<String, String> vars = new HashMap<>();
-        vars.put("name", t.fullName() == null ? "" : t.fullName());
-        vars.put("reason", reason);
-        String template = "account-suspended-permanent";
-        if (until != null) {
-            template = "account-suspended-temporary";
-            vars.put("until", EMAIL_TIME.format(until.atZone(AdminInputs.zone(settings))));
+        if (until == null) {
+            email.sendLater(t.email(), "account-suspended-permanent", Map.of("email", t.email(), "reason", reason));
+            return;
         }
-        try {
-            email.send(t.email(), template, vars);
-        } catch (RuntimeException ex) {
-            log.warn("Suspension email failed: userId={}, error={}", t.userId(), ex.getClass().getSimpleName());
-        }
+        // Số ngày làm tròn lên; ngày hết hạn theo múi giờ hệ thống
+        long days = Math.max(1, (Duration.between(clock.now(), until).toMinutes() + 1439) / 1440);
+        email.sendLater(t.email(), "account-suspended-temporary", Map.of("email", t.email(), "reason", reason,
+                "days", String.valueOf(days),
+                "until", EMAIL_DATE.format(until.atZone(AdminInputs.zone(settings)))));
     }
 
     private static String hours(Instant now, Instant until) {

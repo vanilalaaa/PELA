@@ -2,10 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { createWritingDraftUseCases, settleSubmittedDrafts, type WritingDraft, type WritingDraftStore } from './drafts';
 import type { WritingPromptChoice } from './types';
 
-const memoryStore = (): WritingDraftStore & { rows: Map<string, WritingDraft> } => {
+const memoryStore = (): WritingDraftStore & { rows: Map<string, WritingDraft>; ops: string[] } => {
   const rows = new Map<string, WritingDraft>();
+  const ops: string[] = [];
   return {
     rows,
+    ops,
     list: async (userId) =>
       [...rows.values()].filter((d) => d.userId === userId && d.status !== 'submitted').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
     findBySubmission: async (userId, submissionId) =>
@@ -14,8 +16,18 @@ const memoryStore = (): WritingDraftStore & { rows: Map<string, WritingDraft> } 
       const d = rows.get(id);
       return d && d.userId === userId ? d : null;
     },
-    save: async (d) => void rows.set(d.draftId, d),
-    remove: async (_userId, id) => void rows.delete(id),
+    save: async (d, sync) => {
+      rows.set(d.draftId, d);
+      ops.push(`${sync}:${d.draftId}`);
+    },
+    remove: async (_userId, id) => {
+      rows.delete(id);
+      ops.push(`delete:${id}`);
+    },
+    removeSnapshot: async (_userId, id) => {
+      rows.delete(id);
+      ops.push(`local:${id}`);
+    },
   };
 };
 
@@ -148,5 +160,31 @@ describe('writing drafts', () => {
       expect(n).toBe(1);
       expect(settle.mock.calls.map((c) => c[1])).toEqual(['f1', 'g1', 'boom']);
     });
+  });
+
+  it('đồng bộ đi kèm mỗi lần lưu: sửa và giữ vì hết lượt gửi nội dung; bỏ nháp và nộp bài xóa nháp trên server', async () => {
+    const store = memoryStore();
+    const uc = createWritingDraftUseCases(store, sequentialIds(), () => new Date('2026-12-10T01:00:00Z'));
+    const a = await uc.saveDraft(uc.newDraft('u1', null, null), 'one');
+    await uc.holdForQuota(a, 'one two');
+    const b = await uc.saveDraft(uc.newDraft('u1', PROMPT, 'Travel'), 'trip');
+    await uc.markSubmitted(b, 'trip done');
+    await uc.discardDraft('u1', a.draftId);
+    // Chấm hỏng: tạo lại nháp thì gửi lại lên server; chấm xong thì chỉ bỏ bản chụp trên máy.
+    await uc.settleSubmitted('u1', b.submissionId, 'failed');
+    const c = await uc.saveDraft(uc.newDraft('u1', null, null), 'three');
+    await uc.markSubmitted(c, 'three');
+    await uc.settleSubmitted('u1', c.submissionId, 'graded');
+    expect(store.ops).toEqual([
+      `upsert:${a.draftId}`,
+      `upsert:${a.draftId}`,
+      `upsert:${b.draftId}`,
+      `delete:${b.draftId}`,
+      `delete:${a.draftId}`,
+      `upsert:${b.draftId}`,
+      `upsert:${c.draftId}`,
+      `delete:${c.draftId}`,
+      `local:${c.draftId}`,
+    ]);
   });
 });

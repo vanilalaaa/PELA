@@ -70,11 +70,12 @@ describe('combineOutboxes (Lesson + Listening)', () => {
 });
 
 describe('learnerOutboxes (BR-13)', () => {
-  const owner = (n: number) => ({ pendingCount: async () => n, syncPending: vi.fn(async () => undefined) });
+  const owner = (n: number) => ({ pendingCount: async () => n });
+  const noSync = async () => undefined;
 
   it('một báo lỗi đang chờ vẫn làm hộp đăng xuất cảnh báo', async () => {
-    const reports = { pendingReportCount: async () => 1, syncPendingReports: vi.fn(async () => undefined) };
-    const deps = learnerOutboxes('u1', { lesson: owner(0), listening: owner(0), challenge: owner(0), settings: reports });
+    const reports = { pendingReportCount: async () => 1 };
+    const deps = learnerOutboxes('u1', { lesson: owner(0), listening: owner(0), challenge: owner(0), settings: reports }, noSync);
     expect(await prepareLogout({ online: false, ...deps })).toEqual({
       kind: 'pending',
       count: 1,
@@ -83,8 +84,8 @@ describe('learnerOutboxes (BR-13)', () => {
   });
 
   it('đếm theo từng loại: bài học, bài nghe, thử thách, báo lỗi', async () => {
-    const reports = { pendingReportCount: async () => 2, syncPendingReports: vi.fn(async () => undefined) };
-    const deps = learnerOutboxes('u1', { lesson: owner(1), listening: owner(0), challenge: owner(3), settings: reports });
+    const reports = { pendingReportCount: async () => 2 };
+    const deps = learnerOutboxes('u1', { lesson: owner(1), listening: owner(0), challenge: owner(3), settings: reports }, noSync);
     const check = await prepareLogout({ online: false, ...deps });
     expect(check).toMatchObject({ kind: 'pending', count: 6, kinds: { lesson: 1, listening: 0, challenge: 3, report: 2 } });
     if (check.kind === 'pending' && check.kinds) {
@@ -101,13 +102,19 @@ describe('learnerOutboxes (BR-13)', () => {
     expect(check).toEqual({ kind: 'pending', count: 2 });
   });
 
-  it('có mạng: đồng bộ cả bốn nguồn, kể cả báo lỗi', async () => {
-    const o = { lesson: owner(0), listening: owner(0), challenge: owner(0) };
-    const reports = { pendingReportCount: async () => 0, syncPendingReports: vi.fn(async () => undefined) };
-    const deps = learnerOutboxes('u1', { ...o, settings: reports });
+  it('có mạng: chạy một lượt đồng bộ chung (sync push gửi mọi outbox) rồi mới đếm', async () => {
+    let left = 2;
+    const syncNow = vi.fn(async () => void (left = 0));
+    const counted = { pendingCount: async () => left };
+    const deps = learnerOutboxes('u1', { lesson: counted, listening: owner(0), challenge: owner(0), settings: { pendingReportCount: async () => 0 } }, syncNow);
     expect(await prepareLogout({ online: true, ...deps })).toEqual({ kind: 'clear' });
-    expect(reports.syncPendingReports).toHaveBeenCalledWith('u1');
-    expect(o.lesson.syncPending).toHaveBeenCalledWith('u1');
-    expect(o.challenge.syncPending).toHaveBeenCalledWith('u1');
+    expect(syncNow).toHaveBeenCalledTimes(1);
+  });
+
+  it('mất mạng: không đồng bộ', async () => {
+    const syncNow = vi.fn(async () => undefined);
+    const deps = learnerOutboxes('u1', { lesson: owner(1), listening: owner(0), challenge: owner(0), settings: { pendingReportCount: async () => 0 } }, syncNow);
+    await prepareLogout({ online: false, ...deps });
+    expect(syncNow).not.toHaveBeenCalled();
   });
 });

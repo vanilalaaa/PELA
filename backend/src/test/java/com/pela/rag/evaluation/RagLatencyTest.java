@@ -107,6 +107,9 @@ class RagLatencyTest {
                         EvalStats.percentile(values, 50), EvalStats.percentile(values, 95));
             }
             if (local) {
+                // Hết hạn mức thì mọi lượt trả đề có sẵn rất nhanh: P95 đẹp nhưng không đo được gì
+                assertThat(outcomes.getOrDefault("generated", 0)).as("AI-generated prompts, outcomes %s", outcomes)
+                        .isGreaterThanOrEqualTo(sample.size() / 2);
                 assertThat(p95).as("P95 generate latency (ms)").isLessThanOrEqualTo(GENERATE_P95_BUDGET_MS);
             } else {
                 System.out.println("  remote mode: PER-3 not asserted (use RAG_LATENCY_MODE=local for a comparable figure)");

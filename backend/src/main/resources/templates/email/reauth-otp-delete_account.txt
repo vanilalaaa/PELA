@@ -1,9 +1,0 @@
-[PELA] Mã xác nhận của bạn
-Xin chào,
-
-Mã xác nhận PELA của bạn là: {{code}}
-
-Mã có hiệu lực trong {{minutes}} phút và chỉ dùng được một lần. Mã dùng để xác nhận thao tác: xoá tài khoản.
-Nếu bạn không yêu cầu mã này, hãy bỏ qua email và đổi mật khẩu nếu cần.
-
-PELA

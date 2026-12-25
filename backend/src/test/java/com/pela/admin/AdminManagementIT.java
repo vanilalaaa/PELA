@@ -228,7 +228,7 @@ class AdminManagementIT extends PostgresIntegrationTest {
         assertThat(logs("user.suspend", learner)).isEqualTo(1);
         verify(supabase).setBan(eq(learner), eq("72h"));
         // C11: email báo khoá
-        verify(email).send(eq("ad-" + learner + "@example.test"), eq("account-suspended-temporary"), anyMap());
+        verify(email).sendLater(eq("ad-" + learner + "@example.test"), eq("account-suspended-temporary"), anyMap());
         call(learner, get("/v1/me")).andExpect(status().isForbidden());
 
         json(admin, post("/v1/admin/users/suspend"), "{\"userIds\":[\"" + learner + "\"],\"days\":5,\"reason\":\"x\"}")
@@ -703,7 +703,7 @@ class AdminManagementIT extends PostgresIntegrationTest {
         json(admin, post("/v1/admin/users/suspend"), "{\"userIds\":[\"" + learner + "\"],\"permanent\":true,\"reason\":\"x\"}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.succeeded[0].authSync").value("pending"));
-        verify(email).send(anyString(), eq("account-suspended-permanent"), anyMap());
+        verify(email).sendLater(anyString(), eq("account-suspended-permanent"), anyMap());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM auth_ban_sync WHERE user_id = ?", Integer.class, learner))
                 .isEqualTo(1);
         // Chưa đến hạn thử lại

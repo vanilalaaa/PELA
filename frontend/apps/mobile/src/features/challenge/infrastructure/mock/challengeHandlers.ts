@@ -3,6 +3,8 @@ import {
   composeChallenge,
   deterministicQuestionId,
   distinctVocabCount,
+  expectedAnswerForVocab,
+  isPayloadConsistentWithVocab,
   fnv1a32,
   generateItems,
   starsForSession,
@@ -65,6 +67,71 @@ interface ChallengeState {
 const isoOfDay = (day: number) => new Date(day * 86_400_000).toISOString().slice(0, 10);
 /** 0 = Chủ nhật; ngày 0 (01/01/1970) là thứ Năm. */
 const weekday = (day: number) => (day + 4) % 7;
+
+type OfflineSessionDto = NonNullable<Schemas['SyncRecordChallengeAnswers']['payload']['offlineSession']>;
+const OFFLINE_SOURCES = new Set(['due_review', 'weak', 'new_vocab']);
+
+/**
+ * Phiên do app sinh lúc offline trong `POST /sync/push` (UC-21 A1), như `OfflineSessions.build` của backend: kiểm loại,
+ * ngày (theo giờ learner của `completedAt`), `sessionId` và `itemId` đúng seed, vị trí 1..n, nguồn, câu khớp từ vựng; đáp án
+ * đúng suy từ kho từ. Hợp lệ thì lưu phiên (thay phiên còn dở cùng ngày, giữ phiên đã xong) để nộp như phiên của server.
+ * Trả mã lỗi `OFFLINE_SESSION_INVALID` kèm trường sai, hoặc null khi hợp lệ.
+ */
+export function adoptOfflineChallenge(
+  server: FakeServer,
+  userId: string,
+  sessionId: string,
+  offline: OfflineSessionDto,
+  completedAt: string,
+): { field: string } | null {
+  const state = server.slice<ChallengeState>('challenge', () => ({ sessions: {}, reviewed: {} }));
+  const byId = new Map(CHALLENGE_FIXTURE.vocabulary.map((v) => [v.vocabId, v]));
+  if (offline.type !== 'daily' && offline.type !== 'weekly') return { field: 'type' };
+  const day = Math.round(Date.parse(`${offline.challengeDate}T00:00:00Z`) / 86_400_000);
+  if (offline.type === 'weekly' && weekday(day) !== 0) return { field: 'type' };
+  if (isoOfDay(dayNumber(Date.parse(completedAt))) !== offline.challengeDate) return { field: 'challengeDate' };
+  const seed = fnv1a32(`${userId}:${offline.challengeDate}:${offline.type}`);
+  if (deterministicQuestionId(seed, 0) !== sessionId) return { field: 'sessionId' };
+  const items: ChallengeItemDto[] = [];
+  for (const item of [...offline.items].sort((a, b) => a.position - b.position)) {
+    const word = byId.get(item.vocabId);
+    const spec = { type: item.type, direction: item.direction ?? null, options: item.options };
+    if (item.position !== items.length + 1 || deterministicQuestionId(seed, item.position) !== item.itemId || !OFFLINE_SOURCES.has(item.source)) {
+      return { field: 'items' };
+    }
+    if (!word || !isPayloadConsistentWithVocab(spec, word)) return { field: 'items' };
+    items.push({
+      itemId: item.itemId,
+      position: item.position,
+      vocabId: item.vocabId,
+      type: item.type,
+      source: item.source,
+      prompt: item.prompt,
+      options: item.options,
+      hint: null,
+      answerLength: null,
+      audioUrl: null,
+      correctAnswer: expectedAnswerForVocab(spec, word),
+      word: { word: word.word, meaning: word.meaning, ipa: word.ipa, partOfSpeech: word.partOfSpeech, exampleSentence: word.exampleSentence, exampleMeaning: word.exampleMeaning },
+    });
+  }
+  if (items.length === 0) return { field: 'items' };
+  const key = `${userId}:${offline.challengeDate}:${offline.type}`;
+  if (state.get().sessions[key]?.result) return null;
+  const session: ChallengeSessionDto = {
+    sessionId,
+    type: offline.type,
+    challengeDate: offline.challengeDate,
+    status: 'in_progress',
+    starsEarned: null,
+    correctCount: null,
+    maxStars: offline.type === 'weekly' ? 6 : 5,
+    totalCount: items.length,
+    items,
+  };
+  state.set({ ...state.get(), sessions: { ...state.get().sessions, [key]: { userId, session, result: null } } });
+  return null;
+}
 
 export function registerChallengeHandlers(server: FakeServer): void {
   const data = CHALLENGE_FIXTURE;

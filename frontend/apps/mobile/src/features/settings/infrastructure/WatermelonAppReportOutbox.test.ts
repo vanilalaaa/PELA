@@ -71,20 +71,21 @@ describe('WatermelonAppReportOutbox', () => {
     expect(ids(await outbox.pending('u2'))).toEqual(['r1']);
   });
 
-  it('learnerOutboxes đếm đúng báo cáo chờ và gửi lại xong thì về 0 (chặn đăng xuất, BR-13)', async () => {
+  it('learnerOutboxes đếm đúng báo cáo chờ; sync push xong thì về 0 (chặn đăng xuất, BR-13)', async () => {
     const db = createTestDatabase();
     const outbox = createWatermelonAppReportOutbox(async () => db);
-    const sent: string[] = [];
-    const repo = { reportProblem: async (i: AppReportInput) => (sent.push(i.reportId), { reportId: i.reportId, status: 'open' as const, createdAt: 'x' }) };
-    const settings = createSettingsUseCases(repo as never, outbox, { newId: () => 'id' });
-    const zero = { pendingCount: async () => 0, syncPending: async () => undefined };
-    const deps = learnerOutboxes('u1', { lesson: zero, listening: zero, challenge: zero, settings });
+    const settings = createSettingsUseCases({} as never, outbox, { newId: () => 'id' });
+    const zero = { pendingCount: async () => 0 };
+    const syncNow = async () => {
+      for (const r of await outbox.pending('u1')) await settings.applyReportFate('u1', r, { kind: 'done', status: 'accepted', outcome: null });
+    };
+    const deps = learnerOutboxes('u1', { lesson: zero, listening: zero, challenge: zero, settings }, syncNow);
     await outbox.enqueue('u1', report('r1'));
     await outbox.enqueue('u1', report('r2'));
     expect(await deps.pendingCount()).toBe(2);
     expect((await deps.pendingKinds?.())?.report).toBe(2);
     await deps.syncPending();
-    expect(sent).toEqual(['r1', 'r2']);
     expect(await deps.pendingCount()).toBe(0);
   });
+
 });

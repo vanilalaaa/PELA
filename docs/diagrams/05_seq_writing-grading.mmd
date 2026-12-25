@@ -19,7 +19,7 @@ sequenceDiagram
         App-->>L: "Grading..." (learner may leave the screen)
         API->>RULE: Split sentences, detect repeated content words
         RULE-->>API: Sentences + repetitions
-        API->>LLM: Versioned rubric prompt + JSON schema + level + prompt + repetitions (8 s timeout)
+        API->>LLM: Versioned rubric prompt + JSON schema + level + prompt + repetitions (20 s timeout)
         alt Timeout or invalid JSON
             API->>LLM: Retry once
         end

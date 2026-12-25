@@ -20,6 +20,18 @@ describe('WatermelonChallengeOutbox', () => {
     expect(await db.get('outbox').query().fetchCount()).toBe(3);
   });
 
+  it('giữ phiên sinh offline trong payload khi ghi và khi ghi lại (UC-21 A1)', async () => {
+    const db = createTestDatabase();
+    const outbox = createWatermelonChallengeOutbox(async () => db);
+    const offlineSession = { type: 'daily' as const, challengeDate: '2026-12-24', items: [] };
+    await outbox.enqueue('u1', { ...sub('s1'), offlineSession });
+    expect(await outbox.pending('u1')).toEqual([{ ...sub('s1'), offlineSession }]);
+    await outbox.enqueue('u1', { ...sub('s1', 'y'), offlineSession });
+    expect(await outbox.pending('u1')).toEqual([{ ...sub('s1', 'y'), offlineSession }]);
+    await outbox.enqueue('u1', sub('s2'));
+    expect((await outbox.pending('u1'))[1]).toEqual(sub('s2'));
+  });
+
   it('remove chỉ xoá đúng phiên đó; rejected giữ bản ghi nhưng không chờ gửi', async () => {
     const db = createTestDatabase();
     const outbox = createWatermelonChallengeOutbox(async () => db);

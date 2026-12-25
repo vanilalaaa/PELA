@@ -107,8 +107,8 @@ public class ReauthService implements ReauthUseCase {
             throw resendTooSoon(Math.max(1, resendWaitSeconds(userId, purpose, resendSeconds, clock.now())));
         }
         try {
-            email.send(account.email(), "reauth-otp-" + purpose.code(),
-                    Map.of("code", code, "minutes", String.valueOf(ttlMinutes)));
+            email.send(account.email(), "reauth-otp", Map.of("otp", code,
+                    "expires_minutes", String.valueOf(ttlMinutes), "action", purpose.code()));
         } catch (EmailPort.EmailException ex) {
             log.warn("Reauth OTP email failed: userId={}", userId);
             store.deleteOtp(userId, purpose.code());

@@ -18,7 +18,8 @@ import type { UseCases } from './UseCasesContext';
 import { createAuthUseCases, nativeGoogleEnabled, type GoogleIdentityPort } from '../features/auth/application';
 import { createApiAuthRepository } from '../features/auth/infrastructure/ApiAuthRepository';
 import { createNativeGoogleIdentity } from '../features/auth/infrastructure/NativeGoogleIdentity';
-import { createWritingDraftUseCases, createWritingUseCases } from '../features/writing/application';
+import { applyDraftSyncFate, createWritingDraftUseCases, createWritingUseCases } from '../features/writing/application';
+import { createWatermelonDraftSyncState } from '../features/writing/infrastructure/draftOutbox';
 import { createApiWritingRepository } from '../features/writing/infrastructure/ApiWritingRepository';
 import { createWatermelonWritingDraftStore } from '../features/writing/infrastructure/WatermelonWritingDraftStore';
 import { createOnboardingUseCases } from '../features/onboarding/application/onboardingUseCases';
@@ -45,6 +46,7 @@ import { createWatermelonFinalTestProgressStore } from '../features/finalTest/in
 import { createChallengeUseCases } from '../features/challenge/application/challengeUseCases';
 import { parseChallengeProgress, parseChallengeSession } from '../features/challenge/application/challengeSession';
 import { createWatermelonChallengeOutbox } from '../features/challenge/infrastructure/WatermelonChallengeOutbox';
+import { createWatermelonOfflineChallengeSource } from '../features/challenge/infrastructure/WatermelonOfflineChallengeSource';
 import { parsePracticeHub } from '../features/challenge/application/practiceHub';
 import { createApiChallengeRepository } from '../features/challenge/infrastructure/ApiChallengeRepository';
 import { createApiHomeRepository } from '../features/home/infrastructure/ApiHomeRepository';
@@ -62,7 +64,7 @@ import { createApiOnboardingRepository } from '../features/onboarding/infrastruc
 import { createApiPlacementRepository } from '../features/placement/infrastructure/ApiPlacementRepository';
 import { createApiLevelRepository } from '../features/level/infrastructure/ApiLevelRepository';
 import { createAccountUseCases } from '../features/profile/application/accountUseCases';
-import { resetSnapshotResources } from './hooks/useSnapshotResource';
+import { patchSnapshotResources, resetSnapshotResources } from './hooks/useSnapshotResource';
 import { createExpoImagePicker, createExpoImageProcessor } from '../core/infrastructure/image/expoImage';
 import { createSocialUseCases, parseFriendsSnapshot } from '../features/social/application/socialUseCases';
 import { createGamificationUseCases } from '../features/gamification/application/gamificationUseCases';
@@ -77,9 +79,17 @@ import { createSettingsUseCases } from '../features/settings/application/setting
 import { createLevelUseCases } from '../features/level/application/levelUseCases';
 import { createWatermelonLevelProgressStore } from '../features/level/infrastructure/WatermelonLevelProgressStore';
 import { useSession } from './session/sessionStore';
+import { onlineManager } from '@tanstack/react-query';
 import { createSyncUseCases } from '../features/sync/application/syncUseCases';
+import { createSyncOutbox } from '../features/sync/application/outboxRecords';
+import { createApiSyncPushSource } from '../features/sync/infrastructure/ApiSyncPushSource';
+import { createWatermelonDeviceIdStore } from '../features/sync/infrastructure/WatermelonDeviceIdStore';
+import { createWatermelonOutboxRows } from '../features/sync/infrastructure/WatermelonOutboxRows';
+import { createWatermelonSyncRejections } from '../features/sync/infrastructure/WatermelonSyncRejections';
+import { applyCanonical } from '../core/application/canonical';
+import { createApiSyncPullSource } from '../features/sync/infrastructure/ApiSyncPullSource';
+import { createWatermelonLocalRoadmap, createWatermelonSyncStore } from '../features/sync/infrastructure/WatermelonSyncStore';
 import { FEATURES, resolveDataSource, type DataSource, type FeatureName } from './config/dataSources';
-import { createLegacyMocks } from './legacyMocks';
 import { createMockWiring } from './mockWiring';
 import type { DevMockTools } from './mockWiringTypes';
 
@@ -141,15 +151,6 @@ export function resolvedDataSources(): Record<FeatureName, DataSource> {
 /** Hạ tầng dùng chung để tạo Api<Feature>Repository (bước c). */
 export const infrastructure = { apiClient, tokenStore } as const;
 
-/**
- * Tính năng chưa chuyển sang `Api<Feature>Repository` (nguồn 'mock' trong config/dataSources.ts): mock kiểu cũ.
- * Bảng ghi 'api' mà vẫn gọi đây là sai cấu hình: báo ở bản dev.
- */
-function legacy<R>(feature: FeatureName, mock: () => R): R {
-  if (__DEV__ && dataSourceOf(feature) === 'api') console.warn(`[container] ${feature}: chưa có Api repository, dùng mock`);
-  return mock();
-}
-
 /** Base URL chắc chắn không tới được (TLD .invalid): bản production chưa cấu hình backend thì báo lỗi mạng. */
 const UNCONFIGURED_API_BASE_URL = 'http://api.not-configured.invalid/v1';
 let unconfiguredClient: PelaClient | null = null;
@@ -192,6 +193,7 @@ export const sessionSnapshots: SessionSnapshotStore = {
 
 /** Bản nháp khảo sát (ROB-1) trên WatermelonDB localStorage. */
 const surveyDrafts = createWatermelonSurveyDraftStore(getDatabase);
+const syncRejections = createWatermelonSyncRejections(getDatabase);
 
 /** Server giả và công cụ dev; null ở bản production (metro.config.js thay bằng mockWiring.stub.ts). */
 const mockWiring = createMockWiring({
@@ -201,9 +203,6 @@ const mockWiring = createMockWiring({
   getDatabase,
   getUseCases: () => useCases,
 });
-
-/** Mock kiểu cũ (tạm, xem legacyMocks.ts). */
-const legacyMocks = createLegacyMocks();
 
 const googleWebClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim() || null;
 
@@ -272,10 +271,26 @@ export const useCases: UseCases = {
       session: createWatermelonSnapshotStore(getDatabase, 'challenge.session', parseChallengeSession),
       progress: createWatermelonSnapshotStore(getDatabase, 'challenge.progress', parseChallengeProgress),
       outbox: createWatermelonChallengeOutbox(getDatabase),
+      // UC-21 A1, UC-22: Daily (Weekly vào Chủ nhật) sinh trên máy từ dữ liệu pull của đúng learner đang đăng nhập.
+      offline: createWatermelonOfflineChallengeSource(getDatabase, async (userId) => {
+        const s = useSession.getState();
+        const me = s.status === 'signedIn' && s.me?.userId === userId ? s.me : null;
+        const state = await createWatermelonSyncStore(getDatabase).readState();
+        const config = state?.userId === userId ? state.config?.values ?? null : null;
+        return {
+          level: me?.cefrLevel ?? null,
+          config: config && {
+            dailySizeByMinutes: config.dailySizeByMinutes,
+            generatorVersion: config.generatorVersion,
+            weeklySizeByMinutes: config.weeklySizeByMinutes,
+            weeklyMinWords: config.weeklyMinWords,
+          },
+        };
+      }),
     },
   ),
   writing: createWritingUseCases(createApiWritingRepository(clientFor('writing'))),
-  // Nháp Writing chỉ ở máy (Release 1.0); Bảng 6.8 có nháp trên server (API-4) chưa có trong openapi.
+  // Nháp Writing lưu trên máy và đồng bộ qua outbox (UC-14, K31).
   writingDrafts: createWritingDraftUseCases(createWatermelonWritingDraftStore(getDatabase), idGenerator, () => new Date()),
   listening: createListeningUseCases(
     createApiListeningRepository(clientFor('listening')),
@@ -316,7 +331,36 @@ export const useCases: UseCases = {
     createWatermelonSnapshotStore(getDatabase, `leaderboard.${key}`, parseLeaderboard),
   ),
   settings: createSettingsUseCases(createApiSettingsRepository(clientFor('settings')), createWatermelonAppReportOutbox(getDatabase), idGenerator),
-  sync: createSyncUseCases(legacy('sync', legacyMocks.sync)),
+  sync: createSyncUseCases({
+    source: createApiSyncPullSource(clientFor('sync')),
+    // Nháp Writing bị pull đổi khi trên máy còn nội dung server chưa có: giữ thành nháp riêng và báo (UC-14 E1).
+    store: createWatermelonSyncStore(getDatabase, { newId: () => idGenerator.newId(), now: () => new Date(), notices: syncRejections }),
+    now: () => Date.now(),
+    isOnline: () => onlineManager.isOnline(),
+    push: {
+      source: createApiSyncPushSource(clientFor('sync')),
+      deviceId: createWatermelonDeviceIdStore(getDatabase, () => idGenerator.newId()),
+      outbox: createSyncOutbox(createWatermelonOutboxRows(getDatabase), {
+        lesson: (userId, input, fate) => useCases.lesson.applySyncFate(userId, input, fate),
+        challenge: (userId, submission, fate) => useCases.challenge.applySyncFate(userId, submission, fate),
+        listening: (userId, input, fate) => useCases.listening.applySyncFate(userId, input, fate),
+        report: (userId, input, fate) => useCases.settings.applyReportFate(userId, input, fate),
+        writingDraft: (userId, sent, fate) => applyDraftSyncFate(createWatermelonDraftSyncState(getDatabase), userId, sent, fate),
+      }, syncRejections),
+    },
+    rejections: syncRejections,
+    // Đăng xuất xong me = null; người khác đăng nhập thì me đổi: lượt đồng bộ của người trước dừng lại (SEC-4).
+    isCurrentUser: (userId) => {
+      const s = useSession.getState();
+      return s.status === 'signedIn' && s.me?.userId === userId;
+    },
+    onCanonical: (userId, canonical) => patchSnapshotResources(['home', 'profile'], userId, (data) => applyCanonical(data, canonical)),
+    lessons: {
+      readRoadmap: createWatermelonLocalRoadmap(getDatabase),
+      hasContent: (userId, lessonId) => useCases.lesson.hasContent(userId, lessonId),
+      prefetch: (userId, lessonId) => useCases.lesson.prefetch(userId, lessonId),
+    },
+  }),
   level: createLevelUseCases(
     createApiLevelRepository(clientFor('level')),
     createWatermelonLevelProgressStore(getDatabase),

@@ -13,10 +13,8 @@ import { DbCheckScreen } from '../dev/DbCheckScreen';
 import { useSession } from '../session/sessionStore';
 import { selectRootBranch } from '../session/rootBranch';
 import { useSessionBootstrap } from '../session/useSessionActions';
-import { useLessonOutboxSync } from '../hooks/useLessonOutboxSync';
-import { useChallengeOutboxSync } from '../hooks/useChallengeOutboxSync';
-import { useAppReportOutboxSync } from '../hooks/useAppReportOutboxSync';
-import { useListeningOutboxSync } from '../hooks/useListeningOutboxSync';
+import { useSyncRejections } from '../../features/sync/presentation/useSyncRejections';
+import { useSyncWorker } from '../hooks/useSyncWorker';
 import { StaleSessionBanner } from '../session/StaleSessionBanner';
 import { AuthNavigator } from './AuthNavigator';
 import { MainTabs } from './MainTabs';
@@ -105,10 +103,8 @@ export function RootNavigator() {
   const { t } = useTranslation();
   const theme = useTheme();
   useSessionBootstrap();
-  const { expiredCount, clearExpired } = useLessonOutboxSync();
-  useListeningOutboxSync();
-  useChallengeOutboxSync();
-  useAppReportOutboxSync();
+  const rejections = useSyncRejections();
+  useSyncWorker();
   const navigationRef = useNavigationContainerRef<RootStackParamList>();
   const [navLog] = React.useState(createDevNavigationLog);
   const branch = selectRootBranch(
@@ -202,12 +198,12 @@ export function RootNavigator() {
       </Stack.Navigator>
     </NavigationContainer>
     <Toast
-      message={expiredCount > 0 ? t('lesson.expired', { count: expiredCount }) : null}
+      message={rejections.message}
       tone="warn"
-      nonce={expiredCount}
-      durationMs={5000}
-      onHide={clearExpired}
-      testID="lesson-expired-toast"
+      nonce={rejections.nonce}
+      durationMs={6000}
+      onHide={rejections.onHide}
+      testID="sync-rejected-toast"
     />
     </StaleSessionBanner>
   );

@@ -1,7 +1,7 @@
 # 0006 — Lưu phiên khôi phục mật khẩu trong bộ nhớ backend
 
 - Trạng thái: Đã chấp nhận
-- Liên quan: Auth.Recover, SEC-5, UC-01 2.0.A2
+- Liên quan: Auth.Recover, SEC-5, UC-01 2.0.A2, ADR 0016 (ai gửi mã)
 
 ## Bối cảnh
 

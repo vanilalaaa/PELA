@@ -118,11 +118,35 @@ public final class WritingGrading {
             return null;
         }
         TextAnalysis.Sentence sentence = sentences.get(index);
-        int at = sentence.text().indexOf(original);
+        String lowerText = sentence.text().toLowerCase(Locale.ROOT);
+        String lowerOriginal = original.toLowerCase(Locale.ROOT);
+        // Ưu tiên nguyên từ: "on" phải là giới từ on, không phải hai chữ cuối của "lesson"
+        int at = indexOfWord(sentence.text(), original);
         if (at < 0) {
-            at = sentence.text().toLowerCase(Locale.ROOT).indexOf(original.toLowerCase(Locale.ROOT));
+            at = indexOfWord(lowerText, lowerOriginal);
+        }
+        if (at < 0) {
+            at = sentence.text().indexOf(original);
+        }
+        if (at < 0) {
+            at = lowerText.indexOf(lowerOriginal);
         }
         return at < 0 ? null : new int[] {index, sentence.start() + at, sentence.start() + at + original.length()};
+    }
+
+    /** Vị trí đầu tiên mà đoạn trích không bắt đầu hay kết thúc giữa một từ; -1 nếu không có. */
+    private static int indexOfWord(String text, String part) {
+        for (int at = text.indexOf(part); at >= 0; at = text.indexOf(part, at + 1)) {
+            int end = at + part.length();
+            boolean cutsStart = at > 0 && Character.isLetterOrDigit(text.charAt(at - 1))
+                    && Character.isLetterOrDigit(part.charAt(0));
+            boolean cutsEnd = end < text.length() && Character.isLetterOrDigit(text.charAt(end))
+                    && Character.isLetterOrDigit(part.charAt(part.length() - 1));
+            if (!cutsStart && !cutsEnd) {
+                return at;
+            }
+        }
+        return -1;
     }
 
     private static int[] findUniqueInText(String text, List<TextAnalysis.Sentence> sentences, String original) {
