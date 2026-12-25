@@ -27,6 +27,7 @@
     "plugins": [
       "expo-localization",
       "./plugins/withWatermelonDB",
+      "./plugins/withConfigChanges",
       [
         "expo-font",
         {
