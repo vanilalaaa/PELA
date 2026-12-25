@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Button, InlineAlert, OtpInput, Screen, ScreenHeader, type OtpInputHandle } from '../../../core/ui/components';
+import { formatMinSec } from '../../../core/application/countdown';
 import { maskEmail } from '../../../core/ui/logic/maskEmail';
 import { useTheme } from '../../../core/ui/theme';
 import type { AuthStackParamList } from '../../../app/navigation/types';
@@ -22,13 +23,23 @@ export function ForgotPasswordOtpScreen() {
   const nav = useNavigation<NativeStackNavigationProp<AuthStackParamList>>();
   const { params } = useRoute<RouteProp<AuthStackParamList, 'ForgotPasswordOtp'>>();
   const otpRef = useRef<OtpInputHandle>(null);
-  const vm = useOtpViewModel(params.email, (ticket) =>
-    nav.navigate('ResetPassword', {
-      resetToken: ticket.resetToken,
-      email: params.email,
-      expiresAt: resetDeadline(Date.now(), ticket.expiresInSec),
-    }),
+  const vm = useOtpViewModel(
+    params.email,
+    (ticket) =>
+      nav.navigate('ResetPassword', {
+        resetToken: ticket.resetToken,
+        email: params.email,
+        expiresAt: resetDeadline(Date.now(), ticket.expiresInSec),
+      }),
+    params.notice,
   );
+  const { disabled: resendDisabled, label: resendLabel } = vm.resendButton;
+  const resendText =
+    resendLabel === 'resending'
+      ? t('auth.otp.resending')
+      : resendLabel === 'wait'
+        ? t('auth.otp.resendIn', { time: formatMinSec(vm.resendSeconds) })
+        : t('auth.otp.resend');
   const masked = maskEmail(params.email);
 
   return (
@@ -67,15 +78,16 @@ export function ForgotPasswordOtpScreen() {
       {vm.resent ? <InlineAlert tone="info" message={t('auth.otp.resent')} testID="otp-resent" /> : null}
       <Pressable
         onPress={() => void vm.resend(() => otpRef.current?.focus())}
-        disabled={vm.resending}
+        disabled={resendDisabled}
         accessibilityRole="button"
-        accessibilityState={{ disabled: vm.resending, busy: vm.resending }}
+        accessibilityLabel={resendText}
+        accessibilityState={{ disabled: resendDisabled, busy: vm.resending }}
         hitSlop={{ top: 11, bottom: 11 }}
         style={styles.resend}
         testID="otp-resend"
       >
-        <Text style={[theme.typeScale.bodyStrong, { color: vm.resending ? theme.colors.textTertiary : theme.colors.textLink }]}>
-          {vm.resending ? t('auth.otp.resending') : t('auth.otp.resend')}
+        <Text style={[theme.typeScale.bodyStrong, { color: resendDisabled ? theme.colors.textTertiary : theme.colors.textLink }]}>
+          {resendText}
         </Text>
       </Pressable>
     </Screen>

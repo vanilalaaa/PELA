@@ -331,7 +331,9 @@
       "googleRejected": "Your Google account could not be verified. Please try again.",
       "googleConfig": "Google sign-in is having a problem. Please try again later.",
       "invalidOtp": "The code is incorrect or has expired. Check your email or resend the code.",
-      "resetExpired": "Your password reset session has expired. Resend the code to continue."
+      "resetExpired": "Your password reset session has expired. Resend the code to continue.",
+      "resendTooSoon": "You have just requested a verification code. If the code you received is still valid, please enter it.",
+      "serviceBusy": "The system is busy. Please try again in a few minutes."
     },
     "validation": {
       "required": "This field is empty. Enter a value.",
@@ -357,6 +359,7 @@
       "sentToEnd": ".",
       "resend": "Resend code",
       "resending": "Resending code…",
+      "resendIn": "Resend code in {{time}}",
       "resent": "A new code has been sent. Check your email.",
       "submit": "Continue"
     },

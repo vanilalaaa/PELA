@@ -7,10 +7,11 @@ import { forgotSchema, mapForgotError, type FieldErrors, type ForgotAlert, type 
 
 /**
  * ViewModel 44b Lấy lại mật khẩu (UC-01 2.0.A2, Auth.Recover.Request): gửi mã tới email. API luôn trả 202
- * nên gửi xong là sang 44c, không tiết lộ email có tồn tại không.
+ * nên gửi xong là sang 44c, không tiết lộ email có tồn tại không. 429 OTP_RESEND_TOO_SOON (vừa xin mã, áp dụng cả với email
+ * không có tài khoản nên cũng không lộ) cũng sang 44c, kèm câu báo; thời gian chờ đã lưu theo email để 44c đếm ngược.
  */
-export function useForgotPasswordViewModel(onSent: (email: string) => void, initialEmail = '') {
-  const { auth } = useUseCases();
+export function useForgotPasswordViewModel(onSent: (email: string, notice?: 'resendTooSoon') => void, initialEmail = '') {
+  const { passwordResetCodes } = useUseCases();
   const form = useForm<ForgotForm>({ resolver: zodResolver(forgotSchema), defaultValues: { email: initialEmail } });
   const [alert, setAlert] = useState<ForgotAlert | null>(null);
   const [serverFieldErrors, setServerFieldErrors] = useState<FieldErrors>({});
@@ -19,11 +20,11 @@ export function useForgotPasswordViewModel(onSent: (email: string) => void, init
   const submitForm = form.handleSubmit(async ({ email }) => {
     setAlert(null);
     setServerFieldErrors({});
-    try {
-      await auth.requestPasswordReset(email);
-      onSent(email);
-    } catch (error) {
-      const mapped = mapForgotError(error);
+    const outcome = await passwordResetCodes.request(email);
+    if (outcome.kind === 'sent') onSent(email);
+    else if (outcome.kind === 'tooSoon') onSent(email, 'resendTooSoon');
+    else {
+      const mapped = mapForgotError(outcome.error);
       setAlert(mapped.alert);
       setServerFieldErrors(mapped.fieldErrors);
     }

@@ -331,7 +331,9 @@
       "googleRejected": "Không thể xác thực tài khoản Google. Vui lòng thử lại.",
       "googleConfig": "Đăng nhập bằng Google đang gặp sự cố. Vui lòng thử lại sau.",
       "invalidOtp": "Mã chưa đúng hoặc đã hết hạn. Hãy kiểm tra email hoặc gửi lại mã.",
-      "resetExpired": "Phiên đặt lại mật khẩu đã hết hạn. Hãy gửi lại mã để tiếp tục."
+      "resetExpired": "Phiên đặt lại mật khẩu đã hết hạn. Hãy gửi lại mã để tiếp tục.",
+      "resendTooSoon": "Bạn vừa yêu cầu mã xác thực. Nếu mã đã nhận vẫn còn hạn, vui lòng nhập mã đó.",
+      "serviceBusy": "Hệ thống đang bận. Vui lòng thử lại sau ít phút."
     },
     "validation": {
       "required": "Không được để trống. Hãy nhập thông tin này.",
@@ -357,6 +359,7 @@
       "sentToEnd": ".",
       "resend": "Gửi lại mã",
       "resending": "Đang gửi lại mã…",
+      "resendIn": "Gửi lại mã sau {{time}}",
       "resent": "Mã mới đã được gửi. Hãy kiểm tra email.",
       "submit": "Tiếp tục"
     },
