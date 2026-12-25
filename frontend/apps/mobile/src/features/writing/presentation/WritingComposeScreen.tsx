@@ -4,7 +4,7 @@ import { CommonActions, useNavigation, useRoute, type RouteProp } from '@react-n
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 import type { PracticeStackParamList } from '../../../app/navigation/types';
-import { Button, InlineAlert, Input, Mascot, Screen, TextArea, Toast } from '../../../core/ui/components';
+import { Button, ConfirmDialog, InlineAlert, Input, Mascot, Screen, TextArea, Toast } from '../../../core/ui/components';
 import { UIIcon } from '../../../core/ui/icons';
 import { formatDateTime } from '../../../core/ui/logic/dateFormat';
 import { useTheme } from '../../../core/ui/theme';
@@ -17,7 +17,7 @@ type Nav = NativeStackNavigationProp<PracticeStackParamList>;
 
 /**
  * 40 Soạn bài (UC-10) và 41b Hết lượt chấm (BR-29). Thêm so với Figma: thông báo đề có sẵn khi AI lỗi (BR-7), số từ
- * theo đề (FLOW-6), chặn nộp khi mất mạng và giữ nháp trên máy.
+ * theo đề (FLOW-6), chặn nộp khi mất mạng và giữ nháp trên máy; nút "Bỏ nháp" dưới ô soạn khi nháp đã lưu (GAP-141).
  */
 export function WritingComposeScreen() {
   const { t, i18n } = useTranslation();
@@ -198,11 +198,34 @@ export function WritingComposeScreen() {
             {hint}
           </Text>
         ) : null}
+        {vm.canDiscard ? (
+          <View style={styles.discard}>
+            <Button
+              label={t('writing.compose.discard')}
+              variant="danger"
+              renderLeftIcon={(c, sz) => <UIIcon name="Trash" size={sz} color={c} />}
+              onPress={vm.askDiscard}
+              testID="writing-discard"
+            />
+          </View>
+        ) : null}
       </Screen>
+      <ConfirmDialog
+        visible={vm.confirmDiscard}
+        title={t('writing.compose.discardTitle')}
+        message={vm.discardWarnsHeld ? `${t('writing.compose.discardMessage')} ${t('writing.compose.discardHeldNote')}` : t('writing.compose.discardMessage')}
+        confirmLabel={t('writing.compose.discard')}
+        cancelLabel={t('common.cancel')}
+        destructive
+        renderIcon={(c, sz) => <UIIcon name="Trash" size={sz} color={c} />}
+        onCancel={vm.cancelDiscard}
+        onConfirm={() => void vm.discard()}
+        testID="writing-discard-confirm"
+      />
       {vm.toast ? (
         <Toast
           message={t(`writing.compose.toast.${vm.toast.kind}`)}
-          tone={vm.toast.kind === 'saved' ? 'success' : 'warn'}
+          tone={vm.toast.kind === 'saved' || vm.toast.kind === 'discarded' ? 'success' : 'warn'}
           nonce={vm.toast.nonce}
           onHide={vm.clearToast}
           testID="writing-toast"
@@ -234,4 +257,5 @@ const styles = StyleSheet.create({
   prompt: { padding: 20, gap: 8 },
   promptHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   saved: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, alignSelf: 'stretch' },
+  discard: { alignItems: 'flex-start' },
 });

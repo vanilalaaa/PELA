@@ -76,7 +76,9 @@ async function setup() {
   };
   const outboxRows = async (u: string) =>
     (await db.get<Outbox>('outbox').query(Q.where('user_id', u), Q.where('entity_table', 'writing_draft')).fetch()).map((o) => ({ id: o.entityId, op: o.operation, status: o.status }));
-  return { server, serverDrafts, db, drafts, rejections, sync, signIn, tick, outboxRows, pulls, setLevel };
+  // Chỉ kéo về (chưa gửi), như khi lượt kéo chạy lúc lệnh xóa còn nằm trong outbox.
+  const pullOnly = (u = signedIn) => pullChanges(pullDeps, u);
+  return { server, serverDrafts, db, drafts, rejections, sync, pullOnly, signIn, tick, outboxRows, pulls, setLevel };
 }
 
 describe('đồng bộ nháp Writing (UC-14, K31)', () => {
@@ -168,6 +170,82 @@ describe('đồng bộ nháp Writing (UC-14, K31)', () => {
     await sync();
     expect(serverDrafts.list(A).map((x) => x.id)).toEqual([a.draftId]);
     expect((await drafts.listDrafts(A)).map((x) => x.draftId)).toEqual([a.draftId]);
+    expect(await outboxRows(A)).toEqual([]);
+  });
+
+  it('bỏ nháp lúc offline (GAP-141): lệnh xóa chờ trong outbox, lượt kéo về không đưa nháp lại; có mạng thì server xóa theo', async () => {
+    const { serverDrafts, drafts, sync, pullOnly, tick, outboxRows } = await setup();
+    const keep = await drafts.saveDraft(drafts.newDraft(A, null, null), 'keep');
+    const gone = await drafts.saveDraft(drafts.newDraft(A, null, null), 'written then dropped');
+    await sync();
+    expect(serverDrafts.list(A).map((x) => x.id).sort()).toEqual([keep.draftId, gone.draftId].sort());
+
+    // Offline: chỉ ghi trên máy.
+    tick();
+    expect(await drafts.discardDraft(A, gone.draftId)).toBe(true);
+    expect(await outboxRows(A)).toEqual([{ id: gone.draftId, op: 'delete', status: 'pending' }]);
+    // Server vẫn còn nháp; lượt kéo về chạy trước lượt gửi không đưa nháp đã bỏ trở lại.
+    await pullOnly();
+    expect((await drafts.listDrafts(A)).map((x) => x.draftId)).toEqual([keep.draftId]);
+
+    // Có mạng: gửi lệnh xóa rồi kéo về, nháp không quay lại.
+    tick();
+    await sync();
+    expect(serverDrafts.list(A).map((x) => x.id)).toEqual([keep.draftId]);
+    expect((await drafts.listDrafts(A)).map((x) => x.draftId)).toEqual([keep.draftId]);
+    expect(await outboxRows(A)).toEqual([]);
+    await sync();
+    expect((await drafts.listDrafts(A)).map((x) => x.draftId)).toEqual([keep.draftId]);
+  });
+
+  it('bỏ nhiều nháp lúc offline: mỗi nháp một lệnh xóa trong outbox; đồng bộ một lượt thì server xóa đủ, nháp không quay lại', async () => {
+    const { serverDrafts, drafts, sync, pullOnly, tick, outboxRows } = await setup();
+    const keep = await drafts.saveDraft(drafts.newDraft(A, null, null), 'keep');
+    const gone = [];
+    for (const text of ['one', 'two', 'three']) gone.push(await drafts.saveDraft(drafts.newDraft(A, null, null), text));
+    await sync();
+    expect(serverDrafts.list(A)).toHaveLength(4);
+
+    tick();
+    for (const d of gone) expect(await drafts.discardDraft(A, d.draftId)).toBe(true);
+    const rows = await outboxRows(A);
+    expect(rows).toHaveLength(3);
+    expect(rows.every((r) => r.op === 'delete' && r.status === 'pending')).toBe(true);
+    expect(rows.map((r) => r.id).sort()).toEqual(gone.map((d) => d.draftId).sort());
+    await pullOnly();
+    expect((await drafts.listDrafts(A)).map((x) => x.draftId)).toEqual([keep.draftId]);
+
+    tick();
+    await sync();
+    expect(serverDrafts.list(A).map((x) => x.id)).toEqual([keep.draftId]);
+    expect((await drafts.listDrafts(A)).map((x) => x.draftId)).toEqual([keep.draftId]);
+    expect(await outboxRows(A)).toEqual([]);
+  });
+
+  it('"Xóa tất cả nháp" lúc offline với hơn 50 nháp: mỗi nháp một lệnh xóa, gửi thành nhiều lô; server xóa đủ, không nháp nào quay lại', async () => {
+    const { serverDrafts, drafts, sync, pullOnly, tick, outboxRows } = await setup();
+    // 20 nháp đã lên server (writing.max_drafts), 35 nháp viết lúc offline chưa từng gửi.
+    for (let i = 0; i < 20; i++) await drafts.saveDraft(drafts.newDraft(A, null, null), `synced ${i}`);
+    await sync();
+    expect(serverDrafts.list(A)).toHaveLength(20);
+    tick();
+    for (let i = 0; i < 35; i++) await drafts.saveDraft(drafts.newDraft(A, null, null), `offline ${i}`);
+
+    const all = await drafts.listDrafts(A);
+    expect(all).toHaveLength(55);
+    expect(await drafts.discardDrafts(A, all.map((d) => d.draftId))).toBe(55);
+    const rows = await outboxRows(A);
+    expect(rows).toHaveLength(55);
+    expect(rows.every((r) => r.op === 'delete' && r.status === 'pending')).toBe(true);
+    await pullOnly();
+    expect(await drafts.listDrafts(A)).toEqual([]);
+
+    tick();
+    const pushed = await sync();
+    expect(pushed.batches).toBeGreaterThanOrEqual(2);
+    expect(pushed.done).toBe(55);
+    expect(serverDrafts.list(A)).toEqual([]);
+    expect(await drafts.listDrafts(A)).toEqual([]);
     expect(await outboxRows(A)).toEqual([]);
   });
 

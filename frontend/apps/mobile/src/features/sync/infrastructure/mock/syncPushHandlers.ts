@@ -1,6 +1,7 @@
 import { fail, reply, type FakeServer } from '../../../../core/infrastructure/fakeServer';
 import { adoptOfflineChallenge } from '../../../challenge/infrastructure/mock/challengeHandlers';
 import { writingDraftModel } from '../../../writing/infrastructure/mock/writingDraftModel';
+import { removeHeldWritingSubmission } from '../../../writing/infrastructure/mock/writingHandlers';
 import { learnerStats } from '../../../../core/infrastructure/fakeServer/learnerStats';
 import { SYNC_PUSH_BATCH_MAX, type SyncPushRecord, type SyncRecordOutcome, type SyncRecordResult } from '../../application/syncPushTypes';
 
@@ -15,7 +16,9 @@ import { SYNC_PUSH_BATCH_MAX, type SyncPushRecord, type SyncRecordOutcome, type 
  * - Challenge sinh offline (`offlineSession`): dựng lại phiên như `OfflineSessions` (sai → `OFFLINE_SESSION_INVALID`), rồi chấm
  *   như phiên của server.
  * - Nháp Writing như `SyncPushService.draft`: tạo, ghi đè, `duplicate` khi cùng nội dung, `conflict` khi server có bản mới hơn
- *   `baseUpdatedAt` (K31); `outcome.updatedAt` là giờ server của bản đã ghi. Xóa: `accepted`, không có nháp thì `duplicate`.
+ *   `baseUpdatedAt` (K31); `outcome.updatedAt` là giờ server của bản đã ghi. Xóa như `WritingDraftService.delete`: nháp, hoặc
+ *   bài giữ lại vì hết lượt (status draft), → xóa, `accepted`; không có thì `duplicate`, trừ khi id đó đã là bài nộp của chính
+ *   người này → `DRAFT_ALREADY_SUBMITTED` {status}.
  */
 
 const OFFLINE_MAX_AGE_MS = 3 * 86_400_000;
@@ -143,7 +146,20 @@ export function registerSyncPushHandlers(server: FakeServer): void {
         continue;
       }
       if (record.kind === 'writing_draft_delete') {
-        const removed = drafts.remove(userId, record.payload.draftId);
+        const draftId = record.payload.draftId;
+        // Bài giữ lại vì hết lượt (status draft) vẫn là nháp ở backend: xóa luôn, `accepted`.
+        // Bài giữ vì 429 nằm ở cả bảng nháp và danh sách bài nộp của server giả (một dòng ở backend): xóa cả hai.
+        const fromDrafts = drafts.remove(userId, draftId);
+        const fromHeld = removeHeldWritingSubmission(server, userId, draftId);
+        const removed = fromDrafts || fromHeld;
+        if (!removed) {
+          const sub = await server.fetch(`${server.baseUrl}/practice/writing/submissions/${draftId}`, { headers: { Authorization: auth } });
+          const found = sub.ok ? ((await sub.json().catch(() => ({}))) as { status?: string }) : null;
+          if (found?.status && found.status !== 'draft') {
+            results.push(rejected('DRAFT_ALREADY_SUBMITTED', false, { status: found.status }));
+            continue;
+          }
+        }
         results.push({ id: record.id, kind: record.kind, status: removed ? 'accepted' : 'duplicate', outcome: null, error: null });
         continue;
       }

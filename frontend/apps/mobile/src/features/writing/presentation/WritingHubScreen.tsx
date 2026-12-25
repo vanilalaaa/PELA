@@ -5,7 +5,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 import { useInTabs } from '../../../app/navigation/useInTabs';
 import type { PracticeStackParamList } from '../../../app/navigation/types';
-import { AssistantPromptCard, Button, Chip, InlineAlert, Screen, Tabs, Tag, Toast } from '../../../core/ui/components';
+import { AssistantPromptCard, Button, Chip, ConfirmDialog, IconButton, InlineAlert, Screen, Tabs, Tag, Toast } from '../../../core/ui/components';
 import { UIIcon } from '../../../core/ui/icons';
 import { formatDayMonth } from '../../../core/ui/logic/dateFormat';
 import { useTheme } from '../../../core/ui/theme';
@@ -26,7 +26,7 @@ const DRAFT_CARD_WIDTH = 260;
 /**
  * 39 Writing Hub (UC-10, UC-23, UC-24), 2 tab (GAP-86): "Đề bài" (Thỏ PELA tạo đề ở đầu trang kèm "Viết tự do", nháp,
  * chủ đề, đề gợi ý) và "Bài đã nộp" (thay màn Lịch sử, FLOW-20). Thêm so với Figma: chọn chủ đề, nháp trên máy (FLOW-8),
- * thẻ trợ lý tạo đề (GAP-11, GAP-85), offline. Độ khó Dễ/Vừa/Khó của Figma không có trong API: hiện dạng bài và số từ.
+ * thẻ trợ lý tạo đề (GAP-11, GAP-85), offline, xóa nháp ngay ở hàng "Bài nháp" (GAP-141). Độ khó Dễ/Vừa/Khó của Figma không có trong API: hiện dạng bài và số từ.
  */
 export function WritingHubScreen() {
   const { t, i18n } = useTranslation();
@@ -69,6 +69,7 @@ export function WritingHubScreen() {
   const renderDraft = (d: WritingDraft) => {
     const source = draftPromptSource(d.prompt);
     const held = showQuotaHeld(d, vm.quota);
+    const title = submissionTitle({ promptSource: source, promptText: d.prompt?.promptText, title: d.title, text: d.text }) ?? t('writing.hub.freeformTitle');
     return (
     <Pressable
       key={d.draftId}
@@ -80,7 +81,7 @@ export function WritingHubScreen() {
       <UIIcon name="Save" size={24} color={theme.colors.textBrand} />
       <View style={styles.flex}>
         <Text style={[theme.typeScale.bodyStrong, { color: theme.colors.textPrimary }]} numberOfLines={2}>
-          {submissionTitle({ promptSource: source, promptText: d.prompt?.promptText, title: d.title, text: d.text }) ?? t('writing.hub.freeformTitle')}
+          {title}
         </Text>
         <Text style={[theme.typeScale.caption, { color: theme.colors.textSecondary }]}>
           {t('writing.hub.draftMeta', { count: d.wordCount, date: day(d.updatedAt) })}
@@ -92,6 +93,14 @@ export function WritingHubScreen() {
           </View>
         ) : null}
       </View>
+      <IconButton
+        variant="ghost"
+        renderIcon={(_, sz) => <UIIcon name="Trash" size={sz} color={theme.colors.warnFg} />}
+        accessibilityLabel={t('writing.hub.discardOne', { title })}
+        onPress={() => vm.askDiscard(d.draftId)}
+        disabled={vm.discarding}
+        testID={`writing-draft-discard-${d.draftId}`}
+      />
     </Pressable>
     );
   };
@@ -219,7 +228,19 @@ export function WritingHubScreen() {
 
       {vm.drafts.length > 0 ? (
         <View style={styles.group}>
-          {section(t('writing.hub.drafts'))}
+          <View style={styles.sectionRow}>
+            {section(t('writing.hub.drafts'))}
+            {vm.drafts.length > 1 ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                label={t('writing.hub.discardAll', { count: vm.drafts.length })}
+                onPress={vm.askDiscardAll}
+                disabled={vm.discarding}
+                testID="writing-drafts-discard-all"
+              />
+            ) : null}
+          </View>
           {/* Dải tràn ra mép màn (lề âm + đệm bằng lề màn) để thẻ cuộn tới mép và bóng không bị cắt. */}
           <ScrollView
             horizontal
@@ -263,6 +284,29 @@ export function WritingHubScreen() {
         onHide={() => nav.setParams({ notice: undefined })}
         testID="writing-hub-toast"
       />
+      <ConfirmDialog
+        visible={vm.discardAsk !== null}
+        title={
+          vm.discardAsk?.kind === 'all'
+            ? t('writing.hub.discardAllTitle', { count: vm.discardAsk.count })
+            : t('writing.compose.discardTitle')
+        }
+        message={vm.discardWarnsHeld ? `${t('writing.compose.discardMessage')} ${t('writing.compose.discardHeldNote')}` : t('writing.compose.discardMessage')}
+        confirmLabel={t(vm.discardAsk?.kind === 'all' ? 'writing.hub.discardAllConfirm' : 'writing.compose.discard')}
+        cancelLabel={t('common.cancel')}
+        destructive
+        renderIcon={(c, sz) => <UIIcon name="Trash" size={sz} color={c} />}
+        onCancel={vm.cancelDiscard}
+        onConfirm={() => void vm.confirmDiscard()}
+        testID="writing-drafts-discard-confirm"
+      />
+      <Toast
+        message={vm.discardToast ? t(`writing.hub.discardToast.${vm.discardToast.kind}`, { count: vm.discardToast.count }) : null}
+        tone={vm.discardToast?.kind === 'discardFailed' ? 'warn' : 'success'}
+        nonce={vm.discardToast?.nonce}
+        onHide={vm.clearDiscardToast}
+        testID="writing-drafts-discard-toast"
+      />
     </View>
   );
 }
@@ -277,6 +321,7 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
   header: { gap: 12, paddingBottom: 4 },
   drafts: { gap: 12, paddingVertical: 4 },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44 },
   draftCard: { width: DRAFT_CARD_WIDTH, alignItems: 'flex-start' },
   // Tab Bài đã nộp: FlatList tự cuộn và tự chừa safe area dưới, khung không đệm dưới.
   listFrame: { gap: 0, paddingBottom: 0 },
