@@ -4,7 +4,7 @@ import type { DraftSyncOp } from './drafts';
 
 /** Dòng outbox hiện tại của một nháp. */
 export interface DraftOutboxRow {
-  op: DraftSyncOp;
+  op: Exclude<DraftSyncOp, 'clear'>;
   payload: DraftUpsertPayload | DraftDeletePayload;
   status: 'pending' | 'failed' | 'rejected' | string;
 }

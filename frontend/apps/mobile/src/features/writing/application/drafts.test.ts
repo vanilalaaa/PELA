@@ -46,11 +46,11 @@ const PROMPT: WritingPromptChoice = {
 };
 
 describe('writing drafts', () => {
-  it('newDraft sinh draftId và submissionId riêng, chưa lưu', async () => {
+  it('newDraft: submissionId = draftId (openapi, GAP-142), chưa lưu', async () => {
     const store = memoryStore();
     const uc = createWritingDraftUseCases(store, sequentialIds(), () => new Date('2026-12-10T01:00:00Z'));
     const d = uc.newDraft('u1', PROMPT, 'Travel');
-    expect(d.draftId).not.toBe(d.submissionId);
+    expect(d.submissionId).toBe(d.draftId);
     expect(d).toMatchObject({ userId: 'u1', prompt: PROMPT, topic: 'Travel', text: '', wordCount: 0, status: 'editing' });
     expect(store.rows.size).toBe(0);
   });
@@ -107,22 +107,29 @@ describe('writing drafts', () => {
       expect(await uc.listDrafts('u1')).toEqual([]);
     });
 
-    it('failed: tạo lại nháp với nội dung, đề, chủ đề đã nộp và submissionId mới', async () => {
-      const { uc, tick } = setup();
+    it('failed: tạo lại thành nháp mới (id mới, submissionId = id mới) giữ nội dung, đề, chủ đề, tiêu đề; bản chụp cũ bỏ trên máy', async () => {
+      const { uc, store, tick } = setup();
       const d = uc.newDraft('u1', PROMPT, 'Travel');
       await uc.markSubmitted(d, 'My trip was great.');
       tick('2026-12-10T02:00:00Z');
       const restored = await uc.settleSubmitted('u1', d.submissionId, 'failed');
       expect(restored).toMatchObject({
-        draftId: d.draftId,
         prompt: PROMPT,
         topic: 'Travel',
         text: 'My trip was great.',
         status: 'editing',
+        createdAt: '2026-12-10T02:00:00.000Z',
         updatedAt: '2026-12-10T02:00:00.000Z',
       });
-      expect(restored!.submissionId).not.toBe(d.submissionId);
-      expect((await uc.listDrafts('u1')).map((x) => x.draftId)).toEqual([d.draftId]);
+      expect(restored!.draftId).not.toBe(d.draftId);
+      expect(restored!.submissionId).toBe(restored!.draftId);
+      expect(store.rows.has(d.draftId)).toBe(false);
+      expect((await uc.listDrafts('u1')).map((x) => x.draftId)).toEqual([restored!.draftId]);
+
+      // Bài tự do: giữ tiêu đề.
+      const free = { ...uc.newDraft('u1', null, null), title: 'My weekend' };
+      await uc.markSubmitted(free, 'We went hiking.');
+      expect(await uc.settleSubmitted('u1', free.submissionId, 'failed')).toMatchObject({ title: 'My weekend', prompt: null, text: 'We went hiking.' });
       // Gọi lại với id cũ: không còn bản chụp, không tạo thêm.
       expect(await uc.settleSubmitted('u1', d.submissionId, 'failed')).toBeNull();
     });
@@ -162,7 +169,7 @@ describe('writing drafts', () => {
     });
   });
 
-  it('đồng bộ đi kèm mỗi lần lưu: sửa và giữ vì hết lượt gửi nội dung; bỏ nháp và nộp bài xóa nháp trên server', async () => {
+  it('đồng bộ đi kèm mỗi lần lưu: sửa và giữ vì hết lượt gửi nội dung; bỏ nháp xóa trên server; nộp (id trùng) bỏ outbox, không gửi gì', async () => {
     const store = memoryStore();
     const uc = createWritingDraftUseCases(store, sequentialIds(), () => new Date('2026-12-10T01:00:00Z'));
     const a = await uc.saveDraft(uc.newDraft('u1', null, null), 'one');
@@ -171,7 +178,7 @@ describe('writing drafts', () => {
     await uc.markSubmitted(b, 'trip done');
     await uc.discardDraft('u1', a.draftId);
     // Chấm hỏng: tạo lại nháp thì gửi lại lên server; chấm xong thì chỉ bỏ bản chụp trên máy.
-    await uc.settleSubmitted('u1', b.submissionId, 'failed');
+    const restored = await uc.settleSubmitted('u1', b.submissionId, 'failed');
     const c = await uc.saveDraft(uc.newDraft('u1', null, null), 'three');
     await uc.markSubmitted(c, 'three');
     await uc.settleSubmitted('u1', c.submissionId, 'graded');
@@ -179,12 +186,22 @@ describe('writing drafts', () => {
       `upsert:${a.draftId}`,
       `upsert:${a.draftId}`,
       `upsert:${b.draftId}`,
-      `delete:${b.draftId}`,
+      `clear:${b.draftId}`,
       `delete:${a.draftId}`,
-      `upsert:${b.draftId}`,
+      `upsert:${restored!.draftId}`,
+      `local:${b.draftId}`,
       `upsert:${c.draftId}`,
-      `delete:${c.draftId}`,
+      `clear:${c.draftId}`,
       `local:${c.draftId}`,
     ]);
+  });
+
+  it('nháp tạo trước GAP-142 (submissionId khác draftId): nộp xong vẫn gửi lệnh xóa nháp như trước', async () => {
+    const store = memoryStore();
+    const uc = createWritingDraftUseCases(store, sequentialIds(), () => new Date('2026-12-10T01:00:00Z'));
+    const legacy = { ...uc.newDraft('u1', PROMPT, 'Travel'), submissionId: '5d000000-0000-4000-8000-0000000000aa' };
+    await uc.saveDraft(legacy, 'old draft');
+    await uc.markSubmitted(legacy, 'old draft');
+    expect(store.ops).toEqual([`upsert:${legacy.draftId}`, `delete:${legacy.draftId}`]);
   });
 });

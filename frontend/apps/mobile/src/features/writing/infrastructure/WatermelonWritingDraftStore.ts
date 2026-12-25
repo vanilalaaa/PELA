@@ -2,7 +2,7 @@ import { Q, type Database } from '@nozbe/watermelondb';
 import type { WritingDraft as DraftRecord } from '../../../core/infrastructure/database/models';
 import { readDraftAcks } from '../../sync/infrastructure/WatermelonDraftAcks';
 import type { WritingDraft, WritingDraftStore, WritingPromptChoice } from '../application';
-import { findDraftOutbox, prepareDraftOutbox, upsertPayload } from './draftOutbox';
+import { findAllDraftOutbox, findDraftOutbox, prepareDraftOutbox, upsertPayload } from './draftOutbox';
 
 const TABLE = 'writing_draft';
 
@@ -84,6 +84,12 @@ export function createWatermelonWritingDraftStore(getDatabase: () => Promise<Dat
               r._raw.id = draft.draftId;
               apply(r, draft);
             });
+        if (sync === 'clear') {
+          // Đã nộp với submissionId = draftId: lệnh lưu/xóa còn chờ sẽ bị server từ chối, bỏ hết, không gửi gì.
+          const pending = await findAllDraftOutbox(db, draft.userId, draft.draftId);
+          await db.batch(row, ...pending.map((o) => o.prepareDestroyPermanently()));
+          return;
+        }
         const payload = sync === 'delete' ? { draftId: draft.draftId } : upsertPayload(draft, base);
         const outbox = prepareDraftOutbox(db, await findDraftOutbox(db, draft.userId, draft.draftId), draft.userId, draft.draftId, sync, payload);
         await db.batch(row, outbox);

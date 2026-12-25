@@ -6,7 +6,8 @@ import type { WritingPromptChoice, WritingSubmission } from './types';
  * Bài nháp Writing (UC-10 bước 2, Writing.Draft.Save). Lưu trên máy (bảng `writing_draft`), kể cả offline, và đồng bộ lên
  * server qua outbox (`writing_draft`, `writing_draft_delete`, UC-14): mỗi lần lưu ghi nháp và bản ghi outbox cùng lúc.
  *
- * - `submissionId` sinh khi tạo nháp và giữ nguyên: nộp lại sau 429 dùng đúng id này (openapi: gửi lại cùng id an toàn).
+ * - `submissionId` = `draftId` (openapi: nộp nháp với `submissionId = draftId`; GAP-142), giữ nguyên: nộp lại sau 429 dùng đúng
+ *   id này (gửi lại cùng id an toàn), server đổi chính dòng nháp thành bài nộp. Nháp tạo trước GAP-142 có `submissionId` riêng.
  * - `status`: `editing` = đang viết; `quotaHeld` = đã nộp nhưng hết lượt chấm (BR-29), nộp lại ngày sau;
  *   `submitted` = bản chụp của bài đã nộp (202), ẩn khỏi danh sách nháp, giữ tới khi biết kết quả chấm để bài chấm hỏng
  *   được tạo lại thành nháp (GAP-10). Lịch sử không trả `questionId`/`ragCacheId` nên không dựng lại đề từ server được.
@@ -29,9 +30,10 @@ export interface WritingDraft {
 
 /**
  * Việc đồng bộ đi kèm một lần lưu: `upsert` = gửi nội dung nháp lên server; `delete` = xóa nháp trên server (bỏ nháp, hoặc
- * đã nộp bài: bản chụp `submitted` chỉ ở máy).
+ * đã nộp nháp tạo trước GAP-142, id bài nộp khác id nháp); `clear` = bỏ mọi bản ghi outbox của nháp, không gửi gì (đã nộp với
+ * `submissionId = draftId`: server đã tự đổi dòng nháp thành bài nộp, lệnh lưu/xóa nháp sẽ bị `DRAFT_ALREADY_SUBMITTED`).
  */
-export type DraftSyncOp = 'upsert' | 'delete';
+export type DraftSyncOp = 'upsert' | 'delete' | 'clear';
 
 /** Cổng ra lưu nháp. Bản hiện tại: WatermelonDB trên máy, ghi nháp và outbox trong cùng một batch. */
 export interface WritingDraftStore {
@@ -62,7 +64,8 @@ export interface WritingDraftUseCases {
   markSubmitted(draft: WritingDraft, text: string): Promise<WritingDraft>;
   /**
    * Biết trạng thái chấm của bài đã nộp: `graded` thì bỏ bản chụp; `failed` thì tạo lại nháp với nội dung đã nộp và
-   * `submissionId` mới (id cũ server đã ghi nhận là hỏng). Trả nháp vừa tạo lại, còn lại null.
+   * id mới (`draftId` = `submissionId`, id cũ server đã ghi nhận là hỏng), giữ đề và tiêu đề; bản chụp cũ chỉ bỏ trên máy.
+   * Trả nháp vừa tạo lại, còn lại null.
    */
   settleSubmitted(userId: string, submissionId: string, status: SubmissionStatus): Promise<WritingDraft | null>;
 }
@@ -89,7 +92,8 @@ export async function settleSubmittedDrafts(
 export function createWritingDraftUseCases(store: WritingDraftStore, ids: IdGeneratorPort, now: () => Date): WritingDraftUseCases {
   const write = async (draft: WritingDraft, text: string, status: WritingDraft['status']) => {
     const next: WritingDraft = { ...draft, text, wordCount: countWords(text), status, updatedAt: now().toISOString() };
-    await store.save(next, status === 'submitted' ? 'delete' : 'upsert');
+    const sync: DraftSyncOp = status !== 'submitted' ? 'upsert' : draft.submissionId === draft.draftId ? 'clear' : 'delete';
+    await store.save(next, sync);
     return next;
   };
   return {
@@ -97,10 +101,11 @@ export function createWritingDraftUseCases(store: WritingDraftStore, ids: IdGene
     getDraft: (userId, draftId) => store.get(userId, draftId),
     newDraft(userId, prompt, topic) {
       const at = now().toISOString();
+      const id = ids.newId();
       return {
-        draftId: ids.newId(),
+        draftId: id,
         userId,
-        submissionId: ids.newId(),
+        submissionId: id,
         prompt,
         topic,
         title: null,
@@ -124,8 +129,13 @@ export function createWritingDraftUseCases(store: WritingDraftStore, ids: IdGene
         await store.removeSnapshot(userId, snapshot.draftId);
         return null;
       }
-      const restored: WritingDraft = { ...snapshot, submissionId: ids.newId(), status: 'editing', updatedAt: now().toISOString() };
+      // Id cũ đã là bài `failed` trên server (lưu nháp vào đó bị từ chối, nộp lại chỉ trả trạng thái cũ): tạo nháp mới. Ghi nháp
+      // mới trước rồi mới bỏ bản chụp, để lỗi giữa chừng không làm mất bài.
+      const id = ids.newId();
+      const at = now().toISOString();
+      const restored: WritingDraft = { ...snapshot, draftId: id, submissionId: id, status: 'editing', createdAt: at, updatedAt: at };
       await store.save(restored, 'upsert');
+      await store.removeSnapshot(userId, snapshot.draftId);
       return restored;
     },
   };

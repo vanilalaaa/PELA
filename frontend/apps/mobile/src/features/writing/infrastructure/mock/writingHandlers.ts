@@ -5,6 +5,7 @@ import type { CefrLevel } from '../../../../domain/types';
 import type { WritingHistoryPageDto, WritingSubmissionDto, WritingSubmitRequestDto } from '../../../../core/infrastructure/http/contractTypes';
 import { EMPTY_SCENARIO, fail, intParam, missingParam, reply, type FakeRequest, type FakeServer } from '../../../../core/infrastructure/fakeServer';
 import { learnerStats } from '../../../../core/infrastructure/fakeServer/learnerStats';
+import { writingDraftModel } from './writingDraftModel';
 
 /**
  * Handler của server giả cho /practice/writing/* (openapi).
@@ -166,6 +167,8 @@ const invalid = (field: string, message: string) => fail(422, 'VALIDATION_FAILED
 export function registerWritingHandlers(server: FakeServer, deps: WritingHandlerDeps): void {
   const data = WRITING_FIXTURE;
   const state = server.slice<WritingState>('writing', () => ({ submissions: {}, rag: {}, suggestions: {} }));
+  // Nháp đồng bộ: cùng bảng `writing_submission` với bài nộp ở backend (nộp nháp với submissionId = draftId).
+  const draftRows = writingDraftModel(server);
   const stats = learnerStats(server);
   const nowIso = () => new Date(server.now()).toISOString();
 
@@ -494,11 +497,23 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
 
     if (server.isScenario(WRITING_SCENARIOS.quotaExceeded) || usedToday(userId) >= data.settings.dailyLimit) {
       state.get().submissions[sub.submissionId] = { ...sub, status: 'draft', submittedAt: null };
+      // Backend: bài giữ lại là chính dòng nháp cùng id, không thêm dòng thứ hai (GAP-142).
+      draftRows.hold(userId, {
+        id: sub.submissionId,
+        promptSource: sub.promptSource,
+        promptQuestionId: sub.promptQuestionId,
+        ragCacheId: body.promptSource === 'ai_generated' ? (body.ragCacheId ?? null) : null,
+        promptText,
+        title,
+        text: body.text,
+      });
       return fail(429, 'WRITING_QUOTA_EXCEEDED', {
         details: { submissionId: sub.submissionId, status: 'draft', dailyLimit: data.settings.dailyLimit, resetsAt: nextMidnightIso(now) },
       });
     }
     state.get().submissions[sub.submissionId] = sub;
+    // Dòng nháp cùng id thành bài nộp: không còn là nháp.
+    draftRows.remove(userId, sub.submissionId);
     return reply<Schemas['WritingSubmitResult']>(202, { submissionId: sub.submissionId, status: 'pending' });
   }
 

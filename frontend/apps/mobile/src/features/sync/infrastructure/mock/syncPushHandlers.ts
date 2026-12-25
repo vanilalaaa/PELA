@@ -128,6 +128,15 @@ export function registerSyncPushHandlers(server: FakeServer): void {
         }
       }
       if (record.kind === 'writing_draft') {
+        // Như WritingDraftService: id đã là bài nộp (không còn là nháp) thì không lưu nháp vào đó.
+        if (!drafts.has(userId, record.payload.draftId)) {
+          const sub = await server.fetch(`${server.baseUrl}/practice/writing/submissions/${record.payload.draftId}`, { headers: { Authorization: auth } });
+          const found = sub.ok ? ((await sub.json().catch(() => ({}))) as { status?: string }) : null;
+          if (found?.status && found.status !== 'draft') {
+            results.push(rejected('DRAFT_ALREADY_SUBMITTED', false, { status: found.status }));
+            continue;
+          }
+        }
         const w = drafts.upsert(userId, record.payload);
         if (w.kind === 'ok') results.push({ id: record.id, kind: record.kind, status: w.status, outcome: { updatedAt: w.updatedAt }, error: null });
         else results.push(rejected(w.code, false, w.details ?? null));

@@ -22,6 +22,11 @@ export function upsertPayload(draft: Pick<WritingDraft, 'draftId' | 'prompt' | '
   };
 }
 
+/** Mọi dòng outbox của một nháp (thường chỉ một): để bỏ hết khi nháp đã nộp với `submissionId = draftId`. */
+export async function findAllDraftOutbox(db: Database, userId: string, draftId: string): Promise<Outbox[]> {
+  return db.get<Outbox>('outbox').query(Q.where('user_id', userId), Q.where('entity_table', DRAFT_ENTITY), Q.where('entity_id', draftId)).fetch();
+}
+
 export async function findDraftOutbox(db: Database, userId: string, draftId: string): Promise<Outbox | null> {
   const rows = await db.get<Outbox>('outbox').query(Q.where('user_id', userId), Q.where('entity_table', DRAFT_ENTITY), Q.where('entity_id', draftId)).fetch();
   return rows[0] ?? null;
@@ -36,7 +41,7 @@ export function prepareDraftOutbox(
   existing: Outbox | null,
   userId: string,
   draftId: string,
-  op: DraftSyncOp,
+  op: Exclude<DraftSyncOp, 'clear'>,
   payload: DraftUpsertPayload | DraftDeletePayload,
 ): Model {
   const operation = op === 'delete' ? 'delete' : 'update';
