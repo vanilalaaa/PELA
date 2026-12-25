@@ -9,7 +9,7 @@ grammar, spelling, word_choice, repetition, punctuation.
 | Prompt | Grammar precision | Grammar recall | JSON hợp lệ | PER-2 | Trạng thái |
 | --- | --- | --- | --- | --- | --- |
 | [v3](../results/2026-12-25-gemini/README.md) | 57,1% | 100% | 100% | Không đạt | Giữ để so sánh |
-| [v4](../results/2026-12-25-gemini-v4/README.md), suy nghĩ mặc định | 97,6% | 100% | 100% | Đạt ngưỡng (*) | Quá 8 giây với bài dài |
+| [v4](../results/2026-12-25-gemini-v4/README.md), suy nghĩ mặc định | 97,6% | 100% | 100% | Đạt ngưỡng (*) | Đã thay: 27% lượt (39/147) quá 8 giây ngay cả với bài một câu |
 | [v4, suy nghĩ LOW](../results/2026-12-25-gemini-v4/README.md) | 93,0% | 100% | 100% | Đạt ngưỡng (*) | **Đang dùng** (V38, V39) |
 
 (*) Chưa phải kết quả PER-2 chính thức: PER-2 yêu cầu tập held-out, mà v4 được viết sau khi xem lỗi của v3 trên chính bộ này. Cần đo trên

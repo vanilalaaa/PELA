@@ -1,6 +1,7 @@
 # Đề xuất: giới hạn chờ chấm Writing 8 giây thành 20 giây
 
-**Trạng thái: đã duyệt và áp dụng ngày 25/12/2026** (V40, SRS 4.3.1 bản Markdown, sơ đồ, tài liệu kiến trúc). Bản SRS `.docx` chưa sửa.
+**Trạng thái: đã duyệt và áp dụng ngày 25/12/2026** (V40, SRS 4.3.1 cả bản `.docx` và
+Markdown, sơ đồ, tài liệu kiến trúc).
 
 ## Lý do
 
