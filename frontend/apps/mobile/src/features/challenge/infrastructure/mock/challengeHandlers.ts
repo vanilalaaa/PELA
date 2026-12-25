@@ -133,7 +133,12 @@ export function adoptOfflineChallenge(
   return null;
 }
 
-export function registerChallengeHandlers(server: FakeServer): void {
+export interface ChallengeHandlerDeps {
+  /** Cỡ bài theo mục tiêu phút học của learner giả (`ChallengePolicy.size`); vắng thì dùng cỡ cố định của fixture. */
+  sizeOf?: (type: ChallengeType) => number;
+}
+
+export function registerChallengeHandlers(server: FakeServer, deps: ChallengeHandlerDeps = {}): void {
   const data = CHALLENGE_FIXTURE;
   const state = server.slice<ChallengeState>('challenge', () => ({ sessions: {}, reviewed: {} }));
   const stats = learnerStats(server);
@@ -152,7 +157,7 @@ export function registerChallengeHandlers(server: FakeServer): void {
   };
   const noContent = () => server.isScenario(CHALLENGE_SCENARIOS.noContent) || server.isScenario('empty');
   const maxStars = (type: ChallengeType) => (type === 'weekly' ? 6 : 5);
-  const sizeOf = (type: ChallengeType) => (type === 'weekly' ? data.settings.weeklySize : data.settings.dailySize);
+  const sizeOf = deps.sizeOf ?? ((type: ChallengeType) => (type === 'weekly' ? data.settings.weeklySize : data.settings.dailySize));
   const keyOf = (userId: string, type: ChallengeType) => `${userId}:${isoOfDay(today())}:${type}`;
   const dueToday = (userId: string) => {
     if (server.isScenario(CHALLENGE_SCENARIOS.noDueCards)) return [];

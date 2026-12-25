@@ -59,6 +59,8 @@ interface LevelState {
   surveyAnswered: boolean;
   /** Sở thích trong khảo sát (`learner_profile.interests`), dùng xếp chủ đề Writing hợp sở thích lên trước. */
   interests: string[];
+  /** Mục tiêu phút học trong khảo sát (`learner_profile.daily_goal_minutes`); null = chưa trả lời. Cỡ Challenge theo mục tiêu này. */
+  dailyGoalMinutes?: number | null;
   placement: AssessmentAttempt | null;
   levelUp: { current: AssessmentAttempt | null; nextAttemptAt: string | null; history: AssessmentAttempt[] };
 }
@@ -69,6 +71,7 @@ const initial = (): LevelState => ({
   cefrLevel: null,
   surveyAnswered: false,
   interests: [],
+  dailyGoalMinutes: null,
   placement: null,
   levelUp: { current: null, nextAttemptAt: null, history: [] },
 });

@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 import type { AudioPlayerPort } from '../core/application/audio';
 import type { ImagePickerPort } from '../core/application/image';
-import type { AuthUseCases } from '../features/auth/application';
+import type { AuthUseCases, PasswordResetCodes } from '../features/auth/application';
 import type { ChallengeUseCases } from '../features/challenge/application/challengeUseCases';
 import type { FinalTestUseCases } from '../features/finalTest/application/finalTestUseCases';
 import type { HomeUseCases } from '../features/home/application/homeUseCases';
@@ -27,6 +27,8 @@ import type { WritingUseCases, WritingDraftUseCases } from '../features/writing/
  */
 export interface UseCases {
   auth: AuthUseCases;
+  /** Gửi mã khôi phục mật khẩu và thời gian chờ gửi lại (44b, 44c). */
+  passwordResetCodes: PasswordResetCodes;
   onboarding: OnboardingUseCases;
   placement: PlacementUseCases;
   home: HomeUseCases;

@@ -34,7 +34,8 @@ import { registerBadgeHandlers } from '../features/gamification/infrastructure/m
 import { registerSocialHandlers } from '../features/social/infrastructure/mock/socialHandlers';
 import { registerStreakHandlers } from '../features/streak/infrastructure/mock/streakHandlers';
 import { registerSettingsHandlers } from '../features/settings/infrastructure/mock/settingsHandlers';
-import { registerSyncPullHandlers } from '../features/sync/infrastructure/mock/syncPullHandlers';
+import { MOCK_SYNC_CONFIG, mockSyncConfigFor, registerSyncPullHandlers } from '../features/sync/infrastructure/mock/syncPullHandlers';
+import { dailySize } from '../features/challenge/application/offlineChallenge';
 import { registerSyncPushHandlers } from '../features/sync/infrastructure/mock/syncPushHandlers';
 import { resetSnapshotResources } from './hooks/useSnapshotResource';
 import type { CreateMockWiring, DevMockMode } from './mockWiringTypes';
@@ -73,7 +74,12 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
   registerSocialHandlers(server);
   registerBadgeHandlers(server);
   registerListeningHandlers(server);
-  registerChallengeHandlers(server);
+  // API-88: GET /challenge/daily và config của /sync/pull cùng theo mục tiêu phút học trong khảo sát của learner giả,
+  // để phiên Daily offline và online cùng số câu như server thật.
+  const goalMinutes = () => levels.state().dailyGoalMinutes ?? null;
+  registerChallengeHandlers(server, {
+    sizeOf: (type) => dailySize(MOCK_SYNC_CONFIG.values[type === 'weekly' ? 'weeklySizeByMinutes' : 'dailySizeByMinutes'], goalMinutes()),
+  });
   defineLearningScenarios(server);
   registerLeaderboardHandlers(server, {
     // Cùng nguồn với Hồ sơ và Trang chủ (cấp hiện tại của server giả), để một người không hiện hai bậc khác nhau.
@@ -99,7 +105,11 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
   registerLessonHandlers(server, { learnerLevel, model: learning });
   registerFinalTestHandlers(server, { learnerLevel, model: learning });
   registerSyncPushHandlers(server);
-  registerSyncPullHandlers(server, { model: learning, learnerLevel: () => (levels.me().onboardingStatus === 'done' ? levels.currentLevel() : null) });
+  registerSyncPullHandlers(server, {
+    model: learning,
+    learnerLevel: () => (levels.me().onboardingStatus === 'done' ? levels.currentLevel() : null),
+    config: () => mockSyncConfigFor(goalMinutes()),
+  });
   followDevMockMode(server, () => useDevMockSettings.getState().mode, (listener) => useDevMockSettings.subscribe(listener));
   const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired, fetchFn });
 

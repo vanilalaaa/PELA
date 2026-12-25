@@ -39,6 +39,8 @@ export function createWatermelonOfflineChallengeSource(
           nextReviewDate: String(c.next_review_date),
           needsReinforcement: c.needs_reinforcement === true,
           consecutiveIncorrectCount: Number(c.consecutive_incorrect_count) || 0,
+          errorCount: Number(c.error_count) || 0,
+          lastReviewedAt: typeof c.last_reviewed_at === 'number' ? c.last_reviewed_at : null,
         })),
         vocabulary: vocabulary.map((v) => ({
           vocabId: v.id,

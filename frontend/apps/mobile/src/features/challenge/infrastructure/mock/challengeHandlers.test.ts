@@ -142,3 +142,16 @@ describe('server giả Challenge', () => {
     expect((await repo.getSession('weekly')).totalCount).toBe(challenge.questionCount);
   });
 });
+
+describe('cỡ bài theo mục tiêu phút học (API-88)', () => {
+  it('sizeOf của learner giả quyết định số câu Daily', async () => {
+    const server = createFakeServer({ now: () => FRIDAY });
+    registerChallengeHandlers(server, { sizeOf: (type) => (type === 'daily' ? 15 : 35) });
+    const tokenStore = createMemoryTokenStore();
+    const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: server.fetch });
+    await tokenStore.set(server.sessions.issue(ME));
+    const s = await createApiChallengeRepository(client).getSession('daily');
+    expect(s.totalCount).toBe(15);
+    expect(s.items).toHaveLength(15);
+  });
+});

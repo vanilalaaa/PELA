@@ -4,6 +4,7 @@
  * Mã lỗi theo docs/api/openapi.yaml (không tự đặt mã mới).
  */
 import { z } from 'zod';
+import { formatMinSec } from '../../../core/application/countdown';
 import { readErrorWait } from '../../../core/application/errorWait';
 import { evaluatePassword } from '@pela/domain';
 import { isGoogleSignInError } from '../application';
@@ -178,7 +179,13 @@ export function mapRegisterError(raw: unknown): { alert: RegisterAlert; fieldErr
   return { alert: commonAlert(e), fieldErrors: {} };
 }
 
-export type ForgotAlert = { key: 'invalidInput' } | CommonAlert;
+export type ForgotAlert =
+  | { key: 'invalidInput' }
+  /** 429 OTP_RESEND_TOO_SOON: vừa xin mã; không khẳng định mã cũ còn hạn (có thể do quá số lần mỗi giờ). Thời gian chờ hiện ở nút. */
+  | { key: 'resendTooSoon' }
+  /** 503 (hàng đợi gửi mã đầy, dịch vụ xác thực lỗi): báo bận, không khóa nút theo đồng hồ. */
+  | { key: 'serviceBusy' }
+  | CommonAlert;
 
 /**
  * 44b / "Gửi lại mã" ở 44c (POST /auth/password/forgot). API luôn trả 202 với email hợp lệ dạng,
@@ -187,6 +194,8 @@ export type ForgotAlert = { key: 'invalidInput' } | CommonAlert;
 export function mapForgotError(raw: unknown): { alert: ForgotAlert; fieldErrors: FieldErrors } {
   const e = asApiError(raw);
   if (e.code === 'VALIDATION_FAILED') return { alert: { key: 'invalidInput' }, fieldErrors: validationFieldErrors(e) };
+  if (e.code === 'OTP_RESEND_TOO_SOON') return { alert: { key: 'resendTooSoon' }, fieldErrors: {} };
+  if (e.status === 503 || e.code === 'AUTH_PROVIDER_UNAVAILABLE') return { alert: { key: 'serviceBusy' }, fieldErrors: {} };
   return { alert: commonAlert(e), fieldErrors: {} };
 }
 
@@ -233,4 +242,20 @@ export function resetDeadline(nowMs: number, expiresInSec: number): string {
 export function isResetExpired(deadlineIso: string, nowMs: number): boolean {
   const at = Date.parse(deadlineIso);
   return Number.isNaN(at) || nowMs >= at;
+}
+
+/** Nút "Gửi lại mã" ở 44c: khóa khi đang gửi hoặc đang đếm; nhãn hiện thời gian còn lại dạng phút:giây. */
+export type ResendButton = { disabled: boolean; label: 'resend' | 'resending' | 'wait' };
+
+export function resendButton(secondsLeft: number, resending: boolean): ResendButton {
+  if (resending) return { disabled: true, label: 'resending' };
+  if (secondsLeft > 0) return { disabled: true, label: 'wait' };
+  return { disabled: false, label: 'resend' };
+}
+
+/** Khóa i18n của nhãn "Gửi lại mã" theo trạng thái nút; `wait` kèm thời gian còn lại dạng phút:giây. */
+export function resendLinkText(button: ResendButton, secondsLeft: number): { key: string; time?: string } {
+  if (button.label === 'resending') return { key: 'auth.otp.resending' };
+  if (button.label === 'wait') return { key: 'auth.otp.resendIn', time: formatMinSec(secondsLeft) };
+  return { key: 'auth.otp.resend' };
 }

@@ -6,7 +6,9 @@ import { createMemoryTokenStore } from '../../../../core/infrastructure/http/tok
 import type { CefrLevel } from '../../../../domain/types';
 import { SYNC_TABLES, type SyncPullPage } from '../../application/syncPullTypes';
 import { createApiSyncPullSource } from '../ApiSyncPullSource';
-import { MOCK_SYNC_CONFIG, registerSyncPullHandlers } from './syncPullHandlers';
+import { levelModel } from '../../../../core/infrastructure/fakeServer/levelModel';
+import { registerOnboardingHandlers } from '../../../onboarding/infrastructure/mock/onboardingHandlers';
+import { MOCK_SYNC_CONFIG, mockSyncConfigFor, registerSyncPullHandlers } from './syncPullHandlers';
 
 const ME = '6f1c2a3b-0000-4000-8000-000000000001';
 const OTHER = '6f1c2a3b-0000-4000-8000-000000000002';
@@ -146,5 +148,39 @@ describe('server giả GET /sync/pull', () => {
     await expect(source.pull(null, 1001)).rejects.toMatchObject({ status: 422 });
     setLevel(null);
     await expect(source.pull(null)).rejects.toMatchObject({ status: 409, code: 'ONBOARDING_INCOMPLETE' });
+  });
+});
+
+describe('config theo learner giả (API-88)', () => {
+  it('mục tiêu phút học lấy từ khảo sát onboarding; version đổi khi mục tiêu đổi', async () => {
+    const server = createFakeServer({ now: () => Date.parse('2026-12-24T03:00:00Z') });
+    const model = learningModel(server);
+    const levels = levelModel(server, model);
+    registerOnboardingHandlers(server, levels);
+    registerSyncPullHandlers(server, { model, learnerLevel: () => 'A1', config: () => mockSyncConfigFor(levels.state().dailyGoalMinutes ?? null) });
+    const tokenStore = createMemoryTokenStore();
+    const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: server.fetch });
+    await tokenStore.set(server.sessions.issue(ME));
+    const source = createApiSyncPullSource(client);
+
+    const before = await source.pull(null);
+    expect(before.config?.values.dailyGoalMinutes).toBeNull();
+    expect(before.config?.values.weakErrorCount).toBe(2);
+
+    const survey = await client.POST('/onboarding/survey', {
+      body: { occupation: 'working', learningGoals: ['work'], interests: [], dailyGoalMinutes: 20, selfAssessedLevel: null },
+    });
+    expect(survey.response.status).toBe(200);
+    const after = await source.pull(before.cursor);
+    expect(after.config?.values.dailyGoalMinutes).toBe(20);
+    expect(after.config?.version).not.toBe(before.config?.version);
+    // Không đổi gì nữa thì không gửi lại config.
+    expect((await source.pull(after.cursor)).config).toBeNull();
+  });
+
+  it('mockSyncConfigFor: mỗi mục tiêu một version, giữ nguyên các giá trị khác', () => {
+    const versions = new Set([5, 10, 20, 30, null].map((g) => mockSyncConfigFor(g).version));
+    expect(versions.size).toBe(5);
+    expect(mockSyncConfigFor(10).values).toEqual({ ...MOCK_SYNC_CONFIG.values, dailyGoalMinutes: 10 });
   });
 });

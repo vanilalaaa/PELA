@@ -5,6 +5,8 @@ import {
   distinctVocabCount,
   fnv1a32,
   generateItems,
+  isWeak,
+  SM2_DEFAULTS,
   type DueVocabInput,
   type VocabItemInput,
 } from '@pela/domain';
@@ -26,6 +28,10 @@ export interface LocalReviewCard {
   nextReviewDate: string;
   needsReinforcement: boolean;
   consecutiveIncorrectCount: number;
+  /** Số lần sai tích lũy ở Lesson/Final Test trước khi vào pool (`error_count`). */
+  errorCount: number;
+  /** Lần ôn gần nhất (ms); null = chưa ôn lần nào. */
+  lastReviewedAt: number | null;
 }
 
 /** Một từ đã kéo về (bảng `vocabulary`). */
@@ -58,6 +64,10 @@ export interface OfflineChallengeData {
     /** Vắng (dữ liệu cũ) thì không sinh Weekly offline. */
     weeklySizeByMinutes?: Record<string, number>;
     weeklyMinWords?: number;
+    /** Mục tiêu phút học (khóa tra `*SizeByMinutes`); null = chưa có. Vắng (config cũ) thì dùng khóa nhỏ nhất như trước. */
+    dailyGoalMinutes?: number | null;
+    /** `srs.weak_error_count` (BR-6). Vắng (config cũ) thì chỉ xét `consecutiveIncorrectCount` như trước. */
+    weakErrorCount?: number;
   } | null;
   cards: LocalReviewCard[];
   vocabulary: LocalVocab[];
@@ -74,11 +84,11 @@ export interface OfflineChallengeSource {
 export type OfflineUnavailable = 'notSynced' | 'generatorMismatch' | 'onboarding' | 'noContent';
 
 /**
- * Cỡ bài Daily: theo mục tiêu phút học nếu biết; pull chưa có mục tiêu phút học (API-88) nên dùng mức của khoá nhỏ nhất,
- * nằm trong khoảng server chấp nhận cho phiên offline.
+ * Cỡ bài Daily/Weekly như `ChallengePolicy.size` của server: tra khóa theo mục tiêu phút học; null, vắng hoặc không tìm thấy
+ * khóa thì dùng mức của khóa nhỏ nhất (API-88).
  */
 export function dailySize(sizeByMinutes: Record<string, number>, goalMinutes: number | null = null): number {
-  if (goalMinutes !== null && sizeByMinutes[String(goalMinutes)] !== undefined) return sizeByMinutes[String(goalMinutes)]!;
+  if (goalMinutes != null && sizeByMinutes[String(goalMinutes)] !== undefined) return sizeByMinutes[String(goalMinutes)]!;
   const keys = Object.keys(sizeByMinutes)
     .map(Number)
     .filter((k) => Number.isFinite(k))
@@ -87,12 +97,21 @@ export function dailySize(sizeByMinutes: Record<string, number>, goalMinutes: nu
 }
 
 /**
- * Thẻ đến hạn theo SM2.DueList (`JdbcReviewCardAdapter.findDue`): trong pool và `nextReviewDate <= today`, xếp
- * cần củng cố trước, rồi thẻ yếu, rồi quá hạn lâu hơn, rồi `cardId`. Yếu = `consecutiveIncorrectCount > 0`; luật yếu theo
- * `srs.weak_error_count` cho thẻ chưa ôn chưa có trong pull (API-88).
+ * Thẻ yếu như `findDue` của server (BR-6), dùng `isWeak` của domain (test vector `sm2-cases.json` chung với JUnit): lần ôn gần
+ * nhất sai, hoặc chưa ôn lần nào và `errorCount >= weakErrorCount`. Không có `weakErrorCount` (config cũ) thì chỉ xét vế đầu.
  */
-export function dueList(cards: readonly LocalReviewCard[], today: string): DueVocabInput[] {
-  const weak = (c: LocalReviewCard) => c.consecutiveIncorrectCount > 0;
+export function isWeakCard(card: LocalReviewCard, weakErrorCount?: number): boolean {
+  if (weakErrorCount === undefined) return card.consecutiveIncorrectCount > 0;
+  const state = { easinessFactor: 0, repetitions: 0, intervalDays: 0, needsReinforcement: false, consecutiveFailures: card.consecutiveIncorrectCount, errorCount: card.errorCount };
+  return isWeak(state, card.lastReviewedAt !== null, { ...SM2_DEFAULTS, weakErrorCount });
+}
+
+/**
+ * Thẻ đến hạn theo SM2.DueList (`JdbcReviewCardAdapter.findDue`): trong pool và `nextReviewDate <= today`, xếp
+ * cần củng cố trước, rồi thẻ yếu (`isWeakCard`), rồi quá hạn lâu hơn, rồi `cardId`.
+ */
+export function dueList(cards: readonly LocalReviewCard[], today: string, weakErrorCount?: number): DueVocabInput[] {
+  const weak = (c: LocalReviewCard) => isWeakCard(c, weakErrorCount);
   return cards
     .filter((c) => c.inPool && c.nextReviewDate <= today)
     .sort(
@@ -129,9 +148,9 @@ export function buildOfflineChallenge(userId: string, today: string, requested: 
   const seed = offlineSeed(userId, today, 'weekly');
   const targets = composeChallenge({
     seed,
-    size: dailySize(weeklySizeByMinutes),
+    size: dailySize(weeklySizeByMinutes, data.config.dailyGoalMinutes),
     mode: 'weekly',
-    due: dueList(data.cards, today).filter((d) => vocab.has(d.vocabId)),
+    due: dueList(data.cards, today, data.config.weakErrorCount).filter((d) => vocab.has(d.vocabId)),
     otherPool: poolIds,
     newVocab: [],
     learnedVocab: [...new Set(data.learnedVocabIds ?? [])].filter((v) => vocab.has(v) && !inPool.has(v)),
@@ -153,9 +172,9 @@ export function buildOfflineDaily(userId: string, today: string, data: OfflineCh
   const seed = offlineSeed(userId, today, 'daily');
   const targets = composeChallenge({
     seed,
-    size: dailySize(data.config.dailySizeByMinutes),
+    size: dailySize(data.config.dailySizeByMinutes, data.config.dailyGoalMinutes),
     mode: 'daily',
-    due: dueList(data.cards, today).filter((d) => vocab.has(d.vocabId)),
+    due: dueList(data.cards, today, data.config.weakErrorCount).filter((d) => vocab.has(d.vocabId)),
     otherPool: poolIds,
     newVocab: [...levelWords.keys()].filter((v) => !inPool.has(v)),
   });
