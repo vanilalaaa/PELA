@@ -44,6 +44,17 @@ export const MOCK_SYNC_CONFIG: SyncConfig = {
   },
 };
 
+/**
+ * Config của một learner giả: mục tiêu phút học lấy từ khảo sát onboarding, version đổi theo mục tiêu như `SyncConfigReader`
+ * của backend (API-88).
+ */
+export function mockSyncConfigFor(dailyGoalMinutes: number | null): SyncConfig {
+  return {
+    version: `${MOCK_SYNC_CONFIG.version}:goal-${dailyGoalMinutes ?? 'none'}`,
+    values: { ...MOCK_SYNC_CONFIG.values, dailyGoalMinutes: dailyGoalMinutes as SyncConfig['values']['dailyGoalMinutes'] },
+  };
+}
+
 interface CursorState {
   userId: string;
   level: CefrLevel;
