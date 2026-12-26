@@ -31,6 +31,8 @@ export interface PushPort {
   onTokenChange(listener: (token: string) => void): () => void;
   /** Người dùng chạm một thông báo (kể cả lần chạm mở app từ trạng thái tắt); nhận dữ liệu gốc. Trả hàm hủy nghe. */
   onOpen(listener: (data: unknown) => void): () => void;
+  /** Một thông báo hiện ra khi app đang mở; nhận dữ liệu gốc. Trả hàm hủy nghe. */
+  onReceive(listener: (data: unknown) => void): () => void;
 }
 
 /** `PUT/DELETE /devices/{deviceId}`. */
@@ -130,6 +132,11 @@ export interface PushUseCases {
   markOpened(message: PushMessage): Promise<void>;
   /** Chạm thông báo của PELA: nhận thông báo đã dựng lại từ dữ liệu; dữ liệu lạ (không có `type`) bỏ qua. */
   onOpen(listener: (message: PushMessage) => void): () => void;
+  /**
+   * Thông báo có trong hộp thư vừa đến khi app đang mở (để màn đang hiện lấy lại số chưa đọc). Nhắc học, sắp mất streak không
+   * có trong hộp thư nên bỏ qua.
+   */
+  onInboxPush(listener: (message: PushMessage) => void): () => void;
 }
 
 export interface PushDeps {
@@ -225,6 +232,13 @@ export function createPushUseCases({ push, devices, deviceId, asked, recentNotif
         ? push.onOpen((data) => {
             const message = describePush(parsePushData(data));
             if (message) listener(message);
+          })
+        : () => undefined,
+    onInboxPush: (listener) =>
+      platform
+        ? push.onReceive((data) => {
+            const message = describePush(parsePushData(data));
+            if (message?.notificationId) listener(message);
           })
         : () => undefined,
   };

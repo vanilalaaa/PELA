@@ -32,6 +32,10 @@ export function createExpoPushPort(os: string): PushPort {
       return () => sub.remove();
     },
     onOpen: subscribePushTaps,
+    onReceive(listener) {
+      const sub = Notifications.addNotificationReceivedListener((n) => listener(n.request.content.data));
+      return () => sub.remove();
+    },
   };
 }
 

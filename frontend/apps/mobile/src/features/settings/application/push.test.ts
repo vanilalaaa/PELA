@@ -14,6 +14,7 @@ function setup(opts: { permission?: PushPermission; afterRequest?: PushPermissio
   });
   const inbox: AppNotification[] = [];
   let openListener: ((data: unknown) => void) | null = null;
+  let receiveListener: ((data: unknown) => void) | null = null;
   const deps: PushDeps = {
     push: {
       platform: opts.platform === undefined ? 'android' : opts.platform,
@@ -23,6 +24,10 @@ function setup(opts: { permission?: PushPermission; afterRequest?: PushPermissio
       onTokenChange: () => () => undefined,
       onOpen: (listener) => {
         openListener = listener;
+        return () => undefined;
+      },
+      onReceive: (listener) => {
+        receiveListener = listener;
         return () => undefined;
       },
     },
@@ -49,6 +54,7 @@ function setup(opts: { permission?: PushPermission; afterRequest?: PushPermissio
     },
     wasAsked: () => asked,
     tap: (data: unknown) => openListener?.(data),
+    receive: (data: unknown) => receiveListener?.(data),
   };
 }
 
@@ -222,6 +228,26 @@ describe('chạm thông báo', () => {
     t.tap({ type: 'badge_earned', notificationId: 'n1' });
     t.tap({ foo: 'bar' });
     expect(opened).toEqual(['badge_earned']);
+  });
+});
+
+describe('thông báo đến khi app đang mở', () => {
+  it('chỉ báo thông báo có trong hộp thư (có notificationId)', () => {
+    const t = setup();
+    const got: string[] = [];
+    t.uc.onInboxPush((m) => got.push(m.kind));
+    t.receive({ type: 'friend_request', notificationId: 'n1', actorName: 'Hà' });
+    t.receive({ type: 'daily_reminder', localDate: '2026-12-26' });
+    t.receive({ foo: 'bar' });
+    expect(got).toEqual(['friend_request']);
+  });
+
+  it('nền tảng chưa hỗ trợ push: không nghe', () => {
+    const t = setup({ platform: null });
+    const got: string[] = [];
+    t.uc.onInboxPush((m) => got.push(m.kind));
+    t.receive({ type: 'friend_request', notificationId: 'n1' });
+    expect(got).toEqual([]);
   });
 });
 
