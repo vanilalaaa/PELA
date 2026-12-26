@@ -20,6 +20,8 @@ export interface ConfirmDialogProps {
   renderIcon?: (color: string, size: number) => React.ReactNode;
   /** Thay vòng icon bằng hình minh hoạ (vd. Thỏ PELA ở 50 Logout), không có nền tròn. */
   illustration?: React.ReactNode;
+  /** Nội dung thêm giữa lời nhắn và hai nút (vd. ô chọn "Đăng xuất trên mọi thiết bị"). */
+  children?: React.ReactNode;
   testID?: string;
 }
 
@@ -57,6 +59,7 @@ export function ConfirmDialog({
   destructive = false,
   renderIcon,
   illustration,
+  children,
   testID,
 }: ConfirmDialogProps) {
   const theme = useTheme();
@@ -106,6 +109,7 @@ export function ConfirmDialog({
           {message ? (
             <Text style={[theme.typeScale.body, styles.center, { color: theme.colors.textSecondary }]}>{message}</Text>
           ) : null}
+          {children ? <View style={styles.extra}>{children}</View> : null}
           <View style={[styles.actions, stacked && styles.actionsStacked]}>
             <View style={stacked ? undefined : styles.action}>
               <Button label={cancelLabel} variant="secondary" size="lg" fullWidth onPress={onCancel} testID={testID ? `${testID}-cancel` : undefined} />
@@ -132,6 +136,7 @@ const styles = StyleSheet.create({
   card: { width: '100%', maxWidth: DIALOG_MAX_W, alignItems: 'center', gap: 10, paddingHorizontal: 20, paddingTop: 24, paddingBottom: 20 },
   icon: { width: ICON_BOX, height: ICON_BOX, alignItems: 'center', justifyContent: 'center' },
   center: { textAlign: 'center' },
+  extra: { alignSelf: 'stretch' },
   actions: { flexDirection: 'row', gap: 10, alignSelf: 'stretch' },
   // Xếp dọc: nút xác nhận ở trên, Huỷ ở dưới.
   actionsStacked: { flexDirection: 'column-reverse' },

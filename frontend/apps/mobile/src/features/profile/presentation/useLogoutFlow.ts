@@ -13,8 +13,11 @@ export function useLogoutFlow(online: boolean) {
   const { lesson, listening, challenge, settings, sync } = useUseCases();
   const userId = useSession((s) => s.me?.userId ?? null);
   const [state, setState] = useState<LogoutCheck | 'checking' | null>(null);
+  // "Đăng xuất trên mọi thiết bị" (Auth.Logout.MultiDevice): mặc định tắt, mỗi lần mở hộp chọn lại.
+  const [allDevices, setAllDevices] = useState(false);
 
   const request = async () => {
+    if (state === null) setAllDevices(false);
     setState('checking');
     setState(userId ? await prepareLogout({ online, ...learnerOutboxes(userId, { lesson, listening, challenge, settings }, () => sync.worker.request('manual')) }) : { kind: 'clear' });
   };
@@ -24,9 +27,11 @@ export function useLogoutFlow(online: boolean) {
     /** Mở hộp: đồng bộ outbox trước (có mạng) rồi đếm lại. "Đồng bộ trước" cũng gọi hàm này. */
     request: () => void request(),
     cancel: () => setState(null),
+    allDevices,
+    setAllDevices,
     confirm: () => {
       setState(null);
-      void logout();
+      void logout(allDevices);
     },
   };
 }

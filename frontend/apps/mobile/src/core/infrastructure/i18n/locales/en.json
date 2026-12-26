@@ -1008,6 +1008,7 @@
     },
     "logout": {
       "action": "Log out",
+      "allDevices": "Log out of all devices",
       "title": "Log out of PELA?",
       "message": "Your progress has been saved.",
       "pending_one": "{{count}} lesson has not been synced. Logging out now will lose this result.",

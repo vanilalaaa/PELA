@@ -1,10 +1,13 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ConfirmDialog, Mascot } from '../../../core/ui/components';
+import { Checkbox, ConfirmDialog, Mascot } from '../../../core/ui/components';
 import { pendingMessage } from './pendingMessage';
 import type { LogoutFlow } from './useLogoutFlow';
 
-/** 50 Đăng xuất (Figma 667:25852): outbox trống → câu "đã lưu"; còn bài chưa đồng bộ → cảnh báo mất kết quả (BR-13). */
+/**
+ * 50 Đăng xuất (Figma 667:25852): outbox trống → câu "đã lưu"; còn bài chưa đồng bộ → cảnh báo mất kết quả (BR-13).
+ * Ô "Đăng xuất trên mọi thiết bị" (Auth.Logout.MultiDevice) không có trên Figma: GAP cần duyệt.
+ */
 export function LogoutDialog({ flow, testID }: { flow: LogoutFlow; testID?: string }) {
   const { t } = useTranslation();
   const { state } = flow;
@@ -23,6 +26,13 @@ export function LogoutDialog({ flow, testID }: { flow: LogoutFlow; testID?: stri
       onConfirm={flow.confirm}
       illustration={<Mascot pose={pending ? 'comfort' : 'wave'} width={104} />}
       testID={testID}
-    />
+    >
+      <Checkbox
+        checked={flow.allDevices}
+        onChange={flow.setAllDevices}
+        label={t('profile.logout.allDevices')}
+        testID={testID ? `${testID}-all-devices` : undefined}
+      />
+    </ConfirmDialog>
   );
 }

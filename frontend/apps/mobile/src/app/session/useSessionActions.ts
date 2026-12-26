@@ -4,6 +4,7 @@ import type { LoginInput, Me } from '../../features/auth/application';
 import { infrastructure, onSessionExpired, sessionSnapshots } from '../container';
 import { bootstrapSession, isSessionRejected } from './bootstrapSession';
 import { completeSignIn } from './completeSignIn';
+import { logoutSession } from './logoutSession';
 import { useUseCases } from '../UseCasesContext';
 import { useSession } from './sessionStore';
 
@@ -107,15 +108,20 @@ export function useSessionActions() {
     [auth, finish],
   );
 
-  const logout = useCallback(async () => {
-    try {
-      // Còn token phiên: báo server thôi gửi push về máy này (UC-27). Lỗi không chặn đăng xuất; chờ tối đa vài giây.
-      await push.unregister();
-      await auth.logout();
-    } finally {
-      useSession.getState().signOut();
-    }
-  }, [auth, push]);
+  /** `allDevices`: người dùng chọn "Đăng xuất trên mọi thiết bị" (Auth.Logout.MultiDevice). */
+  const logout = useCallback(
+    (allDevices = false) =>
+      logoutSession(
+        {
+          // Còn token phiên: báo server thôi gửi push về máy này (UC-27). Lỗi không chặn đăng xuất; chờ tối đa vài giây.
+          unregisterPush: () => push.unregister(),
+          logout: (all) => auth.logout(all),
+          signOut: () => useSession.getState().signOut(),
+        },
+        allDevices,
+      ),
+    [auth, push],
+  );
 
   return { login, loginWithGoogle, logout, completeOnboarding: useSession.getState().completeOnboarding };
 }
