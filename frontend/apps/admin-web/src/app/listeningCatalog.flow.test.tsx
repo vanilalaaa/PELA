@@ -463,6 +463,36 @@ describe('Sửa bài nghe đã lưu', () => {
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       })
 
+      it('Admin khác đã đổi lời thoại và audio: Vẫn lưu đè báo cần tạo lại audio; tạo lại xong thì lưu được, không mất phần đang sửa', async () => {
+        let armed = false
+        let mock: MockListening
+        mock = createMockListening({
+          beforeClipRead: async (id) => {
+            if (!armed) return
+            armed = false
+            const clip = await mock.import.getClip(id)
+            const lines = clip.lines.map((l, i) => (i === 0 ? { ...l, en: `${l.en} (Admin khác sửa)` } : l))
+            const audio = await mock.import.previewClipAudio(id, clip.voices, lines)
+            await mock.import.updateClip(id, { lines, audioToken: audio.audioToken })
+          },
+        })
+        const { user, question } = await openAndEditQuestion(mock)
+        armed = true
+        await user.click(screen.getByRole('button', { name: t('listening.edit.save') }))
+        await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: t('listening.edit.conflict.overwrite') }))
+        expect(await screen.findByText(t('listening.errors.regenerationRequired'))).toBeInTheDocument()
+        expect(screen.getByDisplayValue(`${question} (đang sửa)`)).toBeInTheDocument()
+        const update = vi.spyOn(mock.import, 'updateClip')
+        await user.click(screen.getByRole('button', { name: t('listening.audio.regenerate') }))
+        await waitFor(() => expect(screen.getByTestId('audio-state-0')).toHaveTextContent(/Đã có audio/))
+        await user.click(screen.getByRole('button', { name: t('listening.edit.save') }))
+        await waitFor(() => expect(notify.success).toHaveBeenCalledWith(t('listening.edit.saved')))
+        expect(update.mock.calls.at(-1)![1]).toMatchObject({ audioToken: expect.any(String) })
+        const saved = await mock.import.getClip(WITH_AUDIO)
+        expect(saved.questions[0]!.text).toBe(`${question} (đang sửa)`)
+        expect(saved.hasAudio).toBe(true)
+      })
+
       it('bị đổi ngay trước khi tạo audio: hỏi trước POST …/tts; Vẫn lưu đè thì tạo audio', async () => {
         const { mock, arm } = editedElsewhere()
         const { user } = await openAndEditQuestion(mock)

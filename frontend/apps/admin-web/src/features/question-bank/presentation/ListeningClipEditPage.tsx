@@ -183,7 +183,6 @@ function EditForm({ clip, options, movedNotice, onSaved, onMoved }: { clip: Save
   else state = changedAudio ? 'stale' : 'ready'
   audio = { ...audio, state, audioUrl: state === 'ready' ? audio.audioUrl : null }
 
-  const needsToken = changedAudio || !origin.hasAudio
   const canSave = !retired && dirty && issues.length === 0 && state === 'ready'
   const reason = retired ? t('listening.edit.retiredNote') : !dirty ? t('listening.edit.nothingChanged') : issues.length > 0 ? t('listening.audio.blockedIssues', { count: issues.length }) : state !== 'ready' ? t('listening.edit.needAudio') : ''
 
@@ -213,7 +212,9 @@ function EditForm({ clip, options, movedNotice, onSaved, onMoved }: { clip: Save
         voices: draft.voices,
         lines: draft.lines,
         questions: draft.questions.map((q, i) => ({ questionId: origin.questions[i]!.questionId, text: q.text, options: q.options, answer: q.answer as AnswerKey, explanation: q.explanation, evidenceLine: q.evidenceLine ?? null })),
-        audioToken: needsToken ? token?.audioToken : undefined,
+        // Có token khớp bản nháp thì luôn gửi (backend bỏ qua khi audio không đổi): sau "Vẫn lưu đè", audio trên server có thể
+        // đã khác bản dựng form, nên so với bản đó không đủ để biết server có cần token hay không.
+        audioToken: token && token.key === key ? token.audioToken : undefined,
       }),
     onSuccess: (saved) => {
       notify.success(groupChanged ? t('listening.edit.savedMoved', { topic: saved.topic, level: saved.cefrLevel }) : t('listening.edit.saved'))
