@@ -1,0 +1,24 @@
+sequenceDiagram
+    autonumber
+    participant M as Mobile app
+    participant C as ChallengeController<br/>(adapter vào)
+    participant U as ChallengeService<br/>(application)
+    participant D as Sm2Calculator, StarRatingPolicy<br/>(domain)
+    participant R as Repository, module khác<br/>(qua port)
+    participant P as PostgreSQL
+    M->>C: POST /v1/challenge/{sessionId}/complete (đáp án thô)
+    Note over C: JWT đã được kiểm tra, userId lấy từ token (SEC-4)
+    C->>U: complete(userId, sessionId, answers)
+    U->>R: Tải phiên, kiểm tra chủ sở hữu và trạng thái
+    R->>P: SELECT challenge_session, challenge_item
+    P-->>U: Phiên và câu hỏi
+    U->>U: Chấm lại từng câu (BR-23)
+    loop Mỗi thẻ
+        U->>D: Tính SM-2 (đúng q = 5, sai q = 2)
+        U->>R: Lưu review_card
+    end
+    U->>D: Quy đổi Star
+    U->>R: Hoàn thành phiên, ghi Star và streak
+    R->>P: Ghi trong một transaction
+    U-->>C: Kết quả
+    C-->>M: 200 {correctCount, totalCount, starsEarned, currentStreak}

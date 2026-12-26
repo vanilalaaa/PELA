@@ -1,0 +1,27 @@
+flowchart TB
+    subgraph IN["Adapter vào"]
+        C["REST controller /v1<br/>DTO, @CurrentUserId"]
+        J["Job nền<br/>chấm Writing, nhập nội dung,<br/>bảng xếp hạng, nhắc học, dọn dữ liệu"]
+    end
+    subgraph APP["Application"]
+        IP["Input port<br/>(interface XxxUseCase)"]
+        UC["Use case (XxxService)<br/>ChallengeService, SubmitWritingService,<br/>GenerateWritingPromptService…"]
+        OP["Output port<br/>repository, LlmPort, EmbeddingPort, TtsPort,<br/>StoragePort, ClockPort, SettingsPort…"]
+    end
+    subgraph DOM["Domain (thuần Java)"]
+        DS["Domain service<br/>Sm2Calculator, StarRatingPolicy, StreakPolicy,<br/>RuleBasedItemGenerator, RagDecisionPolicy"]
+        EN["Entity, value object"]
+    end
+    subgraph OUT["Adapter ra"]
+        PG["JdbcTemplate<br/>PostgreSQL + pgvector"]
+        GM["Gemini<br/>LLM, embedding, TTS"]
+        SU["Supabase Auth, Storage"]
+        PU["FCM, email"]
+    end
+    C --> IP
+    J --> IP
+    IP --> UC
+    UC --> OP
+    UC --> DS
+    UC --> EN
+    OUT -.->|"hiện thực (implements)"| OP

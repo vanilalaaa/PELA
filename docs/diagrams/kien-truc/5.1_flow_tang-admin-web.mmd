@@ -1,0 +1,23 @@
+flowchart TB
+    subgraph PR["Presentation"]
+        RT["Route + RoleGuard<br/>role = admin, status = active"]
+        PG["Trang: Dashboard, Learner Accounts, Admin Directory,<br/>Question Bank, Report, Activity Log, My Profile"]
+        HK["Hook<br/>(TanStack Query)"]
+    end
+    subgraph AP["Application"]
+        UC["Use case<br/>nhập và lưu nội dung, khoá tài khoản,<br/>xử lý báo cáo…"]
+        PO["Port"]
+    end
+    subgraph DO["Domain: packages/domain"]
+        VA["Bộ kiểm tra dữ liệu nhập:<br/>bài nghe, đề Writing, khoảng số từ"]
+    end
+    subgraph INF["Infrastructure"]
+        AC["ApiClient<br/>/v1/auth, /v1/admin"]
+        UP["Tải tệp lên Supabase Storage<br/>(signed URL)"]
+    end
+    RT --> PG
+    PG --> HK
+    HK --> UC
+    UC --> PO
+    UC --> VA
+    INF -.->|"hiện thực (implements)"| PO
