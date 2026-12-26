@@ -33,6 +33,8 @@ export interface PushPort {
   onOpen(listener: (data: unknown) => void): () => void;
   /** Một thông báo hiện ra khi app đang mở; nhận dữ liệu gốc. Trả hàm hủy nghe. */
   onReceive(listener: (data: unknown) => void): () => void;
+  /** Xóa mọi thông báo của app đang nằm trên khay. */
+  dismissAll(): Promise<void>;
 }
 
 /** `PUT/DELETE /devices/{deviceId}`. */
@@ -121,8 +123,9 @@ export interface PushUseCases {
   /** Hỏi quyền thông báo một lần trên máy này rồi gửi lại thiết bị. Đã hỏi rồi thì chỉ trả trạng thái hiện tại. */
   askPermissionOnce(userId: string): Promise<PushPermission>;
   /**
-   * Gọi trước khi đăng xuất (còn token phiên): server thôi gửi push về máy này. Từ lúc gọi tới `reopen()` (lần đăng nhập sau)
-   * không gửi thiết bị nữa, để máy không bị gắn lại vào tài khoản đang đăng xuất. Chờ tối đa `UNREGISTER_TIMEOUT_MS`; lỗi bỏ qua.
+   * Gọi trước khi đăng xuất (còn token phiên): server thôi gửi push về máy này, rồi xóa thông báo của tài khoản này trên khay.
+   * Từ lúc gọi tới `reopen()` (lần đăng nhập sau) không gửi thiết bị nữa, để máy không bị gắn lại vào tài khoản đang đăng xuất.
+   * Chờ server tối đa `UNREGISTER_TIMEOUT_MS`; lỗi bỏ qua.
    */
   unregister(): Promise<void>;
   /** Đăng nhập xong: cho gửi thiết bị lại. */
@@ -249,6 +252,8 @@ export function createPushUseCases({
           late = true;
         }),
       ]);
+      // Thông báo trên khay có tên bạn bè, nội dung của tài khoản này: người dùng sau không được thấy.
+      await push.dismissAll().catch(() => undefined);
     },
     reopen() {
       closed = false;

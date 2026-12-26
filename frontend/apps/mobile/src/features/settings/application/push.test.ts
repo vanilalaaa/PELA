@@ -13,6 +13,7 @@ function setup(
   const registerDevice = vi.fn(async () => undefined);
   const unregisterDevice = vi.fn(async () => undefined);
   const markRead = vi.fn(async (_ids: string[]) => 0);
+  const dismissAll = vi.fn(async () => undefined);
   const requestPermission = vi.fn(async () => {
     permission = opts.afterRequest ?? 'granted';
     return permission;
@@ -35,6 +36,7 @@ function setup(
         receiveListener = listener;
         return () => undefined;
       },
+      dismissAll,
     },
     devices: { registerDevice, unregisterDevice },
     deviceId: { get: async () => 'dev-1' },
@@ -51,6 +53,7 @@ function setup(
   };
   return {
     uc: createPushUseCases(deps),
+    dismissAll,
     registerDevice,
     unregisterDevice,
     markRead,
@@ -197,6 +200,34 @@ describe('đăng ký thiết bị', () => {
     release();
     await signingIn;
     expect(t.registerDevice).toHaveBeenCalledTimes(1);
+  });
+
+  it('đăng xuất: DELETE xong mới xóa thông báo trên khay', async () => {
+    const t = setup();
+    let release!: () => void;
+    t.unregisterDevice.mockImplementationOnce(() => new Promise<undefined>((r) => (release = () => r(undefined))));
+    const loggingOut = t.uc.unregister();
+    await vi.waitFor(() => expect(t.unregisterDevice).toHaveBeenCalledTimes(1));
+    expect(t.dismissAll).not.toHaveBeenCalled();
+    release();
+    await loggingOut;
+    expect(t.dismissAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('DELETE lỗi hoặc quá hạn: vẫn xóa thông báo trên khay; xóa lỗi không chặn đăng xuất', async () => {
+    const t = setup();
+    t.unregisterDevice.mockRejectedValueOnce(new Error('offline'));
+    t.dismissAll.mockRejectedValueOnce(new Error('denied'));
+    await expect(t.uc.unregister()).resolves.toBeUndefined();
+    expect(t.dismissAll).toHaveBeenCalledTimes(1);
+
+    const slow = setup();
+    slow.unregisterDevice.mockImplementationOnce(() => new Promise<undefined>(() => undefined));
+    const loggingOut = slow.uc.unregister();
+    await vi.waitFor(() => expect(slow.unregisterDevice).toHaveBeenCalledTimes(1));
+    slow.expire();
+    await loggingOut;
+    expect(slow.dismissAll).toHaveBeenCalledTimes(1);
   });
 
   it('hủy đăng ký lỗi mạng không chặn đăng xuất', async () => {
