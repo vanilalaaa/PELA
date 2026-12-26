@@ -77,6 +77,9 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
   API Topic / Final Test trả `remaining_attempts` và tiến độ `stars_earned_since_lock`/`final_test.unlock_stars` (x/30).
   Phần mở lượt khi đủ sao đã có ở `AccumulateFinalTestUnlockStarsUseCase`.
 
+- **Báo cáo tiến độ học tập (PELA-RPT-1):** tính năng của bản sau (SRS v4.3.2 mục 1.4). Dữ liệu nguồn đã được lưu; còn thiếu API
+  tổng hợp, màn báo cáo và thiết kế Figma (FLOW-19). Mobile đã ẩn thẻ ở màn Hồ sơ, còn giữ route `ProgressReport` (màn tạm).
+
 ## Identity / Account
 
 - **OTP xác thực lại, review PR 32 (xong 22/12/2026):** lượt thử được tính trước khi so mã; hết lượt vẫn giữ khoảng chờ gửi lại.
