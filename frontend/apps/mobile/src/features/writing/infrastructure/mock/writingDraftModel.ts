@@ -16,6 +16,9 @@ interface DraftState {
   conflicts: { userId: string; draftId: string; text: string; title: string | null }[];
 }
 
+/** Kết quả `writing_draft_delete`, như `WritingDraftService.DeleteResult` của backend (#69). */
+export type DraftDelete = 'deleted' | 'conflict' | 'notFound';
+
 export type DraftWrite =
   | { kind: 'ok'; status: 'accepted' | 'duplicate' | 'conflict'; updatedAt: string }
   | { kind: 'error'; status: number; code: string; details?: unknown };
@@ -91,6 +94,23 @@ export function writingDraftModel(server: FakeServer) {
       save(userId, { ...d, wordCount: countWords(d.text), createdAt: current?.createdAt ?? at, updatedAt: at });
     },
     has: (userId: string, draftId: string): boolean => !!mine(userId)[draftId],
+    /**
+     * `writing_draft_delete` (API-90, như `WritingDraftService.delete`): có `baseUpdatedAt` và bản server mới hơn (so tới mili
+     * giây) thì vẫn xóa nhưng giữ bản đó ở `conflicts`, trả `conflict`; không có `baseUpdatedAt` thì xóa không so. Không còn
+     * nháp (đã xóa, gửi lại) → `notFound`.
+     */
+    syncDelete(userId: string, draftId: string, baseUpdatedAt: string | null | undefined): DraftDelete {
+      const current = mine(userId)[draftId];
+      if (!current) return 'notFound';
+      const conflict = !!baseUpdatedAt && Date.parse(current.updatedAt) > Date.parse(baseUpdatedAt);
+      const s = state.get();
+      const { [draftId]: _gone, ...rest } = mine(userId);
+      state.set({
+        conflicts: conflict ? [...s.conflicts, { userId, draftId, text: current.text, title: current.title ?? null }] : s.conflicts,
+        drafts: { ...s.drafts, [userId]: rest },
+      });
+      return conflict ? 'conflict' : 'deleted';
+    },
     /** true khi đã xóa nháp của đúng người. */
     remove(userId: string, draftId: string): boolean {
       if (!mine(userId)[draftId]) return false;

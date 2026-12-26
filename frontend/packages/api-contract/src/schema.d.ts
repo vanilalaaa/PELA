@@ -2717,6 +2717,7 @@ export interface paths {
          *     câu hỏi không gửi thì giữ câu căn cứ. Đổi `evidenceLine` không cần sinh lại audio. Đổi `lines`, `voices` hoặc `cefrLevel` thì phải gửi
          *     `audioToken` lấy từ `POST /admin/listening/clips/{clipId}/tts` với đúng lời thoại + giọng + cấp mới. Đổi `topic` hoặc
          *     `cefrLevel` thì bài xuống cuối nhóm mới, nhóm cũ dồn `orderIndex` liền mạch (API-40). Ghi nhật ký trước/sau.
+         *     Gửi `baseVersion` = `version` của bản đang sửa để không ghi đè bản Admin khác vừa lưu (409 `CLIP_CHANGED`, API-93).
          */
         patch: operations["updateAdminListeningClip"];
         trace?: never;
@@ -4744,6 +4745,8 @@ export interface components {
             /** Format: uri */
             audioUrl?: string | null;
             audioFingerprint: string;
+            /** @description Luôn có. Phiên bản nội dung, chỉ để gửi lại ở `baseVersion` khi sửa (API-93); không đổi khi chỉ `orderIndex` đổi */
+            version?: string;
             /** Format: date-time */
             retiredAt?: string | null;
         };
@@ -11268,7 +11271,26 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description Hết hạn mức gọi TTS. Mã: TTS_RATE_LIMITED (details.kind = RATE_LIMITED, details.dailyQuotaExhausted; details.retryAfterSeconds và header Retry-After chỉ có khi nhà cung cấp gợi ý). dailyQuotaExhausted = true: thử lại trong ngày là vô ích */
+            429: {
+                headers: {
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             500: components["responses"]["InternalError"];
+            /** @description Không sinh được audio, chưa lưu gì. Mã: TTS_FAILED (details.kind: TIMEOUT, SAFETY_BLOCKED, UPSTREAM_ERROR). SAFETY_BLOCKED: gửi lại cùng lời thoại thường vẫn bị chặn */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     saveImport: {
@@ -11518,6 +11540,8 @@ export interface operations {
                         evidenceLine?: number | null;
                     }[];
                     audioToken?: string;
+                    /** @description `version` của bản đang sửa (API-93); bỏ trống = không so */
+                    baseVersion?: string;
                 };
             };
         };
@@ -11550,7 +11574,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description AUDIO_REGENERATION_REQUIRED (details.fingerprint), CLIP_RETIRED, hoặc CLIP_MOVED (Admin khác vừa chuyển nhóm bài này) */
+            /** @description AUDIO_REGENERATION_REQUIRED (details.fingerprint), CLIP_RETIRED, CLIP_CHANGED (bài đã bị sửa hoặc chuyển nhóm sau `baseVersion`; details.current {topic, cefrLevel, orderIndex}; chưa lưu gì: tải lại bài), hoặc CLIP_MOVED (không gửi `baseVersion` mà Admin khác vừa chuyển nhóm bài này trong lúc lưu) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11628,6 +11652,25 @@ export interface operations {
             };
             /** @description LISTENING_CLIP_INVALID hoặc VOICE_REQUIRED */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Hết hạn mức gọi TTS. Mã: TTS_RATE_LIMITED (details.kind = RATE_LIMITED, details.dailyQuotaExhausted; details.retryAfterSeconds và header Retry-After chỉ có khi nhà cung cấp gợi ý). dailyQuotaExhausted = true: thử lại trong ngày là vô ích */
+            429: {
+                headers: {
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Không sinh được audio, chưa lưu gì. Mã: TTS_FAILED (details.kind: TIMEOUT, SAFETY_BLOCKED, UPSTREAM_ERROR). SAFETY_BLOCKED: gửi lại cùng lời thoại thường vẫn bị chặn */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

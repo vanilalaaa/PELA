@@ -42,6 +42,13 @@ describe('toSyncRecord', () => {
     expect(toSyncRecord({ ...row(OUTBOX_ENTITY.writingDraft, { draftId: 'd1' }), operation: 'update' })).toBeNull();
   });
 
+  it('xóa nháp (API-90): có baseUpdatedAt thì gửi kèm; chưa từng đồng bộ (vắng hoặc null) thì không có khóa baseUpdatedAt', () => {
+    const at = '2026-12-26T03:00:00.123Z';
+    expect(toSyncRecord({ ...row(OUTBOX_ENTITY.writingDraft, { draftId: 'd1', baseUpdatedAt: at }), operation: 'delete' })?.payload).toEqual({ draftId: 'd1', baseUpdatedAt: at });
+    expect(toSyncRecord({ ...row(OUTBOX_ENTITY.writingDraft, { draftId: 'd1' }), operation: 'delete' })?.payload).toEqual({ draftId: 'd1' });
+    expect(toSyncRecord({ ...row(OUTBOX_ENTITY.writingDraft, { draftId: 'd1', baseUpdatedAt: null }), operation: 'delete' })?.payload).toEqual({ draftId: 'd1' });
+  });
+
   it('Listening và báo lỗi: payload giữ nguyên', () => {
     const listening = { sessionId: 's3', clipId: 'c1', answers: [] };
     expect(toSyncRecord(row(OUTBOX_ENTITY.listening, listening))).toMatchObject({ kind: 'listening_answers', payload: listening });

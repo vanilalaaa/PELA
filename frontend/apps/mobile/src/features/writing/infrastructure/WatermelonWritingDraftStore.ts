@@ -2,7 +2,7 @@ import { Q, type Database } from '@nozbe/watermelondb';
 import type { WritingDraft as DraftRecord } from '../../../core/infrastructure/database/models';
 import { readDraftAcks } from '../../sync/infrastructure/WatermelonDraftAcks';
 import type { WritingDraftStore } from '../application';
-import { findAllDraftOutbox, findDraftOutbox, prepareDraftOutbox, upsertPayload } from './draftOutbox';
+import { deletePayload, findAllDraftOutbox, findDraftOutbox, prepareDraftOutbox, upsertPayload } from './draftOutbox';
 import { findDraftRow, prepareDraftRow, TABLE, toDraft } from './draftRecord';
 
 /**
@@ -41,16 +41,17 @@ export function createWatermelonWritingDraftStore(getDatabase: () => Promise<Dat
           await db.batch(row, ...pending.map((o) => o.prepareDestroyPermanently()));
           return;
         }
-        const payload = sync === 'delete' ? { draftId: draft.draftId } : upsertPayload(draft, base);
+        const payload = sync === 'delete' ? deletePayload(draft.draftId, base) : upsertPayload(draft, base);
         const outbox = prepareDraftOutbox(db, await findDraftOutbox(db, draft.userId, draft.draftId), draft.userId, draft.draftId, sync, payload);
         await db.batch(row, outbox);
       });
     },
     async remove(userId, draftId) {
       const db = await getDatabase();
+      const base = (await readDraftAcks(db, userId))[draftId]?.updatedAt ?? null;
       await db.write(async () => {
         const r = await find(db, userId, draftId);
-        const outbox = prepareDraftOutbox(db, await findDraftOutbox(db, userId, draftId), userId, draftId, 'delete', { draftId });
+        const outbox = prepareDraftOutbox(db, await findDraftOutbox(db, userId, draftId), userId, draftId, 'delete', deletePayload(draftId, base));
         await db.batch(...(r ? [r.prepareDestroyPermanently()] : []), outbox);
       });
     },

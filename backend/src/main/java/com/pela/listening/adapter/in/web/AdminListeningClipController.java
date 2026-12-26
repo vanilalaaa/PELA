@@ -49,12 +49,12 @@ public class AdminListeningClipController {
                 request.cefrLevel()));
     }
 
-    /** Sửa lời thoại / giọng cần audioToken khớp (409 AUDIO_REGENERATION_REQUIRED nếu thiếu, BR-37). */
+    /** Sửa lời thoại / giọng cần audioToken khớp (409 AUDIO_REGENERATION_REQUIRED nếu thiếu, BR-37); baseVersion cũ → 409 CLIP_CHANGED. */
     @PatchMapping("/{clipId}")
     public ClipDetail update(@CurrentUserId UUID adminId, @PathVariable UUID clipId,
             @RequestBody UpdateRequest request) {
         return clips.update(adminId, clipId, new UpdateCommand(request.title(), request.topic(), request.cefrLevel(),
-                request.voices(), request.lines(), request.questions(), request.audioToken()));
+                request.voices(), request.lines(), request.questions(), request.audioToken(), request.baseVersion()));
     }
 
     /** DE-5: learner thấy bài theo đúng thứ tự này. */
@@ -77,6 +77,6 @@ public class AdminListeningClipController {
     }
 
     public record UpdateRequest(String title, String topic, String cefrLevel, Map<String, String> voices, List<LineDraft> lines,
-            List<QuestionEdit> questions, String audioToken) {
+            List<QuestionEdit> questions, String audioToken, String baseVersion) {
     }
 }

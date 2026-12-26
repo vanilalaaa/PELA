@@ -266,6 +266,12 @@ public class JdbcListeningClipAdapter implements ListeningClipPort {
         });
     }
 
+    @Override
+    public void lockForEdit(UUID clipId) {
+        jdbc.query("SELECT pg_advisory_xact_lock(hashtext(?))", rs -> {
+        }, "listening_clip_edit:" + clipId);
+    }
+
     private Group groupOf(UUID clipId) {
         return jdbc.query("SELECT topic, cefr_level FROM listening_clip WHERE clip_id = ?",
                 (rs, i) -> new Group(rs.getString(1), rs.getString(2)), clipId).stream().findFirst()
