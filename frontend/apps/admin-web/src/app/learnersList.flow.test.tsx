@@ -172,12 +172,16 @@ describe('Danh sách Tài khoản người học', () => {
     /** Gắn sau `setup()`: userEvent.setup() tự thay `navigator.clipboard` bằng bản giả của nó. */
     const stubClipboard = (writeText: (text: string) => Promise<void>) => Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
 
-    it('cấp độ hiện "A1 · Tập sự" như Dashboard; chưa xếp thì "Chưa xếp"', async () => {
+    it('cấp độ chỉ hiện "A1" cho vừa 1366px; "A1 · Tập sự" ở tooltip và cho trình đọc màn hình; chưa xếp thì "Chưa xếp"', async () => {
       const { mock } = setup('/learners?pageSize=50')
       await screen.findByRole('table')
       const all = (await mock.learners.list({ q: '', status: null, cefrLevel: null, from: null, to: null, sort: null, page: 1, pageSize: 50 })).items
       const leveled = all.find((l) => l.cefrLevel)!
-      expect(within(rowOf(leveled.fullName)).getByText(t('dashboard.levels.label', { level: leveled.cefrLevel, rank: t(`dashboard.levels.rank.${leveled.cefrLevel}`) }))).toBeInTheDocument()
+      const full = t('dashboard.levels.label', { level: leveled.cefrLevel, rank: t(`dashboard.levels.rank.${leveled.cefrLevel}`) })
+      const cell = within(rowOf(leveled.fullName)).getByTestId('level-cell')
+      expect(cell).toHaveAttribute('title', full)
+      expect(within(cell).getByText(leveled.cefrLevel!)).toHaveAttribute('aria-hidden', 'true')
+      expect(within(cell).getByText(full)).toHaveClass('sr-only')
       const none = all.find((l) => !l.cefrLevel)
       if (none) expect(within(rowOf(none.fullName)).getByText(t('learners.list.noLevel'))).toBeInTheDocument()
     })

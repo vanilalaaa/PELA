@@ -77,11 +77,26 @@ export function LearnersPage() {
       ),
       sortable: true,
       truncate: true,
-      width: '17rem',
+      // 15.5rem để cả bảng vừa 1366px (UI-4) khi có nút sao chép; email dài cắt … kèm title, chép đủ bằng nút sao chép
+      width: '15.5rem',
       titleText: (r) => r.email,
     },
     { id: 'createdAt', header: t('learners.list.cols.registered'), cell: (r) => <span className="whitespace-nowrap">{formatDate(r.registeredAt)}</span>, sortable: true },
-    { id: 'cefrLevel', header: t('learners.list.cols.level'), cell: (r) => <span className="whitespace-nowrap">{levelLabel(r.cefrLevel)}</span>, sortable: true },
+    {
+      id: 'cefrLevel',
+      header: t('learners.list.cols.level'),
+      // Chỉ hiện "A1" để bảng vừa 1366px (UI-4); tên hạng "A1 · Tập sự" ở tooltip và cho trình đọc màn hình (GAP-125)
+      cell: (r) =>
+        r.cefrLevel ? (
+          <span className="whitespace-nowrap" title={levelLabel(r.cefrLevel)} data-testid="level-cell">
+            <span aria-hidden="true">{r.cefrLevel}</span>
+            <span className="sr-only">{levelLabel(r.cefrLevel)}</span>
+          </span>
+        ) : (
+          <span className="whitespace-nowrap">{levelLabel(null)}</span>
+        ),
+      sortable: true,
+    },
     { id: 'lessonsCompleted', header: t('learners.list.cols.lessons'), cell: (r) => formatNumber(r.lessonsCompleted), align: 'right' },
     { id: 'status', header: t('learners.list.cols.status'), cell: (r) => <LearnerStatusCell learner={r} />, sortable: true },
   ]
