@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Outbox } from '../../../core/infrastructure/database/models';
 import { createTestDatabase } from '../../../test/createTestDatabase';
 import type { AppReportInput } from '../application/types';
 import { learnerOutboxes } from '../../profile/application/logoutFlow';
@@ -10,6 +11,10 @@ const LEGACY = (u: string) => `appReport.outbox.${u}`;
 const ids = (items: AppReportInput[]) => items.map((r) => r.reportId);
 
 describe('WatermelonAppReportOutbox', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('mỗi báo cáo một dòng entity_table app_report; cùng reportId không nhân đôi; lọc theo user, giữ thứ tự', async () => {
     const db = createTestDatabase();
     const outbox = createWatermelonAppReportOutbox(async () => db);
@@ -21,6 +26,17 @@ describe('WatermelonAppReportOutbox', () => {
     const rows = await db.get('outbox').query().fetch();
     expect(rows).toHaveLength(3);
     expect(rows.every((r) => (r as unknown as { entityTable: string }).entityTable === 'app_report')).toBe(true);
+  });
+
+  it('nhiều báo cáo ghi trong cùng một mili giây vẫn giữ thứ tự: created_at tăng ngặt', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(1000);
+    const db = createTestDatabase();
+    await db.localStorage.set(LEGACY('u1'), [report('r1'), report('r2')]); // chuyển trong một batch
+    const outbox = createWatermelonAppReportOutbox(async () => db);
+    await outbox.enqueue('u1', report('r3'));
+    expect(ids(await outbox.pending('u1'))).toEqual(['r1', 'r2', 'r3']);
+    const rows = await db.get<Outbox>('outbox').query().fetch();
+    expect(rows.map((r) => r.createdAt.getTime()).sort((a, b) => a - b)).toEqual([1000, 1001, 1002]);
   });
 
   it('remove chỉ xoá đúng một báo cáo của đúng người dùng', async () => {

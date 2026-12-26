@@ -29,3 +29,9 @@ export function createExpoImageProcessor(): ImageProcessorPort {
     },
   };
 }
+
+/**
+ * Tệp ảnh trên máy để gửi multipart. `expo/fetch` (fetch mặc định từ Expo 58) đọc nội dung qua `bytes()` của `File`; tên và
+ * kiểu (image/jpeg với ảnh đã nén) lấy theo tệp.
+ */
+export const toUploadFile = (uri: string): Blob => new File(uri);

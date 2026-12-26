@@ -1,64 +1,76 @@
 import { describe, expect, it } from 'vitest';
-import { AVATAR_RETRY_IDLE, nextAvatarRetry, type AvatarRetryEvent, type AvatarRetryState } from './avatarRetry';
+import { AVATAR_RETRY_IDLE, avatarShownUri, nextAvatarRetry, type AvatarRetryEvent, type AvatarRetryState } from './avatarRetry';
 import { avatarUploadError, canRetryAvatar } from './profileUseCases';
 
 type F = string;
-/** Sự kiện gửi lỗi dựng từ lỗi thô, đúng như ViewModel làm. */
-const sendFailed = (file: F, e: unknown): AvatarRetryEvent<F> => ({ type: 'sendFailed', file, error: avatarUploadError(e), retryable: canRetryAvatar(e) });
+/** Sự kiện gửi lỗi dựng từ lỗi thô, đúng như ViewModel làm với kết quả `saveEdits`. */
+const sendFailed = (e: unknown): AvatarRetryEvent<F> => ({ type: 'sendFailed', error: avatarUploadError(e), retryable: canRetryAvatar(e) });
 const run = (events: AvatarRetryEvent<F>[], start: AvatarRetryState<F> = AVATAR_RETRY_IDLE) => events.reduce(nextAvatarRetry, start);
 
-/** Ảnh A gửi lên bị 500: đang có câu lỗi và nút Thử lại gửi A. */
-const failedA = run([{ type: 'picked' }, sendFailed('A', { status: 500, code: 'INTERNAL_ERROR' })]);
+/** Đã chọn ảnh A (qua kiểm ở máy), chưa bấm Lưu. */
+const pendingA = run([{ type: 'picked', file: 'A' }]);
+/** Bấm Lưu, A bị 500: còn câu lỗi và A vẫn chờ lưu để bấm Lưu lại. */
+const failedA = run([sendFailed({ status: 500, code: 'INTERNAL_ERROR' })], pendingA);
 
-describe('nextAvatarRetry (ảnh chờ "Thử lại" ở Sửa hồ sơ)', () => {
-  it('lỗi server tạm thời giữ đúng ảnh vừa gửi; lưu trữ bận cũng vậy', () => {
+describe('nextAvatarRetry (ảnh chờ lưu ở Sửa hồ sơ, GAP-144)', () => {
+  it('chọn ảnh chỉ giữ làm ảnh chờ lưu, chưa có lỗi; bấm Lưu thành công thì hết ảnh chờ lưu', () => {
+    expect(pendingA).toEqual({ error: null, file: 'A' });
+    expect(nextAvatarRetry(pendingA, { type: 'sent' })).toEqual({ error: null, file: null });
+  });
+
+  it('chọn ảnh B thay A: B thành ảnh chờ lưu, câu lỗi của A ẩn đi', () => {
+    expect(nextAvatarRetry(failedA, { type: 'picked', file: 'B' })).toEqual({ error: null, file: 'B' });
+  });
+
+  it('lỗi server tạm thời (500, mất mạng, lưu trữ bận, lỗi không rõ) giữ A để bấm Lưu lại', () => {
     expect(failedA).toEqual({ error: 'upload', file: 'A' });
-    expect(run([sendFailed('A', { status: 503, code: 'STORAGE_UNAVAILABLE' })])).toEqual({ error: 'storage', file: 'A' });
+    expect(nextAvatarRetry(pendingA, sendFailed({ status: 0 }))).toEqual({ error: 'upload', file: 'A' });
+    expect(nextAvatarRetry(pendingA, sendFailed({ status: 503, code: 'STORAGE_UNAVAILABLE' }))).toEqual({ error: 'storage', file: 'A' });
+    expect(nextAvatarRetry(pendingA, sendFailed(new Error('x')))).toEqual({ error: 'upload', file: 'A' });
   });
 
-  it('review #55: sau khi A lỗi 500, chọn B sai định dạng → lỗi của B, không còn Thử lại (không gửi A)', () => {
-    expect(run([{ type: 'picked' }, { type: 'localFailed', reason: 'format' }], failedA)).toEqual({ error: 'format', file: null });
+  it('server từ chối chính ảnh (sai định dạng, quá lớn, 403, 422) thì bỏ A, phải chọn ảnh khác', () => {
+    expect(nextAvatarRetry(pendingA, sendFailed({ status: 415, code: 'AVATAR_UNSUPPORTED_TYPE' }))).toEqual({ error: 'format', file: null });
+    expect(nextAvatarRetry(pendingA, sendFailed({ status: 413, code: 'AVATAR_TOO_LARGE' }))).toEqual({ error: 'tooLarge', file: null });
+    expect(nextAvatarRetry(pendingA, sendFailed({ status: 403, code: 'FORBIDDEN' }))).toEqual({ error: 'upload', file: null });
+    expect(nextAvatarRetry(pendingA, sendFailed({ status: 422, code: 'VALIDATION_FAILED' }))).toEqual({ error: 'upload', file: null });
   });
 
-  it('review #55: sau khi A lỗi 500, ảnh B lỗi khi xử lý ở máy (nén) → lỗi của B, không còn Thử lại (không gửi A)', () => {
-    expect(run([{ type: 'picked' }, { type: 'localFailed', reason: avatarUploadError(new Error('nén lỗi')) }], failedA)).toEqual({ error: 'upload', file: null });
+  it('ảnh mới hỏng ở máy (sai định dạng, quá lớn, nén lỗi): báo lỗi của ảnh mới, A đang hiện vẫn chờ lưu', () => {
+    expect(nextAvatarRetry(pendingA, { type: 'localFailed', reason: 'format' })).toEqual({ error: 'format', file: 'A' });
+    expect(nextAvatarRetry(pendingA, { type: 'localFailed', reason: 'tooLarge' })).toEqual({ error: 'tooLarge', file: 'A' });
+    expect(run([{ type: 'localFailed', reason: avatarUploadError(new Error('nén lỗi')) }])).toEqual({ error: 'upload', file: null });
   });
 
-  it('B quá lớn cũng không có Thử lại', () => {
-    expect(run([{ type: 'picked' }, { type: 'localFailed', reason: 'tooLarge' }], failedA)).toEqual({ error: 'tooLarge', file: null });
-  });
-
-  it('chọn được ảnh mới thì bỏ ảnh cũ ngay, trước khi kiểm định dạng/nén', () => {
-    expect(nextAvatarRetry(failedA, { type: 'picked' })).toEqual({ error: null, file: null });
-  });
-
-  it('hủy bộ chọn giữ nguyên câu lỗi và nút Thử lại của ảnh cũ', () => {
+  it('hủy bộ chọn giữ nguyên; chưa có quyền thì báo lỗi quyền, giữ A', () => {
     expect(nextAvatarRetry(failedA, { type: 'cancelled' })).toBe(failedA);
+    expect(nextAvatarRetry(pendingA, { type: 'denied' })).toEqual({ error: 'denied', file: 'A' });
   });
 
-  it('chưa có quyền ảnh: báo lỗi quyền, không bỏ ảnh đang giữ', () => {
-    expect(nextAvatarRetry(failedA, { type: 'denied' })).toEqual({ error: 'denied', file: 'A' });
+  it('đóng câu lỗi thì A vẫn chờ lưu', () => {
+    expect(nextAvatarRetry(failedA, { type: 'dismissed' })).toEqual({ error: null, file: 'A' });
+  });
+});
+
+describe('avatarShownUri: ảnh ở khung ảnh 43 sau khi lưu', () => {
+  const before = { avatarUrl: 'https://signed/old.jpg' };
+  const saved = { uri: 'file:///new.jpg', profile: before };
+
+  it('ảnh chờ lưu luôn hiện trước', () => {
+    expect(avatarShownUri({ pendingUri: 'file:///pending.jpg', saved, profile: before, serverUrl: before.avatarUrl })).toBe('file:///pending.jpg');
   });
 
-  it('gửi lại: ẩn câu lỗi trong lúc gửi; thành công thì bỏ ảnh; lỗi tạm thời lần nữa thì vẫn giữ A', () => {
-    const retrying = nextAvatarRetry(failedA, { type: 'retrying' });
-    expect(retrying).toEqual({ error: null, file: 'A' });
-    expect(nextAvatarRetry(retrying, { type: 'sent' })).toEqual({ error: null, file: null });
-    expect(nextAvatarRetry(retrying, sendFailed('A', { status: 0 }))).toEqual({ error: 'upload', file: 'A' });
+  it('đã lưu ảnh mà đọc lại và tải lại hồ sơ đều lỗi (vẫn là hồ sơ cũ): hiện ảnh vừa lưu, không hiện ảnh cũ', () => {
+    expect(avatarShownUri({ pendingUri: null, saved, profile: before, serverUrl: before.avatarUrl })).toBe('file:///new.jpg');
   });
 
-  it('server từ chối ảnh (sai định dạng, quá lớn) thì không có Thử lại', () => {
-    expect(nextAvatarRetry(failedA, sendFailed('A', { status: 415, code: 'AVATAR_UNSUPPORTED_TYPE' }))).toEqual({ error: 'format', file: null });
-    expect(nextAvatarRetry(failedA, sendFailed('A', { status: 413, code: 'AVATAR_TOO_LARGE' }))).toEqual({ error: 'tooLarge', file: null });
+  it('hồ sơ mới đã về: hiện ảnh trên server', () => {
+    const fresh = { avatarUrl: 'https://signed/new.jpg' };
+    expect(avatarShownUri({ pendingUri: null, saved, profile: fresh, serverUrl: fresh.avatarUrl })).toBe('https://signed/new.jpg');
   });
 
-  it('lỗi 403, 422 (không phải lỗi tạm thời) thì không có Thử lại; lỗi không rõ (không có mã) thì có', () => {
-    expect(nextAvatarRetry(failedA, sendFailed('A', { status: 403, code: 'FORBIDDEN' }))).toEqual({ error: 'upload', file: null });
-    expect(nextAvatarRetry(failedA, sendFailed('A', { status: 422, code: 'VALIDATION_FAILED' }))).toEqual({ error: 'upload', file: null });
-    expect(nextAvatarRetry(failedA, sendFailed('A', new Error('x')))).toEqual({ error: 'upload', file: 'A' });
-  });
-
-  it('đóng câu lỗi thì bỏ luôn ảnh đang giữ', () => {
-    expect(nextAvatarRetry(failedA, { type: 'dismissed' })).toEqual({ error: null, file: null });
+  it('chưa lưu ảnh nào: ảnh trên server, không có thì null', () => {
+    expect(avatarShownUri({ pendingUri: null, saved: null, profile: before, serverUrl: before.avatarUrl })).toBe('https://signed/old.jpg');
+    expect(avatarShownUri({ pendingUri: null, saved: null, profile: before, serverUrl: null })).toBeNull();
   });
 });

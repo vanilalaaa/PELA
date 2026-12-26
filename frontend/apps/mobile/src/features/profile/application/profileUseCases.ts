@@ -51,6 +51,43 @@ export function changedFields(profile: Profile, values: ProfileFormValues): Part
   return out;
 }
 
+/**
+ * Tên/ID vừa lưu xong, kèm hồ sơ đang hiện lúc bấm Lưu. Đọc lại hồ sơ sau khi lưu có thể lỗi (mất mạng): khi đó màn vẫn
+ * giữ đúng hồ sơ cũ, nên so ô nhập và tính khoá trên bản hồ sơ đã gộp giá trị vừa lưu (như `SavedAvatarPreview`).
+ */
+export interface SavedFieldsPreview {
+  profile: Profile;
+  values: Partial<ProfileFormValues>;
+  savedAt: number;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Gộp lần lưu mới vào lần trước nếu màn vẫn giữ đúng hồ sơ đó (lưu tên rồi lưu ID khi chưa tải được hồ sơ mới). */
+export function mergeSavedFields(prev: SavedFieldsPreview | null, next: SavedFieldsPreview): SavedFieldsPreview {
+  if (!prev || prev.profile !== next.profile) return next;
+  return { ...next, values: { ...prev.values, ...next.values } };
+}
+
+/**
+ * Hồ sơ để so ô nhập và tính khoá ở màn 43. Màn vẫn giữ hồ sơ lúc bấm Lưu thì lấy giá trị vừa lưu, và ước thời điểm được
+ * đổi lại từ lúc lưu cộng số ngày chờ (BR-32); hồ sơ mới về thì dùng hồ sơ đó.
+ */
+export function profileWithSavedFields(profile: Profile | null, saved: SavedFieldsPreview | null): Profile | null {
+  if (!profile || !saved || saved.profile !== profile) return profile;
+  const until = (days: number) => (days > 0 ? new Date(saved.savedAt + days * DAY_MS).toISOString() : null);
+  const out = { ...profile };
+  if (saved.values.fullName !== undefined) {
+    out.fullName = saved.values.fullName;
+    out.fullNameNextChangeAt = until(profile.fullNameCooldownDays);
+  }
+  if (saved.values.username !== undefined) {
+    out.username = saved.values.username === '' ? null : saved.values.username;
+    out.usernameNextChangeAt = until(profile.usernameCooldownDays);
+  }
+  return out;
+}
+
 /** Trường đổi lần này có bị chờ sau khi lưu không (đặt username lần đầu cũng tính chờ cho lần sau). */
 export function cooldownDaysFor(profile: Profile, changes: Partial<ProfileFormValues>): { field: ProfileField; days: number }[] {
   const out: { field: ProfileField; days: number }[] = [];
@@ -71,29 +108,59 @@ export function mapFieldError(e: unknown): FieldSaveError {
 }
 
 export interface SaveResult {
-  /** Hồ sơ mới nhất server trả; null nếu không trường nào lưu được. */
-  profile: Profile | null;
   saved: ProfileField[];
   errors: Partial<Record<ProfileField, FieldSaveError>>;
 }
 
-/** Lưu từng trường riêng (2 endpoint): trường lỗi không chặn trường kia. */
+/** Lưu từng trường riêng (2 endpoint): trường lỗi không chặn trường kia. Không đọc lại hồ sơ. */
 export async function saveProfile(repo: ProfileRepository, changes: Partial<ProfileFormValues>): Promise<SaveResult> {
-  const result: SaveResult = { profile: null, saved: [], errors: {} };
-  const steps: [ProfileField, (() => Promise<Profile>) | null][] = [
+  const result: SaveResult = { saved: [], errors: {} };
+  const steps: [ProfileField, (() => Promise<void>) | null][] = [
     ['fullName', changes.fullName !== undefined ? () => repo.updateFullName(changes.fullName as string) : null],
     ['username', changes.username !== undefined ? () => repo.updateUsername(changes.username as string) : null],
   ];
   for (const [field, run] of steps) {
     if (!run) continue;
     try {
-      result.profile = await run();
+      await run();
       result.saved.push(field);
     } catch (e) {
       result.errors[field] = mapFieldError(e);
     }
   }
   return result;
+}
+
+/** Kết quả tải ảnh chờ lưu khi bấm Lưu: null khi không có ảnh chờ lưu. */
+export type AvatarSaveOutcome = null | { ok: true } | { ok: false; error: AvatarUploadError; retryable: boolean };
+
+export interface EditSaveResult extends SaveResult {
+  avatar: AvatarSaveOutcome;
+  /**
+   * Hồ sơ đọc lại một lần sau khi ghi xong; null khi không lưu được gì, hoặc đã lưu nhưng đọc lại lỗi (vd. mất mạng ngay
+   * sau khi ghi). Đọc lại lỗi không làm ảnh, tên hay username thành lưu thất bại.
+   */
+  profile: Profile | null;
+}
+
+/**
+ * "Lưu thay đổi" ở 43: tải ảnh chờ lưu (nếu có) trước, rồi lưu từng trường đã đổi, cuối cùng đọc lại hồ sơ một lần.
+ * Ảnh lỗi không chặn các trường và ngược lại.
+ */
+export async function saveEdits(repo: ProfileRepository, changes: Partial<ProfileFormValues>, avatar: AvatarUpload | null): Promise<EditSaveResult> {
+  let outcome: AvatarSaveOutcome = null;
+  if (avatar) {
+    try {
+      await repo.uploadAvatar(avatar);
+      outcome = { ok: true };
+    } catch (e) {
+      outcome = { ok: false, error: avatarUploadError(e), retryable: canRetryAvatar(e) };
+    }
+  }
+  const fields = await saveProfile(repo, changes);
+  const anySaved = fields.saved.length > 0 || outcome?.ok === true;
+  const profile = anySaved ? await repo.getProfile().catch(() => null) : null;
+  return { ...fields, profile, avatar: outcome };
 }
 
 /** Lỗi server khi tải ảnh đại diện (openapi `POST /account/avatar`): kiểm ở máy đã qua nhưng server vẫn có thể từ chối. */
@@ -143,9 +210,9 @@ export function parseProfile(raw: unknown): Profile | null {
 
 export interface ProfileUseCases {
   getProfile(): Promise<Profile>;
-  save(changes: Partial<ProfileFormValues>): Promise<SaveResult>;
+  /** Ảnh chờ lưu (đã qua `prepareAvatar`) được tải lên cùng lúc bấm Lưu (GAP-144). */
+  save(changes: Partial<ProfileFormValues>, avatar: AvatarUpload | null): Promise<EditSaveResult>;
   prepareAvatar(image: PickedImage): Promise<AvatarCheck>;
-  uploadAvatar(file: AvatarUpload): Promise<Profile>;
   snapshots: SnapshotStore<Profile>;
 }
 
@@ -156,9 +223,8 @@ export function createProfileUseCases(
 ): ProfileUseCases {
   return {
     getProfile: () => repo.getProfile(),
-    save: (changes) => saveProfile(repo, changes),
+    save: (changes, avatar) => saveEdits(repo, changes, avatar),
     prepareAvatar: (image) => prepareAvatar(image, processor),
-    uploadAvatar: (file) => repo.uploadAvatar(file),
     snapshots,
   };
 }

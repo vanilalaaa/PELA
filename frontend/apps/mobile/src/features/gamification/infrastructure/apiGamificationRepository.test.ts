@@ -4,6 +4,7 @@ import { learnerStats } from '../../../core/infrastructure/fakeServer/learnerSta
 import { createApiClient } from '../../../core/infrastructure/http/createApiClient';
 import { createMemoryTokenStore } from '../../../core/infrastructure/http/tokenStore';
 import { createApiProfileRepository } from '../../profile/infrastructure/ApiProfileRepository';
+import { testUploadFile } from '../../profile/infrastructure/testUploadFile';
 import { registerProfileHandlers } from '../../profile/infrastructure/mock/profileHandlers';
 import { createApiGamificationRepository } from './ApiGamificationRepository';
 import { registerBadgeHandlers } from './mock/badgeHandlers';
@@ -18,7 +19,7 @@ async function setup() {
   const tokenStore = createMemoryTokenStore();
   const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: server.fetch });
   await tokenStore.set(server.sessions.issue(ME));
-  return { server, repo: createApiGamificationRepository(client), profile: createApiProfileRepository(client) };
+  return { server, repo: createApiGamificationRepository(client), profile: createApiProfileRepository(client, testUploadFile) };
 }
 
 describe('ApiGamificationRepository (server giả, huy hiệu)', () => {

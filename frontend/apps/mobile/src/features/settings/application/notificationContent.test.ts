@@ -21,7 +21,7 @@ describe('describeNotification', () => {
     expect(describeNotification({ type: 'friend_overtake', payload: {}, actor: null }).params.name).toBeNull();
   });
   it('bài viết chấm xong mở kết quả; thiếu submissionId thì không có đích', () => {
-    expect(describeNotification({ type: 'writing_graded', payload: { submissionId: 's1' }, actor: null }).target).toEqual({ route: 'WritingResult', params: { submissionId: 's1' } });
+    expect(describeNotification({ type: 'writing_graded', payload: { submissionId: 's1' }, actor: null }).target).toEqual({ route: 'PracticeDetour', params: { screen: 'WritingResult', params: { submissionId: 's1' } } });
     expect(describeNotification({ type: 'writing_graded', payload: {}, actor: null }).target).toBeNull();
   });
   it('chủ đề mới mang cấp độ và mở đúng chủ đề', () => {

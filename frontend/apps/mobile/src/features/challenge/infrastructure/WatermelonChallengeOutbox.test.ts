@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createTestDatabase } from '../../../test/createTestDatabase';
+import { installTickingClock } from '../../../test/tickingClock';
 import type { ChallengeSubmission } from '../application/challengeSession';
 import { createWatermelonChallengeOutbox } from './WatermelonChallengeOutbox';
 
@@ -7,6 +8,8 @@ const sub = (sessionId: string, answer = 'x'): ChallengeSubmission => ({ session
 const LEGACY = (u: string) => `challenge.outbox.${u}`;
 
 describe('WatermelonChallengeOutbox', () => {
+  installTickingClock();
+
   it('mỗi phiên một dòng (ghi lại cùng sessionId chỉ cập nhật đáp án), lọc theo user, giữ thứ tự', async () => {
     const db = createTestDatabase();
     const outbox = createWatermelonChallengeOutbox(async () => db);
