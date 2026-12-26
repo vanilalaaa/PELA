@@ -27,6 +27,10 @@ export function WritingComposeScreen() {
   const vm = useWritingComposeViewModel(params);
   // Rời màn đang chờ người dùng xác nhận bỏ bài (nháp đã bị xóa, GAP-146).
   const [leaveAction, setLeaveAction] = useState<(() => void) | null>(null);
+  // Đã lưu thành nháp mới (nút hoặc tự lưu khi vào nền) trong lúc hộp hỏi đang mở: không còn gì để hỏi.
+  useEffect(() => {
+    if (!vm.deleted) setLeaveAction(null);
+  }, [vm.deleted]);
 
   // Rời màn hoặc app vào nền khi còn chữ chưa lưu: tự lưu nháp.
   const latest = useRef(vm);
@@ -61,7 +65,10 @@ export function WritingComposeScreen() {
       });
     });
     const sub = AppState.addEventListener('change', (s) => {
-      if (s !== 'active' && latest.current.dirty) void latest.current.autoSave();
+      if (s === 'active') return latest.current.onForeground();
+      if (latest.current.dirty) void latest.current.autoSave();
+      // Nháp đã bị xóa mà còn chữ: tự lưu thành nháp mới để hệ thống tắt app cũng không mất bài (GAP-146).
+      void latest.current.autoSaveDeleted();
     });
     return () => {
       off();
@@ -260,6 +267,7 @@ export function WritingComposeScreen() {
         onConfirm={() => {
           const go = leaveAction;
           setLeaveAction(null);
+          vm.abandonDeleted();
           go?.();
         }}
         testID="writing-leave-deleted-confirm"
@@ -267,7 +275,7 @@ export function WritingComposeScreen() {
       {vm.toast ? (
         <Toast
           message={t(`writing.compose.toast.${vm.toast.kind}`)}
-          tone={vm.toast.kind === 'saved' || vm.toast.kind === 'discarded' ? 'success' : 'warn'}
+          tone={vm.toast.kind === 'saved' || vm.toast.kind === 'discarded' || vm.toast.kind === 'savedAsNew' ? 'success' : 'warn'}
           nonce={vm.toast.nonce}
           onHide={vm.clearToast}
           testID="writing-toast"

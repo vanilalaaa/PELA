@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { canDiscardDraft, createWritingDraftUseCases, discardWarnsQuotaHeld, isDraftDeleted, leaveDeletedNeedsConfirm, settleSubmittedDrafts, shouldSaveDraft, type WritingDraft, type WritingDraftStore } from './drafts';
+import { canDiscardDraft, createDeletedDraftAutoSave, createWritingDraftUseCases, discardWarnsQuotaHeld, isDraftDeleted, leaveDeletedNeedsConfirm, settleSubmittedDrafts, shouldSaveDraft, type WritingDraft, type WritingDraftStore } from './drafts';
 import type { WritingPromptChoice } from './types';
 
 const memoryStore = (): WritingDraftStore & { rows: Map<string, WritingDraft>; ops: string[] } => {
@@ -362,5 +362,40 @@ describe('leaveDeletedNeedsConfirm (GAP-146)', () => {
   it('chỉ còn khoảng trắng hoặc nháp chưa bị xóa: không hỏi', () => {
     expect(leaveDeletedNeedsConfirm({ deleted: true, text: '  \n ' })).toBe(false);
     expect(leaveDeletedNeedsConfirm({ deleted: false, text: 'Some text' })).toBe(false);
+  });
+});
+
+describe('createDeletedDraftAutoSave (GAP-146)', () => {
+  const input = { draftId: 'd1', deleted: true, text: 'Some text', abandoned: false };
+
+  it('vào nền nhiều lần: chỉ tạo nháp mới một lần, kể cả khi lần lưu trước chưa xong', async () => {
+    let finish: (ok: boolean) => void = () => undefined;
+    const save = vi.fn(() => new Promise<boolean>((r) => (finish = r)));
+    const auto = createDeletedDraftAutoSave(save);
+    const first = auto(input);
+    const second = auto(input);
+    finish(true);
+    expect(await first).toBe(true);
+    expect(await second).toBe(false);
+    expect(await auto(input)).toBe(false);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('không còn chữ, đã bỏ bài hoặc nháp chưa bị xóa: không tạo nháp mới', async () => {
+    const save = vi.fn(async () => true);
+    const auto = createDeletedDraftAutoSave(save);
+    expect(await auto({ ...input, text: '   ' })).toBe(false);
+    expect(await auto({ ...input, abandoned: true })).toBe(false);
+    expect(await auto({ ...input, deleted: false })).toBe(false);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('lưu lỗi: lần vào nền sau thử lại', async () => {
+    const save = vi.fn().mockResolvedValueOnce(false).mockRejectedValueOnce(new Error('disk')).mockResolvedValueOnce(true);
+    const auto = createDeletedDraftAutoSave(save);
+    expect(await auto(input)).toBe(false);
+    expect(await auto(input)).toBe(false);
+    expect(await auto(input)).toBe(true);
+    expect(save).toHaveBeenCalledTimes(3);
   });
 });

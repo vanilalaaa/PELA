@@ -1389,7 +1389,8 @@
         "saved": "Đã lưu nháp.",
         "saveFailed": "Chưa lưu được nháp. Vui lòng thử lại.",
         "discarded": "Đã bỏ bản nháp.",
-        "discardFailed": "Chưa bỏ được nháp. Vui lòng thử lại."
+        "discardFailed": "Chưa bỏ được nháp. Vui lòng thử lại.",
+        "savedAsNew": "Bài đã được lưu thành bản nháp mới."
       },
       "error": {
         "submissionNotFound": "Bài viết không còn hợp lệ. Vui lòng xem lại danh sách Đã nộp.",

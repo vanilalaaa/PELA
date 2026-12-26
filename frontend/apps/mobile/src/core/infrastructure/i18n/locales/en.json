@@ -1397,7 +1397,8 @@
         "saved": "Draft saved.",
         "saveFailed": "Could not save the draft. Please try again.",
         "discarded": "Draft discarded.",
-        "discardFailed": "Could not discard the draft. Please try again."
+        "discardFailed": "Could not discard the draft. Please try again.",
+        "savedAsNew": "Your writing was saved as a new draft."
       },
       "error": {
         "submissionNotFound": "This piece of writing is no longer available. Please check your submitted list.",

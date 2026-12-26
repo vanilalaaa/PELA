@@ -149,6 +149,33 @@ export function leaveDeletedNeedsConfirm(input: { deleted: boolean; text: string
   return input.deleted && input.text.trim().length > 0;
 }
 
+/** Tình trạng màn Soạn bài lúc app vào nền, để quyết định có tự lưu nháp đã bị xóa thành nháp mới không (GAP-146). */
+export interface DeletedDraftAutoSaveInput {
+  /** Id nháp đã bị xóa ở máy khác. */
+  draftId: string;
+  deleted: boolean;
+  text: string;
+  /** Người học đã chọn "Bỏ bài". */
+  abandoned: boolean;
+}
+
+/**
+ * App vào nền khi nháp đã bị xóa ở máy khác mà còn chữ (GAP-146): tự làm như nút "Lưu thành bản nháp mới", để hệ thống
+ * tắt app lúc này cũng không mất bài. Mỗi nháp bị xóa chỉ lưu thành nháp mới một lần: vào nền nhiều lần, kể cả khi lần
+ * lưu trước chưa xong, không tạo thêm bản. Lưu lỗi thì lần vào nền sau thử lại. Không còn chữ hoặc đã bỏ bài thì không lưu.
+ * Trả `true` khi lần gọi này đã lưu được nháp mới.
+ */
+export function createDeletedDraftAutoSave(saveAsNew: () => Promise<boolean>): (input: DeletedDraftAutoSaveInput) => Promise<boolean> {
+  const handled = new Set<string>();
+  return async (input) => {
+    if (!input.deleted || input.abandoned || input.text.trim().length === 0 || handled.has(input.draftId)) return false;
+    handled.add(input.draftId);
+    const ok = await saveAsNew().catch(() => false);
+    if (!ok) handled.delete(input.draftId);
+    return ok;
+  };
+}
+
 /**
  * Hộp xác nhận bỏ nháp (GAP-141) thêm câu "đang chờ lượt chấm và sẽ không được chấm nữa" khi trong số nháp sắp bỏ có nháp giữ
  * vì hết lượt (`quotaHeld`, BR-29): bỏ đi thì bài không còn được nộp lại để chấm.
