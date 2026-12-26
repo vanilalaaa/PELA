@@ -45,6 +45,11 @@ export interface MockServerOptions {
    * lúc này thì PATCH trả 409 `CLIP_MOVED` (details null) và không lưu gì, như backend (API-40). Test dùng để chen lần chuyển vào.
    */
   whileMoving?: (clipId: string) => Promise<void>
+  /**
+   * Chạy trước mỗi lần đọc một bài đã lưu (GET …/clips/{clipId}). Test dùng để mô phỏng Admin khác sửa bài giữa lúc mở form và
+   * lúc lưu: trang sửa đọc lại bài ngay trước khi lưu hoặc tạo audio (GAP-130), nên bản sửa chen vào đúng lần đọc đó.
+   */
+  beforeClipRead?: (clipId: string) => Promise<void>
   /** Mặc định `AUDIO_MATCH`. */
   audioMatch?: AudioMatch
   /** Job chuyển queued → processing → preview_ready theo từng mốc này (ms). */
@@ -62,6 +67,7 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
   const ttsMs = options.ttsMs ?? 0
   const whileSaving = options.whileSaving
   const whileMoving = options.whileMoving
+  const beforeClipRead = options.beforeClipRead
   const audioMatch = options.audioMatch ?? AUDIO_MATCH
   const queuedMs = options.jobQueuedMs ?? 0
   const processingMs = options.jobProcessingMs ?? 0
@@ -146,6 +152,7 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
     if (method === 'PATCH' && path === '/admin/listening/clips/order') return reorder((await req.json().catch(() => ({}))) as { topic?: string; cefrLevel?: string; clipIds?: string[] })
     if ((m = path.match(/^\/admin\/listening\/clips\/([^/]+)$/))) {
       if (method === 'GET') {
+        await beforeClipRead?.(m[1]!)
         const c = savedDto(m[1]!)
         return c ? reply(200, c) : notFound('CLIP_NOT_FOUND')
       }

@@ -18,6 +18,7 @@ import { UnsavedChangesGuard } from '@/core/ui/unsaved-changes-guard'
 import { mapImportError, needsReload, type ImportFailure } from '../application/importErrors'
 import type { AnswerKey, AudioState, ClipAudio, ClipAudioPreview, ListeningOptions, SavedClip } from '../application/types'
 import { ClipCard } from './ClipCard'
+import { ClipChangedDialog } from './ClipChangedDialog'
 import { ImportIssuesPanel } from './ImportIssuesPanel'
 import { audioFailureText, failureText } from './listeningErrorText'
 import { listeningKeys, useInvalidateListening, useListeningOptions } from './useListeningData'
@@ -119,18 +120,47 @@ function EditForm({ clip, options, movedNotice, onSaved, onMoved }: { clip: Save
   const [audioError, setAudioError] = useState<ImportFailure | null>(null)
   const [banner, setBanner] = useState<ImportFailure | null>(null)
   const [retireOpen, setRetireOpen] = useState(false)
+  /**
+   * Nội dung bản server mà Admin đã biết: bản dựng form, hoặc bản Admin chọn "Vẫn lưu đè". Lưu và tạo audio chỉ đi thẳng khi
+   * bản mới nhất trên server vẫn là bản này; khác thì hỏi trước (GAP-130).
+   */
+  const [knownKey, setKnownKey] = useState(() => contentKey(clip))
+  const [checking, setChecking] = useState(false)
+  const [conflict, setConflict] = useState<{ latest: SavedClip; then: 'save' | 'generate' } | null>(null)
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(base)
-  const changedElsewhere = contentKey(clip) !== contentKey(origin)
-  const rebuild = () => {
-    setOrigin(clip)
-    setDraft(toDraft(clip))
+  /** Bản trong cache khác bản dựng form (chỉ dùng để dựng lại khi chưa sửa gì và chọn URL audio). */
+  const stale = contentKey(clip) !== contentKey(origin)
+  /** Câu báo trên trang: bản trong cache khác bản Admin đã biết. */
+  const changedElsewhere = contentKey(clip) !== knownKey
+  const rebuild = (next: SavedClip = clip) => {
+    setOrigin(next)
+    setDraft(toDraft(next))
+    setKnownKey(contentKey(next))
     setToken(null)
     setAudioError(null)
     setBanner(null)
   }
   // Server có bản khác mà form chưa sửa gì: dựng lại theo bản mới. Đang sửa dở thì giữ nguyên, báo và cho tải lại.
-  if (changedElsewhere && !dirty) rebuild()
+  if (stale && !dirty) rebuild()
+
+  /**
+   * Tải bản mới nhất ngay trước khi lưu hoặc tạo audio. Còn đúng bản Admin đã biết thì trả `true`; khác thì mở hộp thoại hỏi.
+   * Không tải được thì vẫn tiếp tục: lời gọi chính sẽ báo lỗi của nó. Hai người lưu gần như cùng lúc vẫn lọt (cần API-93).
+   */
+  const ensureLatest = async (then: 'save' | 'generate'): Promise<boolean> => {
+    setChecking(true)
+    try {
+      const latest = await qc.fetchQuery({ queryKey: listeningKeys.clip(clip.clipId), queryFn: () => listening.import.getClip(clip.clipId), staleTime: 0 })
+      if (contentKey(latest) === knownKey) return true
+      setConflict({ latest, then })
+      return false
+    } catch {
+      return true
+    } finally {
+      setChecking(false)
+    }
+  }
 
   const rules = useMemo(() => ({ maxTranscriptChars: options.limits.maxTranscriptChars, maxSpeakers: options.limits.maxSpeakers, voices: options.voices }), [options])
   const issues = useMemo(() => validateListeningClip(draft, rules, 0), [draft, rules])
@@ -143,7 +173,7 @@ function EditForm({ clip, options, movedNotice, onSaved, onMoved }: { clip: Save
 
   let state: AudioState
   // URL ký tạm lấy theo lần tải mới nhất khi nội dung không đổi (URL cũ có thể đã hết hạn)
-  const audioUrl = changedElsewhere ? origin.audioUrl : clip.audioUrl
+  const audioUrl = stale ? origin.audioUrl : clip.audioUrl
   let audio: ClipAudio = { state: 'none', durationSec: origin.durationSec, audioUrl, fingerprint: null, error: null }
   if (generating) state = 'generating'
   else if (token && token.key === key) {
@@ -158,6 +188,10 @@ function EditForm({ clip, options, movedNotice, onSaved, onMoved }: { clip: Save
   const reason = retired ? t('listening.edit.retiredNote') : !dirty ? t('listening.edit.nothingChanged') : issues.length > 0 ? t('listening.audio.blockedIssues', { count: issues.length }) : state !== 'ready' ? t('listening.edit.needAudio') : ''
 
   const generate = async () => {
+    if (await ensureLatest('generate')) await runGenerate()
+  }
+
+  const runGenerate = async () => {
     setGenerating(true)
     setAudioError(null)
     try {
@@ -256,7 +290,7 @@ function EditForm({ clip, options, movedNotice, onSaved, onMoved }: { clip: Save
         <div className="mx-7 mt-5">
           <InlineAlert tone="info">
             <span>{t('listening.edit.changedElsewhere', { topic: clip.topic, level: clip.cefrLevel })}</span>
-            <Button variant="secondary" size="sm" className="ml-3" onClick={rebuild}>
+            <Button variant="secondary" size="sm" className="ml-3" onClick={() => rebuild()}>
               {t('listening.edit.reload')}
             </Button>
           </InlineAlert>
@@ -307,10 +341,33 @@ function EditForm({ clip, options, movedNotice, onSaved, onMoved }: { clip: Save
       <div className="h-6" />
       <div className="sticky bottom-0 z-20 flex items-center justify-end gap-4 border-t border-gray-200 bg-white px-7 py-3">
         {reason ? <p className="text-caption font-bold text-gray-500">{reason}</p> : null}
-        <LoadingButton loading={save.isPending} loadingLabel={t('listening.edit.saving')} disabled={!canSave} onClick={() => save.mutate()}>
+        <LoadingButton
+          loading={save.isPending || checking}
+          loadingLabel={t('listening.edit.saving')}
+          disabled={!canSave}
+          onClick={async () => {
+            if (await ensureLatest('save')) save.mutate()
+          }}
+        >
           {t('listening.edit.save')}
         </LoadingButton>
       </div>
+      <ClipChangedDialog
+        open={conflict !== null}
+        onCancel={() => setConflict(null)}
+        onReload={() => {
+          if (conflict) rebuild(conflict.latest)
+          setConflict(null)
+        }}
+        onOverwrite={() => {
+          if (!conflict) return
+          // Admin đã thấy bản mới và chọn lưu đè: coi bản đó là bản đã biết rồi làm tiếp việc đang dở
+          setKnownKey(contentKey(conflict.latest))
+          setConflict(null)
+          if (conflict.then === 'save') save.mutate()
+          else void runGenerate()
+        }}
+      />
       <ConfirmDialog
         open={retireOpen}
         onOpenChange={setRetireOpen}
