@@ -354,6 +354,7 @@ export const useCases: UseCases = {
       markAsked: async () => (await getDatabase()).localStorage.set(PUSH_ASKED_KEY, true),
     },
     recentNotifications: async () => (await settingsRepository.listNotifications(1, 20)).items,
+    markRead: (ids) => settingsRepository.markNotificationsRead({ ids }),
   }),
   sync: createSyncUseCases({
     source: createApiSyncPullSource(clientFor('sync')),

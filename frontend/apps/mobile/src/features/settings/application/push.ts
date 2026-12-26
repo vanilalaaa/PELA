@@ -114,6 +114,11 @@ export interface PushUseCases {
   /** Đích khi chạm. Chấm xong bài viết: tra hộp thư theo `notificationId` để mở thẳng kết quả; không thấy thì mở hộp thư. */
   targetOf(message: PushMessage): Promise<NotificationTarget>;
   onTokenChange(listener: (token: string) => void): () => void;
+  /**
+   * Chạm thông báo có trong hộp thư thì đánh dấu đã đọc (`POST /notifications/read`, như chạm trong hộp thư). Nhắc học, sắp mất
+   * streak không có trong hộp thư nên bỏ qua. Lỗi mạng bỏ qua: thông báo vẫn chưa đọc trong hộp thư.
+   */
+  markOpened(message: PushMessage): Promise<void>;
   /** Chạm thông báo của PELA: nhận thông báo đã dựng lại từ dữ liệu; dữ liệu lạ (không có `type`) bỏ qua. */
   onOpen(listener: (message: PushMessage) => void): () => void;
 }
@@ -125,9 +130,10 @@ export interface PushDeps {
   asked: PushAskedFlag;
   /** Trang đầu hộp thư (mới nhất trước), dùng để tìm thông báo vừa chạm. */
   recentNotifications(): Promise<AppNotification[]>;
+  markRead(ids: string[]): Promise<unknown>;
 }
 
-export function createPushUseCases({ push, devices, deviceId, asked, recentNotifications }: PushDeps): PushUseCases {
+export function createPushUseCases({ push, devices, deviceId, asked, recentNotifications, markRead }: PushDeps): PushUseCases {
   const platform = push.platform;
   let sent: { userId: string; token: string | null } | null = null;
   /** Tăng mỗi lần hủy đăng ký: lần gửi đang chờ của phiên trước không gắn lại máy vào tài khoản vừa đăng xuất. */
@@ -194,6 +200,14 @@ export function createPushUseCases({ push, devices, deviceId, asked, recentNotif
         return (found && describeNotification(found).target) ?? INBOX;
       } catch {
         return INBOX;
+      }
+    },
+    async markOpened(message) {
+      if (!message.notificationId) return;
+      try {
+        await markRead([message.notificationId]);
+      } catch {
+        // Vẫn chưa đọc trong hộp thư; người dùng tự đánh dấu ở đó.
       }
     },
     onTokenChange: (listener) => (platform ? push.onTokenChange(listener) : () => undefined),

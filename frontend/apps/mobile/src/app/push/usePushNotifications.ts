@@ -13,7 +13,7 @@ import type { RootStackParamList } from '../navigation/types';
  * Thông báo đẩy ở tầng gốc (UC-27, CI-2):
  * - Vào app sau onboarding (Home): hỏi quyền một lần trên máy rồi đăng ký thiết bị; gửi lại khi về lại app (quyền có thể
  *   đã đổi trong cài đặt máy), có mạng lại, hoặc FCM đổi token.
- * - Chạm thông báo: mở màn theo FLOW-12 khi điều hướng sẵn sàng và đã ở nhánh chính; chưa đăng nhập thì giữ lại tới khi vào.
+ * - Chạm thông báo: đánh dấu đã đọc, mở màn theo FLOW-12 khi điều hướng sẵn sàng và đã ở nhánh chính; chưa đăng nhập thì giữ lại tới khi vào.
  */
 export function usePushNotifications(navigation: NavigationContainerRefWithCurrent<RootStackParamList>, ready: boolean, branch: RootBranch): void {
   const { push } = useUseCases();
@@ -49,6 +49,7 @@ export function usePushNotifications(navigation: NavigationContainerRefWithCurre
   useEffect(() => {
     if (!opened || !ready || branch !== 'main') return;
     let cancelled = false;
+    void push.markOpened(opened);
     void push.targetOf(opened).then((target) => {
       if (cancelled) return;
       setOpened(null);

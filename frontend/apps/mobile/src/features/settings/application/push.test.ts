@@ -7,6 +7,7 @@ function setup(opts: { permission?: PushPermission; afterRequest?: PushPermissio
   let asked = opts.asked ?? false;
   const registerDevice = vi.fn(async () => undefined);
   const unregisterDevice = vi.fn(async () => undefined);
+  const markRead = vi.fn(async (_ids: string[]) => 0);
   const requestPermission = vi.fn(async () => {
     permission = opts.afterRequest ?? 'granted';
     return permission;
@@ -34,11 +35,13 @@ function setup(opts: { permission?: PushPermission; afterRequest?: PushPermissio
       },
     },
     recentNotifications: async () => inbox,
+    markRead,
   };
   return {
     uc: createPushUseCases(deps),
     registerDevice,
     unregisterDevice,
+    markRead,
     requestPermission,
     inbox,
     setPermission: (p: PushPermission) => {
@@ -219,5 +222,26 @@ describe('chạm thông báo', () => {
     t.tap({ type: 'badge_earned', notificationId: 'n1' });
     t.tap({ foo: 'bar' });
     expect(opened).toEqual(['badge_earned']);
+  });
+});
+
+describe('chạm thông báo thì đánh dấu đã đọc', () => {
+  it('thông báo có trong hộp thư: đánh dấu đúng id', async () => {
+    const t = setup();
+    await t.uc.markOpened(describePush({ type: 'friend_request', notificationId: 'n1' })!);
+    expect(t.markRead).toHaveBeenCalledWith(['n1']);
+  });
+
+  it('nhắc học, sắp mất streak không có trong hộp thư: không gọi', async () => {
+    const t = setup();
+    await t.uc.markOpened(describePush({ type: 'daily_reminder', localDate: '2026-12-26' })!);
+    await t.uc.markOpened(describePush({ type: 'streak_at_risk', localDate: '2026-12-26' })!);
+    expect(t.markRead).not.toHaveBeenCalled();
+  });
+
+  it('lỗi mạng không ném lỗi', async () => {
+    const t = setup();
+    t.markRead.mockRejectedValueOnce(new Error('offline'));
+    await expect(t.uc.markOpened(describePush({ type: 'badge_earned', notificationId: 'n1' })!)).resolves.toBeUndefined();
   });
 });
