@@ -8,7 +8,11 @@ export type NotificationTarget =
   | { route: 'Friends'; params: { tab: 'requests' } | undefined }
   | { route: 'Main'; params: { screen: 'Leaderboard' } | { screen: 'Roadmap'; params?: { topicId: string } } }
   | { route: 'PracticeDetour'; params: { screen: 'WritingResult'; params: { submissionId: string } } }
-  | { route: 'Badges'; params: undefined };
+  | { route: 'Badges'; params: undefined }
+  // Ba đích dưới chỉ dùng cho thông báo đẩy (FLOW-12): nhắc học, sắp mất streak, và loại cần tra hộp thư.
+  | { route: 'ChallengeSession'; params: { type: 'daily' } }
+  | { route: 'Streak'; params: undefined }
+  | { route: 'NotificationInbox'; params: undefined };
 
 export interface NotificationContent {
   /** Khóa i18n `settings.inbox.type.<kind>`; loại lạ dùng `generic`. */

@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CommonActions, StackRouter, type CommonNavigationAction } from '@react-navigation/routers';
 import { describe, expect, it } from 'vitest';
-import { describeNotification } from '../application/notificationContent';
+import { describeNotification, type NotificationTarget } from '../application/notificationContent';
+import { describePush } from '../application/push';
 import { openNotificationTarget } from './openNotificationTarget';
 
 /** Tên màn khai báo trong một navigator, đọc từ mã nguồn (`<Stack.Screen name="…"`), để đối chiếu với màn thật sự có. */
@@ -69,5 +70,43 @@ describe('mở đích thông báo từ hộp thư', () => {
 
     // Lỗi cũ: stack gốc không có WritingResult nên bỏ qua lệnh, chạm thông báo không mở gì
     expect(run(inbox, CommonActions.navigate('WritingResult', { submissionId: 's1' }))).toBeNull();
+  });
+});
+
+/** Mọi loại thông báo đẩy backend gửi (NotificationType), dữ liệu như FCM data-only (ADR 0009 §7). */
+const PUSH_TYPES = [
+  'daily_reminder',
+  'streak_at_risk',
+  'friend_request',
+  'friend_accepted',
+  'writing_graded',
+  'new_content',
+  'friend_overtake',
+  'badge_earned',
+  'level_completed',
+  'something_new',
+];
+
+describe('mở đích thông báo đẩy', () => {
+  const openTarget = (target: NotificationTarget): [string, unknown] => {
+    const calls: [string, unknown][] = [];
+    openNotificationTarget({ navigate: ((route: string, params?: unknown) => calls.push([route, params])) as never }, target);
+    expect(calls).toHaveLength(1);
+    return calls[0]!;
+  };
+
+  it.each(PUSH_TYPES)('%s: đích là route có thật trong stack gốc', (type) => {
+    const message = describePush({ type, notificationId: 'n1' });
+    expect(ROOT).toContain(openTarget(message!.target)[0]);
+  });
+
+  it('theo bảng FLOW-12', () => {
+    const route = (type: string) => openTarget(describePush({ type })!.target);
+    expect(route('daily_reminder')).toEqual(['ChallengeSession', { type: 'daily' }]);
+    expect(route('streak_at_risk')).toEqual(['Streak', undefined]);
+    expect(route('friend_request')).toEqual(['Friends', { tab: 'requests' }]);
+    expect(route('friend_overtake')).toEqual(['Main', { screen: 'Leaderboard' }]);
+    expect(route('new_content')).toEqual(['Main', { screen: 'Roadmap', params: undefined }]);
+    expect(route('writing_graded')).toEqual(['NotificationInbox', undefined]);
   });
 });
