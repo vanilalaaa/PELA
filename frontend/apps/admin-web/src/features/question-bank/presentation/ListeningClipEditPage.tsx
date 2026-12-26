@@ -158,6 +158,8 @@ function EditForm({ clip, options, movedNotice, onSaved, onMoved }: { clip: Save
       }),
     onSuccess: (saved) => {
       notify.success(groupChanged ? t('listening.edit.savedMoved', { topic: saved.topic, level: saved.cefrLevel }) : t('listening.edit.saved'))
+      // Dựng lại form theo bản server vừa trả về, không theo bản trước khi lưu còn trong cache trong lúc chờ tải lại
+      qc.setQueryData(listeningKeys.clip(clip.clipId), saved)
       void invalidate()
       onSaved()
     },
@@ -175,9 +177,10 @@ function EditForm({ clip, options, movedNotice, onSaved, onMoved }: { clip: Save
 
   const retire = useMutation({
     mutationFn: () => listening.import.retireClip(clip.clipId),
-    onSuccess: () => {
+    onSuccess: (retired) => {
       setRetireOpen(false)
       notify.success(t('listening.list.retired'))
+      qc.setQueryData(listeningKeys.clip(clip.clipId), retired)
       void invalidate()
       onSaved()
     },

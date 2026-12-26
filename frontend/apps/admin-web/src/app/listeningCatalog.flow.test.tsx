@@ -196,6 +196,23 @@ describe('Sửa bài nghe đã lưu', () => {
       expect(await screen.findByText('Travel · A1')).toBeInTheDocument()
     })
 
+    it('lưu xong: form dựng lại theo bản server vừa trả về, không theo bản cũ trong cache; không còn gì để lưu', async () => {
+      const { user, mock } = setup(`/question-bank/listening/${WITH_AUDIO}`)
+      await screen.findByDisplayValue('Ordering a Meal')
+      // Tải lại sau khi lưu chậm như backend thật: form không được dựng bằng bản trước khi lưu trong lúc chờ
+      const getClip = mock.import.getClip.bind(mock.import)
+      vi.spyOn(mock.import, 'getClip').mockImplementation((id) => new Promise((r) => setTimeout(() => r(getClip(id)), 200)))
+      fireEvent.change(screen.getByDisplayValue('Daily Life'), { target: { value: 'Travel' } })
+      await user.click(screen.getByRole('button', { name: t('listening.edit.save') }))
+      await waitFor(() => expect(notify.success).toHaveBeenCalled())
+      expect(screen.getByLabelText(t('listening.clip.topic'))).toHaveValue('Travel')
+      expect(screen.getByRole('button', { name: t('listening.edit.save') })).toBeDisabled()
+      await waitFor(() => expect(mock.import.getClip).toHaveBeenCalled())
+      await new Promise((r) => setTimeout(r, 250))
+      expect(screen.getByLabelText(t('listening.clip.topic'))).toHaveValue('Travel')
+      expect(screen.getByRole('button', { name: t('listening.edit.save') })).toBeDisabled()
+    })
+
     it('đổi level: cảnh báo tạo lại audio, Lưu tắt tới khi tạo audio với level mới; lưu gửi cefrLevel kèm audioToken', async () => {
       const { user, mock } = setup(`/question-bank/listening/${WITH_AUDIO}`)
       await screen.findByDisplayValue('Ordering a Meal')
