@@ -117,9 +117,11 @@ export function useEditProfileViewModel() {
       const r = await uc.save(changes, pendingAvatar);
       setUploading(false);
       setSaveErrors(r.errors);
-      if (r.avatar) onAvatar(r.avatar.ok ? { type: 'sent' } : { type: 'sendFailed', error: r.avatar.error, retryable: r.avatar.retryable });
+      if (r.avatar && !r.avatar.ok) onAvatar({ type: 'sendFailed', error: r.avatar.error, retryable: r.avatar.retryable });
       if (r.saved.length > 0 || r.avatar?.ok) {
         await res.refresh();
+        // Bỏ ảnh chờ lưu sau khi hồ sơ mới (có URL ảnh mới) đã về, để khung ảnh không hiện lại ảnh cũ trong lúc tải.
+        if (r.avatar?.ok) onAvatar({ type: 'sent' });
         // Trường đã lưu nhận giá trị mới; trường lỗi hoặc không đổi giữ nội dung đang có trong ô.
         const next = r.profile as Profile;
         form.reset({
