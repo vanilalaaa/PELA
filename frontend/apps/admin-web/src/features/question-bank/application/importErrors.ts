@@ -16,6 +16,7 @@ export type ImportFailure =
   | { kind: 'regenerationRequired' }
   | { kind: 'clipRetired' }
   | { kind: 'clipMoved' }
+  | { kind: 'clipChanged' }
   | { kind: 'itemRetired' }
   | { kind: 'editViaClip' }
   | { kind: 'previewChanged' }
@@ -129,6 +130,8 @@ export function mapImportError(error: unknown): ImportFailure {
       return { kind: 'clipRetired' }
     case 'CLIP_MOVED':
       return { kind: 'clipMoved' }
+    case 'CLIP_CHANGED':
+      return { kind: 'clipChanged' }
     case 'QUESTION_RETIRED':
       return { kind: 'itemRetired' }
     case 'EDIT_LISTENING_VIA_CLIP':
@@ -151,4 +154,4 @@ export function mapImportError(error: unknown): ImportFailure {
 
 /** Lỗi nên có nút tải lại (dữ liệu đã đổi bởi người khác hoặc ở tab khác). */
 export const needsReload = (f: ImportFailure) =>
-  f.kind === 'conflict' || f.kind === 'notEditable' || f.kind === 'notFound' || f.kind === 'previewChanged' || f.kind === 'clipMoved' || f.kind === 'itemRetired' || f.kind === 'clipRetired'
+  f.kind === 'conflict' || f.kind === 'notEditable' || f.kind === 'notFound' || f.kind === 'previewChanged' || f.kind === 'clipMoved' || f.kind === 'clipChanged' || f.kind === 'itemRetired' || f.kind === 'clipRetired'

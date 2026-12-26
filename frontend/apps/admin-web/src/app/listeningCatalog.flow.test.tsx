@@ -246,7 +246,29 @@ describe('Sửa bài nghe đã lưu', () => {
       expect(await mock.import.getClip(WITH_AUDIO)).toMatchObject({ cefrLevel: 'A1', hasAudio: true })
     })
 
-    it('409 CLIP_MOVED: tự tải lại bài nghe theo nhóm mới và báo bài đã được chuyển', async () => {
+    it('409 CLIP_MOVED (server chưa có version, trước API-93): tự tải lại bài nghe theo nhóm mới và báo bài đã được chuyển', async () => {
+      let raced = false
+      let mock: MockListening
+      mock = createMockListening({
+        clipVersions: false,
+        whileMoving: async (id) => {
+          if (raced) return
+          raced = true
+          await mock.import.updateClip(id, { topic: 'Work' })
+        },
+      })
+      const { user } = setup(`/question-bank/listening/${WITH_AUDIO}`, { mock })
+      await screen.findByDisplayValue('Ordering a Meal')
+      fireEvent.change(screen.getByDisplayValue('Daily Life'), { target: { value: 'Travel' } })
+      await user.click(screen.getByRole('button', { name: t('listening.edit.save') }))
+      expect(await screen.findByText(t('listening.edit.movedReloaded'))).toBeInTheDocument()
+      expect(await screen.findByDisplayValue('Work')).toBeInTheDocument()
+      expect(screen.getByText('Work · A1')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: t('listening.edit.save') })).toBeDisabled()
+      expect(notify.success).not.toHaveBeenCalledWith(expect.stringContaining('Travel'))
+    })
+
+    it('bị chuyển nhóm đúng lúc đang lưu (đã gửi baseVersion): 409 CLIP_CHANGED, hỏi như khi bấm Lưu; Tải lại bản mới dựng theo nhóm mới', async () => {
       let raced = false
       let mock: MockListening
       mock = createMockListening({
@@ -260,8 +282,10 @@ describe('Sửa bài nghe đã lưu', () => {
       await screen.findByDisplayValue('Ordering a Meal')
       fireEvent.change(screen.getByDisplayValue('Daily Life'), { target: { value: 'Travel' } })
       await user.click(screen.getByRole('button', { name: t('listening.edit.save') }))
-      expect(await screen.findByText(t('listening.edit.movedReloaded'))).toBeInTheDocument()
-      expect(await screen.findByDisplayValue('Work')).toBeInTheDocument()
+      const dialog = await screen.findByRole('dialog')
+      expect(await mock.import.getClip(WITH_AUDIO)).toMatchObject({ topic: 'Work' })
+      await user.click(within(dialog).getByRole('button', { name: t('listening.edit.conflict.reload') }))
+      expect(screen.getByLabelText(t('listening.clip.topic'))).toHaveValue('Work')
       expect(screen.getByText('Work · A1')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: t('listening.edit.save') })).toBeDisabled()
       expect(notify.success).not.toHaveBeenCalledWith(expect.stringContaining('Travel'))
@@ -491,6 +515,41 @@ describe('Sửa bài nghe đã lưu', () => {
         const saved = await mock.import.getClip(WITH_AUDIO)
         expect(saved.questions[0]!.text).toBe(`${question} (đang sửa)`)
         expect(saved.hasAudio).toBe(true)
+      })
+
+      it('PATCH gửi baseVersion = version của bản đang sửa (API-93)', async () => {
+        const { mock } = editedElsewhere()
+        const version = (await mock.import.getClip(WITH_AUDIO)).version
+        expect(version).toEqual(expect.any(String))
+        const { user } = await openAndEditQuestion(mock)
+        const update = vi.spyOn(mock.import, 'updateClip')
+        await user.click(screen.getByRole('button', { name: t('listening.edit.save') }))
+        await waitFor(() => expect(update).toHaveBeenCalled())
+        expect(update.mock.calls[0]![1]).toMatchObject({ baseVersion: version })
+      })
+
+      it('bị đổi giữa lần đọc lại và PATCH: 409 CLIP_CHANGED, không lưu gì, hỏi; Vẫn lưu đè gửi version của bản vừa đọc và lưu được', async () => {
+        let armed = false
+        let mock: MockListening
+        mock = createMockListening({
+          beforeClipPatch: async (id) => {
+            if (!armed) return
+            armed = false
+            await mock.import.updateClip(id, { title: OTHER_TITLE })
+          },
+        })
+        const { user, question } = await openAndEditQuestion(mock)
+        const update = vi.spyOn(mock.import, 'updateClip')
+        armed = true
+        await user.click(screen.getByRole('button', { name: t('listening.edit.save') }))
+        const dialog = await screen.findByRole('dialog')
+        expect((await mock.import.getClip(WITH_AUDIO)).questions[0]!.text).toBe(question)
+        const latest = await mock.import.getClip(WITH_AUDIO)
+        await user.click(within(dialog).getByRole('button', { name: t('listening.edit.conflict.overwrite') }))
+        await waitFor(() => expect(notify.success).toHaveBeenCalledWith(t('listening.edit.saved')))
+        expect(update.mock.calls.at(-1)![1]).toMatchObject({ baseVersion: latest.version })
+        expect((await mock.import.getClip(WITH_AUDIO)).questions[0]!.text).toBe(`${question} (đang sửa)`)
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       })
 
       it('bị đổi ngay trước khi tạo audio: hỏi trước POST …/tts; Vẫn lưu đè thì tạo audio', async () => {

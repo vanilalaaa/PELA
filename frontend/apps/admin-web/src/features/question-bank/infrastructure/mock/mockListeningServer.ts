@@ -50,6 +50,10 @@ export interface MockServerOptions {
    * lúc lưu: trang sửa đọc lại bài ngay trước khi lưu hoặc tạo audio (GAP-130), nên bản sửa chen vào đúng lần đọc đó.
    */
   beforeClipRead?: (clipId: string) => Promise<void>
+  /** Chạy đầu mỗi PATCH bài đã lưu: chen bản sửa của Admin khác vào giữa lần đọc lại trước khi lưu và PATCH (API-93). */
+  beforeClipPatch?: (clipId: string) => Promise<void>
+  /** `false`: như server trước API-93, bài không có `version` (mặc định `true`). */
+  clipVersions?: boolean
   /** Mặc định `AUDIO_MATCH`. */
   audioMatch?: AudioMatch
   /** Job chuyển queued → processing → preview_ready theo từng mốc này (ms). */
@@ -68,6 +72,8 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
   const whileSaving = options.whileSaving
   const whileMoving = options.whileMoving
   const beforeClipRead = options.beforeClipRead
+  const beforeClipPatch = options.beforeClipPatch
+  const clipVersions = options.clipVersions ?? true
   const audioMatch = options.audioMatch ?? AUDIO_MATCH
   const queuedMs = options.jobQueuedMs ?? 0
   const processingMs = options.jobProcessingMs ?? 0
@@ -126,7 +132,21 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
   const getJob = (id: string) => d().jobs[id]
   const notFound = (code: string) => fail(404, code, code)
 
+  /**
+   * Như `ClipVersion` của backend (API-93): băm nội dung Admin sửa được, không tính `orderIndex` và URL audio. Dùng djb2 cho gọn,
+   * chỉ cần đổi khi nội dung đổi.
+   */
+  const versionOf = (c: SavedClipDto): string => {
+    const text = JSON.stringify([c.title, c.topic, c.cefrLevel, c.status, c.audioFingerprint ?? null, Object.entries(c.voices).sort(), c.lines, c.questions])
+    let h = 5381
+    for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0
+    return `v${(h >>> 0).toString(16)}`
+  }
+  const withVersion = (c: SavedClipDto): SavedClipDto => (clipVersions ? { ...c, version: versionOf(c) } : c)
   const savedDto = (id: string): SavedClipDto | undefined => d().saved[id]?.dto
+  /** 409 `CLIP_CHANGED` khi bài đã khác `baseVersion` (API-93); không gửi `baseVersion` thì không so. */
+  const changedSince = (c: SavedClipDto, baseVersion: string | undefined) =>
+    baseVersion && baseVersion !== versionOf(c) ? fail(409, 'CLIP_CHANGED', 'CLIP_CHANGED', { current: { topic: c.topic, cefrLevel: c.cefrLevel, orderIndex: c.orderIndex } }) : null
 
   async function route(req: Request): Promise<Response> {
     const url = new URL(req.url)
@@ -154,9 +174,13 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
       if (method === 'GET') {
         await beforeClipRead?.(m[1]!)
         const c = savedDto(m[1]!)
-        return c ? reply(200, c) : notFound('CLIP_NOT_FOUND')
+        return c ? reply(200, withVersion(c)) : notFound('CLIP_NOT_FOUND')
       }
-      if (method === 'PATCH') return patchClip(m[1]!, (await req.json()) as ClipPatch)
+      if (method === 'PATCH') {
+        const patch = (await req.json()) as ClipPatch
+        await beforeClipPatch?.(m[1]!)
+        return patchClip(m[1]!, patch)
+      }
     }
     if ((m = path.match(/^\/admin\/listening\/clips\/([^/]+)\/tts$/)) && method === 'POST') return clipTts(m[1]!, (await req.json()) as { cefrLevel?: string; voices: Record<string, string>; lines: Schemas['ListeningLineDraft'][] })
     if ((m = path.match(/^\/admin\/listening\/clips\/([^/]+)\/retire$/)) && method === 'POST') return retire(m[1]!)
@@ -367,6 +391,7 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
     lines?: Schemas['ListeningLineDraft'][]
     questions?: { questionId: string; text?: string; options?: string[]; answer?: string; explanation?: string; evidenceLine?: number | null }[]
     audioToken?: string
+    baseVersion?: string
   }
 
   const savedFingerprint = (c: SavedClipDto) => fingerprintOf({ cefrLevel: c.cefrLevel, voices: c.voices, lines: c.lines.map((l) => ({ row: null, speaker: l.speaker ?? '', en: l.en ?? '', vi: l.vi ?? '' })) })
@@ -395,6 +420,8 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
     if (!stored) return notFound('CLIP_NOT_FOUND')
     const c = stored.dto
     if (c.status === 'retired') return fail(409, 'CLIP_RETIRED', 'CLIP_RETIRED')
+    const stale = changedSince(c, patch.baseVersion)
+    if (stale) return stale
     const next: SavedClipDto = structuredClone(c)
     if (patch.title !== undefined) next.title = patch.title
     if (patch.topic != null) next.topic = patch.topic.trim()
@@ -437,7 +464,9 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
       const source = `${c.topic}\u001f${c.cefrLevel}`
       await whileMoving?.(id)
       const current = d().saved[id]!.dto
-      // Admin khác vừa chuyển bài này trong lúc chờ khóa nhóm: không lưu gì.
+      // So lại sau khi khóa như backend: có `baseVersion` thì báo CLIP_CHANGED, không thì CLIP_MOVED. Không lưu gì.
+      const changed = changedSince(current, patch.baseVersion)
+      if (changed) return changed
       if (`${current.topic}\u001f${current.cefrLevel}` !== source) return fail(409, 'CLIP_MOVED', 'CLIP_MOVED', null)
       const { topic, cefrLevel } = next
       stored.dto = { ...next, topic: c.topic, cefrLevel: c.cefrLevel, orderIndex: c.orderIndex }
@@ -446,7 +475,7 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
       stored.dto = next
     }
     store.save()
-    return reply(200, stored.dto)
+    return reply(200, withVersion(stored.dto))
   }
 
   async function clipTts(id: string, body: { cefrLevel?: string; voices: Record<string, string>; lines: Schemas['ListeningLineDraft'][] }): Promise<Response> {
@@ -482,7 +511,7 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
       stored.dto.questions.forEach((q) => (q.status = 'retired'))
       store.save()
     }
-    return reply(200, stored.dto)
+    return reply(200, withVersion(stored.dto))
   }
 
   function listQuestionBank(q: URLSearchParams): Response {

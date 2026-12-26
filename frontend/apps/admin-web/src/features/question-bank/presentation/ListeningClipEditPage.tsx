@@ -125,6 +125,8 @@ function EditForm({ clip, options, movedNotice, onSaved, onMoved }: { clip: Save
    * bản mới nhất trên server vẫn là bản này; khác thì hỏi trước (GAP-130).
    */
   const [knownKey, setKnownKey] = useState(() => contentKey(clip))
+  /** `version` (API-93) của bản Admin đã biết, gửi ở `baseVersion`: server chặn nốt lần lưu chen vào sau lần đọc lại. */
+  const [knownVersion, setKnownVersion] = useState(clip.version)
   const [checking, setChecking] = useState(false)
   const [conflict, setConflict] = useState<{ latest: SavedClip; then: 'save' | 'generate' } | null>(null)
 
@@ -137,6 +139,7 @@ function EditForm({ clip, options, movedNotice, onSaved, onMoved }: { clip: Save
     setOrigin(next)
     setDraft(toDraft(next))
     setKnownKey(contentKey(next))
+    setKnownVersion(next.version)
     setToken(null)
     setAudioError(null)
     setBanner(null)
@@ -204,7 +207,8 @@ function EditForm({ clip, options, movedNotice, onSaved, onMoved }: { clip: Save
   }
 
   const save = useMutation({
-    mutationFn: () =>
+    /** `baseVersion` truyền vào lúc gọi: sau "Vẫn lưu đè" là `version` của bản vừa đọc, chưa kịp có trong state của lần render này. */
+    mutationFn: (baseVersion: string | null) =>
       listening.import.updateClip(clip.clipId, {
         title: draft.title,
         ...(topic !== base.topic ? { topic } : {}),
@@ -215,6 +219,7 @@ function EditForm({ clip, options, movedNotice, onSaved, onMoved }: { clip: Save
         // Có token khớp bản nháp thì luôn gửi (backend bỏ qua khi audio không đổi): sau "Vẫn lưu đè", audio trên server có thể
         // đã khác bản dựng form, nên so với bản đó không đủ để biết server có cần token hay không.
         audioToken: token && token.key === key ? token.audioToken : undefined,
+        ...(baseVersion ? { baseVersion } : {}),
       }),
     onSuccess: (saved) => {
       notify.success(groupChanged ? t('listening.edit.savedMoved', { topic: saved.topic, level: saved.cefrLevel }) : t('listening.edit.saved'))
@@ -225,6 +230,14 @@ function EditForm({ clip, options, movedNotice, onSaved, onMoved }: { clip: Save
     },
     onError: (error) => {
       const f = mapImportError(error)
+      if (f.kind === 'clipChanged') {
+        // Bài đổi sau lần đọc lại (API-93): đọc bản mới nhất rồi hỏi như lúc bấm Lưu; không đọc được thì báo kèm Tải lại
+        void qc
+          .fetchQuery({ queryKey: listeningKeys.clip(clip.clipId), queryFn: () => listening.import.getClip(clip.clipId), staleTime: 0 })
+          .then((latest) => setConflict({ latest, then: 'save' }))
+          .catch(() => setBanner(f))
+        return
+      }
       if (f.kind === 'clipMoved') {
         void invalidate()
         void onMoved()
@@ -347,7 +360,7 @@ function EditForm({ clip, options, movedNotice, onSaved, onMoved }: { clip: Save
           loadingLabel={t('listening.edit.saving')}
           disabled={!canSave}
           onClick={async () => {
-            if (await ensureLatest('save')) save.mutate()
+            if (await ensureLatest('save')) save.mutate(knownVersion)
           }}
         >
           {t('listening.edit.save')}
@@ -364,8 +377,9 @@ function EditForm({ clip, options, movedNotice, onSaved, onMoved }: { clip: Save
           if (!conflict) return
           // Admin đã thấy bản mới và chọn lưu đè: coi bản đó là bản đã biết rồi làm tiếp việc đang dở
           setKnownKey(contentKey(conflict.latest))
+          setKnownVersion(conflict.latest.version)
           setConflict(null)
-          if (conflict.then === 'save') save.mutate()
+          if (conflict.then === 'save') save.mutate(conflict.latest.version)
           else void runGenerate()
         }}
       />
