@@ -18,6 +18,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,6 +29,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Lô H: UC-10, UC-23, BR-29. */
 @AutoConfigureMockMvc
@@ -42,6 +45,9 @@ class WritingDraftIT extends PostgresIntegrationTest {
 
     @Autowired
     PurgeSyncConflictsUseCase purge;
+
+    @Autowired
+    TransactionTemplate transactions;
 
     UUID learner;
     UUID other;
@@ -207,6 +213,45 @@ class WritingDraftIT extends PostgresIntegrationTest {
         call(learner, delete(DRAFTS + submitted)).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error.code").value("DRAFT_ALREADY_SUBMITTED"));
         call(learner, get("/v1/practice/writing/history")).andExpect(jsonPath("$.total").value(1));
+    }
+
+    /** API-91: máy khác xoá nháp giữa lúc đọc và lúc ghi của lần nộp. */
+    @Test
+    void draftDeletedWhileSubmittingIsAConflict() throws Exception {
+        UUID draft = newDraft("deleted elsewhere");
+        CompletableFuture<ResultActions> submitting = transactions.execute(tx -> {
+            jdbc.update("DELETE FROM writing_submission WHERE submission_id = ?", draft);
+            CompletableFuture<ResultActions> call = CompletableFuture.supplyAsync(() -> {
+                try {
+                    return json(learner, post("/v1/practice/writing/submissions"), "{\"submissionId\":\"" + draft
+                            + "\",\"promptSource\":\"freeform\",\"text\":\"" + words(25) + "\"}");
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            // Lần nộp đã đọc nháp và đang chờ khoá dòng mà lệnh xoá giữ
+            awaitBlockedByThisTransaction();
+            return call;
+        });
+
+        submitting.get(20, TimeUnit.SECONDS).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("DRAFT_DELETED"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM writing_submission WHERE submission_id = ?",
+                Integer.class, draft)).isZero();
+    }
+
+    private void awaitBlockedByThisTransaction() {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
+        while (jdbc.queryForObject("SELECT count(*) FROM pg_stat_activity WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))",
+                Integer.class) == 0) {
+            assertThat(System.nanoTime()).as("submit never waited for the deleted row").isLessThan(deadline);
+            try {
+                Thread.sleep(20);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
+            }
+        }
     }
 
     /** Writing.History.List: xu hướng điểm và lỗi hay gặp không phụ thuộc trang, chỉ của người gọi. */
