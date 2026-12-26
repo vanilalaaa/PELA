@@ -395,3 +395,36 @@ describe('server giả: bỏ nháp qua đồng bộ (writing_draft_delete, GAP-1
     expect((await push.push('device-1', [del(5, held)], false)).results[0]).toMatchObject({ status: 'duplicate', error: null });
   });
 });
+
+describe('server giả: nháp bị xóa ở máy khác đúng lúc nộp (409 DRAFT_DELETED, API-91)', () => {
+  it('như WritingSubmissionService.submit: kịch bản bật và id là nháp trên server → 409 DRAFT_DELETED, nháp mất, bài chưa nộp; nộp lại cùng id → nhận như bài mới', async () => {
+    const server = createFakeServer({ now: () => START });
+    registerWritingHandlers(server, { learnerLevel: () => 'A2', learnerInterests: () => [] });
+    registerSyncPushHandlers(server);
+    const tokenStore = createMemoryTokenStore();
+    const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: server.fetch });
+    await tokenStore.set(server.sessions.issue(ME));
+    const repo = createApiWritingRepository(client);
+    const push = createApiSyncPushSource(client);
+    const id = '5d000000-0000-4000-8000-0000000000e1';
+    const saveDraft = {
+      id: '7e000000-0000-4000-8000-0000000000e1',
+      kind: 'writing_draft',
+      createdAt: new Date(START).toISOString(),
+      payload: { draftId: id, promptSource: 'bank', promptQuestionId: TRAVEL_1, ragCacheId: null, title: null, text: ESSAY, baseUpdatedAt: null },
+    } as SyncPushRecord;
+    expect((await push.push('device-1', [saveDraft], false)).results[0]).toMatchObject({ status: 'accepted' });
+
+    server.setScenario(WRITING_SCENARIOS.draftDeleted, true);
+    await expect(repo.submit(bankSubmit(id))).rejects.toMatchObject({ status: 409, code: 'DRAFT_DELETED' });
+    await expect(repo.getSubmission(id)).rejects.toMatchObject({ status: 404, code: 'SUBMISSION_NOT_FOUND' });
+    // Nháp đã mất trên server: xóa lại chỉ là duplicate.
+    const del = { id: '7e000000-0000-4000-8000-0000000000e2', kind: 'writing_draft_delete', createdAt: new Date(START).toISOString(), payload: { draftId: id } } as SyncPushRecord;
+    expect((await push.push('device-1', [del], false)).results[0]).toMatchObject({ status: 'duplicate' });
+
+    // Không còn nháp nào cùng id: như backend, nộp lại được nhận như bài mới, kể cả khi kịch bản còn bật.
+    await expect(repo.submit(bankSubmit(id))).resolves.toEqual({ submissionId: id, status: 'pending' });
+    // Bài nộp thẳng (không có nháp trên server) không bị kịch bản chặn.
+    await expect(repo.submit(bankSubmit('5d000000-0000-4000-8000-0000000000e3'))).resolves.toMatchObject({ status: 'pending' });
+  });
+});

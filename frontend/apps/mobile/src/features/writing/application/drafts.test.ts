@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { canDiscardDraft, createWritingDraftUseCases, discardWarnsQuotaHeld, settleSubmittedDrafts, shouldSaveDraft, type WritingDraft, type WritingDraftStore } from './drafts';
+import { canDiscardDraft, createDeletedDraftSaveOnce, createWritingDraftUseCases, discardWarnsQuotaHeld, isDraftDeleted, leaveDeletedNeedsConfirm, settleSubmittedDrafts, shouldSaveDraft, type WritingDraft, type WritingDraftStore } from './drafts';
 import type { WritingPromptChoice } from './types';
 
 const memoryStore = (): WritingDraftStore & { rows: Map<string, WritingDraft>; ops: string[] } => {
@@ -36,6 +36,10 @@ const memoryStore = (): WritingDraftStore & { rows: Map<string, WritingDraft>; o
     removeSnapshot: async (_userId, id) => {
       rows.delete(id);
       ops.push(`local:${id}`);
+    },
+    forget: async (_userId, id) => {
+      rows.delete(id);
+      ops.push(`forget:${id}`);
     },
   };
 };
@@ -286,5 +290,124 @@ describe('writing drafts', () => {
     await uc.saveDraft(legacy, 'old draft');
     await uc.markSubmitted(legacy, 'old draft');
     expect(store.ops).toEqual([`upsert:${legacy.draftId}`, `delete:${legacy.draftId}`]);
+  });
+});
+
+describe('nháp bị xóa ở máy khác khi nộp (409 DRAFT_DELETED, API-91)', () => {
+  const at = () => new Date('2026-12-26T02:00:00Z');
+  const FREEFORM: WritingDraft = {
+    draftId: 'd-old',
+    userId: 'u1',
+    submissionId: 'd-old',
+    prompt: null,
+    topic: 'travel',
+    title: 'My trip',
+    text: 'old text',
+    wordCount: 2,
+    status: 'editing',
+    createdAt: '2026-12-25T00:00:00.000Z',
+    updatedAt: '2026-12-25T00:00:00.000Z',
+  };
+
+  it('isDraftDeleted: chỉ đúng với lỗi draftDeleted', () => {
+    expect(isDraftDeleted({ kind: 'draftDeleted' })).toBe(true);
+    expect(isDraftDeleted({ kind: 'conflict' })).toBe(false);
+    expect(isDraftDeleted(null)).toBe(false);
+  });
+
+  it('nút "Lưu thành bản nháp mới": id mới (submissionId = draftId), giữ đề, chủ đề, tiêu đề, lưu và đồng bộ; nháp cũ không lưu lại', async () => {
+    const store = memoryStore();
+    const uc = createWritingDraftUseCases(store, sequentialIds(), at);
+    store.rows.set(FREEFORM.draftId, FREEFORM);
+    await uc.forgetDeletedDraft('u1', FREEFORM.draftId);
+    const fresh = await uc.saveAsNewDraft(FREEFORM, 'text typed on this phone');
+    expect(fresh).toMatchObject({
+      draftId: '00000000-0000-4000-8000-000000000001',
+      submissionId: '00000000-0000-4000-8000-000000000001',
+      prompt: null,
+      topic: 'travel',
+      title: 'My trip',
+      text: 'text typed on this phone',
+      wordCount: 5,
+      status: 'editing',
+      createdAt: '2026-12-26T02:00:00.000Z',
+    });
+    expect(store.ops).toEqual(['forget:d-old', `upsert:${fresh.draftId}`]);
+    expect((await uc.listDrafts('u1')).map((d) => d.draftId)).toEqual([fresh.draftId]);
+  });
+
+  it('nháp theo đề và nháp đang giữ vì hết lượt: nháp mới giữ đề, về trạng thái editing', async () => {
+    const store = memoryStore();
+    const uc = createWritingDraftUseCases(store, sequentialIds(), at);
+    const fresh = await uc.saveAsNewDraft({ ...FREEFORM, prompt: PROMPT, title: null, status: 'quotaHeld' }, 'some text');
+    expect(fresh).toMatchObject({ prompt: PROMPT, title: null, status: 'editing' });
+    expect(fresh.draftId).not.toBe(FREEFORM.draftId);
+  });
+
+  it('nút "Quay về danh sách nháp": nháp cũ đã bỏ trên máy, không gửi lệnh xóa, rời màn không tự lưu', async () => {
+    const store = memoryStore();
+    const uc = createWritingDraftUseCases(store, sequentialIds(), at);
+    store.rows.set(FREEFORM.draftId, FREEFORM);
+    await uc.forgetDeletedDraft('u1', FREEFORM.draftId);
+    expect(store.ops).toEqual(['forget:d-old']);
+    expect(await uc.listDrafts('u1')).toEqual([]);
+    expect(shouldSaveDraft({ text: 'text typed on this phone', submitted: false, discarded: false, deleted: true })).toBe(false);
+  });
+});
+
+describe('leaveDeletedNeedsConfirm (GAP-146)', () => {
+  it('nháp đã bị xóa và còn chữ: hỏi trước khi rời màn', () => {
+    expect(leaveDeletedNeedsConfirm({ deleted: true, text: 'Some text' })).toBe(true);
+  });
+  it('chỉ còn khoảng trắng hoặc nháp chưa bị xóa: không hỏi', () => {
+    expect(leaveDeletedNeedsConfirm({ deleted: true, text: '  \n ' })).toBe(false);
+    expect(leaveDeletedNeedsConfirm({ deleted: false, text: 'Some text' })).toBe(false);
+  });
+});
+
+describe('createDeletedDraftSaveOnce (GAP-146)', () => {
+  const input = { draftId: 'd1', deleted: true, text: 'Some text', abandoned: false };
+
+  it('vào nền nhiều lần: chỉ tạo nháp mới một lần, kể cả khi lần lưu trước chưa xong', async () => {
+    let finish: (ok: boolean) => void = () => undefined;
+    const save = vi.fn(() => new Promise<boolean>((r) => (finish = r)));
+    const once = createDeletedDraftSaveOnce();
+    const first = once.auto(input, save);
+    const second = once.auto(input, save);
+    finish(true);
+    expect(await first).toBe(true);
+    expect(await second).toBe(false);
+    expect(await once.auto(input, save)).toBe(false);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('bấm nút rồi vào nền khi nút chưa lưu xong: không ra hai nháp mới (và ngược lại)', async () => {
+    let finish: (ok: boolean) => void = () => undefined;
+    const save = vi.fn(() => new Promise<boolean>((r) => (finish = r)));
+    const once = createDeletedDraftSaveOnce();
+    const byButton = once.manual('d1', save);
+    expect(await once.auto(input, save)).toBe(false);
+    finish(true);
+    expect(await byButton).toBe(true);
+    expect(await once.manual('d1', save)).toBe(false);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('không còn chữ, đã bỏ bài hoặc nháp chưa bị xóa: không tự lưu', async () => {
+    const save = vi.fn(async () => true);
+    const once = createDeletedDraftSaveOnce();
+    expect(await once.auto({ ...input, text: '   ' }, save)).toBe(false);
+    expect(await once.auto({ ...input, abandoned: true }, save)).toBe(false);
+    expect(await once.auto({ ...input, deleted: false }, save)).toBe(false);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('lưu lỗi: lần sau thử lại được, qua nút hoặc tự lưu', async () => {
+    const save = vi.fn().mockResolvedValueOnce(false).mockRejectedValueOnce(new Error('disk')).mockResolvedValueOnce(true);
+    const once = createDeletedDraftSaveOnce();
+    expect(await once.auto(input, save)).toBe(false);
+    expect(await once.manual('d1', save)).toBe(false);
+    expect(await once.auto(input, save)).toBe(true);
+    expect(save).toHaveBeenCalledTimes(3);
   });
 });

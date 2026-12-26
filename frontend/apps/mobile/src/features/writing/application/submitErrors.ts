@@ -16,6 +16,8 @@ export type WritingError =
   | { kind: 'promptNotFound' }
   /** 409 SUBMISSION_ID_CONFLICT. */
   | { kind: 'conflict' }
+  /** 409 DRAFT_DELETED (API-91): nháp vừa bị xóa ở máy khác trong lúc nộp, bài chưa được nộp. */
+  | { kind: 'draftDeleted' }
   /** 404 SUBMISSION_NOT_FOUND: bài không còn (vd. tài khoản khác trên cùng máy). */
   | { kind: 'submissionNotFound' };
 
@@ -45,6 +47,8 @@ export function toWritingError(e: unknown): WritingError {
       return { kind: 'promptNotFound' };
     case 'SUBMISSION_ID_CONFLICT':
       return { kind: 'conflict' };
+    case 'DRAFT_DELETED':
+      return { kind: 'draftDeleted' };
     case 'SUBMISSION_NOT_FOUND':
       return { kind: 'submissionNotFound' };
     default:

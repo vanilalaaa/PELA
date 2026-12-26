@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppState, StyleSheet, Text, View } from 'react-native';
 import { CommonActions, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -25,6 +25,12 @@ export function WritingComposeScreen() {
   const nav = useNavigation<Nav>();
   const params = useRoute<RouteProp<PracticeStackParamList, 'WritingCompose'>>().params ?? {};
   const vm = useWritingComposeViewModel(params);
+  // Rời màn đang chờ người dùng xác nhận bỏ bài (nháp đã bị xóa, GAP-146).
+  const [leaveAction, setLeaveAction] = useState<(() => void) | null>(null);
+  // Đã lưu thành nháp mới (nút hoặc tự lưu khi vào nền) trong lúc hộp hỏi đang mở: không còn gì để hỏi.
+  useEffect(() => {
+    if (!vm.deleted) setLeaveAction(null);
+  }, [vm.deleted]);
 
   // Rời màn hoặc app vào nền khi còn chữ chưa lưu: tự lưu nháp.
   const latest = useRef(vm);
@@ -35,7 +41,18 @@ export function WritingComposeScreen() {
     let leaving = false;
     // Lưu xong mới rời màn: Hub đọc danh sách nháp ngay khi được focus nên phải thấy nháp mới.
     const off = nav.addListener('beforeRemove', (e) => {
-      if (leaving || !latest.current.dirty) return;
+      if (leaving) return;
+      // Nháp đã bị xóa ở máy khác mà còn chữ: bản trên máy đã bỏ, rời màn không tự lưu (chỉ tự lưu khi app vào nền), nên hỏi
+      // trước khi bỏ bài (GAP-146).
+      if (latest.current.confirmLeaveDeleted) {
+        e.preventDefault();
+        setLeaveAction(() => () => {
+          leaving = true;
+          nav.dispatch(e.data.action);
+        });
+        return;
+      }
+      if (!latest.current.dirty) return;
       e.preventDefault();
       leaving = true;
       void latest.current.saveBeforeLeave().then((r) => {
@@ -49,7 +66,10 @@ export function WritingComposeScreen() {
       });
     });
     const sub = AppState.addEventListener('change', (s) => {
-      if (s !== 'active' && latest.current.dirty) void latest.current.autoSave();
+      if (s === 'active') return latest.current.onForeground();
+      if (latest.current.dirty) void latest.current.autoSave();
+      // Nháp đã bị xóa mà còn chữ: tự lưu thành nháp mới để hệ thống tắt app cũng không mất bài (GAP-146).
+      void latest.current.autoSaveDeleted();
     });
     return () => {
       off();
@@ -57,7 +77,8 @@ export function WritingComposeScreen() {
     };
   }, [nav]);
 
-  const editing = vm.state.kind === 'editing';
+  // Nháp đã bị xóa ở máy khác: ẩn "Lưu nháp" ở thanh trên, chỉ lưu bằng "Lưu thành bản nháp mới".
+  const editing = vm.state.kind === 'editing' && !vm.deleted;
   useLayoutEffect(() => {
     nav.setOptions({
       headerRight: editing
@@ -170,6 +191,19 @@ export function WritingComposeScreen() {
         {prompt?.fallbackReason ? <InlineAlert tone="info" message={t('writing.compose.fallback')} testID="writing-fallback" /> : null}
         {!vm.online ? <InlineAlert tone="info" message={t('writing.compose.offline')} testID="writing-compose-offline" /> : null}
         {vm.error ? <InlineAlert tone="warn" message={errorMessage(vm.error, t)} testID={`writing-error-${vm.error.kind}`} /> : null}
+        {vm.deleted ? (
+          <View style={styles.deletedActions}>
+            <Button
+              label={t('writing.compose.saveAsNew')}
+              variant="secondary"
+              fullWidth
+              loading={vm.savingAsNew}
+              onPress={() => void vm.saveAsNew()}
+              testID="writing-deleted-save-new"
+            />
+            <Button label={t('writing.compose.backToDrafts')} variant="ghost" fullWidth onPress={() => nav.goBack()} testID="writing-deleted-back" />
+          </View>
+        ) : null}
 
         {vm.freeform ? (
           <Input
@@ -222,10 +256,27 @@ export function WritingComposeScreen() {
         onConfirm={() => void vm.discard()}
         testID="writing-discard-confirm"
       />
+      <ConfirmDialog
+        visible={leaveAction !== null}
+        title={t('writing.compose.leaveDeletedTitle')}
+        message={t('writing.compose.leaveDeletedMessage')}
+        confirmLabel={t('writing.compose.leaveDeletedConfirm')}
+        cancelLabel={t('common.cancel')}
+        destructive
+        renderIcon={(c, sz) => <UIIcon name="Trash" size={sz} color={c} />}
+        onCancel={() => setLeaveAction(null)}
+        onConfirm={() => {
+          const go = leaveAction;
+          setLeaveAction(null);
+          vm.abandonDeleted();
+          go?.();
+        }}
+        testID="writing-leave-deleted-confirm"
+      />
       {vm.toast ? (
         <Toast
           message={t(`writing.compose.toast.${vm.toast.kind}`)}
-          tone={vm.toast.kind === 'saved' || vm.toast.kind === 'discarded' ? 'success' : 'warn'}
+          tone={vm.toast.kind === 'saved' || vm.toast.kind === 'discarded' || vm.toast.kind === 'savedAsNew' ? 'success' : 'warn'}
           nonce={vm.toast.nonce}
           onHide={vm.clearToast}
           testID="writing-toast"
@@ -258,4 +309,5 @@ const styles = StyleSheet.create({
   promptHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   saved: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, alignSelf: 'stretch' },
   discard: { alignItems: 'flex-start' },
+  deletedActions: { gap: 8 },
 });

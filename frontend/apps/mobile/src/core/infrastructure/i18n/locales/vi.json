@@ -1389,7 +1389,8 @@
         "saved": "Đã lưu nháp.",
         "saveFailed": "Chưa lưu được nháp. Vui lòng thử lại.",
         "discarded": "Đã bỏ bản nháp.",
-        "discardFailed": "Chưa bỏ được nháp. Vui lòng thử lại."
+        "discardFailed": "Chưa bỏ được nháp. Vui lòng thử lại.",
+        "savedAsNew": "Bài đã được lưu thành bản nháp mới."
       },
       "error": {
         "submissionNotFound": "Bài viết không còn hợp lệ. Vui lòng xem lại danh sách Đã nộp.",
@@ -1401,12 +1402,18 @@
         "wordCount_other": "Bài có {{count}} từ; đề yêu cầu {{min}}–{{max}} từ.",
         "wordCountPlain": "Số từ chưa đúng yêu cầu của đề.",
         "promptNotFound": "Đề này không còn dùng được. Bài đã được lưu nháp; vui lòng chọn đề khác.",
-        "conflict": "Chưa nộp được bài này. Vui lòng thử lại."
+        "conflict": "Chưa nộp được bài này. Vui lòng thử lại.",
+        "draftDeleted": "Bản nháp này đã bị xóa trên thiết bị khác nên không nộp được."
       },
       "discard": "Bỏ nháp",
       "discardTitle": "Bỏ bản nháp này?",
       "discardMessage": "Nội dung đã viết sẽ bị xóa và không khôi phục được.",
-      "discardHeldNote": "Bài này đang chờ lượt chấm và sẽ không được chấm nữa."
+      "discardHeldNote": "Bài này đang chờ lượt chấm và sẽ không được chấm nữa.",
+      "saveAsNew": "Lưu thành bản nháp mới",
+      "backToDrafts": "Quay về danh sách nháp",
+      "leaveDeletedTitle": "Bỏ bài này?",
+      "leaveDeletedMessage": "Bài chưa được lưu. Vui lòng chọn \"Lưu thành bản nháp mới\" nếu muốn giữ bài.",
+      "leaveDeletedConfirm": "Bỏ bài"
     },
     "limit": {
       "title": "Hết lượt chấm hôm nay",

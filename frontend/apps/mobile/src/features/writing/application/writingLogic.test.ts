@@ -63,6 +63,7 @@ describe('submitErrors: mã lỗi openapi → trạng thái màn', () => {
     [{ status: 429, code: 'WRITING_QUOTA_EXCEEDED' }, { kind: 'quota', dailyLimit: null, resetsAt: null }],
     [{ status: 404, code: 'PROMPT_NOT_FOUND' }, { kind: 'promptNotFound' }],
     [{ status: 409, code: 'SUBMISSION_ID_CONFLICT' }, { kind: 'conflict' }],
+    [{ status: 409, code: 'DRAFT_DELETED' }, { kind: 'draftDeleted' }],
     [{ status: 503, code: 'MOCK_FORCED_ERROR' }, { kind: 'unknown' }],
     [new Error('boom'), { kind: 'unknown' }],
   ])('%o', (input, expected) => {
