@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
-import type { NavigationContainerRefWithCurrent } from '@react-navigation/native';
+import { StackActions, type NavigationContainerRefWithCurrent } from '@react-navigation/native';
 import type { PushMessage } from '../../features/settings/application/push';
-import { openNotificationTarget } from '../../features/settings/presentation/openNotificationTarget';
+import { openNotificationTarget, type NotificationNavigator } from '../../features/settings/presentation/openNotificationTarget';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import type { RootBranch } from '../session/rootBranch';
 import { useSession } from '../session/sessionStore';
@@ -53,10 +53,21 @@ export function usePushNotifications(navigation: NavigationContainerRefWithCurre
     void push.targetOf(opened).then((target) => {
       if (cancelled) return;
       setOpened(null);
-      if (navigation.isReady()) openNotificationTarget(navigation, target);
+      if (navigation.isReady()) openNotificationTarget(rootNavigator(navigation), target);
     });
     return () => {
       cancelled = true;
     };
   }, [opened, ready, branch, push, navigation]);
+}
+
+/**
+ * Container ref không có `popTo` của stack: gửi thẳng lệnh tới stack gốc, để chạm push có đích là tab cũng quay về bộ tab đang
+ * có như khi chạm trong hộp thư (GAP-143).
+ */
+function rootNavigator(navigation: NavigationContainerRefWithCurrent<RootStackParamList>): NotificationNavigator {
+  return {
+    navigate: ((...args: Parameters<NotificationNavigator['navigate']>) => navigation.navigate(...args)) as NotificationNavigator['navigate'],
+    popTo: ((...args: Parameters<typeof StackActions.popTo>) => navigation.dispatch(StackActions.popTo(...args))) as NotificationNavigator['popTo'],
+  };
 }

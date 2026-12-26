@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CommonActions, StackRouter, type CommonNavigationAction } from '@react-navigation/routers';
+import { CommonActions, StackActions, StackRouter, TabRouter, type CommonNavigationAction, type NavigationAction } from '@react-navigation/routers';
 import { describe, expect, it } from 'vitest';
 import { describeNotification, type NotificationTarget } from '../application/notificationContent';
 import { describePush } from '../application/push';
@@ -25,15 +25,54 @@ const NOTIFICATIONS = [
   { type: 'level_completed', payload: { level: 'A1', nextLevel: 'A2' }, actor: null },
 ];
 
-/** Gọi `openNotificationTarget` và ghi lại lệnh navigate nó phát ra. */
-const opened = (n: (typeof NOTIFICATIONS)[number]): [string, unknown] => {
-  const target = describeNotification(n).target;
-  if (!target) throw new Error(`${n.type}: không có đích`);
-  const calls: [string, unknown][] = [];
-  openNotificationTarget({ navigate: ((route: string, params?: unknown) => calls.push([route, params])) as never }, target);
+/** Lệnh `openNotificationTarget` phát ra: `navigate(route, params)` hoặc `popTo` về tab (ghi thành action để chạy trên router). */
+type Call = { via: 'navigate'; route: string; params: unknown } | { via: 'dispatch'; action: NavigationAction };
+
+const record = (target: NotificationTarget): Call => {
+  const calls: Call[] = [];
+  openNotificationTarget(
+    {
+      navigate: ((route: string, params?: unknown) => calls.push({ via: 'navigate', route, params })) as never,
+      popTo: ((name: string, params?: object) => calls.push({ via: 'dispatch', action: StackActions.popTo(name, params) })) as never,
+    },
+    target,
+  );
   expect(calls).toHaveLength(1);
   return calls[0]!;
 };
+
+/** Route và tham số của lệnh, dù là `navigate` hay `popTo`. */
+const routeOf = (c: Call): [string, unknown] => {
+  if (c.via === 'navigate') return [c.route, c.params];
+  const payload = c.action.payload as { name: string; params?: unknown };
+  return [payload.name, payload.params];
+};
+
+const targetOf = (n: (typeof NOTIFICATIONS)[number]): NotificationTarget => {
+  const target = describeNotification(n).target;
+  if (!target) throw new Error(`${n.type}: không có đích`);
+  return target;
+};
+
+/** Gọi `openNotificationTarget` và trả route, tham số của lệnh nó phát ra. */
+const opened = (n: (typeof NOTIFICATIONS)[number]): [string, unknown] => routeOf(record(targetOf(n)));
+
+/** Stack gốc thật (tên màn đọc từ RootNavigator) để chạy lệnh điều hướng và xem stack sau đó. */
+const rootRouter = StackRouter({});
+const rootOptions = { routeNames: ROOT, routeParamList: {}, routeGetIdList: {} };
+type RootState = ReturnType<typeof rootRouter.getRehydratedState>;
+const rootState = (...names: string[]): RootState =>
+  rootRouter.getRehydratedState({ stale: true, index: names.length - 1, routes: names.map((name) => ({ name })) }, rootOptions);
+const runRoot = (state: RootState, action: NavigationAction): RootState | null => {
+  const next = rootRouter.getStateForAction(state, action as CommonNavigationAction, rootOptions);
+  return next ? rootRouter.getRehydratedState(next, rootOptions) : null;
+};
+/** Chạy lệnh mà `openNotificationTarget` phát ra trên một stack gốc. */
+const openOn = (state: RootState, target: NotificationTarget): RootState | null => {
+  const c = record(target);
+  return runRoot(state, c.via === 'dispatch' ? c.action : CommonActions.navigate(c.route, c.params as object));
+};
+const names = (s: RootState | null) => s?.routes.map((r) => r.name);
 
 describe('mở đích thông báo từ hộp thư', () => {
   it('đọc được danh sách màn của stack gốc và stack Luyện tập', () => {
@@ -53,23 +92,68 @@ describe('mở đích thông báo từ hộp thư', () => {
   });
 
   it('bài viết đã chấm: stack gốc nhận lệnh, mở Kết quả chấm trên hộp thư, Back về lại hộp thư', () => {
-    const router = StackRouter({});
-    const options = { routeNames: ROOT, routeParamList: {}, routeGetIdList: {} };
-    type State = ReturnType<typeof router.getRehydratedState>;
-    const run = (state: State, action: CommonNavigationAction): State | null => {
-      const next = router.getStateForAction(state, action, options);
-      return next ? router.getRehydratedState(next, options) : null;
-    };
-    const inbox = router.getRehydratedState({ stale: true, index: 1, routes: [{ name: 'Main' }, { name: 'NotificationInbox' }] }, options);
-
-    const [route, params] = opened(NOTIFICATIONS[3]!);
-    const state = run(inbox, CommonActions.navigate(route, params as object));
-    expect(state?.routes.map((r) => r.name)).toEqual(['Main', 'NotificationInbox', 'PracticeDetour']);
+    const inbox = rootState('Main', 'NotificationInbox');
+    const state = openOn(inbox, targetOf(NOTIFICATIONS[3]!));
+    expect(names(state)).toEqual(['Main', 'NotificationInbox', 'PracticeDetour']);
     expect(state?.routes[2]?.params).toEqual({ screen: 'WritingResult', params: { submissionId: 's1' } });
-    expect(run(state!, CommonActions.goBack())?.routes.map((r) => r.name)).toEqual(['Main', 'NotificationInbox']);
+    expect(names(runRoot(state!, CommonActions.goBack()))).toEqual(['Main', 'NotificationInbox']);
 
     // Lỗi cũ: stack gốc không có WritingResult nên bỏ qua lệnh, chạm thông báo không mở gì
-    expect(run(inbox, CommonActions.navigate('WritingResult', { submissionId: 's1' }))).toBeNull();
+    expect(runRoot(inbox, CommonActions.navigate('WritingResult', { submissionId: 's1' }))).toBeNull();
+  });
+});
+
+describe('đích là một tab: về bộ tab đang có (GAP-143)', () => {
+  const overtake = targetOf(NOTIFICATIONS[2]!);
+  const newContent = targetOf(NOTIFICATIONS[5]!);
+
+  it('dùng popTo, không navigate', () => {
+    expect(record(overtake)).toMatchObject({ via: 'dispatch', action: { type: 'POP_TO', payload: { name: 'Main' } } });
+    expect(record(newContent)).toMatchObject({ via: 'dispatch', action: { type: 'POP_TO' } });
+  });
+
+  it.each([
+    ['hộp thư mở từ Trang chủ', ['Main', 'NotificationInbox']],
+    ['hộp thư mở từ Cài đặt', ['Main', 'Settings', 'NotificationInbox']],
+    ['push chạm lúc đang làm Daily', ['Main', 'ChallengeSession']],
+    ['push chạm lúc đang sửa hồ sơ', ['Main', 'EditProfile']],
+    ['push chạm lúc đang soạn bài qua PracticeDetour', ['Main', 'PracticeDetour']],
+  ])('%s: chỉ còn một bộ tab, mở đúng tab', (_, stack) => {
+    const state = openOn(rootState(...stack), overtake);
+    expect(names(state)).toEqual(['Main']);
+    expect(state?.routes[0]?.params).toEqual({ screen: 'Leaderboard' });
+
+    const roadmap = openOn(rootState(...stack), newContent);
+    expect(names(roadmap)).toEqual(['Main']);
+    expect(roadmap?.routes[0]?.params).toEqual({ screen: 'Roadmap', params: { topicId: 't1' } });
+  });
+
+  it('lỗi cũ: navigate chồng thêm bộ tab trên hộp thư', () => {
+    expect(names(runRoot(rootState('Main', 'NotificationInbox'), CommonActions.navigate('Main', { screen: 'Leaderboard' })))).toEqual([
+      'Main',
+      'NotificationInbox',
+      'Main',
+    ]);
+  });
+
+  it('Back ở tab đích về Trang chủ, Back ở Trang chủ thì rời bộ tab (thoát app)', () => {
+    const tabs = TabRouter({});
+    const tabOptions = { routeNames: ['Home', 'Roadmap', 'Practice', 'Leaderboard', 'Profile'], routeParamList: {}, routeGetIdList: {} };
+    const home = tabs.getInitialState(tabOptions);
+    const onLeaderboard = tabs.getStateForAction(home, CommonActions.navigate('Leaderboard'), tabOptions)!;
+    const back = tabs.getRehydratedState(tabs.getStateForAction(tabs.getRehydratedState(onLeaderboard, tabOptions), CommonActions.goBack(), tabOptions)!, tabOptions);
+    expect(back.routes[back.index]?.name).toBe('Home');
+    expect(tabs.getStateForAction(back, CommonActions.goBack(), tabOptions)).toBeNull();
+  });
+
+  it('đích không phải tab vẫn mở trên hộp thư, Back về hộp thư', () => {
+    for (const n of [NOTIFICATIONS[0]!, NOTIFICATIONS[1]!, NOTIFICATIONS[4]!]) {
+      expect(record(targetOf(n)).via).toBe('navigate');
+      const state = openOn(rootState('Main', 'NotificationInbox'), targetOf(n));
+      expect(names(state)?.slice(0, 2)).toEqual(['Main', 'NotificationInbox']);
+      expect(names(state)).toHaveLength(3);
+      expect(names(runRoot(state!, CommonActions.goBack()))).toEqual(['Main', 'NotificationInbox']);
+    }
   });
 });
 
@@ -88,12 +172,7 @@ const PUSH_TYPES = [
 ];
 
 describe('mở đích thông báo đẩy', () => {
-  const openTarget = (target: NotificationTarget): [string, unknown] => {
-    const calls: [string, unknown][] = [];
-    openNotificationTarget({ navigate: ((route: string, params?: unknown) => calls.push([route, params])) as never }, target);
-    expect(calls).toHaveLength(1);
-    return calls[0]!;
-  };
+  const openTarget = (target: NotificationTarget): [string, unknown] => routeOf(record(target));
 
   it.each(PUSH_TYPES)('%s: đích là route có thật trong stack gốc', (type) => {
     const message = describePush({ type, notificationId: 'n1' });
