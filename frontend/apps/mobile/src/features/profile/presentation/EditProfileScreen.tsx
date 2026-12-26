@@ -156,7 +156,7 @@ export function EditProfileScreen() {
               name={p.fullName}
               tone="lilac"
               size={112}
-              source={vm.pendingAvatarUri ? { uri: vm.pendingAvatarUri } : p.avatarUrl ? { uri: p.avatarUrl } : undefined}
+              source={vm.avatarUri ? { uri: vm.avatarUri } : undefined}
             />
             {vm.uploading || vm.preparing ? (
               <View style={[styles.uploading, { backgroundColor: theme.colors.textPrimary }]}>

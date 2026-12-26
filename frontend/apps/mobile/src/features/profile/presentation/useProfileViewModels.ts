@@ -8,7 +8,7 @@ import { useSnapshotResource } from '../../../app/hooks/useSnapshotResource';
 import { useLogoutFlow } from './useLogoutFlow';
 import { createSingleFlight } from '../../../core/ui/logic/singleFlight';
 import { CEFR_ORDER, CEFR_TIER } from '../../../core/ui/logic/cefrTier';
-import { AVATAR_RETRY_IDLE, nextAvatarRetry, type AvatarRetryEvent, type AvatarRetryState } from '../application/avatarRetry';
+import { AVATAR_RETRY_IDLE, avatarShownUri, nextAvatarRetry, type AvatarRetryEvent, type AvatarRetryState, type SavedAvatarPreview } from '../application/avatarRetry';
 import { FULL_NAME_MAX, avatarUploadError, changedFields, cooldownDaysFor, fieldLockedUntil, type ProfileFormValues } from '../application/profileUseCases';
 import type { AvatarUpload, FieldSaveError, Profile, ProfileField } from '../application/types';
 
@@ -96,6 +96,8 @@ export function useEditProfileViewModel() {
   const [uploading, setUploading] = useState(false);
   const [singleFlight] = useState(createSingleFlight);
   const pendingAvatar = avatar.file;
+  // Ảnh vừa lưu: hiện tới khi có hồ sơ mới, kể cả khi đọc lại hồ sơ sau khi lưu bị lỗi (xem `avatarShownUri`).
+  const [savedAvatar, setSavedAvatar] = useState<SavedAvatarPreview<Profile> | null>(null);
   const dirty = Object.keys(changes).length > 0 || pendingAvatar !== null;
 
   const askSave = form.handleSubmit(() => {
@@ -120,8 +122,12 @@ export function useEditProfileViewModel() {
       if (r.avatar && !r.avatar.ok) onAvatar({ type: 'sendFailed', error: r.avatar.error, retryable: r.avatar.retryable });
       if (r.saved.length > 0 || r.avatar?.ok) {
         await res.refresh();
-        // Bỏ ảnh chờ lưu sau khi hồ sơ mới (có URL ảnh mới) đã về, để khung ảnh không hiện lại ảnh cũ trong lúc tải.
-        if (r.avatar?.ok) onAvatar({ type: 'sent' });
+        // Bỏ ảnh chờ lưu sau khi làm mới hồ sơ, để khung ảnh không hiện lại ảnh cũ trong lúc tải. Làm mới lỗi thì màn vẫn
+        // giữ hồ sơ `p` lúc bấm Lưu: ảnh vừa lưu tiếp tục hiện tới khi hồ sơ mới về.
+        if (r.avatar?.ok && pendingAvatar) {
+          setSavedAvatar({ uri: pendingAvatar.uri, profile: p });
+          onAvatar({ type: 'sent' });
+        }
         // Trường đã lưu nhận giá trị server trả; đọc lại hồ sơ lỗi thì tạm giữ giá trị vừa gửi (hồ sơ về sau sẽ điền lại).
         // Trường lỗi hoặc không đổi giữ nội dung đang có trong ô.
         const next = r.profile;
@@ -177,6 +183,8 @@ export function useEditProfileViewModel() {
     preparing,
     /** Ảnh vừa chọn, chưa lưu: màn hiện ảnh này thay ảnh trên server. */
     pendingAvatarUri: pendingAvatar?.uri ?? null,
+    /** Ảnh ở khung ảnh: ảnh chờ lưu, ảnh vừa lưu (khi chưa có hồ sơ mới) hoặc ảnh trên server. */
+    avatarUri: avatarShownUri({ pendingUri: pendingAvatar?.uri ?? null, saved: savedAvatar, profile: p, serverUrl: p?.avatarUrl ?? null }),
     avatarError: avatar.error,
     clearAvatarError: () => onAvatar({ type: 'dismissed' }),
     pickAvatar,

@@ -49,3 +49,22 @@ export function nextAvatarRetry<F>(prev: AvatarRetryState<F>, event: AvatarRetry
       return { error: null, file: prev.file };
   }
 }
+
+/**
+ * Ảnh vừa lưu xong, kèm hồ sơ đang hiện lúc bấm Lưu. Hồ sơ đọc lại sau khi lưu có thể lỗi (mất mạng): khi đó màn vẫn giữ
+ * đúng hồ sơ cũ (URL ảnh cũ), nên hiện ảnh trên máy cho tới khi có hồ sơ mới.
+ */
+export interface SavedAvatarPreview<P> {
+  uri: string;
+  profile: P;
+}
+
+/**
+ * Ảnh hiện ở khung ảnh 43: ảnh chờ lưu trước; rồi ảnh vừa lưu nếu màn vẫn giữ đúng hồ sơ lúc bấm Lưu (chưa tải được bản
+ * mới); còn lại là ảnh trên server.
+ */
+export function avatarShownUri<P>(input: { pendingUri: string | null; saved: SavedAvatarPreview<P> | null; profile: P | null; serverUrl: string | null }): string | null {
+  if (input.pendingUri) return input.pendingUri;
+  if (input.saved && input.profile === input.saved.profile) return input.saved.uri;
+  return input.serverUrl;
+}

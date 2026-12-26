@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AVATAR_RETRY_IDLE, nextAvatarRetry, type AvatarRetryEvent, type AvatarRetryState } from './avatarRetry';
+import { AVATAR_RETRY_IDLE, avatarShownUri, nextAvatarRetry, type AvatarRetryEvent, type AvatarRetryState } from './avatarRetry';
 import { avatarUploadError, canRetryAvatar } from './profileUseCases';
 
 type F = string;
@@ -49,5 +49,28 @@ describe('nextAvatarRetry (ảnh chờ lưu ở Sửa hồ sơ, GAP-144)', () =>
 
   it('đóng câu lỗi thì A vẫn chờ lưu', () => {
     expect(nextAvatarRetry(failedA, { type: 'dismissed' })).toEqual({ error: null, file: 'A' });
+  });
+});
+
+describe('avatarShownUri: ảnh ở khung ảnh 43 sau khi lưu', () => {
+  const before = { avatarUrl: 'https://signed/old.jpg' };
+  const saved = { uri: 'file:///new.jpg', profile: before };
+
+  it('ảnh chờ lưu luôn hiện trước', () => {
+    expect(avatarShownUri({ pendingUri: 'file:///pending.jpg', saved, profile: before, serverUrl: before.avatarUrl })).toBe('file:///pending.jpg');
+  });
+
+  it('đã lưu ảnh mà đọc lại và tải lại hồ sơ đều lỗi (vẫn là hồ sơ cũ): hiện ảnh vừa lưu, không hiện ảnh cũ', () => {
+    expect(avatarShownUri({ pendingUri: null, saved, profile: before, serverUrl: before.avatarUrl })).toBe('file:///new.jpg');
+  });
+
+  it('hồ sơ mới đã về: hiện ảnh trên server', () => {
+    const fresh = { avatarUrl: 'https://signed/new.jpg' };
+    expect(avatarShownUri({ pendingUri: null, saved, profile: fresh, serverUrl: fresh.avatarUrl })).toBe('https://signed/new.jpg');
+  });
+
+  it('chưa lưu ảnh nào: ảnh trên server, không có thì null', () => {
+    expect(avatarShownUri({ pendingUri: null, saved: null, profile: before, serverUrl: before.avatarUrl })).toBe('https://signed/old.jpg');
+    expect(avatarShownUri({ pendingUri: null, saved: null, profile: before, serverUrl: null })).toBeNull();
   });
 });
