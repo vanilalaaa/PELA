@@ -3,6 +3,7 @@ import { createFakeServer } from '../../../core/infrastructure/fakeServer';
 import { createApiClient } from '../../../core/infrastructure/http/createApiClient';
 import { createMemoryTokenStore } from '../../../core/infrastructure/http/tokenStore';
 import { createApiProfileRepository } from './ApiProfileRepository';
+import { testUploadFile } from './testUploadFile';
 import { PROFILE_SCENARIOS, registerProfileHandlers } from './mock/profileHandlers';
 
 const ME = 'de5e0000-0000-4000-8000-000000000001';
@@ -14,7 +15,7 @@ async function setup() {
   const tokenStore = createMemoryTokenStore();
   const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: server.fetch });
   await tokenStore.set(server.sessions.issue(ME));
-  return { server, repo: createApiProfileRepository(client) };
+  return { server, repo: createApiProfileRepository(client, testUploadFile) };
 }
 
 describe('ApiProfileRepository (server giả, UC-04)', () => {
@@ -67,5 +68,27 @@ describe('ApiProfileRepository (server giả, UC-04)', () => {
     expect(p.fullNameNextChangeAt).not.toBeNull();
     expect(p.usernameNextChangeAt).not.toBeNull();
     await expect(repo.updateUsername('khac.ten')).rejects.toMatchObject({ status: 409, code: 'COOLDOWN_ACTIVE', details: { field: 'username' } });
+  });
+
+  it('tải ảnh: phần file là tệp có nội dung và kiểu image/jpeg, không phải { uri } kiểu React Native', async () => {
+    const server = createFakeServer({ now: () => NOW });
+    registerProfileHandlers(server, { learnerLevel: async () => 'A2' });
+    let sent: unknown = null;
+    const fetchFn: typeof fetch = async (input, init) => {
+      const req = new Request(input, init);
+      if (req.method === 'POST' && req.url.endsWith('/account/avatar')) sent = ((await req.clone().formData()) as unknown as { get(name: string): unknown }).get('file');
+      return server.fetch(req);
+    };
+    const tokenStore = createMemoryTokenStore();
+    const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn });
+    await tokenStore.set(server.sessions.issue(ME));
+    const repo = createApiProfileRepository(client, testUploadFile);
+
+    const p = await repo.uploadAvatar({ uri: 'file:///cache/avatar-1.jpg', mimeType: 'image/jpeg', size: 1234 });
+
+    expect(sent).toBeInstanceOf(Blob);
+    const file = sent as unknown as File;
+    expect([file.name, file.type, await file.text()]).toEqual(['avatar.jpg', 'image/jpeg', 'file:///cache/avatar-1.jpg']);
+    expect(p.avatarUrl).toBeTruthy();
   });
 });

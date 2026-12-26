@@ -7,6 +7,7 @@ import { CREDENTIALS } from '../../auth/infrastructure/mock/authHandlers';
 import { createApiAccountRepository } from './ApiAccountRepository';
 import { ACCOUNT_SCENARIOS, registerAccountHandlers } from './mock/accountHandlers';
 import { createApiProfileRepository } from './ApiProfileRepository';
+import { testUploadFile } from './testUploadFile';
 import { registerProfileHandlers } from './mock/profileHandlers';
 
 const ME = 'de5e0000-0000-4000-8000-000000000001';
@@ -20,7 +21,7 @@ async function setup() {
   const tokenStore = createMemoryTokenStore();
   const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: server.fetch });
   await tokenStore.set(server.sessions.issue(ME));
-  return { clock, server, account: createApiAccountRepository(client), profile: createApiProfileRepository(client) };
+  return { clock, server, account: createApiAccountRepository(client), profile: createApiProfileRepository(client, testUploadFile) };
 }
 
 describe('ApiAccountRepository (server giả, reauth)', () => {

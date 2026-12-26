@@ -66,7 +66,7 @@ import { createApiPlacementRepository } from '../features/placement/infrastructu
 import { createApiLevelRepository } from '../features/level/infrastructure/ApiLevelRepository';
 import { createAccountUseCases } from '../features/profile/application/accountUseCases';
 import { patchSnapshotResources, resetSnapshotResources } from './hooks/useSnapshotResource';
-import { createExpoImagePicker, createExpoImageProcessor } from '../core/infrastructure/image/expoImage';
+import { createExpoImagePicker, createExpoImageProcessor, toUploadFile } from '../core/infrastructure/image/expoImage';
 import { createSocialUseCases, parseFriendsSnapshot } from '../features/social/application/socialUseCases';
 import { createGamificationUseCases } from '../features/gamification/application/gamificationUseCases';
 import { createStreakUseCases } from '../features/streak/application/streakUseCases';
@@ -307,7 +307,7 @@ export const useCases: UseCases = {
     () => new Date(),
   ),
   profile: createProfileUseCases(
-    createApiProfileRepository(clientFor('profile')),
+    createApiProfileRepository(clientFor('profile'), toUploadFile),
     createWatermelonSnapshotStore(getDatabase, 'profile.snapshot', parseProfile),
     createExpoImageProcessor(),
   ),
