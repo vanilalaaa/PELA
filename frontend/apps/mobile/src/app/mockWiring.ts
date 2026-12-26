@@ -3,6 +3,7 @@
  * `@pela/fixtures/mock` (luật dependency-cruiser). Bản production không có file này: metro.config.js trỏ
  * `app/mockWiring` sang `mockWiring.stub.ts` (trả null), nên server giả và công cụ dev không vào bundle.
  */
+import { AppState } from 'react-native';
 import { createApiClient } from '../core/infrastructure/http/createApiClient';
 import { createFakeServer, followDevMockMode, learnerStatsPort } from '../core/infrastructure/fakeServer';
 import {
@@ -43,10 +44,27 @@ import type { CreateMockWiring, DevMockMode } from './mockWiringTypes';
 const APP_REPORT_OFFLINE_SCENARIO = 'appReport.offline';
 const NETWORK_OFFLINE_SCENARIO = 'network.offline';
 const PROFILE_RELOAD_OFFLINE_SCENARIO = 'profile.reloadOffline';
+const WRITING_SUBMIT_IN_BACKGROUND_SCENARIO = 'writing.submitInBackground';
+/** Chờ tới khi app rời màn hình (Home, đổi app); app đang ở nền thì xong ngay. */
+function untilAppInBackground(): Promise<void> {
+  return new Promise((resolve) => {
+    if (AppState.currentState !== 'active') return resolve();
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') return;
+      sub.remove();
+      resolve();
+    });
+  });
+}
 const MOCK_MODES: readonly DevMockMode[] = ['normal', 'error', 'empty'];
 
 export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSessionExpired, getDatabase, getUseCases }) => {
-  const server = createFakeServer({ store: mockStore, latencyMs: () => pickMockLatency(Math.random()) });
+  // Độ trễ giả lập chờ bằng setTimeout, mà Android dừng hẹn giờ JS khi app ở nền. Mạng thật vẫn trả về lúc app ở nền, nên
+  // khi đó bỏ độ trễ để server giả cư xử giống vậy.
+  const server = createFakeServer({
+    store: mockStore,
+    latencyMs: () => (AppState.currentState === 'active' ? pickMockLatency(Math.random()) : 0),
+  });
   const community = communityModel(server);
   const learning = learningModel(server);
   const levels = levelModel(server, learning);
@@ -92,12 +110,18 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
   server.defineScenario({ id: APP_REPORT_OFFLINE_SCENARIO, description: 'Báo lỗi ứng dụng: mất mạng khi gửi (xếp hàng chờ)' });
   server.defineScenario({ id: NETWORK_OFFLINE_SCENARIO, description: 'Mất mạng: mọi yêu cầu tới server giả báo lỗi mạng (Bài học vào outbox)' });
   server.defineScenario({ id: PROFILE_RELOAD_OFFLINE_SCENARIO, description: 'Sửa hồ sơ: lưu được nhưng đọc lại hồ sơ báo lỗi mạng' });
+  server.defineScenario({
+    id: WRITING_SUBMIT_IN_BACKGROUND_SCENARIO,
+    description: 'Writing: giữ yêu cầu nộp bài tới khi app vào nền rồi mới trả (bật cùng writing.draftDeleted để 409 về lúc app ở nền)',
+  });
   const fetchFn: typeof server.fetch = (input, init) => {
     if (server.isScenario(NETWORK_OFFLINE_SCENARIO)) return Promise.reject(new TypeError('Network request failed'));
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     if (url.includes('/app-reports') && server.isScenario(APP_REPORT_OFFLINE_SCENARIO)) return Promise.reject(new TypeError('Network request failed'));
     const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
     const path = url.split('?')[0] ?? url;
+    if (method === 'POST' && path.endsWith('/practice/writing/submissions') && server.isScenario(WRITING_SUBMIT_IN_BACKGROUND_SCENARIO))
+      return untilAppInBackground().then(() => server.fetch(input, init));
     if (method === 'GET' && (path.endsWith('/profile/me') || path.endsWith('/account')) && server.isScenario(PROFILE_RELOAD_OFFLINE_SCENARIO))
       return Promise.reject(new TypeError('Network request failed'));
     return server.fetch(input, init);
