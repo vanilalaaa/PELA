@@ -3,7 +3,7 @@ import { createPelaClient } from '@pela/api-contract'
 import { describe, expect, it } from 'vitest'
 import { createApiListeningImportRepository } from './ApiListeningImportRepository'
 
-/** Bắt body của yêu cầu để kiểm đúng những gì client gửi lên (PATCH clip đã lưu chưa nhận topic/cefrLevel: API-40). */
+/** Bắt body của yêu cầu để kiểm đúng những gì client gửi lên (PATCH và tạo audio của bài đã lưu). */
 function capture() {
   const sent: { method: string; path: string; body: Record<string, unknown> | null }[] = []
   const clip = {
@@ -18,20 +18,31 @@ function capture() {
 }
 
 describe('ApiListeningImportRepository', () => {
-  it('PATCH /admin/listening/clips/{id}: chỉ gửi trường openapi nhận, không có topic hoặc cefrLevel', async () => {
+  it('PATCH /admin/listening/clips/{id}: chỉ gửi trường openapi nhận; topic, cefrLevel chỉ có khi đổi (API-40)', async () => {
     const { sent, repo } = capture()
-    await repo.updateClip('c1', {
+    const base = {
       title: 'Mới',
       voices: { A: 'Kore' },
       lines: [{ row: null, speaker: 'A', en: 'hi', vi: 'chao' }],
-      questions: [{ questionId: 'q1', text: 'Q?', options: ['a', 'b', 'c', 'd'], answer: 'A', explanation: 'x', evidenceLine: 0 }],
+      questions: [{ questionId: 'q1', text: 'Q?', options: ['a', 'b', 'c', 'd'], answer: 'A' as const, explanation: 'x', evidenceLine: 0 }],
       audioToken: 'tok',
-    })
-    expect(sent).toHaveLength(1)
+    }
+    await repo.updateClip('c1', base)
+    await repo.updateClip('c1', { ...base, topic: 'Work', cefrLevel: 'B1' })
+    expect(sent).toHaveLength(2)
     expect(sent[0]).toMatchObject({ method: 'PATCH', path: '/v1/admin/listening/clips/c1' })
-    const keys = Object.keys(sent[0]!.body!)
-    expect(keys.sort()).toEqual(['audioToken', 'lines', 'questions', 'title', 'voices'])
-    expect(keys).not.toContain('topic')
-    expect(keys).not.toContain('cefrLevel')
+    expect(Object.keys(sent[0]!.body!).sort()).toEqual(['audioToken', 'lines', 'questions', 'title', 'voices'])
+    expect(Object.keys(sent[1]!.body!).sort()).toEqual(['audioToken', 'cefrLevel', 'lines', 'questions', 'title', 'topic', 'voices'])
+    expect(sent[1]!.body).toMatchObject({ topic: 'Work', cefrLevel: 'B1' })
+  })
+
+  it('POST …/tts: gửi cefrLevel chỉ khi đang đổi cấp', async () => {
+    const { sent, repo } = capture()
+    const lines = [{ speaker: 'A', en: 'hi', vi: 'chao' }]
+    await repo.previewClipAudio('c1', { A: 'Kore' }, lines)
+    await repo.previewClipAudio('c1', { A: 'Kore' }, lines, 'B2')
+    expect(sent.map((r) => r.path)).toEqual(['/v1/admin/listening/clips/c1/tts', '/v1/admin/listening/clips/c1/tts'])
+    expect(Object.keys(sent[0]!.body!)).not.toContain('cefrLevel')
+    expect(sent[1]!.body).toMatchObject({ cefrLevel: 'B2' })
   })
 })

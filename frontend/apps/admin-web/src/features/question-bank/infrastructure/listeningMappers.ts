@@ -124,6 +124,7 @@ export function toSavedClip(dto: SavedClipDto): SavedClip {
     audioUrl: hasAudio ? dto.audioUrl! : null,
     hasAudio,
     retiredAt: dto.retiredAt ?? null,
+    version: dto.version ?? null,
   }
 }
 

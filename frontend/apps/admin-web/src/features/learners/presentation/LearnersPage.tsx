@@ -6,6 +6,7 @@ import { useRowSelection } from '@/core/hooks/useRowSelection'
 import { useTableUrlState, type TableUrlSchema } from '@/core/hooks/useTableUrlState'
 import { Avatar } from '@/core/ui/avatar'
 import { Button } from '@/core/ui/button'
+import { CopyButton } from '@/core/ui/copy-button'
 import { DataTable, type Column } from '@/core/ui/data-table/DataTable'
 import { DataTableToolbar } from '@/core/ui/data-table/DataTableToolbar'
 import { DropdownMenuItem } from '@/core/ui/dropdown-menu'
@@ -47,6 +48,8 @@ export function LearnersPage() {
   const [deleting, setDeleting] = useState<Learner | null>(null)
   const picked = rows.filter((r) => selection.selected.has(r.userId))
 
+  // Như biểu đồ cấp độ ở Dashboard: "A1 · Tập sự" (GAP-125).
+  const levelLabel = (level: string | null) => (level ? t('dashboard.levels.label', { level, rank: t(`dashboard.levels.rank.${level}`) }) : t('learners.list.noLevel'))
   const columns: Column<Learner>[] = [
     {
       id: 'fullName',
@@ -63,9 +66,37 @@ export function LearnersPage() {
       titleText: (r) => r.fullName,
       pinned: 'left',
     },
-    { id: 'email', header: t('learners.list.cols.email'), cell: (r) => r.email, sortable: true, truncate: true, width: '16rem', titleText: (r) => r.email },
+    {
+      id: 'email',
+      header: t('learners.list.cols.email'),
+      cell: (r) => (
+        <span className="flex min-w-0 items-center gap-1">
+          <span className="truncate">{r.email}</span>
+          <CopyButton text={r.email} label={t('learners.list.copyEmail', { email: r.email })} copiedMessage={t('learners.list.emailCopied')} failedMessage={t('learners.list.copyFailed')} />
+        </span>
+      ),
+      sortable: true,
+      truncate: true,
+      // 15.5rem để cả bảng vừa 1366px (UI-4) khi có nút sao chép; email dài cắt … kèm title, chép đủ bằng nút sao chép
+      width: '15.5rem',
+      titleText: (r) => r.email,
+    },
     { id: 'createdAt', header: t('learners.list.cols.registered'), cell: (r) => <span className="whitespace-nowrap">{formatDate(r.registeredAt)}</span>, sortable: true },
-    { id: 'cefrLevel', header: t('learners.list.cols.level'), cell: (r) => r.cefrLevel ?? t('learners.list.noLevel'), sortable: true },
+    {
+      id: 'cefrLevel',
+      header: t('learners.list.cols.level'),
+      // Chỉ hiện "A1" để bảng vừa 1366px (UI-4); tên hạng "A1 · Tập sự" ở tooltip và cho trình đọc màn hình (GAP-125)
+      cell: (r) =>
+        r.cefrLevel ? (
+          <span className="whitespace-nowrap" title={levelLabel(r.cefrLevel)} data-testid="level-cell">
+            <span aria-hidden="true">{r.cefrLevel}</span>
+            <span className="sr-only">{levelLabel(r.cefrLevel)}</span>
+          </span>
+        ) : (
+          <span className="whitespace-nowrap">{levelLabel(null)}</span>
+        ),
+      sortable: true,
+    },
     { id: 'lessonsCompleted', header: t('learners.list.cols.lessons'), cell: (r) => formatNumber(r.lessonsCompleted), align: 'right' },
     { id: 'status', header: t('learners.list.cols.status'), cell: (r) => <LearnerStatusCell learner={r} />, sortable: true },
   ]

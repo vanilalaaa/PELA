@@ -26,7 +26,8 @@ export interface ListeningImportPort {
   downloadTemplate(): Promise<string>
   getClip(clipId: string): Promise<SavedClip>
   updateClip(clipId: string, update: ClipUpdate): Promise<SavedClip>
-  previewClipAudio(clipId: string, voices: Record<string, string>, lines: { speaker: string; en: string; vi: string }[]): Promise<ClipAudioPreview>
+  /** `cefrLevel`: cấp mới khi đang đổi cấp (giọng đọc theo cấp); bỏ trống = cấp hiện tại của bài. */
+  previewClipAudio(clipId: string, voices: Record<string, string>, lines: { speaker: string; en: string; vi: string }[], cefrLevel?: string): Promise<ClipAudioPreview>
   retireClip(clipId: string): Promise<SavedClip>
 }
 

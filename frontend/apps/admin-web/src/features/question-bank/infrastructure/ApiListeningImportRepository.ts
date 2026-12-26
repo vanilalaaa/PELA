@@ -1,4 +1,4 @@
-import type { PelaClient } from '@pela/api-contract'
+import type { PelaClient, Schemas } from '@pela/api-contract'
 import { sendRequired } from '@/core/infrastructure/http/send'
 import type { ListeningImportPort } from '../application/ports'
 import { fromClipDraft, toImportJob, toLine, toSavedClip, type ImportJobDto } from './listeningMappers'
@@ -59,12 +59,12 @@ export function createApiListeningImportRepository(client: PelaClient): Listenin
       return toSavedClip(await sendRequired(() => client.GET('/admin/listening/clips/{clipId}', { params: { path: { clipId } } })))
     },
     async updateClip(clipId, update) {
-      return toSavedClip(await sendRequired(() => client.PATCH('/admin/listening/clips/{clipId}', { params: { path: { clipId } }, body: update })))
+      const body = { ...update, cefrLevel: update.cefrLevel as Schemas['CefrLevel'] | undefined }
+      return toSavedClip(await sendRequired(() => client.PATCH('/admin/listening/clips/{clipId}', { params: { path: { clipId } }, body })))
     },
-    async previewClipAudio(clipId, voices, lines) {
-      return sendRequired(() =>
-        client.POST('/admin/listening/clips/{clipId}/tts', { params: { path: { clipId } }, body: { voices, lines: lines.map((l) => toLine({ ...l, row: null })) } }),
-      )
+    async previewClipAudio(clipId, voices, lines, cefrLevel) {
+      const body = { voices, lines: lines.map((l) => toLine({ ...l, row: null })), ...(cefrLevel ? { cefrLevel: cefrLevel as Schemas['CefrLevel'] } : {}) }
+      return sendRequired(() => client.POST('/admin/listening/clips/{clipId}/tts', { params: { path: { clipId } }, body }))
     },
     async retireClip(clipId) {
       return toSavedClip(await sendRequired(() => client.POST('/admin/listening/clips/{clipId}/retire', { params: { path: { clipId } } })))

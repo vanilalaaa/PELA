@@ -16,6 +16,10 @@ export type ImportFailure =
   | { kind: 'regenerationRequired' }
   | { kind: 'clipRetired' }
   | { kind: 'clipMoved' }
+  | { kind: 'clipChanged' }
+  | { kind: 'ttsQuotaExhausted' }
+  | { kind: 'ttsBlocked' }
+  | { kind: 'ttsFailed' }
   | { kind: 'itemRetired' }
   | { kind: 'editViaClip' }
   | { kind: 'previewChanged' }
@@ -129,6 +133,14 @@ export function mapImportError(error: unknown): ImportFailure {
       return { kind: 'clipRetired' }
     case 'CLIP_MOVED':
       return { kind: 'clipMoved' }
+    case 'CLIP_CHANGED':
+      return { kind: 'clipChanged' }
+    // API-92: hết lượt trong ngày thì thử lại vô ích tới hôm sau; còn lại như 429 thường
+    case 'TTS_RATE_LIMITED':
+      return field<boolean>(details, 'dailyQuotaExhausted') === true ? { kind: 'ttsQuotaExhausted' } : { kind: 'rateLimited' }
+    // API-92: bộ lọc an toàn chặn thì gửi lại cùng lời thoại vẫn bị chặn, phải sửa lời thoại
+    case 'TTS_FAILED':
+      return field<string>(details, 'kind') === 'SAFETY_BLOCKED' ? { kind: 'ttsBlocked' } : { kind: 'ttsFailed' }
     case 'QUESTION_RETIRED':
       return { kind: 'itemRetired' }
     case 'EDIT_LISTENING_VIA_CLIP':
@@ -151,4 +163,4 @@ export function mapImportError(error: unknown): ImportFailure {
 
 /** Lỗi nên có nút tải lại (dữ liệu đã đổi bởi người khác hoặc ở tab khác). */
 export const needsReload = (f: ImportFailure) =>
-  f.kind === 'conflict' || f.kind === 'notEditable' || f.kind === 'notFound' || f.kind === 'previewChanged' || f.kind === 'clipMoved' || f.kind === 'itemRetired' || f.kind === 'clipRetired'
+  f.kind === 'conflict' || f.kind === 'notEditable' || f.kind === 'notFound' || f.kind === 'previewChanged' || f.kind === 'clipMoved' || f.kind === 'clipChanged' || f.kind === 'itemRetired' || f.kind === 'clipRetired'
