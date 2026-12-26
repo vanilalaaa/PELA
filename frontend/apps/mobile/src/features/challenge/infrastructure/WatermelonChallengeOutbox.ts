@@ -23,6 +23,13 @@ export function createWatermelonChallengeOutbox(getDatabase: () => Promise<Datab
         .fetch()
     )[0] ?? null;
 
+  /**
+   * created_at tăng ngặt (mili giây): `pending()` sắp theo created_at, nhiều dòng cùng mili giây (vd. chuyển hàng chờ cũ trong
+   * một lần ghi gộp) sẽ mất thứ tự (GAP-147). Cùng cách với `WatermelonAppReportOutbox`.
+   */
+  let lastStamp = 0;
+  const nextStamp = () => (lastStamp = Math.max(Date.now(), lastStamp + 1));
+
   const create = (db: Database, userId: string, s: ChallengeSubmission) =>
     db.get<Outbox>('outbox').prepareCreate((o) => {
       o.userId = userId;
@@ -32,6 +39,7 @@ export function createWatermelonChallengeOutbox(getDatabase: () => Promise<Datab
       o.payload = payloadOf(s) as unknown as Record<string, unknown>;
       o.status = 'pending';
       o.retryCount = 0;
+      o.createdAt = new Date(nextStamp());
     });
 
   /** Chuyển bài đang chờ ở localStorage sang bảng outbox, một lần cho mỗi người dùng, rồi xoá khoá cũ. */
