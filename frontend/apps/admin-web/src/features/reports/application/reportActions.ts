@@ -24,6 +24,36 @@ export function relatedItemPath(related: AppReport['related']): string | null {
 }
 
 /**
+ * Cột "Màn hình / phiên bản" của bảng báo lỗi (GAP-128): "Luyện nghe · v1.4.2" từ `context`; thiếu phần nào thì bỏ phần đó,
+ * thiếu cả hai thì null (bảng ghi "Không rõ").
+ */
+export function screenAndVersion(context: { screen: string; appVersion: string }): { screen: string | null; version: string | null } | null {
+  const screen = context.screen.trim() || null
+  const version = context.appVersion.trim() || null
+  return screen || version ? { screen, version } : null
+}
+
+/** Dòng "Phiên bản ứng dụng" ở drawer báo lỗi: "0.1.0 (android)"; thiếu nền tảng thì bỏ ngoặc; thiếu cả hai → null (hiện "Không rõ"). */
+export function appVersionText(context: { appVersion: string; platform: string }): string | null {
+  const version = context.appVersion.trim()
+  const platform = context.platform.trim()
+  if (!version) return platform ? `(${platform})` : null
+  return platform ? `${version} (${platform})` : version
+}
+
+/** Số dòng lịch sử report hiện sẵn trong drawer; còn lại mở bằng "Xem thêm n report" (Figma 986:78507). */
+export const HISTORY_COLLAPSED = 3
+
+/**
+ * "Lịch sử report của người này (n)" ở drawer (GAP-127): `items` là tối đa 10 report gần nhất server trả, `total` là tổng.
+ * Thu gọn thì hiện `HISTORY_COLLAPSED` dòng đầu; `onAccount` = còn report cũ hơn chỉ xem được ở trang tài khoản.
+ */
+export function reportHistoryView<T>(items: readonly T[], total: number, expanded: boolean): { shown: T[]; hidden: number; onAccount: boolean } {
+  const shown = expanded ? [...items] : items.slice(0, HISTORY_COLLAPSED)
+  return { shown, hidden: items.length - shown.length, onAccount: expanded && total > items.length }
+}
+
+/**
  * Người bị report đang bị đình chỉ mà report không kèm ngày hết hạn (server chưa có API-74): drawer hỏi chi tiết tài khoản để
  * biết "đến ngày nào" hay "vĩnh viễn".
  */

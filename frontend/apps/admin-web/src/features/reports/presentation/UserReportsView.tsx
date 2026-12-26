@@ -130,7 +130,7 @@ export function UserReportsView() {
           />
         }
       />
-      <UserReportDrawer reportId={reportId} onClose={closeReport} onBan={(r) => setDialog({ kind: 'ban', report: r, fromDrawer: true })} onIgnore={(r) => setDialog({ kind: 'ignore', report: r, fromDrawer: true })} />
+      <UserReportDrawer reportId={reportId} onClose={closeReport} onOpenReport={openReport} onBan={(r) => setDialog({ kind: 'ban', report: r, fromDrawer: true })} onIgnore={(r) => setDialog({ kind: 'ignore', report: r, fromDrawer: true })} />
       <BanReportDialog report={dialog?.kind === 'ban' ? dialog.report : null} onClose={() => setDialog(null)} onDone={dialog?.fromDrawer ? closeReport : undefined} />
       <IgnoreReportsDialog targets={bulkOpen ? picked : null} onClose={() => setBulkOpen(false)} onDone={selection.clear} />
       <IgnoreReportDialog report={dialog?.kind === 'ignore' ? dialog.report : null} onClose={() => setDialog(null)} onDone={dialog?.fromDrawer ? closeReport : undefined} />

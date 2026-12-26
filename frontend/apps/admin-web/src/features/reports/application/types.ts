@@ -80,6 +80,8 @@ export interface UserReportPage {
 export interface TargetAccount {
   status: TargetStatus
   suspendedUntil: string | null
+  /** Report VỀ người này, tối đa 10 gần nhất (`reportsAbout` của `GET /admin/users/{userId}`), `total` là tổng số (GAP-127). */
+  reportsAbout: { total: number; items: UserReport[] }
 }
 
 export interface BanResult {

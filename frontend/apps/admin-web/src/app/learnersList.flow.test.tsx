@@ -9,6 +9,9 @@ import { LearnersPage } from '@/features/learners/presentation/LearnersPage'
 import { TestProviders } from '@/test/TestProviders'
 import { vi as t } from '@/test/viText'
 
+const { notify } = vi.hoisted(() => ({ notify: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('@/core/ui/notify', () => ({ notify }))
+
 /** Danh sách Tài khoản người học đầu-cuối với server giả (app/ vì nối hạ tầng mock vào giao diện). Hôm nay = 03/12/2026. */
 const NOW = Date.parse('2026-12-03T05:00:00Z')
 
@@ -92,7 +95,7 @@ describe('Danh sách Tài khoản người học', () => {
     await screen.findByRole('table')
     await user.selectOptions(screen.getByLabelText(t('learners.list.level')), 'B1')
     expect(router.state.location.search).toBe('?cefrLevel=B1')
-    await waitFor(() => expect(dataRows().every((r) => within(r).queryAllByText('B1').length > 0)).toBe(true))
+    await waitFor(() => expect(dataRows().every((r) => within(r).queryAllByText(t('dashboard.levels.label', { level: 'B1', rank: t('dashboard.levels.rank.B1') })).length > 0)).toBe(true))
     await user.click(screen.getByRole('button', { name: t('table.sortBy', { column: t('learners.list.cols.name') }) }))
     expect(router.state.location.search).toContain('sort=fullName%3Aasc')
   })
@@ -159,5 +162,50 @@ describe('Danh sách Tài khoản người học', () => {
     list.mockRestore()
     await user.click(screen.getByRole('button', { name: t('common.retry') }))
     expect(await screen.findByRole('table')).toBeInTheDocument()
+  })
+
+  describe('sao chép email và nhãn bậc (GAP-125)', () => {
+    beforeEach(() => {
+      notify.success.mockClear()
+      notify.error.mockClear()
+    })
+    /** Gắn sau `setup()`: userEvent.setup() tự thay `navigator.clipboard` bằng bản giả của nó. */
+    const stubClipboard = (writeText: (text: string) => Promise<void>) => Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+
+    it('cấp độ chỉ hiện "A1" cho vừa 1366px; "A1 · Tập sự" ở tooltip và cho trình đọc màn hình; chưa xếp thì "Chưa xếp"', async () => {
+      const { mock } = setup('/learners?pageSize=50')
+      await screen.findByRole('table')
+      const all = (await mock.learners.list({ q: '', status: null, cefrLevel: null, from: null, to: null, sort: null, page: 1, pageSize: 50 })).items
+      const leveled = all.find((l) => l.cefrLevel)!
+      const full = t('dashboard.levels.label', { level: leveled.cefrLevel, rank: t(`dashboard.levels.rank.${leveled.cefrLevel}`) })
+      const cell = within(rowOf(leveled.fullName)).getByTestId('level-cell')
+      expect(cell).toHaveAttribute('title', full)
+      expect(within(cell).getByText(leveled.cefrLevel!)).toHaveAttribute('aria-hidden', 'true')
+      expect(within(cell).getByText(full)).toHaveClass('sr-only')
+      const none = all.find((l) => !l.cefrLevel)
+      if (none) expect(within(rowOf(none.fullName)).getByText(t('learners.list.noLevel'))).toBeInTheDocument()
+    })
+
+    it('bấm nút sao chép: chép đúng email, báo "Đã sao chép email.", không mở trang chi tiết', async () => {
+      const writeText = vi.fn(async (_text: string) => undefined)
+      const { router, mock } = setup()
+      stubClipboard(writeText)
+      await screen.findByRole('table')
+      const first = (await mock.learners.list({ q: '', status: null, cefrLevel: null, from: null, to: null, sort: null, page: 1, pageSize: 20 })).items[0]!
+      fireEvent.click(within(rowOf(first.fullName)).getByRole('button', { name: t('learners.list.copyEmail', { email: first.email }) }))
+      await waitFor(() => expect(notify.success).toHaveBeenCalledWith(t('learners.list.emailCopied')))
+      expect(writeText).toHaveBeenCalledWith(first.email)
+      expect(router.state.location.pathname).toBe('/learners')
+    })
+
+    it('trình duyệt từ chối sao chép: báo lỗi, không báo đã sao chép', async () => {
+      const { mock } = setup()
+      stubClipboard(async () => Promise.reject(new Error('denied')))
+      await screen.findByRole('table')
+      const first = (await mock.learners.list({ q: '', status: null, cefrLevel: null, from: null, to: null, sort: null, page: 1, pageSize: 20 })).items[0]!
+      fireEvent.click(within(rowOf(first.fullName)).getByRole('button', { name: t('learners.list.copyEmail', { email: first.email }) }))
+      await waitFor(() => expect(notify.error).toHaveBeenCalledWith(t('learners.list.copyFailed')))
+      expect(notify.success).not.toHaveBeenCalled()
+    })
   })
 })

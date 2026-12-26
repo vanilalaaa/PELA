@@ -40,6 +40,20 @@ export interface MockServerOptions {
    * thì lưu trả 409 `IMPORT_PREVIEW_CHANGED` và không lưu gì, như backend (#51). Test dùng để chen bản sửa vào đúng lúc.
    */
   whileSaving?: () => Promise<void>
+  /**
+   * Chạy khi PATCH bài đã lưu sắp chuyển nhóm (đổi topic hoặc level), trước khi "khóa nhóm". Bài bị chuyển nhóm ở nơi khác trong
+   * lúc này thì PATCH trả 409 `CLIP_MOVED` (details null) và không lưu gì, như backend (API-40). Test dùng để chen lần chuyển vào.
+   */
+  whileMoving?: (clipId: string) => Promise<void>
+  /**
+   * Chạy trước mỗi lần đọc một bài đã lưu (GET …/clips/{clipId}). Test dùng để mô phỏng Admin khác sửa bài giữa lúc mở form và
+   * lúc lưu: trang sửa đọc lại bài ngay trước khi lưu hoặc tạo audio (GAP-130), nên bản sửa chen vào đúng lần đọc đó.
+   */
+  beforeClipRead?: (clipId: string) => Promise<void>
+  /** Chạy đầu mỗi PATCH bài đã lưu: chen bản sửa của Admin khác vào giữa lần đọc lại trước khi lưu và PATCH (API-93). */
+  beforeClipPatch?: (clipId: string) => Promise<void>
+  /** `false`: như server trước API-93, bài không có `version` (mặc định `true`). */
+  clipVersions?: boolean
   /** Mặc định `AUDIO_MATCH`. */
   audioMatch?: AudioMatch
   /** Job chuyển queued → processing → preview_ready theo từng mốc này (ms). */
@@ -56,6 +70,10 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
   const latency = options.latencyMs ?? 0
   const ttsMs = options.ttsMs ?? 0
   const whileSaving = options.whileSaving
+  const whileMoving = options.whileMoving
+  const beforeClipRead = options.beforeClipRead
+  const beforeClipPatch = options.beforeClipPatch
+  const clipVersions = options.clipVersions ?? true
   const audioMatch = options.audioMatch ?? AUDIO_MATCH
   const queuedMs = options.jobQueuedMs ?? 0
   const processingMs = options.jobProcessingMs ?? 0
@@ -114,7 +132,21 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
   const getJob = (id: string) => d().jobs[id]
   const notFound = (code: string) => fail(404, code, code)
 
+  /**
+   * Như `ClipVersion` của backend (API-93): băm nội dung Admin sửa được, không tính `orderIndex` và URL audio. Dùng djb2 cho gọn,
+   * chỉ cần đổi khi nội dung đổi.
+   */
+  const versionOf = (c: SavedClipDto): string => {
+    const text = JSON.stringify([c.title, c.topic, c.cefrLevel, c.status, c.audioFingerprint ?? null, Object.entries(c.voices).sort(), c.lines, c.questions])
+    let h = 5381
+    for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0
+    return `v${(h >>> 0).toString(16)}`
+  }
+  const withVersion = (c: SavedClipDto): SavedClipDto => (clipVersions ? { ...c, version: versionOf(c) } : c)
   const savedDto = (id: string): SavedClipDto | undefined => d().saved[id]?.dto
+  /** 409 `CLIP_CHANGED` khi bài đã khác `baseVersion` (API-93); không gửi `baseVersion` thì không so. */
+  const changedSince = (c: SavedClipDto, baseVersion: string | undefined) =>
+    baseVersion && baseVersion !== versionOf(c) ? fail(409, 'CLIP_CHANGED', 'CLIP_CHANGED', { current: { topic: c.topic, cefrLevel: c.cefrLevel, orderIndex: c.orderIndex } }) : null
 
   async function route(req: Request): Promise<Response> {
     const url = new URL(req.url)
@@ -140,12 +172,17 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
     if (method === 'PATCH' && path === '/admin/listening/clips/order') return reorder((await req.json().catch(() => ({}))) as { topic?: string; cefrLevel?: string; clipIds?: string[] })
     if ((m = path.match(/^\/admin\/listening\/clips\/([^/]+)$/))) {
       if (method === 'GET') {
+        await beforeClipRead?.(m[1]!)
         const c = savedDto(m[1]!)
-        return c ? reply(200, c) : notFound('CLIP_NOT_FOUND')
+        return c ? reply(200, withVersion(c)) : notFound('CLIP_NOT_FOUND')
       }
-      if (method === 'PATCH') return patchClip(m[1]!, (await req.json()) as ClipPatch)
+      if (method === 'PATCH') {
+        const patch = (await req.json()) as ClipPatch
+        await beforeClipPatch?.(m[1]!)
+        return patchClip(m[1]!, patch)
+      }
     }
-    if ((m = path.match(/^\/admin\/listening\/clips\/([^/]+)\/tts$/)) && method === 'POST') return clipTts(m[1]!, (await req.json()) as { voices: Record<string, string>; lines: Schemas['ListeningLineDraft'][] })
+    if ((m = path.match(/^\/admin\/listening\/clips\/([^/]+)\/tts$/)) && method === 'POST') return clipTts(m[1]!, (await req.json()) as { cefrLevel?: string; voices: Record<string, string>; lines: Schemas['ListeningLineDraft'][] })
     if ((m = path.match(/^\/admin\/listening\/clips\/([^/]+)\/retire$/)) && method === 'POST') return retire(m[1]!)
 
     if (method === 'GET' && path === '/admin/question-bank') return listQuestionBank(url.searchParams)
@@ -227,6 +264,19 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
     return reply(200, jobDto(j!))
   }
 
+  /**
+   * Lỗi TTS như backend (API-92), chọn theo mã trong mã bài/tiêu đề: TTS429 → 429 TTS_RATE_LIMITED (chờ 60 giây), TTSQUOTA → 429 hết
+   * lượt trong ngày (không có Retry-After), TTSBLOCK → 503 TTS_FAILED SAFETY_BLOCKED, TTSFAIL → 503 TTS_FAILED UPSTREAM_ERROR.
+   */
+  function ttsFailure(text: string): Response | null {
+    const has = (codes: readonly string[]) => codes.some((c) => text.includes(c))
+    if (has(adminData.ttsQuotaCodes)) return fail(429, 'TTS_RATE_LIMITED', 'TTS_RATE_LIMITED', { kind: 'RATE_LIMITED', dailyQuotaExhausted: true })
+    if (has(adminData.ttsRateLimitCodes)) return fail(429, 'TTS_RATE_LIMITED', 'TTS_RATE_LIMITED', { kind: 'RATE_LIMITED', dailyQuotaExhausted: false, retryAfterSeconds: 60 }, { 'Retry-After': '60' })
+    if (has(adminData.ttsBlockedCodes)) return fail(503, 'TTS_FAILED', 'TTS_FAILED', { kind: 'SAFETY_BLOCKED' })
+    if (has(adminData.ttsFailCodes)) return fail(503, 'TTS_FAILED', 'TTS_FAILED', { kind: 'UPSTREAM_ERROR' })
+    return null
+  }
+
   async function generateTts(id: string, clipIndex: number): Promise<Response> {
     const j = getJob(id)
     const blocked = editable(j)
@@ -238,7 +288,8 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
     const issues = validateListeningClip(clip.draft, rules(), clipIndex)
     if (issues.length > 0) return fail(422, 'LISTENING_CLIP_INVALID', 'LISTENING_CLIP_INVALID', { issues })
     const code = clip.draft.clipCode
-    if (adminData.ttsRateLimitCodes.some((c) => code.includes(c))) return fail(429, 'TOO_MANY_REQUESTS', 'TOO_MANY_REQUESTS', {}, { 'Retry-After': '60' })
+    const ttsError = ttsFailure(code)
+    if (ttsError?.status === 429) return ttsError
 
     const fingerprint = fingerprintOf(clip.draft)
     const prevAudio = clip.audio
@@ -246,10 +297,10 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
     await sleep(ttsMs)
     // Ghi vào bài hiện đang ở vị trí đó (PATCH trong lúc chờ có thể đã dựng lại danh sách bài).
     const target = j!.clips[clipIndex] ?? clip
-    if (adminData.ttsFailCodes.some((c) => code.includes(c))) {
+    if (ttsError) {
       target.audio = prevAudio ? { ...prevAudio, state: 'failed', error: 'TTS_FAILED' } : { fingerprint: '', durationSec: 0, audioUrl: '', ttsModel: adminData.ttsModel, state: 'failed', error: 'TTS_FAILED' }
       store.save()
-      return fail(500, 'INTERNAL_ERROR', 'TTS_FAILED')
+      return ttsError
     }
     const durationSec = Math.max(2, Math.ceil(transcriptChars(clip.draft) / 14))
     const audioUrl = beepDataUri()
@@ -348,22 +399,47 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
 
   interface ClipPatch {
     title?: string
+    topic?: string
+    cefrLevel?: string
     voices?: Record<string, string>
     lines?: Schemas['ListeningLineDraft'][]
     questions?: { questionId: string; text?: string; options?: string[]; answer?: string; explanation?: string; evidenceLine?: number | null }[]
     audioToken?: string
+    baseVersion?: string
   }
 
   const savedFingerprint = (c: SavedClipDto) => fingerprintOf({ cefrLevel: c.cefrLevel, voices: c.voices, lines: c.lines.map((l) => ({ row: null, speaker: l.speaker ?? '', en: l.en ?? '', vi: l.vi ?? '' })) })
   const hasAudio = (c: SavedClipDto) => !!c.audioUrl && !c.audioUrl.startsWith('pending://') && Object.keys(c.voices).length > 0
 
-  function patchClip(id: string, patch: ClipPatch): Response {
+  /** Bài đang phát hành và đã ngừng của một nhóm (topic + level), theo `orderIndex`. */
+  const groupOf = (topic: string, cefrLevel: string) =>
+    Object.values(d().saved)
+      .filter((s) => s.dto.topic === topic && s.dto.cefrLevel === cefrLevel)
+      .sort((a, b) => a.dto.orderIndex - b.dto.orderIndex)
+
+  /**
+   * Như `JdbcListeningClipAdapter.move`: bài xuống cuối nhóm mới (max `orderIndex` + 1, kể cả bài đã ngừng), nhóm cũ đánh số
+   * lại 1..n liền mạch; câu hỏi đi theo bài.
+   */
+  function moveClip(stored: { dto: SavedClipDto }, topic: string, cefrLevel: string) {
+    const from = { topic: stored.dto.topic, cefrLevel: stored.dto.cefrLevel }
+    stored.dto.orderIndex = Math.max(0, ...groupOf(topic, cefrLevel).map((s) => s.dto.orderIndex)) + 1
+    stored.dto.topic = topic
+    stored.dto.cefrLevel = cefrLevel as SavedClipDto['cefrLevel']
+    groupOf(from.topic, from.cefrLevel).forEach((s, i) => (s.dto.orderIndex = i + 1))
+  }
+
+  async function patchClip(id: string, patch: ClipPatch): Promise<Response> {
     const stored = d().saved[id]
     if (!stored) return notFound('CLIP_NOT_FOUND')
     const c = stored.dto
     if (c.status === 'retired') return fail(409, 'CLIP_RETIRED', 'CLIP_RETIRED')
+    const stale = changedSince(c, patch.baseVersion)
+    if (stale) return stale
     const next: SavedClipDto = structuredClone(c)
     if (patch.title !== undefined) next.title = patch.title
+    if (patch.topic != null) next.topic = patch.topic.trim()
+    if (patch.cefrLevel != null) next.cefrLevel = patch.cefrLevel.trim().toUpperCase() as SavedClipDto['cefrLevel']
     if (patch.voices) next.voices = { ...patch.voices }
     if (patch.lines) next.lines = patch.lines.map((l) => ({ row: null, speaker: l.speaker ?? '', en: l.en ?? '', vi: l.vi ?? '' }))
     for (const q of patch.questions ?? []) {
@@ -398,23 +474,40 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
       next.audioFingerprint = token.fingerprint
       next.ttsModel = adminData.ttsModel
     }
-    stored.dto = next
+    if (next.topic !== c.topic || next.cefrLevel !== c.cefrLevel) {
+      const source = `${c.topic}\u001f${c.cefrLevel}`
+      await whileMoving?.(id)
+      const current = d().saved[id]!.dto
+      // So lại sau khi khóa như backend: có `baseVersion` thì báo CLIP_CHANGED, không thì CLIP_MOVED. Không lưu gì.
+      const changed = changedSince(current, patch.baseVersion)
+      if (changed) return changed
+      if (`${current.topic}\u001f${current.cefrLevel}` !== source) return fail(409, 'CLIP_MOVED', 'CLIP_MOVED', null)
+      const { topic, cefrLevel } = next
+      stored.dto = { ...next, topic: c.topic, cefrLevel: c.cefrLevel, orderIndex: c.orderIndex }
+      moveClip(stored, topic, cefrLevel)
+    } else {
+      stored.dto = next
+    }
     store.save()
-    return reply(200, next)
+    return reply(200, withVersion(stored.dto))
   }
 
-  async function clipTts(id: string, body: { voices: Record<string, string>; lines: Schemas['ListeningLineDraft'][] }): Promise<Response> {
+  async function clipTts(id: string, body: { cefrLevel?: string; voices: Record<string, string>; lines: Schemas['ListeningLineDraft'][] }): Promise<Response> {
     const stored = d().saved[id]
     if (!stored) return notFound('CLIP_NOT_FOUND')
     const lines = body.lines.map((l) => ({ row: null, speaker: l.speaker ?? '', en: l.en ?? '', vi: l.vi ?? '' }))
     const speakers = speakersOf({ lines })
     const missing = speakers.find((s) => !(body.voices[s] ?? '').trim())
     if (missing) return fail(422, 'VOICE_REQUIRED', 'VOICE_REQUIRED', { speaker: missing })
-    const draft = { cefrLevel: stored.dto.cefrLevel, voices: body.voices, lines }
-    const issues = validateListeningClip({ clipCode: id, row: null, title: stored.dto.title, topic: stored.dto.topic, cefrLevel: stored.dto.cefrLevel, voices: body.voices, lines, questions: [] }, rules(), 0).filter((i) => i.code !== 'NO_QUESTIONS')
+    // Cấp mới khi đang đổi cấp; bỏ trống = cấp hiện tại (giọng đọc theo cấp, AS-16).
+    const cefrLevel = body.cefrLevel ? body.cefrLevel.trim().toUpperCase() : stored.dto.cefrLevel
+    const draft = { cefrLevel, voices: body.voices, lines }
+    const issues = validateListeningClip({ clipCode: id, row: null, title: stored.dto.title, topic: stored.dto.topic, cefrLevel, voices: body.voices, lines, questions: [] }, rules(), 0).filter((i) => i.code !== 'NO_QUESTIONS')
     if (issues.length > 0) return fail(422, 'LISTENING_CLIP_INVALID', 'LISTENING_CLIP_INVALID', { issues })
-    if (adminData.ttsRateLimitCodes.some((c) => stored.dto.title.includes(c))) return fail(429, 'TOO_MANY_REQUESTS', 'TOO_MANY_REQUESTS', {}, { 'Retry-After': '60' })
+    const ttsError = ttsFailure(stored.dto.title)
+    if (ttsError?.status === 429) return ttsError
     await sleep(ttsMs)
+    if (ttsError) return ttsError
     const fingerprint = fingerprintOf(draft)
     const durationSec = Math.max(2, Math.ceil(transcriptChars({ lines }) / 14))
     const audioToken = `tok-${fingerprint}`
@@ -432,7 +525,7 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
       stored.dto.questions.forEach((q) => (q.status = 'retired'))
       store.save()
     }
-    return reply(200, stored.dto)
+    return reply(200, withVersion(stored.dto))
   }
 
   function listQuestionBank(q: URLSearchParams): Response {
