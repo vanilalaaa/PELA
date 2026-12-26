@@ -14,6 +14,7 @@ erDiagram
         varchar cefr_level
         varchar timezone
         int failed_login_count
+        timestamptz failed_login_window_started_at
         timestamptz locked_until
         timestamptz suspended_until
         varchar suspend_reason
@@ -112,11 +113,33 @@ erDiagram
         timestamptz resolved_at
         timestamptz created_at
     }
-    USERS ||--o{ STREAK : "user_id"
+    GAMIFICATION_RECORD {
+        varchar source PK
+        uuid source_id PK
+        uuid item_id
+        uuid user_id FK
+        int rating
+        int stars_added
+        timestamptz completed_at
+        timestamptz recorded_at
+    }
+    MILESTONE {
+        uuid milestone_id PK
+        uuid user_id FK
+        varchar kind
+        jsonb payload
+        timestamptz created_at
+        timestamptz seen_at
+    }
+    LEADERBOARD_REFRESH {
+        date period_start PK
+        timestamptz computed_at PK
+    }
+    USERS ||--o| STREAK : "user_id"
     USERS ||--o{ STREAK_DAY : "user_id"
     USERS ||--o{ USER_BADGE : "user_id"
     BADGE ||--o{ USER_BADGE : "badge_id"
-    USERS ||--o{ USER_STATS : "user_id"
+    USERS ||--o| USER_STATS : "user_id"
     USERS ||--o{ STAR_EVENT : "user_id"
     USERS ||--o{ LEADERBOARD_ENTRY : "user_id"
     USERS ||--o{ USER_DAILY_ACTIVITY : "user_id"
@@ -127,3 +150,5 @@ erDiagram
     USERS ||--o{ USER_REPORT : "reporter_id"
     USERS ||--o{ USER_REPORT : "target_id"
     USERS ||--o{ USER_REPORT : "resolved_by"
+    USERS ||--o{ GAMIFICATION_RECORD : "user_id"
+    USERS ||--o{ MILESTONE : "user_id"

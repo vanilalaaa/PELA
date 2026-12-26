@@ -6,17 +6,18 @@ sequenceDiagram
     participant GEN as Rule-based Item Generator
     participant DB as Supabase PostgreSQL
     L->>App: Start Final Test (online only)
-    App->>API: POST /v1/topics/{id}/final-test/start
+    App->>API: POST /v1/topics/{topicId}/final-test/start
     API->>DB: topic_progress (not locked, attempts remaining)
     API->>DB: Vocabulary of the Topic
     API->>GEN: build 20 random items from the Topic's words
+    API->>DB: INSERT final_test_attempt (in_progress, unlock_cycle, attempt_number)
     API-->>App: 20 questions (new set every attempt)
     L->>App: Answer
-    App->>API: POST /v1/topics/{id}/final-test/{attempt}/submit (raw answers)
+    App->>API: POST /v1/topics/{topicId}/final-test/{attemptId}/submit (raw answers)
     API->>DB: INSERT answer_log, compute the score on the server
-    API->>DB: INSERT final_test_attempt (unlock_cycle, attempt_number)
+    API->>DB: UPDATE final_test_attempt (submitted, score, passed)
     alt score >= 80%
-        API->>DB: topic_progress = completed, unlock the next Topic or level
+        API->>DB: topic_progress = completed, unlock the next Topic, or the next level when all published Topics are completed
         API->>DB: Review cards for all Topic words: in pool, due today
         API->>DB: Words with error_count >= 2: EF = 2.18 (AS-13)
         API-->>App: Passed, next Topic unlocked (no Stars, BR-10)

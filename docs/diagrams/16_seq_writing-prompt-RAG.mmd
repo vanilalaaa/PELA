@@ -11,9 +11,11 @@ sequenceDiagram
     L->>App: Choose a topic, tap "Let AI create a new prompt"
     App->>RAG: POST /v1/practice/writing/prompts/generate {topic}
     RAG->>RAG: Check daily limit (default 10)
-    RAG->>EMB: embed(topic + learner CEFR level + interests)
-    alt Embedding error or timeout
-        RAG->>QB: Active prompt of same topic + level, not yet attempted (BR-7)
+    opt Within the daily limit
+        RAG->>EMB: embed(topic + learner CEFR level + interests)
+    end
+    alt Daily limit reached, embedding error or timeout
+        RAG->>QB: Active prompt of same topic + level, not yet attempted if any (BR-7)
         RAG-->>App: prompt_source = bank
     else Embedding ready
         RAG->>VDB: Cache lookup: active, same topic + level + type,<br/>similarity ≥ 0.92, not served to learner in 14 days
@@ -24,18 +26,22 @@ sequenceDiagram
         else Cache miss
             RAG->>VDB: Top-5 active Writing prompts, filtered by topic + level (iterative scan)
             VDB-->>RAG: similar prompts + similarity
-            alt Top-1 < 0.65
+            alt Top-1 < 0.65, or less than 2 s of the 4 s budget left
                 RAG->>QB: curated prompt of same topic + level (BR-7)
                 RAG-->>App: prompt_source = bank
-            else Top-1 ≥ 0.65
+            else Top-1 ≥ 0.65 and enough time left
                 RAG->>LLM: constrained prompt + 5 examples + CEFR (keep task type, word range)
-                alt Timeout or invalid JSON
+                alt Timeout, provider error or invalid JSON
                     RAG->>QB: curated prompt of same topic + level (BR-7)
                     RAG-->>App: prompt_source = bank
                 else Valid JSON
                     LLM-->>RAG: {prompt, task_type, min_words, max_words}
                     RAG->>SAF: toxicity / profanity check (BR-15)
-                    alt Rejected
+                    opt Passed the content filter
+                        RAG->>EMB: embed(new prompt)
+                        RAG->>VDB: Compare with curated prompts (near copy if ≥ 0.95)
+                    end
+                    alt Rejected by the filter, or a near copy
                         RAG->>QB: curated prompt of same topic + level
                         RAG-->>App: prompt_source = bank
                     else Passed

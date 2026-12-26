@@ -31,7 +31,7 @@ Xử lý ở đâu: **Figma** = nhờ chỉnh thiết kế · **Code** = làm tr
 | FLOW-16 | Thuật ngữ cấp bậc | [09.5 Survey · Trình độ](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=703-30807), [14 Placed Lower](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=615-15060), [28 Profile](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=659-18734) | Bậc 1 lúc là "Tập sự" (09.5), lúc là "Học việc" (14); 09.5 có 5 lựa chọn trong khi Profile ghi "Bậc 3/6"; SRS chỉ dùng CEFR A1–C2 | SRS 4.1.1 (cefr_level), BR-19 | thấp | **Đã chốt:** 6 tên bậc ứng A1–C2 trong i18n (`cefr.tier.*`: Tập sự, Học việc, Thợ học nghề, Thợ lành nghề, Chuyên gia, Bậc thầy), dùng thống nhất ở Profile, Placement, Đổi cấp. **Cập nhật 18/11:** câu tự đánh giá 09.5 theo Figma — 6 lựa chọn A1–C2, có tên bậc, huy chương và mô tả khả năng | Figma (sửa chữ) + Code (i18n) | đã duyệt |
 | FLOW-17 | Streak | [33d Restore · Before](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=667-28062) | "Bắt đầu lại từ 0" bỏ lượt khôi phục, không thể hoàn tác, không có xác nhận | Quy tắc UI (thao tác phá huỷ), BR-27 | thấp | ConfirmDialog trước khi bỏ khôi phục | Code (cần duyệt) | đã duyệt |
 | FLOW-18 | Lesson | 20b Incorrect | Không có thông báo khi sai 3 lần liên tiếp (máy coi như qua, hiện đáp án) | BR-21 | thấp | Dùng AnswerExplanationSheet sẵn có với chữ riêng cho lần thứ 3 | Code | đã duyệt |
-| FLOW-19 | Báo cáo tiến độ | [28 Profile](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=659-18734) | Không có màn báo cáo tiến độ học: chọn khoảng ngày, thẻ tóm tắt (từ đã thuộc, từ còn yếu, điểm Writing TB, sao, streak), danh sách theo ngày bấm vào xem chi tiết | PELA-RPT-1 (mở từ Profile, hiện ≤ 3 giây, chỉ xem của mình) | B | Thêm màn "Báo cáo tiến độ" mở từ 28 Profile, bố cục thẻ + danh sách cuộn theo PELA-RPT-1 | Figma | đã duyệt |
+| FLOW-19 | Báo cáo tiến độ | [28 Profile](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=659-18734) | Không có màn báo cáo tiến độ học: chọn khoảng ngày, thẻ tóm tắt (từ đã thuộc, từ còn yếu, điểm Writing TB, sao, streak), danh sách theo ngày bấm vào xem chi tiết | PELA-RPT-1 (mở từ Profile, hiện ≤ 3 giây, chỉ xem của mình) | B | Thêm màn "Báo cáo tiến độ" mở từ 28 Profile, bố cục thẻ + danh sách cuộn theo PELA-RPT-1. **Bản sau** (SRS v4.3.2 mục 1.4): Release 1.0 ẩn lối vào | Figma | đã duyệt |
 | FLOW-20 | Writing | [39 Hub](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=631-17361) | Hub chỉ có 3 bài gần nhất ("Lịch sử bài đã nộp" kèm điểm); chưa có màn lịch sử đầy đủ, xu hướng điểm và các loại lỗi hay gặp | UC-10 A1, Writing.History.List (OpenAPI đã có `GET /practice/writing/submissions`) | trung | Thêm route WritingHistory (danh sách + biểu đồ xu hướng + ≤ 3 loại lỗi), mở từ "Xem tất cả" ở Hub | Figma + Code | đã duyệt |
 
 Đã có ở design-gaps (không ghi lặp): Weekly Challenge GAP-1 · offline/đồng bộ GAP-2 · báo lỗi app GAP-3 · màn câu hỏi Final Test GAP-4 · quên mật khẩu từ Login GAP-5 · khoá đăng nhập/chờ xoá GAP-6 · OTP hết hạn GAP-7 · nút Apple GAP-8 · Daily đã làm hôm nay GAP-9 · Writing chờ chấm lại GAP-10 · AI tạo đề GAP-11 · loading/rỗng/lỗi GAP-12 · hộp thư GAP-14.
@@ -88,7 +88,7 @@ flowchart LR
   PR[28 Profile] --> FR[34 Friends] --> OP[29 Other Profile] --> MN[29c Menu] --> RP[30 Report] & BL[31 Block]
   FR --> RQ[34b Requests]
   PR --> BD[32 Badges]
-  PR --> RPT[Báo cáo tiến độ FLOW-19]
+  PR --> RPT[Báo cáo tiến độ FLOW-19 · bản sau]
   PR --> ST[33 Streak]
   PR --> SE[42 Settings] --> NT[42b] & BK[42c Blocked] & EP[43] & PW[44] & EM[45] & DL[46 Xoá → 46b] & CR[47 Đổi cấp]
   CR --> RT[47b → 47c → 47d]
@@ -131,7 +131,7 @@ Params có kiểu; id do server/client cấp. Màn kết quả nằm trong route
 | WritingHistory | – | Root | FLOW-20 (chưa có frame) |
 | Streak | – | Root (mở từ thông báo) | 33, 33c, 33d |
 | Badges | – | Root | 32 |
-| ProgressReport | `{ from?, to? }` | Root | FLOW-19 (chưa có frame) |
+| ProgressReport | `{ from?, to? }` | Root | FLOW-19 (chưa có frame, bản sau) |
 | Friends | – | Root | 34 |
 | FriendRequests | – | Root (mở từ thông báo) | 34b |
 | UserProfile | `{ userId }` | Root | 29, 29b, 29c |

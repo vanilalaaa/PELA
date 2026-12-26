@@ -38,7 +38,7 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
 - **Tách từ theo nghĩa (sense) cho từ nhiều nghĩa cùng từ loại — sau R1.0.**
 - **Đồng bộ Challenge làm offline (UC-21 A1, BR-23):** app sinh phiên offline bằng `composeChallenge` + `generateItems`
   với seed = fnv1a32("{userId}:{date}:{type}") và session_id = `deterministicQuestionId(seed, 0)`. Backend nhận
-  phiên này qua `POST /sync/push` (`offlineSession`, 19/12/2026); mobile chưa gửi. Nhiễu của app offline phải lấy từ cùng kho từ cấp hiện tại
+  phiên này qua `POST /sync/push` (`offlineSession`, 19/12/2026); mobile đã sinh và gửi. Nhiễu của app offline phải lấy từ cùng kho từ cấp hiện tại
   thì mới ra đúng bộ câu như server.
 - **Lô 4 (11/12/2026) - backend xong K8, K9, K10 (ADR 0008):**
   - K8: `/practice/hub` trả `challenge.type` của hôm nay (Chủ nhật thiếu từ thì `daily`).
@@ -76,6 +76,9 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
   sau đúng 1 lượt với `attempt_number = 1`; trượt lượt cuối của chu kỳ thì `status = 'locked'`, ghi lại `locked_at`.
   API Topic / Final Test trả `remaining_attempts` và tiến độ `stars_earned_since_lock`/`final_test.unlock_stars` (x/30).
   Phần mở lượt khi đủ sao đã có ở `AccumulateFinalTestUnlockStarsUseCase`.
+
+- **Báo cáo tiến độ học tập (PELA-RPT-1):** tính năng của bản sau (SRS v4.3.2 mục 1.4). Dữ liệu nguồn đã được lưu; còn thiếu API
+  tổng hợp, màn báo cáo và thiết kế Figma (FLOW-19). Mobile đã ẩn thẻ ở màn Hồ sơ, còn giữ route `ProgressReport` (màn tạm).
 
 ## Identity / Account
 
@@ -200,7 +203,8 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
   - **Admin-web cần đổi theo:** tên tham số/response ở các dòng "admin-web cần đổi" trong `docs/api-requests.md`.
   - **Cần nhóm làm:** tạo bucket `vocabulary-media` (ADR 0010).
 - **Lệch so với yêu cầu admin-web (API-34, 36, 41–49):** xem mục "Đối chiếu lô G" trong `docs/api-requests.md`.
-- **Ánh xạ khảo sát (UC-18 bước 4, API-32):** chưa làm. Job `writing_file` xong ở P15 (ADR 0015, V32); V27–V33 chưa chạy trên Supabase dev (kiểm 22/12/2026). Xoá ảnh báo lỗi (DI-7) đã làm ở lô 2.
+- **Quản lý lộ trình và ánh xạ khảo sát trên Admin web (UC-18, API-32):** tính năng của bản sau (SRS v4.3.2). Backend đã có API;
+  Release 1.0 nạp lộ trình bằng `tools/content/import_roadmap.py`. Job `writing_file` xong ở P15 (ADR 0015, V32); V27–V33 chưa chạy trên Supabase dev (kiểm 22/12/2026). Xoá ảnh báo lỗi (DI-7) đã làm ở lô 2.
 - **Luồng B (22/12/2026):** API-26, 30, 31, 33, 34, 35, 39, 40 xong backend. Dấu vân tay audio nay gồm cả cấp CEFR (AS-16), nên
   audio nháp của job `preview_ready` tạo trước bản này sẽ báo `out_of_date` và phải sinh lại; bài đã lưu không bị ảnh hưởng.
 - **BR-14, sửa đề đồng thời:** `PATCH /admin/question-bank/{id}` và retire khoá dòng, kiểm lại trạng thái / số từ / nội dung theo bản
@@ -221,8 +225,8 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
     `/history` đã có `scoreTrend` và `topIssueCategories` (Writing.History.List).
 - **Xoá nháp không kiểm phiên bản:** máy A xoá thì bản máy B vừa sửa cũng mất, không lưu vào `sync_conflict`.
 - **Sync (UC-14, P14A):** backend xong 19/12/2026 (V28, ADR 0014). Còn lại:
-  - Mobile chuyển outbox sang `push`, kéo bằng `pull` (phần việc ở ADR 0014, mục Hệ quả).
-  - Sau khi mobile chuyển: `POST /lessons/{id}/complete` bỏ qua `completedAt`. Trước đó vẫn chỉnh lùi giờ trong 3 ngày được.
+  - Mobile đã gửi outbox qua `push` và kéo bằng `pull`.
+  - Chưa làm: `POST /lessons/{id}/complete` bỏ qua `completedAt`. Trước đó vẫn chỉnh lùi giờ trong 3 ngày được.
   - Cài đặt của người dùng (giao diện, ngôn ngữ, nhắc học…) không có trong hợp đồng sync; đổi khi có mạng qua endpoint riêng.
   - Phiên Challenge do app sinh: `source` (`due_review`, `weak`, `new_vocab`) chưa đối chiếu với thẻ thật đến hạn lúc làm bài.
   - Mốc đồng bộ (K36) theo `deviceId` do client cấp: đổi `deviceId` thì né được, còn chặn 3 ngày (ADR 0014).
