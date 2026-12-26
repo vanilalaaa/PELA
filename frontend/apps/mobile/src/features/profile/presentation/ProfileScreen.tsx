@@ -182,22 +182,6 @@ export function ProfileScreen() {
         )}
       </View>
 
-      {/* Báo cáo tiến độ (FLOW-19, màn tạm) */}
-      <Pressable
-        onPress={() => nav.navigate('ProgressReport')}
-        accessibilityRole="button"
-        accessibilityLabel={`${t('profile.report.title')}. ${t('profile.report.body')}`}
-        style={({ pressed }) => [...card, styles.report, pressed ? { opacity: 0.85 } : null]}
-        testID="profile-report"
-      >
-        <PelaIcon name="Checklist" size={32} />
-        <View style={styles.flex}>
-          <Text style={[theme.typeScale.h3, { color: theme.colors.textPrimary }]}>{t('profile.report.title')}</Text>
-          <Text style={[theme.typeScale.caption, { color: theme.colors.textSecondary }]}>{t('profile.report.body')}</Text>
-        </View>
-        <UIIcon name="CaretRight" size={20} color={theme.colors.iconDefault} />
-      </Pressable>
-
       {/* RankLadder 582:12303 */}
       <View style={[styles.card, theme.elevation.xs, { backgroundColor: theme.colors.bgSurface, gap: 12, padding: 16 }]}>
         <View style={styles.rowHead}>
@@ -319,7 +303,6 @@ const styles = StyleSheet.create({
   featured: { flexDirection: 'row', justifyContent: 'center', gap: 12, paddingVertical: 4 },
   featuredItem: { flex: 1, maxWidth: 92, alignItems: 'center', gap: 4 },
   emptyPins: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 24, padding: 16, gap: 12, alignItems: 'center' },
-  report: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16, minHeight: 72 },
   ladder: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
   ladderItem: { width: '31.5%', alignItems: 'center', gap: 6, paddingHorizontal: 6, paddingVertical: 10, borderRadius: 16 },
   ladderItemWide: { width: '48.5%' },
