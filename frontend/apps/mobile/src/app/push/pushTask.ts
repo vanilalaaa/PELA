@@ -3,7 +3,7 @@ import * as TaskManager from 'expo-task-manager';
 import { initI18n } from '../../core/infrastructure/i18n';
 import { parsePushData, pushText } from '../../features/settings/application/push';
 import { presentPush, showPushWhileForeground } from '../../features/settings/infrastructure/ExpoPush';
-import { markRemoteChange } from '../../core/application/autoRefresh';
+import { markDataChanged } from '../../core/application/autoRefresh';
 import { useCases } from '../container';
 
 /**
@@ -21,7 +21,7 @@ TaskManager.defineTask<Notifications.NotificationTaskPayload>(PUSH_TASK, async (
   const message = await useCases.push.messageToShow(fields);
   if (!message) return;
   // Server vừa đổi dữ liệu: màn đang mở (khi app về từ nền) hay màn vào sau tải lại ngay, không chờ hết giới hạn.
-  markRemoteChange();
+  markDataChanged();
   const i18n = initI18n();
   const t = (key: string, params?: Record<string, string>) => i18n.t(key, params);
   try {

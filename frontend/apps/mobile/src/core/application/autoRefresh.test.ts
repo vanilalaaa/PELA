@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AUTO_REFRESH_MIN_INTERVAL_MS, createAutoRefresh, createRefreshGate, markRemoteChange, shouldAutoRefresh } from './autoRefresh';
+import { AUTO_REFRESH_MIN_INTERVAL_MS, createAutoRefresh, createRefreshGate, markDataChanged, shouldAutoRefresh } from './autoRefresh';
 
 function clock(start = 1_000_000) {
   let t = start;
@@ -23,7 +23,7 @@ describe('giới hạn tải lại tự động', () => {
     const c = clock();
     const gate = createRefreshGate(c.now);
     gate.markLoaded('friends');
-    markRemoteChange();
+    markDataChanged();
     expect(gate.isFresh('friends')).toBe(false);
     gate.markLoaded('friends');
     expect(gate.isFresh('friends')).toBe(true);
@@ -31,7 +31,7 @@ describe('giới hạn tải lại tự động', () => {
     const load = vi.fn(async () => true);
     const r = createAutoRefresh(c.now);
     await r.auto(load);
-    markRemoteChange();
+    markDataChanged();
     await r.auto(load);
     expect(load).toHaveBeenCalledTimes(2);
   });

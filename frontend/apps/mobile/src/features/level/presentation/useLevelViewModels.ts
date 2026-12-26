@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, AppState } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { onlineManager } from '@tanstack/react-query';
-import { useFocusEffect } from '@react-navigation/native';
 import { useUseCases } from '../../../app/UseCasesContext';
+import { useRefreshOnFocus } from '../../../app/hooks/useRefreshOnFocus';
 import { useSession } from '../../../app/session/sessionStore';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { resetSnapshotResources } from '../../../app/hooks/useSnapshotResource';
@@ -30,28 +30,27 @@ export function useChangeLevelViewModel() {
   const [localInProgress, setLocalInProgress] = useState<CefrLevel | null>(null);
   const [singleFlight] = useState(createSingleFlight);
 
-  const load = useCallback(async () => {
+  // Đã có tổng quan thì màn vẫn hiện nó khi tải lại lỗi (màn chỉ hiện lỗi khi chưa có `overview`).
+  const load = useCallback(async (): Promise<boolean> => {
     setError(null);
     const local = userId ? await level.resume(userId) : null;
     setLocalInProgress(local?.test.targetLevel ?? null);
     if (!onlineManager.isOnline()) {
       setError('offline');
-      return;
+      return false;
     }
     try {
       const o = await level.getOverview();
       setOverview(o);
       setTarget((t) => pickTarget(t, o));
+      return true;
     } catch (e) {
       setError(errKind(e));
+      return false;
     }
   }, [level, userId]);
 
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-    }, [load]),
-  );
+  const { refresh } = useRefreshOnFocus(load);
 
   const inProgressTarget = overview?.inProgress?.targetLevel ?? localInProgress;
   const run = (onStarted: () => void, goal: CefrLevel | null) =>
@@ -88,7 +87,7 @@ export function useChangeLevelViewModel() {
     cooldown: overview ? inCooldown(overview) : false,
     inProgressTarget,
     canStart: overview ? canStartLevelUp(overview) || inProgressTarget !== null : false,
-    retry: () => void load(),
+    retry: () => void refresh(),
     start: (onStarted: () => void, explicit?: CefrLevel) => run(onStarted, startGoal({ inProgressTarget, explicit, target })),
     /** "Làm tiếp" của `LEVEL_UP_CONFLICT`: mở lượt dở của đúng cấp server báo. */
     resumeAt: (onStarted: () => void, level: CefrLevel) => run(onStarted, startGoal({ inProgressTarget, explicit: level, target, resume: true })),

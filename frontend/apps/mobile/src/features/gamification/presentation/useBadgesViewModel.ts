@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useFocusEffect } from '@react-navigation/native';
 import { useUseCases } from '../../../app/UseCasesContext';
+import { useRefreshOnFocus } from '../../../app/hooks/useRefreshOnFocus';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { applyPins, groupBadges, pinSaveFailure, pinnedIds, togglePin } from '../application/badgeRules';
 import type { Badge } from '../application/types';
@@ -18,19 +18,18 @@ export function useBadgesViewModel() {
   const [toast, setToast] = useState<{ value: BadgesToast; nonce: number } | null>(null);
   const show = (value: BadgesToast) => setToast((t) => ({ value, nonce: (t?.nonce ?? 0) + 1 }));
 
-  const load = useCallback(async () => {
+  // Đã có huy hiệu thì tải lại vẫn hiện danh sách đang có (trạng thái `ready` theo `badges`), kể cả khi lỗi.
+  const load = useCallback(async (): Promise<boolean> => {
     setError(null);
     try {
       setBadges(await gamification.getBadges());
+      return true;
     } catch (e) {
       setError((e as { status?: number } | null)?.status === 0 ? 'offline' : 'unknown');
+      return false;
     }
   }, [gamification]);
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-    }, [load]),
-  );
+  const { refresh } = useRefreshOnFocus(load);
   useEffect(() => {
     if (online && error) void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -59,7 +58,7 @@ export function useBadgesViewModel() {
   return {
     status: badges ? ('ready' as const) : error ? (online ? ('unknown' as const) : ('offline' as const)) : ('loading' as const),
     online,
-    retry: load,
+    retry: refresh,
     groups,
     active,
     selectCategory: setCategory,

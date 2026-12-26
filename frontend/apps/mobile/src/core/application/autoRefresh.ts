@@ -5,14 +5,14 @@
  */
 export const AUTO_REFRESH_MIN_INTERVAL_MS = 5000;
 
-/** Số lần server báo có thay đổi (push vừa đến) trong lần chạy này. */
+/** Số lần dữ liệu server vừa đổi (push đến, người dùng vừa ghi) trong lần chạy này. */
 let remoteChanges = 0;
 
 /**
- * Server vừa báo có thay đổi (push đến, kể cả lúc app ở nền): mọi lần tải lại tự động kế tiếp không bị giới hạn, để vào màn hay
- * mở app từ thông báo thấy ngay dữ liệu mới.
+ * Dữ liệu server vừa đổi: push đến (kể cả lúc app ở nền) hoặc người dùng vừa ghi ở màn khác. Mọi lần tải lại tự động kế tiếp
+ * không bị giới hạn, để vào màn hay mở app từ thông báo thấy ngay dữ liệu mới.
  */
-export function markRemoteChange(): void {
+export function markDataChanged(): void {
   remoteChanges += 1;
 }
 

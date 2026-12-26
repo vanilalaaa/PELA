@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
-import { useFocusEffect } from '@react-navigation/native';
 import { useUseCases } from '../../../app/UseCasesContext';
+import { useRefreshOnFocus } from '../../../app/hooks/useRefreshOnFocus';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useSession } from '../../../app/session/sessionStore';
 import type { LoadError } from '../../../core/application/snapshot';
@@ -19,26 +19,26 @@ function useCatalog<T>(fetcher: ((userId: string, level: CefrLevel) => Promise<L
   const [state, setState] = useState<CatalogState<T>>({ kind: 'loading' });
   const [retrying, setRetrying] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<boolean> => {
     if (!fetcher || !userId || !level) {
       setState({ kind: 'error', error: 'unknown' });
-      return;
+      return false;
     }
     try {
       const r = await fetcher(userId, level);
       setState({ kind: 'ready', data: r.data, stale: r.stale });
+      return !r.stale;
     } catch (e) {
       const kind = toListeningError(e).kind;
-      setState({ kind: 'error', error: kind === 'network' ? (online ? 'network' : 'offline') : 'unknown' });
+      const error = kind === 'network' ? (online ? 'network' : 'offline') : 'unknown';
+      // Đã có danh sách thì tải lại lỗi vẫn giữ, chỉ đánh dấu là dữ liệu cũ.
+      setState((s) => (s.kind === 'ready' ? { ...s, stale: true } : { kind: 'error', error }));
+      return false;
     }
   }, [fetcher, userId, level, online]);
 
-  // Tải lại mỗi lần màn lấy lại tiêu điểm: số sao tốt nhất đổi sau khi làm xong một bài.
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-    }, [load]),
-  );
+  // Tải lại khi màn lấy lại tiêu điểm hoặc app về từ nền: số sao tốt nhất đổi sau khi làm xong một bài.
+  useRefreshOnFocus(load);
 
   const retry = useCallback(async () => {
     setRetrying(true);

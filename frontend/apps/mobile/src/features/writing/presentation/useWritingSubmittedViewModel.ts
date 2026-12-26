@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
-import { useFocusEffect } from '@react-navigation/native';
 import { useUseCases } from '../../../app/UseCasesContext';
+import { useRefreshOnFocus } from '../../../app/hooks/useRefreshOnFocus';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useSession } from '../../../app/session/sessionStore';
 import { hasMoreHistory, mergeHistoryPage, settleSubmittedDrafts, toWritingError } from '../application';
@@ -30,7 +30,7 @@ export function useWritingSubmittedViewModel(onDraftsRestored?: () => void) {
   const requestId = useRef(0);
   const loadingMore = useRef(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<boolean> => {
     const id = ++requestId.current;
     loadingMore.current = false;
     try {
@@ -41,24 +41,22 @@ export function useWritingSubmittedViewModel(onDraftsRestored?: () => void) {
           if (n > 0) onDraftsRestored?.();
         });
       }
-      if (id !== requestId.current) return;
+      if (id !== requestId.current) return true;
       const data = mergeHistoryPage(null, page);
       last.current = data;
       setState({ kind: 'ready', data });
       setStale(false);
       setMore('idle');
+      return true;
     } catch (e) {
-      if (id !== requestId.current) return;
+      if (id !== requestId.current) return false;
       if (last.current) setStale(true);
       else setState({ kind: 'error', error: failed(e, online) });
+      return false;
     }
   }, [writing, writingDrafts, userId, online, onDraftsRestored]);
 
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-    }, [load]),
-  );
+  const { refresh } = useRefreshOnFocus(load);
 
   const loadMore = useCallback(async () => {
     const current = last.current;
@@ -82,8 +80,8 @@ export function useWritingSubmittedViewModel(onDraftsRestored?: () => void) {
 
   const retry = useCallback(() => {
     if (!last.current) setState({ kind: 'loading' });
-    void load();
-  }, [load]);
+    void refresh();
+  }, [refresh]);
 
   return {
     state,
