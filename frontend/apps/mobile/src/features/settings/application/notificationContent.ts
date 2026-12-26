@@ -1,10 +1,13 @@
 import type { AppNotification } from './types';
 
-/** Đích khi chạm một thông báo; tên route khớp RootStackParamList (lớp application không import navigation). */
+/**
+ * Đích khi chạm một thông báo; tên route khớp RootStackParamList (lớp application không import navigation). Hộp thư nằm ở
+ * stack gốc nên màn của stack Luyện tập (Kết quả chấm) mở qua `PracticeDetour`, Back quay về hộp thư.
+ */
 export type NotificationTarget =
   | { route: 'Friends'; params: { tab: 'requests' } | undefined }
-  | { route: 'Main'; params: { screen: 'Leaderboard' | 'Roadmap'; params?: { topicId: string } } }
-  | { route: 'WritingResult'; params: { submissionId: string } }
+  | { route: 'Main'; params: { screen: 'Leaderboard' } | { screen: 'Roadmap'; params?: { topicId: string } } }
+  | { route: 'PracticeDetour'; params: { screen: 'WritingResult'; params: { submissionId: string } } }
   | { route: 'Badges'; params: undefined };
 
 export interface NotificationContent {
@@ -35,7 +38,7 @@ export function describeNotification(n: Pick<AppNotification, 'type' | 'payload'
       return { kind: 'friend_overtake', params, target: { route: 'Main', params: { screen: 'Leaderboard' } }, hasActor: true };
     case 'writing_graded': {
       const submissionId = str(n.payload.submissionId);
-      return { kind: 'writing_graded', params, target: submissionId ? { route: 'WritingResult', params: { submissionId } } : null, hasActor: false };
+      return { kind: 'writing_graded', params, target: submissionId ? { route: 'PracticeDetour', params: { screen: 'WritingResult', params: { submissionId } } } : null, hasActor: false };
     }
     case 'badge_earned':
       return { kind: 'badge_earned', params, target: { route: 'Badges', params: undefined }, hasActor: false };
