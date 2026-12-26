@@ -8,7 +8,11 @@ export type NotificationTarget =
   | { route: 'Friends'; params: { tab: 'requests' } | undefined }
   | { route: 'Main'; params: { screen: 'Leaderboard' } | { screen: 'Roadmap'; params?: { topicId: string } } }
   | { route: 'PracticeDetour'; params: { screen: 'WritingResult'; params: { submissionId: string } } }
-  | { route: 'Badges'; params: undefined };
+  | { route: 'Badges'; params: undefined }
+  // Ba đích dưới chỉ dùng cho thông báo đẩy (FLOW-12): nhắc học, sắp mất streak, và loại cần tra hộp thư.
+  | { route: 'ChallengeSession'; params: { type: 'daily' } }
+  | { route: 'Streak'; params: undefined }
+  | { route: 'NotificationInbox'; params: undefined };
 
 export interface NotificationContent {
   /** Khóa i18n `settings.inbox.type.<kind>`; loại lạ dùng `generic`. */
@@ -57,4 +61,26 @@ export function describeNotification(n: Pick<AppNotification, 'type' | 'payload'
 export function mergeNotificationPages(current: AppNotification[], next: AppNotification[]): AppNotification[] {
   const seen = new Set(current.map((n) => n.notificationId));
   return [...current, ...next.filter((n) => !seen.has(n.notificationId))];
+}
+
+export interface InboxView {
+  items: AppNotification[];
+  total: number;
+  unread: number;
+  /** Số trang đã tải (1 = mới có trang đầu). */
+  pages: number;
+  /** Đã tải thêm trang mà trang đầu trên server có thông báo chưa hiện: hiện nút "Có thông báo mới". */
+  hasNewer: boolean;
+}
+
+/**
+ * Áp trang đầu vừa tải lại (vào lại màn, app về từ nền, push đến) lên hộp thư đang hiện. Mới có trang đầu thì thay hẳn, để
+ * thông báo mới hiện lên đầu. Đã cuộn tải thêm trang thì giữ danh sách và vị trí cuộn, cập nhật số chưa đọc, và bật `hasNewer`
+ * khi trang đầu có thông báo chưa có trong danh sách (đã bật thì giữ tới khi người dùng bấm nút).
+ */
+export function applyInboxRefresh(current: InboxView, firstPage: { items: AppNotification[]; total: number; unreadCount: number }): InboxView {
+  if (current.pages <= 1) return { items: firstPage.items, total: firstPage.total, unread: firstPage.unreadCount, pages: 1, hasNewer: false };
+  const shown = new Set(current.items.map((n) => n.notificationId));
+  const hasNewer = current.hasNewer || firstPage.items.some((n) => !shown.has(n.notificationId));
+  return { ...current, unread: firstPage.unreadCount, hasNewer };
 }

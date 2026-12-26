@@ -102,4 +102,13 @@ describe('server giả Settings', () => {
     expect(about).toMatchObject({ lang: 'en', termsUrl: null, privacyUrl: null, supportEmail: null });
     expect((await repo.getAbout('vi')).termsUrl).not.toBeNull();
   });
+
+  it('thiết bị: PUT lưu token, sai platform bị 422, DELETE không lỗi kể cả khi chưa đăng ký', async () => {
+    const { repo } = await setup();
+    await expect(repo.registerDevice('dev-1', { platform: 'android', pushToken: 'tok' })).resolves.toBeUndefined();
+    await expect(repo.registerDevice('dev-1', { platform: 'android', pushToken: null })).resolves.toBeUndefined();
+    await expect(repo.registerDevice('dev-1', { platform: 'web' as never, pushToken: null })).rejects.toMatchObject({ status: 422 });
+    await expect(repo.unregisterDevice('dev-1')).resolves.toBeUndefined();
+    await expect(repo.unregisterDevice('dev-2')).resolves.toBeUndefined();
+  });
 });

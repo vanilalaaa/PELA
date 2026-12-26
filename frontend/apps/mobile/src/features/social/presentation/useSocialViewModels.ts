@@ -3,6 +3,9 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useUseCases } from '../../../app/UseCasesContext';
 import { useSnapshotResource } from '../../../app/hooks/useSnapshotResource';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
+import { useRefreshOnFocus } from '../../../app/hooks/useRefreshOnFocus';
+import { markDataChanged } from '../../../core/application/autoRefresh';
+import { affectsFriends } from '../../settings/application/push';
 import type { FriendsSnapshot } from '../application/socialUseCases';
 import {
   mapSocialError,
@@ -37,9 +40,20 @@ type Tab = 'friends' | 'requests';
  * từ 2 ký tự). Thao tác ghi cập nhật lạc quan, lỗi thì hoàn tác. Chỉ thực hiện khi có mạng.
  */
 export function useFriendsViewModel(initialTab: Tab = 'friends') {
-  const { social, profile } = useUseCases();
+  const { social, profile, push } = useUseCases();
   const online = useOnlineStatus();
   const res = useSnapshotResource('friends', social.snapshots, social.loadFriends);
+  // Đang mở màn mà có lời mời hoặc chấp nhận kết bạn đến: tải lại ngay (app đang mở nên không có lần focus hay về từ nền nào).
+  const refreshFriends = res.refresh;
+  useFocusEffect(
+    useCallback(
+      () =>
+        push.onInboxPush((message) => {
+          if (affectsFriends(message)) void refreshFriends();
+        }),
+      [push, refreshFriends],
+    ),
+  );
   const [tab, setTab] = useState<Tab>(initialTab);
   const [initial, setInitial] = useState(initialTab);
   if (initial !== initialTab) {
@@ -222,20 +236,20 @@ export function useUserProfileViewModel(userId: string) {
   const [blocked, setBlocked] = useState(false);
   const { toast, show, clear } = useToastState();
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<boolean> => {
     try {
       setProfile(await social.getPublicProfile(userId));
       setStatus('ready');
+      return true;
     } catch (e) {
       const kind = mapSocialError(e);
-      setStatus(kind === 'notFound' ? 'notFound' : kind === 'offline' ? 'offline' : 'error');
+      // Không còn xem được (bị chặn, tài khoản xóa) thì báo; lỗi mạng khi đã có hồ sơ thì giữ hồ sơ đang hiện.
+      if (kind === 'notFound') setStatus('notFound');
+      else setStatus((s) => (s === 'ready' ? 'ready' : kind === 'offline' ? 'offline' : 'error'));
+      return false;
     }
   }, [social, userId]);
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-    }, [load]),
-  );
+  const { refresh } = useRefreshOnFocus(load);
   useEffect(() => {
     if (online && (status === 'offline' || status === 'error')) void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -248,6 +262,7 @@ export function useUserProfileViewModel(userId: string) {
       await action();
       if (next) setProfile({ ...profile, ...next });
       if (success) show(success);
+      markDataChanged();
       await myProfile.snapshots.clear().catch(() => undefined);
       await social.snapshots.clear().catch(() => undefined);
     } catch (e) {
@@ -266,7 +281,7 @@ export function useUserProfileViewModel(userId: string) {
     busy,
     canWrite: online && !busy,
     blocked,
-    retry: load,
+    retry: refresh,
     toast,
     clearToast: clear,
     add: () => {
@@ -278,6 +293,7 @@ export function useUserProfileViewModel(userId: string) {
           const r = await social.sendRequest(profile.userId);
           setProfile({ ...profile, relation: r.relation, requestId: r.requestId });
           show(r.relation === 'friend' ? { key: 'nowFriends', name: profile.fullName } : { key: 'sent' });
+          markDataChanged();
           await myProfile.snapshots.clear().catch(() => undefined);
           await social.snapshots.clear().catch(() => undefined);
         } catch (e) {
@@ -304,6 +320,7 @@ export function useUserProfileViewModel(userId: string) {
       setBusy(true);
       try {
         await social.block(profile.userId);
+        markDataChanged();
         await myProfile.snapshots.clear().catch(() => undefined);
         await social.snapshots.clear().catch(() => undefined);
         setBlocked(true);
@@ -376,19 +393,18 @@ export function useBlockedViewModel() {
   const [toast, setToast] = useState<{ name: string; nonce: number } | null>(null);
   const [error, setError] = useState<SocialError | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<boolean> => {
     try {
       setItems(await social.listBlocked());
       setStatus('ready');
+      return true;
     } catch (e) {
-      setStatus(mapSocialError(e) === 'offline' ? 'offline' : 'unknown');
+      // Đã có danh sách thì tải lại lỗi vẫn giữ danh sách đang hiện.
+      setStatus((s) => (s === 'ready' ? 'ready' : mapSocialError(e) === 'offline' ? 'offline' : 'unknown'));
+      return false;
     }
   }, [social]);
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-    }, [load]),
-  );
+  const { refresh: refreshBlocked } = useRefreshOnFocus(load);
   useEffect(() => {
     if (online && status !== 'ready' && status !== 'loading') void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -400,7 +416,7 @@ export function useBlockedViewModel() {
     items: items ?? [],
     busy,
     error,
-    retry: load,
+    retry: refreshBlocked,
     toast,
     clearToast: () => setToast(null),
     unblock: async (card: UserCard) => {

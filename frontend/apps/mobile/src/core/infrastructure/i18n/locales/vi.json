@@ -93,7 +93,8 @@
     "scenariosHint": "Kịch bản server giả: bấm để bật/tắt (mất khi tải lại app). Đặt lại server giả xóa bài nộp, lượt chấm, phiên đăng nhập và tắt mọi kịch bản.",
     "scenarioOn": "Bật",
     "scenarioOff": "Tắt",
-    "resetFakeServer": "Đặt lại server giả"
+    "resetFakeServer": "Đặt lại server giả",
+    "resetPushAsked": "Đặt lại cờ hỏi quyền thông báo"
   },
   "dbCheck": {
     "title": "Kiểm tra DB (dev)",
@@ -1796,11 +1797,14 @@
         "writingFeedback": "Kết quả chấm luyện viết, báo cáo đã xử lý"
       },
       "remindTimeValue": "Giờ nhắc {{time}}",
-      "systemHint": "Bạn có thể tắt hẳn thông báo đẩy trong Cài đặt của điện thoại."
+      "systemHint": "Bạn có thể tắt hẳn thông báo đẩy trong Cài đặt của điện thoại.",
+      "permissionOff": "Thông báo đang tắt trong cài đặt điện thoại nên PELA chưa gửi được nhắc học và tin từ bạn bè.",
+      "permissionOpen": "Bật"
     },
     "inbox": {
       "markAll": "Đọc tất cả",
       "loadMore": "Xem thêm",
+      "showNewer": "Có thông báo mới",
       "unread": "Chưa đọc",
       "someone": "Một người bạn",
       "emptyTitle": "Chưa có thông báo",
@@ -1958,6 +1962,17 @@
       "draftCopy_other": "{{count}} bản nháp Writing đã được cập nhật từ máy chủ. Nội dung trước đó trên máy được giữ thành các bản nháp riêng. Vui lòng mở danh sách nháp để xem lại.",
       "draftHeld_one": "{{count}} bản nháp Writing chưa lưu được lên máy chủ. Nháp vẫn còn trên máy. Vui lòng mở và lưu lại sau.",
       "draftHeld_other": "{{count}} bản nháp Writing chưa lưu được lên máy chủ. Các nháp vẫn còn trên máy. Vui lòng mở và lưu lại sau."
+    }
+  },
+  "push": {
+    "channel": "Thông báo PELA",
+    "daily_reminder": {
+      "title": "Đến giờ học hôm nay",
+      "body": "Vài phút ôn bài giúp bạn giữ nhịp học."
+    },
+    "streak_at_risk": {
+      "title": "Streak của bạn sắp mất",
+      "body": "Vui lòng học một bài trước 24:00 để giữ streak."
     }
   }
 }

@@ -85,6 +85,8 @@ import { createSyncUseCases } from '../features/sync/application/syncUseCases';
 import { createSyncOutbox } from '../features/sync/application/outboxRecords';
 import { createApiSyncPushSource } from '../features/sync/infrastructure/ApiSyncPushSource';
 import { createWatermelonDeviceIdStore } from '../features/sync/infrastructure/WatermelonDeviceIdStore';
+import { createPushUseCases } from '../features/settings/application/push';
+import { createExpoPushPort } from '../features/settings/infrastructure/ExpoPush';
 import { createWatermelonOutboxRows } from '../features/sync/infrastructure/WatermelonOutboxRows';
 import { createWatermelonSyncRejections } from '../features/sync/infrastructure/WatermelonSyncRejections';
 import { applyCanonical } from '../core/application/canonical';
@@ -232,6 +234,17 @@ export async function clearLearningSnapshotsForDev(): Promise<void> {
   ]);
 }
 
+/** Cùng deviceId cho đồng bộ (`POST /sync/push`) và push (`PUT /devices/{deviceId}`), như openapi yêu cầu. */
+const deviceIdStore = createWatermelonDeviceIdStore(getDatabase, () => idGenerator.newId());
+const settingsRepository = createApiSettingsRepository(clientFor('settings'));
+const PUSH_ASKED_KEY = 'push.permissionAsked';
+
+/** Chỉ dùng ở DevUiKit (__DEV__): xóa riêng cờ "đã hỏi quyền thông báo" để thử lại hộp hỏi quyền ở Home. */
+export async function resetPushAskedForDev(): Promise<void> {
+  if (!__DEV__) return;
+  await (await getDatabase()).localStorage.remove(PUSH_ASKED_KEY);
+}
+
 const authUseCases = createAuthUseCases(createApiAuthRepository(clientFor('auth')), tokenStore, googleIdentityForAuth());
 
 /** Use case của mọi tính năng, đã tiêm repository (mock hoặc API). */
@@ -337,7 +350,19 @@ export const useCases: UseCases = {
   leaderboard: createLeaderboardUseCases(createApiLeaderboardRepository(clientFor('leaderboard')), (key) =>
     createWatermelonSnapshotStore(getDatabase, `leaderboard.${key}`, parseLeaderboard),
   ),
-  settings: createSettingsUseCases(createApiSettingsRepository(clientFor('settings')), createWatermelonAppReportOutbox(getDatabase), idGenerator),
+  settings: createSettingsUseCases(settingsRepository, createWatermelonAppReportOutbox(getDatabase), idGenerator),
+  push: createPushUseCases({
+    push: createExpoPushPort(Platform.OS),
+    devices: settingsRepository,
+    deviceId: deviceIdStore,
+    asked: {
+      wasAsked: async () => (await (await getDatabase()).localStorage.get<unknown>(PUSH_ASKED_KEY)) === true,
+      markAsked: async () => (await getDatabase()).localStorage.set(PUSH_ASKED_KEY, true),
+    },
+    recentNotifications: async () => (await settingsRepository.listNotifications(1, 20)).items,
+    markRead: (ids) => settingsRepository.markNotificationsRead({ ids }),
+    hasSession: async () => (await tokenStore.get()) !== null,
+  }),
   sync: createSyncUseCases({
     source: createApiSyncPullSource(clientFor('sync')),
     // Nháp Writing bị pull đổi khi trên máy còn nội dung server chưa có: giữ thành nháp riêng và báo (UC-14 E1).
@@ -346,7 +371,7 @@ export const useCases: UseCases = {
     isOnline: () => onlineManager.isOnline(),
     push: {
       source: createApiSyncPushSource(clientFor('sync')),
-      deviceId: createWatermelonDeviceIdStore(getDatabase, () => idGenerator.newId()),
+      deviceId: deviceIdStore,
       outbox: createSyncOutbox(createWatermelonOutboxRows(getDatabase), {
         lesson: (userId, input, fate) => useCases.lesson.applySyncFate(userId, input, fate),
         challenge: (userId, submission, fate) => useCases.challenge.applySyncFate(userId, submission, fate),

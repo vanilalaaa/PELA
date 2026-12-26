@@ -1,15 +1,27 @@
 import React, { useCallback, useState } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Screen, ScreenHeader, SettingsGroup, SettingsRow, SettingsSwitchRow, Switch, TimePickerSheet, Toast } from '../../../core/ui/components';
+import { Button, InlineAlert, Screen, ScreenHeader, SettingsGroup, SettingsRow, SettingsSwitchRow, Switch, TimePickerSheet, Toast } from '../../../core/ui/components';
 import { PelaIcon, UIIcon } from '../../../core/ui/icons';
 import { useTheme } from '../../../core/ui/theme';
 import type { RootStackParamList } from '../../../app/navigation/types';
+import { ANDROID_PACKAGE } from '../../../app/appInfo';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
 import type { NotificationToggle } from '../application/settingsUseCases';
 import { useNotificationSettingsViewModel } from './useNotificationSettingsViewModel';
+
+/** Mở thẳng trang Thông báo của PELA trong cài đặt máy; máy không có trang đó thì mở trang thông tin ứng dụng. */
+function openPushSettings(): void {
+  if (Platform.OS !== 'android') {
+    void Linking.openSettings();
+    return;
+  }
+  Linking.sendIntent('android.settings.APP_NOTIFICATION_SETTINGS', [{ key: 'android.provider.extra.APP_PACKAGE', value: ANDROID_PACKAGE }]).catch(
+    () => void Linking.openSettings(),
+  );
+}
 
 const LEARNING: NotificationToggle[] = ['dailyReminder', 'streakAtRisk', 'newContent'];
 const SOCIAL: NotificationToggle[] = ['friendRequest', 'friendOvertake', 'writingFeedback'];
@@ -86,6 +98,13 @@ export function NotificationSettingsScreen() {
           />
         ) : (
           <>
+            {vm.permissionOff ? (
+              <InlineAlert
+                message={t('settings.notifications.permissionOff')}
+                action={<Button label={t('settings.notifications.permissionOpen')} size="sm" variant="warn" onPress={openPushSettings} testID="notif-permission-open" />}
+                testID="notif-permission-off"
+              />
+            ) : null}
             <View
               style={[
                 styles.master,

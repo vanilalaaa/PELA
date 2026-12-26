@@ -34,7 +34,8 @@ export function notificationsSummary(pref: Pick<NotificationPreference, 'masterE
   return pref.masterEnabled ? 'on' : 'off';
 }
 
-export interface SettingsUseCases extends SettingsRepository {
+/** Đăng ký thiết bị chỉ đi qua `PushUseCases`. */
+export interface SettingsUseCases extends Omit<SettingsRepository, 'registerDevice' | 'unregisterDevice'> {
   /** Id báo lỗi do client sinh; giữ nguyên qua các lần bấm gửi lại (UC-31 A2). */
   newReportId(): string;
   /** Gửi báo lỗi; mất mạng thì xếp hàng gửi sau ('queued'). Server từ chối thì ném lỗi. */

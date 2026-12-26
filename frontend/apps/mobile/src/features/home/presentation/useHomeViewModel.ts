@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useUseCases } from '../../../app/UseCasesContext';
 import { useSession } from '../../../app/session/sessionStore';
@@ -12,7 +13,7 @@ import { orderedTopics, topicView } from '../../roadmap/application/roadmapUseCa
  * Roadmap). Mọi số do server tính; VM chỉ chọn cách hiển thị.
  */
 export function useHomeViewModel() {
-  const { home, roadmap, lesson, settings, sync } = useUseCases();
+  const { home, roadmap, lesson, settings, sync, push } = useUseCases();
   const summary = useSnapshotResource('home', home.snapshots, home.getSummary);
   const road = useSnapshotResource('roadmap', roadmap.snapshots, roadmap.getRoadmap);
   const fullName = useSession((s) => s.me?.fullName ?? null);
@@ -21,19 +22,28 @@ export function useHomeViewModel() {
   const [now, setNow] = useState(() => new Date());
   useFocusEffect(useCallback(() => setNow(new Date()), []));
 
-  // Số thông báo chưa đọc trên chuông; lỗi thì ẩn số, không chặn Home.
+  // Số thông báo chưa đọc trên chuông; lỗi thì ẩn số, không chặn Home. Lấy lại khi vào màn, khi app quay lại từ nền và khi
+  // có thông báo của hộp thư đến lúc đang ở Home (push không làm màn focus lại).
   const [unread, setUnread] = useState(0);
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      settings.listNotifications(1, 1).then(
-        (page) => active && setUnread(page.unreadCount),
-        () => active && setUnread(0),
-      );
+      const load = () =>
+        settings.listNotifications(1, 1).then(
+          (page) => active && setUnread(page.unreadCount),
+          () => active && setUnread(0),
+        );
+      void load();
+      const offPush = push.onInboxPush(() => void load());
+      const sub = AppState.addEventListener('change', (state) => {
+        if (state === 'active') void load();
+      });
       return () => {
         active = false;
+        offPush();
+        sub.remove();
       };
-    }, [settings]),
+    }, [settings, push]),
   );
 
   const data = summary.data;

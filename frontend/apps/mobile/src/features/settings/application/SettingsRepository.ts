@@ -8,8 +8,9 @@ import type {
   NotificationPreference,
   NotificationPreferencePatch,
 } from './types';
+import type { DeviceRegistry } from './push';
 
-export interface SettingsRepository {
+export interface SettingsRepository extends DeviceRegistry {
   getNotificationPreference(): Promise<NotificationPreference>;
   updateNotificationPreference(patch: NotificationPreferencePatch): Promise<NotificationPreference>;
   listNotifications(page: number, limit: number): Promise<NotificationPage>;

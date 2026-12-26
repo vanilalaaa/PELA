@@ -22,6 +22,14 @@ export function createApiSettingsRepository(client: PelaClient): SettingsReposit
       }),
     reportProblem: (input) => call(async () => toReceipt(unwrap(await client.POST('/app-reports', { body: input })))),
     getHelp: (lang) => call(async () => toHelp(unwrap(await client.GET('/settings/help', { params: { query: { lang: toLang(lang) } } })))),
+    registerDevice: (deviceId, input) =>
+      call(async () => {
+        unwrap(await client.PUT('/devices/{deviceId}', { params: { path: { deviceId } }, body: input }));
+      }),
+    unregisterDevice: (deviceId) =>
+      call(async () => {
+        unwrap(await client.DELETE('/devices/{deviceId}', { params: { path: { deviceId } } }));
+      }),
     getAbout: (lang) => call(async () => toAbout(unwrap(await client.GET('/settings/about', { params: { query: { lang: toLang(lang) } } })))),
   };
 }

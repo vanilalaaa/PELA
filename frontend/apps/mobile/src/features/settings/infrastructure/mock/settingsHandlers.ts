@@ -1,9 +1,9 @@
 import settingsFixture from '@pela/fixtures/mock/settings.json';
 import type { Schemas } from '@pela/api-contract';
-import { fail, intParam, reply, type FakeServer } from '../../../../core/infrastructure/fakeServer';
+import { fail, intParam, noContent, reply, type FakeServer } from '../../../../core/infrastructure/fakeServer';
 
 /**
- * `/settings/*`, `/notifications*`, `/app-rating`, `/app-reports` của server giả (UC-27, UC-28, UC-31). Hộp thư luôn có
+ * `/settings/*`, `/notifications*`, `/devices/*`, `/app-rating`, `/app-reports` của server giả (UC-27, UC-28, UC-31). Hộp thư luôn có
  * dù tắt công tắc loại đó (ADR 0009); báo lỗi idempotent theo `reportId`.
  */
 
@@ -28,6 +28,8 @@ interface SettingsState {
   preference: Settings;
   readAt: Record<string, string>;
   reports: Record<string, { userId: string; createdAt: string }>;
+  /** Thiết bị nhận push (`PUT /devices/{deviceId}`); server giả không gửi push. */
+  devices: Record<string, { userId: string; platform: string; pushToken: string | null }>;
 }
 
 const REMIND_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -47,6 +49,7 @@ export function registerSettingsHandlers(server: FakeServer): void {
     preference: { ...settingsFixture.preference },
     readAt: {},
     reports: {},
+    devices: {},
   }));
   for (const [id, description] of Object.entries(SCENARIO_DESCRIPTIONS)) server.defineScenario({ id, description });
 
@@ -70,6 +73,30 @@ export function registerSettingsHandlers(server: FakeServer): void {
     }
     state.set({ ...state.get(), preference: next });
     return reply(200, next);
+  });
+
+  // Thiết bị đã gắn tài khoản khác thì chuyển sang người gọi (openapi registerDevice).
+  server.on('PUT /devices/{deviceId}', (req) => {
+    const deviceId = req.params.deviceId ?? '';
+    const body = (req.body ?? {}) as { platform?: unknown; pushToken?: unknown };
+    const tokenOk = body.pushToken === undefined || body.pushToken === null || (typeof body.pushToken === 'string' && body.pushToken.length <= 512);
+    if (deviceId.length < 1 || deviceId.length > 100 || (body.platform !== 'android' && body.platform !== 'ios') || !tokenOk) {
+      return fail(422, 'VALIDATION_FAILED');
+    }
+    const pushToken = typeof body.pushToken === 'string' ? body.pushToken : null;
+    state.set({ ...state.get(), devices: { ...state.get().devices, [deviceId]: { userId: req.userId!, platform: body.platform, pushToken } } });
+    return noContent(204);
+  });
+
+  // Thiết bị không thuộc người gọi thì không làm gì.
+  server.on('DELETE /devices/{deviceId}', (req) => {
+    const deviceId = req.params.deviceId ?? '';
+    const devices = { ...state.get().devices };
+    if (devices[deviceId]?.userId === req.userId) {
+      delete devices[deviceId];
+      state.set({ ...state.get(), devices });
+    }
+    return noContent(204);
   });
 
   server.on('GET /notifications', (req) => {
