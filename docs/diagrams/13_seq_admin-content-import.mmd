@@ -10,11 +10,18 @@ sequenceDiagram
     participant EMB as Gemini Embedding
     participant DB as Supabase PostgreSQL
     A->>Web: Download template, upload Listening CSV or Writing prompt file
-    Web->>API: POST /v1/admin/imports {kind, file}
-    API->>API: Check role, file type and size
-    API->>ST: Store file (private bucket)
+    alt Listening (CSV file)
+        Web->>API: POST /v1/admin/imports {kind, file}
+        API->>API: Check role, file type and size
+        API->>ST: Store file (private bucket)
+    else Writing (docx, txt or pdf file)
+        Web->>API: POST /v1/admin/uploads (signed upload URL)
+        Web->>ST: Upload file (private bucket)
+        Web->>API: POST /v1/admin/imports {kind, objectPath, fileName}
+        API->>API: Check role, file type and size
+    end
     API->>DB: INSERT import_job (queued)
-    API-->>Web: 202 {job_id}
+    API-->>Web: 202 {jobId}
     JOB->>DB: Take job, status = processing
     alt Listening (CSV file)
         JOB->>JOB: Parse rows (clip_code, line or question), group into clips
@@ -28,7 +35,7 @@ sequenceDiagram
     A->>Web: Edit cards (errors shown by row), delete or "Process again"
     opt Listening
         A->>Web: Check or change the voice of each speaker, "Generate audio"
-        Web->>API: POST /v1/admin/imports/{id}/clips/{n}/tts
+        Web->>API: POST /v1/admin/imports/{jobId}/clips/{clipIndex}/tts
         API->>TTS: Transcript, voices, style by CEFR level
         TTS-->>API: Audio (WAV)
         API->>ST: Store draft audio (private bucket)
@@ -36,7 +43,7 @@ sequenceDiagram
         A->>Web: Listen, and generate again after any change to text or voices
     end
     A->>Web: Save
-    Web->>API: POST /v1/admin/imports/{id}/save
+    Web->>API: POST /v1/admin/imports/{jobId}/save
     API->>DB: BEGIN
     alt Listening
         API->>API: Every clip has audio for its current text and voices
@@ -47,7 +54,7 @@ sequenceDiagram
         API->>DB: INSERT question_bank (writing_prompt, active, embedding)
     end
     API->>DB: import_job saved, INSERT admin_action_log, COMMIT
-    API-->>Web: 201, content available to learners immediately
+    API-->>Web: 200, content available to learners immediately
     A->>Web: Retire an item
-    Web->>API: POST /v1/admin/question-bank/{id}/retire
+    Web->>API: POST /v1/admin/question-bank/{itemId}/retire (or /listening/clips/{clipId}/retire)
     API->>DB: status = retired, expire cache entries generated from it (BR-25), log

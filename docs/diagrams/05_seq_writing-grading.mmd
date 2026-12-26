@@ -15,7 +15,7 @@ sequenceDiagram
         API-->>App: 429, saved as draft
     else Quota available
         API->>DB: grading_status = pending
-        API-->>App: 202 {submission_id, status: pending}
+        API-->>App: 202 {submissionId, status: pending}
         App-->>L: "Grading..." (learner may leave the screen)
         API->>RULE: Split sentences, detect repeated content words
         RULE-->>API: Sentences + repetitions
@@ -39,9 +39,9 @@ sequenceDiagram
             end
         end
     end
-    App->>API: GET /v1/practice/writing/submissions/{id}
+    App->>API: GET /v1/practice/writing/submissions/{submissionId}
     API-->>App: Score, criteria, highlighted issues, rewrites, worth-learning words
     opt Learner taps "Add to review" on a new word
-        App->>API: POST /v1/practice/writing/vocab-suggestions/{id}/add
+        App->>API: POST /v1/practice/writing/vocab-suggestions/{suggestionId}/add
         API->>DB: Private vocabulary word + review card
     end
