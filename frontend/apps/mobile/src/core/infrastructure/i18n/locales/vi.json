@@ -1804,6 +1804,7 @@
     "inbox": {
       "markAll": "Đọc tất cả",
       "loadMore": "Xem thêm",
+      "showNewer": "Có thông báo mới",
       "unread": "Chưa đọc",
       "someone": "Một người bạn",
       "emptyTitle": "Chưa có thông báo",

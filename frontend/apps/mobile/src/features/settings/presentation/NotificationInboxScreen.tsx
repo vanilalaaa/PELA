@@ -1,5 +1,5 @@
-import React, { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -40,6 +40,10 @@ export function NotificationInboxScreen() {
     setNonce((n) => n + 1);
   }, [t]);
   const vm = useNotificationInboxViewModel(onActionFailed);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+  const showNewer = async () => {
+    if (await vm.showNewer()) scrollRef.current?.scrollTo({ y: 0, animated: true });
+  };
 
   const text = (c: NotificationContent): string => {
     const name = c.params.name ?? t('settings.inbox.someone');
@@ -87,7 +91,7 @@ export function NotificationInboxScreen() {
 
   return (
     <View style={styles.flex}>
-      <Screen contentStyle={styles.content}>
+      <Screen contentStyle={styles.content} onScrollView={(v) => (scrollRef.current = v)}>
         <ScreenHeader
           onBack={() => nav.goBack()}
           backLabel={t('common.back')}
@@ -111,6 +115,11 @@ export function NotificationInboxScreen() {
           </View>
         ) : (
           <>
+            {vm.hasNewer ? (
+              <View style={styles.newer}>
+                <Button size="sm" variant="soft" label={t('settings.inbox.showNewer')} loading={vm.loadingNewer} onPress={() => void showNewer()} testID="inbox-show-newer" />
+              </View>
+            ) : null}
             <View style={[styles.card, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface, borderRadius: theme.radii.answer }]}>
               {vm.items.map((n, i) => renderRow(n, i > 0))}
             </View>
@@ -129,6 +138,7 @@ const styles = StyleSheet.create({
   card: { overflow: 'hidden' },
   divider: { borderTopWidth: StyleSheet.hairlineWidth },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 16, paddingVertical: 12 },
+  newer: { alignItems: 'center' },
   empty: { alignItems: 'center', gap: 12, paddingTop: 32 },
   center: { textAlign: 'center' },
 });

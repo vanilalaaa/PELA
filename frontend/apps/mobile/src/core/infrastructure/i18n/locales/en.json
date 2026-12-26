@@ -1812,6 +1812,7 @@
     "inbox": {
       "markAll": "Mark all read",
       "loadMore": "Load more",
+      "showNewer": "New notifications",
       "unread": "Unread",
       "someone": "A friend",
       "emptyTitle": "No notifications yet",

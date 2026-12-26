@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useRefreshOnFocus } from '../../../app/hooks/useRefreshOnFocus';
 import { useUseCases } from '../../../app/UseCasesContext';
@@ -12,22 +13,25 @@ type Status = 'loading' | 'ready' | LoadError;
 /**
  * ViewModel hộp thư thông báo (GAP-14, UC-27 A1: hộp thư vẫn có thông báo khi tắt push): phân trang 20/trang,
  * chạm thông báo thì đánh dấu đã đọc, "Đọc tất cả" đánh dấu mọi thông báo. Đánh dấu đọc lỗi thì giữ trạng thái cũ và báo.
- * Vào lại màn hoặc app quay về từ nền thì tải lại trang đầu mà vẫn giữ danh sách đang hiện (`applyInboxRefresh`).
+ * Vào lại màn, app quay về từ nền hoặc push đến lúc đang mở màn thì tải lại trang đầu mà vẫn giữ danh sách đang hiện
+ * (`applyInboxRefresh`). Đã tải thêm trang mà có thông báo mới thì hiện nút; bấm thì tải lại trang đầu (`showNewer`).
  */
 export function useNotificationInboxViewModel(onActionFailed: () => void) {
-  const { settings } = useUseCases();
+  const { settings, push } = useUseCases();
   const online = useOnlineStatus();
   const [status, setStatus] = useState<Status>('loading');
   const [items, setItems] = useState<AppNotification[]>([]);
   const [total, setTotal] = useState(0);
   const [unread, setUnread] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [hasNewer, setHasNewer] = useState(false);
+  const [loadingNewer, setLoadingNewer] = useState(false);
   const pageRef = useRef(1);
-  // Giá trị mới nhất cho lần tải lại (gọi từ focus/app về từ nền, ngoài vòng render).
-  const latest = useRef({ status, items, total });
+  // Giá trị mới nhất cho lần tải lại (gọi từ focus/app về từ nền/push, ngoài vòng render).
+  const latest = useRef({ status, items, total, hasNewer });
   useEffect(() => {
-    latest.current = { status, items, total };
-  }, [status, items, total]);
+    latest.current = { status, items, total, hasNewer };
+  }, [status, items, total, hasNewer]);
 
   const failure = useCallback((e: unknown): LoadError => {
     const code = (e as { code?: string } | null)?.code;
@@ -40,14 +44,15 @@ export function useNotificationInboxViewModel(onActionFailed: () => void) {
     if (first) setStatus('loading');
     try {
       const page = await settings.listNotifications(1, NOTIFICATIONS_PAGE_SIZE);
-      const { items: shown, total: shownTotal } = latest.current;
+      const { items: shown, total: shownTotal, hasNewer: newer } = latest.current;
       const next = first
-        ? { items: page.items, total: page.total, unread: page.unreadCount, pages: 1 }
-        : applyInboxRefresh({ items: shown, total: shownTotal, unread: 0, pages: pageRef.current }, page);
+        ? { items: page.items, total: page.total, unread: page.unreadCount, pages: 1, hasNewer: false }
+        : applyInboxRefresh({ items: shown, total: shownTotal, unread: 0, pages: pageRef.current, hasNewer: newer }, page);
       pageRef.current = next.pages;
       setItems(next.items);
       setTotal(next.total);
       setUnread(next.unread);
+      setHasNewer(next.hasNewer);
       setStatus('ready');
       return true;
     } catch (e) {
@@ -58,6 +63,29 @@ export function useNotificationInboxViewModel(onActionFailed: () => void) {
   }, [settings, failure]);
 
   const { refresh } = useRefreshOnFocus(load);
+
+  // Push đến lúc đang mở hộp thư: tải lại trang đầu ngay.
+  useFocusEffect(useCallback(() => push.onInboxPush(() => void refresh()), [push, refresh]));
+
+  /** Nút "Có thông báo mới": tải lại trang đầu, thay danh sách, ẩn nút. Trả `true` khi xong để màn cuộn lên đầu. */
+  const showNewer = useCallback(async (): Promise<boolean> => {
+    if (loadingNewer) return false;
+    setLoadingNewer(true);
+    try {
+      const page = await settings.listNotifications(1, NOTIFICATIONS_PAGE_SIZE);
+      pageRef.current = 1;
+      setItems(page.items);
+      setTotal(page.total);
+      setUnread(page.unreadCount);
+      setHasNewer(false);
+      return true;
+    } catch {
+      onActionFailed();
+      return false;
+    } finally {
+      setLoadingNewer(false);
+    }
+  }, [settings, loadingNewer, onActionFailed]);
 
   const loadMore = useCallback(() => {
     if (loadingMore || items.length >= total) return;
@@ -112,5 +140,5 @@ export function useNotificationInboxViewModel(onActionFailed: () => void) {
     );
   }, [settings, items, unread, onActionFailed]);
 
-  return { status, items, unread, hasMore: items.length < total, loadingMore, loadMore, markRead, markAllRead, retry: () => void refresh(), online };
+  return { status, items, unread, hasMore: items.length < total, loadingMore, loadMore, hasNewer, loadingNewer, showNewer, markRead, markAllRead, retry: () => void refresh(), online };
 }
