@@ -16,6 +16,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -25,6 +26,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.pela.admin.application.port.in.ListeningImportJobUseCase;
 import com.pela.shared.application.port.out.AdminAuditPort;
+import com.pela.shared.application.port.out.AiCallException;
 import com.pela.shared.application.port.out.StoragePort;
 import com.pela.shared.application.port.out.TtsPort;
 import com.pela.shared.application.port.out.TtsPort.SynthesizedAudio;
@@ -638,6 +640,130 @@ class ListeningIT extends PostgresIntegrationTest {
                 moved.toString())).isEqualTo("B1");
         mvc.perform(admin(patch("/v1/admin/listening/clips/{id}", moved)).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"cefrLevel\":\"Z9\"}")).andExpect(status().isUnprocessableEntity());
+    }
+
+    /** API-93. */
+    @Test
+    void savingFromAStalePageIsRejectedAndSavesNothing() throws Exception {
+        List<UUID> clips = importTemplate();
+        UUID clipId = clips.get(0);
+        String opened = version(clipId);
+
+        // Sắp lại thứ tự không làm trang đang mở thành cũ
+        mvc.perform(admin(patch("/v1/admin/listening/clips/order")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"topic\":\"" + topic + "\",\"cefrLevel\":\"A1\",\"clipIds\":[\"" + clips.get(1) + "\",\"" + clipId
+                        + "\"]}")).andExpect(status().isOk());
+        assertThat(version(clipId)).isEqualTo(opened);
+
+        // Admin B chuyển bài; Admin A lưu tiêu đề từ trang mở trước đó
+        String moved = json(patchClip(clipId, "{\"topic\":\"" + topic + "-b\",\"baseVersion\":\"" + opened + "\"}")
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("version").asText();
+        assertThat(moved).isNotEqualTo(opened).isEqualTo(version(clipId));
+        patchClip(clipId, "{\"title\":\"From a stale page\",\"baseVersion\":\"" + opened + "\"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("CLIP_CHANGED"))
+                .andExpect(jsonPath("$.error.details.current.topic").value(topic + "-b"))
+                .andExpect(jsonPath("$.error.details.current.cefrLevel").value("A1"))
+                .andExpect(jsonPath("$.error.details.current.orderIndex").value(1));
+        assertThat(version(clipId)).isEqualTo(moved);
+
+        // Sửa câu hỏi cũng đổi phiên bản
+        String question = jdbc.queryForObject("SELECT question_id::text FROM question_bank WHERE clip_id = ? LIMIT 1",
+                String.class, clipId);
+        patchClip(clipId, "{\"questions\":[{\"questionId\":\"" + question + "\",\"explanation\":\"Changed\"}],\"baseVersion\":\""
+                + moved + "\"}").andExpect(status().isOk());
+        patchClip(clipId, "{\"title\":\"Stale again\",\"baseVersion\":\"" + moved + "\"}").andExpect(status().isConflict());
+
+        // Client cũ không gửi baseVersion: như trước
+        patchClip(clipId, "{\"title\":\"No base\"}").andExpect(status().isOk());
+    }
+
+    /** API-93: Admin khác lưu xong sau lần kiểm đầu, trong lúc đang chép audio. */
+    @Test
+    void aSaveThatLandsWhileAudioIsBeingCopiedIsDetected() throws Exception {
+        UUID clipId = importTemplate().getFirst();
+        JsonNode detail = detail(clipId);
+        for (boolean withBase : new boolean[] {true, false}) {
+            String level = withBase ? "B1" : "B2";
+            ObjectNode ttsRequest = JSON.createObjectNode().put("cefrLevel", level);
+            ttsRequest.set("voices", detail.path("voices"));
+            ttsRequest.set("lines", detail.path("lines"));
+            String token = json(mvc.perform(admin(post("/v1/admin/listening/clips/{id}/tts", clipId))
+                    .contentType(MediaType.APPLICATION_JSON).content(ttsRequest.toString()))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("audioToken").asText();
+            String target = topic + "-" + level;
+            byte[] audio = objects.get("imports/clips/" + clipId + "/" + token + ".wav");
+            assertThat(audio).isNotNull();
+            doAnswer(inv -> {
+                patchClip(clipId, "{\"topic\":\"" + target + "\"}").andExpect(status().isOk());
+                return audio;
+            }).when(storage).download(anyString(), org.mockito.ArgumentMatchers.contains(token));
+
+            ObjectNode change = JSON.createObjectNode().put("cefrLevel", level).put("audioToken", token);
+            if (withBase) {
+                change.put("baseVersion", version(clipId));
+            }
+            patchClip(clipId, change.toString()).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value(withBase ? "CLIP_CHANGED" : "CLIP_MOVED"));
+            assertThat(detail(clipId).path("topic").asText()).isEqualTo(target);
+            assertThat(detail(clipId).path("cefrLevel").asText()).isEqualTo("A1");
+        }
+    }
+
+    /** API-92: cả bài đã lưu lẫn bài trong bản nhập. */
+    @Test
+    void ttsFailuresHaveTheirOwnCodes() throws Exception {
+        UUID jobId = uploadAndProcess(templateCsv());
+        UUID clipId = importTemplate().getFirst();
+        JsonNode detail = detail(clipId);
+        ObjectNode body = JSON.createObjectNode();
+        body.set("voices", detail.path("voices"));
+        body.set("lines", detail.path("lines"));
+        List<java.util.function.Supplier<MockHttpServletRequestBuilder>> calls = List.of(
+                () -> post("/v1/admin/listening/clips/{id}/tts", clipId).contentType(MediaType.APPLICATION_JSON)
+                        .content(body.toString()),
+                () -> post("/v1/admin/imports/{id}/clips/0/tts", jobId));
+        for (var call : calls) {
+            for (AiCallException.Kind kind : List.of(AiCallException.Kind.TIMEOUT, AiCallException.Kind.SAFETY_BLOCKED,
+                    AiCallException.Kind.UPSTREAM_ERROR)) {
+                failTts(new AiCallException(kind, "upstream detail"));
+                mvc.perform(admin(call.get())).andExpect(status().isServiceUnavailable())
+                        .andExpect(jsonPath("$.error.code").value("TTS_FAILED"))
+                        .andExpect(jsonPath("$.error.message").value("Audio could not be generated"))
+                        .andExpect(jsonPath("$.error.details.kind").value(kind.name()));
+            }
+            failTts(new AiCallException(AiCallException.Kind.RATE_LIMITED, "quota", null, Duration.ofMillis(1500), false));
+            mvc.perform(admin(call.get())).andExpect(status().isTooManyRequests())
+                    .andExpect(header().string("Retry-After", "2"))
+                    .andExpect(jsonPath("$.error.code").value("TTS_RATE_LIMITED"))
+                    .andExpect(jsonPath("$.error.details.retryAfterSeconds").value(2))
+                    .andExpect(jsonPath("$.error.details.dailyQuotaExhausted").value(false));
+            failTts(new AiCallException(AiCallException.Kind.RATE_LIMITED, "quota", null, null, true));
+            mvc.perform(admin(call.get())).andExpect(status().isTooManyRequests())
+                    .andExpect(header().doesNotExist("Retry-After"))
+                    .andExpect(jsonPath("$.error.details.dailyQuotaExhausted").value(true));
+        }
+        assertThat(detail(clipId).path("version")).isEqualTo(detail.path("version"));
+    }
+
+    private void failTts(AiCallException failure) {
+        doThrow(failure).when(tts).synthesize(any(), any(), any(), anyInt());
+    }
+
+    private JsonNode detail(UUID clipId) throws Exception {
+        return json(mvc.perform(admin(get("/v1/admin/listening/clips/{id}", clipId))).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+    }
+
+    private String version(UUID clipId) throws Exception {
+        String version = detail(clipId).path("version").asText();
+        assertThat(version).isNotBlank();
+        return version;
+    }
+
+    private org.springframework.test.web.servlet.ResultActions patchClip(UUID clipId, String body) throws Exception {
+        return mvc.perform(admin(patch("/v1/admin/listening/clips/{id}", clipId)).contentType(MediaType.APPLICATION_JSON)
+                .content(body));
     }
 
     private List<UUID> importTemplate() throws Exception {
