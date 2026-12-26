@@ -104,9 +104,7 @@ public class ListeningClipAdminService implements ListeningClipAdminUseCase {
     @Override
     public ClipDetail update(UUID adminId, UUID clipId, UpdateCommand command) {
         StoredClip stored = load(clipId);
-        if (stored.status().equals("retired")) {
-            throw new ConflictException("CLIP_RETIRED", "Retired clips cannot be edited", null);
-        }
+        requireEditable(stored, command.baseVersion());
         ClipSpec clip = merged(stored, command.topic(), command.cefrLevel(), command.voices(), command.lines(),
                 command.title(), command.questions());
         requireValid(clip);
@@ -156,6 +154,14 @@ public class ListeningClipAdminService implements ListeningClipAdminUseCase {
 
         ClipDetail before = toDetail(stored);
         return tx.inTransaction(() -> {
+            clips.lockForEdit(clipId);
+            // So lại sau khi khoá: Admin khác có thể vừa lưu trong lúc chép audio
+            StoredClip current = load(clipId);
+            requireEditable(current, command.baseVersion());
+            if (!current.topic().equals(stored.topic()) || !current.cefrLevel().equals(stored.cefrLevel())) {
+                throw new ConflictException("CLIP_MOVED", "The clip was moved by another admin; reload and try again",
+                        null);
+            }
             // Chuyển nhóm trước: khoá nhóm rồi mới khoá dòng, cùng thứ tự với reorder
             if (!clip.topic().equals(stored.topic()) || !clip.cefrLevel().equals(stored.cefrLevel())) {
                 clips.move(clipId, clip.topic(), clip.cefrLevel());
@@ -200,11 +206,24 @@ public class ListeningClipAdminService implements ListeningClipAdminUseCase {
             return toDetail(stored);
         }
         return tx.inTransaction(() -> {
+            clips.lockForEdit(clipId);
             clips.retire(clipId, clock.now());
             audit.record(adminId, "listening_clip.retire", TARGET, clipId.toString(),
                     Map.of("before", Map.of("status", stored.status()), "after", Map.of("status", "retired")));
             return toDetail(load(clipId));
         });
+    }
+
+    /** Bài đã retire thì không sửa; bài đã đổi so với {@code baseVersion} thì 409 CLIP_CHANGED (API-93). */
+    private static void requireEditable(StoredClip clip, String baseVersion) {
+        if (clip.status().equals("retired")) {
+            throw new ConflictException("CLIP_RETIRED", "Retired clips cannot be edited", null);
+        }
+        if (baseVersion != null && !baseVersion.equals(ClipVersion.of(clip))) {
+            throw new ConflictException("CLIP_CHANGED", "The clip was changed after it was loaded; reload and try again",
+                    Map.of("current", Map.of("topic", clip.topic(), "cefrLevel", clip.cefrLevel(), "orderIndex",
+                            clip.orderIndex())));
+        }
     }
 
     /** Ghép bản sửa vào bài đã lưu; trường null giữ nguyên. Câu hỏi được nhận diện bằng questionId. */
@@ -290,7 +309,7 @@ public class ListeningClipAdminService implements ListeningClipAdminUseCase {
                 c.transcript().stream().map(l -> new LineDraft(null, l.speaker(), l.en(), l.vi())).toList(),
                 c.questions().stream().map(q -> new QuestionDetail(q.questionId(), q.type(), q.text(), q.options(),
                         q.answer(), q.explanation(), q.evidenceLine(), q.status())).toList(),
-                url, AudioFingerprint.of(spec(c)), c.retiredAt());
+                url, AudioFingerprint.of(spec(c)), c.retiredAt(), ClipVersion.of(c));
     }
 
     /** Nhật ký BR-35: nội dung bài (không có URL ký tạm). */

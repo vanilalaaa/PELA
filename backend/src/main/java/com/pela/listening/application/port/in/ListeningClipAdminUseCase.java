@@ -16,9 +16,11 @@ public interface ListeningClipAdminUseCase {
             String explanation, Integer evidenceLine, String status) {
     }
 
+    /** @param version phiên bản nội dung, gửi lại ở {@code UpdateCommand.baseVersion} khi sửa (API-93) */
     record ClipDetail(UUID clipId, String title, String topic, String cefrLevel, int orderIndex, String status,
             Integer durationSec, String ttsModel, Map<String, String> voices, List<LineDraft> lines,
-            List<QuestionDetail> questions, String audioUrl, String audioFingerprint, Instant retiredAt) {
+            List<QuestionDetail> questions, String audioUrl, String audioFingerprint, Instant retiredAt,
+            String version) {
     }
 
     /** Audio nghe thử cho lời thoại + giọng mới; {@code audioToken} dùng khi gửi bản sửa. */
@@ -39,10 +41,11 @@ public interface ListeningClipAdminUseCase {
     /**
      * Trường null = giữ nguyên. Đổi {@code lines}/{@code voices}/{@code cefrLevel} thì bắt buộc có {@code audioToken} của
      * bản nghe thử sinh từ đúng lời thoại + giọng + cấp mới. Đổi {@code topic} hoặc {@code cefrLevel} thì bài xuống cuối
-     * nhóm mới (API-40).
+     * nhóm mới (API-40). {@code baseVersion} là {@code ClipDetail.version} của bản Admin đang sửa: bài đã bị sửa hoặc chuyển
+     * nhóm từ đó thì 409 CLIP_CHANGED và không lưu gì (API-93); null = không so.
      */
     record UpdateCommand(String title, String topic, String cefrLevel, Map<String, String> voices, List<LineDraft> lines, List<QuestionEdit> questions,
-            String audioToken) {
+            String audioToken, String baseVersion) {
     }
 
     /** Trường sắp xếp được phép (API-77). */

@@ -75,6 +75,11 @@ public interface ListeningClipPort {
     /** Chuyển bài (kèm câu hỏi) sang cuối nhóm {@code topic + cefrLevel}; nhóm cũ dồn {@code order_index} liền mạch. */
     void move(UUID clipId, String topic, String cefrLevel);
 
+    /**
+     * Khoá việc sửa bài này tới hết transaction hiện tại. Phải gọi trước khi khoá nhóm ({@link #move}) để không khoá chéo.
+     */
+    void lockForEdit(UUID clipId);
+
     void update(UUID clipId, ClipChange change, List<QuestionChange> questions);
 
     /** id → tiêu đề bài nghe (nhãn đối tượng ở nhật ký, API-70); id không còn thì không có khoá. */
