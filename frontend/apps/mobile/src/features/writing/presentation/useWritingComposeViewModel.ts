@@ -4,7 +4,7 @@ import { useUseCases } from '../../../app/UseCasesContext';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useSession } from '../../../app/session/sessionStore';
 import type { WritingComposeParams } from '../../../app/navigation/types';
-import { canDiscardDraft, checkWordCount, createDeletedDraftSaveOnce, discardWarnsQuotaHeld, isDraftDeleted, leaveDeletedNeedsConfirm, normalizeTitle, saveWithin, shouldSaveDraft, submitDraft, wordRangeOf } from '../application';
+import { autoSaveWhenDeleted, canDiscardDraft, checkWordCount, createDeletedDraftSaveOnce, discardWarnsQuotaHeld, isDraftDeleted, leaveDeletedNeedsConfirm, normalizeTitle, saveWithin, shouldSaveDraft, submitDraft, wordRangeOf } from '../application';
 import type { WritingDraft, WritingError, WritingSubmitResult } from '../application';
 
 export type ComposeState =
@@ -117,7 +117,7 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
   };
   // 409 về khi app đã ở nền (bấm Nộp rồi Home ngay): sự kiện vào nền đã qua lúc nháp chưa bị xóa, nên tự lưu ngay khi biết.
   useEffect(() => {
-    if (deleted && AppState.currentState !== 'active') void autoSaveDeleted();
+    if (autoSaveWhenDeleted({ deleted, appActive: AppState.currentState === 'active' })) void autoSaveDeleted();
     // Chỉ chạy khi trạng thái "đã bị xóa" vừa đổi.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deleted]);

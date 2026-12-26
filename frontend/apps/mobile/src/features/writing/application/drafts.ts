@@ -159,6 +159,14 @@ export interface DeletedDraftAutoSaveInput {
   abandoned: boolean;
 }
 
+/**
+ * 409 `DRAFT_DELETED` về khi app đã ở nền (bấm Nộp rồi Home ngay, GAP-146): sự kiện vào nền đã qua lúc nháp chưa bị xóa,
+ * nên phải tự lưu thành nháp mới ngay khi nhận 409. App đang mở thì không tự lưu: khung cảnh báo có nút cho người học chọn.
+ */
+export function autoSaveWhenDeleted(input: { deleted: boolean; appActive: boolean }): boolean {
+  return input.deleted && !input.appActive;
+}
+
 /** Chốt "đã lưu thành nháp mới" cho nháp bị xóa ở máy khác (GAP-146), dùng chung cho nút và cho tự lưu khi vào nền. */
 export interface DeletedDraftSaveOnce {
   /** Nút "Lưu thành bản nháp mới". */

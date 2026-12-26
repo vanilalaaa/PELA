@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { canDiscardDraft, createDeletedDraftSaveOnce, createWritingDraftUseCases, discardWarnsQuotaHeld, isDraftDeleted, leaveDeletedNeedsConfirm, settleSubmittedDrafts, shouldSaveDraft, type WritingDraft, type WritingDraftStore } from './drafts';
+import { autoSaveWhenDeleted, canDiscardDraft, createDeletedDraftSaveOnce, createWritingDraftUseCases, discardWarnsQuotaHeld, isDraftDeleted, leaveDeletedNeedsConfirm, settleSubmittedDrafts, shouldSaveDraft, type WritingDraft, type WritingDraftStore } from './drafts';
 import type { WritingPromptChoice } from './types';
 
 const memoryStore = (): WritingDraftStore & { rows: Map<string, WritingDraft>; ops: string[] } => {
@@ -409,5 +409,15 @@ describe('createDeletedDraftSaveOnce (GAP-146)', () => {
     expect(await once.manual('d1', save)).toBe(false);
     expect(await once.auto(input, save)).toBe(true);
     expect(save).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('autoSaveWhenDeleted (409 về khi app ở nền, GAP-146)', () => {
+  it('nhận 409 khi app đang ở nền: tự lưu ngay', () => {
+    expect(autoSaveWhenDeleted({ deleted: true, appActive: false })).toBe(true);
+  });
+  it('nhận 409 khi app đang mở, hoặc nháp chưa bị xóa: không tự lưu', () => {
+    expect(autoSaveWhenDeleted({ deleted: true, appActive: true })).toBe(false);
+    expect(autoSaveWhenDeleted({ deleted: false, appActive: false })).toBe(false);
   });
 });
