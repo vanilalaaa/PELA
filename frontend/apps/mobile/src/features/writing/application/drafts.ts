@@ -159,20 +159,33 @@ export interface DeletedDraftAutoSaveInput {
   abandoned: boolean;
 }
 
+/** Chốt "đã lưu thành nháp mới" cho nháp bị xóa ở máy khác (GAP-146), dùng chung cho nút và cho tự lưu khi vào nền. */
+export interface DeletedDraftSaveOnce {
+  /** Nút "Lưu thành bản nháp mới". */
+  manual(draftId: string, save: () => Promise<boolean>): Promise<boolean>;
+  /**
+   * App vào nền (hoặc 409 về khi app đã ở nền) mà còn chữ: tự làm như nút, để hệ thống tắt app lúc này cũng không mất bài.
+   * Không còn chữ, đã bỏ bài hoặc nháp chưa bị xóa thì không lưu.
+   */
+  auto(input: DeletedDraftAutoSaveInput, save: () => Promise<boolean>): Promise<boolean>;
+}
+
 /**
- * App vào nền khi nháp đã bị xóa ở máy khác mà còn chữ (GAP-146): tự làm như nút "Lưu thành bản nháp mới", để hệ thống
- * tắt app lúc này cũng không mất bài. Mỗi nháp bị xóa chỉ lưu thành nháp mới một lần: vào nền nhiều lần, kể cả khi lần
- * lưu trước chưa xong, không tạo thêm bản. Lưu lỗi thì lần vào nền sau thử lại. Không còn chữ hoặc đã bỏ bài thì không lưu.
- * Trả `true` khi lần gọi này đã lưu được nháp mới.
+ * Mỗi nháp bị xóa chỉ được lưu thành nháp mới một lần, dù qua nút hay tự lưu, kể cả khi lần lưu trước chưa xong: không ra
+ * hai nháp mới. Lưu lỗi thì mở chốt để lần sau thử lại. Trả `true` khi lần gọi này đã lưu được nháp mới.
  */
-export function createDeletedDraftAutoSave(saveAsNew: () => Promise<boolean>): (input: DeletedDraftAutoSaveInput) => Promise<boolean> {
+export function createDeletedDraftSaveOnce(): DeletedDraftSaveOnce {
   const handled = new Set<string>();
-  return async (input) => {
-    if (!input.deleted || input.abandoned || input.text.trim().length === 0 || handled.has(input.draftId)) return false;
-    handled.add(input.draftId);
-    const ok = await saveAsNew().catch(() => false);
-    if (!ok) handled.delete(input.draftId);
+  const run = async (draftId: string, save: () => Promise<boolean>) => {
+    if (handled.has(draftId)) return false;
+    handled.add(draftId);
+    const ok = await save().catch(() => false);
+    if (!ok) handled.delete(draftId);
     return ok;
+  };
+  return {
+    manual: run,
+    auto: (input, save) => (!input.deleted || input.abandoned || input.text.trim().length === 0 ? Promise.resolve(false) : run(input.draftId, save)),
   };
 }
 

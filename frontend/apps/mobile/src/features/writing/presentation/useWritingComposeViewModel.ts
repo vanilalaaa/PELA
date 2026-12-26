@@ -4,7 +4,7 @@ import { useUseCases } from '../../../app/UseCasesContext';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useSession } from '../../../app/session/sessionStore';
 import type { WritingComposeParams } from '../../../app/navigation/types';
-import { canDiscardDraft, checkWordCount, createDeletedDraftAutoSave, discardWarnsQuotaHeld, isDraftDeleted, leaveDeletedNeedsConfirm, normalizeTitle, saveWithin, shouldSaveDraft, submitDraft, wordRangeOf } from '../application';
+import { canDiscardDraft, checkWordCount, createDeletedDraftSaveOnce, discardWarnsQuotaHeld, isDraftDeleted, leaveDeletedNeedsConfirm, normalizeTitle, saveWithin, shouldSaveDraft, submitDraft, wordRangeOf } from '../application';
 import type { WritingDraft, WritingError, WritingSubmitResult } from '../application';
 
 export type ComposeState =
@@ -104,9 +104,23 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
       setSavingAsNew(false);
     }
   };
-  const saveDeletedAsNewRef = useRef(saveDeletedAsNew);
-  saveDeletedAsNewRef.current = saveDeletedAsNew;
-  const [autoSaveDeletedOnce] = useState(() => createDeletedDraftAutoSave(() => saveDeletedAsNewRef.current(false)));
+  // Chốt chung cho nút và tự lưu: mỗi nháp bị xóa chỉ ra một nháp mới.
+  const [saveOnce] = useState(createDeletedDraftSaveOnce);
+
+  /** Tự lưu thành nháp mới (GAP-146); app đang ở nền thì để dành câu báo tới khi quay lại. */
+  const autoSaveDeleted = async () => {
+    if (!draft) return;
+    const ok = await saveOnce.auto({ draftId: draft.draftId, deleted, text, abandoned: abandonedRef.current }, () => saveDeletedAsNew(false));
+    if (!ok) return;
+    if (AppState.currentState === 'active') setToast((t) => ({ kind: 'savedAsNew', nonce: (t?.nonce ?? 0) + 1 }));
+    else autoSavedNoticeRef.current = true;
+  };
+  // 409 về khi app đã ở nền (bấm Nộp rồi Home ngay): sự kiện vào nền đã qua lúc nháp chưa bị xóa, nên tự lưu ngay khi biết.
+  useEffect(() => {
+    if (deleted && AppState.currentState !== 'active') void autoSaveDeleted();
+    // Chỉ chạy khi trạng thái "đã bị xóa" vừa đổi.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deleted]);
   const check = checkWordCount(text, range);
 
   const save = useCallback(
@@ -158,7 +172,7 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
     /** Lưu chữ đang có thành nháp mới (id mới, giữ đề và tiêu đề); xong thì ở lại màn với nháp mới, nút Nộp mở lại. */
     saveAsNew: async () => {
       if (!draft || !deleted || savingAsNew) return;
-      await saveDeletedAsNew(true);
+      await saveOnce.manual(draft.draftId, () => saveDeletedAsNew(true));
     },
     /** Người học chọn "Bỏ bài" ở hộp hỏi khi rời màn: không tự lưu thành nháp mới nữa. */
     abandonDeleted: () => {
@@ -168,13 +182,7 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
      * App vào nền khi nháp đã bị xóa mà còn chữ (GAP-146): tự lưu thành nháp mới, đúng một lần. Quay lại app thì báo
      * "Bài đã được lưu thành bản nháp mới."; lưu xong khi app đã quay lại thì báo ngay.
      */
-    autoSaveDeleted: async () => {
-      if (!draft) return;
-      const ok = await autoSaveDeletedOnce({ draftId: draft.draftId, deleted, text, abandoned: abandonedRef.current });
-      if (!ok) return;
-      if (AppState.currentState === 'active') setToast((t) => ({ kind: 'savedAsNew', nonce: (t?.nonce ?? 0) + 1 }));
-      else autoSavedNoticeRef.current = true;
-    },
+    autoSaveDeleted,
     /** App quay lại: báo bài đã được tự lưu thành nháp mới (nếu có). */
     onForeground: () => {
       if (!autoSavedNoticeRef.current) return;

@@ -42,7 +42,8 @@ export function WritingComposeScreen() {
     // Lưu xong mới rời màn: Hub đọc danh sách nháp ngay khi được focus nên phải thấy nháp mới.
     const off = nav.addListener('beforeRemove', (e) => {
       if (leaving) return;
-      // Nháp đã bị xóa ở máy khác mà còn chữ: không lưu được tự động, nên hỏi trước khi bỏ bài (GAP-146).
+      // Nháp đã bị xóa ở máy khác mà còn chữ: bản trên máy đã bỏ, rời màn không tự lưu (chỉ tự lưu khi app vào nền), nên hỏi
+      // trước khi bỏ bài (GAP-146).
       if (latest.current.confirmLeaveDeleted) {
         e.preventDefault();
         setLeaveAction(() => () => {
