@@ -122,11 +122,12 @@ export function useEditProfileViewModel() {
         await res.refresh();
         // Bỏ ảnh chờ lưu sau khi hồ sơ mới (có URL ảnh mới) đã về, để khung ảnh không hiện lại ảnh cũ trong lúc tải.
         if (r.avatar?.ok) onAvatar({ type: 'sent' });
-        // Trường đã lưu nhận giá trị mới; trường lỗi hoặc không đổi giữ nội dung đang có trong ô.
-        const next = r.profile as Profile;
+        // Trường đã lưu nhận giá trị server trả; đọc lại hồ sơ lỗi thì tạm giữ giá trị vừa gửi (hồ sơ về sau sẽ điền lại).
+        // Trường lỗi hoặc không đổi giữ nội dung đang có trong ô.
+        const next = r.profile;
         form.reset({
-          fullName: r.saved.includes('fullName') ? next.fullName : values.fullName,
-          username: r.saved.includes('username') ? (next.username ?? '') : values.username,
+          fullName: r.saved.includes('fullName') ? (next?.fullName ?? changes.fullName ?? values.fullName) : values.fullName,
+          username: r.saved.includes('username') ? (next ? (next.username ?? '') : (changes.username ?? values.username)) : values.username,
         });
         setNow(Date.now());
         setToast((t) => ({ nonce: (t?.nonce ?? 0) + 1 }));

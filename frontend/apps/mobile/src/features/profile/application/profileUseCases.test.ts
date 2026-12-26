@@ -69,24 +69,35 @@ describe('chỉ gửi trường đã đổi', () => {
 });
 
 describe('lưu từng trường', () => {
-  const repo = (over: Partial<ProfileRepository>): ProfileRepository => ({
-    getProfile: vi.fn(),
-    updateFullName: vi.fn(async (fullName: string) => ({ ...profile, fullName })),
-    updateUsername: vi.fn(async (username: string) => ({ ...profile, username })),
-    uploadAvatar: vi.fn(),
-    ...over,
-  });
+  // Server giả trong bộ nhớ: lệnh ghi đổi `server`, `getProfile` đọc lại.
+  const repo = (over: Partial<ProfileRepository> = {}) => {
+    let server: Profile = { ...profile };
+    const r = {
+      getProfile: vi.fn(async () => server),
+      updateFullName: vi.fn(async (fullName: string) => {
+        server = { ...server, fullName };
+      }),
+      updateUsername: vi.fn(async (username: string) => {
+        server = { ...server, username };
+      }),
+      uploadAvatar: vi.fn(async () => {
+        server = { ...server, avatarUrl: 'https://signed/a.jpg' };
+      }),
+      ...over,
+    };
+    return r;
+  };
 
   it('username trùng thì báo dưới username, tên vẫn lưu', async () => {
     const r = repo({ updateUsername: vi.fn(async () => Promise.reject(err(409, 'USERNAME_TAKEN'))) });
-    const out = await saveProfile(r, { fullName: 'Linh', username: 'admin' });
+    const out = await saveEdits(r, { fullName: 'Linh', username: 'admin' }, null);
     expect(out.saved).toEqual(['fullName']);
     expect(out.profile?.fullName).toBe('Linh');
     expect(out.errors).toEqual({ username: { kind: 'taken' } });
   });
 
   it('không gọi endpoint của trường không đổi', async () => {
-    const r = repo({});
+    const r = repo();
     await saveProfile(r, { username: 'linh' });
     expect(r.updateFullName).not.toHaveBeenCalled();
     expect(r.updateUsername).toHaveBeenCalledWith('linh');
@@ -96,7 +107,7 @@ describe('lưu từng trường', () => {
     const file = { uri: 'file:///out.jpg', mimeType: 'image/jpeg' as const, size: 1000 };
 
     it('chỉ đổi ảnh: tải ảnh lên, không gọi endpoint trường nào, trả hồ sơ server', async () => {
-      const r = repo({ uploadAvatar: vi.fn(async () => ({ ...profile, avatarUrl: 'https://signed/a.jpg' })) });
+      const r = repo();
       const out = await saveEdits(r, {}, file);
       expect(r.uploadAvatar).toHaveBeenCalledWith(file);
       expect(r.updateFullName).not.toHaveBeenCalled();
@@ -104,15 +115,17 @@ describe('lưu từng trường', () => {
       expect(out.profile?.avatarUrl).toBe('https://signed/a.jpg');
     });
 
-    it('ảnh và tên: ảnh tải trước, tên lưu sau; hồ sơ trả về là của bước sau cùng', async () => {
+    it('ảnh và tên: ảnh tải trước, tên lưu sau, đọc lại hồ sơ đúng một lần sau cùng', async () => {
       const order: string[] = [];
+      const base = repo();
       const r = repo({
-        uploadAvatar: vi.fn(async () => (order.push('avatar'), { ...profile, avatarUrl: 'https://signed/a.jpg' })),
-        updateFullName: vi.fn(async (fullName: string) => (order.push('name'), { ...profile, fullName, avatarUrl: 'https://signed/a.jpg' })),
+        uploadAvatar: vi.fn(async (f) => (order.push('avatar'), base.uploadAvatar(f))),
+        updateFullName: vi.fn(async (n: string) => (order.push('name'), base.updateFullName(n))),
+        getProfile: vi.fn(async () => (order.push('load'), base.getProfile())),
       });
       const out = await saveEdits(r, { fullName: 'Linh' }, file);
-      expect(order).toEqual(['avatar', 'name']);
-      expect(out).toMatchObject({ avatar: { ok: true }, saved: ['fullName'], profile: { fullName: 'Linh' } });
+      expect(order).toEqual(['avatar', 'name', 'load']);
+      expect(out).toMatchObject({ avatar: { ok: true }, saved: ['fullName'], profile: { fullName: 'Linh', avatarUrl: 'https://signed/a.jpg' } });
     });
 
     it('ảnh lỗi không chặn tên; lỗi tạm thời báo được gửi lại, ảnh quá lớn thì không', async () => {
@@ -120,12 +133,25 @@ describe('lưu từng trường', () => {
       const out = await saveEdits(r, { fullName: 'Linh' }, file);
       expect(out).toMatchObject({ avatar: { ok: false, error: 'storage', retryable: true }, saved: ['fullName'], profile: { fullName: 'Linh' } });
 
-      const big = await saveEdits(repo({ uploadAvatar: vi.fn(async () => Promise.reject(err(413, 'AVATAR_TOO_LARGE'))) }), {}, file);
-      expect(big).toMatchObject({ avatar: { ok: false, error: 'tooLarge', retryable: false }, saved: [], profile: null });
+      const big = repo({ uploadAvatar: vi.fn(async () => Promise.reject(err(413, 'AVATAR_TOO_LARGE'))) });
+      const out2 = await saveEdits(big, {}, file);
+      expect(out2).toMatchObject({ avatar: { ok: false, error: 'tooLarge', retryable: false }, saved: [], profile: null });
+      // Không lưu được gì thì không đọc lại hồ sơ.
+      expect(big.getProfile).not.toHaveBeenCalled();
+    });
+
+    it('ghi xong mà đọc lại hồ sơ lỗi (mất mạng): ảnh, tên, username vẫn là đã lưu, không báo lỗi, profile null', async () => {
+      const r = repo({ getProfile: vi.fn(async () => Promise.reject(err(0, 'NETWORK_ERROR'))) });
+      const out = await saveEdits(r, { fullName: 'Linh', username: 'linh' }, file);
+      expect(out).toEqual({ avatar: { ok: true }, saved: ['fullName', 'username'], errors: {}, profile: null });
+      // Mỗi lệnh ghi chỉ gửi một lần: bấm Lưu lại không cần thiết.
+      expect(r.uploadAvatar).toHaveBeenCalledTimes(1);
+      expect(r.updateFullName).toHaveBeenCalledTimes(1);
+      expect(r.updateUsername).toHaveBeenCalledTimes(1);
     });
 
     it('không có ảnh chờ lưu thì không gọi tải ảnh, avatar null', async () => {
-      const r = repo({});
+      const r = repo();
       const out = await saveEdits(r, { username: 'linh' }, null);
       expect(r.uploadAvatar).not.toHaveBeenCalled();
       expect(out.avatar).toBeNull();

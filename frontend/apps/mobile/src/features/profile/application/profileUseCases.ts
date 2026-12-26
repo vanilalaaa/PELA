@@ -71,23 +71,21 @@ export function mapFieldError(e: unknown): FieldSaveError {
 }
 
 export interface SaveResult {
-  /** Hồ sơ mới nhất server trả; null nếu không trường nào lưu được. */
-  profile: Profile | null;
   saved: ProfileField[];
   errors: Partial<Record<ProfileField, FieldSaveError>>;
 }
 
-/** Lưu từng trường riêng (2 endpoint): trường lỗi không chặn trường kia. */
+/** Lưu từng trường riêng (2 endpoint): trường lỗi không chặn trường kia. Không đọc lại hồ sơ. */
 export async function saveProfile(repo: ProfileRepository, changes: Partial<ProfileFormValues>): Promise<SaveResult> {
-  const result: SaveResult = { profile: null, saved: [], errors: {} };
-  const steps: [ProfileField, (() => Promise<Profile>) | null][] = [
+  const result: SaveResult = { saved: [], errors: {} };
+  const steps: [ProfileField, (() => Promise<void>) | null][] = [
     ['fullName', changes.fullName !== undefined ? () => repo.updateFullName(changes.fullName as string) : null],
     ['username', changes.username !== undefined ? () => repo.updateUsername(changes.username as string) : null],
   ];
   for (const [field, run] of steps) {
     if (!run) continue;
     try {
-      result.profile = await run();
+      await run();
       result.saved.push(field);
     } catch (e) {
       result.errors[field] = mapFieldError(e);
@@ -101,25 +99,31 @@ export type AvatarSaveOutcome = null | { ok: true } | { ok: false; error: Avatar
 
 export interface EditSaveResult extends SaveResult {
   avatar: AvatarSaveOutcome;
+  /**
+   * Hồ sơ đọc lại một lần sau khi ghi xong; null khi không lưu được gì, hoặc đã lưu nhưng đọc lại lỗi (vd. mất mạng ngay
+   * sau khi ghi). Đọc lại lỗi không làm ảnh, tên hay username thành lưu thất bại.
+   */
+  profile: Profile | null;
 }
 
 /**
- * "Lưu thay đổi" ở 43: tải ảnh chờ lưu (nếu có) trước, rồi lưu từng trường đã đổi. Ảnh lỗi không chặn các trường và
- * ngược lại. `profile` là hồ sơ mới nhất server trả ở bước thành công sau cùng.
+ * "Lưu thay đổi" ở 43: tải ảnh chờ lưu (nếu có) trước, rồi lưu từng trường đã đổi, cuối cùng đọc lại hồ sơ một lần.
+ * Ảnh lỗi không chặn các trường và ngược lại.
  */
 export async function saveEdits(repo: ProfileRepository, changes: Partial<ProfileFormValues>, avatar: AvatarUpload | null): Promise<EditSaveResult> {
-  let latest: Profile | null = null;
   let outcome: AvatarSaveOutcome = null;
   if (avatar) {
     try {
-      latest = await repo.uploadAvatar(avatar);
+      await repo.uploadAvatar(avatar);
       outcome = { ok: true };
     } catch (e) {
       outcome = { ok: false, error: avatarUploadError(e), retryable: canRetryAvatar(e) };
     }
   }
   const fields = await saveProfile(repo, changes);
-  return { ...fields, profile: fields.profile ?? latest, avatar: outcome };
+  const anySaved = fields.saved.length > 0 || outcome?.ok === true;
+  const profile = anySaved ? await repo.getProfile().catch(() => null) : null;
+  return { ...fields, profile, avatar: outcome };
 }
 
 /** Lỗi server khi tải ảnh đại diện (openapi `POST /account/avatar`): kiểm ở máy đã qua nhưng server vẫn có thể từ chối. */

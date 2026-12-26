@@ -23,11 +23,9 @@ export function createApiProfileRepository(client: PelaClient, toUploadFile: (ur
     getProfile: load,
     updateFullName: async (fullName) => {
       await call(async () => unwrap(await client.PATCH('/account', { body: { fullName } })));
-      return load();
     },
     updateUsername: async (username) => {
       await call(async () => unwrap(await client.PATCH('/account', { body: { username } })));
-      return load();
     },
     uploadAvatar: async (file) => {
       await call(async () => {
@@ -43,7 +41,6 @@ export function createApiProfileRepository(client: PelaClient, toUploadFile: (ur
           }),
         );
       });
-      return load();
     },
   };
 }
