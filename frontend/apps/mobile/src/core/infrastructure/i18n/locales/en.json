@@ -1804,7 +1804,9 @@
         "writingFeedback": "Writing results and processed reports"
       },
       "remindTimeValue": "Reminder at {{time}}",
-      "systemHint": "You can turn push notifications off completely in your phone settings."
+      "systemHint": "You can turn push notifications off completely in your phone settings.",
+      "permissionOff": "Notifications are off in your phone settings, so PELA cannot send study reminders or friend updates.",
+      "permissionOpen": "Turn on"
     },
     "inbox": {
       "markAll": "Mark all read",
@@ -1966,6 +1968,17 @@
       "draftCopy_other": "{{count}} Writing drafts were updated from the server. The earlier content on this device was kept as separate drafts. Please open your drafts list to review them.",
       "draftHeld_one": "{{count}} Writing draft could not be saved to the server. It is still on this device. Please open it and save it again later.",
       "draftHeld_other": "{{count}} Writing drafts could not be saved to the server. They are still on this device. Please open them and save them again later."
+    }
+  },
+  "push": {
+    "channel": "PELA notifications",
+    "daily_reminder": {
+      "title": "Time to study today",
+      "body": "A few minutes of review keeps you on track."
+    },
+    "streak_at_risk": {
+      "title": "Your streak is about to end",
+      "body": "Please finish a lesson before midnight to keep your streak."
     }
   }
 }
