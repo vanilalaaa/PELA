@@ -1,0 +1,81 @@
+/**
+ * Tải lại tự động khi màn được focus hoặc app quay về từ nền. Vừa tải xong trong khoảng này thì không tải lại, để chuyển màn
+ * qua lại hay bật tắt app liên tục không gọi API thừa. Làm mới chủ động (kéo để làm mới, sau thao tác ghi, nút thử lại) không
+ * bị giới hạn.
+ */
+export const AUTO_REFRESH_MIN_INTERVAL_MS = 5000;
+
+/** Nhớ lần tải thành công gần nhất theo khóa. */
+export interface RefreshGate {
+  markLoaded(key: string): void;
+  /** true: lần tải thành công gần nhất chưa quá khoảng giới hạn. */
+  isFresh(key: string): boolean;
+  /** Quên một khóa, hoặc mọi khóa khi không truyền (đăng xuất). */
+  forget(key?: string): void;
+}
+
+export function createRefreshGate(now: () => number = Date.now, minIntervalMs: number = AUTO_REFRESH_MIN_INTERVAL_MS): RefreshGate {
+  const loadedAt = new Map<string, number>();
+  return {
+    markLoaded: (key) => void loadedAt.set(key, now()),
+    isFresh(key) {
+      const at = loadedAt.get(key);
+      return at !== undefined && now() - at < minIntervalMs;
+    },
+    forget(key) {
+      if (key === undefined) loadedAt.clear();
+      else loadedAt.delete(key);
+    },
+  };
+}
+
+/**
+ * Màn có ảnh chụp offline: tải lại tự động khi chưa tải gần đây, hoặc khi ảnh chụp trên máy đã bị xóa. Thao tác ghi (ghim huy
+ * hiệu, chặn, kết bạn…) xóa ảnh chụp để lần vào màn sau lấy dữ liệu mới, nên quay lại ngay trong khoảng giới hạn vẫn tải.
+ */
+export async function shouldAutoRefresh(fresh: boolean, snapshotCleared: () => Promise<boolean>): Promise<boolean> {
+  if (!fresh) return true;
+  try {
+    return await snapshotCleared();
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Tải lại một màn không có ảnh chụp. `load` trả `false` (hoặc ném lỗi) khi tải không được: lần tự động sau không bị giới hạn.
+ * Đang tải thì lần gọi mới dùng chung lần đang chạy.
+ */
+export interface AutoRefresh {
+  /** Focus, app quay về từ nền: bỏ qua nếu vừa tải thành công trong khoảng giới hạn. */
+  auto(): Promise<void>;
+  /** Làm mới chủ động: luôn tải. */
+  force(): Promise<void>;
+}
+
+export function createAutoRefresh(
+  load: () => Promise<boolean | void>,
+  now: () => number = Date.now,
+  minIntervalMs: number = AUTO_REFRESH_MIN_INTERVAL_MS,
+): AutoRefresh {
+  const gate = createRefreshGate(now, minIntervalMs);
+  let running: Promise<void> | null = null;
+  const run = () => {
+    if (running) return running;
+    running = load()
+      .then(
+        (ok) => {
+          if (ok !== false) gate.markLoaded('');
+        },
+        () => undefined,
+      )
+      .finally(() => {
+        running = null;
+      });
+    return running;
+  };
+  return {
+    auto: () => (gate.isFresh('') ? Promise.resolve() : run()),
+    force: run,
+  };
+}
