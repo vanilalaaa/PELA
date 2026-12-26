@@ -12,6 +12,7 @@ import {
   mapFieldError,
   parseProfile,
   prepareAvatar,
+  saveEdits,
   saveProfile,
 } from './profileUseCases';
 import type { Profile } from './types';
@@ -89,6 +90,46 @@ describe('lưu từng trường', () => {
     await saveProfile(r, { username: 'linh' });
     expect(r.updateFullName).not.toHaveBeenCalled();
     expect(r.updateUsername).toHaveBeenCalledWith('linh');
+  });
+
+  describe('lưu cả ảnh chờ lưu (GAP-144)', () => {
+    const file = { uri: 'file:///out.jpg', mimeType: 'image/jpeg' as const, size: 1000 };
+
+    it('chỉ đổi ảnh: tải ảnh lên, không gọi endpoint trường nào, trả hồ sơ server', async () => {
+      const r = repo({ uploadAvatar: vi.fn(async () => ({ ...profile, avatarUrl: 'https://signed/a.jpg' })) });
+      const out = await saveEdits(r, {}, file);
+      expect(r.uploadAvatar).toHaveBeenCalledWith(file);
+      expect(r.updateFullName).not.toHaveBeenCalled();
+      expect(out).toMatchObject({ avatar: { ok: true }, saved: [], errors: {} });
+      expect(out.profile?.avatarUrl).toBe('https://signed/a.jpg');
+    });
+
+    it('ảnh và tên: ảnh tải trước, tên lưu sau; hồ sơ trả về là của bước sau cùng', async () => {
+      const order: string[] = [];
+      const r = repo({
+        uploadAvatar: vi.fn(async () => (order.push('avatar'), { ...profile, avatarUrl: 'https://signed/a.jpg' })),
+        updateFullName: vi.fn(async (fullName: string) => (order.push('name'), { ...profile, fullName, avatarUrl: 'https://signed/a.jpg' })),
+      });
+      const out = await saveEdits(r, { fullName: 'Linh' }, file);
+      expect(order).toEqual(['avatar', 'name']);
+      expect(out).toMatchObject({ avatar: { ok: true }, saved: ['fullName'], profile: { fullName: 'Linh' } });
+    });
+
+    it('ảnh lỗi không chặn tên; lỗi tạm thời báo được gửi lại, ảnh quá lớn thì không', async () => {
+      const r = repo({ uploadAvatar: vi.fn(async () => Promise.reject(err(503, 'STORAGE_UNAVAILABLE'))) });
+      const out = await saveEdits(r, { fullName: 'Linh' }, file);
+      expect(out).toMatchObject({ avatar: { ok: false, error: 'storage', retryable: true }, saved: ['fullName'], profile: { fullName: 'Linh' } });
+
+      const big = await saveEdits(repo({ uploadAvatar: vi.fn(async () => Promise.reject(err(413, 'AVATAR_TOO_LARGE'))) }), {}, file);
+      expect(big).toMatchObject({ avatar: { ok: false, error: 'tooLarge', retryable: false }, saved: [], profile: null });
+    });
+
+    it('không có ảnh chờ lưu thì không gọi tải ảnh, avatar null', async () => {
+      const r = repo({});
+      const out = await saveEdits(r, { username: 'linh' }, null);
+      expect(r.uploadAvatar).not.toHaveBeenCalled();
+      expect(out.avatar).toBeNull();
+    });
   });
 
   it('ánh xạ lỗi: 409 COOLDOWN_ACTIVE kèm ngày, 422, mất mạng', () => {

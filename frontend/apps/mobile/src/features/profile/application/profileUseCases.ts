@@ -96,6 +96,32 @@ export async function saveProfile(repo: ProfileRepository, changes: Partial<Prof
   return result;
 }
 
+/** Kết quả tải ảnh chờ lưu khi bấm Lưu: null khi không có ảnh chờ lưu. */
+export type AvatarSaveOutcome = null | { ok: true } | { ok: false; error: AvatarUploadError; retryable: boolean };
+
+export interface EditSaveResult extends SaveResult {
+  avatar: AvatarSaveOutcome;
+}
+
+/**
+ * "Lưu thay đổi" ở 43: tải ảnh chờ lưu (nếu có) trước, rồi lưu từng trường đã đổi. Ảnh lỗi không chặn các trường và
+ * ngược lại. `profile` là hồ sơ mới nhất server trả ở bước thành công sau cùng.
+ */
+export async function saveEdits(repo: ProfileRepository, changes: Partial<ProfileFormValues>, avatar: AvatarUpload | null): Promise<EditSaveResult> {
+  let latest: Profile | null = null;
+  let outcome: AvatarSaveOutcome = null;
+  if (avatar) {
+    try {
+      latest = await repo.uploadAvatar(avatar);
+      outcome = { ok: true };
+    } catch (e) {
+      outcome = { ok: false, error: avatarUploadError(e), retryable: canRetryAvatar(e) };
+    }
+  }
+  const fields = await saveProfile(repo, changes);
+  return { ...fields, profile: fields.profile ?? latest, avatar: outcome };
+}
+
 /** Lỗi server khi tải ảnh đại diện (openapi `POST /account/avatar`): kiểm ở máy đã qua nhưng server vẫn có thể từ chối. */
 export type AvatarUploadError = 'format' | 'tooLarge' | 'storage' | 'upload';
 
@@ -143,9 +169,9 @@ export function parseProfile(raw: unknown): Profile | null {
 
 export interface ProfileUseCases {
   getProfile(): Promise<Profile>;
-  save(changes: Partial<ProfileFormValues>): Promise<SaveResult>;
+  /** Ảnh chờ lưu (đã qua `prepareAvatar`) được tải lên cùng lúc bấm Lưu (GAP-144). */
+  save(changes: Partial<ProfileFormValues>, avatar: AvatarUpload | null): Promise<EditSaveResult>;
   prepareAvatar(image: PickedImage): Promise<AvatarCheck>;
-  uploadAvatar(file: AvatarUpload): Promise<Profile>;
   snapshots: SnapshotStore<Profile>;
 }
 
@@ -156,9 +182,8 @@ export function createProfileUseCases(
 ): ProfileUseCases {
   return {
     getProfile: () => repo.getProfile(),
-    save: (changes) => saveProfile(repo, changes),
+    save: (changes, avatar) => saveEdits(repo, changes, avatar),
     prepareAvatar: (image) => prepareAvatar(image, processor),
-    uploadAvatar: (file) => repo.uploadAvatar(file),
     snapshots,
   };
 }

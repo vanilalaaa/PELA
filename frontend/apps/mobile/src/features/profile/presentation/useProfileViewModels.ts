@@ -9,7 +9,7 @@ import { useLogoutFlow } from './useLogoutFlow';
 import { createSingleFlight } from '../../../core/ui/logic/singleFlight';
 import { CEFR_ORDER, CEFR_TIER } from '../../../core/ui/logic/cefrTier';
 import { AVATAR_RETRY_IDLE, nextAvatarRetry, type AvatarRetryEvent, type AvatarRetryState } from '../application/avatarRetry';
-import { FULL_NAME_MAX, avatarUploadError, canRetryAvatar, changedFields, cooldownDaysFor, fieldLockedUntil, type ProfileFormValues } from '../application/profileUseCases';
+import { FULL_NAME_MAX, avatarUploadError, changedFields, cooldownDaysFor, fieldLockedUntil, type ProfileFormValues } from '../application/profileUseCases';
 import type { AvatarUpload, FieldSaveError, Profile, ProfileField } from '../application/types';
 
 /** Hồ sơ dùng chung giữa 28 và 43 (cùng khoá ảnh chụp). */
@@ -88,37 +88,49 @@ export function useEditProfileViewModel() {
   const [saveErrors, setSaveErrors] = useState<Partial<Record<ProfileField, FieldSaveError>>>({});
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<{ nonce: number } | null>(null);
-  // Câu lỗi ảnh và ảnh giữ lại cho "Thử lại" đổi cùng nhau qua `nextAvatarRetry` (application/avatarRetry.ts).
+  // Ảnh chờ lưu và câu lỗi ảnh đổi cùng nhau qua `nextAvatarRetry` (application/avatarRetry.ts). Chọn ảnh chỉ xem
+  // trước; ảnh được tải lên khi bấm "Lưu thay đổi" (GAP-144).
   const [avatar, setAvatar] = useState<AvatarRetryState<AvatarUpload>>(AVATAR_RETRY_IDLE);
   const onAvatar = (event: AvatarRetryEvent<AvatarUpload>) => setAvatar((s) => nextAvatarRetry(s, event));
+  const [preparing, setPreparing] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [singleFlight] = useState(createSingleFlight);
+  const pendingAvatar = avatar.file;
+  const dirty = Object.keys(changes).length > 0 || pendingAvatar !== null;
 
   const askSave = form.handleSubmit(() => {
-    if (!p || Object.keys(changes).length === 0) return;
+    if (!p || !dirty) return;
     setSaveErrors({});
-    setConfirm(cooldownDaysFor(p, changes));
+    const waits = cooldownDaysFor(p, changes);
+    // Chỉ đổi ảnh thì không có ngày chờ để xác nhận: lưu luôn.
+    if (waits.length === 0) return doSave();
+    setConfirm(waits);
+    return undefined;
   });
 
   const doSave = async () => {
     if (!p) return;
     setConfirm(null);
     setSaving(true);
+    setUploading(pendingAvatar !== null);
     try {
-      const r = await uc.save(changes);
+      const r = await uc.save(changes, pendingAvatar);
+      setUploading(false);
       setSaveErrors(r.errors);
-      if (r.saved.length > 0) {
+      if (r.avatar) onAvatar(r.avatar.ok ? { type: 'sent' } : { type: 'sendFailed', error: r.avatar.error, retryable: r.avatar.retryable });
+      if (r.saved.length > 0 || r.avatar?.ok) {
         await res.refresh();
-        // Trường đã lưu nhận giá trị mới; trường lỗi giữ nội dung người dùng gõ.
+        // Trường đã lưu nhận giá trị mới; trường lỗi hoặc không đổi giữ nội dung đang có trong ô.
         const next = r.profile as Profile;
         form.reset({
-          fullName: r.errors.fullName ? values.fullName : next.fullName,
-          username: r.errors.username ? values.username : (next.username ?? ''),
+          fullName: r.saved.includes('fullName') ? next.fullName : values.fullName,
+          username: r.saved.includes('username') ? (next.username ?? '') : values.username,
         });
         setNow(Date.now());
         setToast((t) => ({ nonce: (t?.nonce ?? 0) + 1 }));
       }
     } finally {
+      setUploading(false);
       setSaving(false);
     }
   };
@@ -128,45 +140,16 @@ export function useEditProfileViewModel() {
       const picked = await imagePicker.pick(source);
       if (picked.status === 'denied') return onAvatar({ type: 'denied' });
       if (picked.status !== 'picked') return onAvatar({ type: 'cancelled' });
-      onAvatar({ type: 'picked' });
-      setUploading(true);
+      setPreparing(true);
       try {
-        let checked: Awaited<ReturnType<typeof uc.prepareAvatar>>;
-        try {
-          checked = await uc.prepareAvatar(picked.image);
-        } catch (e) {
-          return onAvatar({ type: 'localFailed', reason: avatarUploadError(e) });
-        }
-        if (!checked.ok) return onAvatar({ type: 'localFailed', reason: checked.reason });
-        await sendAvatar(checked.file);
+        const checked = await uc.prepareAvatar(picked.image);
+        onAvatar(checked.ok ? { type: 'picked', file: checked.file } : { type: 'localFailed', reason: checked.reason });
+      } catch (e) {
+        onAvatar({ type: 'localFailed', reason: avatarUploadError(e) });
       } finally {
-        setUploading(false);
+        setPreparing(false);
       }
       return undefined;
-    });
-
-  const sendAvatar = async (file: AvatarUpload) => {
-    try {
-      await uc.uploadAvatar(file);
-    } catch (e) {
-      return onAvatar({ type: 'sendFailed', file, error: avatarUploadError(e), retryable: canRetryAvatar(e) });
-    }
-    onAvatar({ type: 'sent' });
-    await res.refresh();
-    setToast((t) => ({ nonce: (t?.nonce ?? 0) + 1 }));
-  };
-
-  const retryAvatar = () =>
-    singleFlight(async () => {
-      const file = avatar.file;
-      if (!file) return;
-      onAvatar({ type: 'retrying' });
-      setUploading(true);
-      try {
-        await sendAvatar(file);
-      } finally {
-        setUploading(false);
-      }
     });
 
   return {
@@ -180,18 +163,19 @@ export function useEditProfileViewModel() {
     usernameLockedUntil: lockedUntil('username'),
     saveErrors,
     clearSaveError: (field: ProfileField) => setSaveErrors((e) => (e[field] ? { ...e, [field]: undefined } : e)),
-    dirty: Object.keys(changes).length > 0,
-    canSave: res.online && !saving && !uploading && Object.keys(changes).length > 0,
+    dirty,
+    canSave: res.online && !saving && !preparing && dirty,
     saving,
     save: () => singleFlight(() => askSave()),
     confirm,
     cancelConfirm: () => setConfirm(null),
     confirmSave: () => void doSave(),
     uploading,
+    preparing,
+    /** Ảnh vừa chọn, chưa lưu: màn hiện ảnh này thay ảnh trên server. */
+    pendingAvatarUri: pendingAvatar?.uri ?? null,
     avatarError: avatar.error,
     clearAvatarError: () => onAvatar({ type: 'dismissed' }),
-    canRetryAvatar: avatar.file !== null && !uploading,
-    retryAvatar,
     pickAvatar,
     toast,
     clearToast: () => setToast(null),

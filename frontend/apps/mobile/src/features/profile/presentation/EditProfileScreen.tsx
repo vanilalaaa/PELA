@@ -20,6 +20,7 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 /**
  * 43 Sửa hồ sơ (Figma 669:27625, 43b 669:28225, toast 669:28120; UC-04, BR-32). Hạn đổi và số ngày chờ do
  * server trả; còn hạn thì ô khoá + ngày được đổi (E2). Lưu có xác nhận số ngày chờ; chỉ gửi trường đã đổi.
+ * Ảnh mới chọn chỉ xem trước, tải lên khi bấm "Lưu thay đổi" (GAP-144).
  */
 export function EditProfileScreen() {
   const { t } = useTranslation();
@@ -151,8 +152,13 @@ export function EditProfileScreen() {
         {/* Avatar 96 + nút máy ảnh; 43b đang tải lên */}
         <View style={styles.avatarBlock}>
           <View>
-            <Avatar name={p.fullName} tone="lilac" size={112} source={p.avatarUrl ? { uri: p.avatarUrl } : undefined} />
-            {vm.uploading ? (
+            <Avatar
+              name={p.fullName}
+              tone="lilac"
+              size={112}
+              source={vm.pendingAvatarUri ? { uri: vm.pendingAvatarUri } : p.avatarUrl ? { uri: p.avatarUrl } : undefined}
+            />
+            {vm.uploading || vm.preparing ? (
               <View style={[styles.uploading, { backgroundColor: theme.colors.textPrimary }]}>
                 <ActivityIndicator color={theme.colors.textOnPrimary} size="large" />
               </View>
@@ -182,8 +188,12 @@ export function EditProfileScreen() {
           ) : null}
         </View>
         {!vm.uploading ? (
-          <Text style={[theme.typeScale.captionBold, styles.center, { color: theme.colors.textTertiary }]} testID="edit-avatar-hint">
-            {t('editProfile.avatarHint')}
+          <Text
+            style={[theme.typeScale.captionBold, styles.center, { color: vm.pendingAvatarUri ? theme.colors.textLink : theme.colors.textTertiary }]}
+            accessibilityLiveRegion="polite"
+            testID="edit-avatar-hint"
+          >
+            {t(vm.pendingAvatarUri ? 'editProfile.avatarPending' : 'editProfile.avatarHint')}
           </Text>
         ) : null}
         {vm.avatarError ? (
@@ -192,8 +202,6 @@ export function EditProfileScreen() {
             action={
               vm.avatarError === 'denied' ? (
                 <Button size="sm" variant="ghost" label={t('editProfile.openSettings')} onPress={() => void Linking.openSettings()} />
-              ) : vm.canRetryAvatar ? (
-                <Button size="sm" variant="ghost" label={t('common.retry')} onPress={() => void vm.retryAvatar()} testID="edit-avatar-retry" />
               ) : undefined
             }
             testID="edit-avatar-error"

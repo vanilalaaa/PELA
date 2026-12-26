@@ -1012,6 +1012,7 @@
   "editProfile": {
     "changeAvatar": "Đổi ảnh đại diện",
     "avatarHint": "Chạm biểu tượng máy ảnh để đổi ảnh",
+    "avatarPending": "Ảnh mới chưa được lưu. Vui lòng bấm \"Lưu thay đổi\" để lưu.",
     "sheetTitle": "Đổi ảnh đại diện",
     "fromLibrary": "Chọn từ thư viện",
     "fromCamera": "Chụp ảnh",
