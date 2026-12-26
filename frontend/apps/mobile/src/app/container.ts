@@ -239,6 +239,12 @@ const deviceIdStore = createWatermelonDeviceIdStore(getDatabase, () => idGenerat
 const settingsRepository = createApiSettingsRepository(clientFor('settings'));
 const PUSH_ASKED_KEY = 'push.permissionAsked';
 
+/** Chỉ dùng ở DevUiKit (__DEV__): xóa riêng cờ "đã hỏi quyền thông báo" để thử lại hộp hỏi quyền ở Home. */
+export async function resetPushAskedForDev(): Promise<void> {
+  if (!__DEV__) return;
+  await (await getDatabase()).localStorage.remove(PUSH_ASKED_KEY);
+}
+
 const authUseCases = createAuthUseCases(createApiAuthRepository(clientFor('auth')), tokenStore, googleIdentityForAuth());
 
 /** Use case của mọi tính năng, đã tiêm repository (mock hoặc API). */

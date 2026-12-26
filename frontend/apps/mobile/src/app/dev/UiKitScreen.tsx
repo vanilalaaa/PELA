@@ -6,7 +6,7 @@ import { useTheme } from '../../core/ui/theme';
 import { BottomSheet, Button, Chip, ConfirmDialog, Screen } from '../../core/ui/components';
 import { UIIcon } from '../../core/ui/icons';
 import { useQuery } from '@tanstack/react-query';
-import { clearLearningSnapshotsForDev, devMock, resolvedDataSources } from '../container';
+import { clearLearningSnapshotsForDev, devMock, resetPushAskedForDev, resolvedDataSources } from '../container';
 import type { DevMockTools } from '../mockWiringTypes';
 import { resetSnapshotResources } from '../hooks/useSnapshotResource';
 import { useSession } from '../session/sessionStore';
@@ -193,6 +193,7 @@ function MockSection({ dev }: { dev: DevMockTools }) {
         }}
         testID="uikit-clear-snapshots"
       />
+      <Button size="sm" variant="soft" label={t('uiKit.resetPushAsked')} onPress={() => void resetPushAskedForDev()} testID="uikit-reset-push-asked" />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.xs }}>
         {Object.entries(sources).map(([feature, source]) => (
           <Chip key={feature} label={`${feature}: ${source}`} tone={source === 'api' ? 'sky' : 'neutral'} />

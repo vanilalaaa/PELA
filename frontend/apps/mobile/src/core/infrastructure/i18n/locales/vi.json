@@ -93,7 +93,8 @@
     "scenariosHint": "Kịch bản server giả: bấm để bật/tắt (mất khi tải lại app). Đặt lại server giả xóa bài nộp, lượt chấm, phiên đăng nhập và tắt mọi kịch bản.",
     "scenarioOn": "Bật",
     "scenarioOff": "Tắt",
-    "resetFakeServer": "Đặt lại server giả"
+    "resetFakeServer": "Đặt lại server giả",
+    "resetPushAsked": "Đặt lại cờ hỏi quyền thông báo"
   },
   "dbCheck": {
     "title": "Kiểm tra DB (dev)",

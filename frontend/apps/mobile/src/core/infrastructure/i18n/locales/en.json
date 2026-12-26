@@ -93,7 +93,8 @@
     "scenariosHint": "Fake server scenarios: tap to turn on/off (reset when the app reloads). Resetting the fake server clears submissions, quota and the session, and turns every scenario off.",
     "scenarioOn": "On",
     "scenarioOff": "Off",
-    "resetFakeServer": "Reset fake server"
+    "resetFakeServer": "Reset fake server",
+    "resetPushAsked": "Reset notification permission prompt flag"
   },
   "dbCheck": {
     "title": "DB check (dev)",
