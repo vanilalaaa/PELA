@@ -9,7 +9,17 @@ import { useLogoutFlow } from './useLogoutFlow';
 import { createSingleFlight } from '../../../core/ui/logic/singleFlight';
 import { CEFR_ORDER, CEFR_TIER } from '../../../core/ui/logic/cefrTier';
 import { AVATAR_RETRY_IDLE, avatarShownUri, nextAvatarRetry, type AvatarRetryEvent, type AvatarRetryState, type SavedAvatarPreview } from '../application/avatarRetry';
-import { FULL_NAME_MAX, avatarUploadError, changedFields, cooldownDaysFor, fieldLockedUntil, type ProfileFormValues } from '../application/profileUseCases';
+import {
+  FULL_NAME_MAX,
+  avatarUploadError,
+  changedFields,
+  cooldownDaysFor,
+  fieldLockedUntil,
+  mergeSavedFields,
+  profileWithSavedFields,
+  type ProfileFormValues,
+  type SavedFieldsPreview,
+} from '../application/profileUseCases';
 import type { AvatarUpload, FieldSaveError, Profile, ProfileField } from '../application/types';
 
 /** Hồ sơ dùng chung giữa 28 và 43 (cùng khoá ảnh chụp). */
@@ -53,6 +63,9 @@ export function useEditProfileViewModel() {
   const { profile: uc, imagePicker } = useUseCases();
   const res = useProfileResource();
   const p = res.data;
+  // Tên/ID vừa lưu: so ô nhập và tính khoá theo giá trị này tới khi có hồ sơ mới, kể cả khi đọc lại hồ sơ bị lỗi.
+  const [savedFields, setSavedFields] = useState<SavedFieldsPreview | null>(null);
+  const ep = profileWithSavedFields(p, savedFields);
   const [now, setNow] = useState(() => Date.now());
   useFocusEffect(useCallback(() => setNow(Date.now()), []));
 
@@ -65,9 +78,9 @@ export function useEditProfileViewModel() {
           .trim()
           .max(p?.usernameMaxLength ?? 30, 'usernameTooLong')
           // Đã có username thì không được xoá trống; chưa có thì để trống = chưa đặt.
-          .refine((v) => v.length > 0 || !p?.username, 'required'),
+          .refine((v) => v.length > 0 || !ep?.username, 'required'),
       }),
-    [p?.usernameMaxLength, p?.username],
+    [p?.usernameMaxLength, ep?.username],
   );
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(schema),
@@ -81,8 +94,8 @@ export function useEditProfileViewModel() {
   }, [loadedKey]);
 
   const values = useWatch({ control: form.control }) as ProfileFormValues;
-  const changes = p ? changedFields(p, { fullName: values.fullName ?? '', username: values.username ?? '' }) : {};
-  const lockedUntil = (field: ProfileField) => (p ? fieldLockedUntil(p, field, now) : null);
+  const changes = ep ? changedFields(ep, { fullName: values.fullName ?? '', username: values.username ?? '' }) : {};
+  const lockedUntil = (field: ProfileField) => (ep ? fieldLockedUntil(ep, field, now) : null);
 
   const [confirm, setConfirm] = useState<{ field: ProfileField; days: number }[] | null>(null);
   const [saveErrors, setSaveErrors] = useState<Partial<Record<ProfileField, FieldSaveError>>>({});
@@ -101,9 +114,9 @@ export function useEditProfileViewModel() {
   const dirty = Object.keys(changes).length > 0 || pendingAvatar !== null;
 
   const askSave = form.handleSubmit(() => {
-    if (!p || !dirty) return;
+    if (!ep || !dirty) return;
     setSaveErrors({});
-    const waits = cooldownDaysFor(p, changes);
+    const waits = cooldownDaysFor(ep, changes);
     // Chỉ đổi ảnh thì không có ngày chờ để xác nhận: lưu luôn.
     if (waits.length === 0) return doSave();
     setConfirm(waits);
@@ -121,6 +134,10 @@ export function useEditProfileViewModel() {
       setSaveErrors(r.errors);
       if (r.avatar && !r.avatar.ok) onAvatar({ type: 'sendFailed', error: r.avatar.error, retryable: r.avatar.retryable });
       if (r.saved.length > 0 || r.avatar?.ok) {
+        const savedValues: Partial<ProfileFormValues> = {};
+        if (r.saved.includes('fullName')) savedValues.fullName = changes.fullName;
+        if (r.saved.includes('username')) savedValues.username = changes.username;
+        if (r.saved.length > 0) setSavedFields((prev) => mergeSavedFields(prev, { profile: p, values: savedValues, savedAt: Date.now() }));
         await res.refresh();
         // Bỏ ảnh chờ lưu sau khi làm mới hồ sơ, để khung ảnh không hiện lại ảnh cũ trong lúc tải. Làm mới lỗi thì màn vẫn
         // giữ hồ sơ `p` lúc bấm Lưu: ảnh vừa lưu tiếp tục hiện tới khi hồ sơ mới về.
@@ -166,7 +183,8 @@ export function useEditProfileViewModel() {
     online: res.online,
     retry: res.refresh,
     now,
-    profile: p,
+    /** Hồ sơ đã gộp tên/ID vừa lưu khi chưa tải được hồ sơ mới. */
+    profile: ep,
     control: form.control,
     fullNameLockedUntil: lockedUntil('fullName'),
     usernameLockedUntil: lockedUntil('username'),

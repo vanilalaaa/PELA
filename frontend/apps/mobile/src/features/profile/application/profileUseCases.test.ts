@@ -10,8 +10,10 @@ import {
   cooldownUntil,
   fieldLockedUntil,
   mapFieldError,
+  mergeSavedFields,
   parseProfile,
   prepareAvatar,
+  profileWithSavedFields,
   saveEdits,
   saveProfile,
 } from './profileUseCases';
@@ -202,4 +204,46 @@ describe('ảnh đại diện: định dạng → nén 512px JPEG 0.8 → ≤ 5 
 it('ảnh chụp hồ sơ: khuôn cũ → null', () => {
   expect(parseProfile(profile)).toEqual(profile);
   expect(parseProfile({ userId: 'u1', fullName: 'A' })).toBeNull();
+});
+
+describe('profileWithSavedFields (đọc lại hồ sơ sau khi lưu bị lỗi)', () => {
+  const saved = { profile, values: { fullName: 'Linh Trần' }, savedAt: NOW };
+
+  it('màn vẫn giữ hồ sơ lúc bấm Lưu: lấy tên vừa lưu, ô nhập không còn là thay đổi, tên bị khoá theo số ngày chờ', () => {
+    const eff = profileWithSavedFields(profile, saved)!;
+    expect(eff.fullName).toBe('Linh Trần');
+    expect(changedFields(eff, { fullName: 'Linh Trần', username: 'linh.tran' })).toEqual({});
+    expect(fieldLockedUntil(eff, 'fullName', NOW)).toBe('2026-12-11T00:00:00.000Z');
+    expect(eff.username).toBe('linh.tran');
+    expect(eff.usernameNextChangeAt).toBe(profile.usernameNextChangeAt);
+  });
+
+  it('hồ sơ mới đã về (khác tham chiếu): dùng hồ sơ mới, bỏ giá trị tạm', () => {
+    const fresh = { ...profile, fullName: 'Tên trên server' };
+    expect(profileWithSavedFields(fresh, saved)).toBe(fresh);
+    expect(profileWithSavedFields(profile, null)).toBe(profile);
+    expect(profileWithSavedFields(null, saved)).toBeNull();
+  });
+
+  it('đặt ID lần đầu: ID vừa lưu bị khoá; ID trống giữ null', () => {
+    const noId = { ...profile, username: null, usernameNextChangeAt: null };
+    const eff = profileWithSavedFields(noId, { profile: noId, values: { username: 'linh' }, savedAt: NOW })!;
+    expect(eff.username).toBe('linh');
+    expect(fieldLockedUntil(eff, 'username', NOW)).toBe('2026-12-31T00:00:00.000Z');
+    expect(profileWithSavedFields(noId, { profile: noId, values: { username: '' }, savedAt: NOW })!.username).toBeNull();
+  });
+
+  it('số ngày chờ 0: không khoá', () => {
+    const p0 = { ...profile, fullNameCooldownDays: 0 };
+    const eff = profileWithSavedFields(p0, { profile: p0, values: { fullName: 'X' }, savedAt: NOW })!;
+    expect(fieldLockedUntil(eff, 'fullName', NOW)).toBeNull();
+  });
+
+  it('mergeSavedFields: lưu tên rồi lưu ID trên cùng hồ sơ thì gộp; hồ sơ khác thì thay', () => {
+    const second = { profile, values: { username: 'linh.moi' }, savedAt: NOW + 1000 };
+    expect(mergeSavedFields(saved, second)).toEqual({ profile, values: { fullName: 'Linh Trần', username: 'linh.moi' }, savedAt: NOW + 1000 });
+    const other = { ...second, profile: { ...profile } };
+    expect(mergeSavedFields(saved, other)).toBe(other);
+    expect(mergeSavedFields(null, second)).toBe(second);
+  });
 });

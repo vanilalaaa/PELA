@@ -51,6 +51,43 @@ export function changedFields(profile: Profile, values: ProfileFormValues): Part
   return out;
 }
 
+/**
+ * Tên/ID vừa lưu xong, kèm hồ sơ đang hiện lúc bấm Lưu. Đọc lại hồ sơ sau khi lưu có thể lỗi (mất mạng): khi đó màn vẫn
+ * giữ đúng hồ sơ cũ, nên so ô nhập và tính khoá trên bản hồ sơ đã gộp giá trị vừa lưu (như `SavedAvatarPreview`).
+ */
+export interface SavedFieldsPreview {
+  profile: Profile;
+  values: Partial<ProfileFormValues>;
+  savedAt: number;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Gộp lần lưu mới vào lần trước nếu màn vẫn giữ đúng hồ sơ đó (lưu tên rồi lưu ID khi chưa tải được hồ sơ mới). */
+export function mergeSavedFields(prev: SavedFieldsPreview | null, next: SavedFieldsPreview): SavedFieldsPreview {
+  if (!prev || prev.profile !== next.profile) return next;
+  return { ...next, values: { ...prev.values, ...next.values } };
+}
+
+/**
+ * Hồ sơ để so ô nhập và tính khoá ở màn 43. Màn vẫn giữ hồ sơ lúc bấm Lưu thì lấy giá trị vừa lưu, và ước thời điểm được
+ * đổi lại từ lúc lưu cộng số ngày chờ (BR-32); hồ sơ mới về thì dùng hồ sơ đó.
+ */
+export function profileWithSavedFields(profile: Profile | null, saved: SavedFieldsPreview | null): Profile | null {
+  if (!profile || !saved || saved.profile !== profile) return profile;
+  const until = (days: number) => (days > 0 ? new Date(saved.savedAt + days * DAY_MS).toISOString() : null);
+  const out = { ...profile };
+  if (saved.values.fullName !== undefined) {
+    out.fullName = saved.values.fullName;
+    out.fullNameNextChangeAt = until(profile.fullNameCooldownDays);
+  }
+  if (saved.values.username !== undefined) {
+    out.username = saved.values.username === '' ? null : saved.values.username;
+    out.usernameNextChangeAt = until(profile.usernameCooldownDays);
+  }
+  return out;
+}
+
 /** Trường đổi lần này có bị chờ sau khi lưu không (đặt username lần đầu cũng tính chờ cho lần sau). */
 export function cooldownDaysFor(profile: Profile, changes: Partial<ProfileFormValues>): { field: ProfileField; days: number }[] {
   const out: { field: ProfileField; days: number }[] = [];

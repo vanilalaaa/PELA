@@ -42,6 +42,7 @@ import type { CreateMockWiring, DevMockMode } from './mockWiringTypes';
 
 const APP_REPORT_OFFLINE_SCENARIO = 'appReport.offline';
 const NETWORK_OFFLINE_SCENARIO = 'network.offline';
+const PROFILE_RELOAD_OFFLINE_SCENARIO = 'profile.reloadOffline';
 const MOCK_MODES: readonly DevMockMode[] = ['normal', 'error', 'empty'];
 
 export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSessionExpired, getDatabase, getUseCases }) => {
@@ -90,10 +91,15 @@ export const createMockWiring: CreateMockWiring = ({ mockStore, tokenStore, onSe
   // Handler không giả lập được mất mạng, nên kịch bản này chặn ở tầng fetch: báo lỗi ứng dụng bị từ chối như khi offline.
   server.defineScenario({ id: APP_REPORT_OFFLINE_SCENARIO, description: 'Báo lỗi ứng dụng: mất mạng khi gửi (xếp hàng chờ)' });
   server.defineScenario({ id: NETWORK_OFFLINE_SCENARIO, description: 'Mất mạng: mọi yêu cầu tới server giả báo lỗi mạng (Bài học vào outbox)' });
+  server.defineScenario({ id: PROFILE_RELOAD_OFFLINE_SCENARIO, description: 'Sửa hồ sơ: lưu được nhưng đọc lại hồ sơ báo lỗi mạng' });
   const fetchFn: typeof server.fetch = (input, init) => {
     if (server.isScenario(NETWORK_OFFLINE_SCENARIO)) return Promise.reject(new TypeError('Network request failed'));
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     if (url.includes('/app-reports') && server.isScenario(APP_REPORT_OFFLINE_SCENARIO)) return Promise.reject(new TypeError('Network request failed'));
+    const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
+    const path = url.split('?')[0] ?? url;
+    if (method === 'GET' && (path.endsWith('/profile/me') || path.endsWith('/account')) && server.isScenario(PROFILE_RELOAD_OFFLINE_SCENARIO))
+      return Promise.reject(new TypeError('Network request failed'));
     return server.fetch(input, init);
   };
   // Cùng nguồn cấp với Home, Lộ trình (đổi cấp ở bản mock thì Writing đổi theo).
