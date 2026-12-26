@@ -15,6 +15,7 @@ import { selectRootBranch } from '../session/rootBranch';
 import { useSessionBootstrap } from '../session/useSessionActions';
 import { useSyncRejections } from '../../features/sync/presentation/useSyncRejections';
 import { useSyncWorker } from '../hooks/useSyncWorker';
+import { usePushNotifications } from '../push/usePushNotifications';
 import { StaleSessionBanner } from '../session/StaleSessionBanner';
 import { AuthNavigator } from './AuthNavigator';
 import { MainTabs } from './MainTabs';
@@ -111,6 +112,8 @@ export function RootNavigator() {
     useSession((s) => s.status),
     useSession((s) => s.onboardingDone),
   );
+  const [navReady, setNavReady] = React.useState(false);
+  usePushNotifications(navigationRef, navReady, branch);
   const title = (name: keyof RootStackParamList) => ({ title: t(`nav.title.${name}`) });
 
   return (
@@ -118,7 +121,10 @@ export function RootNavigator() {
     <NavigationContainer
       ref={navigationRef}
       linking={linking}
-      onReady={() => navLog.onReady(navigationRef.getRootState())}
+      onReady={() => {
+        navLog.onReady(navigationRef.getRootState());
+        setNavReady(true);
+      }}
       onStateChange={(state) => navLog.onStateChange(state)}
       theme={{
         dark: false, // Figma chưa có dark mode — xem core/ui/theme/tokens.ts

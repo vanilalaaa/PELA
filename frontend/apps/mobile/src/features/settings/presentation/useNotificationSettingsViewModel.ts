@@ -1,4 +1,6 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AppState } from 'react-native';
+import type { PushPermission } from '../application/push';
 import { useUseCases } from '../../../app/UseCasesContext';
 import type { NotificationPreference, NotificationPreferencePatch } from '../application/types';
 import { normalizeRemindTime } from '../application/remindTime';
@@ -10,7 +12,25 @@ import { useRemoteContent } from '../../../app/hooks/useRemoteContent';
  * lưu lỗi thì trả công tắc về giá trị server đã xác nhận (không đè lên lần bấm sau) và báo. Cần mạng để lưu, nên offline cũng coi là lỗi lưu.
  */
 export function useNotificationSettingsViewModel(onSaveFailed: () => void) {
-  const { settings } = useUseCases();
+  const { settings, push } = useUseCases();
+  // Quyền thông báo của máy: đọc lại khi về từ cài đặt hệ thống.
+  const [permission, setPermission] = useState<PushPermission | null>(null);
+  useEffect(() => {
+    if (!push.supported) return;
+    let active = true;
+    const read = () =>
+      void push.permission().then((p) => {
+        if (active) setPermission(p);
+      });
+    read();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') read();
+    });
+    return () => {
+      active = false;
+      sub.remove();
+    };
+  }, [push]);
   const { state, retry } = useRemoteContent(() => settings.getNotificationPreference());
   const [overrides, setOverrides] = useState<NotificationPreferencePatch>({});
 
@@ -39,5 +59,5 @@ export function useNotificationSettingsViewModel(onSaveFailed: () => void) {
     [queue, onSaveFailed],
   );
 
-  return { state, retry, pref, update };
+  return { state, retry, pref, update, permissionOff: permission === 'denied' };
 }

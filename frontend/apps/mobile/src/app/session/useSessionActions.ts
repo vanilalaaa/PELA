@@ -80,7 +80,7 @@ export function useSessionBootstrap() {
 
 /** Hành động đăng nhập/đăng xuất dùng ở màn; lỗi (ApiRequestError) ném lại cho màn hiển thị. */
 export function useSessionActions() {
-  const { auth, onboarding } = useUseCases();
+  const { auth, onboarding, push } = useUseCases();
 
   const finish = useCallback(
     async (signIn: () => Promise<Me | null>, forgetAccount?: (error: unknown) => Promise<void>) => {
@@ -105,11 +105,13 @@ export function useSessionActions() {
 
   const logout = useCallback(async () => {
     try {
+      // Còn token phiên: báo server thôi gửi push về máy này (UC-27). Lỗi không chặn đăng xuất.
+      await push.unregister();
       await auth.logout();
     } finally {
       useSession.getState().signOut();
     }
-  }, [auth]);
+  }, [auth, push]);
 
   return { login, loginWithGoogle, logout, completeOnboarding: useSession.getState().completeOnboarding };
 }

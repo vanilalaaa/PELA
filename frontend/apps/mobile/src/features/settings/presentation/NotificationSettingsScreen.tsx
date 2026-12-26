@@ -3,7 +3,7 @@ import { Linking, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Screen, ScreenHeader, SettingsGroup, SettingsRow, SettingsSwitchRow, Switch, TimePickerSheet, Toast } from '../../../core/ui/components';
+import { Button, InlineAlert, Screen, ScreenHeader, SettingsGroup, SettingsRow, SettingsSwitchRow, Switch, TimePickerSheet, Toast } from '../../../core/ui/components';
 import { PelaIcon, UIIcon } from '../../../core/ui/icons';
 import { useTheme } from '../../../core/ui/theme';
 import type { RootStackParamList } from '../../../app/navigation/types';
@@ -86,6 +86,13 @@ export function NotificationSettingsScreen() {
           />
         ) : (
           <>
+            {vm.permissionOff ? (
+              <InlineAlert
+                message={t('settings.notifications.permissionOff')}
+                action={<Button label={t('settings.notifications.permissionOpen')} size="sm" variant="warn" onPress={() => void Linking.openSettings()} testID="notif-permission-open" />}
+                testID="notif-permission-off"
+              />
+            ) : null}
             <View
               style={[
                 styles.master,

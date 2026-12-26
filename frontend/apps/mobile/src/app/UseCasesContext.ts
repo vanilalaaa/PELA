@@ -17,6 +17,7 @@ import type { ProfileUseCases } from '../features/profile/application/profileUse
 import type { AccountUseCases } from '../features/profile/application/accountUseCases';
 import type { RoadmapUseCases } from '../features/roadmap/application/roadmapUseCases';
 import type { SettingsUseCases } from '../features/settings/application/settingsUseCases';
+import type { PushUseCases } from '../features/settings/application/push';
 import type { SocialUseCases } from '../features/social/application/socialUseCases';
 import type { SyncUseCases } from '../features/sync/application/syncUseCases';
 import type { WritingUseCases, WritingDraftUseCases } from '../features/writing/application';
@@ -46,6 +47,8 @@ export interface UseCases {
   streak: StreakUseCases;
   leaderboard: LeaderboardUseCases;
   settings: SettingsUseCases;
+  /** Thông báo đẩy: đăng ký thiết bị, hỏi quyền, chạm thông báo (UC-27, CI-2). */
+  push: PushUseCases;
   sync: SyncUseCases;
   level: LevelUseCases;
   /** Phát audio dùng chung (câu nghe của Lesson, Listening). */
