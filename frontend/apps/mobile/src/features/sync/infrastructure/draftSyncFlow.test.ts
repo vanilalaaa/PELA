@@ -333,3 +333,88 @@ describe('đồng bộ nháp Writing (UC-14, K31)', () => {
     expect((await rejections.list(A)).map((r) => r.code)).toEqual(['DRAFT_LIMIT_REACHED']);
   });
 });
+
+describe('lệnh xóa nháp kèm baseUpdatedAt (API-90, backend #69)', () => {
+  const deletePayloads = async (db: Awaited<ReturnType<typeof setup>>['db'], u: string) =>
+    (await db.get<Outbox>('outbox').query(Q.where('user_id', u), Q.where('entity_table', 'writing_draft'), Q.where('operation', 'delete')).fetch()).map(
+      (o) => o.payload as Record<string, unknown>,
+    );
+
+  it('bản server mới hơn: gửi base là bản máy đã thấy; server vẫn xóa, giữ bản server ở sync_conflict; máy bỏ dòng outbox, không báo; kéo về không đưa nháp lại', async () => {
+    const { serverDrafts, drafts, db, rejections, sync, tick, outboxRows } = await setup();
+    const d = await drafts.saveDraft(drafts.newDraft(A, null, null), 'v1 on phone');
+    await sync();
+    const seen = (await readDraftAcks(db, A))[d.draftId]!.updatedAt;
+    tick();
+    serverDrafts.editElsewhere(A, d.draftId, 'v2 on tablet');
+    tick();
+    await drafts.discardDraft(A, d.draftId);
+    expect(await deletePayloads(db, A)).toEqual([{ draftId: d.draftId, baseUpdatedAt: seen }]);
+
+    await sync();
+    expect(serverDrafts.list(A)).toEqual([]);
+    expect(serverDrafts.conflicts()).toEqual([{ userId: A, draftId: d.draftId, text: 'v2 on tablet', title: null }]);
+    expect(await outboxRows(A)).toEqual([]);
+    expect(await rejections.list(A)).toEqual([]);
+    expect((await readDraftAcks(db, A))[d.draftId]).toBeUndefined();
+    // Hành vi thực tế: bản server mới hơn chỉ còn ở sync_conflict, lượt kéo về sau không đưa nó về máy thành nháp
+    expect(await drafts.listDrafts(A)).toEqual([]);
+    await sync();
+    expect(await drafts.listDrafts(A)).toEqual([]);
+  });
+
+  it('bản server bằng bản máy đã thấy: xóa, không conflict', async () => {
+    const { serverDrafts, drafts, db, sync, tick, outboxRows } = await setup();
+    const d = await drafts.saveDraft(drafts.newDraft(A, null, null), 'v1');
+    await sync();
+    tick();
+    await drafts.discardDraft(A, d.draftId);
+    expect(await deletePayloads(db, A)).toEqual([{ draftId: d.draftId, baseUpdatedAt: serverDrafts.list(A)[0]!.updatedAt }]);
+    await sync();
+    expect(serverDrafts.list(A)).toEqual([]);
+    expect(serverDrafts.conflicts()).toEqual([]);
+    expect(await outboxRows(A)).toEqual([]);
+  });
+
+  it('nháp chưa từng đồng bộ: lệnh xóa không có baseUpdatedAt; server không có nháp → duplicate, máy bỏ dòng, không báo', async () => {
+    const { serverDrafts, drafts, db, rejections, sync, outboxRows } = await setup();
+    const d = await drafts.saveDraft(drafts.newDraft(A, null, null), 'never synced');
+    await drafts.discardDraft(A, d.draftId);
+    const [payload] = await deletePayloads(db, A);
+    expect(payload).toEqual({ draftId: d.draftId });
+    expect(payload).not.toHaveProperty('baseUpdatedAt');
+    const pushed = await sync();
+    expect(pushed).toMatchObject({ done: 1, drop: 0 });
+    expect(serverDrafts.list(A)).toEqual([]);
+    expect(await outboxRows(A)).toEqual([]);
+    expect(await rejections.list(A)).toEqual([]);
+  });
+
+  it('xóa nhiều nháp lúc offline, một nháp vừa được sửa ở máy khác: mỗi lệnh có base riêng; server xóa đủ, chỉ nháp đó vào sync_conflict; không nháp nào quay lại', async () => {
+    const { serverDrafts, drafts, db, rejections, sync, pullOnly, tick, outboxRows } = await setup();
+    const keep = await drafts.saveDraft(drafts.newDraft(A, null, null), 'keep');
+    const gone = [];
+    for (const text of ['one', 'two', 'three']) gone.push(await drafts.saveDraft(drafts.newDraft(A, null, null), text));
+    await sync();
+    const acks = await readDraftAcks(db, A);
+    tick();
+    serverDrafts.editElsewhere(A, gone[1]!.draftId, 'two on tablet');
+
+    tick();
+    expect(await drafts.discardDrafts(A, gone.map((d) => d.draftId))).toBe(3);
+    const payloads = await deletePayloads(db, A);
+    expect(payloads.sort((a, b) => String(a.draftId).localeCompare(String(b.draftId)))).toEqual(
+      gone.map((d) => ({ draftId: d.draftId, baseUpdatedAt: acks[d.draftId]!.updatedAt })).sort((a, b) => a.draftId.localeCompare(b.draftId)),
+    );
+    await pullOnly();
+    expect((await drafts.listDrafts(A)).map((x) => x.draftId)).toEqual([keep.draftId]);
+
+    await sync();
+    expect(serverDrafts.list(A).map((x) => x.id)).toEqual([keep.draftId]);
+    expect(serverDrafts.conflicts()).toEqual([{ userId: A, draftId: gone[1]!.draftId, text: 'two on tablet', title: null }]);
+    expect(await outboxRows(A)).toEqual([]);
+    expect(await rejections.list(A)).toEqual([]);
+    await sync();
+    expect((await drafts.listDrafts(A)).map((x) => x.draftId)).toEqual([keep.draftId]);
+  });
+});
