@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createTestDatabase } from '../../../test/createTestDatabase';
+import { useTickingClock } from '../../../test/tickingClock';
 import type { AppReportInput } from '../application/types';
 import { learnerOutboxes } from '../../profile/application/logoutFlow';
 import { createSettingsUseCases } from '../application/settingsUseCases';
@@ -10,6 +11,8 @@ const LEGACY = (u: string) => `appReport.outbox.${u}`;
 const ids = (items: AppReportInput[]) => items.map((r) => r.reportId);
 
 describe('WatermelonAppReportOutbox', () => {
+  useTickingClock();
+
   it('mỗi báo cáo một dòng entity_table app_report; cùng reportId không nhân đôi; lọc theo user, giữ thứ tự', async () => {
     const db = createTestDatabase();
     const outbox = createWatermelonAppReportOutbox(async () => db);
