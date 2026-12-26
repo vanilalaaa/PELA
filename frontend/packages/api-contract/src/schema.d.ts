@@ -2770,7 +2770,7 @@ export interface paths {
         put?: never;
         /**
          * Đẩy một lô bản ghi outbox (UC-14, Offline.Sync, BR-13, BR-23, PER-5)
-         * @description ADR 0014. Mobile chưa chuyển sang endpoint này, vẫn gửi từng loại vào endpoint riêng.
+         * @description ADR 0014. Mobile gửi outbox qua endpoint này.
          *
          *     Mỗi bản ghi đi qua đúng use case của endpoint tương ứng, nên cùng luật, cùng mã lỗi và cùng tính idempotent:
          *
@@ -2820,7 +2820,7 @@ export interface paths {
         };
         /**
          * Kéo thay đổi từ lần đồng bộ trước (UC-14, Offline.Prefetch, Offline.Sync)
-         * @description ADR 0014. Mobile chưa chuyển sang endpoint này.
+         * @description ADR 0014. Mobile kéo dữ liệu qua endpoint này.
          *
          *     - Không gửi `since` = lần đầu: trả toàn bộ. `cursor` là chuỗi do server cấp, client lưu và gửi lại nguyên văn.
          *     - Áp dụng `changes` và lưu `cursor` trong cùng một transaction trên máy. `hasMore = true` thì gọi tiếp với `cursor` mới.

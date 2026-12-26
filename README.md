@@ -14,7 +14,7 @@ PELA là ứng dụng di động giúp người học tiếng Anh đi theo lộ 
 - **Listening** — bài nghe theo cấp độ.
 - **Gamification** — Star, streak, bảng xếp hạng, kết nối bạn bè.
 - **Offline-first** — dữ liệu cục bộ bằng WatermelonDB, đồng bộ qua outbox.
-- **Admin portal** — tài khoản, lộ trình, kho đề Listening/Writing, báo cáo, dashboard, nhật ký hoạt động.
+- **Admin portal** — tài khoản, kho đề Listening/Writing, báo cáo, dashboard, nhật ký hoạt động.
 
 ## Kiến trúc tổng quan
 
@@ -38,14 +38,12 @@ flowchart LR
     end
 
     GEM["Google Gemini<br/>gemini-3.8-flash<br/>gemini-embedding-001"]
-    PUSH["FCM / APNs"]
+    PUSH["FCM (Android)"]
 
     M -- "sync lô đáp án (UUID)" --> API
     W --> API
     M -. "tải audio (signed URL)" .-> ST
-    M -. đăng nhập .-> AUTH
-    W -. đăng nhập .-> AUTH
-    API -- "xác thực JWT" --> AUTH
+    API -- "đăng nhập, xác thực JWT" --> AUTH
     MOD --> DB
     MOD --> ST
     MOD --> GEM
@@ -62,7 +60,7 @@ flowchart LR
 | Frontend chung | pnpm workspace, `@pela/domain`, `@pela/api-contract`, `@pela/fixtures`, Vitest, dependency-cruiser, oxlint |
 | Hạ tầng | Supabase: PostgreSQL 17 + pgvector, Auth, Storage |
 | AI | Google Gemini: `gemini-3.8-flash` (text), `gemini-embedding-001` (768 chiều), `gemini-3.8-flash-tts` (TTS) |
-| Push | FCM / APNs |
+| Push | FCM (Android); APNs để bản sau |
 | CI | GitHub Actions |
 
 ## Cấu trúc repo
@@ -74,7 +72,7 @@ flowchart LR
 │  ├─ apps/mobile/          React Native (Expo)
 │  ├─ apps/admin-web/       React + Vite
 │  ├─ packages/domain/      TS thuần: SM-2, quy đổi Star, …
-│  ├─ packages/api-contract/ DTO + Zod từ OpenAPI
+│  ├─ packages/api-contract/ kiểu TypeScript sinh từ OpenAPI
 │  └─ packages/fixtures/    test vector JSON dùng chung với backend
 ├─ db/
 │  ├─ migrations/           Flyway (V1__init.sql = schema.sql)

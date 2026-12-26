@@ -2,7 +2,7 @@
 
 | Thư mục / file | Nội dung |
 |---|---|
-| [`srs/`](srs/) | Đặc tả yêu cầu phần mềm (SRS v4.1) — nguồn sự thật cao nhất |
+| [`srs/`](srs/) | Đặc tả yêu cầu phần mềm (SRS v4.3.2) — nguồn sự thật cao nhất |
 | [`architecture/`](architecture/) | Tài liệu thiết kế Clean Architecture |
 | [`diagrams/`](diagrams/) | Sơ đồ Mermaid (`*.mmd`): use case, ERD, sequence, … |
 | [`api/openapi.yaml`](api/openapi.yaml) | Hợp đồng REST API `/v1` (OpenAPI 3.1) |
