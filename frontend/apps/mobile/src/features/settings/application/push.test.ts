@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createPushUseCases, describePush, parsePushData, pushText, type PushDeps, type PushPermission } from './push';
+import { createPushUseCases, describePush, parsePushData, pushText, toPushPermission, type PushDeps, type PushPermission } from './push';
 import type { AppNotification } from './types';
 
 function setup(opts: { permission?: PushPermission; afterRequest?: PushPermission; token?: string | null; asked?: boolean; platform?: 'android' | null } = {}) {
@@ -243,5 +243,16 @@ describe('chạm thông báo thì đánh dấu đã đọc', () => {
     const t = setup();
     t.markRead.mockRejectedValueOnce(new Error('offline'));
     await expect(t.uc.markOpened(describePush({ type: 'badge_earned', notificationId: 'n1' })!)).resolves.toBeUndefined();
+  });
+});
+
+describe('trạng thái quyền của hệ điều hành', () => {
+  it('Android 13+ chưa hỏi lần nào (denied nhưng còn hỏi được) là undetermined', () => {
+    expect(toPushPermission({ granted: false, canAskAgain: true })).toBe('undetermined');
+  });
+
+  it('không cho hỏi nữa là denied; đã cấp là granted', () => {
+    expect(toPushPermission({ granted: false, canAskAgain: false })).toBe('denied');
+    expect(toPushPermission({ granted: true, canAskAgain: false })).toBe('granted');
   });
 });

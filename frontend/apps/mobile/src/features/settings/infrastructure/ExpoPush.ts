@@ -1,11 +1,10 @@
 import * as Notifications from 'expo-notifications';
-import type { PushMessage, PushPermission, PushPlatform, PushPort } from '../application/push';
+import { toPushPermission, type PushMessage, type PushPermission, type PushPlatform, type PushPort } from '../application/push';
 
 /** Kênh Android của mọi thông báo PELA (Android 8+ bắt buộc có kênh). */
 export const PUSH_CHANNEL_ID = 'default';
 
-const toPermission = (status: Notifications.NotificationPermissionsStatus): PushPermission =>
-  status.granted ? 'granted' : status.status === 'denied' ? 'denied' : 'undetermined';
+const toPermission = (status: Notifications.NotificationPermissionsStatus): PushPermission => toPushPermission(status);
 
 /**
  * Push qua expo-notifications. Android dùng FCM (token thiết bị, không qua dịch vụ push của Expo); iOS chưa cấu hình

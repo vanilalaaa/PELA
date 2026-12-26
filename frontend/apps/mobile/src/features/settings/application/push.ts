@@ -10,6 +10,15 @@ import type { AppNotification } from './types';
 export type PushPermission = 'granted' | 'denied' | 'undetermined';
 export type PushPlatform = 'android' | 'ios';
 
+/**
+ * Đổi trạng thái quyền của hệ điều hành. Android 13+ báo `denied` cả khi app chưa hỏi lần nào, chỉ khác ở `canAskAgain`;
+ * nên còn hỏi được thì coi là `undetermined`, chỉ `denied` khi hệ điều hành không cho hỏi nữa.
+ */
+export function toPushPermission(status: { granted: boolean; canAskAgain: boolean }): PushPermission {
+  if (status.granted) return 'granted';
+  return status.canAskAgain ? 'undetermined' : 'denied';
+}
+
 /** Dịch vụ đẩy của hệ điều hành (FCM trên Android). */
 export interface PushPort {
   /** null: nền tảng chưa hỗ trợ push (iOS chưa cấu hình, GAP-134). */

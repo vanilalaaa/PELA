@@ -13,7 +13,8 @@ import { useRemoteContent } from '../../../app/hooks/useRemoteContent';
  */
 export function useNotificationSettingsViewModel(onSaveFailed: () => void) {
   const { settings, push } = useUseCases();
-  // Quyền thông báo của máy: đọc lại khi về từ cài đặt hệ thống.
+  // Quyền thông báo của máy: đọc lại khi về từ cài đặt hệ thống. Chưa cấp (kể cả Android còn cho hỏi lại) thì hiện cảnh báo,
+  // vì app chỉ hỏi một lần ở Home.
   const [permission, setPermission] = useState<PushPermission | null>(null);
   useEffect(() => {
     if (!push.supported) return;
@@ -59,5 +60,5 @@ export function useNotificationSettingsViewModel(onSaveFailed: () => void) {
     [queue, onSaveFailed],
   );
 
-  return { state, retry, pref, update, permissionOff: permission === 'denied' };
+  return { state, retry, pref, update, permissionOff: permission !== null && permission !== 'granted' };
 }
