@@ -33,6 +33,12 @@ const toDraft = (clip: SavedClip): ListeningClipDraft => ({
   questions: clip.questions.map((q) => ({ row: null, type: q.type, text: q.text, options: [...q.options], answer: q.answer, explanation: q.explanation, evidenceLine: q.evidenceLine ?? null })),
 })
 
+/**
+ * Nội dung bài để biết server đã có bản khác bản form đang dựng (GAP-130): không tính `audioUrl`
+ * (URL ký tạm, đổi mỗi lần tải) và `orderIndex` (đổi khi sắp xếp bài khác, form không dùng).
+ */
+const contentKey = (c: SavedClip) => JSON.stringify([toDraft(c), c.questions.map((q) => q.questionId), c.status, c.hasAudio, c.durationSec])
+
 /** Phần của bản nháp quyết định audio: cấp (giọng đọc theo cấp), người nói, tiếng Anh và giọng (đổi thì phải tạo lại audio, BR-37). */
 const audioKey = (d: ListeningClipDraft) =>
   JSON.stringify([d.cefrLevel.trim().toUpperCase(), d.lines.map((l) => [l.speaker.trim(), l.en.trim()]), speakersOf(d).map((s) => [s, (d.voices[s] ?? '').trim()])])
@@ -99,8 +105,14 @@ function EditForm({ clip, options, movedNotice, onSaved, onMoved }: { clip: Save
   const { listening } = useUseCases()
   const qc = useQueryClient()
   const invalidate = useInvalidateListening()
-  const retired = clip.status === 'retired'
-  const base = useMemo(() => toDraft(clip), [clip])
+  /**
+   * Bản bài mà form được dựng, chụp cùng lúc với `draft`: mọi phép so (đã sửa gì, đổi topic/level, cần tạo lại audio)
+   * đều so với bản này. Không so với `clip` vì query tải lại (có mạng trở lại, URL audio hết hạn, nút Tải lại)
+   * có thể trả bản mới hơn, khi đó ô chưa sửa sẽ bị coi là đã đổi và PATCH gửi ngược giá trị cũ (GAP-130).
+   */
+  const [origin, setOrigin] = useState(clip)
+  const retired = origin.status === 'retired'
+  const base = useMemo(() => toDraft(origin), [origin])
   const [draft, setDraft] = useState(base)
   const [token, setToken] = useState<Token | null>(null)
   const [generating, setGenerating] = useState(false)
@@ -108,9 +120,20 @@ function EditForm({ clip, options, movedNotice, onSaved, onMoved }: { clip: Save
   const [banner, setBanner] = useState<ImportFailure | null>(null)
   const [retireOpen, setRetireOpen] = useState(false)
 
+  const dirty = JSON.stringify(draft) !== JSON.stringify(base)
+  const changedElsewhere = contentKey(clip) !== contentKey(origin)
+  const rebuild = () => {
+    setOrigin(clip)
+    setDraft(toDraft(clip))
+    setToken(null)
+    setAudioError(null)
+    setBanner(null)
+  }
+  // Server có bản khác mà form chưa sửa gì: dựng lại theo bản mới. Đang sửa dở thì giữ nguyên, báo và cho tải lại.
+  if (changedElsewhere && !dirty) rebuild()
+
   const rules = useMemo(() => ({ maxTranscriptChars: options.limits.maxTranscriptChars, maxSpeakers: options.limits.maxSpeakers, voices: options.voices }), [options])
   const issues = useMemo(() => validateListeningClip(draft, rules, 0), [draft, rules])
-  const dirty = JSON.stringify(draft) !== JSON.stringify(base)
   const key = audioKey(draft)
   const changedAudio = key !== audioKey(base)
   const topic = draft.topic.trim()
@@ -119,16 +142,18 @@ function EditForm({ clip, options, movedNotice, onSaved, onMoved }: { clip: Save
   const groupChanged = topic !== base.topic || levelChanged
 
   let state: AudioState
-  let audio: ClipAudio = { state: 'none', durationSec: clip.durationSec, audioUrl: clip.audioUrl, fingerprint: null, error: null }
+  // URL ký tạm lấy theo lần tải mới nhất khi nội dung không đổi (URL cũ có thể đã hết hạn)
+  const audioUrl = changedElsewhere ? origin.audioUrl : clip.audioUrl
+  let audio: ClipAudio = { state: 'none', durationSec: origin.durationSec, audioUrl, fingerprint: null, error: null }
   if (generating) state = 'generating'
   else if (token && token.key === key) {
     state = 'ready'
     audio = { ...audio, audioUrl: token.audioUrl, durationSec: token.durationSec }
-  } else if (!clip.hasAudio) state = token ? 'stale' : 'none'
+  } else if (!origin.hasAudio) state = token ? 'stale' : 'none'
   else state = changedAudio ? 'stale' : 'ready'
   audio = { ...audio, state, audioUrl: state === 'ready' ? audio.audioUrl : null }
 
-  const needsToken = changedAudio || !clip.hasAudio
+  const needsToken = changedAudio || !origin.hasAudio
   const canSave = !retired && dirty && issues.length === 0 && state === 'ready'
   const reason = retired ? t('listening.edit.retiredNote') : !dirty ? t('listening.edit.nothingChanged') : issues.length > 0 ? t('listening.audio.blockedIssues', { count: issues.length }) : state !== 'ready' ? t('listening.edit.needAudio') : ''
 
@@ -153,7 +178,7 @@ function EditForm({ clip, options, movedNotice, onSaved, onMoved }: { clip: Save
         ...(levelChanged ? { cefrLevel: level } : {}),
         voices: draft.voices,
         lines: draft.lines,
-        questions: draft.questions.map((q, i) => ({ questionId: clip.questions[i]!.questionId, text: q.text, options: q.options, answer: q.answer as AnswerKey, explanation: q.explanation, evidenceLine: q.evidenceLine ?? null })),
+        questions: draft.questions.map((q, i) => ({ questionId: origin.questions[i]!.questionId, text: q.text, options: q.options, answer: q.answer as AnswerKey, explanation: q.explanation, evidenceLine: q.evidenceLine ?? null })),
         audioToken: needsToken ? token?.audioToken : undefined,
       }),
     onSuccess: (saved) => {
@@ -195,7 +220,7 @@ function EditForm({ clip, options, movedNotice, onSaved, onMoved }: { clip: Save
       <UnsavedChangesGuard dirty={dirty && !retired} />
       <PageHeader
         title={retired ? t('listening.edit.view') : t('listening.edit.title')}
-        description={`${clip.topic} · ${clip.cefrLevel}`}
+        description={`${origin.topic} · ${origin.cefrLevel}`}
         actions={
           <>
             <Button asChild variant="ghost">
@@ -217,7 +242,7 @@ function EditForm({ clip, options, movedNotice, onSaved, onMoved }: { clip: Save
           <InlineAlert tone="info">{t('listening.edit.retiredNote')}</InlineAlert>
         </div>
       ) : null}
-      {!retired && !clip.hasAudio ? (
+      {!retired && !origin.hasAudio ? (
         <div className="mx-7 mt-5">
           <InlineAlert tone="info">{t('listening.edit.noAudioNote')}</InlineAlert>
         </div>
@@ -225,6 +250,16 @@ function EditForm({ clip, options, movedNotice, onSaved, onMoved }: { clip: Save
       {movedNotice ? (
         <div className="mx-7 mt-5">
           <InlineAlert tone="info">{t('listening.edit.movedReloaded')}</InlineAlert>
+        </div>
+      ) : null}
+      {changedElsewhere ? (
+        <div className="mx-7 mt-5">
+          <InlineAlert tone="info">
+            <span>{t('listening.edit.changedElsewhere', { topic: clip.topic, level: clip.cefrLevel })}</span>
+            <Button variant="secondary" size="sm" className="ml-3" onClick={rebuild}>
+              {t('listening.edit.reload')}
+            </Button>
+          </InlineAlert>
         </div>
       ) : null}
       <ImportIssuesPanel issues={issues} />

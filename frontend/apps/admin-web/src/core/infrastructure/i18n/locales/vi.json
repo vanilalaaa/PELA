@@ -836,6 +836,8 @@
       "savedMoved": "Đã lưu bài nghe. Bài nghe được xếp cuối nhóm {{topic}} · {{level}}.",
       "levelWarning": "Đổi trình độ sẽ tạo lại audio cho bài nghe này.",
       "movedReloaded": "Bài nghe vừa được Admin khác chuyển sang nhóm khác. Đã tải lại bài nghe, vui lòng kiểm tra rồi sửa lại nếu cần.",
+      "changedElsewhere": "Bài nghe vừa được thay đổi ở nơi khác (hiện ở nhóm {{topic}} · {{level}}). Vui lòng tải lại để sửa trên bản mới; phần đang sửa sẽ bị bỏ.",
+      "reload": "Tải lại",
       "retiredNote": "Bài nghe đã ngừng sử dụng nên chỉ xem, không sửa được.",
       "noAudioNote": "Bài nghe này chưa có audio. Chọn giọng cho từng người nói rồi tạo audio trước khi lưu.",
       "needAudio": "Cần tạo lại audio trước khi lưu",

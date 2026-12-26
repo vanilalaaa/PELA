@@ -1,4 +1,5 @@
 import { ApiRequestError } from '@pela/api-contract'
+import { QueryClient } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -18,7 +19,7 @@ beforeEach(() => {
 
 /** Danh sách, thứ tự và sửa bài đã lưu, đầu-cuối với server giả (app/ vì nối hạ tầng mock vào giao diện). */
 
-function setup(path: string, opts: { mock?: MockListening } = {}) {
+function setup(path: string, opts: { mock?: MockListening; queryClient?: QueryClient } = {}) {
   const mock = opts.mock ?? createMockListening()
   const router = createMemoryRouter(
     [
@@ -29,7 +30,7 @@ function setup(path: string, opts: { mock?: MockListening } = {}) {
     { initialEntries: [path] },
   )
   render(
-    <TestProviders listening={{ import: mock.import, catalog: mock.catalog }}>
+    <TestProviders listening={{ import: mock.import, catalog: mock.catalog }} queryClient={opts.queryClient}>
       <RouterProvider router={router} />
     </TestProviders>,
   )
@@ -264,6 +265,100 @@ describe('Sửa bài nghe đã lưu', () => {
       expect(screen.getByText('Work · A1')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: t('listening.edit.save') })).toBeDisabled()
       expect(notify.success).not.toHaveBeenCalledWith(expect.stringContaining('Travel'))
+    })
+
+    /** Admin khác chuyển bài sang Work · B1 (có audio mới theo B1) trong lúc trang này đã đóng. */
+    async function movedElsewhere(mock: MockListening) {
+      const clip = await mock.import.getClip(WITH_AUDIO)
+      const audio = await mock.import.previewClipAudio(WITH_AUDIO, clip.voices, clip.lines, 'B1')
+      await mock.import.updateClip(WITH_AUDIO, { topic: 'Work', cefrLevel: 'B1', audioToken: audio.audioToken })
+    }
+
+    /** Mở trang sửa, về danh sách rồi mở lại: form dựng từ cache cũ, sau đó query tải lại trả bản mới. */
+    async function reopenFromCache(router: ReturnType<typeof setup>['router'], mock: MockListening) {
+      await router.navigate('/question-bank?tab=listening')
+      await waitFor(() => expect(screen.queryByDisplayValue('Ordering a Meal')).not.toBeInTheDocument())
+      await movedElsewhere(mock)
+      await router.navigate(`/question-bank/listening/${WITH_AUDIO}`)
+    }
+
+    it('mở lại từ cache rồi query trả bản đã bị chuyển nhóm: form chưa sửa dựng lại theo bản mới; chỉ đổi tiêu đề thì PATCH không gửi topic, level', async () => {
+      const mock = createMockListening()
+      const { user, router } = setup(`/question-bank/listening/${WITH_AUDIO}`, { mock, queryClient: new QueryClient() })
+      await screen.findByDisplayValue('Ordering a Meal')
+      await reopenFromCache(router, mock)
+      expect(await screen.findByText('Work · B1')).toBeInTheDocument()
+      expect(screen.getByLabelText(t('listening.clip.topic'))).toHaveValue('Work')
+      expect(screen.getByDisplayValue('B1')).toBeInTheDocument()
+      expect(screen.queryByText(t('listening.edit.levelWarning'))).not.toBeInTheDocument()
+      expect(screen.queryByText(t('listening.edit.changedElsewhere', { topic: 'Work', level: 'B1' }))).not.toBeInTheDocument()
+      expect(screen.getByTestId('audio-state-0')).toHaveTextContent(/Đã có audio/)
+      expect(screen.getByRole('button', { name: t('listening.edit.save') })).toBeDisabled()
+      const update = vi.spyOn(mock.import, 'updateClip')
+      fireEvent.change(screen.getByDisplayValue('Ordering a Meal'), { target: { value: 'Ordering a Meal (đã sửa)' } })
+      await user.click(screen.getByRole('button', { name: t('listening.edit.save') }))
+      await waitFor(() => expect(update).toHaveBeenCalled())
+      const sent = update.mock.calls[0]![1] as Record<string, unknown>
+      expect(Object.keys(sent)).not.toContain('topic')
+      expect(Object.keys(sent)).not.toContain('cefrLevel')
+      expect(sent.audioToken).toBeUndefined()
+      await waitFor(async () => expect(await mock.import.getClip(WITH_AUDIO)).toMatchObject({ title: 'Ordering a Meal (đã sửa)', topic: 'Work', cefrLevel: 'B1' }))
+      expect(notify.success).toHaveBeenCalledWith(t('listening.edit.saved'))
+    })
+
+    it('đang sửa dở mà query trả bản đã bị chuyển nhóm: giữ phần đang sửa, báo kèm Tải lại; Lưu không kéo bài về nhóm cũ', async () => {
+      const mock = createMockListening()
+      const queryClient = new QueryClient()
+      const { user } = setup(`/question-bank/listening/${WITH_AUDIO}`, { mock, queryClient })
+      const title = await screen.findByDisplayValue('Ordering a Meal')
+      fireEvent.change(title, { target: { value: 'Ordering a Meal (đang sửa)' } })
+      await movedElsewhere(mock)
+      await queryClient.invalidateQueries()
+      const notice = await screen.findByText(t('listening.edit.changedElsewhere', { topic: 'Work', level: 'B1' }))
+      expect(screen.getByDisplayValue('Ordering a Meal (đang sửa)')).toBeInTheDocument()
+      expect(screen.getByLabelText(t('listening.clip.topic'))).toHaveValue('Daily Life')
+      expect(screen.queryByText(t('listening.edit.levelWarning'))).not.toBeInTheDocument()
+
+      // Lưu bản đang sửa: chỉ gửi phần Admin đã đổi, không gửi topic/level của bản cũ
+      const update = vi.spyOn(mock.import, 'updateClip')
+      await user.click(screen.getByRole('button', { name: t('listening.edit.save') }))
+      await waitFor(() => expect(update).toHaveBeenCalled())
+      expect(Object.keys(update.mock.calls[0]![1])).not.toContain('topic')
+      expect(Object.keys(update.mock.calls[0]![1])).not.toContain('cefrLevel')
+      await waitFor(async () => expect(await mock.import.getClip(WITH_AUDIO)).toMatchObject({ topic: 'Work', cefrLevel: 'B1' }))
+      expect(await screen.findByText('Work · B1')).toBeInTheDocument()
+      expect(notice).not.toBeInTheDocument()
+    })
+
+    it('đang sửa dở: Tải lại bỏ phần đang sửa và dựng form theo bản mới', async () => {
+      const mock = createMockListening()
+      const queryClient = new QueryClient()
+      const { user } = setup(`/question-bank/listening/${WITH_AUDIO}`, { mock, queryClient })
+      fireEvent.change(await screen.findByDisplayValue('Ordering a Meal'), { target: { value: 'Ordering a Meal (đang sửa)' } })
+      await movedElsewhere(mock)
+      await queryClient.invalidateQueries()
+      const notice = await screen.findByText(t('listening.edit.changedElsewhere', { topic: 'Work', level: 'B1' }))
+      await user.click(within(notice.parentElement!).getByRole('button', { name: t('listening.edit.reload') }))
+      expect(screen.getByDisplayValue('Ordering a Meal')).toBeInTheDocument()
+      expect(screen.getByLabelText(t('listening.clip.topic'))).toHaveValue('Work')
+      expect(screen.getByText('Work · B1')).toBeInTheDocument()
+      expect(screen.queryByText(t('listening.edit.changedElsewhere', { topic: 'Work', level: 'B1' }))).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: t('listening.edit.save') })).toBeDisabled()
+    })
+
+    it('query tải lại chỉ đổi URL audio ký tạm: không coi là bản khác, không báo, form giữ nguyên', async () => {
+      const mock = createMockListening()
+      const queryClient = new QueryClient()
+      setup(`/question-bank/listening/${WITH_AUDIO}`, { mock, queryClient })
+      fireEvent.change(await screen.findByDisplayValue('Ordering a Meal'), { target: { value: 'Ordering a Meal (đang sửa)' } })
+      const getClip = mock.import.getClip.bind(mock.import)
+      const fetched = vi.spyOn(mock.import, 'getClip').mockImplementation(async (id) => ({ ...(await getClip(id)), audioUrl: 'https://example.test/signed?token=new' }))
+      await queryClient.invalidateQueries()
+      await waitFor(() => expect(fetched).toHaveBeenCalled())
+      await new Promise((r) => setTimeout(r, 50))
+      expect(screen.queryByText(t('listening.edit.changedElsewhere', { topic: 'Daily Life', level: 'A1' }))).not.toBeInTheDocument()
+      expect(screen.getByDisplayValue('Ordering a Meal (đang sửa)')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: t('listening.edit.save') })).toBeEnabled()
     })
 
     it('hủy giữa chừng: đổi level rồi đổi lại như cũ thì hết cảnh báo, dùng lại audio cũ, không gọi tạo audio, không có gì để lưu', async () => {
