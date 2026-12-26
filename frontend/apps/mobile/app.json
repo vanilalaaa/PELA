@@ -50,6 +50,14 @@
           "cameraPermission": "PELA cần quyền camera để bạn chụp ảnh đại diện.",
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#38a7f6",
+          "defaultChannel": "default"
+        }
       ]
     ]
   }
