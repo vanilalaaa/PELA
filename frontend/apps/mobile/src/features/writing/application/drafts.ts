@@ -142,6 +142,14 @@ export function isDraftDeleted(error: { kind: string } | null): boolean {
 }
 
 /**
+ * Rời màn sau `DRAFT_DELETED` khi còn chữ: bản trên máy đã bị bỏ, chữ chỉ còn trên màn, nên hỏi trước khi bỏ bài (GAP-146),
+ * cho mọi cách rời màn (Back, vuốt về, "Quay về danh sách nháp").
+ */
+export function leaveDeletedNeedsConfirm(input: { deleted: boolean; text: string }): boolean {
+  return input.deleted && input.text.trim().length > 0;
+}
+
+/**
  * Hộp xác nhận bỏ nháp (GAP-141) thêm câu "đang chờ lượt chấm và sẽ không được chấm nữa" khi trong số nháp sắp bỏ có nháp giữ
  * vì hết lượt (`quotaHeld`, BR-29): bỏ đi thì bài không còn được nộp lại để chấm.
  */

@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppState, StyleSheet, Text, View } from 'react-native';
 import { CommonActions, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -25,6 +25,8 @@ export function WritingComposeScreen() {
   const nav = useNavigation<Nav>();
   const params = useRoute<RouteProp<PracticeStackParamList, 'WritingCompose'>>().params ?? {};
   const vm = useWritingComposeViewModel(params);
+  // Rời màn đang chờ người dùng xác nhận bỏ bài (nháp đã bị xóa, GAP-146).
+  const [leaveAction, setLeaveAction] = useState<(() => void) | null>(null);
 
   // Rời màn hoặc app vào nền khi còn chữ chưa lưu: tự lưu nháp.
   const latest = useRef(vm);
@@ -35,7 +37,17 @@ export function WritingComposeScreen() {
     let leaving = false;
     // Lưu xong mới rời màn: Hub đọc danh sách nháp ngay khi được focus nên phải thấy nháp mới.
     const off = nav.addListener('beforeRemove', (e) => {
-      if (leaving || !latest.current.dirty) return;
+      if (leaving) return;
+      // Nháp đã bị xóa ở máy khác mà còn chữ: không lưu được tự động, nên hỏi trước khi bỏ bài (GAP-146).
+      if (latest.current.confirmLeaveDeleted) {
+        e.preventDefault();
+        setLeaveAction(() => () => {
+          leaving = true;
+          nav.dispatch(e.data.action);
+        });
+        return;
+      }
+      if (!latest.current.dirty) return;
       e.preventDefault();
       leaving = true;
       void latest.current.saveBeforeLeave().then((r) => {
@@ -235,6 +247,22 @@ export function WritingComposeScreen() {
         onCancel={vm.cancelDiscard}
         onConfirm={() => void vm.discard()}
         testID="writing-discard-confirm"
+      />
+      <ConfirmDialog
+        visible={leaveAction !== null}
+        title={t('writing.compose.leaveDeletedTitle')}
+        message={t('writing.compose.leaveDeletedMessage')}
+        confirmLabel={t('writing.compose.leaveDeletedConfirm')}
+        cancelLabel={t('common.cancel')}
+        destructive
+        renderIcon={(c, sz) => <UIIcon name="Trash" size={sz} color={c} />}
+        onCancel={() => setLeaveAction(null)}
+        onConfirm={() => {
+          const go = leaveAction;
+          setLeaveAction(null);
+          go?.();
+        }}
+        testID="writing-leave-deleted-confirm"
       />
       {vm.toast ? (
         <Toast

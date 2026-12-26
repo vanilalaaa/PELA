@@ -3,7 +3,7 @@ import { useUseCases } from '../../../app/UseCasesContext';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useSession } from '../../../app/session/sessionStore';
 import type { WritingComposeParams } from '../../../app/navigation/types';
-import { canDiscardDraft, checkWordCount, discardWarnsQuotaHeld, isDraftDeleted, normalizeTitle, saveWithin, shouldSaveDraft, submitDraft, wordRangeOf } from '../application';
+import { canDiscardDraft, checkWordCount, discardWarnsQuotaHeld, isDraftDeleted, leaveDeletedNeedsConfirm, normalizeTitle, saveWithin, shouldSaveDraft, submitDraft, wordRangeOf } from '../application';
 import type { WritingDraft, WritingError, WritingSubmitResult } from '../application';
 
 export type ComposeState =
@@ -123,6 +123,8 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
     dirty: text.trim().length > 0 && changed && !submitted && !deleted,
     /** Nháp đã bị xóa ở máy khác khi nộp (API-91): khung cảnh báo có "Lưu thành bản nháp mới" và "Quay về danh sách nháp". */
     deleted,
+    /** Nháp đã bị xóa và còn chữ trên màn: rời màn phải hỏi, vì bài chưa được lưu ở đâu cả (GAP-146). */
+    confirmLeaveDeleted: leaveDeletedNeedsConfirm({ deleted, text }),
     savingAsNew,
     /** Lưu chữ đang có thành nháp mới (id mới, giữ đề và tiêu đề); xong thì ở lại màn với nháp mới, nút Nộp mở lại. */
     saveAsNew: async () => {

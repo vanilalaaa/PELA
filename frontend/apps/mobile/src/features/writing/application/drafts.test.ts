@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { canDiscardDraft, createWritingDraftUseCases, discardWarnsQuotaHeld, isDraftDeleted, settleSubmittedDrafts, shouldSaveDraft, type WritingDraft, type WritingDraftStore } from './drafts';
+import { canDiscardDraft, createWritingDraftUseCases, discardWarnsQuotaHeld, isDraftDeleted, leaveDeletedNeedsConfirm, settleSubmittedDrafts, shouldSaveDraft, type WritingDraft, type WritingDraftStore } from './drafts';
 import type { WritingPromptChoice } from './types';
 
 const memoryStore = (): WritingDraftStore & { rows: Map<string, WritingDraft>; ops: string[] } => {
@@ -352,5 +352,15 @@ describe('nháp bị xóa ở máy khác khi nộp (409 DRAFT_DELETED, API-91)',
     expect(store.ops).toEqual(['forget:d-old']);
     expect(await uc.listDrafts('u1')).toEqual([]);
     expect(shouldSaveDraft({ text: 'text typed on this phone', submitted: false, discarded: false, deleted: true })).toBe(false);
+  });
+});
+
+describe('leaveDeletedNeedsConfirm (GAP-146)', () => {
+  it('nháp đã bị xóa và còn chữ: hỏi trước khi rời màn', () => {
+    expect(leaveDeletedNeedsConfirm({ deleted: true, text: 'Some text' })).toBe(true);
+  });
+  it('chỉ còn khoảng trắng hoặc nháp chưa bị xóa: không hỏi', () => {
+    expect(leaveDeletedNeedsConfirm({ deleted: true, text: '  \n ' })).toBe(false);
+    expect(leaveDeletedNeedsConfirm({ deleted: false, text: 'Some text' })).toBe(false);
   });
 });

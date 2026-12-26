@@ -1409,7 +1409,10 @@
       "discardMessage": "Nội dung đã viết sẽ bị xóa và không khôi phục được.",
       "discardHeldNote": "Bài này đang chờ lượt chấm và sẽ không được chấm nữa.",
       "saveAsNew": "Lưu thành bản nháp mới",
-      "backToDrafts": "Quay về danh sách nháp"
+      "backToDrafts": "Quay về danh sách nháp",
+      "leaveDeletedTitle": "Bỏ bài này?",
+      "leaveDeletedMessage": "Bài chưa được lưu. Vui lòng chọn \"Lưu thành bản nháp mới\" nếu muốn giữ bài.",
+      "leaveDeletedConfirm": "Bỏ bài"
     },
     "limit": {
       "title": "Hết lượt chấm hôm nay",

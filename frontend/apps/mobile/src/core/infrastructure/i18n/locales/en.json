@@ -1417,7 +1417,10 @@
       "discardMessage": "What you have written will be deleted and cannot be restored.",
       "discardHeldNote": "This essay is waiting for a grading slot and will no longer be graded.",
       "saveAsNew": "Save as a new draft",
-      "backToDrafts": "Back to drafts"
+      "backToDrafts": "Back to drafts",
+      "leaveDeletedTitle": "Discard this writing?",
+      "leaveDeletedMessage": "This writing is not saved. Choose \"Save as a new draft\" to keep it.",
+      "leaveDeletedConfirm": "Discard"
     },
     "limit": {
       "title": "No gradings left today",
