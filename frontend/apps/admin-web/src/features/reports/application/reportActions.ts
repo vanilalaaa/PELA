@@ -24,12 +24,8 @@ export function relatedItemPath(related: AppReport['related']): string | null {
 }
 
 /**
- * Người bị report đang bị đình chỉ mà report không kèm ngày hết hạn (server chưa có API-74): drawer hỏi chi tiết tài khoản để
- * biết "đến ngày nào" hay "vĩnh viễn".
- */
-/**
  * Cột "Màn hình / phiên bản" của bảng báo lỗi (GAP-128): "Luyện nghe · v1.4.2" từ `context`; thiếu phần nào thì bỏ phần đó,
- * thiếu cả hai thì null (bảng ghi gạch ngang).
+ * thiếu cả hai thì null (bảng ghi "Không rõ").
  */
 export function screenAndVersion(context: { screen: string; appVersion: string }): { screen: string | null; version: string | null } | null {
   const screen = context.screen.trim() || null
@@ -57,4 +53,8 @@ export function reportHistoryView<T>(items: readonly T[], total: number, expande
   return { shown, hidden: items.length - shown.length, onAccount: expanded && total > items.length }
 }
 
+/**
+ * Người bị report đang bị đình chỉ mà report không kèm ngày hết hạn (server chưa có API-74): drawer hỏi chi tiết tài khoản để
+ * biết "đến ngày nào" hay "vĩnh viễn".
+ */
 export const needsTargetLookup = (target: Pick<ReportTarget, 'status' | 'suspendedUntil'>): boolean => target.status === 'suspended' && target.suspendedUntil === undefined

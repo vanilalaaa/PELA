@@ -89,7 +89,7 @@ export function useUserReport(id: string | null) {
   return useQuery({ queryKey: reportsKeys.userDetail(id ?? ''), queryFn: () => reports.getUser(id!), enabled: id !== null, retry: false })
 }
 
-/** Trạng thái đình chỉ hiện tại của người bị report, chỉ hỏi khi report không kèm ngày hết hạn (API-74). */
+/** Chi tiết tài khoản của người bị report: ngày hết hạn đình chỉ khi report không kèm (API-74) và lịch sử report (GAP-127); hỏi với mọi tài khoản chưa xóa. */
 export function useTargetAccount(userId: string, enabled: boolean) {
   const { reports } = useUseCases()
   return useQuery({ queryKey: reportsKeys.target(userId), queryFn: () => reports.targetAccount(userId), enabled, retry: false })
