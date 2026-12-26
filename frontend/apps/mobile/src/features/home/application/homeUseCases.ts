@@ -1,6 +1,6 @@
 import type { SnapshotStore } from '../../../core/application/snapshot';
 import type { HomeRepository } from './HomeRepository';
-import type { HomeSummary, Ratio, SkillKey, TodayChallenge } from './types';
+import type { ChallengeType, HomeSummary, Ratio, SkillKey, TodayChallenge } from './types';
 
 /** Phần trăm làm tròn, chặn 0–100; tổng 0 → 0. */
 export function percent(ratio: Ratio): number {
@@ -64,6 +64,29 @@ export function challengeCard(summary: HomeSummary): ChallengeCard | null {
     dueCount: Math.min(Math.max(summary.dueReviewCount, 0), c.questionCount),
     maxStars: c.maxStars,
   };
+}
+
+/** Phiên Thử thách hôm nay đang làm dở trên máy (chưa nộp), đọc từ bản lưu của Thử thách. */
+export interface LocalChallengeProgress {
+  sessionId: string;
+  type: ChallengeType;
+  date: string;
+  answered: number;
+  total: number;
+}
+
+/**
+ * Thẻ Thử thách với tiến độ trên máy (GAP-152): phiên chỉ nộp khi làm xong nên server chưa biết các câu đã trả lời. Dùng tiến
+ * độ trên máy khi đúng phiên của thẻ: cùng ngày hôm nay, cùng loại, cùng `sessionId` nếu server đã có phiên, thẻ chưa xong và
+ * máy đã trả lời nhiều câu hơn server biết. Phiên ngày khác còn sót lại thì bỏ qua.
+ */
+export function withLocalProgress(challenge: TodayChallenge | null, local: LocalChallengeProgress | null, today: string): TodayChallenge | null {
+  if (!challenge || !local || challenge.status === 'completed') return challenge;
+  if (local.date !== today || (challenge.date && challenge.date !== local.date)) return challenge;
+  if (local.type !== challenge.type) return challenge;
+  if (challenge.sessionId && challenge.sessionId !== local.sessionId) return challenge;
+  if (local.answered <= challenge.answeredCount) return challenge;
+  return { ...challenge, status: 'in_progress', answeredCount: local.answered, questionCount: local.total };
 }
 
 export type DayPart = 'morning' | 'afternoon' | 'evening';

@@ -31,6 +31,8 @@ export const toHomeSummary = (dto: HomeSummaryDto): HomeSummary => ({
   challenge: dto.challenge
     ? {
         type: dto.challenge.type,
+        date: dto.challenge.date,
+        sessionId: dto.challenge.sessionId ?? null,
         status: dto.challenge.status,
         questionCount: dto.challenge.questionCount,
         answeredCount: dto.challenge.answeredCount,

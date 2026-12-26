@@ -36,6 +36,10 @@ export type ChallengeStatus = 'not_started' | 'in_progress' | 'completed';
 /** Thử thách hôm nay: Daily, riêng Chủ nhật là Weekly (UC-08, UC-09). */
 export interface TodayChallenge {
   type: ChallengeType;
+  /** Ngày của phiên (YYYY-MM-DD); ảnh chụp lưu trước GAP-152 không có. */
+  date?: string | null;
+  /** Phiên của server; null khi server chưa tạo phiên (vd. phiên sinh offline chưa nộp). */
+  sessionId?: string | null;
   status: ChallengeStatus;
   questionCount: number;
   answeredCount: number;

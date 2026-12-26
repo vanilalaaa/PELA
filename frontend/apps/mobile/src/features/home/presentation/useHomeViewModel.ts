@@ -5,7 +5,8 @@ import { useUseCases } from '../../../app/UseCasesContext';
 import { useSession } from '../../../app/session/sessionStore';
 import { useSnapshotResource } from '../../../app/hooks/useSnapshotResource';
 import { givenName } from '../../../core/ui/logic/display';
-import { challengeCard, dayPart, overallPercent, visibleSkills } from '../application/homeUseCases';
+import { challengeCard, dayPart, overallPercent, visibleSkills, withLocalProgress, type LocalChallengeProgress } from '../application/homeUseCases';
+import { localDay } from '../../challenge/application/challengeSession';
 import { orderedTopics, topicView } from '../../roadmap/application/roadmapUseCases';
 
 /**
@@ -13,7 +14,7 @@ import { orderedTopics, topicView } from '../../roadmap/application/roadmapUseCa
  * Roadmap). Mọi số do server tính; VM chỉ chọn cách hiển thị.
  */
 export function useHomeViewModel() {
-  const { home, roadmap, lesson, settings, sync, push } = useUseCases();
+  const { home, roadmap, lesson, settings, sync, push, challenge } = useUseCases();
   const summary = useSnapshotResource('home', home.snapshots, home.getSummary);
   const road = useSnapshotResource('roadmap', roadmap.snapshots, roadmap.getRoadmap);
   const fullName = useSession((s) => s.me?.fullName ?? null);
@@ -44,6 +45,24 @@ export function useHomeViewModel() {
         sub.remove();
       };
     }, [settings, push]),
+  );
+
+  // Phiên Thử thách hôm nay đang làm dở trên máy: server chỉ biết tiến độ khi phiên được nộp, nên đọc bản lưu mỗi lần vào màn
+  // (kể cả khi quay lại từ màn Thử thách) để thẻ hiện "Còn N câu" (GAP-152). Không gọi API.
+  const [localChallenge, setLocalChallenge] = useState<LocalChallengeProgress | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      if (userId) {
+        void challenge.localProgress(userId).then(
+          (p) => active && setLocalChallenge(p),
+          () => active && setLocalChallenge(null),
+        );
+      }
+      return () => {
+        active = false;
+      };
+    }, [challenge, userId]),
   );
 
   const data = summary.data;
@@ -85,7 +104,7 @@ export function useHomeViewModel() {
     /** Tổng quan server trả (API-79); null: cấp chưa có Topic hoặc ảnh chụp cũ chưa có trường này → ẩn vòng tiến độ. */
     overallPercent: data ? overallPercent(data) : null,
     skills: data ? visibleSkills(data) : [],
-    challenge: data ? challengeCard(data) : null,
+    challenge: data ? challengeCard({ ...data, challenge: withLocalProgress(data.challenge, localChallenge, localDay(now)) }) : null,
     continueLesson: data?.continueLesson ?? null,
     topics,
   };

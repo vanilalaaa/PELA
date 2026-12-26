@@ -113,8 +113,23 @@ export interface ChallengeUseCases {
   onSettled(listener: () => void): () => void;
   /** Phiên không còn trên server (404 khi nộp): bỏ phiên và các câu đã trả lời đã lưu để mở lại phiên mới. */
   restart(): Promise<void>;
+  /**
+   * Phiên hôm nay đang làm dở trên máy (đã trả lời một phần, chưa nộp), đọc từ bản lưu, không gọi API: server chỉ biết tiến
+   * độ khi phiên được nộp, nên Home dùng số này để hiện "Còn N câu" (GAP-152). Phiên ngày khác, đã xong hoặc chưa trả lời câu
+   * nào thì null.
+   */
+  localProgress(userId: string): Promise<LocalChallengeProgress | null>;
   /** Xoá bản lưu khi đăng xuất. */
   clear(): Promise<void>;
+}
+
+export interface LocalChallengeProgress {
+  sessionId: string;
+  type: ChallengeType;
+  /** Ngày của phiên (YYYY-MM-DD, giờ máy). */
+  date: string;
+  answered: number;
+  total: number;
 }
 
 export function createChallengeUseCases(
@@ -188,6 +203,18 @@ export function createChallengeUseCases(
   };
 
   return {
+    async localProgress(userId) {
+      const [session, progress] = await Promise.all([
+        stores.session.load(userId).catch(() => null),
+        stores.progress.load(userId).catch(() => null),
+      ]);
+      if (!session || session.status === 'completed' || session.challengeDate !== localDay(now())) return null;
+      if (!progress || progress.sessionId !== session.sessionId) return null;
+      const items = new Set(session.items.map((i) => i.itemId));
+      const answered = new Set(progress.answers.filter((a) => items.has(a.itemId)).map((a) => a.itemId)).size;
+      if (answered === 0 || answered >= session.items.length) return null;
+      return { sessionId: session.sessionId, type: session.type, date: session.challengeDate, answered, total: session.items.length };
+    },
     getHub: () => repo.getHub(),
     hubSnapshots: stores.hub,
     async open(userId, type, online) {

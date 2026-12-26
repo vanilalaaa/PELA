@@ -550,3 +550,37 @@ describe('Daily sinh offline (UC-21 A1)', () => {
     await expect(useCases.open('u', 'weekly', false)).resolves.toMatchObject({ session: { sessionId: 'off-1', type: 'daily' } });
   });
 });
+
+describe('tiến độ phiên làm dở trên máy cho thẻ Home (GAP-152)', () => {
+  const three = { ...session, totalCount: 3, items: [item(), item({ itemId: 'i2', position: 2 }), item({ itemId: 'i3', position: 3 })] };
+  const setup = async (s: ChallengeSession | null, answers: string[] | null, progressSession = s?.sessionId ?? 's1') => {
+    const st = stores();
+    if (s) await st.session.save('u1', s);
+    if (answers) await st.progress.save('u1', { sessionId: progressSession, answers: answers.map((itemId) => ({ ...answer, itemId })) });
+    return createChallengeUseCases({} as never, st, now);
+  };
+
+  it('làm dở hôm nay: số câu đã trả lời và tổng số câu', async () => {
+    const uc = await setup(three, ['i1', 'i2']);
+    expect(await uc.localProgress('u1')).toEqual({ sessionId: 's1', type: 'daily', date: '2026-12-18', answered: 2, total: 3 });
+  });
+
+  it('đáp án trùng câu hoặc câu không thuộc phiên thì không đếm', async () => {
+    const uc = await setup(three, ['i1', 'i1', 'lạ']);
+    expect((await uc.localProgress('u1'))?.answered).toBe(1);
+  });
+
+  it.each([
+    ['chưa có phiên', null, null],
+    ['chưa trả lời câu nào', three, []],
+    ['đã trả lời hết (chờ nộp)', three, ['i1', 'i2', 'i3']],
+    ['phiên đã xong', { ...three, status: 'completed' as const }, ['i1']],
+    ['phiên hôm qua còn sót', { ...three, challengeDate: '2026-12-17' }, ['i1']],
+  ])('%s: không có tiến độ', async (_, s, answers) => {
+    expect(await (await setup(s, answers)).localProgress('u1')).toBeNull();
+  });
+
+  it('tiến độ thuộc phiên khác: không có tiến độ', async () => {
+    expect(await (await setup(three, ['i1'], 'khác')).localProgress('u1')).toBeNull();
+  });
+});
