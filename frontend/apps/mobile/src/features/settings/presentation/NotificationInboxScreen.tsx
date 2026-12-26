@@ -116,9 +116,7 @@ export function NotificationInboxScreen() {
         ) : (
           <>
             {vm.hasNewer ? (
-              <View style={styles.newer}>
-                <Button size="sm" variant="soft" label={t('settings.inbox.showNewer')} loading={vm.loadingNewer} onPress={() => void showNewer()} testID="inbox-show-newer" />
-              </View>
+              <Button size="sm" variant="soft" label={t('settings.inbox.showNewer')} loading={vm.loadingNewer} onPress={() => void showNewer()} testID="inbox-show-newer" />
             ) : null}
             <View style={[styles.card, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface, borderRadius: theme.radii.answer }]}>
               {vm.items.map((n, i) => renderRow(n, i > 0))}
@@ -138,7 +136,6 @@ const styles = StyleSheet.create({
   card: { overflow: 'hidden' },
   divider: { borderTopWidth: StyleSheet.hairlineWidth },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 16, paddingVertical: 12 },
-  newer: { alignItems: 'center' },
   empty: { alignItems: 'center', gap: 12, paddingTop: 32 },
   center: { textAlign: 'center' },
 });
