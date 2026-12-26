@@ -10,6 +10,7 @@ import { CHALLENGE_FIXTURE, registerChallengeHandlers } from '../../../challenge
 import { registerLessonHandlers } from '../../../lesson/infrastructure/mock/lessonHandlers';
 import { registerSettingsHandlers } from '../../../settings/infrastructure/mock/settingsHandlers';
 import type { SyncPushRecord } from '../../application/syncPushTypes';
+import { writingDraftModel } from '../../../writing/infrastructure/mock/writingDraftModel';
 import { createApiSyncPushSource } from '../ApiSyncPushSource';
 import { SYNC_PUSH_SCENARIOS, registerSyncPushHandlers } from './syncPushHandlers';
 
@@ -125,6 +126,44 @@ describe('server giả POST /sync/push', () => {
     const del = (n: number) => ({ id: rid(n), kind: 'writing_draft_delete', createdAt: iso(0), payload: { draftId: rid(50) } }) as SyncPushRecord;
     expect((await source.push('device-1', [del(5)], false)).results[0]!.status).toBe('accepted');
     expect((await source.push('device-1', [del(6)], false)).results[0]!.status).toBe('duplicate');
+  });
+
+  it('xóa nháp kèm baseUpdatedAt (API-90, như backend #69): server mới hơn → conflict, vẫn xóa, giữ bản server ở sync_conflict; gửi lại → duplicate; base bằng, mới hơn hoặc không gửi → accepted', async () => {
+    const { server, source } = await setup();
+    const drafts = writingDraftModel(server);
+    const save = async (n: number, draftId: string) =>
+      (await source.push('device-1', [{ id: rid(n), kind: 'writing_draft', createdAt: iso(0), payload: { draftId, promptSource: 'freeform', title: '', text: `text ${n}`, baseUpdatedAt: null } } as SyncPushRecord], false)).results[0]!.outcome!.updatedAt!;
+    const del = (n: number, draftId: string, baseUpdatedAt?: string | null) =>
+      ({ id: rid(n), kind: 'writing_draft_delete', createdAt: iso(0), payload: baseUpdatedAt === undefined ? { draftId } : { draftId, baseUpdatedAt } }) as SyncPushRecord;
+    const push = async (r: SyncPushRecord) => (await source.push('device-1', [r], false)).results[0]!;
+
+    // Server mới hơn bản máy đã thấy (sửa ở máy khác)
+    const seen = await save(1, rid(60));
+    drafts.editElsewhere(ME, rid(60), 'edited on tablet');
+    const conflict = del(2, rid(60), seen);
+    expect(await push(conflict)).toMatchObject({ status: 'conflict', error: null });
+    expect(drafts.has(ME, rid(60))).toBe(false);
+    expect(drafts.conflicts()).toEqual([{ userId: ME, draftId: rid(60), text: 'edited on tablet', title: null }]);
+    // Gửi lại cùng bản ghi (mất phản hồi) hoặc bản ghi mới: nháp không còn → duplicate, không ghi thêm conflict
+    expect((await push(conflict)).status).toBe('duplicate');
+    expect((await push(del(3, rid(60), seen))).status).toBe('duplicate');
+    expect(drafts.conflicts()).toHaveLength(1);
+
+    // Bằng bản server → accepted
+    const same = await save(4, rid(61));
+    expect((await push(del(5, rid(61), same))).status).toBe('accepted');
+    // Bản server cũ hơn base → accepted
+    await save(6, rid(62));
+    expect((await push(del(7, rid(62), iso(60_000)))).status).toBe('accepted');
+    // Không gửi base hoặc null → xóa không so, kể cả khi server vừa sửa
+    await save(8, rid(63));
+    drafts.editElsewhere(ME, rid(63), 'edited on tablet');
+    expect((await push(del(9, rid(63)))).status).toBe('accepted');
+    await save(10, rid(64));
+    drafts.editElsewhere(ME, rid(64), 'edited on tablet');
+    expect((await push(del(11, rid(64), null))).status).toBe('accepted');
+    expect(drafts.conflicts()).toHaveLength(1);
+    expect(drafts.list(ME)).toEqual([]);
   });
 
   describe('Challenge sinh offline (UC-21 A1)', () => {

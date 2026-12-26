@@ -79,8 +79,14 @@ export interface DraftUpsertPayload {
   baseUpdatedAt: string | null;
 }
 
+/** Payload outbox của `writing_draft_delete` (đúng `SyncRecordWritingDraftDelete.payload`). */
 export interface DraftDeletePayload {
   draftId: string;
+  /**
+   * `updatedAt` của bản server máy đã xác nhận gần nhất (API-90). Server có bản mới hơn thì vẫn xóa, giữ bản đó ở
+   * `sync_conflict` và trả `conflict`. Vắng khi nháp chưa từng đồng bộ: server xóa không so.
+   */
+  baseUpdatedAt?: string | null;
 }
 
 /** Bản ghi gửi đi còn đúng nội dung đang chờ trong outbox (người học không sửa thêm trong lúc gửi). */

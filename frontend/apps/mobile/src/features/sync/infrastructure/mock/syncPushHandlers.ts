@@ -149,9 +149,10 @@ export function registerSyncPushHandlers(server: FakeServer): void {
         const draftId = record.payload.draftId;
         // Bài giữ lại vì hết lượt (status draft) vẫn là nháp ở backend: xóa luôn, `accepted`.
         // Bài giữ vì 429 nằm ở cả bảng nháp và danh sách bài nộp của server giả (một dòng ở backend): xóa cả hai.
-        const fromDrafts = drafts.remove(userId, draftId);
+        // API-90: có `baseUpdatedAt` mà bản server mới hơn thì vẫn xóa, giữ bản server ở `sync_conflict`, trả `conflict`.
+        const fromDrafts = drafts.syncDelete(userId, draftId, record.payload.baseUpdatedAt);
         const fromHeld = removeHeldWritingSubmission(server, userId, draftId);
-        const removed = fromDrafts || fromHeld;
+        const removed = fromDrafts !== 'notFound' || fromHeld;
         if (!removed) {
           const sub = await server.fetch(`${server.baseUrl}/practice/writing/submissions/${draftId}`, { headers: { Authorization: auth } });
           const found = sub.ok ? ((await sub.json().catch(() => ({}))) as { status?: string }) : null;
@@ -160,7 +161,7 @@ export function registerSyncPushHandlers(server: FakeServer): void {
             continue;
           }
         }
-        results.push({ id: record.id, kind: record.kind, status: removed ? 'accepted' : 'duplicate', outcome: null, error: null });
+        results.push({ id: record.id, kind: record.kind, status: fromDrafts === 'conflict' ? 'conflict' : removed ? 'accepted' : 'duplicate', outcome: null, error: null });
         continue;
       }
       const target = route(record, completedAt);

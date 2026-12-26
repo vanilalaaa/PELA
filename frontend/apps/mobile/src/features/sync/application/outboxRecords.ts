@@ -71,7 +71,11 @@ export function toSyncRecord(row: OutboxRow): SyncPushRecord | null {
     }
     case OUTBOX_ENTITY.writingDraft: {
       if (typeof p.draftId !== 'string') return null;
-      if (row.operation === 'delete') return { ...base, kind: 'writing_draft_delete', payload: { draftId: p.draftId } };
+      if (row.operation === 'delete') {
+        // API-90: chỉ gửi `baseUpdatedAt` khi máy đã có bản server xác nhận
+        const baseUpdatedAt = typeof p.baseUpdatedAt === 'string' ? p.baseUpdatedAt : null;
+        return { ...base, kind: 'writing_draft_delete', payload: baseUpdatedAt ? { draftId: p.draftId, baseUpdatedAt } : { draftId: p.draftId } };
+      }
       if (typeof p.text !== 'string') return null;
       const d = p as unknown as DraftUpsertPayload;
       return {
