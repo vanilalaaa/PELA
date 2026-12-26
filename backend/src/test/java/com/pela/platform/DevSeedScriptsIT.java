@@ -50,6 +50,8 @@ class DevSeedScriptsIT {
     @Test
     void migrationsAndSeedRunTwiceWithoutDuplicates() throws Exception {
         String before = counts();
+        // DB nạp seed từ trước API-94 còn khoá app_version
+        assertThat(jdbc.update("UPDATE app_report SET context = context - 'appVersion' || '{\"app_version\":\"0.1.0\"}'")).isEqualTo(3);
 
         // Lần 2 qua Flyway: không còn gì pending, không lỗi
         assertThat(flyway.migrate().migrationsExecuted).isZero();
@@ -59,6 +61,7 @@ class DevSeedScriptsIT {
         }
 
         assertThat(counts()).isEqualTo(before);
+        assertThat(count("SELECT count(*) FROM app_report WHERE context ->> 'appVersion' = '0.1.0' AND NOT context ?? 'app_version'")).isEqualTo(3);
     }
 
     @Test
