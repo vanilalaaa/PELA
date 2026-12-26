@@ -1,5 +1,6 @@
 package com.pela.identity.application.usecase;
 
+import com.pela.identity.application.port.in.AvatarUrlUseCase;
 import com.pela.shared.application.port.out.SettingsPort;
 import com.pela.shared.application.port.out.StoragePort;
 import java.time.Duration;
@@ -10,7 +11,7 @@ import org.springframework.stereotype.Component;
  * client thì đổi sang URL ký tạm. Giá trị đã là URL http(s) (dữ liệu seed cũ) được trả nguyên.
  */
 @Component
-class AvatarLinks {
+class AvatarLinks implements AvatarUrlUseCase {
 
     static final String URL_TTL_SETTING = "profile.avatar_url_ttl_sec";
 
@@ -22,7 +23,8 @@ class AvatarLinks {
         this.settings = settings;
     }
 
-    String displayUrl(String stored) {
+    @Override
+    public String displayUrl(String stored) {
         if (stored == null || stored.isBlank()) {
             return null;
         }

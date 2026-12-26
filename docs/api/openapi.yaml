@@ -2991,7 +2991,9 @@ paths:
           description: "Đề trong kho không có hoặc đã ngừng dùng, hoặc đề AI chưa từng được phát cho người gọi. Mã: PROMPT_NOT_FOUND"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '409':
-          description: "submissionId đã được người khác dùng. Mã: SUBMISSION_ID_CONFLICT"
+          description: |
+            SUBMISSION_ID_CONFLICT — submissionId đã được người khác dùng; hoặc DRAFT_DELETED — nháp vừa bị xoá (ở máy khác)
+            trong lúc đang nộp, bài chưa được nộp (API-91).
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422':
           description: |
@@ -4919,7 +4921,7 @@ components:
         email: {type: string, format: email}
         fullName: {type: string}
         username: {type: [string, 'null']}
-        avatarUrl: {type: [string, 'null']}
+        avatarUrl: {type: [string, 'null'], description: URL ký tạm (hết hạn sau profile.avatar_url_ttl_sec giây)}
         role: {type: string, enum: [learner, admin]}
         status: {type: string, enum: [unverified, active, suspended, pending_deletion]}
         cefrLevel: {type: [string, 'null'], enum: [A1, A2, B1, B2, C1, C2, null]}

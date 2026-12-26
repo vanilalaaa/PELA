@@ -476,4 +476,27 @@ class AccountIT extends PostgresIntegrationTest {
         mvc.perform(as(get("/v1/account")))
                 .andExpect(jsonPath("$.avatarUrl").value("https://signed.example.test/" + userId + "/a.jpg"));
     }
+
+    /** API-95: không được trả đường dẫn tệp chưa ký. */
+    @Test
+    void meReturnsASignedAvatarUrl() throws Exception {
+        String signed = "https://signed.example.test/" + userId + "/a.jpg";
+        mvc.perform(as(get("/v1/me"))).andExpect(status().isOk()).andExpect(jsonPath("$.avatarUrl").isEmpty());
+
+        jdbc.update("UPDATE users SET avatar_url = ? WHERE user_id = ?", userId + "/a.jpg", userId);
+        mvc.perform(as(get("/v1/me"))).andExpect(status().isOk()).andExpect(jsonPath("$.avatarUrl").value(signed));
+    }
+
+    @Test
+    void adminMeReturnsASignedAvatarUrlOrNoneWhenStorageIsDown() throws Exception {
+        String signed = "https://signed.example.test/" + userId + "/a.jpg";
+        jdbc.update("UPDATE users SET role = 'admin', avatar_url = ? WHERE user_id = ?", userId + "/a.jpg", userId);
+        mvc.perform(as(get("/v1/admin/me"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.avatarUrl").value(signed));
+
+        // Storage lỗi: vẫn vào được app, chỉ không có ảnh
+        when(storage.signedUrl(eq(StoragePort.AVATARS_BUCKET), anyString(), any()))
+                .thenThrow(new StoragePort.StorageException("down", null));
+        mvc.perform(as(get("/v1/admin/me"))).andExpect(status().isOk()).andExpect(jsonPath("$.avatarUrl").isEmpty());
+    }
 }
