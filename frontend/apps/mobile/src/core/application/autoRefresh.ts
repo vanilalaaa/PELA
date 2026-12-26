@@ -48,19 +48,15 @@ export async function shouldAutoRefresh(fresh: boolean, snapshotCleared: () => P
  */
 export interface AutoRefresh {
   /** Focus, app quay về từ nền: bỏ qua nếu vừa tải thành công trong khoảng giới hạn. */
-  auto(): Promise<void>;
+  auto(load: () => Promise<boolean | void>): Promise<void>;
   /** Làm mới chủ động: luôn tải. */
-  force(): Promise<void>;
+  force(load: () => Promise<boolean | void>): Promise<void>;
 }
 
-export function createAutoRefresh(
-  load: () => Promise<boolean | void>,
-  now: () => number = Date.now,
-  minIntervalMs: number = AUTO_REFRESH_MIN_INTERVAL_MS,
-): AutoRefresh {
+export function createAutoRefresh(now: () => number = Date.now, minIntervalMs: number = AUTO_REFRESH_MIN_INTERVAL_MS): AutoRefresh {
   const gate = createRefreshGate(now, minIntervalMs);
   let running: Promise<void> | null = null;
-  const run = () => {
+  const run = (load: () => Promise<boolean | void>) => {
     if (running) return running;
     running = load()
       .then(
@@ -75,7 +71,7 @@ export function createAutoRefresh(
     return running;
   };
   return {
-    auto: () => (gate.isFresh('') ? Promise.resolve() : run()),
+    auto: (load) => (gate.isFresh('') ? Promise.resolve() : run(load)),
     force: run,
   };
 }

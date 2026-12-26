@@ -62,3 +62,20 @@ export function mergeNotificationPages(current: AppNotification[], next: AppNoti
   const seen = new Set(current.map((n) => n.notificationId));
   return [...current, ...next.filter((n) => !seen.has(n.notificationId))];
 }
+
+export interface InboxView {
+  items: AppNotification[];
+  total: number;
+  unread: number;
+  /** Số trang đã tải (1 = mới có trang đầu). */
+  pages: number;
+}
+
+/**
+ * Áp trang đầu vừa tải lại (vào lại màn, app về từ nền) lên hộp thư đang hiện. Mới có trang đầu thì thay hẳn, để thông báo mới
+ * hiện lên đầu. Đã cuộn tải thêm trang thì giữ danh sách và vị trí cuộn, chỉ cập nhật số chưa đọc.
+ */
+export function applyInboxRefresh(current: InboxView, firstPage: { items: AppNotification[]; total: number; unreadCount: number }): InboxView {
+  if (current.pages <= 1) return { items: firstPage.items, total: firstPage.total, unread: firstPage.unreadCount, pages: 1 };
+  return { ...current, unread: firstPage.unreadCount };
+}

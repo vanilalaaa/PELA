@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeNotification, mergeNotificationPages } from './notificationContent';
+import { applyInboxRefresh, describeNotification, mergeNotificationPages } from './notificationContent';
 import type { AppNotification } from './types';
 
 const actor = { userId: 'u1', fullName: 'Thu Hà', username: 'thuha', avatarUrl: null };
@@ -47,5 +47,23 @@ describe('mergeNotificationPages', () => {
   const n = (id: string): AppNotification => ({ notificationId: id, type: 'new_content', payload: {}, actor: null, readAt: null, createdAt: '2026-12-01T00:00:00Z' });
   it('nối trang mới và bỏ id trùng', () => {
     expect(mergeNotificationPages([n('a'), n('b')], [n('b'), n('c')]).map((x) => x.notificationId)).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('applyInboxRefresh (vào lại hộp thư, app về từ nền)', () => {
+  const n = (id: string): AppNotification => ({ notificationId: id, type: 'new_content', payload: {}, actor: null, readAt: null, createdAt: '2026-12-01T00:00:00Z' });
+  const ids = (xs: AppNotification[]) => xs.map((x) => x.notificationId);
+
+  it('mới có trang đầu: thay hẳn để thông báo mới hiện lên đầu', () => {
+    const next = applyInboxRefresh({ items: [n('a'), n('b')], total: 2, unread: 1, pages: 1 }, { items: [n('new'), n('a'), n('b')], total: 3, unreadCount: 2 });
+    expect(ids(next.items)).toEqual(['new', 'a', 'b']);
+    expect([next.total, next.unread, next.pages]).toEqual([3, 2, 1]);
+  });
+
+  it('đã tải thêm trang: giữ danh sách và vị trí cuộn, chỉ cập nhật số chưa đọc', () => {
+    const current = { items: [n('a'), n('b'), n('c')], total: 30, unread: 1, pages: 2 };
+    const next = applyInboxRefresh(current, { items: [n('new'), n('a')], total: 31, unreadCount: 2 });
+    expect(ids(next.items)).toEqual(['a', 'b', 'c']);
+    expect([next.total, next.unread, next.pages]).toEqual([30, 2, 2]);
   });
 });
