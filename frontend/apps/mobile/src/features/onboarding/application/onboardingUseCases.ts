@@ -32,6 +32,10 @@ export interface OnboardingUseCases {
   loadSurveyDraft(userId: string): Promise<SurveyDraft | null>;
   /** Lưu nháp; lỗi lưu không chặn người dùng (chỉ mất khả năng khôi phục). */
   saveSurveyDraft(userId: string, draft: SurveyDraft): Promise<void>;
+  /** Câu trả lời đã lưu để sửa sau onboarding (Onboarding.Profile.Store). */
+  getSurveyAnswers(): Promise<unknown>;
+  /** Gửi lại khảo sát đã sửa: server chỉ lưu hồ sơ, không đổi cấp (BR-19). Không đụng nháp onboarding. */
+  updateSurvey(answers: SurveyAnswers): Promise<void>;
 }
 
 /** Kho nháp rỗng (test, hoặc khi không có DB). */
@@ -56,5 +60,9 @@ export function createOnboardingUseCases(repo: OnboardingRepository, drafts: Sur
       }
     },
     saveSurveyDraft: (userId, draft) => drafts.save(userId, draft).catch(() => undefined),
+    getSurveyAnswers: () => repo.getSurveyAnswers(),
+    async updateSurvey(answers) {
+      await repo.submitSurvey({ ...answers, learningGoals: answers.learningGoals.slice(0, MAX_LEARNING_GOALS) });
+    },
   };
 }

@@ -22,6 +22,7 @@ const repo = (fail = false): OnboardingRepository => ({
     return { orientedLevel: 'B1', nextStep: 'placement' };
   },
   startFromBeginning: async () => ({ onboardingStatus: 'done', orientedLevel: null, cefrLevel: 'A1' }),
+  getSurveyAnswers: async () => null,
 });
 
 function setup(fail = false) {

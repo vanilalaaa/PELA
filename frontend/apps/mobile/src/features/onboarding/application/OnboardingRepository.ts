@@ -6,4 +6,6 @@ export interface OnboardingRepository {
   submitSurvey(answers: SurveyAnswers): Promise<SurveyResult>;
   /** UC-03 A1 (Placement.Test.StartFromBeginning): xếp A1, kết thúc onboarding. */
   startFromBeginning(): Promise<OnboardingStatus>;
+  /** Câu trả lời khảo sát đã lưu (`GET /onboarding/survey`); null khi chưa khảo sát. Khuôn chưa kiểm (`surveyEditForm`). */
+  getSurveyAnswers(): Promise<unknown>;
 }

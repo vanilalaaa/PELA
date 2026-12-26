@@ -1236,7 +1236,8 @@
       "otpExpired": "The code has expired. Please request a new code."
     },
     "toast": {
-      "passwordChanged": "Password updated"
+      "passwordChanged": "Password updated",
+      "learningProfileSaved": "Saved"
     },
     "password": {
       "intro": "Enter your current password to continue.",
@@ -1756,7 +1757,8 @@
       "about": "About",
       "deleteAccount": "Delete account",
       "logout": "Log out",
-      "sync": "Sync data"
+      "sync": "Sync data",
+      "learningProfile": "Learning profile"
     },
     "value": {
       "on": "On",
@@ -1983,5 +1985,13 @@
       "title": "Your streak is about to end",
       "body": "Please finish a lesson before midnight to keep your streak."
     }
+  },
+  "learningProfile": {
+    "title": "Learning profile",
+    "intro": "Update your survey answers so PELA can suggest Writing prompts and a Daily Challenge size that suit you. Your current level stays the same.",
+    "offlineBody": "Connect to the internet to edit your learning profile.",
+    "save": "Save",
+    "saveFailed": "Could not save. Please try again.",
+    "saveOffline": "Could not save without a connection. Please connect and try again."
   }
 }

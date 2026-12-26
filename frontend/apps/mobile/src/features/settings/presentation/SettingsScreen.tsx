@@ -20,6 +20,7 @@ const ROUTES: Record<SettingsRowId, keyof RootStackParamList> = {
   changePassword: 'ChangePassword',
   changeEmail: 'ChangeEmail',
   changeLevel: 'ChangeLevel',
+  learningProfile: 'SurveyEdit',
   notifications: 'NotificationSettings',
   inbox: 'NotificationInbox',
   blocked: 'BlockedUsers',
@@ -50,6 +51,8 @@ export function SettingsScreen() {
         return <UIIcon name="Mail" size={24} color={theme.colors.bgPrimary} />;
       case 'changeLevel':
         return <PelaIcon name="Leaderboard" />;
+      case 'learningProfile':
+        return <PelaIcon name="Target" />;
       case 'notifications':
         return <PelaIcon name="Bell" />;
       case 'inbox':

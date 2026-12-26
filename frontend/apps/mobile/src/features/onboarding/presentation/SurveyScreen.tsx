@@ -4,23 +4,12 @@ import { useTranslation } from 'react-i18next';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  AnswerOption,
-  Button,
-  ChatBubble,
-  ChoiceCard,
-  IconButton,
-  Input,
-  Mascot,
-  ProgressBar,
-  RankBadge,
-} from '../../../core/ui/components';
+import { Button, ChatBubble, IconButton, Mascot, ProgressBar } from '../../../core/ui/components';
 import { UIIcon } from '../../../core/ui/icons';
 import { useTheme } from '../../../core/ui/theme';
 import type { OnboardingStackParamList } from '../../../app/navigation/types';
-import { CEFR_LEVELS, OCCUPATION_OTHER_MAX, SURVEY_STEP_COUNT, isOccupationOtherValid } from '../application/survey';
-import { DAILY_GOAL_MINUTES, INTERESTS, LEARNING_GOALS, OCCUPATIONS } from '../application/types';
-import { OPTION_KEYS, TIER_OF_LEVEL } from './surveyOptions';
+import { SURVEY_STEP_COUNT } from '../application/survey';
+import { SurveyQuestion } from './SurveyQuestion';
 import { useSurveyViewModel } from './useSurveyViewModel';
 
 /**
@@ -72,8 +61,6 @@ export function SurveyScreen() {
     );
   }
 
-  const otherInvalid = draft.occupation === 'other' && draft.occupationOther.length > 0 && !isOccupationOtherValid(draft.occupationOther);
-
   return (
     <KeyboardAvoidingView
       behavior="padding"
@@ -111,113 +98,7 @@ export function SurveyScreen() {
             <Mascot pose="wave" />
           </View>
         ) : null}
-        <Text style={[theme.typeScale.captionBold, { color: theme.colors.textTertiary }]}>
-          {t('onboarding.survey.questionLabel', { current: step + 1, total: SURVEY_STEP_COUNT })}
-        </Text>
-        <Text style={[theme.typeScale.h2, { color: theme.colors.textPrimary }]} accessibilityRole="header">
-          {t(`onboarding.survey.q${step + 1}.title`)}
-        </Text>
-        {step === 1 || step === 2 ? (
-          <Text style={[theme.typeScale.caption, { color: theme.colors.textTertiary }]} accessibilityLiveRegion="polite">
-            {step === 1 && vm.goalsFull ? t('onboarding.survey.q2.full') : t(`onboarding.survey.q${step + 1}.hint`)}
-          </Text>
-        ) : null}
-
-        {step === 0 ? (
-          <View style={styles.list} accessibilityRole="radiogroup">
-            {OCCUPATIONS.map((o, i) => (
-              <AnswerOption
-                key={o}
-                keyLabel={OPTION_KEYS[i]}
-                label={t(`onboarding.survey.q1.${o}`)}
-                state={draft.occupation === o ? 'selected' : 'idle'}
-                onPress={() => vm.setOccupation(o)}
-                testID={`survey-occupation-${o}`}
-              />
-            ))}
-            {draft.occupation === 'other' ? (
-              <Input
-                label={t('onboarding.survey.q1.otherLabel')}
-                placeholder={t('onboarding.survey.q1.otherPlaceholder')}
-                value={draft.occupationOther}
-                onChangeText={vm.setOccupationOther}
-                maxLength={OCCUPATION_OTHER_MAX}
-                autoFocus
-                returnKeyType="done"
-                onSubmitEditing={() => Keyboard.dismiss()}
-                errorMessage={otherInvalid ? t('onboarding.survey.q1.otherBlank') : undefined}
-                testID="survey-occupation-other"
-              />
-            ) : null}
-          </View>
-        ) : null}
-
-        {step === 1 ? (
-          <View style={styles.list}>
-            {LEARNING_GOALS.map((g) => (
-              <ChoiceCard
-                key={g}
-                multiple
-                tall
-                title={t(`onboarding.survey.q2.${g}`)}
-                selected={draft.learningGoals.includes(g)}
-                disabled={vm.goalsFull}
-                onPress={() => vm.toggleGoal(g)}
-                testID={`survey-goal-${g}`}
-              />
-            ))}
-          </View>
-        ) : null}
-
-        {step === 2 ? (
-          <View style={styles.grid}>
-            {INTERESTS.map((i) => (
-              <View key={i} style={styles.cell}>
-                <ChoiceCard
-                  multiple={false}
-                  centered
-                  title={t(`onboarding.survey.q3.${i}`)}
-                  selected={draft.interests.includes(i)}
-                  onPress={() => vm.toggleInterest(i)}
-                  testID={`survey-interest-${i}`}
-                />
-              </View>
-            ))}
-          </View>
-        ) : null}
-
-        {step === 3 ? (
-          <View style={styles.list} accessibilityRole="radiogroup">
-            {DAILY_GOAL_MINUTES.map((m) => (
-              <ChoiceCard
-                key={m}
-                title={t('onboarding.survey.q4.minutes', { count: m })}
-                description={t(`onboarding.survey.q4.desc${m}`)}
-                selected={draft.dailyGoalMinutes === m}
-                onPress={() => vm.setDailyGoal(m)}
-                testID={`survey-minutes-${m}`}
-              />
-            ))}
-          </View>
-        ) : null}
-
-        {step === 4 ? (
-          <View style={styles.list} accessibilityRole="radiogroup">
-            {CEFR_LEVELS.map((l) => (
-              <ChoiceCard
-                key={l}
-                tall
-                leading={<RankBadge tier={TIER_OF_LEVEL[l]} />}
-                title={t(`cefr.tier.${l}`)}
-                description={t(`onboarding.survey.q5.${l}`)}
-                selected={draft.selfAssessedLevel === l}
-                onPress={() => vm.setLevel(l)}
-                testID={`survey-level-${l}`}
-              />
-            ))}
-            <Text style={[theme.typeScale.caption, { color: theme.colors.textTertiary }]}>{t('onboarding.survey.q5.hint')}</Text>
-          </View>
-        ) : null}
+        <SurveyQuestion question={step} current={step + 1} total={SURVEY_STEP_COUNT} draft={draft} vm={vm} />
       </ScrollView>
       {keyboardOpen ? null : (
       <View style={[styles.footer, { paddingHorizontal: theme.spacing.screenGutter, paddingBottom: insets.bottom + theme.spacing.md }]}>
@@ -242,9 +123,5 @@ const styles = StyleSheet.create({
   content: { gap: 16, paddingTop: 4, paddingBottom: 24 },
   greeting: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6 },
   bubble: { flexShrink: 1 },
-  list: { gap: 10 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
-  // Hai cột bằng nhau (Figma 169 + 12 + 169); chữ dài thì xuống dòng trong ô.
-  cell: { width: '48%', flexDirection: 'row' },
   footer: { paddingTop: 8 },
 });

@@ -1228,7 +1228,8 @@
       "otpExpired": "Mã xác nhận đã hết hạn. Vui lòng gửi lại mã."
     },
     "toast": {
-      "passwordChanged": "Đã cập nhật mật khẩu"
+      "passwordChanged": "Đã cập nhật mật khẩu",
+      "learningProfileSaved": "Đã lưu"
     },
     "password": {
       "intro": "Nhập mật khẩu hiện tại để tiếp tục.",
@@ -1748,7 +1749,8 @@
       "about": "Giới thiệu",
       "deleteAccount": "Xóa tài khoản",
       "logout": "Đăng xuất",
-      "sync": "Đồng bộ dữ liệu"
+      "sync": "Đồng bộ dữ liệu",
+      "learningProfile": "Hồ sơ học tập"
     },
     "value": {
       "on": "Đang bật",
@@ -1975,5 +1977,13 @@
       "title": "Streak của bạn sắp mất",
       "body": "Vui lòng học một bài trước 24:00 để giữ streak."
     }
+  },
+  "learningProfile": {
+    "title": "Hồ sơ học tập",
+    "intro": "Cập nhật câu trả lời khảo sát để PELA gợi ý đề Viết và số câu Thử thách hằng ngày hợp với bạn. Cấp bậc hiện tại không đổi.",
+    "offlineBody": "Kết nối mạng để sửa hồ sơ học tập.",
+    "save": "Lưu",
+    "saveFailed": "Chưa lưu được. Vui lòng thử lại.",
+    "saveOffline": "Chưa lưu được vì không có mạng. Vui lòng kết nối mạng và thử lại."
   }
 }

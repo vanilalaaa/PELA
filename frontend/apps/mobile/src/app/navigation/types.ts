@@ -129,7 +129,7 @@ export type RootStackParamList = {
   ReportUser: { userId: string; name: string };
   // Cài đặt.
   /** `notice`: thông báo hiện khi quay về từ màn tài khoản (44, 45). */
-  Settings: { notice?: 'passwordChanged' } | undefined;
+  Settings: { notice?: 'passwordChanged' | 'learningProfileSaved' } | undefined;
   NotificationSettings: undefined;
   NotificationInbox: undefined;
   About: undefined;
@@ -144,6 +144,8 @@ export type RootStackParamList = {
   DeleteAccount: undefined;
   DeleteAccountConfirm: undefined;
   ChangeLevel: undefined;
+  /** Hồ sơ học tập: sửa câu trả lời khảo sát sau onboarding (Onboarding.Profile.Store). */
+  SurveyEdit: undefined;
   LevelUpIntro: { target: CefrLevel };
   /** Lượt đang làm đọc từ máy (server cấp khi bắt đầu). */
   LevelUpTest: undefined;
