@@ -2900,6 +2900,7 @@ export interface components {
             email: string;
             fullName: string;
             username?: string | null;
+            /** @description URL ký tạm (hết hạn sau profile.avatar_url_ttl_sec giây) */
             avatarUrl?: string | null;
             /** @enum {string} */
             role: "learner" | "admin";
@@ -9142,7 +9143,10 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description submissionId đã được người khác dùng. Mã: SUBMISSION_ID_CONFLICT */
+            /**
+             * @description SUBMISSION_ID_CONFLICT — submissionId đã được người khác dùng; hoặc DRAFT_DELETED — nháp vừa bị xoá (ở máy khác)
+             *     trong lúc đang nộp, bài chưa được nộp (API-91).
+             */
             409: {
                 headers: {
                     [name: string]: unknown;

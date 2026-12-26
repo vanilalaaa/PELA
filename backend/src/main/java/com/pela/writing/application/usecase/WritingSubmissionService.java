@@ -111,8 +111,10 @@ public class WritingSubmissionService implements SubmitWritingUseCase, WritingQu
         String status = attempt.status();
         QuotaUsage usage = attempt.usage();
         if (!attempt.stored()) {
-            // Bị gửi trùng đồng thời: bản kia đã được lưu
-            Existing winner = submissions.find(command.submissionId()).orElseThrow();
+            // Bị gửi trùng đồng thời: bản kia đã được lưu. Không còn dòng nào: nháp vừa bị xoá ở máy khác (UC-14 E1)
+            Existing winner = submissions.find(command.submissionId())
+                    .orElseThrow(() -> new ConflictException("DRAFT_DELETED",
+                            "Draft was deleted while it was being submitted", null));
             return new SubmitResult(winner.submissionId(), winner.status());
         }
 
