@@ -302,6 +302,11 @@ export function createPushUseCases({
   };
 }
 
+/** Push làm đổi danh sách bạn bè hoặc lời mời (màn Bạn bè đang mở thì tải lại). */
+export function affectsFriends(message: PushMessage): boolean {
+  return message.kind === 'friend_request' || message.kind === 'friend_accepted';
+}
+
 export type Translate = (key: string, params?: Record<string, string>) => string;
 
 /**

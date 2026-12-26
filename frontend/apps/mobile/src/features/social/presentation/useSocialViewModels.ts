@@ -3,6 +3,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useUseCases } from '../../../app/UseCasesContext';
 import { useSnapshotResource } from '../../../app/hooks/useSnapshotResource';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
+import { affectsFriends } from '../../settings/application/push';
 import type { FriendsSnapshot } from '../application/socialUseCases';
 import {
   mapSocialError,
@@ -37,9 +38,20 @@ type Tab = 'friends' | 'requests';
  * từ 2 ký tự). Thao tác ghi cập nhật lạc quan, lỗi thì hoàn tác. Chỉ thực hiện khi có mạng.
  */
 export function useFriendsViewModel(initialTab: Tab = 'friends') {
-  const { social, profile } = useUseCases();
+  const { social, profile, push } = useUseCases();
   const online = useOnlineStatus();
   const res = useSnapshotResource('friends', social.snapshots, social.loadFriends);
+  // Đang mở màn mà có lời mời hoặc chấp nhận kết bạn đến: tải lại ngay (app đang mở nên không có lần focus hay về từ nền nào).
+  const refreshFriends = res.refresh;
+  useFocusEffect(
+    useCallback(
+      () =>
+        push.onInboxPush((message) => {
+          if (affectsFriends(message)) void refreshFriends();
+        }),
+      [push, refreshFriends],
+    ),
+  );
   const [tab, setTab] = useState<Tab>(initialTab);
   const [initial, setInitial] = useState(initialTab);
   if (initial !== initialTab) {

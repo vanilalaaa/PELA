@@ -5,6 +5,17 @@
  */
 export const AUTO_REFRESH_MIN_INTERVAL_MS = 5000;
 
+/** Số lần server báo có thay đổi (push vừa đến) trong lần chạy này. */
+let remoteChanges = 0;
+
+/**
+ * Server vừa báo có thay đổi (push đến, kể cả lúc app ở nền): mọi lần tải lại tự động kế tiếp không bị giới hạn, để vào màn hay
+ * mở app từ thông báo thấy ngay dữ liệu mới.
+ */
+export function markRemoteChange(): void {
+  remoteChanges += 1;
+}
+
 /** Nhớ lần tải thành công gần nhất theo khóa. */
 export interface RefreshGate {
   markLoaded(key: string): void;
@@ -15,12 +26,12 @@ export interface RefreshGate {
 }
 
 export function createRefreshGate(now: () => number = Date.now, minIntervalMs: number = AUTO_REFRESH_MIN_INTERVAL_MS): RefreshGate {
-  const loadedAt = new Map<string, number>();
+  const loadedAt = new Map<string, { at: number; changes: number }>();
   return {
-    markLoaded: (key) => void loadedAt.set(key, now()),
+    markLoaded: (key) => void loadedAt.set(key, { at: now(), changes: remoteChanges }),
     isFresh(key) {
-      const at = loadedAt.get(key);
-      return at !== undefined && now() - at < minIntervalMs;
+      const loaded = loadedAt.get(key);
+      return loaded !== undefined && loaded.changes === remoteChanges && now() - loaded.at < minIntervalMs;
     },
     forget(key) {
       if (key === undefined) loadedAt.clear();

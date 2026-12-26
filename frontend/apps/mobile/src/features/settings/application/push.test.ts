@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createPushUseCases, describePush, parsePushData, pushText, toPushPermission, type PushDeps, type PushPermission } from './push';
+import { affectsFriends, createPushUseCases, describePush, parsePushData, pushText, toPushPermission, type PushDeps, type PushPermission } from './push';
 import type { AppNotification } from './types';
 
 function setup(
@@ -342,6 +342,13 @@ describe('thông báo đến khi app đang mở', () => {
     t.uc.onInboxPush((m) => got.push(m.kind));
     t.receive({ type: 'friend_request', notificationId: 'n1' });
     expect(got).toEqual([]);
+  });
+});
+
+describe('push làm đổi màn Bạn bè', () => {
+  it('lời mời và chấp nhận kết bạn thì có; loại khác thì không', () => {
+    const kinds = ['friend_request', 'friend_accepted', 'friend_overtake', 'badge_earned', 'daily_reminder'];
+    expect(kinds.filter((type) => affectsFriends(describePush({ type, notificationId: 'n1' })!))).toEqual(['friend_request', 'friend_accepted']);
   });
 });
 
