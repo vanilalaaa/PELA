@@ -57,7 +57,8 @@ export function WritingComposeScreen() {
     };
   }, [nav]);
 
-  const editing = vm.state.kind === 'editing';
+  // Nháp đã bị xóa ở máy khác: ẩn "Lưu nháp" ở thanh trên, chỉ lưu bằng "Lưu thành bản nháp mới".
+  const editing = vm.state.kind === 'editing' && !vm.deleted;
   useLayoutEffect(() => {
     nav.setOptions({
       headerRight: editing
@@ -170,6 +171,19 @@ export function WritingComposeScreen() {
         {prompt?.fallbackReason ? <InlineAlert tone="info" message={t('writing.compose.fallback')} testID="writing-fallback" /> : null}
         {!vm.online ? <InlineAlert tone="info" message={t('writing.compose.offline')} testID="writing-compose-offline" /> : null}
         {vm.error ? <InlineAlert tone="warn" message={errorMessage(vm.error, t)} testID={`writing-error-${vm.error.kind}`} /> : null}
+        {vm.deleted ? (
+          <View style={styles.deletedActions}>
+            <Button
+              label={t('writing.compose.saveAsNew')}
+              variant="secondary"
+              fullWidth
+              loading={vm.savingAsNew}
+              onPress={() => void vm.saveAsNew()}
+              testID="writing-deleted-save-new"
+            />
+            <Button label={t('writing.compose.backToDrafts')} variant="ghost" fullWidth onPress={() => nav.goBack()} testID="writing-deleted-back" />
+          </View>
+        ) : null}
 
         {vm.freeform ? (
           <Input
@@ -258,4 +272,5 @@ const styles = StyleSheet.create({
   promptHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   saved: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, alignSelf: 'stretch' },
   discard: { alignItems: 'flex-start' },
+  deletedActions: { gap: 8 },
 });

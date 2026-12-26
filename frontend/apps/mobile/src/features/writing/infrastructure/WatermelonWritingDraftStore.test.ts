@@ -143,6 +143,20 @@ describe('WatermelonWritingDraftStore (LokiJS)', () => {
       expect((await outboxOf(db, 'u2')).map((r) => r.op)).toEqual(['update']);
     });
 
+    it('nháp bị xóa ở máy khác (DRAFT_DELETED, API-91): forget bỏ nháp và lệnh lưu còn chờ, không ghi lệnh xóa; nháp khác không đụng', async () => {
+      const db = createTestDatabase();
+      const store = createWatermelonWritingDraftStore(async () => db);
+      const other = '00000000-0000-4000-8000-000000000002';
+      await store.save(draft(), 'upsert');
+      await store.save(draft({ draftId: other }), 'upsert');
+      await store.forget('u1', draft().draftId);
+      expect(await store.get('u1', draft().draftId)).toBeNull();
+      expect((await outboxOf(db, 'u1')).map((r) => [r.id, r.op])).toEqual([[other, 'update']]);
+      // Gọi lại khi đã bỏ: không lỗi, không ghi gì.
+      await store.forget('u1', draft().draftId);
+      expect((await outboxOf(db, 'u1')).map((r) => r.id)).toEqual([other]);
+    });
+
     it('nộp bài: giữ bản chụp trên máy và gửi lệnh xóa nháp; bỏ bản chụp không ghi outbox', async () => {
       const db = createTestDatabase();
       const store = createWatermelonWritingDraftStore(async () => db);

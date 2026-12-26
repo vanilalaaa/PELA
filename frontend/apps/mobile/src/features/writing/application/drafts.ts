@@ -52,6 +52,11 @@ export interface WritingDraftStore {
   restoreSnapshot(userId: string, submissionId: string, restore: (snapshot: WritingDraft) => WritingDraft): Promise<WritingDraft | null>;
   /** Bỏ bản chụp bài đã nộp (chỉ có trên máy, không có gì phải đồng bộ). */
   removeSnapshot(userId: string, draftId: string): Promise<void>;
+  /**
+   * Bỏ nháp chỉ trên máy cùng mọi bản ghi outbox của nó, không gửi lệnh xóa: server đã xóa nháp này (409 `DRAFT_DELETED`),
+   * gửi lưu hay xóa nữa đều làm nháp xuất hiện lại hoặc bị từ chối.
+   */
+  forget(userId: string, draftId: string): Promise<void>;
 }
 
 export interface WritingDraftUseCases {
@@ -73,6 +78,16 @@ export interface WritingDraftUseCases {
    * `writing_draft_delete` trong outbox). Trả số nháp đã bỏ; lỗi ở một nháp thì dừng và ném, các nháp đã bỏ vẫn bỏ.
    */
   discardDrafts(userId: string, draftIds: readonly string[]): Promise<number>;
+  /**
+   * Nộp gặp 409 `DRAFT_DELETED` (API-91): nháp đã bị xóa ở máy khác. Bỏ bản trên máy, không lưu lại và không đồng bộ, để
+   * nháp đó không xuất hiện lại.
+   */
+  forgetDeletedDraft(userId: string, draftId: string): Promise<void>;
+  /**
+   * "Lưu thành bản nháp mới" sau `DRAFT_DELETED`: nháp mới id mới (`submissionId` = `draftId`) với chữ đang có, giữ đề, chủ
+   * đề và tiêu đề; lưu và đồng bộ như một lần lưu nháp. Trả nháp mới.
+   */
+  saveAsNewDraft(draft: WritingDraft, text: string): Promise<WritingDraft>;
   /** Nộp thành công (202): giữ bản chụp ẩn tới khi biết kết quả chấm (GAP-10). */
   markSubmitted(draft: WritingDraft, text: string): Promise<WritingDraft>;
   /**
@@ -114,8 +129,16 @@ export function canDiscardDraft(input: { saved: boolean; status: WritingDraft['s
  * Có lưu nháp không (lưu tay, tự lưu khi rời màn hay khi app vào nền): cần có chữ; không lưu sau khi đã nộp, và không lưu
  * nháp đang bỏ hoặc vừa bỏ (GAP-141), kẻo tự lưu ghi lại đúng nháp người học vừa xóa.
  */
-export function shouldSaveDraft(input: { text: string; submitted: boolean; discarded: boolean }): boolean {
-  return input.text.trim().length > 0 && !input.submitted && !input.discarded;
+export function shouldSaveDraft(input: { text: string; submitted: boolean; discarded: boolean; deleted?: boolean }): boolean {
+  return input.text.trim().length > 0 && !input.submitted && !input.discarded && !input.deleted;
+}
+
+/**
+ * Nháp đã bị xóa ở máy khác (409 `DRAFT_DELETED`, API-91): khóa nút Nộp, không tự lưu, không bỏ nháp; chỉ còn "Lưu thành
+ * bản nháp mới" hoặc "Quay về danh sách nháp".
+ */
+export function isDraftDeleted(error: { kind: string } | null): boolean {
+  return error?.kind === 'draftDeleted';
 }
 
 /**
@@ -167,6 +190,13 @@ export function createWritingDraftUseCases(store: WritingDraftStore, ids: IdGene
       let done = 0;
       for (const id of draftIds) if (await discard(userId, id)) done += 1;
       return done;
+    },
+    forgetDeletedDraft: (userId, draftId) => store.forget(userId, draftId),
+    async saveAsNewDraft(draft, text) {
+      const at = now().toISOString();
+      const id = ids.newId();
+      const fresh: WritingDraft = { ...draft, draftId: id, submissionId: id, status: 'editing', createdAt: at, updatedAt: at };
+      return write(fresh, text, 'editing');
     },
     markSubmitted: (draft, text) => write(draft, text, 'submitted'),
     async settleSubmitted(userId, submissionId, status) {

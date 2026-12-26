@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { canDiscardDraft, createWritingDraftUseCases, discardWarnsQuotaHeld, settleSubmittedDrafts, shouldSaveDraft, type WritingDraft, type WritingDraftStore } from './drafts';
+import { canDiscardDraft, createWritingDraftUseCases, discardWarnsQuotaHeld, isDraftDeleted, settleSubmittedDrafts, shouldSaveDraft, type WritingDraft, type WritingDraftStore } from './drafts';
 import type { WritingPromptChoice } from './types';
 
 const memoryStore = (): WritingDraftStore & { rows: Map<string, WritingDraft>; ops: string[] } => {
@@ -36,6 +36,10 @@ const memoryStore = (): WritingDraftStore & { rows: Map<string, WritingDraft>; o
     removeSnapshot: async (_userId, id) => {
       rows.delete(id);
       ops.push(`local:${id}`);
+    },
+    forget: async (_userId, id) => {
+      rows.delete(id);
+      ops.push(`forget:${id}`);
     },
   };
 };
@@ -286,5 +290,67 @@ describe('writing drafts', () => {
     await uc.saveDraft(legacy, 'old draft');
     await uc.markSubmitted(legacy, 'old draft');
     expect(store.ops).toEqual([`upsert:${legacy.draftId}`, `delete:${legacy.draftId}`]);
+  });
+});
+
+describe('nháp bị xóa ở máy khác khi nộp (409 DRAFT_DELETED, API-91)', () => {
+  const at = () => new Date('2026-12-26T02:00:00Z');
+  const FREEFORM: WritingDraft = {
+    draftId: 'd-old',
+    userId: 'u1',
+    submissionId: 'd-old',
+    prompt: null,
+    topic: 'travel',
+    title: 'My trip',
+    text: 'old text',
+    wordCount: 2,
+    status: 'editing',
+    createdAt: '2026-12-25T00:00:00.000Z',
+    updatedAt: '2026-12-25T00:00:00.000Z',
+  };
+
+  it('isDraftDeleted: chỉ đúng với lỗi draftDeleted', () => {
+    expect(isDraftDeleted({ kind: 'draftDeleted' })).toBe(true);
+    expect(isDraftDeleted({ kind: 'conflict' })).toBe(false);
+    expect(isDraftDeleted(null)).toBe(false);
+  });
+
+  it('nút "Lưu thành bản nháp mới": id mới (submissionId = draftId), giữ đề, chủ đề, tiêu đề, lưu và đồng bộ; nháp cũ không lưu lại', async () => {
+    const store = memoryStore();
+    const uc = createWritingDraftUseCases(store, sequentialIds(), at);
+    store.rows.set(FREEFORM.draftId, FREEFORM);
+    await uc.forgetDeletedDraft('u1', FREEFORM.draftId);
+    const fresh = await uc.saveAsNewDraft(FREEFORM, 'text typed on this phone');
+    expect(fresh).toMatchObject({
+      draftId: '00000000-0000-4000-8000-000000000001',
+      submissionId: '00000000-0000-4000-8000-000000000001',
+      prompt: null,
+      topic: 'travel',
+      title: 'My trip',
+      text: 'text typed on this phone',
+      wordCount: 5,
+      status: 'editing',
+      createdAt: '2026-12-26T02:00:00.000Z',
+    });
+    expect(store.ops).toEqual(['forget:d-old', `upsert:${fresh.draftId}`]);
+    expect((await uc.listDrafts('u1')).map((d) => d.draftId)).toEqual([fresh.draftId]);
+  });
+
+  it('nháp theo đề và nháp đang giữ vì hết lượt: nháp mới giữ đề, về trạng thái editing', async () => {
+    const store = memoryStore();
+    const uc = createWritingDraftUseCases(store, sequentialIds(), at);
+    const fresh = await uc.saveAsNewDraft({ ...FREEFORM, prompt: PROMPT, title: null, status: 'quotaHeld' }, 'some text');
+    expect(fresh).toMatchObject({ prompt: PROMPT, title: null, status: 'editing' });
+    expect(fresh.draftId).not.toBe(FREEFORM.draftId);
+  });
+
+  it('nút "Quay về danh sách nháp": nháp cũ đã bỏ trên máy, không gửi lệnh xóa, rời màn không tự lưu', async () => {
+    const store = memoryStore();
+    const uc = createWritingDraftUseCases(store, sequentialIds(), at);
+    store.rows.set(FREEFORM.draftId, FREEFORM);
+    await uc.forgetDeletedDraft('u1', FREEFORM.draftId);
+    expect(store.ops).toEqual(['forget:d-old']);
+    expect(await uc.listDrafts('u1')).toEqual([]);
+    expect(shouldSaveDraft({ text: 'text typed on this phone', submitted: false, discarded: false, deleted: true })).toBe(false);
   });
 });

@@ -22,6 +22,7 @@ function deps(submit: () => Promise<unknown>) {
     saveDraft: vi.fn(async (d: WritingDraft, text: string) => ({ ...d, text })),
     holdForQuota: vi.fn(async (d: WritingDraft, text: string) => ({ ...d, text, status: 'quotaHeld' as const })),
     markSubmitted: vi.fn(async (d: WritingDraft, text: string) => ({ ...d, text, status: 'submitted' as const })),
+    forgetDeletedDraft: vi.fn(async () => undefined),
   };
   return { writing, drafts };
 }
@@ -33,6 +34,27 @@ describe('submitDraft: nộp bài từ màn Soạn bài', () => {
     expect(r).toEqual({ kind: 'submitted', result: { submissionId: 's1', status: 'pending' } });
     expect(writing.submitForPrompt).toHaveBeenCalledWith('s1', null, 'some text', null);
     expect(drafts.markSubmitted).toHaveBeenCalledWith(DRAFT, 'some text');
+  });
+
+  it('409 DRAFT_DELETED (API-91): bỏ bản trên máy, không lưu lại nháp đã bị xóa', async () => {
+    const { writing, drafts } = deps(async () => {
+      throw { status: 409, code: 'DRAFT_DELETED' };
+    });
+    const r = await submitDraft(writing as never, drafts, DRAFT, 'some text', true);
+    expect(r).toEqual({ kind: 'draftDeleted', error: { kind: 'draftDeleted' } });
+    expect(drafts.forgetDeletedDraft).toHaveBeenCalledWith('u1', 'd1');
+    expect(drafts.saveDraft).not.toHaveBeenCalled();
+    expect(drafts.markSubmitted).not.toHaveBeenCalled();
+  });
+
+  it('409 DRAFT_DELETED: bỏ bản trên máy lỗi vẫn báo nháp đã bị xóa, không lưu lại', async () => {
+    const { writing, drafts } = deps(async () => {
+      throw { status: 409, code: 'DRAFT_DELETED' };
+    });
+    drafts.forgetDeletedDraft.mockRejectedValueOnce(new Error('db'));
+    const r = await submitDraft(writing as never, drafts, DRAFT, 'some text', true);
+    expect(r.kind).toBe('draftDeleted');
+    expect(drafts.saveDraft).not.toHaveBeenCalled();
   });
 
   it('mất mạng: không gọi server, lưu nháp', async () => {

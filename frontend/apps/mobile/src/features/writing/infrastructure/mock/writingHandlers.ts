@@ -62,6 +62,7 @@ export const WRITING_SCENARIOS = {
   vocabConflict: 'writing.vocabConflict',
   vocabFailed: 'writing.vocabFailed',
   longHistory: 'writing.longHistory',
+  draftDeleted: 'writing.draftDeleted',
 } as const;
 
 /** Số bài đã chấm thêm vào lịch sử khi bật kịch bản longHistory (đủ để thấy tải trang). */
@@ -495,6 +496,12 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
       return fail(422, 'WORD_COUNT_OUT_OF_RANGE', { details: { wordCount, ...range } });
     }
 
+    // API-91, như `WritingSubmissionService.submit`: nháp bị xóa ở máy khác đúng lúc đang nộp thì không còn dòng nào, trả 409
+    // DRAFT_DELETED, bài chưa được nộp. Kịch bản xóa nháp cùng id trên server rồi báo lỗi; nộp lại cùng id thì như bài mới.
+    if (server.isScenario(WRITING_SCENARIOS.draftDeleted) && draftRows.remove(userId, body.submissionId)) {
+      return fail(409, 'DRAFT_DELETED', { message: 'Draft was deleted while it was being submitted' });
+    }
+
     const now = server.now();
     const sub: StoredSubmission = {
       userId,
@@ -630,6 +637,7 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
     [WRITING_SCENARIOS.gradeFailed, 'Writing: chấm hỏng hết số lần thử (failed, hoàn lượt)'],
     [WRITING_SCENARIOS.vocabConflict, 'Writing: từ gợi ý đã được đổi ở máy khác (409)'],
     [WRITING_SCENARIOS.vocabFailed, 'Writing: thêm/bỏ qua từ gợi ý lỗi (503)'],
+    [WRITING_SCENARIOS.draftDeleted, 'Writing: nháp bị xóa ở máy khác đúng lúc nộp (409 DRAFT_DELETED)'],
     [WRITING_SCENARIOS.longHistory, `Writing: thêm ${LONG_HISTORY_COUNT} bài đã chấm vào lịch sử (thấy tải trang)`],
   ] as const) {
     server.defineScenario({ id, description });

@@ -3,7 +3,7 @@ import { useUseCases } from '../../../app/UseCasesContext';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { useSession } from '../../../app/session/sessionStore';
 import type { WritingComposeParams } from '../../../app/navigation/types';
-import { canDiscardDraft, checkWordCount, discardWarnsQuotaHeld, normalizeTitle, saveWithin, shouldSaveDraft, submitDraft, wordRangeOf } from '../application';
+import { canDiscardDraft, checkWordCount, discardWarnsQuotaHeld, isDraftDeleted, normalizeTitle, saveWithin, shouldSaveDraft, submitDraft, wordRangeOf } from '../application';
 import type { WritingDraft, WritingError, WritingSubmitResult } from '../application';
 
 export type ComposeState =
@@ -73,11 +73,17 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
   const range = wordRangeOf(draft?.prompt ?? null);
   const withTitle = useCallback((d: WritingDraft): WritingDraft => (d.prompt ? d : { ...d, title: normalizeTitle(title) }), [title]);
   const changed = text !== savedText || title !== savedTitle;
+  // 409 DRAFT_DELETED (API-91): nháp đã bị xóa ở máy khác; không nộp, không tự lưu cho tới khi lưu thành nháp mới.
+  const deleted = isDraftDeleted(error);
+  const deletedRef = useRef(false);
+  deletedRef.current = deleted;
+  const [savingAsNew, setSavingAsNew] = useState(false);
   const check = checkWordCount(text, range);
 
   const save = useCallback(
     async (silent: boolean): Promise<boolean> => {
-      if (!draft || !shouldSaveDraft({ text, submitted: submittedRef.current, discarded: discardedIds.current.has(draft.draftId) })) return true;
+      if (!draft || !shouldSaveDraft({ text, submitted: submittedRef.current, discarded: discardedIds.current.has(draft.draftId), deleted: deletedRef.current }))
+        return true;
       try {
         const next = await writingDrafts.saveDraft(withTitle(draft), text);
         setDraft(next);
@@ -112,9 +118,30 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
     check,
     error,
     submitting,
-    canSubmit: online && !submitting && check.status === 'ok' && !!draft,
-    /** Có chữ chưa lưu: màn tự lưu khi rời hoặc khi app vào nền. */
-    dirty: text.trim().length > 0 && changed && !submitted,
+    canSubmit: online && !submitting && check.status === 'ok' && !!draft && !deleted,
+    /** Có chữ chưa lưu: màn tự lưu khi rời hoặc khi app vào nền. Nháp đã bị xóa ở máy khác thì rời màn không lưu gì. */
+    dirty: text.trim().length > 0 && changed && !submitted && !deleted,
+    /** Nháp đã bị xóa ở máy khác khi nộp (API-91): khung cảnh báo có "Lưu thành bản nháp mới" và "Quay về danh sách nháp". */
+    deleted,
+    savingAsNew,
+    /** Lưu chữ đang có thành nháp mới (id mới, giữ đề và tiêu đề); xong thì ở lại màn với nháp mới, nút Nộp mở lại. */
+    saveAsNew: async () => {
+      if (!draft || !deleted || savingAsNew) return;
+      setSavingAsNew(true);
+      try {
+        const next = await writingDrafts.saveAsNewDraft(withTitle(draft), text);
+        setDraft(next);
+        setSaved(true);
+        setSavedText(text);
+        setSavedTitle(title);
+        setError(null);
+        setToast((t) => ({ kind: 'saved', nonce: (t?.nonce ?? 0) + 1 }));
+      } catch {
+        setToast((t) => ({ kind: 'saveFailed', nonce: (t?.nonce ?? 0) + 1 }));
+      } finally {
+        setSavingAsNew(false);
+      }
+    },
     saveDraft: () => save(false),
     /** Lưu khi rời màn, chờ tối đa LEAVE_SAVE_TIMEOUT_MS; lỗi hoặc quá hạn thì màn vẫn rời đi. */
     saveBeforeLeave: () => saveWithin(() => save(true)),
@@ -123,7 +150,7 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
     toast,
     clearToast: () => setToast(null),
     /** Nút "Bỏ nháp": nháp đã lưu, chưa nộp, không đang nộp (GAP-141). */
-    canDiscard: !discarding && canDiscardDraft({ saved, status: draft?.status ?? null, submitting, submitted }),
+    canDiscard: !discarding && !deleted && canDiscardDraft({ saved, status: draft?.status ?? null, submitting, submitted }),
     confirmDiscard,
     /** Nháp đang chờ lượt chấm: hộp xác nhận báo bài sẽ không được chấm nữa. */
     discardWarnsHeld: discardWarnsQuotaHeld(draft ? [draft] : []),
@@ -170,6 +197,13 @@ export function useWritingComposeViewModel(params: WritingComposeParams) {
           submittedRef.current = true;
           setSubmitted(true);
           return r.result;
+        }
+        if (r.kind === 'draftDeleted') {
+          // Nháp cũ đã bỏ trên máy: chữ chỉ còn trên màn, không lưu lại vào id cũ.
+          discardedIds.current.add(draft.draftId);
+          setSaved(false);
+          setError(r.error);
+          return null;
         }
         // Lưu lỗi thì submitDraft trả lại đúng nháp cũ: chỉ coi là đã lưu khi có bản mới.
         if (r.draft !== draft) setSaved(true);

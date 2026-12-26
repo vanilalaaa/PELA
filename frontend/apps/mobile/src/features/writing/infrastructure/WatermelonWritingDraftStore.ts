@@ -76,5 +76,13 @@ export function createWatermelonWritingDraftStore(getDatabase: () => Promise<Dat
         if (r?.status === 'submitted') await r.destroyPermanently();
       });
     },
+    async forget(userId, draftId) {
+      const db = await getDatabase();
+      await db.write(async () => {
+        const r = await find(db, userId, draftId);
+        const pending = await findAllDraftOutbox(db, userId, draftId);
+        await db.batch(...(r ? [r.prepareDestroyPermanently()] : []), ...pending.map((o) => o.prepareDestroyPermanently()));
+      });
+    },
   };
 }

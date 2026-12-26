@@ -1408,12 +1408,15 @@
         "wordCount_other": "Your text has {{count}} words; the prompt requires {{min}}–{{max}} words.",
         "wordCountPlain": "The word count does not match the prompt.",
         "promptNotFound": "This prompt is no longer available. Your work is saved as a draft; please choose another prompt.",
-        "conflict": "Could not submit this text. Please try again."
+        "conflict": "Could not submit this text. Please try again.",
+        "draftDeleted": "This draft was deleted on another device, so it could not be submitted."
       },
       "discard": "Discard draft",
       "discardTitle": "Discard this draft?",
       "discardMessage": "What you have written will be deleted and cannot be restored.",
-      "discardHeldNote": "This essay is waiting for a grading slot and will no longer be graded."
+      "discardHeldNote": "This essay is waiting for a grading slot and will no longer be graded.",
+      "saveAsNew": "Save as a new draft",
+      "backToDrafts": "Back to drafts"
     },
     "limit": {
       "title": "No gradings left today",
