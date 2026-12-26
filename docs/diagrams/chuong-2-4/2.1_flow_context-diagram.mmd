@@ -9,7 +9,7 @@ flowchart LR
     E(["Email Service<br/>(verification, reset and<br/>re-authentication codes, suspension)"])
     SP(["Speech API (Azure Speech)<br/>deferred to a future release"])
     L <-->|"register / sign in, survey, placement and level-up tests,<br/>lessons, challenges, writing, listening, reports"| P
-    A <-->|"accounts, reports, roadmap CSV import,<br/>listening CSV and writing import, dashboard, audit log"| P
+    A <-->|"accounts, reports, listening CSV<br/>and writing import, dashboard, audit log"| P
     P <-->|"Writing grading, Writing prompt generation,<br/>content extraction, listening audio (TTS), embeddings"| G
     P <-->|"auth, CRUD data, vector similarity search, files"| S
     L -.->|"Google account"| GO

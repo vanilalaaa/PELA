@@ -318,7 +318,7 @@ flowchart LR
 | Thành phần       | Công nghệ                                                                                             | Trách nhiệm                                                                                                                                           |
 |------------------|-------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Mobile app       | React Native (Expo dev build), TypeScript, WatermelonDB                                               | Học bài, ôn tập, Daily/Weekly Challenge, Writing, Listening, hồ sơ, bạn bè; hoạt động offline                                                         |
-| Admin web portal | React, TypeScript, TanStack Query                                                                     | Quản lý tài khoản, kho đề, báo cáo, dashboard, nhật ký hoạt động. Lộ trình (UC-18) nạp bằng công cụ tools/content qua API quản trị, không có màn hình |
+| Admin web portal | React, TypeScript, TanStack Query                                                                     | Quản lý tài khoản, kho đề, báo cáo, dashboard, nhật ký hoạt động. Quản lý lộ trình trên portal (UC-18) để bản sau |
 | Backend          | Java 21, Spring Boot 3, JdbcTemplate                                                                  | Toàn bộ nghiệp vụ; nơi duy nhất ghi dữ liệu chính thức và chấm điểm                                                                                   |
 | Supabase         | PostgreSQL 17 + pgvector 0.8, Auth, Storage                                                           | Lưu trữ dữ liệu, xác thực, lưu tệp, tìm kiếm vector                                                                                                   |
 | Google Gemini    | gemini-3.8-flash (thinking LOW), gemini-embedding-001 (768 chiều, chuẩn hoá L2), gemini-3.8-flash-tts | Chấm Writing, tạo đề Writing, trích đề Writing từ tệp nhập, tạo audio bài nghe từ CSV (TTS, tối đa 2 giọng mỗi yêu cầu)                               |
@@ -1055,7 +1055,7 @@ sequenceDiagram
 
 - Tải trước: sau mỗi lần kéo, ứng dụng tải nội dung các Lesson chưa học của Topic hiện tại và Topic kế tiếp (tối đa 8 bài mỗi lần); thẻ ôn và từ vựng đến qua /sync/pull. Audio đã phát được lưu trên máy.
 
-- Hạn: phiên học làm khi offline chỉ được server nhận trong 3 ngày kể từ lúc hoàn thành (sync.offline_max_age_days).
+- Hạn: phiên Lesson và Challenge làm khi offline chỉ được server nhận trong 3 ngày kể từ lúc hoàn thành (sync.offline_max_age_days). Bài nghe không có hạn này và được ghi theo giờ server nhận.
 
 Khi sinh challenge offline, thẻ được sắp theo cùng thứ tự với server: thẻ cần củng cố → thẻ yếu → số ngày quá hạn. Hàm sắp xếp nằm trong packages/domain.
 
@@ -1318,7 +1318,7 @@ flowchart TB
 
 ## 5.3 Nhập nội dung
 
-Kho đề Listening và Writing (UC-19) được nhập từ tệp và dùng chung một luồng xem trước trước khi lưu. Lộ trình (UC-18) cũng qua bản xem trước nhưng không có màn hình ở Release 1.0: công cụ tools/content/import_roadmap.py gọi các API /admin/imports và /admin/topics.
+Kho đề Listening và Writing (UC-19) được nhập từ tệp và dùng chung một luồng xem trước trước khi lưu. Quản lý lộ trình trên portal (UC-18) là tính năng của bản sau; ở Release 1.0, nhóm phát triển nạp và phát hành lộ trình bằng công cụ tools/content/import_roadmap.py qua các API /admin/imports và /admin/topics.
 
 1.  Ứng dụng tải tệp lên: CSV Listening theo mẫu GET /admin/imports/templates/listening gửi thẳng tới POST /admin/imports; tệp đề Writing (docx, txt, pdf) tải lên Storage bằng signed URL từ POST /admin/uploads rồi gửi đường dẫn tới POST /admin/imports. Backend tạo job.
 
@@ -1674,7 +1674,7 @@ Trường status của từng bản ghi nhận một trong bốn giá trị: acc
 
 ## 6.5 Phạm vi API ở Release 1.0
 
-Một số chức năng có trong bản thiết kế giao diện ban đầu không được cung cấp qua API ở Release 1.0, theo phạm vi đã xác định trong SRS (Bảng 6.14).
+Một số chức năng có trong bản thiết kế giao diện ban đầu không được cung cấp hoặc chưa có giao diện ở Release 1.0, theo phạm vi đã xác định trong SRS (Bảng 6.14).
 
 <span id="_heading=h.z4ipfb8ehqhx" class="anchor"></span>*Bảng 6.14. Các chức năng không cung cấp qua API ở Release 1.0*
 
@@ -1685,6 +1685,7 @@ Một số chức năng có trong bản thiết kế giao diện ban đầu khô
 | Cài đặt giao diện (chế độ tối, ngôn ngữ)                                     | Lưu trên thiết bị, không cần API; chưa có màn hình trong ứng dụng                                 |
 | Trả lời từng câu trong Lesson, Challenge, Final Test                         | Thay bằng nộp cả bài theo lô để hỗ trợ offline và chấm lại phía server                            |
 | Xuất báo cáo thống kê, cấu hình hệ thống và prompt AI qua giao diện quản trị | Không thuộc phạm vi Release 1.0; cấu hình được quản lý trực tiếp trong CSDL                       |
+| Quản lý lộ trình và ánh xạ khảo sát trên Admin web (UC-18)                   | Để bản sau; API đã có, hiện chỉ công cụ nạp lộ trình dùng                                         |
 
 # 7. Thuộc tính chất lượng
 
