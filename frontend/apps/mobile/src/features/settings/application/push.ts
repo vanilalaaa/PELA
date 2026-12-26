@@ -120,8 +120,18 @@ export interface PushUseCases {
   syncDevice(userId: string, token?: string): Promise<void>;
   /** Hỏi quyền thông báo một lần trên máy này rồi gửi lại thiết bị. Đã hỏi rồi thì chỉ trả trạng thái hiện tại. */
   askPermissionOnce(userId: string): Promise<PushPermission>;
-  /** Gọi trước khi đăng xuất (còn token phiên): server thôi gửi push về máy này. Lỗi bỏ qua. */
+  /**
+   * Gọi trước khi đăng xuất (còn token phiên): server thôi gửi push về máy này. Từ lúc gọi tới `reopen()` (lần đăng nhập sau)
+   * không gửi thiết bị nữa, để máy không bị gắn lại vào tài khoản đang đăng xuất. Chờ tối đa `UNREGISTER_TIMEOUT_MS`; lỗi bỏ qua.
+   */
   unregister(): Promise<void>;
+  /** Đăng nhập xong: cho gửi thiết bị lại. */
+  reopen(): void;
+  /**
+   * Push vừa đến: thông báo cần hiện, hoặc null khi dữ liệu không phải của PELA hay máy không còn phiên đăng nhập (đã đăng xuất,
+   * phiên hết hạn) để không hiện thông báo của tài khoản cũ khi server chưa kịp bỏ thiết bị.
+   */
+  messageToShow(data: unknown): Promise<PushMessage | null>;
   /** Đích khi chạm. Chấm xong bài viết: tra hộp thư theo `notificationId` để mở thẳng kết quả; không thấy thì mở hộp thư. */
   targetOf(message: PushMessage): Promise<NotificationTarget>;
   onTokenChange(listener: (token: string) => void): () => void;
@@ -147,22 +157,40 @@ export interface PushDeps {
   /** Trang đầu hộp thư (mới nhất trước), dùng để tìm thông báo vừa chạm. */
   recentNotifications(): Promise<AppNotification[]>;
   markRead(ids: string[]): Promise<unknown>;
+  /** Máy còn token phiên đăng nhập. */
+  hasSession(): Promise<boolean>;
+  /** Chờ `ms` (test thay bằng bản giả). */
+  wait?: (ms: number) => Promise<void>;
 }
 
-export function createPushUseCases({ push, devices, deviceId, asked, recentNotifications, markRead }: PushDeps): PushUseCases {
+/** Đăng xuất chờ server bỏ thiết bị tối đa bao lâu, để mạng yếu không làm đăng xuất treo. */
+export const UNREGISTER_TIMEOUT_MS = 3000;
+
+export function createPushUseCases({
+  push,
+  devices,
+  deviceId,
+  asked,
+  recentNotifications,
+  markRead,
+  hasSession,
+  wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+}: PushDeps): PushUseCases {
   const platform = push.platform;
+  /** Đang đăng xuất hoặc đã đăng xuất: không gửi thiết bị tới lần đăng nhập sau. */
+  let closed = false;
   let sent: { userId: string; token: string | null } | null = null;
   /** Tăng mỗi lần hủy đăng ký: lần gửi đang chờ của phiên trước không gắn lại máy vào tài khoản vừa đăng xuất. */
   let generation = 0;
 
-  /** Lần gửi đang chạy: hủy đăng ký chờ nó xong rồi mới DELETE, để PUT tới sau không gắn lại máy vào tài khoản cũ. */
+  /** Hàng gửi PUT/DELETE: hủy đăng ký chờ lần gửi trước xong rồi mới DELETE; lần đăng nhập sau chờ DELETE xong mới PUT. */
   let inflight: Promise<void> = Promise.resolve();
 
   const send = async (target: PushPlatform, userId: string, token: string | undefined, gen: number) => {
     try {
       const granted = (await push.getPermission()) === 'granted';
       const pushToken = granted ? (token ?? (await push.getToken())) : null;
-      if (gen !== generation) return;
+      if (closed || gen !== generation) return;
       if (sent && sent.userId === userId && sent.token === pushToken) return;
       await devices.registerDevice(await deviceId.get(), { platform: target, pushToken });
       if (gen === generation) sent = { userId, token: pushToken };
@@ -173,7 +201,7 @@ export function createPushUseCases({ push, devices, deviceId, asked, recentNotif
 
   const syncDevice = (userId: string, token?: string): Promise<void> => {
     const target = platform;
-    if (!target) return Promise.resolve();
+    if (!target || closed) return Promise.resolve();
     const gen = generation;
     // Tuần tự: lần sau thấy `sent` của lần trước nên không gửi trùng.
     inflight = inflight.then(() => send(target, userId, token, gen));
@@ -200,13 +228,38 @@ export function createPushUseCases({ push, devices, deviceId, asked, recentNotif
     },
     async unregister() {
       if (!platform) return;
+      closed = true;
       generation += 1;
       sent = null;
-      await inflight;
+      // Quá hạn mà DELETE chưa bắt đầu thì bỏ: token phiên sắp bị xóa nên gửi sau đó cũng bị từ chối.
+      let late = false;
+      const removing = inflight.then(async () => {
+        if (late) return;
+        try {
+          await devices.unregisterDevice(await deviceId.get());
+        } catch {
+          // Không chặn đăng xuất; máy đăng nhập tài khoản khác thì PUT chuyển thiết bị sang người đó, và push của tài khoản cũ
+          // không hiện vì máy không còn phiên (messageToShow).
+        }
+      });
+      inflight = removing;
+      await Promise.race([
+        removing,
+        wait(UNREGISTER_TIMEOUT_MS).then(() => {
+          late = true;
+        }),
+      ]);
+    },
+    reopen() {
+      closed = false;
+    },
+    async messageToShow(data) {
+      const message = describePush(parsePushData(data));
+      if (!message) return null;
       try {
-        await devices.unregisterDevice(await deviceId.get());
+        return (await hasSession()) ? message : null;
       } catch {
-        // Không chặn đăng xuất; máy đăng nhập tài khoản khác thì PUT chuyển thiết bị sang người đó.
+        return null;
       }
     },
     async targetOf(message) {

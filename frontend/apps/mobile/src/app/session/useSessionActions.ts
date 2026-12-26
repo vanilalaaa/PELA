@@ -90,9 +90,13 @@ export function useSessionActions() {
         clearTokens: () => infrastructure.tokenStore.clear(),
         forgetAccount,
       });
-      if (done) useSession.getState().signIn(done.me, done.onboardingEntry);
+      if (done) {
+        // Lần đăng xuất trước đã khóa việc gửi thiết bị; đăng nhập xong thì mở lại.
+        push.reopen();
+        useSession.getState().signIn(done.me, done.onboardingEntry);
+      }
     },
-    [onboarding],
+    [onboarding, push],
   );
 
   const login = useCallback((input: LoginInput, remember = true) => finish(() => auth.login(input, { remember })), [auth, finish]);
@@ -105,7 +109,7 @@ export function useSessionActions() {
 
   const logout = useCallback(async () => {
     try {
-      // Còn token phiên: báo server thôi gửi push về máy này (UC-27). Lỗi không chặn đăng xuất.
+      // Còn token phiên: báo server thôi gửi push về máy này (UC-27). Lỗi không chặn đăng xuất; chờ tối đa vài giây.
       await push.unregister();
       await auth.logout();
     } finally {

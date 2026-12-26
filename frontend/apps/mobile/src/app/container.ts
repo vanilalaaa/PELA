@@ -361,6 +361,7 @@ export const useCases: UseCases = {
     },
     recentNotifications: async () => (await settingsRepository.listNotifications(1, 20)).items,
     markRead: (ids) => settingsRepository.markNotificationsRead({ ids }),
+    hasSession: async () => (await tokenStore.get()) !== null,
   }),
   sync: createSyncUseCases({
     source: createApiSyncPullSource(clientFor('sync')),

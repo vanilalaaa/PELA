@@ -1,8 +1,9 @@
 import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import { initI18n } from '../../core/infrastructure/i18n';
-import { describePush, parsePushData, pushText } from '../../features/settings/application/push';
+import { parsePushData, pushText } from '../../features/settings/application/push';
 import { presentPush, showPushWhileForeground } from '../../features/settings/infrastructure/ExpoPush';
+import { useCases } from '../container';
 
 /**
  * Nhận FCM data-only (ADR 0009 §7) khi app mở, ở nền hoặc đã tắt (headless), rồi hiện thông báo trên khay. Phải định nghĩa
@@ -15,7 +16,8 @@ TaskManager.defineTask<Notifications.NotificationTaskPayload>(PUSH_TASK, async (
   if (error || !data || 'actionIdentifier' in data) return;
   // Tùy phiên bản và trạng thái app, các trường nằm trong `data` hoặc ở ngay cấp trên; lấy cả hai.
   const fields = { ...parsePushData(data), ...parsePushData(data.data) };
-  const message = describePush(fields);
+  // Đã đăng xuất hoặc phiên hết hạn (server có thể chưa bỏ thiết bị): không hiện thông báo của tài khoản cũ.
+  const message = await useCases.push.messageToShow(fields);
   if (!message) return;
   const i18n = initI18n();
   const t = (key: string, params?: Record<string, string>) => i18n.t(key, params);

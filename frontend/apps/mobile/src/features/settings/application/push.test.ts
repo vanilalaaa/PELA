@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { createPushUseCases, describePush, parsePushData, pushText, toPushPermission, type PushDeps, type PushPermission } from './push';
 import type { AppNotification } from './types';
 
-function setup(opts: { permission?: PushPermission; afterRequest?: PushPermission; token?: string | null; asked?: boolean; platform?: 'android' | null } = {}) {
+function setup(
+  opts: { permission?: PushPermission; afterRequest?: PushPermission; token?: string | null; asked?: boolean; platform?: 'android' | null; session?: boolean } = {},
+) {
+  let session = opts.session ?? true;
+  // Hẹn giờ giả: test tự cho hết hạn bằng `expire()`.
+  const timers: (() => void)[] = [];
   let permission = opts.permission ?? 'granted';
   let asked = opts.asked ?? false;
   const registerDevice = vi.fn(async () => undefined);
@@ -41,6 +46,8 @@ function setup(opts: { permission?: PushPermission; afterRequest?: PushPermissio
     },
     recentNotifications: async () => inbox,
     markRead,
+    hasSession: async () => session,
+    wait: () => new Promise<void>((resolve) => timers.push(resolve)),
   };
   return {
     uc: createPushUseCases(deps),
@@ -55,6 +62,10 @@ function setup(opts: { permission?: PushPermission; afterRequest?: PushPermissio
     wasAsked: () => asked,
     tap: (data: unknown) => openListener?.(data),
     receive: (data: unknown) => receiveListener?.(data),
+    setSession: (value: boolean) => {
+      session = value;
+    },
+    expire: () => timers.splice(0).forEach((resolve) => resolve()),
   };
 }
 
@@ -132,8 +143,60 @@ describe('đăng ký thiết bị', () => {
     await Promise.all([pending, loggingOut]);
     expect(t.unregisterDevice).toHaveBeenCalledWith('dev-1');
     // Đăng nhập lại cùng tài khoản: gửi lại vì phiên trước đã hủy.
+    t.uc.reopen();
     await t.uc.syncDevice('u1');
     expect(t.registerDevice).toHaveBeenCalledTimes(2);
+  });
+
+  it('từ lúc đăng xuất tới lần đăng nhập sau: không gửi thiết bị (về lại app, token đổi)', async () => {
+    const t = setup();
+    await t.uc.syncDevice('u1');
+    let release!: () => void;
+    t.unregisterDevice.mockImplementationOnce(() => new Promise<undefined>((r) => (release = () => r(undefined))));
+    const loggingOut = t.uc.unregister();
+    // Trong lúc chờ DELETE: app quay lại từ nền, FCM đổi token, hỏi quyền.
+    await t.uc.syncDevice('u1');
+    await t.uc.syncDevice('u1', 'tok-2');
+    await t.uc.askPermissionOnce('u1');
+    release();
+    await loggingOut;
+    await t.uc.syncDevice('u1');
+    expect(t.registerDevice).toHaveBeenCalledTimes(1);
+    t.uc.reopen();
+    await t.uc.syncDevice('u2');
+    expect(t.registerDevice).toHaveBeenCalledTimes(2);
+  });
+
+  it('mạng yếu: đăng xuất chỉ chờ tới hạn; DELETE chưa bắt đầu thì bỏ', async () => {
+    const t = setup();
+    let release!: () => void;
+    t.registerDevice.mockImplementationOnce(() => new Promise<undefined>((r) => (release = () => r(undefined))));
+    void t.uc.syncDevice('u1');
+    await vi.waitFor(() => expect(t.registerDevice).toHaveBeenCalledTimes(1));
+    const loggingOut = t.uc.unregister();
+    t.expire();
+    await expect(loggingOut).resolves.toBeUndefined();
+    // PUT treo xong sau khi đã đăng xuất: DELETE không gửi nữa (token phiên đã bị xóa).
+    release();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(t.unregisterDevice).not.toHaveBeenCalled();
+  });
+
+  it('DELETE đang chạy khi hết hạn thì vẫn chạy tiếp; lần đăng nhập sau chờ nó xong mới PUT', async () => {
+    const t = setup();
+    let release!: () => void;
+    t.unregisterDevice.mockImplementationOnce(() => new Promise<undefined>((r) => (release = () => r(undefined))));
+    const loggingOut = t.uc.unregister();
+    await vi.waitFor(() => expect(t.unregisterDevice).toHaveBeenCalledTimes(1));
+    t.expire();
+    await loggingOut;
+    t.uc.reopen();
+    const signingIn = t.uc.syncDevice('u2');
+    await Promise.resolve();
+    expect(t.registerDevice).not.toHaveBeenCalled();
+    release();
+    await signingIn;
+    expect(t.registerDevice).toHaveBeenCalledTimes(1);
   });
 
   it('hủy đăng ký lỗi mạng không chặn đăng xuất', async () => {
@@ -248,6 +311,21 @@ describe('thông báo đến khi app đang mở', () => {
     t.uc.onInboxPush((m) => got.push(m.kind));
     t.receive({ type: 'friend_request', notificationId: 'n1' });
     expect(got).toEqual([]);
+  });
+});
+
+describe('push vừa đến: có hiện không', () => {
+  it('còn phiên: hiện thông báo của PELA, bỏ dữ liệu lạ', async () => {
+    const t = setup();
+    expect((await t.uc.messageToShow({ type: 'friend_request', notificationId: 'n1', actorName: 'Hà' }))?.kind).toBe('friend_request');
+    expect(await t.uc.messageToShow({ foo: 'bar' })).toBeNull();
+  });
+
+  it('đã đăng xuất hoặc phiên hết hạn (không còn token): không hiện', async () => {
+    const t = setup({ session: false });
+    expect(await t.uc.messageToShow({ type: 'friend_request', notificationId: 'n1', actorName: 'Hà' })).toBeNull();
+    t.setSession(true);
+    expect(await t.uc.messageToShow({ type: 'daily_reminder', localDate: '2026-12-26' })).not.toBeNull();
   });
 });
 
