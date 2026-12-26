@@ -3,6 +3,7 @@ import { createFakeServer } from '../../../core/infrastructure/fakeServer';
 import { createApiClient } from '../../../core/infrastructure/http/createApiClient';
 import { createMemoryTokenStore } from '../../../core/infrastructure/http/tokenStore';
 import { createApiProfileRepository } from '../../profile/infrastructure/ApiProfileRepository';
+import { testUploadFile } from '../../profile/infrastructure/testUploadFile';
 import { registerProfileHandlers } from '../../profile/infrastructure/mock/profileHandlers';
 import { createApiSocialRepository } from './ApiSocialRepository';
 import { SOCIAL_SCENARIOS, registerSocialHandlers } from './mock/socialHandlers';
@@ -17,7 +18,7 @@ async function setup() {
   const tokenStore = createMemoryTokenStore();
   const { client } = createApiClient({ baseUrl: server.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: server.fetch });
   await tokenStore.set(server.sessions.issue(U(1)));
-  return { server, social: createApiSocialRepository(client), profile: createApiProfileRepository(client) };
+  return { server, social: createApiSocialRepository(client), profile: createApiProfileRepository(client, testUploadFile) };
 }
 
 describe('ApiSocialRepository (server giả, seed)', () => {

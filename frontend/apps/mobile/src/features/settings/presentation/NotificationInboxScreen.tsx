@@ -12,6 +12,7 @@ import type { RootStackParamList } from '../../../app/navigation/types';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
 import { describeNotification, type NotificationContent } from '../application/notificationContent';
 import type { AppNotification } from '../application/types';
+import { openNotificationTarget } from './openNotificationTarget';
 import { useNotificationInboxViewModel } from './useNotificationInboxViewModel';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -48,7 +49,7 @@ export function NotificationInboxScreen() {
 
   const open = (n: AppNotification, c: NotificationContent) => {
     vm.markRead(n.notificationId);
-    if (c.target) (nav.navigate as (route: string, params?: object) => void)(c.target.route, c.target.params);
+    if (c.target) openNotificationTarget(nav, c.target);
   };
 
   const renderRow = (n: AppNotification, divider: boolean) => {

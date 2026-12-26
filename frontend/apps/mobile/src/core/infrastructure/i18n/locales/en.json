@@ -1018,6 +1018,7 @@
   "editProfile": {
     "changeAvatar": "Change profile photo",
     "avatarHint": "Tap the camera icon to change your photo",
+    "avatarPending": "The new photo is not saved yet. Tap \"Save changes\" to save it.",
     "sheetTitle": "Change profile photo",
     "fromLibrary": "Choose from library",
     "fromCamera": "Take a photo",
