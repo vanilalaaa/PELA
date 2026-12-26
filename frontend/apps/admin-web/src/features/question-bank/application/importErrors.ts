@@ -17,6 +17,9 @@ export type ImportFailure =
   | { kind: 'clipRetired' }
   | { kind: 'clipMoved' }
   | { kind: 'clipChanged' }
+  | { kind: 'ttsQuotaExhausted' }
+  | { kind: 'ttsBlocked' }
+  | { kind: 'ttsFailed' }
   | { kind: 'itemRetired' }
   | { kind: 'editViaClip' }
   | { kind: 'previewChanged' }
@@ -132,6 +135,12 @@ export function mapImportError(error: unknown): ImportFailure {
       return { kind: 'clipMoved' }
     case 'CLIP_CHANGED':
       return { kind: 'clipChanged' }
+    // API-92: hết lượt trong ngày thì thử lại vô ích tới hôm sau; còn lại như 429 thường
+    case 'TTS_RATE_LIMITED':
+      return field<boolean>(details, 'dailyQuotaExhausted') === true ? { kind: 'ttsQuotaExhausted' } : { kind: 'rateLimited' }
+    // API-92: bộ lọc an toàn chặn thì gửi lại cùng lời thoại vẫn bị chặn, phải sửa lời thoại
+    case 'TTS_FAILED':
+      return field<string>(details, 'kind') === 'SAFETY_BLOCKED' ? { kind: 'ttsBlocked' } : { kind: 'ttsFailed' }
     case 'QUESTION_RETIRED':
       return { kind: 'itemRetired' }
     case 'EDIT_LISTENING_VIA_CLIP':

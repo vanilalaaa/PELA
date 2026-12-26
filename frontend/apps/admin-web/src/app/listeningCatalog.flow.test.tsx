@@ -246,6 +246,22 @@ describe('Sửa bài nghe đã lưu', () => {
       expect(await mock.import.getClip(WITH_AUDIO)).toMatchObject({ cefrLevel: 'A1', hasAudio: true })
     })
 
+    it.each([
+      ['TTSQUOTA', 'listening.errors.ttsQuotaExhausted'],
+      ['TTSBLOCK', 'listening.errors.ttsBlocked'],
+      ['TTSFAIL', 'listening.audio.state.failed'],
+    ])('tạo audio lỗi %s (API-92): báo đúng câu, Lưu vẫn tắt, bài trên server giữ nguyên', async (code, key) => {
+      const mock = createMockListening()
+      await mock.import.updateClip(WITH_AUDIO, { title: `Ordering ${code}` })
+      const { user } = setup(`/question-bank/listening/${WITH_AUDIO}`, { mock })
+      await screen.findByDisplayValue(`Ordering ${code}`)
+      await user.selectOptions(screen.getByDisplayValue('A1'), 'B1')
+      await user.click(screen.getByRole('button', { name: t('listening.audio.regenerate') }))
+      expect(await screen.findByText(t(key))).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: t('listening.edit.save') })).toBeDisabled()
+      expect(await mock.import.getClip(WITH_AUDIO)).toMatchObject({ cefrLevel: 'A1', hasAudio: true })
+    })
+
     it('409 CLIP_MOVED (server chưa có version, trước API-93): tự tải lại bài nghe theo nhóm mới và báo bài đã được chuyển', async () => {
       let raced = false
       let mock: MockListening

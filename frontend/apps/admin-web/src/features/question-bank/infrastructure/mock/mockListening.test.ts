@@ -218,17 +218,17 @@ describe('mock Listening: tạo audio và dấu vân tay', () => {
     expect((await failureOf(m.import.patchPreview(job.jobId, []))).failure).toEqual({ kind: 'noClips' })
   })
 
-  it('tạo audio lỗi → 500 (lỗi chỉ báo theo request, server không lưu trạng thái "lỗi"); 429 → rateLimited', async () => {
+  it('tạo audio lỗi → 503 TTS_FAILED (lỗi chỉ báo theo request, server không lưu trạng thái "lỗi"); 429 TTS_RATE_LIMITED → rateLimited (API-92)', async () => {
     const m = createMockListening()
     const job = await ready(m, ttsFailCsv)
     const failIdx = job.clips.findIndex((c) => c.draft.clipCode.includes('TTSFAIL'))
     const rateIdx = job.clips.findIndex((c) => c.draft.clipCode.includes('TTS429'))
     const f = await failureOf(voiceAndGenerate(m, job, failIdx))
-    expect(f.error.status).toBe(500)
-    expect(f.failure).toEqual({ kind: 'server' })
+    expect(f.error).toMatchObject({ status: 503, code: 'TTS_FAILED', details: { kind: 'UPSTREAM_ERROR' } })
+    expect(f.failure).toEqual({ kind: 'ttsFailed' })
     expect((await m.import.getImport(job.jobId)).clips[failIdx]!.audio.state).toBe('none')
     const r = await failureOf(voiceAndGenerate(m, await m.import.getImport(job.jobId), rateIdx))
-    expect(r.error.retryAfterSec).toBe(60)
+    expect(r.error).toMatchObject({ status: 429, code: 'TTS_RATE_LIMITED', retryAfterSec: 60, details: { dailyQuotaExhausted: false } })
     expect(r.failure).toEqual({ kind: 'rateLimited' })
   })
 
@@ -414,13 +414,39 @@ describe('mock Listening: danh sách, thứ tự và bài đã lưu', () => {
       expect(saved.questions.length).toBe(clip.questions.length)
     })
 
-    it('TTS lỗi: POST …/tts trả 500 INTERNAL_ERROR như backend, bài giữ nguyên level và audio cũ', async () => {
+    it('TTS lỗi: POST …/tts trả 503 TTS_FAILED như backend (API-92), bài giữ nguyên level và audio cũ', async () => {
       const m = createMockListening()
       const clip = await m.import.updateClip(WITH_AUDIO, { title: 'Ordering TTSFAIL' })
       const { error, failure } = await failureOf(m.import.previewClipAudio(WITH_AUDIO, clip.voices, clip.lines, 'B1'))
-      expect(error).toMatchObject({ status: 500, code: 'INTERNAL_ERROR' })
-      expect(failure).toEqual({ kind: 'server' })
+      expect(error).toMatchObject({ status: 503, code: 'TTS_FAILED', details: { kind: 'UPSTREAM_ERROR' } })
+      expect(failure).toEqual({ kind: 'ttsFailed' })
       expect(await m.import.getClip(WITH_AUDIO)).toMatchObject({ cefrLevel: clip.cefrLevel, audioUrl: clip.audioUrl })
+    })
+
+    it('TTS hết lượt trong ngày → 429 không Retry-After (ttsQuotaExhausted); bị bộ lọc chặn → 503 SAFETY_BLOCKED (ttsBlocked)', async () => {
+      const m = createMockListening()
+      const quota = await m.import.updateClip(WITH_AUDIO, { title: 'Ordering TTSQUOTA' })
+      const q = await failureOf(m.import.previewClipAudio(WITH_AUDIO, quota.voices, quota.lines))
+      expect(q.error).toMatchObject({ status: 429, code: 'TTS_RATE_LIMITED', details: { dailyQuotaExhausted: true } })
+      expect(q.error.retryAfterSec ?? null).toBeNull()
+      expect(q.failure).toEqual({ kind: 'ttsQuotaExhausted' })
+      const blocked = await m.import.updateClip(WITH_AUDIO, { title: 'Ordering TTSBLOCK' })
+      const b = await failureOf(m.import.previewClipAudio(WITH_AUDIO, blocked.voices, blocked.lines))
+      expect(b.error).toMatchObject({ status: 503, code: 'TTS_FAILED', details: { kind: 'SAFETY_BLOCKED' } })
+      expect(b.failure).toEqual({ kind: 'ttsBlocked' })
+    })
+
+    it('PATCH kèm baseVersion cũ → 409 CLIP_CHANGED kèm details.current, không lưu gì; đúng version thì lưu (API-93)', async () => {
+      const m = createMockListening()
+      const opened = await m.import.getClip(WITH_AUDIO)
+      const moved = await m.import.updateClip(WITH_AUDIO, { topic: 'Work', baseVersion: opened.version! })
+      expect(moved.version).not.toBe(opened.version)
+      const { error, failure } = await failureOf(m.import.updateClip(WITH_AUDIO, { title: 'Từ trang cũ', baseVersion: opened.version! }))
+      expect(error).toMatchObject({ status: 409, code: 'CLIP_CHANGED', details: { current: { topic: 'Work', cefrLevel: 'A1' } } })
+      expect(failure).toEqual({ kind: 'clipChanged' })
+      expect((await m.import.getClip(WITH_AUDIO)).title).toBe(opened.title)
+      // Đọc lại khi nội dung không đổi thì version giữ nguyên
+      expect((await m.import.getClip(WITH_AUDIO)).version).toBe(moved.version)
     })
 
     it('Admin khác chuyển bài trong lúc chờ khóa nhóm → 409 CLIP_MOVED, không lưu gì của lần này', async () => {

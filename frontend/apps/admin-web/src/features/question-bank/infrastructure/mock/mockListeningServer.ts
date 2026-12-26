@@ -264,6 +264,19 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
     return reply(200, jobDto(j!))
   }
 
+  /**
+   * Lỗi TTS như backend (API-92), chọn theo mã trong mã bài/tiêu đề: TTS429 → 429 TTS_RATE_LIMITED (chờ 60 giây), TTSQUOTA → 429 hết
+   * lượt trong ngày (không có Retry-After), TTSBLOCK → 503 TTS_FAILED SAFETY_BLOCKED, TTSFAIL → 503 TTS_FAILED UPSTREAM_ERROR.
+   */
+  function ttsFailure(text: string): Response | null {
+    const has = (codes: readonly string[]) => codes.some((c) => text.includes(c))
+    if (has(adminData.ttsQuotaCodes)) return fail(429, 'TTS_RATE_LIMITED', 'TTS_RATE_LIMITED', { kind: 'RATE_LIMITED', dailyQuotaExhausted: true })
+    if (has(adminData.ttsRateLimitCodes)) return fail(429, 'TTS_RATE_LIMITED', 'TTS_RATE_LIMITED', { kind: 'RATE_LIMITED', dailyQuotaExhausted: false, retryAfterSeconds: 60 }, { 'Retry-After': '60' })
+    if (has(adminData.ttsBlockedCodes)) return fail(503, 'TTS_FAILED', 'TTS_FAILED', { kind: 'SAFETY_BLOCKED' })
+    if (has(adminData.ttsFailCodes)) return fail(503, 'TTS_FAILED', 'TTS_FAILED', { kind: 'UPSTREAM_ERROR' })
+    return null
+  }
+
   async function generateTts(id: string, clipIndex: number): Promise<Response> {
     const j = getJob(id)
     const blocked = editable(j)
@@ -275,7 +288,8 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
     const issues = validateListeningClip(clip.draft, rules(), clipIndex)
     if (issues.length > 0) return fail(422, 'LISTENING_CLIP_INVALID', 'LISTENING_CLIP_INVALID', { issues })
     const code = clip.draft.clipCode
-    if (adminData.ttsRateLimitCodes.some((c) => code.includes(c))) return fail(429, 'TOO_MANY_REQUESTS', 'TOO_MANY_REQUESTS', {}, { 'Retry-After': '60' })
+    const ttsError = ttsFailure(code)
+    if (ttsError?.status === 429) return ttsError
 
     const fingerprint = fingerprintOf(clip.draft)
     const prevAudio = clip.audio
@@ -283,10 +297,10 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
     await sleep(ttsMs)
     // Ghi vào bài hiện đang ở vị trí đó (PATCH trong lúc chờ có thể đã dựng lại danh sách bài).
     const target = j!.clips[clipIndex] ?? clip
-    if (adminData.ttsFailCodes.some((c) => code.includes(c))) {
+    if (ttsError) {
       target.audio = prevAudio ? { ...prevAudio, state: 'failed', error: 'TTS_FAILED' } : { fingerprint: '', durationSec: 0, audioUrl: '', ttsModel: adminData.ttsModel, state: 'failed', error: 'TTS_FAILED' }
       store.save()
-      return fail(500, 'INTERNAL_ERROR', 'TTS_FAILED')
+      return ttsError
     }
     const durationSec = Math.max(2, Math.ceil(transcriptChars(clip.draft) / 14))
     const audioUrl = beepDataUri()
@@ -490,10 +504,10 @@ export function createMockListeningServer(options: MockServerOptions = {}) {
     const draft = { cefrLevel, voices: body.voices, lines }
     const issues = validateListeningClip({ clipCode: id, row: null, title: stored.dto.title, topic: stored.dto.topic, cefrLevel, voices: body.voices, lines, questions: [] }, rules(), 0).filter((i) => i.code !== 'NO_QUESTIONS')
     if (issues.length > 0) return fail(422, 'LISTENING_CLIP_INVALID', 'LISTENING_CLIP_INVALID', { issues })
-    if (adminData.ttsRateLimitCodes.some((c) => stored.dto.title.includes(c))) return fail(429, 'TOO_MANY_REQUESTS', 'TOO_MANY_REQUESTS', {}, { 'Retry-After': '60' })
+    const ttsError = ttsFailure(stored.dto.title)
+    if (ttsError?.status === 429) return ttsError
     await sleep(ttsMs)
-    // Backend không bắt riêng lỗi Gemini TTS ở endpoint này: GlobalExceptionHandler trả 500 INTERNAL_ERROR, không lưu gì.
-    if (adminData.ttsFailCodes.some((c) => stored.dto.title.includes(c))) return fail(500, 'INTERNAL_ERROR', 'INTERNAL_ERROR', null)
+    if (ttsError) return ttsError
     const fingerprint = fingerprintOf(draft)
     const durationSec = Math.max(2, Math.ceil(transcriptChars({ lines }) / 14))
     const audioToken = `tok-${fingerprint}`

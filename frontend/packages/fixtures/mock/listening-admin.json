@@ -31,6 +31,12 @@
  "ttsRateLimitCodes": [
   "TTS429"
  ],
+ "ttsQuotaCodes": [
+  "TTSQUOTA"
+ ],
+ "ttsBlockedCodes": [
+  "TTSBLOCK"
+ ],
  "audioUrlMissingCodes": [
   "NOURL"
  ],
