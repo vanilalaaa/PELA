@@ -37,6 +37,14 @@ export function screenAndVersion(context: { screen: string; appVersion: string }
   return screen || version ? { screen, version } : null
 }
 
+/** Dòng "Phiên bản ứng dụng" ở drawer báo lỗi: "0.1.0 (android)"; thiếu nền tảng thì bỏ ngoặc; thiếu cả hai → null (hiện "Không rõ"). */
+export function appVersionText(context: { appVersion: string; platform: string }): string | null {
+  const version = context.appVersion.trim()
+  const platform = context.platform.trim()
+  if (!version) return platform ? `(${platform})` : null
+  return platform ? `${version} (${platform})` : version
+}
+
 /** Số dòng lịch sử report hiện sẵn trong drawer; còn lại mở bằng "Xem thêm n report" (Figma 986:78507). */
 export const HISTORY_COLLAPSED = 3
 

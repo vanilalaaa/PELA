@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canBanReport, canIgnoreReport, canViewTargetAccount, relatedItemPath, needsTargetLookup, reportHistoryView, screenAndVersion } from './reportActions'
+import { appVersionText, canBanReport, canIgnoreReport, canViewTargetAccount, relatedItemPath, needsTargetLookup, reportHistoryView, screenAndVersion } from './reportActions'
 import type { TargetStatus, UserReport } from './types'
 
 const report = (status: UserReport['status'], target: TargetStatus): UserReport => ({
@@ -72,5 +72,14 @@ describe('screenAndVersion (GAP-128)', () => {
     expect(screenAndVersion({ screen: ' ', appVersion: '1.4.2' })).toEqual({ screen: null, version: '1.4.2' })
     expect(screenAndVersion({ screen: 'Hồ sơ', appVersion: '' })).toEqual({ screen: 'Hồ sơ', version: null })
     expect(screenAndVersion({ screen: '', appVersion: '' })).toBeNull()
+  })
+})
+
+describe('appVersionText (drawer báo lỗi)', () => {
+  it('đủ phiên bản và nền tảng, thiếu nền tảng, chỉ có nền tảng, thiếu cả hai (không còn "()")', () => {
+    expect(appVersionText({ appVersion: '0.1.0', platform: 'android' })).toBe('0.1.0 (android)')
+    expect(appVersionText({ appVersion: '0.1.0', platform: ' ' })).toBe('0.1.0')
+    expect(appVersionText({ appVersion: '', platform: 'ios' })).toBe('(ios)')
+    expect(appVersionText({ appVersion: ' ', platform: '' })).toBeNull()
   })
 })

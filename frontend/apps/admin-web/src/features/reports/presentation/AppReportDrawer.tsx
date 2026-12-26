@@ -7,7 +7,7 @@ import { Drawer } from '@/core/ui/drawer'
 import { EmptyState } from '@/core/ui/empty-state'
 import { ErrorState } from '@/core/ui/error-state'
 import { Skeleton } from '@/core/ui/skeleton'
-import { isOpenAppReport, relatedItemPath } from '../application/reportActions'
+import { appVersionText, isOpenAppReport, relatedItemPath } from '../application/reportActions'
 import { mapReportError } from '../application/reportErrors'
 import type { AppReport } from '../application/types'
 import { useAppReport } from './useReportsData'
@@ -39,7 +39,7 @@ function Content({ report, onResolve, onDismiss }: { report: AppReport; onResolv
         <Row label={t('reports.app.drawer.source')}>{t(`reports.app.sources.${report.source}`)}</Row>
         <Row label={t('reports.app.drawer.screen')}>{context.screen}</Row>
         <Row label={t('reports.app.drawer.device')}>{`${context.device} · ${context.os}`}</Row>
-        <Row label={t('reports.app.drawer.appVersion')}>{`${context.appVersion} (${context.platform})`}</Row>
+        <Row label={t('reports.app.drawer.appVersion')}>{appVersionText(context) ?? <span className="text-gray-500">{t('reports.app.noScreen')}</span>}</Row>
         {report.status !== 'open' && report.resolvedAt ? <Row label={t('reports.app.drawer.resolvedAt')}>{formatDateTime(report.resolvedAt)}</Row> : null}
         {report.status === 'resolved' ? <Row label={t('reports.app.drawer.resolutionNote')}>{report.resolutionNote ?? t('reports.app.drawer.noNote')}</Row> : null}
       </dl>
