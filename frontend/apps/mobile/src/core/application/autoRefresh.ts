@@ -16,9 +16,18 @@ export function markDataChanged(): void {
   remoteChanges += 1;
 }
 
+/**
+ * Mốc thay đổi hiện tại. Lấy lúc bắt đầu tải rồi truyền cho `markLoaded`: push đến giữa lúc đang tải thì dữ liệu vừa lấy
+ * không được coi là mới.
+ */
+export function dataVersion(): number {
+  return remoteChanges;
+}
+
 /** Nhớ lần tải thành công gần nhất theo khóa. */
 export interface RefreshGate {
-  markLoaded(key: string): void;
+  /** `since`: `dataVersion()` lúc bắt đầu tải; bỏ trống là lúc gọi. */
+  markLoaded(key: string, since?: number): void;
   /** true: lần tải thành công gần nhất chưa quá khoảng giới hạn. */
   isFresh(key: string): boolean;
   /** Quên một khóa, hoặc mọi khóa khi không truyền (đăng xuất). */
@@ -28,7 +37,7 @@ export interface RefreshGate {
 export function createRefreshGate(now: () => number = Date.now, minIntervalMs: number = AUTO_REFRESH_MIN_INTERVAL_MS): RefreshGate {
   const loadedAt = new Map<string, { at: number; changes: number }>();
   return {
-    markLoaded: (key) => void loadedAt.set(key, { at: now(), changes: remoteChanges }),
+    markLoaded: (key, since = remoteChanges) => void loadedAt.set(key, { at: now(), changes: since }),
     isFresh(key) {
       const loaded = loadedAt.get(key);
       return loaded !== undefined && loaded.changes === remoteChanges && now() - loaded.at < minIntervalMs;
@@ -69,10 +78,11 @@ export function createAutoRefresh(now: () => number = Date.now, minIntervalMs: n
   let running: Promise<void> | null = null;
   const run = (load: () => Promise<boolean | void>) => {
     if (running) return running;
+    const since = remoteChanges;
     running = load()
       .then(
         (ok) => {
-          if (ok !== false) gate.markLoaded('');
+          if (ok !== false) gate.markLoaded('', since);
         },
         () => undefined,
       )

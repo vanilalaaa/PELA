@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AUTO_REFRESH_MIN_INTERVAL_MS, createAutoRefresh, createRefreshGate, markDataChanged, shouldAutoRefresh } from './autoRefresh';
+import { AUTO_REFRESH_MIN_INTERVAL_MS, createAutoRefresh, createRefreshGate, dataVersion, markDataChanged, shouldAutoRefresh } from './autoRefresh';
 
 function clock(start = 1_000_000) {
   let t = start;
@@ -34,6 +34,26 @@ describe('giới hạn tải lại tự động', () => {
     markDataChanged();
     await r.auto(load);
     expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('push đến giữa lúc đang tải: dữ liệu vừa lấy không được coi là mới', async () => {
+    const c = clock();
+    const gate = createRefreshGate(c.now);
+    const since = dataVersion();
+    markDataChanged();
+    gate.markLoaded('friends', since);
+    expect(gate.isFresh('friends')).toBe(false);
+
+    const r = createAutoRefresh(c.now);
+    let finish: (ok: boolean) => void = () => undefined;
+    const slow = vi.fn(() => new Promise<boolean>((res) => (finish = res)));
+    const pending = r.auto(slow);
+    markDataChanged();
+    finish(true);
+    await pending;
+    const load = vi.fn(async () => true);
+    await r.auto(load);
+    expect(load).toHaveBeenCalledTimes(1);
   });
 
   it('quên một khóa hoặc tất cả (đăng xuất)', () => {

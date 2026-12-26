@@ -8,6 +8,7 @@ import { useSession } from '../../../app/session/sessionStore';
 import { useOnlineStatus } from '../../../app/hooks/useOnlineStatus';
 import { resetSnapshotResources } from '../../../app/hooks/useSnapshotResource';
 import { createSingleFlight } from '../../../core/ui/logic/singleFlight';
+import { markDataChanged } from '../../../core/application/autoRefresh';
 import { isWarning, remainingMs } from '../../../core/application/countdown';
 import type { CefrLevel } from '../../../domain/types';
 import { canStartLevelUp, inCooldown, isConflict, isCooldown, pickTarget, sortedOptions, startErrorOf, startGoal, type StartError } from '../application/levelUseCases';
@@ -60,6 +61,8 @@ export function useChangeLevelViewModel() {
       setActionError(null);
       try {
         await level.start(userId, goal);
+        // Có lượt đang làm dở: quay lại màn trong khoảng giới hạn vẫn tải lại để biết lượt này.
+        markDataChanged();
         onStarted();
       } catch (e) {
         if (isCooldown(e)) {

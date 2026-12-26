@@ -10,7 +10,7 @@ import {
   type SnapshotState,
   type SnapshotStore,
 } from '../../core/application/snapshot';
-import { createRefreshGate, shouldAutoRefresh } from '../../core/application/autoRefresh';
+import { createRefreshGate, dataVersion, shouldAutoRefresh } from '../../core/application/autoRefresh';
 import { useSession } from '../session/sessionStore';
 import { useOnlineStatus } from './useOnlineStatus';
 
@@ -65,6 +65,7 @@ export function useSnapshotResource<T>(name: string, store: SnapshotStore<T>, fe
     const running = inflight.get(k);
     if (running) return running;
     const current = (useResourceCache.getState().states[k]?.data ?? null) as T | null;
+    const since = dataVersion();
     const p = refreshWithSnapshot<T>({
       userId: uid,
       store: st,
@@ -76,7 +77,7 @@ export function useSnapshotResource<T>(name: string, store: SnapshotStore<T>, fe
       .then(() => {
         // Chỉ tính là đã tải khi có dữ liệu server lần này (không phải ảnh chụp cũ, không lỗi).
         const s = useResourceCache.getState().states[k];
-        if (s && !s.stale && s.error === null) gate.markLoaded(k);
+        if (s && !s.stale && s.error === null) gate.markLoaded(k, since);
       })
       .finally(() => inflight.delete(k));
     inflight.set(k, p);
