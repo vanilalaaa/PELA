@@ -45,6 +45,7 @@ import { RecoverPasswordOtpScreen, RecoverPasswordResetScreen } from '../../feat
 import { DeleteAccountScreen, DeleteConfirmScreen } from '../../features/profile/presentation/DeleteAccountScreens';
 import { EditProfileScreen } from '../../features/profile/presentation/EditProfileScreen';
 import { ChangeLevelScreen } from '../../features/level/presentation/ChangeLevelScreen';
+import { SurveyEditScreen } from '../../features/onboarding/presentation/SurveyEditScreen';
 import { LevelUpIntroScreen } from '../../features/level/presentation/LevelUpIntroScreen';
 import { LevelUpTestScreen } from '../../features/level/presentation/LevelUpTestScreen';
 import { LevelUpResultScreen } from '../../features/level/presentation/LevelUpResultScreen';
@@ -181,6 +182,7 @@ export function RootNavigator() {
             <Stack.Screen name="DeleteAccount" component={DeleteAccountScreen} options={title('DeleteAccount')} />
             <Stack.Screen name="DeleteAccountConfirm" component={DeleteConfirmScreen} options={title('DeleteAccountConfirm')} />
             <Stack.Screen name="ChangeLevel" component={ChangeLevelScreen} options={title('ChangeLevel')} />
+            <Stack.Screen name="SurveyEdit" component={SurveyEditScreen} options={{ headerShown: false }} />
             <Stack.Screen name="LevelUpIntro" component={LevelUpIntroScreen} options={{ headerShown: false }} />
             <Stack.Screen name="LevelUpTest" component={LevelUpTestScreen} options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="LevelUpResult" component={LevelUpResultScreen} options={{ headerShown: false, gestureEnabled: false }} />

@@ -121,6 +121,7 @@ File Figma: [Personalized English Learning](https://www.figma.com/design/1lvmT8y
 | 42b Notifications | mobile | UC-27 | [668:27448](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=668-27448) | – | `features/settings/presentation/NotificationSettingsScreen.tsx` | cần duyệt |
 | Hộp thư thông báo (GAP-14) | mobile | UC-27 | – (chưa có frame) | – |  | chưa làm |
 | 42c Blocked | mobile | UC-26 | [668:27650](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=668-27650) | Dialog bỏ chặn: [668:27896](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=668-27896)<br>Trống: [668:28191](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=668-28191) | `features/social/presentation/BlockedUsersScreen.tsx` | cần duyệt |
+| 42d Hồ sơ học tập | mobile | UC-02 (Onboarding.Profile.Store) | – (dựng từ câu của 09.1–09.5, GAP-151) | – | [SurveyEditScreen.tsx](../../frontend/apps/mobile/src/features/onboarding/presentation/SurveyEditScreen.tsx) (thân câu dùng chung: `SurveyQuestion.tsx`) | cần duyệt |
 
 ### Cài đặt · Hồ sơ, mật khẩu, email, tài khoản, cấp bậc · section [669:27624](https://www.figma.com/design/1lvmT8y6aAhsOYil7blaXE/Personalized-English-Learning?node-id=669-27624)
 

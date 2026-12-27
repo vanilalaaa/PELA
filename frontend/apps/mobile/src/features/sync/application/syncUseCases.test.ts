@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { SYNC_TABLES, type SyncPullPage } from './syncPullTypes';
-import type { SyncLocalStore } from './syncPull';
+import { SYNC_TABLES, type SyncConfig, type SyncPullPage } from './syncPullTypes';
+import type { SyncLocalStore, SyncPullState } from './syncPull';
 import type { SyncOutbox } from './syncPush';
 import type { SyncPushRecord, SyncPushResult } from './syncPushTypes';
 import { createSyncUseCases } from './syncUseCases';
@@ -57,5 +57,24 @@ describe('createSyncUseCases: đổi tài khoản giữa lượt (SEC-4)', () =>
     await sync.worker.request('manual');
     expect(onCanonical).not.toHaveBeenCalled();
     expect(order).not.toContain('pull');
+  });
+});
+
+describe('setLocalDailyGoal (Hồ sơ học tập)', () => {
+  it('ghi mục tiêu mới vào config đã lưu của đúng người học; người khác thì không ghi', async () => {
+    let state: SyncPullState | null = { userId: 'u-1', cursor: 'c', config: { version: 'v20', values: { dailyGoalMinutes: 20 } } as unknown as SyncConfig };
+    const writes: SyncPullState[] = [];
+    const sync = createSyncUseCases({
+      source: { pull: async () => ({ cursor: 'c', hasMore: false, reset: false, config: null, changes: empty() }) },
+      store: { readState: async () => state, applyPage: async () => undefined, writeState: async (s) => void writes.push((state = s)) },
+      now: () => 0,
+      isOnline: () => true,
+      rejections: { add: async () => undefined, list: async () => [], dismiss: async () => undefined },
+    });
+    await sync.setLocalDailyGoal('u-other', 10);
+    expect(writes).toHaveLength(0);
+    await sync.setLocalDailyGoal('u-1', 10);
+    expect(writes).toHaveLength(1);
+    expect(state?.config).toEqual({ version: 'v20', values: { dailyGoalMinutes: 10 } });
   });
 });

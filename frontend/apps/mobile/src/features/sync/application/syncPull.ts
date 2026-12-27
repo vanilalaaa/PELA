@@ -45,6 +45,22 @@ export interface ApplyPageInput {
 export interface SyncLocalStore {
   readState(): Promise<SyncPullState | null>;
   applyPage(input: ApplyPageInput): Promise<void>;
+  /** Ghi đè trạng thái đã lưu mà không áp trang nào (vd. `withDailyGoal`). */
+  writeState?(state: SyncPullState): Promise<void>;
+}
+
+/**
+ * Ghi mục tiêu phút học vừa sửa vào config đã lưu (Onboarding.Profile.Store), để Daily làm offline ra đúng số câu trước cả
+ * lần kéo sau. Giữ nguyên version: server đổi version theo mục tiêu nên lần kéo sau gửi config mới và đè lại giá trị này.
+ * Trạng thái của người khác hoặc chưa có config thì không đổi gì (null).
+ */
+export function withDailyGoal(
+  state: SyncPullState | null,
+  userId: string,
+  minutes: SyncConfig['values']['dailyGoalMinutes'],
+): SyncPullState | null {
+  if (!state || state.userId !== userId || !state.config) return null;
+  return { ...state, config: { ...state.config, values: { ...state.config.values, dailyGoalMinutes: minutes } } };
 }
 
 export interface SyncPullDeps {

@@ -5,7 +5,8 @@ import { LEVEL_SCENARIOS, mapSurveyToLevel, type LevelModel } from '../../../../
 /**
  * `POST /onboarding/survey` và `POST /placement-test/start-from-beginning` của server giả (UC-02, UC-03).
  * Lần đầu: ánh xạ cấp định hướng theo `survey_level_rule` (AS-3); A1 → xếp A1, `nextStep = done`; cao hơn → `placement`.
- * Gửi lại không đổi cấp định hướng (BR-19).
+ * Gửi lại chỉ lưu hồ sơ (sở thích, mục tiêu phút học…), không đổi cấp định hướng (BR-19), như `SurveyService`.
+ * `GET /onboarding/survey` trả câu trả lời đã lưu (màn sửa Hồ sơ học tập); danh sách câu hỏi để trống vì app dựng câu sẵn.
  */
 
 const OCCUPATIONS = ['high_school', 'university', 'working', 'other'];
@@ -23,12 +24,14 @@ export function registerOnboardingHandlers(server: FakeServer, model: LevelModel
     if (a.dailyGoalMinutes == null || !DAILY_MINUTES.includes(a.dailyGoalMinutes)) return invalid('dailyGoalMinutes');
 
     const s = model.state();
+    const occupationOther = a.occupation === 'other' ? (a.occupationOther ?? null) : null;
+    s.surveyAnswers = { ...a, occupationOther };
+    s.interests = a.interests ?? [];
+    s.dailyGoalMinutes = a.dailyGoalMinutes;
     if (!s.surveyAnswered) {
       const forced = server.isScenario(LEVEL_SCENARIOS.surveyToA1) ? 'A1' : server.isScenario(LEVEL_SCENARIOS.surveyToPlacement) ? 'B1' : null;
       const oriented = forced ?? mapSurveyToLevel(a);
       s.surveyAnswered = true;
-      s.interests = a.interests ?? [];
-      s.dailyGoalMinutes = a.dailyGoalMinutes;
       s.orientedLevel = oriented;
       if (oriented === 'A1') {
         s.cefrLevel = 'A1';
@@ -36,11 +39,20 @@ export function registerOnboardingHandlers(server: FakeServer, model: LevelModel
       } else {
         s.onboardingStatus = 'placementPending';
       }
-      model.commit();
     }
+    model.commit();
     return reply(200, {
       orientedLevel: s.orientedLevel!,
       nextStep: s.onboardingStatus === 'placementPending' ? 'placement' : 'done',
+      status: { onboardingStatus: s.onboardingStatus, orientedLevel: s.orientedLevel, cefrLevel: s.cefrLevel },
+    });
+  });
+
+  server.on('GET /onboarding/survey', () => {
+    const s = model.state();
+    return reply(200, {
+      questions: [],
+      answers: (s.surveyAnswers ?? null) as Schemas['SurveyAnswers'] | null,
       status: { onboardingStatus: s.onboardingStatus, orientedLevel: s.orientedLevel, cefrLevel: s.cefrLevel },
     });
   });

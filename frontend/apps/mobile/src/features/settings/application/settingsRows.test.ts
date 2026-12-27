@@ -8,6 +8,8 @@ describe('settingsGroups', () => {
     const groups = settingsGroups({ hasPassword: true });
     expect(groups.map((g) => g.id)).toEqual(['profile', 'level', 'notifications', 'privacy', 'support']);
     expect(groups.find((g) => g.id === 'notifications')?.rows).toEqual(['notifications', 'inbox']);
+    // Hồ sơ học tập ngay dưới Đổi cấp bậc (Onboarding.Profile.Store).
+    expect(groups.find((g) => g.id === 'level')?.rows).toEqual(['changeLevel', 'learningProfile']);
     expect(groups.find((g) => g.id === 'support')?.rows).toEqual(['rateApp', 'reportProblem', 'help', 'about']);
   });
 

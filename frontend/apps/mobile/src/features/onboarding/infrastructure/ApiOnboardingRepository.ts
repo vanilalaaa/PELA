@@ -28,6 +28,7 @@ export function createApiOnboardingRepository(client: PelaClient): OnboardingRep
         const r = unwrap(await client.POST('/onboarding/survey', { body: answers }));
         return { orientedLevel: r.orientedLevel, nextStep: r.nextStep };
       }),
+    getSurveyAnswers: () => call(async () => unwrap(await client.GET('/onboarding/survey')).answers ?? null),
     startFromBeginning: () =>
       call(async () => {
         const r = unwrap(await client.POST('/placement-test/start-from-beginning'));

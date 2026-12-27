@@ -68,6 +68,19 @@ describe('auth use cases', () => {
     await expect(auth.logout()).resolves.toBeUndefined();
     expect(await tokens.get()).toBeNull();
   });
+  it('đăng xuất mọi thiết bị thành công: gửi allDevices = true rồi xoá token (Auth.Logout.MultiDevice)', async () => {
+    const tokens = createMemoryTokenStore(TOKENS);
+    const r = repo();
+    await createAuthUseCases(r, tokens).logout(true);
+    expect(r.logout).toHaveBeenCalledWith(true);
+    expect(await tokens.get()).toBeNull();
+  });
+  it('đăng xuất mọi thiết bị mà server lỗi / mất mạng: ném lỗi và giữ token để thử lại', async () => {
+    const tokens = createMemoryTokenStore(TOKENS);
+    const auth = createAuthUseCases(repo({ logout: () => Promise.reject(new Error('offline')) }), tokens);
+    await expect(auth.logout(true)).rejects.toThrow('offline');
+    expect(await tokens.get()).toEqual(TOKENS);
+  });
   it('restoreSession: không token → null, không gọi /me', async () => {
     const r = repo();
     expect(await createAuthUseCases(r, createMemoryTokenStore()).restoreSession()).toBeNull();

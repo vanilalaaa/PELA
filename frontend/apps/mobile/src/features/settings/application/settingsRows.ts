@@ -4,6 +4,7 @@ export type SettingsRowId =
   | 'changePassword'
   | 'changeEmail'
   | 'changeLevel'
+  | 'learningProfile'
   | 'notifications'
   | 'inbox'
   | 'blocked'
@@ -21,7 +22,7 @@ export interface SettingsGroupSpec {
 
 const GROUPS: readonly SettingsGroupSpec[] = [
   { id: 'profile', rows: ['editProfile', 'changePassword', 'changeEmail'] },
-  { id: 'level', rows: ['changeLevel'] },
+  { id: 'level', rows: ['changeLevel', 'learningProfile'] },
   { id: 'notifications', rows: ['notifications', 'inbox'] },
   { id: 'privacy', rows: ['blocked'] },
   { id: 'support', rows: ['rateApp', 'reportProblem', 'help', 'about'] },
