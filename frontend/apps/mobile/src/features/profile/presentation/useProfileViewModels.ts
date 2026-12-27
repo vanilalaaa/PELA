@@ -5,6 +5,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useUseCases } from '../../../app/UseCasesContext';
 import { useSnapshotResource } from '../../../app/hooks/useSnapshotResource';
+import { useSession } from '../../../app/session/sessionStore';
+import { withProfileIdentity } from '../application/sessionIdentity';
 import { useLogoutFlow } from './useLogoutFlow';
 import { createSingleFlight } from '../../../core/ui/logic/singleFlight';
 import { CEFR_ORDER, CEFR_TIER } from '../../../core/ui/logic/cefrTier';
@@ -22,10 +24,21 @@ import {
 } from '../application/profileUseCases';
 import type { AvatarUpload, FieldSaveError, Profile, ProfileField } from '../application/types';
 
-/** Hồ sơ dùng chung giữa 28 và 43 (cùng khoá ảnh chụp). */
+/**
+ * Hồ sơ dùng chung giữa 28 và 43 (cùng khoá ảnh chụp). Hồ sơ vừa tải từ server (không phải ảnh chụp cũ có URL ảnh có thể đã hết
+ * hạn) thì cập nhật tên, username và ảnh đại diện của tài khoản trong phiên, để Trang chủ hiện đúng mà không gọi lại `/me`.
+ */
 function useProfileResource() {
   const { profile } = useUseCases();
-  return useSnapshotResource('profile', profile.snapshots, profile.getProfile);
+  const res = useSnapshotResource('profile', profile.snapshots, profile.getProfile);
+  const fresh = res.data && !res.loading && !res.stale && res.error === null ? res.data : null;
+  useEffect(() => {
+    const me = useSession.getState().me;
+    if (!fresh || !me) return;
+    const next = withProfileIdentity(me, fresh);
+    if (next !== me) useSession.setState({ me: next });
+  }, [fresh]);
+  return res;
 }
 
 /** ViewModel 28 Hồ sơ của mình (UC-04 Profile.View.Own). Mọi số do server tính. */

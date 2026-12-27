@@ -18,6 +18,8 @@ export function useHomeViewModel() {
   const summary = useSnapshotResource('home', home.snapshots, home.getSummary);
   const road = useSnapshotResource('roadmap', roadmap.snapshots, roadmap.getRoadmap);
   const fullName = useSession((s) => s.me?.fullName ?? null);
+  // Ảnh đại diện của tài khoản (URL ký tạm của `/me`, cập nhật khi hồ sơ tải mới); lỗi hoặc hết hạn thì Avatar hiện chữ cái đầu.
+  const avatarUrl = useSession((s) => s.me?.avatarUrl ?? null);
   const userId = useSession((s) => s.me?.userId ?? null);
   // Giờ máy cho lời chào và ngày; cập nhật mỗi lần vào màn.
   const [now, setNow] = useState(() => new Date());
@@ -110,6 +112,7 @@ export function useHomeViewModel() {
     unread,
     name: givenName(fullName),
     initialSource: fullName ?? '',
+    avatarUrl,
     dayPart: dayPart(now.getHours()),
     now,
     summary: data,

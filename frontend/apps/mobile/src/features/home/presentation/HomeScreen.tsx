@@ -37,7 +37,7 @@ export function HomeScreen() {
 
   const header = (
     <View style={styles.header}>
-      <Avatar name={vm.initialSource || t('home.you')} tone="amber" size={48} />
+      <Avatar name={vm.initialSource || t('home.you')} tone="amber" size={48} source={vm.avatarUrl ? { uri: vm.avatarUrl } : undefined} />
       <View style={styles.flex}>
         <Text style={[theme.typeScale.h2, { color: theme.colors.textPrimary }]} accessibilityRole="header">
           {t(`home.greeting.${vm.dayPart}`, { name: vm.name ?? t('home.you') })}
