@@ -22,6 +22,8 @@ export interface ConfirmDialogProps {
   illustration?: React.ReactNode;
   /** Nội dung thêm giữa lời nhắn và hai nút (vd. ô chọn "Đăng xuất trên mọi thiết bị"). */
   children?: React.ReactNode;
+  /** Đang chạy việc sau khi xác nhận: nút xác nhận hiện vòng tải, nút huỷ khóa, chạm nền và Back không đóng hộp. */
+  busy?: boolean;
   testID?: string;
 }
 
@@ -60,6 +62,7 @@ export function ConfirmDialog({
   renderIcon,
   illustration,
   children,
+  busy = false,
   testID,
 }: ConfirmDialogProps) {
   const theme = useTheme();
@@ -78,13 +81,14 @@ export function ConfirmDialog({
     return () => clearTimeout(timer);
   }, [visible]);
 
+  const dismiss = busy ? () => undefined : (onDismiss ?? onCancel);
   const accent = destructive ? theme.colors.warnAccent : theme.colors.bgPrimary;
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onDismiss ?? onCancel} statusBarTranslucent>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={dismiss} statusBarTranslucent>
       <View style={[styles.backdrop, { backgroundColor: theme.colors.scrim, padding: theme.spacing.screenGutter }]}>
         {/* Chạm nền mờ = Huỷ; ẩn với trình đọc màn hình (đã có nút Huỷ). */}
-        <Pressable style={StyleSheet.absoluteFill} onPress={onDismiss ?? onCancel} accessible={false} importantForAccessibility="no" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} accessible={false} importantForAccessibility="no" />
         <View
           testID={testID}
           accessibilityViewIsModal
@@ -112,7 +116,7 @@ export function ConfirmDialog({
           {children ? <View style={styles.extra}>{children}</View> : null}
           <View style={[styles.actions, stacked && styles.actionsStacked]}>
             <View style={stacked ? undefined : styles.action}>
-              <Button label={cancelLabel} variant="secondary" size="lg" fullWidth onPress={onCancel} testID={testID ? `${testID}-cancel` : undefined} />
+              <Button label={cancelLabel} variant="secondary" size="lg" fullWidth disabled={busy} onPress={onCancel} testID={testID ? `${testID}-cancel` : undefined} />
             </View>
             <View style={stacked ? undefined : styles.action}>
               <Button
@@ -120,6 +124,7 @@ export function ConfirmDialog({
                 variant={destructive ? 'warn' : 'primary'}
                 size="lg"
                 fullWidth
+                loading={busy}
                 onPress={onConfirm}
                 testID={testID ? `${testID}-confirm` : undefined}
               />

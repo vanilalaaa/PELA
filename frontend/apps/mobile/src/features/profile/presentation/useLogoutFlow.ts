@@ -17,6 +17,8 @@ export function useLogoutFlow(online: boolean) {
   const [allDevices, setAllDevices] = useState(false);
   // Lần đăng xuất mọi thiết bị vừa rồi lỗi phía server: hộp mở lại kèm lời báo, máy này vẫn đăng nhập.
   const [allDevicesFailed, setAllDevicesFailed] = useState(false);
+  // Đang gửi đăng xuất mọi thiết bị: hộp giữ mở với nút đang tải tới khi xong (thành công thì về màn đăng nhập).
+  const [busy, setBusy] = useState(false);
 
   const request = async () => {
     if (state === null) {
@@ -31,21 +33,33 @@ export function useLogoutFlow(online: boolean) {
     state,
     /** Mở hộp: đồng bộ outbox trước (có mạng) rồi đếm lại. "Đồng bộ trước" cũng gọi hàm này. */
     request: () => void request(),
-    cancel: () => setState(null),
+    cancel: () => {
+      if (!busy) setState(null);
+    },
     online,
     allDevices: allDevices && online,
     setAllDevices,
     allDevicesFailed,
+    busy,
     confirm: () => {
-      const check = state;
+      if (busy) return;
       const all = allDevices && online;
-      setState(null);
       setAllDevicesFailed(false);
-      void logout(all).then((outcome) => {
-        if (outcome !== 'allDevicesFailed' || check === null || check === 'checking') return;
-        setAllDevicesFailed(true);
-        setState(check);
-      });
+      if (!all) {
+        // Chỉ máy này: không chờ server, đóng hộp và đăng xuất ngay như trước.
+        setState(null);
+        void logout(false);
+        return;
+      }
+      setBusy(true);
+      void logout(true).then(
+        (outcome) => {
+          setBusy(false);
+          if (outcome === 'allDevicesFailed') setAllDevicesFailed(true);
+          else setState(null);
+        },
+        () => setBusy(false),
+      );
     },
   };
 }

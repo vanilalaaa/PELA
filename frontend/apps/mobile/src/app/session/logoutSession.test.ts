@@ -49,6 +49,16 @@ describe('đăng xuất (Auth.Logout)', () => {
     expect(calls).toEqual(['unregisterPush', 'logout:true', 'restorePush']);
   });
 
+  it('mọi thiết bị mà server lỗi: báo ngay, không chờ gửi lại thiết bị xong', async () => {
+    const { d, calls } = deps('logout');
+    d.restorePush = () => {
+      calls.push('restorePush');
+      return new Promise<void>(() => undefined);
+    };
+    await expect(logoutSession(d, true)).resolves.toBe('allDevicesFailed');
+    expect(calls).toEqual(['unregisterPush', 'logout:true', 'restorePush']);
+  });
+
   it('mọi thiết bị: bỏ đăng ký push lỗi thì vẫn gửi lệnh đăng xuất', async () => {
     const { d, calls } = deps('push');
     await expect(logoutSession(d, true)).resolves.toBe('signedOut');

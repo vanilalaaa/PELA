@@ -26,12 +26,13 @@ export function LogoutDialog({ flow, testID }: { flow: LogoutFlow; testID?: stri
       onDismiss={flow.cancel}
       onConfirm={flow.confirm}
       illustration={<Mascot pose={pending ? 'comfort' : 'wave'} width={104} />}
+      busy={flow.busy}
       testID={testID}
     >
       <Checkbox
         checked={flow.allDevices}
         onChange={flow.setAllDevices}
-        disabled={!flow.online}
+        disabled={!flow.online || flow.busy}
         label={t('profile.logout.allDevices')}
         testID={testID ? `${testID}-all-devices` : undefined}
       />
