@@ -68,6 +68,9 @@ export function createWatermelonSyncStore(getDatabase: () => Promise<Database>, 
       await (after as (() => Promise<void>) | null)?.();
       await database.localStorage.set(SYNC_PULL_STATE_KEY, input.next);
     },
+    async writeState(state) {
+      await (await getDatabase()).localStorage.set(SYNC_PULL_STATE_KEY, state);
+    },
   };
 }
 

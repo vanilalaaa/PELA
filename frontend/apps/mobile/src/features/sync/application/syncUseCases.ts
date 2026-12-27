@@ -2,14 +2,16 @@ import { prefetchLessons, type LessonPrefetchDeps } from './lessonPrefetch';
 import { SyncUserChangedError, pushOutbox, type SyncPushDeps } from './syncPush';
 import type { SyncCanonical } from './syncPushTypes';
 import type { SyncRejectionStore } from './syncRejections';
-import { pullChanges, type ProtectedIds, type SyncLocalStore } from './syncPull';
-import type { SyncPullSource } from './syncPullTypes';
+import { pullChanges, withDailyGoal, type ProtectedIds, type SyncLocalStore } from './syncPull';
+import type { SyncConfig, SyncPullSource } from './syncPullTypes';
 import { createSyncWorker, type SyncWorker } from './syncWorker';
 
 export interface SyncUseCases {
   worker: SyncWorker;
   /** Bản ghi bị từ chối hẳn chờ báo người học. */
   rejections: SyncRejectionStore;
+  /** Ghi mục tiêu phút học vào config trên máy (sau khi sửa Hồ sơ học tập); lần kéo sau đè bằng config server. */
+  setLocalDailyGoal(userId: string, minutes: SyncConfig['values']['dailyGoalMinutes']): Promise<void>;
 }
 
 export interface SyncUseCaseDeps {
@@ -52,5 +54,12 @@ export function createSyncUseCases(deps: SyncUseCaseDeps): SyncUseCases {
       if (deps.lessons) await prefetchLessons({ ...deps.lessons, isCurrentUser }, userId).catch(() => 0);
     },
   });
-  return { worker, rejections: deps.rejections };
+  return {
+    worker,
+    rejections: deps.rejections,
+    async setLocalDailyGoal(userId, minutes) {
+      const next = withDailyGoal(await deps.store.readState(), userId, minutes);
+      if (next && deps.store.writeState) await deps.store.writeState(next);
+    },
+  };
 }

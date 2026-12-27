@@ -16,6 +16,7 @@ describe('onboarding (UC-02, Onboarding.Survey.SkipRule)', () => {
       getStatus: vi.fn(),
       submitSurvey: vi.fn(async () => ({ orientedLevel: 'A1' as const, nextStep: 'done' as const })),
       startFromBeginning: vi.fn(),
+      getSurveyAnswers: vi.fn(),
     });
     expect(await uc.submitSurvey(ANSWERS)).toEqual({ orientedLevel: 'A1', nextStep: 'done', next: 'done' });
   });
@@ -36,7 +37,7 @@ describe('onboarding (UC-02, Onboarding.Survey.SkipRule)', () => {
   });
   it('gửi tối đa 3 mục tiêu và trả bước kế tiếp', async () => {
     const submitSurvey = vi.fn(async (_answers: SurveyAnswers) => ({ orientedLevel: 'B1' as const, nextStep: 'placement' as const }));
-    const uc = createOnboardingUseCases({ getStatus: vi.fn(), submitSurvey, startFromBeginning: vi.fn() });
+    const uc = createOnboardingUseCases({ getStatus: vi.fn(), submitSurvey, startFromBeginning: vi.fn(), getSurveyAnswers: vi.fn() });
     expect(await uc.submitSurvey(ANSWERS)).toEqual({ orientedLevel: 'B1', nextStep: 'placement', next: 'placement' });
     expect(submitSurvey.mock.calls[0]?.[0]?.learningGoals).toEqual(['school', 'certificate', 'travel']);
   });

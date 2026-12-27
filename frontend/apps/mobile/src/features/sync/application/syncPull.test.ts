@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SyncUserChangedError } from './syncPush';
-import { APPLIED_TABLES, pullChanges, type ApplyPageInput, type SyncLocalStore, type SyncPullState } from './syncPull';
+import { APPLIED_TABLES, pullChanges, withDailyGoal, type ApplyPageInput, type SyncLocalStore, type SyncPullState } from './syncPull';
 import { SYNC_TABLES, type SyncChanges, type SyncConfig, type SyncPullPage } from './syncPullTypes';
 
 const ME = 'u-1';
@@ -120,4 +120,29 @@ describe('pullChanges', () => {
     expect(src.calls).toEqual([]);
   });
 
+});
+
+describe('ghi mục tiêu phút học vào config trên máy (Hồ sơ học tập)', () => {
+  const values = (goal: SyncConfig['values']['dailyGoalMinutes']) => ({ dailySizeByMinutes: { '10': 10, '20': 15 }, dailyGoalMinutes: goal }) as unknown as SyncConfig['values'];
+  const saved: SyncPullState = { userId: ME, cursor: 'c5', config: { version: 'v-goal-20', values: values(20) } };
+
+  it('chỉ đổi dailyGoalMinutes, giữ version và cursor; người khác hoặc chưa có config thì không đổi', () => {
+    expect(withDailyGoal(saved, ME, 10)).toEqual({ userId: ME, cursor: 'c5', config: { version: 'v-goal-20', values: values(10) } });
+    expect(withDailyGoal(saved, 'u-other', 10)).toBeNull();
+    expect(withDailyGoal({ ...saved, config: null }, ME, 10)).toBeNull();
+    expect(withDailyGoal(null, ME, 10)).toBeNull();
+  });
+
+  it('lần kéo sau: server gửi config mới (version đổi theo mục tiêu) thì đè giá trị vừa ghi', async () => {
+    const { store, state } = memoryStore(withDailyGoal(saved, ME, 10));
+    const server = { version: 'v-goal-30', values: values(30) } as SyncConfig;
+    await pullChanges({ source: source([page('c6', { config: server })]), store }, ME);
+    expect(state()?.config).toEqual(server);
+  });
+
+  it('lần kéo không kèm config (chưa đổi): giữ giá trị vừa ghi', async () => {
+    const { store, state } = memoryStore(withDailyGoal(saved, ME, 10));
+    await pullChanges({ source: source([page('c6')]), store }, ME);
+    expect(state()?.config?.values.dailyGoalMinutes).toBe(10);
+  });
 });

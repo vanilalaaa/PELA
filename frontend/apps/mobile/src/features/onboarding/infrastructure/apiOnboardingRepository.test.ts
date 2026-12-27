@@ -81,3 +81,21 @@ describe('ApiOnboardingRepository (server giả)', () => {
     await expect(repo.startFromBeginning()).rejects.toMatchObject({ status: 409, code: 'PLACEMENT_NOT_REQUIRED' });
   });
 });
+
+describe('Hồ sơ học tập (server giả): đọc và gửi lại khảo sát', () => {
+  it('chưa khảo sát thì null; gửi rồi đọc lại đúng câu trả lời', async () => {
+    const { repo } = await setup();
+    expect(await repo.getSurveyAnswers()).toBeNull();
+    await repo.submitSurvey(ANSWERS);
+    expect(await repo.getSurveyAnswers()).toMatchObject({ occupation: 'working', dailyGoalMinutes: 20, selfAssessedLevel: 'B2' });
+  });
+
+  it('gửi lại sau onboarding: lưu mục tiêu mới, không đổi cấp định hướng (BR-19)', async () => {
+    const { repo, levels } = await setup();
+    await repo.submitSurvey(ANSWERS);
+    const again = await repo.submitSurvey({ ...ANSWERS, dailyGoalMinutes: 10, selfAssessedLevel: 'A1' });
+    expect(again.orientedLevel).toBe('B2');
+    expect(await repo.getSurveyAnswers()).toMatchObject({ dailyGoalMinutes: 10 });
+    expect(levels.state().dailyGoalMinutes).toBe(10);
+  });
+});

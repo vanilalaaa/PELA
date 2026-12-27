@@ -21,8 +21,9 @@ export interface AuthUseCases {
   /** Như `signOutGoogle` nhưng giữ tài khoản khi lỗi là lỗi mạng (status 0): dùng khi đăng nhập hỏng ở bước sau Google. */
   forgetGoogleAfterFailure(error: unknown): Promise<void>;
   /**
-   * Gọi /auth/logout rồi LUÔN xoá token, kể cả khi server lỗi hoặc mất mạng. Lỗi server bị bỏ qua
-   * (best-effort): người dùng vẫn đăng xuất trên thiết bị, không ném ra cho nút đăng xuất.
+   * Gọi /auth/logout rồi xoá token. Chỉ máy này (mặc định): LUÔN xoá token, kể cả khi server lỗi hoặc mất mạng; lỗi server
+   * bị bỏ qua (best-effort), người dùng vẫn đăng xuất trên thiết bị. `allDevices` (Auth.Logout.MultiDevice): server lỗi thì
+   * ném lỗi và GIỮ token, vì các máy khác chưa bị đăng xuất; người dùng cần biết để thử lại.
    */
   logout(allDevices?: boolean): Promise<void>;
   /** Khởi động app: có token thì lấy /me; không có thì null. Lỗi ném ra để caller về màn đăng nhập. */
@@ -77,6 +78,11 @@ export function createAuthUseCases(repo: AuthRepository, tokens: SessionTokenPor
     },
     forgetGoogleAfterFailure: (error) => forgetGoogleUnlessOffline(error),
     async logout(allDevices = false) {
+      if (allDevices) {
+        await repo.logout(true);
+        await tokens.clear();
+        return;
+      }
       try {
         await repo.logout(allDevices);
       } catch {
