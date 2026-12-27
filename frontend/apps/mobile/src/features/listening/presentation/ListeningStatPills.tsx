@@ -7,8 +7,8 @@ export function ListeningStatPills({ stats }: { stats: LearnerStats | null }) {
   if (!stats) return null;
   return (
     <>
-      <StatPill kind="star" value={stats.starTotal} testID="listening-stat-star" />
-      <StatPill kind="streak" value={stats.currentStreak} testID="listening-stat-streak" />
+      <StatPill kind="star" value={stats.starTotal} bare testID="listening-stat-star" />
+      <StatPill kind="streak" value={stats.currentStreak} bare testID="listening-stat-streak" />
     </>
   );
 }

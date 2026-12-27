@@ -126,7 +126,7 @@ describe('Đình chỉ và gỡ đình chỉ tài khoản', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     // Thứ tự theo bảng: Bao đăng ký sau Minh Anh nên đứng trước.
     expect(suspend).toHaveBeenCalledWith([seedId(2), seedId(1)], { days: null, reason: 'Vi phạm nặng' })
-    expect(notify.success).toHaveBeenCalledWith('Đã đình chỉ 2 tài khoản. Bỏ qua 2 tài khoản đang bị đình chỉ hoặc chờ xóa.')
+    expect(notify.success).toHaveBeenCalledWith('Đã đình chỉ 2 tài khoản. Bỏ qua 1 tài khoản chờ xóa, 1 tài khoản đang bị đình chỉ.')
     // Đình chỉ vĩnh viễn của dòng bị bỏ qua không bị rút ngắn.
     const khoa = await mock.learners.get(seedId(8))
     expect(khoa.suspendedUntil).not.toBeNull()

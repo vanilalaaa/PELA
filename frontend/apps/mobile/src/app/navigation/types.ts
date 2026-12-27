@@ -18,7 +18,8 @@ export type AuthStackParamList = {
   VerifyEmail: { email: string; fullName?: string };
   /** `source`: mở từ Login (nhập email) hay Cài đặt (email đã biết, U12 — chưa dựng). */
   ForgotPassword: { email?: string; source: 'login' | 'settings' };
-  ForgotPasswordOtp: { email: string };
+  /** `notice`: 44b nhận 429 OTP_RESEND_TOO_SOON (vừa xin mã) nên mở 44c kèm câu báo và đếm ngược. */
+  ForgotPasswordOtp: { email: string; notice?: 'resendTooSoon' };
   /** `expiresAt`: ISO, hạn phiên đặt lại tính từ `expiresIn` server trả. */
   ResetPassword: { resetToken: string; email: string; expiresAt: string };
 };
@@ -91,7 +92,7 @@ export type PracticeStackParamList = {
 
 export type LessonResultParams = {
   lessonId: string;
-  lessonTitle: string;
+  lessonOrder: number;
   sessionId: string;
   from?: 'home' | 'roadmap';
   correct: number;
@@ -128,19 +129,23 @@ export type RootStackParamList = {
   ReportUser: { userId: string; name: string };
   // Cài đặt.
   /** `notice`: thông báo hiện khi quay về từ màn tài khoản (44, 45). */
-  Settings: { notice?: 'passwordChanged' } | undefined;
+  Settings: { notice?: 'passwordChanged' | 'learningProfileSaved' } | undefined;
   NotificationSettings: undefined;
   NotificationInbox: undefined;
+  About: undefined;
+  Help: undefined;
   BlockedUsers: undefined;
   EditProfile: undefined;
   ChangePassword: undefined;
   /** Quên mật khẩu hiện tại (từ 44): nhập mã rồi đặt mật khẩu mới, không đăng xuất. */
-  RecoverPasswordOtp: { email: string };
+  RecoverPasswordOtp: { email: string; notice?: 'resendTooSoon' };
   RecoverPasswordReset: { resetToken: string; email: string; expiresAt: string };
   ChangeEmail: undefined;
   DeleteAccount: undefined;
   DeleteAccountConfirm: undefined;
   ChangeLevel: undefined;
+  /** Hồ sơ học tập: sửa câu trả lời khảo sát sau onboarding (Onboarding.Profile.Store). */
+  SurveyEdit: undefined;
   LevelUpIntro: { target: CefrLevel };
   /** Lượt đang làm đọc từ máy (server cấp khi bắt đầu). */
   LevelUpTest: undefined;

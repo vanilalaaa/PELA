@@ -3,6 +3,7 @@ import { ApiRequestError } from '../../core/infrastructure/http/ApiRequestError'
 import type { Me } from '../../features/auth/application';
 import type { OnboardingStatus } from '../../features/onboarding/application/types';
 import { bootstrapSession, isSessionRejected } from './bootstrapSession';
+import { completeSignIn } from './completeSignIn';
 import { parseSessionSnapshot } from './sessionSnapshot';
 import { selectRootBranch } from './rootBranch';
 
@@ -110,3 +111,53 @@ describe('parseSessionSnapshot', () => {
     expect(parseSessionSnapshot(undefined)).toBeNull();
   });
 });
+
+describe('completeSignIn: chỉ đăng nhập xong khi đủ bước (đăng nhập → /me → onboarding)', () => {
+  it('đủ bước → trả tài khoản và màn onboarding, không xóa phiên', async () => {
+    const clearTokens = vi.fn(async () => undefined);
+    const done = await completeSignIn({ signIn: async () => ME, getOnboardingStatus: async () => DONE, clearTokens });
+    expect(done).toEqual({ me: ME, onboardingEntry: null });
+    expect(clearTokens).not.toHaveBeenCalled();
+  });
+  it('người dùng hủy (Google) → null, không gọi onboarding, không xóa gì', async () => {
+    const getOnboardingStatus = vi.fn();
+    const clearTokens = vi.fn();
+    expect(await completeSignIn({ signIn: async () => null, getOnboardingStatus, clearTokens })).toBeNull();
+    expect(getOnboardingStatus).not.toHaveBeenCalled();
+    expect(clearTokens).not.toHaveBeenCalled();
+  });
+  it('trạng thái onboarding hỏng sau khi đã lưu token → xóa phiên đã lưu rồi ném lỗi cho màn', async () => {
+    const clearTokens = vi.fn(async () => undefined);
+    const offline = new ApiRequestError(0, 'NETWORK_ERROR', 'Network request failed');
+    await expect(
+      completeSignIn({ signIn: async () => ME, getOnboardingStatus: () => Promise.reject(offline), clearTokens }),
+    ).rejects.toBe(offline);
+    expect(clearTokens).toHaveBeenCalledTimes(1);
+  });
+  it('đăng nhập hỏng (vd. /me) → ném lỗi, không gọi onboarding', async () => {
+    const getOnboardingStatus = vi.fn();
+    await expect(completeSignIn({ signIn: () => Promise.reject(new Error('me')), getOnboardingStatus, clearTokens: vi.fn() })).rejects.toThrow('me');
+    expect(getOnboardingStatus).not.toHaveBeenCalled();
+  });
+});
+
+describe('completeSignIn: bước onboarding hỏng thì quên tài khoản Google (review #52)', () => {
+  it('lỗi khác lỗi mạng → xóa phiên và gọi forgetAccount với lỗi gốc', async () => {
+    const forgetAccount = vi.fn(async () => undefined);
+    const boom = new ApiRequestError(500, 'INTERNAL_ERROR', 'x');
+    await expect(
+      completeSignIn({ signIn: async () => ME, getOnboardingStatus: () => Promise.reject(boom), clearTokens: async () => undefined, forgetAccount }),
+    ).rejects.toBe(boom);
+    expect(forgetAccount).toHaveBeenCalledWith(boom);
+  });
+  it('forgetAccount lỗi thì vẫn ném lỗi gốc; đủ bước thì không gọi', async () => {
+    const boom = new ApiRequestError(500, 'INTERNAL_ERROR', 'x');
+    await expect(
+      completeSignIn({ signIn: async () => ME, getOnboardingStatus: () => Promise.reject(boom), clearTokens: async () => undefined, forgetAccount: () => Promise.reject(new Error('gms')) }),
+    ).rejects.toBe(boom);
+    const forgetAccount = vi.fn();
+    await completeSignIn({ signIn: async () => ME, getOnboardingStatus: async () => DONE, clearTokens: async () => undefined, forgetAccount });
+    expect(forgetAccount).not.toHaveBeenCalled();
+  });
+});
+

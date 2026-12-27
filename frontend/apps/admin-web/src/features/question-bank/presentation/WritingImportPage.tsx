@@ -15,6 +15,7 @@ import { notify } from '@/core/ui/notify'
 import { PageHeader } from '@/core/ui/page-header'
 import { Skeleton } from '@/core/ui/skeleton'
 import { mapImportError } from '../application/importErrors'
+import { writingJobFailedKey, writingJobWaitingKey } from '../application/writingJobNotice'
 import type { WritingJob, WritingOptions } from '../application/writingTypes'
 import { ImportSteps } from './ImportSteps'
 import { useInvalidateWriting, useWritingJob, useWritingOptions, writingKeys } from './useWritingData'
@@ -129,14 +130,17 @@ function Body({
   }
   switch (data.status) {
     case 'queued':
-    case 'processing':
+    case 'processing': {
+      const waiting = writingJobWaitingKey(data)
       return (
         <output className="mx-7 my-6 flex flex-col items-center gap-3 rounded-2xl border border-gray-200 px-6 py-16 text-center">
           <CircleNotch aria-hidden="true" size={32} weight="bold" className="animate-spin text-blue-500" />
           <p className="font-display text-heading font-bold text-gray-900">{t(`writing.job.${data.status}`)}</p>
+          {waiting ? <p className="text-gray-700">{t(waiting)}</p> : null}
           <p className="text-gray-500">{t('writing.job.leaveNote')}</p>
         </output>
       )
+    }
     case 'failed':
       return <FailedJob job={data} onRestart={onRestart} />
     case 'cancelled':
@@ -170,7 +174,7 @@ function FailedJob({ job, onRestart }: { job: WritingJob; onRestart: () => void 
     <div className="flex flex-col items-start gap-4 px-7 py-6">
       <InlineAlert>
         <p className="font-extrabold">{t('writing.job.failedTitle')}</p>
-        <p>{t(`writing.job.failedCode.${job.error === 'EXTRACTION_FAILED' ? 'EXTRACTION_FAILED' : 'default'}`)}</p>
+        <p>{t(writingJobFailedKey(job.error))}</p>
       </InlineAlert>
       <div className="flex items-center gap-3">
         <LoadingButton loading={retry.isPending} loadingLabel={t('writing.job.retrying')} onClick={() => retry.mutate()}>

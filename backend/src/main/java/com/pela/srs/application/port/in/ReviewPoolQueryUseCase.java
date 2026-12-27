@@ -7,4 +7,11 @@ import java.util.UUID;
 public interface ReviewPoolQueryUseCase {
 
     List<UUID> poolVocabIds(UUID userId);
+
+    /**
+     * vocab_id của mọi thẻ của learner, kể cả thẻ chưa vào pool (đồng bộ: từ phải có trên máy cùng thẻ).
+     *
+     * @param sinceXid chỉ thẻ đổi từ transaction này (xem SyncTablePort); null = mọi thẻ
+     */
+    List<UUID> cardVocabIds(UUID userId, String sinceXid);
 }

@@ -43,14 +43,13 @@ beforeEach(() => {
 })
 
 describe('AdminLayout: Sidebar', () => {
-  it('có đúng 7 mục theo thứ tự SRS', () => {
+  it('có đúng 6 mục theo thứ tự SRS, không có Lộ trình (UC-18 không làm ở admin-web)', () => {
     renderAt('/')
-    const labels = within7().map((a) => a.textContent)
+    const labels = sidebarLinks().map((a) => a.textContent)
     expect(labels).toEqual([
       t('nav.home'),
       t('nav.learners'),
       t('nav.admins'),
-      t('nav.roadmap'),
       t('nav.questionBank'),
       t('nav.reports'),
       t('nav.activityLog'),
@@ -65,12 +64,12 @@ describe('AdminLayout: Sidebar', () => {
 
   it('Hồ sơ của tôi không tô mục Sidebar nào', () => {
     renderAt('/profile')
-    const current = within7().filter((a) => a.getAttribute('aria-current') === 'page')
+    const current = sidebarLinks().filter((a) => a.getAttribute('aria-current') === 'page')
     expect(current).toEqual([])
   })
 })
 
-function within7() {
+function sidebarLinks() {
   return Array.from(screen.getByRole('navigation', { name: t('nav.label') }).querySelectorAll('a'))
 }
 

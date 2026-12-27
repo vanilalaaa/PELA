@@ -6,7 +6,7 @@ import { useTheme } from '../../core/ui/theme';
 import { BottomSheet, Button, Chip, ConfirmDialog, Screen } from '../../core/ui/components';
 import { UIIcon } from '../../core/ui/icons';
 import { useQuery } from '@tanstack/react-query';
-import { clearLearningSnapshotsForDev, devMock, resolvedDataSources } from '../container';
+import { clearLearningSnapshotsForDev, devMock, resetPushAskedForDev, resolvedDataSources } from '../container';
 import type { DevMockTools } from '../mockWiringTypes';
 import { resetSnapshotResources } from '../hooks/useSnapshotResource';
 import { useSession } from '../session/sessionStore';
@@ -97,8 +97,7 @@ function MockSection({ dev }: { dev: DevMockTools }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const [mockMode, setMockMode] = dev.mockMode.useValue();
-  const [learningVariant, setLearningVariant] = dev.learningVariant.useValue();
-  const [ftMode, setFtMode] = dev.finalTestOutcome.useValue();
+  const [googleAccount, setGoogleAccount] = dev.googleAccount.useValue();
   // Kịch bản của server giả (vd. writing.aiFallback); `empty` đi theo nút chế độ Rỗng ở trên nên không liệt kê.
   const [scenarios, setScenarios] = useState(() => dev.scenarios().filter((s) => s.id !== 'empty'));
   const toggleScenario = (id: string, active: boolean) => {
@@ -143,36 +142,24 @@ function MockSection({ dev }: { dev: DevMockTools }) {
           {probeText}
         </Text>
       ) : null}
-      <Text style={{ color: theme.colors.textSecondary, ...theme.typeScale.caption }}>{t('uiKit.learningVariantHint')}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
-        {dev.learningVariant.options.map((v) => (
-          <Button
-            key={v}
-            size="sm"
-            label={t(`uiKit.learningVariant.${v}`)}
-            variant={learningVariant === v ? 'primary' : 'secondary'}
-            onPress={() => setLearningVariant(v)}
-            testID={`uikit-variant-${v}`}
-          />
-        ))}
-      </View>
-      <Text style={{ color: theme.colors.textSecondary, ...theme.typeScale.caption }}>{t('uiKit.finalTestHint')}</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
-        {dev.finalTestOutcome.options.map((m) => (
-          <Button
-            key={m}
-            size="sm"
-            label={t(`uiKit.finalTestOutcome.${m}`)}
-            variant={ftMode === m ? 'primary' : 'secondary'}
-            onPress={() => setFtMode(m)}
-            testID={`uikit-ft-${m}`}
-          />
-        ))}
-        <Button size="sm" variant="soft" label={t('uiKit.resetFinalTest')} onPress={() => void dev.resetFinalTest()} testID="uikit-ft-reset" />
         <Button size="sm" variant="soft" label={t('uiKit.resetLevel')} onPress={() => void dev.resetLevel()} testID="uikit-level-reset" />
         <Button size="sm" variant="soft" label={t('uiKit.resetAccount')} onPress={() => void dev.resetAccount()} testID="uikit-account-reset" />
         <Button size="sm" variant="soft" label={t('uiKit.toggleGoogle')} onPress={() => void dev.toggleGoogleAccount()} testID="uikit-google-toggle" />
         <Button size="sm" variant="soft" label={t('uiKit.resetSocial')} onPress={() => void dev.resetSocial()} testID="uikit-social-reset" />
+      </View>
+      <Text style={{ color: theme.colors.textSecondary, ...theme.typeScale.caption }}>{t('uiKit.googleAccount')}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
+        {dev.googleAccount.options.map((c) => (
+          <Button
+            key={c}
+            size="sm"
+            label={c}
+            variant={googleAccount === c ? 'primary' : 'secondary'}
+            onPress={() => setGoogleAccount(c)}
+            testID={`uikit-google-${c}`}
+          />
+        ))}
       </View>
       <Text style={{ color: theme.colors.textSecondary, ...theme.typeScale.caption }}>{t('uiKit.scenariosHint')}</Text>
       <View style={{ gap: theme.spacing.xs }}>
@@ -206,6 +193,7 @@ function MockSection({ dev }: { dev: DevMockTools }) {
         }}
         testID="uikit-clear-snapshots"
       />
+      <Button size="sm" variant="soft" label={t('uiKit.resetPushAsked')} onPress={() => void resetPushAskedForDev()} testID="uikit-reset-push-asked" />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.xs }}>
         {Object.entries(sources).map(([feature, source]) => (
           <Chip key={feature} label={`${feature}: ${source}`} tone={source === 'api' ? 'sky' : 'neutral'} />

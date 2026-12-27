@@ -5,6 +5,7 @@ import com.pela.rag.application.port.in.GetServedPromptUseCase;
 import com.pela.roadmap.application.port.in.VocabularyCatalogUseCase;
 import com.pela.shared.application.port.out.ClockPort;
 import com.pela.shared.application.port.out.SettingsPort;
+import com.pela.shared.application.port.out.TransactionPort;
 import com.pela.shared.domain.exception.ConflictException;
 import com.pela.shared.domain.exception.NotFoundException;
 import com.pela.shared.domain.exception.TooManyRequestsException;
@@ -18,8 +19,10 @@ import com.pela.writing.application.port.out.WritingPromptPort;
 import com.pela.writing.application.port.out.WritingSubmissionPort;
 import com.pela.writing.application.port.out.WritingSubmissionPort.Existing;
 import com.pela.writing.application.port.out.WritingSubmissionPort.NewSubmission;
+import com.pela.writing.application.port.out.WritingSubmissionPort.QuotaUsage;
 import com.pela.writing.application.port.out.WritingSubmissionPort.SuggestionRecord;
 import com.pela.writing.domain.TextAnalysis;
+import com.pela.writing.domain.WritingTitle;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -47,11 +50,13 @@ public class WritingSubmissionService implements SubmitWritingUseCase, WritingQu
     private final SettingsPort settings;
     private final ClockPort clock;
     private final GetServedPromptUseCase servedPrompts;
+    private final TransactionPort tx;
 
     public WritingSubmissionService(WritingSubmissionPort submissions, WritingPromptPort prompts,
             GradingTriggerPort trigger, GetCurrentUserUseCase users, VocabularyCatalogUseCase vocabulary,
             PromoteMisusedWordsUseCase promoteWords, SettingsPort settings, ClockPort clock,
-            GetServedPromptUseCase servedPrompts) {
+            GetServedPromptUseCase servedPrompts, TransactionPort tx) {
+        this.tx = tx;
         this.submissions = submissions;
         this.prompts = prompts;
         this.trigger = trigger;
@@ -77,6 +82,7 @@ public class WritingSubmissionService implements SubmitWritingUseCase, WritingQu
         String promptSource = command.promptSource() == null ? "freeform" : command.promptSource();
         PromptResolver.ResolvedPrompt prompt = new PromptResolver(prompts, servedPrompts).resolve(userId, promptSource,
                 command.promptQuestionId(), command.ragCacheId());
+        String title = TitleInput.resolve(promptSource, command.title(), existing == null ? null : existing.title());
         String text = command.text() == null ? "" : command.text().strip();
         int wordCount = TextAnalysis.countWords(text);
         int min = prompt != null && prompt.minWords() != null ? Math.max(MIN_WORDS, prompt.minWords()) : MIN_WORDS;
@@ -90,19 +96,25 @@ public class WritingSubmissionService implements SubmitWritingUseCase, WritingQu
         ZoneId zone = zoneOf(userId);
         LocalDate today = LocalDate.ofInstant(now, zone);
         int limit = settings.requiredInt(DAILY_LIMIT_SETTING);
-        var usage = submissions.quotaUsage(userId, today.atStartOfDay(zone).toInstant(),
-                today.plusDays(1).atStartOfDay(zone).toInstant());
-        // BR-29: lượt bị giữ bởi bài nộp hôm nay (theo múi giờ learner) đã chấm hoặc đang chờ chấm; failed trả lượt
-        String status = usage.used() >= limit ? "draft" : "pending";
-
-        NewSubmission submission = new NewSubmission(command.submissionId(), userId, promptSource,
-                prompt == null ? null : prompt.questionId(), prompt == null ? null : prompt.ragCacheId(),
-                prompt == null ? null : prompt.text(), text, wordCount,
-                status, status.equals("pending") ? now : null);
-        boolean stored = existing == null ? submissions.insert(submission) : submissions.updateDraft(submission, now);
-        if (!stored) {
-            // Bị gửi trùng đồng thời: bản kia đã được lưu
-            Existing winner = submissions.find(command.submissionId()).orElseThrow();
+        Attempt attempt = tx.inTransaction(() -> {
+            submissions.lockQuota(userId);
+            QuotaUsage used = usageOn(userId, today, zone);
+            // BR-29: lượt bị giữ bởi bài nộp hôm nay (theo múi giờ learner) đã chấm hoặc đang chờ chấm; failed trả lượt
+            String next = used.used() >= limit ? "draft" : "pending";
+            NewSubmission submission = new NewSubmission(command.submissionId(), userId, promptSource,
+                    prompt == null ? null : prompt.questionId(), prompt == null ? null : prompt.ragCacheId(),
+                    prompt == null ? null : prompt.text(), title, WritingTitle.excerpt(text), text, wordCount,
+                    next, next.equals("pending") ? now : null);
+            return new Attempt(existing == null ? submissions.insert(submission)
+                    : submissions.updateDraft(submission, now), next, used);
+        });
+        String status = attempt.status();
+        QuotaUsage usage = attempt.usage();
+        if (!attempt.stored()) {
+            // Bị gửi trùng đồng thời: bản kia đã được lưu. Không còn dòng nào: nháp vừa bị xoá ở máy khác (UC-14 E1)
+            Existing winner = submissions.find(command.submissionId())
+                    .orElseThrow(() -> new ConflictException("DRAFT_DELETED",
+                            "Draft was deleted while it was being submitted", null));
             return new SubmitResult(winner.submissionId(), winner.status());
         }
 
@@ -123,6 +135,23 @@ public class WritingSubmissionService implements SubmitWritingUseCase, WritingQu
         }
         trigger.gradeSoon(command.submissionId());
         return new SubmitResult(command.submissionId(), "pending");
+    }
+
+    private record Attempt(boolean stored, String status, QuotaUsage usage) {
+    }
+
+    private QuotaUsage usageOn(UUID userId, LocalDate day, ZoneId zone) {
+        return submissions.quotaUsage(userId, day.atStartOfDay(zone).toInstant(),
+                day.plusDays(1).atStartOfDay(zone).toInstant());
+    }
+
+    @Override
+    public Quota quota(UUID userId) {
+        ZoneId zone = zoneOf(userId);
+        LocalDate today = LocalDate.ofInstant(clock.now(), zone);
+        int limit = settings.requiredInt(DAILY_LIMIT_SETTING);
+        return new Quota(limit, Math.max(0, limit - usageOn(userId, today, zone).used()),
+                today.plusDays(1).atStartOfDay(zone).toInstant());
     }
 
     @Override

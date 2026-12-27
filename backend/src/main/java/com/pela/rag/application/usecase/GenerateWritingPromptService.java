@@ -33,6 +33,7 @@ import com.pela.shared.application.port.out.IdGeneratorPort;
 import com.pela.shared.application.port.out.LlmPort;
 import com.pela.shared.application.port.out.LlmPort.LlmResult;
 import com.pela.shared.application.port.out.SettingsPort;
+import com.pela.shared.application.usecase.AiRetry;
 import com.pela.shared.domain.exception.ValidationFailedException;
 import java.time.Duration;
 import java.time.Instant;
@@ -64,6 +65,7 @@ public class GenerateWritingPromptService implements GenerateWritingPromptUseCas
     static final String CACHE_TTL_DAYS_SETTING = "rag.cache.ttl_days";
     static final String MAX_BANK_SIMILARITY_SETTING = "rag.generation.max_bank_similarity";
     static final String MIN_LLM_MS_SETTING = "rag.generation.min_llm_ms";
+    static final String EMBEDDING_TIMEOUT_SETTING = "ai.embedding_timeout_ms";
 
     private static final Logger log = LoggerFactory.getLogger(GenerateWritingPromptService.class);
 
@@ -78,11 +80,13 @@ public class GenerateWritingPromptService implements GenerateWritingPromptUseCas
     private final SettingsPort settings;
     private final ClockPort clock;
     private final IdGeneratorPort ids;
+    private final AiRetry retry;
 
     public GenerateWritingPromptService(LearnerContextPort learners, PromptCachePort cache,
             WritingPromptVectorPort vectors, PromptExampleDetailsPort exampleDetails, GenerationLogPort generationLog,
             EmbeddingPort embedding, LlmPort llm, ContentFilterPort contentFilter, SettingsPort settings,
-            ClockPort clock, IdGeneratorPort ids) {
+            ClockPort clock, IdGeneratorPort ids, AiRetry retry) {
+        this.retry = retry;
         this.learners = learners;
         this.cache = cache;
         this.vectors = vectors;
@@ -165,7 +169,8 @@ public class GenerateWritingPromptService implements GenerateWritingPromptUseCas
                 PromptExamples.wordRange(examples)).isPresent()) {
             throw new Fallback(FallbackReason.INVALID_OUTPUT);
         }
-        if (!contentFilter.check(generated.promptText()).allowed()) {
+        // BR-15: mọi trường chữ của đề sinh (task_type đã được kiểm theo danh sách loại bài ở trên)
+        if (!allowed(generated.promptText()) || !allowed(generated.taskType())) {
             throw new Fallback(FallbackReason.FILTERED);
         }
         float[] promptVector = embed(generated.promptText(), TaskType.RETRIEVAL_DOCUMENT, budget);
@@ -187,10 +192,19 @@ public class GenerateWritingPromptService implements GenerateWritingPromptUseCas
                 generated.maxWords()), Source.GENERATED);
     }
 
+    private boolean allowed(String text) {
+        return text == null || text.isBlank() || contentFilter.check(text).allowed();
+    }
+
+    /** Chờ min(ai.embedding_timeout_ms, phần ngân sách còn lại); RATE_LIMITED thử lại trong ngân sách. */
     private float[] embed(String text, TaskType type, LatencyBudget budget) {
         ensureTimeLeft(budget);
         try {
-            return embedding.embed(text, type);
+            return retry.call(() -> {
+                Duration remaining = budget.remaining(clock.now());
+                Duration configured = Duration.ofMillis(settings.requiredInt(EMBEDDING_TIMEOUT_SETTING));
+                return embedding.embed(text, type, remaining.compareTo(configured) < 0 ? remaining : configured);
+            }, AiRetry.Options.rateLimitBefore(clock.now().plus(budget.remaining(clock.now()))));
         } catch (AiCallException e) {
             throw new Fallback(e.kind() == AiCallException.Kind.TIMEOUT ? FallbackReason.TIMEOUT
                     : FallbackReason.NO_EMBEDDING);
@@ -206,9 +220,17 @@ public class GenerateWritingPromptService implements GenerateWritingPromptUseCas
         if (remaining.toMillis() < settings.requiredInt(MIN_LLM_MS_SETTING)) {
             throw new Fallback(FallbackReason.BUDGET_EXHAUSTED);
         }
+        Instant deadline = clock.now().plus(remaining);
+        int minLlmMs = settings.requiredInt(MIN_LLM_MS_SETTING);
         try {
-            LlmResult<GeneratedPromptResponse> result = llm.generateJson(TEMPLATE, vars, GeneratedPromptResponse.class,
-                    remaining);
+            // RATE_LIMITED: thử lại khi còn đủ ngân sách cho một lần gọi nữa; hết thì phát đề có sẵn (BR-7)
+            LlmResult<GeneratedPromptResponse> result = retry.call(() -> {
+                Duration left = budget.remaining(clock.now());
+                if (left.toMillis() < minLlmMs) {
+                    throw new AiCallException(AiCallException.Kind.TIMEOUT, "budget exhausted before retry");
+                }
+                return llm.generateJson(TEMPLATE, vars, GeneratedPromptResponse.class, left);
+            }, AiRetry.Options.rateLimitBefore(deadline.minusMillis(minLlmMs)));
             return result.value().toDomain();
         } catch (AiCallException e) {
             throw new Fallback(switch (e.kind()) {

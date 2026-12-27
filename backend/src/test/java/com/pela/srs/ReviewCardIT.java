@@ -142,6 +142,14 @@ class ReviewCardIT extends PostgresIntegrationTest {
         assertThat(row.get("status")).isEqualTo("review");
         assertThat(row.get("next_review_date").toString()).isEqualTo("2026-12-02");
         assertThat(row.get("last_reviewed_at")).isNotNull();
+        // AS-14: thẻ ở trạng thái review được tính là từ đã học
+        assertThat(wordsMastered()).isEqualTo(1);
+        applyAnswers.apply(learner, UUID.randomUUID(), List.of(new ReviewAnswer(vocab, false, VN_2330)));
+        assertThat(wordsMastered()).isZero();
+    }
+
+    private Integer wordsMastered() {
+        return jdbc.queryForObject("SELECT words_mastered FROM user_stats WHERE user_id = ?", Integer.class, learner);
     }
 
     @Test

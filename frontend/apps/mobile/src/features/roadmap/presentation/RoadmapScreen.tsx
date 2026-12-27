@@ -94,7 +94,7 @@ export function RoadmapScreen() {
     >
       {vm.stale ? <StaleNotice online={vm.online} onRetry={() => void vm.refresh()} /> : null}
       {vm.status !== 'ready' ? (
-        <LearningStateView kind={vm.status} onRetry={() => void vm.refresh()} retrying={vm.refreshing} />
+        <LearningStateView kind={vm.status} onRetry={() => void vm.refresh()} retrying={vm.refreshing} loadingLabel={t('learning.state.loading')} />
       ) : (
         <View
           style={{ gap: theme.spacing.lg }}

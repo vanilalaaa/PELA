@@ -6,7 +6,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -62,13 +61,6 @@ public class JdbcWritingPromptVectorAdapter implements WritingPromptVectorPort {
                         SELECT * FROM candidates WHERE 1 - distance >= ? ORDER BY distance, question_id
                         """.formatted(ACTIVE_WRITING),
                 JdbcWritingPromptVectorAdapter::similar, vector, excludeQuestionId, limit, minSimilarity));
-    }
-
-    @Override
-    public Optional<String> promptText(UUID questionId) {
-        return jdbc.queryForList(
-                "SELECT question_text FROM question_bank WHERE question_id = ? AND question_purpose = 'writing_prompt'",
-                String.class, questionId).stream().findFirst();
     }
 
     @Override

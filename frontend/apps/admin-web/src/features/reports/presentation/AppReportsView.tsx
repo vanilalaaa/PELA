@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { formatDate } from '@/core/format'
+import { formatDateTime } from '@/core/format'
 import { useTableUrlState, type TableUrlSchema } from '@/core/hooks/useTableUrlState'
 import { Badge } from '@/core/ui/badge'
 import { Button } from '@/core/ui/button'
@@ -9,8 +9,8 @@ import { DataTableToolbar } from '@/core/ui/data-table/DataTableToolbar'
 import { DropdownMenuItem } from '@/core/ui/dropdown-menu'
 import { EmptyState } from '@/core/ui/empty-state'
 import { PageHeader } from '@/core/ui/page-header'
-import { isOpenAppReport } from '../application/reportActions'
-import { APP_CATEGORIES, APP_SOURCES, REPORT_SORT_FIELDS, type AppReport } from '../application/types'
+import { isOpenAppReport, screenAndVersion } from '../application/reportActions'
+import { APP_CATEGORIES, APP_SOURCES, type AppReport } from '../application/types'
 import { AppReportDrawer } from './AppReportDrawer'
 import { DismissAppReportDialog } from './DismissAppReportDialog'
 import { ReportPersonCell } from './ReportTargetCell'
@@ -18,15 +18,18 @@ import { ReportTabs } from './ReportTabs'
 import { ResolveAppReportDialog } from './ResolveAppReportDialog'
 import { useAppReportsList, useReportsParams } from './useReportsData'
 
-/** Khai báo URL của bảng báo lỗi: hằng số ngoài component. Mặc định mới nhất lên đầu; lọc theo loại, nguồn và ngày gửi. */
+/**
+ * Khai báo URL của bảng báo lỗi: hằng số ngoài component. Luôn mới nhất lên đầu (openapi không có tham số sắp xếp cho
+ * `/admin/app-reports`); lọc theo loại, nguồn và ngày gửi.
+ */
 const SCHEMA: TableUrlSchema = {
-  sortable: REPORT_SORT_FIELDS,
-  defaultSort: { field: 'createdAt', dir: 'desc' },
   selects: { category: APP_CATEGORIES, source: APP_SOURCES },
   dateRange: true,
 }
 
 const STATUS_TONE = { open: 'warning', resolved: 'success', dismissed: 'neutral' } as const
+/** Màu chữ cột Loại theo Figma 1072:85425: Lỗi đỏ, Sai nội dung vàng, Góp ý xanh. */
+const CATEGORY_TONE = { bug: 'text-coral-700', wrong_content: 'text-amber-700', suggestion: 'text-blue-700', other: 'text-gray-700' } as const
 
 /**
  * Tab "Báo lỗi ứng dụng" (UC-31): hai nhóm Chưa xử lý và Đã xử lý, mới nhất lên đầu; lọc theo loại, nguồn và ngày gửi.
@@ -39,15 +42,22 @@ export function AppReportsView() {
   const url = useTableUrlState(SCHEMA)
   const { result } = useAppReportsList(url.state, group)
   const rows = useMemo(() => result.data?.items ?? [], [result.data])
-  const counts = result.data?.counts
+  const counts = result.data?.counts ?? undefined
 
+  const screenText = (r: AppReport) => {
+    const v = screenAndVersion(r.context)
+    if (!v) return ''
+    return [v.screen, v.version ? t('reports.app.version', { version: v.version }) : null].filter(Boolean).join(' · ')
+  }
+  const screenCell = (r: AppReport) => screenText(r) || <span className="text-gray-500">{t('reports.app.noScreen')}</span>
   const columns: Column<AppReport>[] = [
-    { id: 'category', header: t('reports.app.cols.category'), cell: (r) => <span className="whitespace-nowrap font-bold">{t(`reports.app.categories.${r.category}`)}</span>, pinned: 'left' },
-    { id: 'message', header: t('reports.app.cols.message'), cell: (r) => r.message, truncate: true, width: '24rem', titleText: (r) => r.message },
-    { id: 'reporter', header: t('reports.app.cols.reporter'), cell: (r) => (r.reporter ? <ReportPersonCell person={r.reporter} /> : <span className="font-semibold text-gray-500 italic">{t('reports.app.reporterDeleted')}</span>), truncate: true, width: '16rem', titleText: (r) => r.reporter?.fullName ?? '' },
-    { id: 'source', header: t('reports.app.cols.source'), cell: (r) => t(`reports.app.sources.${r.source}`) },
-    { id: 'createdAt', header: t('reports.app.cols.sent'), cell: (r) => <span className="whitespace-nowrap">{formatDate(r.createdAt)}</span>, sortable: true },
-    ...(group === 'closed' ? [{ id: 'result', header: t('reports.app.cols.result'), cell: (r: AppReport) => <Badge tone={STATUS_TONE[r.status]}>{t(`reports.app.status.${r.status}`)}</Badge> }] : []),
+    // Thứ tự cột theo Figma 1072:85425 (GAP-128); nội dung báo lỗi xem trong drawer.
+    { id: 'reporter', header: t('reports.app.cols.reporter'), cell: (r) => (r.reporter ? <ReportPersonCell person={r.reporter} /> : <span className="font-semibold text-gray-500 italic">{t('reports.app.reporterDeleted')}</span>), truncate: true, width: '16rem', titleText: (r) => r.reporter?.fullName ?? '', pinned: 'left' },
+    { id: 'category', header: t('reports.app.cols.category'), cell: (r) => <span className={`whitespace-nowrap font-bold ${CATEGORY_TONE[r.category]}`}>{t(`reports.app.categories.${r.category}`)}</span> },
+    { id: 'source', header: t('reports.app.cols.source'), cell: (r) => <span className="whitespace-nowrap">{t(`reports.app.sources.${r.source}`)}</span> },
+    { id: 'screen', header: t('reports.app.cols.screen'), cell: (r) => screenCell(r), truncate: true, width: '14rem', titleText: (r) => screenText(r) },
+    { id: 'createdAt', header: t('reports.app.cols.sent'), cell: (r) => <span className="whitespace-nowrap">{formatDateTime(r.createdAt)}</span> },
+    { id: 'status', header: t('reports.app.cols.status'), cell: (r: AppReport) => <Badge tone={STATUS_TONE[r.status]}>{t(`reports.app.status.${r.status}`)}</Badge> },
     {
       id: 'open',
       header: '',

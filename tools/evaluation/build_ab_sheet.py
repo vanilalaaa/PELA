@@ -88,6 +88,9 @@ def write(items, out_dir):
 
 
 def main(argv=None):
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")  # Windows mặc định cp1252, in tiếng Việt sẽ lỗi
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--rag", required=True, help="generated.csv")
     parser.add_argument("--bank", default="docs/content/writing")

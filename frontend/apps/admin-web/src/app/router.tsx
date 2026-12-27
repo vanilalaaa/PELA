@@ -6,10 +6,6 @@ import { LearnersPage } from '@/features/learners/presentation/LearnersPage'
 import { LearnerDetailPage } from '@/features/learners/presentation/LearnerDetailPage'
 import { AdminsPage } from '@/features/admins/presentation/AdminsPage'
 import { ProfilePage } from '@/features/profile/presentation/ProfilePage'
-import { RoadmapPage } from '@/features/roadmap/presentation/RoadmapPage'
-import { RoadmapImportPage } from '@/features/roadmap/presentation/RoadmapImportPage'
-import { TopicDetailPage } from '@/features/roadmap/presentation/TopicDetailPage'
-import { SurveyMappingPage } from '@/features/roadmap/presentation/SurveyMappingPage'
 import { QuestionBankPage } from '@/features/question-bank/presentation/QuestionBankPage'
 import { QuestionBankNewPage } from '@/features/question-bank/presentation/QuestionBankNewPage'
 import { ListeningClipEditPage } from '@/features/question-bank/presentation/ListeningClipEditPage'
@@ -70,10 +66,6 @@ export const appRoutes: RouteObject[] = [
           { path: 'learners/:userId', element: <LearnerDetailPage />, handle: h({ titleKey: 'pages.learnerDetail', nav: 'learners', child: true }) },
           { path: 'admins', element: <AdminsPage />, handle: h({ titleKey: 'pages.admins', nav: 'admins' }) },
           { path: 'profile', element: <ProfilePage />, handle: h({ titleKey: 'pages.profile' }) },
-          { path: 'roadmap', element: <RoadmapPage />, handle: h({ titleKey: 'pages.roadmap', nav: 'roadmap' }) },
-          { path: 'roadmap/import', element: <RoadmapImportPage />, handle: h({ titleKey: 'pages.roadmapImport', nav: 'roadmap', child: true }) },
-          { path: 'roadmap/topics/:topicId', element: <TopicDetailPage />, handle: h({ titleKey: 'pages.topicDetail', nav: 'roadmap', child: true }) },
-          { path: 'roadmap/survey-mapping', element: <SurveyMappingPage />, handle: h({ titleKey: 'pages.surveyMapping', nav: 'roadmap', child: true }) },
           { path: 'question-bank', element: <QuestionBankPage />, handle: h({ titleKey: 'pages.questionBank', nav: 'questionBank' }) },
           { path: 'question-bank/new/listening', element: <ListeningImportPage />, handle: h({ titleKey: 'listening.newTitle', nav: 'questionBank', child: true }) },
           { path: 'question-bank/listening/:itemId', element: <ListeningClipEditPage />, handle: h({ titleKey: 'listening.edit.title', nav: 'questionBank', child: true }) },

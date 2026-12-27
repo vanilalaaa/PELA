@@ -7,7 +7,7 @@ sequenceDiagram
     participant GAM as Star / Streak / Badge policies
     participant DB as Supabase PostgreSQL
     L->>App: Finish all items
-    App->>API: POST /v1/challenges/{id}/complete (raw answers, client-generated ids)
+    App->>API: POST /v1/challenge/{sessionId}/complete (raw answers, client-generated ids)
     API->>DB: Load session and items, check ownership (SEC-4)
     alt Session already completed
         API-->>App: Previous summary, nothing recomputed (UC-08 E1)

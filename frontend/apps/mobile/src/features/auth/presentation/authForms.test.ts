@@ -4,14 +4,18 @@ import {
   isResetExpired,
   loginSchema,
   mapForgotError,
+  mapGoogleLoginError,
   mapLoginError,
   mapOtpError,
   mapRegisterError,
   mapResetError,
   registerSchema,
   resetDeadline,
+  resendButton,
+  resendLinkText,
   resetSchema,
 } from './authForms';
+import { GoogleSignInError } from '../application';
 
 const VALID = { fullName: 'Trần Thuỳ Linh', email: 'linh@pela.vn', password: 'Abcdef12', confirmPassword: 'Abcdef12' };
 /** Lỗi đầu tiên của mỗi ô (giống zodResolver: mỗi ô hiện một lỗi). */
@@ -130,7 +134,27 @@ describe('quên mật khẩu (UC-01 2.0.A2, Auth.Recover)', () => {
       fieldErrors: { email: 'invalidValue' },
     });
     expect(mapForgotError({ status: 0, code: 'NETWORK_ERROR' }).alert.key).toBe('network');
-    expect(mapForgotError({ status: 503, code: 'AUTH_PROVIDER_UNAVAILABLE' }).alert.key).toBe('providerUnavailable');
+    expect(mapForgotError({ status: 503, code: 'AUTH_PROVIDER_UNAVAILABLE' }).alert.key).toBe('serviceBusy');
+    expect(mapForgotError({ status: 503, code: 'SERVICE_UNAVAILABLE' }).alert.key).toBe('serviceBusy');
+  });
+
+  it('mapForgotError: OTP_RESEND_TOO_SOON có câu riêng, không khẳng định mã cũ còn hạn', () => {
+    const tooSoon = { status: 429, code: 'OTP_RESEND_TOO_SOON', details: { retryAfterSeconds: 45 }, retryAfterSec: 45 };
+    expect(mapForgotError(tooSoon)).toEqual({ alert: { key: 'resendTooSoon' }, fieldErrors: {} });
+  });
+
+  it('resendButton: khóa khi đang gửi hoặc còn giây chờ, mở khi hết giờ', () => {
+    expect(resendButton(0, false)).toEqual({ disabled: false, label: 'resend' });
+    expect(resendButton(45, false)).toEqual({ disabled: true, label: 'wait' });
+    expect(resendButton(45, true)).toEqual({ disabled: true, label: 'resending' });
+    expect(resendButton(0, true)).toEqual({ disabled: true, label: 'resending' });
+  });
+
+  it('resendLinkText: nhãn theo trạng thái nút; đang chờ (kể cả gần 1 giờ) ghi phút:giây', () => {
+    expect(resendLinkText(resendButton(0, false), 0)).toEqual({ key: 'auth.otp.resend' });
+    expect(resendLinkText(resendButton(45, true), 45)).toEqual({ key: 'auth.otp.resending' });
+    expect(resendLinkText(resendButton(45, false), 45)).toEqual({ key: 'auth.otp.resendIn', time: '0:45' });
+    expect(resendLinkText(resendButton(3300, false), 3300)).toEqual({ key: 'auth.otp.resendIn', time: '55:00' });
   });
 
   it('mapOtpError: INVALID_OTP (sai hoặc hết hạn) → invalidOtp', () => {
@@ -157,5 +181,34 @@ describe('quên mật khẩu (UC-01 2.0.A2, Auth.Recover)', () => {
     expect(isResetExpired(deadline, now + 600_000)).toBe(true);
     expect(isResetExpired('not-a-date', now)).toBe(true);
     expect(resetDeadline(now, -5)).toBe('2026-11-18T10:00:00.000Z');
+  });
+});
+
+describe('mapGoogleLoginError (UC-01 3.0, POST /auth/social-login)', () => {
+  it('lỗi phía Google: đang có lần đăng nhập khác thì không báo; Play Services, mạng, cấu hình, khác', () => {
+    expect(mapGoogleLoginError(new GoogleSignInError('inProgress'))).toBeNull();
+    expect(mapGoogleLoginError(new GoogleSignInError('playServices'))).toEqual({ key: 'googlePlayServices' });
+    expect(mapGoogleLoginError(new GoogleSignInError('network'))).toEqual({ key: 'network' });
+    expect(mapGoogleLoginError(new GoogleSignInError('config'))).toEqual({ key: 'googleConfig' });
+    expect(mapGoogleLoginError(new GoogleSignInError('unknown'))).toEqual({ key: 'unknown' });
+  });
+  it('mã server: token bị từ chối, đình chỉ, chờ xóa, mạng, giới hạn, Supabase lỗi', () => {
+    expect(mapGoogleLoginError({ status: 401, code: 'INVALID_SOCIAL_TOKEN' })).toEqual({ key: 'googleRejected' });
+    expect(mapGoogleLoginError({ status: 403, code: 'ACCOUNT_SUSPENDED', details: { reason: 'Spam', suspendedUntil: null } })).toEqual({
+      key: 'suspended',
+      reason: 'Spam',
+      suspendedUntil: null,
+    });
+    expect(mapGoogleLoginError({ status: 403, code: 'ACCOUNT_PENDING_DELETION', details: { deletionScheduledAt: '2026-12-01T00:00:00Z' } })).toEqual({
+      key: 'pendingDeletion',
+      deletionScheduledAt: '2026-12-01T00:00:00Z',
+    });
+    expect(mapGoogleLoginError({ status: 0, code: 'NETWORK' })).toEqual({ key: 'network' });
+    expect(mapGoogleLoginError({ status: 429, code: 'TOO_MANY_REQUESTS' })).toMatchObject({ key: 'tooManyRequests' });
+    expect(mapGoogleLoginError({ status: 503, code: 'AUTH_PROVIDER_UNAVAILABLE' })).toEqual({ key: 'providerUnavailable' });
+    expect(mapGoogleLoginError({ status: 422, code: 'VALIDATION_FAILED' })).toEqual({ key: 'unknown' });
+    // Lỗi JavaScript (call() không còn đổi thành lỗi mạng): câu lỗi chung, không phải "không kết nối được máy chủ".
+    expect(mapGoogleLoginError(new TypeError("Cannot read property 'x' of undefined"))).toEqual({ key: 'unknown' });
+    expect(mapLoginError(new TypeError('x')).alert).toEqual({ key: 'unknown' });
   });
 });

@@ -1,4 +1,14 @@
-import { REPORT_ALREADY_OPEN, REQUEST_PENDING, type FriendRequests, type ReportReason, type Relation, type UserCard } from './types';
+import {
+  ALREADY_FRIENDS,
+  REPORT_ALREADY_OPEN,
+  REQUEST_ACTION_NOT_ALLOWED,
+  REQUEST_NOT_PENDING,
+  REQUEST_PENDING,
+  type FriendRequests,
+  type ReportReason,
+  type Relation,
+  type UserCard,
+} from './types';
 
 /** Độ dài tối đa ghi chú báo cáo "Khác" (UC-26, Friend.Report). */
 export const REPORT_NOTE_MAX = 200;
@@ -71,13 +81,19 @@ export function withAccepted(friends: UserCard[], r: FriendRequests, requestId: 
 
 export const withoutFriend = (friends: UserCard[], userId: string) => friends.filter((f) => f.userId !== userId);
 
-export type SocialError = 'offline' | 'duplicate' | 'reportPending' | 'notFound' | 'invalid' | 'unknown';
+export type SocialError = 'offline' | 'duplicate' | 'reportPending' | 'alreadyFriends' | 'requestHandled' | 'notAllowed' | 'notFound' | 'invalid' | 'unknown';
+
+/** Quan hệ đã đổi ở nơi khác (lời mời đã xử lý, đã là bạn): dữ liệu trên màn đã cũ, tải lại thay vì chỉ hoàn tác. */
+export const needsRefresh = (kind: SocialError): boolean => kind === 'requestHandled' || kind === 'alreadyFriends';
 
 export function mapSocialError(e: unknown): SocialError {
   const err = e as { status?: number; code?: string } | null;
   if (err?.status === 0) return 'offline';
   if (err?.code === REPORT_ALREADY_OPEN) return 'reportPending';
   if (err?.code === REQUEST_PENDING) return 'duplicate';
+  if (err?.code === ALREADY_FRIENDS) return 'alreadyFriends';
+  if (err?.code === REQUEST_NOT_PENDING) return 'requestHandled';
+  if (err?.code === REQUEST_ACTION_NOT_ALLOWED) return 'notAllowed';
   if (err?.status === 404) return 'notFound';
   if (err?.status === 422) return 'invalid';
   return 'unknown';

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.pela.support.PostgresIntegrationTest;
 import com.pela.writing.application.port.in.PickCuratedPromptUseCase;
+import com.pela.writing.application.port.in.WritingTopicsUseCase;
 import com.pela.writing.application.port.in.PickCuratedPromptUseCase.CuratedPrompt;
 import java.util.HashSet;
 import java.util.List;
@@ -22,6 +23,9 @@ class CuratedPromptIT extends PostgresIntegrationTest {
 
     @Autowired
     PickCuratedPromptUseCase curated;
+
+    @Autowired
+    private WritingTopicsUseCase writingTopics;
 
     private UUID admin;
     private UUID learner;
@@ -102,6 +106,27 @@ class CuratedPromptIT extends PostgresIntegrationTest {
 
         assertThat(suggestions).extracting(CuratedPrompt::questionId).containsExactly(p2, p3, p1);
         assertThat(suggestions).extracting(CuratedPrompt::done).containsExactly(false, false, true);
+    }
+
+    @Test
+    void topicsWithActivePromptsPutTheLearnersInterestsFirst() {
+        submit(p1, "graded", "2026-10-10T00:00:00Z");
+        submit(p1, "graded", "2026-10-11T00:00:00Z"); // cùng đề chỉ tính một lần
+        submit(p2, "pending", "2026-10-11T00:00:00Z");
+        String mine = "zz" + UUID.randomUUID().toString().substring(0, 8);
+        String liked = topic;
+        topic = mine;
+        insertPrompt("liked", "email", "active", "2026-10-01T00:00:00Z");
+        topic = liked + "-retired";
+        insertPrompt("gone", "email", "retired", "2026-10-01T00:00:00Z");
+        jdbc.update("INSERT INTO learner_profile (user_id, interests) VALUES (?, ARRAY[?]) "
+                + "ON CONFLICT (user_id) DO UPDATE SET interests = EXCLUDED.interests", learner, mine);
+
+        var topics = writingTopics.topics(learner);
+
+        assertThat(topics.get(0)).isEqualTo(new WritingTopicsUseCase.TopicItem(mine, 1, 0, true));
+        assertThat(topics).contains(new WritingTopicsUseCase.TopicItem(liked, 3, 1, false));
+        assertThat(topics).extracting(WritingTopicsUseCase.TopicItem::topic).doesNotContain(topic);
     }
 
     private UUID createUser() {

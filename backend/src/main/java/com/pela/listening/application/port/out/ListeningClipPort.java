@@ -56,15 +56,34 @@ public interface ListeningClipPort {
 
     Optional<StoredClip> find(UUID clipId);
 
-    List<ClipSummary> page(String status,
-            String topic, String cefrLevel, String q, int offset, int limit);
+    /** @param sortField thuộc ListeningClipAdminUseCase.SORT_FIELDS; giá trị trống luôn xếp cuối */
+    List<ClipSummary> page(String status, String topic, String cefrLevel, String q, String sortField,
+            boolean ascending, int offset, int limit);
 
     long count(String status, String topic, String cefrLevel, String q);
 
     /** Thêm bài nghe + câu hỏi với order_index = max + 1 trong (cefr_level, topic); trả order_index. */
     int insert(NewClip clip);
 
+    /**
+     * Đặt lại {@code order_index} = 1..n theo {@code clipIds} cho các bài published của nhóm; bài retired xếp sau, giữ thứ tự
+     * cũ. Khoá nhóm trong transaction. Trả thứ tự published trước khi đổi; rỗng (không ghi gì) khi {@code clipIds} không
+     * đúng bằng tập bài published của nhóm.
+     */
+    Optional<List<UUID>> reorder(String topic, String cefrLevel, List<UUID> clipIds);
+
+    /** Chuyển bài (kèm câu hỏi) sang cuối nhóm {@code topic + cefrLevel}; nhóm cũ dồn {@code order_index} liền mạch. */
+    void move(UUID clipId, String topic, String cefrLevel);
+
+    /**
+     * Khoá việc sửa bài này tới hết transaction hiện tại. Phải gọi trước khi khoá nhóm ({@link #move}) để không khoá chéo.
+     */
+    void lockForEdit(UUID clipId);
+
     void update(UUID clipId, ClipChange change, List<QuestionChange> questions);
+
+    /** id → tiêu đề bài nghe (nhãn đối tượng ở nhật ký, API-70); id không còn thì không có khoá. */
+    java.util.Map<UUID, String> titles(java.util.Collection<UUID> clipIds);
 
     /** Retire bài nghe và câu hỏi của nó; không xoá gì (BR-34). */
     void retire(UUID clipId, Instant at);

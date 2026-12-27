@@ -14,6 +14,7 @@ erDiagram
         varchar cefr_level
         varchar timezone
         int failed_login_count
+        timestamptz failed_login_window_started_at
         timestamptz locked_until
         timestamptz suspended_until
         varchar suspend_reason
@@ -33,6 +34,9 @@ erDiagram
         uuid created_by FK
         timestamptz created_at
         timestamptz finished_at
+        timestamptz retry_at
+        timestamptz source_deleted_at
+        timestamptz draft_audio_deleted_at
     }
     LISTENING_CLIP {
         uuid clip_id PK
@@ -88,6 +92,17 @@ erDiagram
         uuid user_id PK,FK
         timestamptz served_at PK
     }
+    RAG_GENERATION_LOG {
+        uuid log_id PK
+        uuid user_id FK
+        varchar topic
+        varchar cefr_level
+        varchar outcome
+        varchar reason
+        numeric top1_similarity
+        int latency_ms
+        timestamptz created_at
+    }
     LISTENING_SESSION {
         uuid session_id PK
         uuid user_id FK
@@ -119,6 +134,7 @@ erDiagram
     QUESTION_BANK ||--o{ RAG_QUESTION_CACHE : "source_template_id"
     RAG_QUESTION_CACHE ||--o{ RAG_CACHE_SERVE : "cache_id"
     USERS ||--o{ RAG_CACHE_SERVE : "user_id"
+    USERS ||--o{ RAG_GENERATION_LOG : "user_id"
     USERS ||--o{ LISTENING_SESSION : "user_id"
     LISTENING_CLIP ||--o{ LISTENING_SESSION : "clip_id"
     LISTENING_SESSION ||--o{ LISTENING_ATTEMPT : "session_id"

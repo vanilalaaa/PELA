@@ -1,0 +1,30 @@
+flowchart LR
+    subgraph U["Thiết bị người dùng"]
+        M["Mobile app (Android)<br/>SQLite trên máy, outbox"]
+        W["Trình duyệt desktop<br/>Admin web portal (SPA)"]
+    end
+    subgraph S["Máy chủ ứng dụng"]
+        ST["Static hosting<br/>bản build Admin web"]
+        B["Google Cloud Run, 1 instance<br/>Docker image pela-backend<br/>REST /v1 + job nền"]
+    end
+    subgraph SB["Supabase (dịch vụ quản lý)"]
+        DB[("PostgreSQL 17<br/>+ pgvector")]
+        AU["Supabase Auth<br/>(JWT, Google)"]
+        SG["Supabase Storage<br/>(audio, ảnh, tệp nhập)"]
+    end
+    subgraph X["Dịch vụ bên ngoài"]
+        G["Google Gemini API"]
+        F["FCM"]
+        E["Máy chủ SMTP"]
+    end
+    W -.->|"tải SPA"| ST
+    W -->|"HTTPS + JWT<br/>/v1/auth, /v1/admin"| B
+    M -->|"HTTPS + JWT<br/>/v1, /v1/sync"| B
+    B -->|"JDBC"| DB
+    B -->|"REST, JWKS"| AU
+    B -->|"REST"| SG
+    B -->|"HTTPS"| G
+    B -->|"HTTPS"| F
+    B -->|"SMTP"| E
+    W -.->|"tải lên (signed URL)"| SG
+    M -.->|"tải audio, ảnh"| SG

@@ -7,6 +7,7 @@ import com.pela.writing.domain.PromptCandidate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.Random;
 import java.util.random.RandomGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -20,7 +21,8 @@ public class PickCuratedPromptService implements PickCuratedPromptUseCase {
 
     @Autowired
     public PickCuratedPromptService(CuratedPromptPort prompts) {
-        this(prompts, RandomGenerator.getDefault());
+        // Không dùng RandomGenerator.getDefault(): cần module jdk.random, bản JRE trong Docker image không có
+        this(prompts, new Random());
     }
 
     PickCuratedPromptService(CuratedPromptPort prompts, RandomGenerator random) {

@@ -1,7 +1,11 @@
 import React from 'react';
 import { useTheme } from '../theme';
 import { IconLayers } from './IconLayers';
-import { uiIconData, type UIIconName } from './uiIconData';
+import { extraIconData } from './extraIconData';
+import { uiIconData } from './uiIconData';
+
+const allIcons = { ...uiIconData, ...extraIconData };
+export type UIIconName = keyof typeof allIcons;
 
 export interface UIIconProps {
   name: UIIconName;
@@ -14,5 +18,5 @@ export interface UIIconProps {
 /** Glyph giao diện đơn sắc (Figma UIIcon). Màu đi qua `currentColor` nên đổi bằng prop `color`. */
 export function UIIcon({ name, size = 24, color }: UIIconProps) {
   const theme = useTheme();
-  return <IconLayers layers={uiIconData[name]} size={size} color={color ?? theme.colors.textSecondary} />;
+  return <IconLayers layers={allIcons[name]} size={size} color={color ?? theme.colors.textSecondary} />;
 }

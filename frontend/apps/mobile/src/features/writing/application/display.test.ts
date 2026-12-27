@@ -43,8 +43,9 @@ describe('submissionTitle: tên hiển thị của bài', () => {
 });
 
 describe('normalizeTitle', () => {
-  it('cắt tối đa 80 ký tự, gộp khoảng trắng, rỗng thì null', () => {
-    expect(normalizeTitle('a'.repeat(100))).toHaveLength(TITLE_MAX);
+  it('cắt tối đa 100 ký tự theo openapi, gộp khoảng trắng, rỗng thì null', () => {
+    expect(TITLE_MAX).toBe(100);
+    expect(normalizeTitle('a'.repeat(120))).toHaveLength(TITLE_MAX);
     expect(normalizeTitle(' a \n b ')).toBe('a b');
     expect(normalizeTitle('   ')).toBeNull();
     expect(normalizeTitle(null)).toBeNull();

@@ -1,9 +1,9 @@
-[PELA] Tài khoản của bạn đã bị khoá
-Xin chào {{name}},
+Tài khoản PELA của bạn đã bị khoá vĩnh viễn
+PELA - Tài khoản của bạn đã bị khoá vĩnh viễn
 
-Tài khoản PELA của bạn đã bị khoá vĩnh viễn.
+Tài khoản PELA {{email}} đã bị quản trị viên khoá do vi phạm quy định sử dụng.
+
 Lý do: {{reason}}
+Thời hạn: Vĩnh viễn
 
-Nếu bạn cho rằng đây là nhầm lẫn, hãy trả lời email này.
-
-PELA
+Nếu bạn cho rằng đây là nhầm lẫn, hãy trả lời email này hoặc liên hệ {{SUPPORT_EMAIL}}.

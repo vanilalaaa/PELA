@@ -12,7 +12,8 @@ import type { RootStackParamList } from '../../../app/navigation/types';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
 import { capitalize, countKinds, highlight, vocabOf } from '../application/lessonView';
 import type { LessonCardItem, LessonQuestionItem } from '../application/types';
-import { BlankSentence, FeedbackSheet, LessonTopBar, LetterTiles, ListenPanel, QuestionHeader, SpeakerButton, WordCard } from './LessonParts';
+import { BlankSentence, LessonTopBar, LetterTiles, ListenPanel, PromptCard, QuestionHeader, SpeakerButton, WordCard } from '../../practice/presentation/QuestionParts';
+import { FeedbackSheet } from './LessonParts';
 import { useLessonViewModel } from './useLessonViewModel';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -32,7 +33,7 @@ export function LessonScreen() {
   const vm = useLessonViewModel(lessonId, (content, r) =>
     nav.replace('LessonResult', {
       lessonId,
-      lessonTitle: content.title,
+      lessonOrder: content.lessonOrder,
       sessionId: r.sessionId,
       from,
       correct: r.correct,
@@ -83,7 +84,12 @@ export function LessonScreen() {
           renderIcon={(c, s) => <UIIcon name="Close" size={s} color={c} />}
           onPress={() => nav.goBack()}
         />
-        <LearningStateView kind={vm.error ?? 'loading'} onRetry={vm.retry} offlineBody={t('lesson.offlineBody')} />
+        {vm.error === 'locked' || vm.error === 'notFound' ? (
+          // Thử lại không đổi được kết quả: chỉ báo lý do, người học quay lại Lộ trình.
+          <LearningStateView kind="unknown" errorBody={t(`lesson.error.${vm.error}`)} />
+        ) : (
+          <LearningStateView kind={vm.error ?? 'loading'} onRetry={vm.retry} offlineBody={t('lesson.offlineBody')} />
+        )}
       </Screen>
     );
   }
@@ -111,7 +117,7 @@ export function LessonScreen() {
               {t('lesson.intro.topic', { order: content.topicOrder, name: content.topicName })}
             </Text>
             <Text style={[theme.typeScale.display, styles.centerText, { color: theme.colors.textPrimary }]} accessibilityRole="header">
-              {t('lesson.intro.title', { order: content.lessonOrder, title: content.title })}
+              {t('lesson.intro.title', { order: content.lessonOrder })}
             </Text>
             <Text style={[theme.typeScale.body, styles.centerText, { color: theme.colors.textTertiary }]}>
               {t('lesson.intro.subtitle', { order: content.lessonOrder, count: content.lessonCount })}
@@ -138,7 +144,7 @@ export function LessonScreen() {
     // Đang nộp (finishing) hoặc vừa xong.
     return (
       <Screen>
-        <LearningStateView kind="loading" />
+        <LearningStateView kind="loading" loadingLabel={t('lesson.submitting')} />
       </Screen>
     );
   }
@@ -147,9 +153,10 @@ export function LessonScreen() {
     return (
       <Screen
         contentStyle={styles.gap16}
+        footerDivider
         footer={<Button label={t('lesson.card.next')} size="lg" fullWidth onPress={vm.nextCard} testID="lesson-next-card" />}
       >
-        <LessonTopBar progress={vm.progress} counter={`${vm.number.n}/${vm.number.total}`} onClose={askExit} />
+        <LessonTopBar progress={vm.progress} position={vm.number.n} total={vm.number.total} onClose={askExit} />
         <FlashcardView item={item} playing={vm.playing} onPlay={(r) => void vm.play(item.vocab.audioUrl, r)} />
         {exitDialog}
       </Screen>
@@ -160,21 +167,22 @@ export function LessonScreen() {
     <View style={styles.flex}>
       <Screen
         contentStyle={styles.gap16}
+        footerDivider
         footer={
           vm.feedback ? null : (
             <Button label={t('lesson.check')} size="lg" fullWidth disabled={!vm.canCheck} onPress={vm.check} testID="lesson-check" />
           )
         }
       >
-        <LessonTopBar progress={vm.progress} onClose={askExit} />
+        <LessonTopBar progress={vm.progress} position={vm.number.n} total={vm.number.total} onClose={askExit} />
         <QuestionHeader
-          eyebrow={t('lesson.question.eyebrow', { n: vm.number.n, total: vm.number.total, type: t(`lesson.type.${item.type}`) })}
+          eyebrow={t('lesson.question.eyebrow', { topic: vm.content?.topicName ?? '', order: vm.content?.lessonOrder ?? 0 })}
           title={t(`lesson.question.title.${item.type}`)}
         />
         <QuestionBody vm={vm} item={item} contentVocab={vocabOf(content, item.vocabId)} />
       </Screen>
       {vm.feedback ? (
-        <FeedbackSheet outcome={vm.feedback.outcome} explanation={vm.feedback.item.explanation} onContinue={vm.continueAfterFeedback} />
+        <FeedbackSheet outcome={vm.feedback.outcome} item={vm.feedback.item} answer={vm.feedback.answer} onContinue={vm.continueAfterFeedback} />
       ) : null}
       {exitDialog}
     </View>
@@ -257,15 +265,6 @@ function QuestionBody({
   }
 }
 
-function PromptCard({ text }: { text: string }) {
-  const theme = useTheme();
-  return (
-    <View style={[styles.promptCard, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface }]}>
-      <Text style={[theme.typeScale.h1, styles.centerText, { color: theme.colors.textBrand }]}>{text}</Text>
-    </View>
-  );
-}
-
 /** 19 Thẻ từ mới: chip "TỪ MỚI", minh hoạ, từ, loa + loa chậm 0.5x, IPA · loại từ, nghĩa, ví dụ. */
 function FlashcardView({ item, playing, onPlay }: { item: LessonCardItem; playing: boolean; onPlay: (rate: number) => void }) {
   const { t } = useTranslation();
@@ -346,5 +345,4 @@ const styles = StyleSheet.create({
   wordRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   exampleCard: { gap: 8, padding: 16, borderRadius: 20 },
   slowBadge: { position: 'absolute', left: 6, top: 34, height: 18, paddingHorizontal: 6, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  promptCard: { padding: 20, borderRadius: 20, alignItems: 'center' },
 });

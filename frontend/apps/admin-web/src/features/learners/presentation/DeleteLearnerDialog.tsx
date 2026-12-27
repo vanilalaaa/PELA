@@ -19,7 +19,7 @@ import { useInvalidateLearners } from './useLearnersData'
 
 /**
  * Xóa từng tài khoản (UC-16 bước 5, BR-33, ADMIN-FLOW-4). Nêu hệ quả (đăng xuất mọi thiết bị, ẩn ngay, xóa vĩnh viễn sau
- * `graceDays` ngày do server trả, không hoàn tác) và yêu cầu nhập đúng email; nút Xóa khóa tới khi khớp. Không có xóa hàng loạt.
+ * `graceDays` ngày do server trả; server chưa trả số ngày (API-73) thì nói chung chung, không hoàn tác) và yêu cầu nhập đúng email; nút Xóa khóa tới khi khớp. Không có xóa hàng loạt.
  */
 export function DeleteLearnerDialog({ target, graceDays, onClose }: { target: Learner | null; graceDays: number | null; onClose: () => void }) {
   return (
@@ -42,7 +42,7 @@ function DeleteBody({ learner, graceDays, onClose }: { learner: Learner; graceDa
     mutationFn: () => learners.remove(learner),
     onSuccess: (out) => {
       void invalidate()
-      notify.success(t('learners.delete.done', { name: learner.fullName, date: formatDate(out.deletionScheduledAt) }))
+      notify.success(out.deletionScheduledAt ? t('learners.delete.done', { name: learner.fullName, date: formatDate(out.deletionScheduledAt) }) : t('learners.delete.doneNoDate', { name: learner.fullName }))
       onClose()
     },
     onError: (e) => setError(learnerFailureText(mapLearnerError(e), t)),
@@ -60,7 +60,7 @@ function DeleteBody({ learner, graceDays, onClose }: { learner: Learner; graceDa
   return (
     <DialogContent onEscapeKeyDown={block} onPointerDownOutside={block} onInteractOutside={block} aria-busy={pending} className="w-130 max-w-[calc(100vw-2rem)]">
       <DialogTitle className="font-display text-heading font-bold text-gray-900">{t('learners.delete.title')}</DialogTitle>
-      <DialogDescription className="text-gray-700">{t('learners.delete.body', { name: learner.fullName, days: graceDays ?? '' })}</DialogDescription>
+      <DialogDescription className="text-gray-700">{graceDays === null ? t('learners.delete.bodyNoDays') : t('learners.delete.body', { name: learner.fullName, days: graceDays })}</DialogDescription>
       <form
         className="flex flex-col gap-3.5"
         noValidate

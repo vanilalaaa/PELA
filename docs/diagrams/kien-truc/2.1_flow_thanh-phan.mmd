@@ -1,0 +1,26 @@
+flowchart LR
+    subgraph CL["Client"]
+        M["Mobile app<br/>React Native + WatermelonDB<br/>(offline-first)"]
+        W["Admin web portal<br/>React + TypeScript"]
+    end
+    subgraph BE["Backend: Java 21, Spring Boot 3 (modular monolith)"]
+        API["REST API /v1<br/>kiểm tra JWT, trạng thái tài khoản, quyền Admin"]
+        MOD["Module nghiệp vụ<br/>identity, onboarding, assessment, roadmap, srs,<br/>challenge, writing, rag, listening, gamification,<br/>social, notification, sync, admin, platform"]
+        JOB["Job nền<br/>chấm Writing, nhập nội dung, bảng xếp hạng,<br/>nhắc học, tự mở khoá, dọn dữ liệu"]
+    end
+    subgraph EXT["Dịch vụ ngoài"]
+        SB[("Supabase<br/>PostgreSQL + pgvector, Auth, Storage")]
+        G["Google Gemini<br/>Flash, Embedding, TTS"]
+        F["FCM (Android)"]
+        E["Email (SMTP)"]
+    end
+    M -->|"HTTPS + JWT<br/>(gồm cả đăng nhập)"| API
+    W -->|"HTTPS + JWT<br/>(gồm cả đăng nhập)"| API
+    API --> MOD
+    JOB --> MOD
+    MOD --> SB
+    MOD --> G
+    MOD --> F
+    MOD --> E
+    M -.->|"tải audio, ảnh"| SB
+    W -.->|"tải tệp lên (signed URL)"| SB

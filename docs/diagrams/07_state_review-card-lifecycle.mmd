@@ -1,15 +1,16 @@
 stateDiagram-v2
-    [*] --> New: vocabulary graduates from a passed Topic (BR-20), or misused word pushed by Writing (BR-9)
-    New --> Learning: first review attempt
-    Learning --> Learning: incorrect answer, EF decreased per SM-2 formula, Section 3.2, consecutive incorrect count increases by 1
-    Learning --> Review: correct answer, interval promoted per SM-2, consecutive incorrect count resets to 0
-    Review --> Review: correct answer, interval increases, consecutive incorrect count resets to 0
-    Review --> Learning: re-enters short-interval learning steps
-    Review --> Lapsed: incorrect answer, EF decreased, repetition reset, consecutive incorrect count increases by 1
-    Review --> Mastered: repetition_count >= 5 and interval_days >= 21
-    Lapsed --> Learning: re-enters short-interval learning steps
-    Mastered --> Lapsed: incorrect answer on periodic recall check
-    Mastered --> [*]: archived after long-term retention window
+    [*] --> New: vocabulary graduates from a<br/>passed Topic (BR-20), or<br/>misused word pushed by Writing<br/>(BR-9)
+    New --> Learning: first review answered<br/>incorrectly
+    New --> Review: first review answered<br/>correctly
+    Learning --> Learning: incorrect answer, EF decreased<br/>per SM-2 formula, Section<br/>3.7.2, consecutive incorrect<br/>count increases by 1
+    Learning --> Review: correct answer, interval<br/>promoted per SM-2, consecutive<br/>incorrect count resets to 0
+    Review --> Review: correct answer, interval<br/>increases, consecutive<br/>incorrect count resets to 0
+    Review --> Lapsed: incorrect answer, EF decreased,<br/>repetition reset, consecutive<br/>incorrect count increases by 1
+    Review --> Mastered: repetition_count >= 5 and<br/>interval_days >= 21
+    Lapsed --> Review: correct answer (interval<br/>restarts at 1 day), consecutive<br/>incorrect count resets to 0
+    Lapsed --> Lapsed: incorrect answer, consecutive<br/>incorrect count increases by 1
+    Mastered --> Mastered: correct answer, interval<br/>increases
+    Mastered --> Lapsed: incorrect answer on periodic<br/>recall check
     note left of New
         Card is scheduled into Daily/Weekly Challenge as a
         "weak vocabulary" item

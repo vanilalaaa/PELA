@@ -106,15 +106,15 @@ public class JdbcLessonSessionAdapter implements LessonSessionPort {
 
     @Override
     public void logAnswers(UUID userId, UUID lessonId, List<LoggedAnswer> answers) {
-        for (LoggedAnswer a : answers) {
-            jdbc.update("""
-                    INSERT INTO answer_log (answer_id, user_id, context_type, context_id, vocab_id, attempt_no, is_correct,
-                        answered_at, question_type, question_payload, user_answer)
-                    VALUES (?, ?, 'lesson', ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb)
-                    ON CONFLICT (answer_id) DO NOTHING
-                    """, a.answerId(), userId, lessonId, a.vocabId(), a.attemptNo(), a.correct(),
-                    Timestamp.from(a.answeredAt()), a.questionType(), write(a.payload()), write(a.userAnswer()));
-        }
+        jdbc.batchUpdate("""
+                INSERT INTO answer_log (answer_id, user_id, context_type, context_id, vocab_id, attempt_no, is_correct,
+                    answered_at, question_type, question_payload, user_answer)
+                VALUES (?, ?, 'lesson', ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb)
+                ON CONFLICT (answer_id) DO NOTHING
+                """, answers.stream().map(a -> new Object[] {
+                        a.answerId(), userId, lessonId, a.vocabId(), a.attemptNo(), a.correct(),
+                        Timestamp.from(a.answeredAt()), a.questionType(), write(a.payload()), write(a.userAnswer())})
+                        .toList());
     }
 
     @Override

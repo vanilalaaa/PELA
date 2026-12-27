@@ -7,6 +7,7 @@ import { i18n } from '@/core/infrastructure/i18n'
 import devVi from '@/core/infrastructure/i18n/locales/dev.vi.json'
 import { Button } from '@/core/ui/button'
 import { ConfirmDialog } from '@/core/ui/confirm-dialog'
+import { CopyButton } from '@/core/ui/copy-button'
 import { EmptyState } from '@/core/ui/empty-state'
 import { ErrorState } from '@/core/ui/error-state'
 import { LoadingButton } from '@/core/ui/loading-button'
@@ -86,6 +87,12 @@ export default function DevComponentsPage() {
           <Button variant="soft" onClick={() => notify.success(t('dev.toastSuccessText'))}>{t('dev.toastSuccess')}</Button>
           <Button variant="soft" onClick={() => notify.error(t('dev.toastErrorText'))}>{t('dev.toastError')}</Button>
         </div>
+      ))}
+      {section(t('dev.copyButton'), (
+        <span className="flex items-center gap-1">
+          <span>{t('dev.copySample')}</span>
+          <CopyButton text={t('dev.copySample')} label={t('dev.copyButton')} copiedMessage={t('dev.toastSuccessText')} failedMessage={t('dev.toastErrorText')} />
+        </span>
       ))}
       {section(t('dev.mockAccounts'), (
         <>

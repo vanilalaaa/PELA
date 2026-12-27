@@ -4,8 +4,10 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pela.admin.application.port.out.AdminActionLogPort;
-import java.sql.Timestamp;
 import java.sql.Types;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -18,7 +20,7 @@ public class JdbcAdminActionLogAdapter implements AdminActionLogPort {
 
     private static final String WHERE = """
              WHERE (CAST(:admin AS uuid) IS NULL OR admin_id = :admin)
-               AND (CAST(:action AS varchar) IS NULL OR action_type = :action)
+               AND (:anyAction OR action_type IN (:actions))
                AND (CAST(:from AS timestamptz) IS NULL OR acted_at >= :from)
                AND (CAST(:to AS timestamptz) IS NULL OR acted_at < :to)""";
 
@@ -48,9 +50,16 @@ public class JdbcAdminActionLogAdapter implements AdminActionLogPort {
 
     private static MapSqlParameterSource params(Filter f) {
         return new MapSqlParameterSource().addValue("admin", f.adminId(), Types.OTHER)
-                .addValue("action", f.actionType(), Types.VARCHAR)
-                .addValue("from", f.from() == null ? null : Timestamp.from(f.from()), Types.TIMESTAMP_WITH_TIMEZONE)
-                .addValue("to", f.to() == null ? null : Timestamp.from(f.to()), Types.TIMESTAMP_WITH_TIMEZONE);
+                .addValue("anyAction", f.actionTypes().isEmpty())
+                // IN () không hợp lệ trong SQL: không lọc thì gửi một giá trị không dùng tới
+                .addValue("actions", f.actionTypes().isEmpty() ? List.of("") : f.actionTypes())
+                .addValue("from", utc(f.from()), Types.TIMESTAMP_WITH_TIMEZONE)
+                .addValue("to", utc(f.to()), Types.TIMESTAMP_WITH_TIMEZONE);
+    }
+
+    /** Driver PostgreSQL chỉ nhận OffsetDateTime cho TIMESTAMP_WITH_TIMEZONE; truyền Timestamp thì lỗi (API-83). */
+    private static OffsetDateTime utc(Instant value) {
+        return value == null ? null : value.atOffset(ZoneOffset.UTC);
     }
 
     private Map<String, Object> read(String raw) {

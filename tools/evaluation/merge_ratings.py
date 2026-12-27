@@ -27,6 +27,10 @@ def read(path):
         return list(reader)
 
 
+# Người chấm điền 1/0 hoặc y/n đều được; file ghép luôn ghi y/n
+YES_NO = {"1": "y", "0": "n"}
+
+
 def merge(rater1_rows, rater2_rows):
     """@return (rows đã ghép, danh sách lỗi); rỗng lỗi = hợp lệ."""
     problems = []
@@ -43,17 +47,20 @@ def merge(rater1_rows, rater2_rows):
             problems.append("%s: file của người 2 có điền cột của người 1 (%s): chấm phải độc lập" % (a["id"], ", ".join(R1)))
         row = dict(a)
         for column in R1:
-            row[column] = a[column].strip().lower()
+            row[column] = YES_NO.get(a[column].strip().lower(), a[column].strip().lower())
         for column in R2:
-            row[column] = b[column].strip().lower()
+            row[column] = YES_NO.get(b[column].strip().lower(), b[column].strip().lower())
         for column in R1 + R2:
             if row[column] not in ("y", "n"):
-                problems.append("%s: %s phải là y hoặc n (đang là %r)" % (a["id"], column, row[column]))
+                problems.append("%s: %s phải là y/n hoặc 1/0 (đang là %r)" % (a["id"], column, row[column]))
         merged.append(row)
     return merged, problems
 
 
 def main(argv=None):
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")  # Windows mặc định cp1252, in tiếng Việt sẽ lỗi
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--rater1", required=True)
     parser.add_argument("--rater2", required=True)

@@ -1,0 +1,466 @@
+{
+ "_note": "Dữ liệu server giả cho hồ sơ, tài khoản, bạn bè, huy hiệu (UC-04, UC-05, UC-13, UC-26). Theo seed db/seed/R__dev_seed_learners.sql: 8 learner de5e…0N (learner 1 là người đăng nhập), bạn 1-2, 1-3, 2-3, 7-1, lời mời 4→1 chờ, 5 và 6 chặn nhau, 8 bị đình chỉ; chuỗi ngày theo cột streak của seed; huy hiệu theo V1. Ảnh đại diện không có (seed không gán). Tiến độ huy hiệu của learner 1 là số mẫu (seed không có user_badge).",
+ "selfUserId": "de5e0000-0000-4000-8000-000000000001",
+ "email": "learner1@pela.local",
+ "users": [
+  {
+   "userId": "de5e0000-0000-4000-8000-000000000001",
+   "fullName": "Minh Anh Demo",
+   "username": "demo_minhanh",
+   "cefrLevel": "A2",
+   "currentStreak": 45,
+   "status": "active",
+   "featuredBadgeIds": [
+    "e7000000-0000-4000-8000-000000000002",
+    "e7000000-0000-4000-8000-000000000006",
+    "e7000000-0000-4000-8000-000000000009"
+   ]
+  },
+  {
+   "userId": "de5e0000-0000-4000-8000-000000000002",
+   "fullName": "Bao Demo",
+   "username": "demo_bao",
+   "cefrLevel": "A2",
+   "currentStreak": 0,
+   "status": "active",
+   "featuredBadgeIds": [
+    "e7000000-0000-4000-8000-000000000001"
+   ]
+  },
+  {
+   "userId": "de5e0000-0000-4000-8000-000000000003",
+   "fullName": "Chi Demo",
+   "username": "demo_chi",
+   "cefrLevel": "A2",
+   "currentStreak": 5,
+   "status": "active",
+   "featuredBadgeIds": [
+    "e7000000-0000-4000-8000-000000000002",
+    "e7000000-0000-4000-8000-000000000013"
+   ]
+  },
+  {
+   "userId": "de5e0000-0000-4000-8000-000000000004",
+   "fullName": "Dung Demo",
+   "username": "demo_dung",
+   "cefrLevel": "A1",
+   "currentStreak": 3,
+   "status": "active",
+   "featuredBadgeIds": [
+    "e7000000-0000-4000-8000-000000000001"
+   ]
+  },
+  {
+   "userId": "de5e0000-0000-4000-8000-000000000005",
+   "fullName": "Em Demo",
+   "username": "demo_em",
+   "cefrLevel": "A1",
+   "currentStreak": 1,
+   "status": "active",
+   "featuredBadgeIds": []
+  },
+  {
+   "userId": "de5e0000-0000-4000-8000-000000000006",
+   "fullName": "Giang Demo",
+   "username": "demo_giang",
+   "cefrLevel": "A1",
+   "currentStreak": 2,
+   "status": "active",
+   "featuredBadgeIds": [
+    "e7000000-0000-4000-8000-000000000001"
+   ]
+  },
+  {
+   "userId": "de5e0000-0000-4000-8000-000000000007",
+   "fullName": "Hoa Demo",
+   "username": "demo_hoa",
+   "cefrLevel": "A2",
+   "currentStreak": 9,
+   "status": "active",
+   "featuredBadgeIds": [
+    "e7000000-0000-4000-8000-000000000006",
+    "e7000000-0000-4000-8000-000000000002"
+   ]
+  },
+  {
+   "userId": "de5e0000-0000-4000-8000-000000000008",
+   "fullName": "Khoa Demo",
+   "username": "demo_khoa",
+   "cefrLevel": "A2",
+   "currentStreak": 1,
+   "status": "suspended",
+   "featuredBadgeIds": []
+  }
+ ],
+ "friendships": [
+  [
+   "de5e0000-0000-4000-8000-000000000001",
+   "de5e0000-0000-4000-8000-000000000002"
+  ],
+  [
+   "de5e0000-0000-4000-8000-000000000001",
+   "de5e0000-0000-4000-8000-000000000003"
+  ],
+  [
+   "de5e0000-0000-4000-8000-000000000002",
+   "de5e0000-0000-4000-8000-000000000003"
+  ],
+  [
+   "de5e0000-0000-4000-8000-000000000007",
+   "de5e0000-0000-4000-8000-000000000001"
+  ]
+ ],
+ "requests": [
+  {
+   "requestId": "d7000000-0000-4000-8000-000000000001",
+   "fromUserId": "de5e0000-0000-4000-8000-000000000004",
+   "toUserId": "de5e0000-0000-4000-8000-000000000001",
+   "createdAt": "2026-12-20T09:00:00Z"
+  }
+ ],
+ "blocks": [
+  [
+   "de5e0000-0000-4000-8000-000000000005",
+   "de5e0000-0000-4000-8000-000000000006"
+  ],
+  [
+   "de5e0000-0000-4000-8000-000000000006",
+   "de5e0000-0000-4000-8000-000000000005"
+  ]
+ ],
+ "selfProgress": {
+  "lessons_completed": 18,
+  "words_mastered": 120,
+  "final_tests_passed": 1,
+  "writings_submitted": 4,
+  "listening_completed": 12
+ },
+ "selfFeaturedBadgeIds": [
+  "e7000000-0000-4000-8000-000000000002",
+  "e7000000-0000-4000-8000-000000000006",
+  "e7000000-0000-4000-8000-000000000009"
+ ],
+ "badges": [
+  {
+   "badgeId": "e7000000-0000-4000-8000-000000000001",
+   "name": "Bước đầu 1",
+   "description": "Học bài đầu tiên",
+   "iconUrl": "",
+   "category": "first_steps",
+   "tier": 1,
+   "metric": "lessons_completed",
+   "threshold": 1
+  },
+  {
+   "badgeId": "e7000000-0000-4000-8000-000000000002",
+   "name": "Bước đầu 2",
+   "description": "Xong 5 bài học",
+   "iconUrl": "",
+   "category": "first_steps",
+   "tier": 2,
+   "metric": "lessons_completed",
+   "threshold": 5
+  },
+  {
+   "badgeId": "e7000000-0000-4000-8000-000000000003",
+   "name": "Bước đầu 3",
+   "description": "Xong 20 bài học",
+   "iconUrl": "",
+   "category": "first_steps",
+   "tier": 3,
+   "metric": "lessons_completed",
+   "threshold": 20
+  },
+  {
+   "badgeId": "e7000000-0000-4000-8000-000000000004",
+   "name": "Bước đầu 4",
+   "description": "Xong 50 bài học",
+   "iconUrl": "",
+   "category": "first_steps",
+   "tier": 4,
+   "metric": "lessons_completed",
+   "threshold": 50
+  },
+  {
+   "badgeId": "e7000000-0000-4000-8000-000000000005",
+   "name": "Streak 1",
+   "description": "Streak 3 ngày",
+   "iconUrl": "",
+   "category": "streak",
+   "tier": 1,
+   "metric": "current_streak",
+   "threshold": 3
+  },
+  {
+   "badgeId": "e7000000-0000-4000-8000-000000000006",
+   "name": "Streak 2",
+   "description": "Streak 7 ngày",
+   "iconUrl": "",
+   "category": "streak",
+   "tier": 2,
+   "metric": "current_streak",
+   "threshold": 7
+  },
+  {
+   "badgeId": "e7000000-0000-4000-8000-000000000007",
+   "name": "Streak 3",
+   "description": "Streak 30 ngày",
+   "iconUrl": "",
+   "category": "streak",
+   "tier": 3,
+   "metric": "current_streak",
+   "threshold": 30
+  },
+  {
+   "badgeId": "e7000000-0000-4000-8000-000000000008",
+   "name": "Streak 4",
+   "description": "Streak 100 ngày",
+   "iconUrl": "",
+   "category": "streak",
+   "tier": 4,
+   "metric": "current_streak",
+   "threshold": 100
+  },
+  {
+   "badgeId": "e7000000-0000-4000-8000-000000000009",
+   "name": "Từ vựng 1",
+   "description": "Thuộc 50 từ",
+   "iconUrl": "",
+   "category": "vocabulary",
+   "tier": 1,
+   "metric": "words_mastered",
+   "threshold": 50
+  },
+  {
+   "badgeId": "e7000000-0000-4000-8000-000000000010",
+   "name": "Từ vựng 2",
+   "description": "Thuộc 200 từ",
+   "iconUrl": "",
+   "category": "vocabulary",
+   "tier": 2,
+   "metric": "words_mastered",
+   "threshold": 200
+  },
+  {
+   "badgeId": "e7000000-0000-4000-8000-000000000011",
+   "name": "Từ vựng 3",
+   "description": "Thuộc 500 từ",
+   "iconUrl": "",
+   "category": "vocabulary",
+   "tier": 3,
+   "metric": "words_mastered",
+   "threshold": 500
+  },
+  {
+   "badgeId": "e7000000-0000-4000-8000-000000000012",
+   "name": "Từ vựng 4",
+   "description": "Thuộc 1.000 từ",
+   "iconUrl": "",
+   "category": "vocabulary",
+   "tier": 4,
+   "metric": "words_mastered",
+   "threshold": 1000
+  },
+  {
+   "badgeId": "e7000000-0000-4000-8000-000000000013",
+   "name": "Tốt nghiệp 1",
+   "description": "Qua 1 Final Test",
+   "iconUrl": "",
+   "category": "topic",
+   "tier": 1,
+   "metric": "final_tests_passed",
+   "threshold": 1
+  },
+  {
+   "badgeId": "e7000000-0000-4000-8000-000000000014",
+   "name": "Tốt nghiệp 2",
+   "description": "Qua 3 Final Test",
+   "iconUrl": "",
+   "category": "topic",
+   "tier": 2,
+   "metric": "final_tests_passed",
+   "threshold": 3
+  },
+  {
+   "badgeId": "e7000000-0000-4000-8000-000000000015",
+   "name": "Tốt nghiệp 3",
+   "description": "Qua 6 Final Test",
+   "iconUrl": "",
+   "category": "topic",
+   "tier": 3,
+   "metric": "final_tests_passed",
+   "threshold": 6
+  },
+  {
+   "badgeId": "e7000000-0000-4000-8000-000000000016",
+   "name": "Tốt nghiệp 4",
+   "description": "Qua 10 Final Test",
+   "iconUrl": "",
+   "category": "topic",
+   "tier": 4,
+   "metric": "final_tests_passed",
+   "threshold": 10
+  },
+  {
+   "badgeId": "e7000000-0000-4000-8000-000000000017",
+   "name": "Cây viết 1",
+   "description": "Nộp 1 bài viết",
+   "iconUrl": "",
+   "category": "writing",
+   "tier": 1,
+   "metric": "writings_submitted",
+   "threshold": 1
+  },
+  {
+   "badgeId": "e7000000-0000-4000-8000-000000000018",
+   "name": "Cây viết 2",
+   "description": "Nộp 10 bài viết",
+   "iconUrl": "",
+   "category": "writing",
+   "tier": 2,
+   "metric": "writings_submitted",
+   "threshold": 10
+  },
+  {
+   "badgeId": "e7000000-0000-4000-8000-000000000019",
+   "name": "Cây viết 3",
+   "description": "Nộp 30 bài viết",
+   "iconUrl": "",
+   "category": "writing",
+   "tier": 3,
+   "metric": "writings_submitted",
+   "threshold": 30
+  },
+  {
+   "badgeId": "e7000000-0000-4000-8000-000000000020",
+   "name": "Cây viết 4",
+   "description": "Nộp 60 bài viết",
+   "iconUrl": "",
+   "category": "writing",
+   "tier": 4,
+   "metric": "writings_submitted",
+   "threshold": 60
+  },
+  {
+   "badgeId": "e7000000-0000-4000-8000-000000000021",
+   "name": "Máy nghe 1",
+   "description": "Nghe 10 bài",
+   "iconUrl": "",
+   "category": "listening",
+   "tier": 1,
+   "metric": "listening_completed",
+   "threshold": 10
+  },
+  {
+   "badgeId": "e7000000-0000-4000-8000-000000000022",
+   "name": "Máy nghe 2",
+   "description": "Nghe 50 bài",
+   "iconUrl": "",
+   "category": "listening",
+   "tier": 2,
+   "metric": "listening_completed",
+   "threshold": 50
+  },
+  {
+   "badgeId": "e7000000-0000-4000-8000-000000000023",
+   "name": "Máy nghe 3",
+   "description": "Nghe 150 bài",
+   "iconUrl": "",
+   "category": "listening",
+   "tier": 3,
+   "metric": "listening_completed",
+   "threshold": 150
+  },
+  {
+   "badgeId": "e7000000-0000-4000-8000-000000000024",
+   "name": "Máy nghe 4",
+   "description": "Nghe 300 bài",
+   "iconUrl": "",
+   "category": "listening",
+   "tier": 4,
+   "metric": "listening_completed",
+   "threshold": 300
+  },
+  {
+   "badgeId": "e7000000-0000-4000-8000-000000000025",
+   "name": "Kết bạn 1",
+   "description": "Có 1 người bạn",
+   "iconUrl": "",
+   "category": "social",
+   "tier": 1,
+   "metric": "friends_count",
+   "threshold": 1
+  },
+  {
+   "badgeId": "e7000000-0000-4000-8000-000000000026",
+   "name": "Kết bạn 2",
+   "description": "Có 5 người bạn",
+   "iconUrl": "",
+   "category": "social",
+   "tier": 2,
+   "metric": "friends_count",
+   "threshold": 5
+  },
+  {
+   "badgeId": "e7000000-0000-4000-8000-000000000027",
+   "name": "Kết bạn 3",
+   "description": "Có 15 người bạn",
+   "iconUrl": "",
+   "category": "social",
+   "tier": 3,
+   "metric": "friends_count",
+   "threshold": 15
+  },
+  {
+   "badgeId": "e7000000-0000-4000-8000-000000000028",
+   "name": "Kết bạn 4",
+   "description": "Có 30 người bạn",
+   "iconUrl": "",
+   "category": "social",
+   "tier": 4,
+   "metric": "friends_count",
+   "threshold": 30
+  }
+ ],
+ "reportReasons": [
+  {
+   "code": "spam",
+   "requiresNote": false,
+   "noteMaxLength": 200
+  },
+  {
+   "code": "offensive_name",
+   "requiresNote": false,
+   "noteMaxLength": 200
+  },
+  {
+   "code": "impersonation",
+   "requiresNote": false,
+   "noteMaxLength": 200
+  },
+  {
+   "code": "inappropriate_avatar",
+   "requiresNote": false,
+   "noteMaxLength": 200
+  },
+  {
+   "code": "other",
+   "requiresNote": true,
+   "noteMaxLength": 200
+  }
+ ],
+ "settings": {
+  "wordsMax": 3,
+  "fullNameCooldownDays": 10,
+  "usernameCooldownDays": 30,
+  "usernameMinLength": 3,
+  "usernameMaxLength": 30,
+  "deletionRetentionDays": 30,
+  "avatarMaxBytes": 5242880,
+  "reauthTtlMinutes": 5,
+  "otpTtlMinutes": 5,
+  "otpMaxAttempts": 5,
+  "otpResendSeconds": 60,
+  "otpCode": "123456"
+ }
+}

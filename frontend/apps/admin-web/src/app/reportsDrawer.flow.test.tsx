@@ -18,10 +18,10 @@ vi.mock('@/core/ui/notify', () => ({ notify }))
 const NOW = Date.parse('2026-12-03T05:00:00Z')
 const name = (ref: string) => data.accounts.find((a) => a.ref === ref)!.fullName
 
-function setup(path: string, directoryOf?: (base: AccountDirectory) => AccountDirectory) {
+function setup(path: string, directoryOf?: (base: AccountDirectory) => AccountDirectory, omitPending = false) {
   const store = createMockStore({ now: () => NOW })
   const base = createFixtureDirectory(store, () => NOW)
-  const mock = createMockReports({ now: () => NOW, store, directory: directoryOf ? directoryOf(base) : base })
+  const mock = createMockReports({ now: () => NOW, store, directory: directoryOf ? directoryOf(base) : base, omitPending })
   const router = createMemoryRouter([{ path: '/reports', element: <ReportsPage /> }, { path: '/learners/:userId', element: <p>trang tài khoản</p> }], { initialEntries: [path] })
   render(
     <TestProviders reports={createReportsUseCases(mock.reports, { bulkIgnore: false })}>
@@ -51,6 +51,18 @@ describe('Báo lỗi và Report: drawer report người dùng', () => {
     expect(within(d).getByRole('button', { name: t('reports.drawer.ignore') })).toBeInTheDocument()
     expect(within(d).getByRole('button', { name: t('reports.drawer.suspend') })).toBeInTheDocument()
     expect(within(d).getByRole('link', { name: t('reports.user.viewAccount') })).toBeInTheDocument()
+  })
+
+  it('server chưa trả ngày hết hạn trong report (API-74): drawer lấy từ chi tiết tài khoản', async () => {
+    setup(`/reports?report=${userReportId(5)}`, undefined, true)
+    const d = await drawer()
+    expect(await within(d).findByText('Đang bị đình chỉ đến 09/12/2026')).toBeInTheDocument()
+  })
+
+  it('server chưa trả ngày hết hạn (API-74): dòng bảng chỉ ghi "Đang bị đình chỉ"', async () => {
+    setup('/reports', undefined, true)
+    expect((await screen.findAllByText(t('reports.user.targetSuspended'))).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/^Đang bị đình chỉ đến/)).not.toBeInTheDocument()
   })
 
   it('người bị report đang bị đình chỉ: không có nút Đình chỉ, hiện trạng thái hiện tại, vẫn Bỏ qua', async () => {
@@ -153,5 +165,44 @@ describe('Báo lỗi và Report: drawer report người dùng', () => {
     await user.keyboard('{Escape}')
     await user.click(within(row(name('seed:8'))).getByRole('button', { name: /thao tác|Thao tác/ }))
     expect(screen.queryByRole('menuitem', { name: t('reports.drawer.suspend') })).not.toBeInTheDocument()
+  })
+
+  describe('lịch sử report của người bị report (GAP-127)', () => {
+    it('hiện tổng số report đã nhận, các report về người này, report đang xem không có nút; "Xem chi tiết" mở report đó trong drawer, ghi chú trong ngoặc kép', async () => {
+      const { router, user } = setup(`/reports?report=${userReportId(1)}`)
+      const d = await drawer()
+      const history = await within(d).findByRole('region', { name: t('reports.drawer.history', { count: 3 }) })
+      expect(within(d).getByText(new RegExp(t('reports.drawer.received', { count: 3 })))).toBeInTheDocument()
+      expect(within(history).getAllByRole('listitem')).toHaveLength(3)
+      expect(within(history).getByText(t('reports.drawer.historyCurrent'))).toBeInTheDocument()
+      const buttons = within(history).getAllByRole('button', { name: /Xem chi tiết report ngày/ })
+      expect(buttons).toHaveLength(2)
+      expect(within(history).queryByRole('button', { name: /Xem thêm/ })).not.toBeInTheDocument()
+      await user.click(buttons[buttons.length - 1]!)
+      await waitFor(() => expect(router.state.location.search).not.toContain(userReportId(1)))
+      const note = data.userReports.find((r, i) => i < 3 && r.note)!.note!
+      expect(await within(await drawer()).findByText(t('reports.drawer.quoted', { note }))).toBeInTheDocument()
+    })
+
+    it('nhiều report: hiện 3 dòng kèm "Xem thêm n report"; mở hết 10 dòng server trả và chỉ sang trang tài khoản để xem tất cả', async () => {
+      const store = createMockStore({ now: () => NOW })
+      const first = store.data.userReports.find((r) => r.reportId === userReportId(1))!
+      for (let i = 0; i < 9; i++) store.data.userReports.push({ ...first, reportId: `0e7e0000-0000-4000-8000-9${String(i).padStart(11, '0')}`, status: 'dismissed', createdAt: `2026-10-${String(10 + i).padStart(2, '0')}T08:00:00+07:00` })
+      const mock = createMockReports({ now: () => NOW, store, directory: createFixtureDirectory(store, () => NOW) })
+      const router = createMemoryRouter([{ path: '/reports', element: <ReportsPage /> }, { path: '/learners/:userId', element: <p>trang tài khoản</p> }], { initialEntries: [`/reports?report=${userReportId(1)}`] })
+      render(
+        <TestProviders reports={createReportsUseCases(mock.reports, { bulkIgnore: false })}>
+          <RouterProvider router={router} />
+        </TestProviders>,
+      )
+      const user = userEvent.setup({ pointerEventsCheck: 0 })
+      const d = await drawer()
+      const history = await within(d).findByRole('region', { name: t('reports.drawer.history', { count: 12 }) })
+      expect(within(history).getAllByRole('listitem')).toHaveLength(3)
+      await user.click(within(history).getByRole('button', { name: t('reports.drawer.historyMore', { count: 7 }) }))
+      expect(within(history).getAllByRole('listitem')).toHaveLength(10)
+      await user.click(within(history).getByRole('link', { name: t('reports.drawer.historyAll', { count: 12 }) }))
+      expect(router.state.location.pathname).toBe(`/learners/${first.targetId}`)
+    })
   })
 })

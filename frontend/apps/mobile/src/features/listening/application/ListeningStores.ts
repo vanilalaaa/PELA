@@ -19,5 +19,7 @@ export interface ListeningOutbox {
   pending(userId: string): Promise<ListeningSubmitInput[]>;
   markSynced(userId: string, sessionId: string, result: ListeningResult): Promise<void>;
   markFailed(userId: string, sessionId: string, message: string): Promise<void>;
+  /** Server từ chối vĩnh viễn (sync push): bỏ bản ghi khỏi hàng đợi. */
+  discard(userId: string, sessionId: string): Promise<void>;
   result(userId: string, sessionId: string): Promise<ListeningResult | null>;
 }

@@ -5,7 +5,8 @@ import { createMemoryTokenStore } from '../../../../core/infrastructure/http/tok
 import { createMemoryKeyValueStore } from '../../../../core/infrastructure/storage/keyValueStore';
 import type { ListeningSubmitInput } from '../../application/types';
 import { createApiListeningRepository } from '../ApiListeningRepository';
-import { LISTENING_FIXTURE, LISTENING_SCENARIOS, listeningStarsOf, registerListeningHandlers } from './listeningHandlers';
+import { BASE_STAR_TOTAL, learnerStats } from '../../../../core/infrastructure/fakeServer/learnerStats';
+import { LISTENING_FIXTURE, LISTENING_SCENARIOS, registerListeningHandlers } from './listeningHandlers';
 
 const ME = 'de5e0000-0000-4000-8000-000000000001';
 const OTHER = 'de5e0000-0000-4000-8000-000000000002';
@@ -40,7 +41,7 @@ describe('server giả Listening', () => {
     expect(await repo.listTopics('C2')).toEqual([]);
   });
 
-  it('tổng sao đã chấm: cộng sao tốt nhất của đúng người gọi, còn nguyên sau khi mở lại app', async () => {
+  it('tổng sao đã chấm: cộng vào sổ chung của đúng người gọi, còn nguyên sau khi mở lại app', async () => {
     const store = createMemoryKeyValueStore();
     const first = createFakeServer({ store });
     registerListeningHandlers(first);
@@ -48,12 +49,13 @@ describe('server giả Listening', () => {
     const { client } = createApiClient({ baseUrl: first.baseUrl, tokenStore, onSessionExpired: () => undefined, fetchFn: first.fetch });
     await tokenStore.set(first.sessions.issue(ME));
     const repo = createApiListeningRepository(client);
-    expect(await listeningStarsOf(first, ME)).toBe(0);
+    expect(learnerStats(first).totals(ME).starTotal).toBe(BASE_STAR_TOTAL);
     await repo.submit({ sessionId: S1, clipId: TRAVEL, answers: answersFor(TRAVEL) });
 
     const reopened = createFakeServer({ store });
-    expect(await listeningStarsOf(reopened, ME)).toBe(5);
-    expect(await listeningStarsOf(reopened, OTHER)).toBe(0);
+    await reopened.load();
+    expect(learnerStats(reopened).totals(ME).starTotal).toBe(BASE_STAR_TOTAL + 5);
+    expect(learnerStats(reopened).totals(OTHER).starTotal).toBe(BASE_STAR_TOTAL);
   });
 
   it('kịch bản empty: không có chủ đề và không có bài', async () => {

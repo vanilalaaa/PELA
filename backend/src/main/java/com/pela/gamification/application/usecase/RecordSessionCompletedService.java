@@ -15,7 +15,9 @@ import com.pela.shared.application.port.out.TransactionPort;
 import com.pela.shared.domain.exception.ValidationFailedException;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -25,6 +27,7 @@ import org.springframework.stereotype.Service;
 public class RecordSessionCompletedService implements RecordSessionCompletedUseCase {
 
     static final String STREAK_MILESTONES_SETTING = "streak.milestones";
+    private static final int STREAK_LOOKBACK_DAYS = 3660;
 
     private final GamificationStorePort store;
     private final AccumulateFinalTestUnlockStarsUseCase unlock;
@@ -55,14 +58,15 @@ public class RecordSessionCompletedService implements RecordSessionCompletedUseC
         int starsAdded = source.replayable() ? c.starsAdded() : c.rating();
         Instant now = clock.now();
         Instant completedAt = c.completedAt() == null || c.completedAt().isAfter(now) ? now : c.completedAt();
-        LocalDate day = LocalDate.ofInstant(completedAt, clock.learnerZone(c.userId()));
+        ZoneId zone = clock.learnerZone(c.userId());
+        LocalDate day = LocalDate.ofInstant(completedAt, zone);
         LocalDate weekStart = LeaderboardWeek.containing(completedAt, clock.leaderboardZone()).start();
 
         Result result = tx.inTransaction(() -> {
             if (!store.claimRecord(source.code(), c.sourceId(), c.itemId(), c.userId(), c.rating(), starsAdded,
                     completedAt)) {
                 StreakState s = store.findStreak(c.userId());
-                return new Result(true, 0, StreakPolicy.currentAt(s, clock.learnerToday(c.userId())), List.of(),
+                return new Result(true, 0, StreakPolicy.currentAt(s, clock.today(zone)), List.of(),
                         List.of());
             }
             if (starsAdded > 0) {
@@ -76,9 +80,7 @@ public class RecordSessionCompletedService implements RecordSessionCompletedUseC
                     || !store.completedBefore(c.userId(), source.code(), c.itemId(), c.sourceId());
             store.incrementStats(c.userId(), countSession ? counterOf(source) : null, starsAdded);
 
-            StreakState after = StreakPolicy.recordActivity(before, day);
-            store.saveStreak(c.userId(), after);
-            store.markStreakDay(c.userId(), day, "active");
+            StreakState after = c.countStreak() ? recordStreak(c.userId(), before, day) : before;
             streakMilestone(c.userId(), before, after, now);
 
             // BR-20 (ADR 0007): Listening chỉ phần tăng (BR-36); Daily/Weekly/Writing/Lesson đủ rating. Roadmap quyết
@@ -87,12 +89,26 @@ public class RecordSessionCompletedService implements RecordSessionCompletedUseC
             List<UUID> unlocked = unlock.accumulate(c.userId(), UnlockStarSource.valueOf(source.name()), unlockStars,
                     source == SessionSource.LESSON ? c.itemId() : null);
 
-            int today = StreakPolicy.currentAt(after, clock.learnerToday(c.userId()));
+            int today = StreakPolicy.currentAt(after, clock.today(zone));
             List<UUID> newBadges = badges.evaluate(c.userId(), today, now);
             return new Result(false, starsAdded, today, newBadges, unlocked);
         });
-        notifier.earned(c.userId(), result.newBadgeIds());
+        tx.afterCommit(() -> notifier.earned(c.userId(), result.newBadgeIds()));
         return result;
+    }
+
+    private StreakState recordStreak(UUID userId, StreakState before, LocalDate day) {
+        store.markStreakDay(userId, day, "active");
+        StreakState after = StreakPolicy.recordActivity(before, day);
+        if (before.lastActiveDate() != null && day.isBefore(before.lastActiveDate())) {
+            // Bài offline đồng bộ sau một ngày đã ghi: dựng lại chuỗi theo ngày học thật (BR-11, UC-14)
+            Map<LocalDate, String> days = new HashMap<>();
+            store.streakDays(userId, before.lastActiveDate().minusDays(STREAK_LOOKBACK_DAYS), before.lastActiveDate())
+                    .forEach(e -> days.put(e.getKey(), e.getValue()));
+            after = StreakPolicy.recordLateActivity(before, days);
+        }
+        store.saveStreak(userId, after);
+        return after;
     }
 
     private void streakMilestone(UUID userId, StreakState before, StreakState after, Instant at) {

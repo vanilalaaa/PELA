@@ -25,7 +25,10 @@ public interface FriendshipPort {
     /** @return false nếu dòng không còn pending */
     boolean deletePending(UUID friendshipId);
 
-    void deleteAccepted(UUID a, UUID b);
+    /** @return false nếu hai người không phải bạn */
+    boolean deleteAccepted(UUID a, UUID b);
+
+    int countAccepted(UUID userId);
 
     /** Xoá mọi dòng (mọi trạng thái) giữa hai người - dùng khi chặn. */
     void deleteAllBetween(UUID a, UUID b);

@@ -36,6 +36,9 @@ public interface RoadmapAdminPort {
 
     long count(String cefrLevel, String status, String q);
 
+    /** id → tên Topic (nhãn đối tượng ở nhật ký, API-70); id không còn thì không có khoá. */
+    java.util.Map<UUID, String> names(java.util.Collection<UUID> topicIds);
+
     Optional<TopicRow> find(UUID topicId);
 
     List<LessonView> lessons(UUID topicId);

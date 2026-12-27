@@ -2,19 +2,16 @@ import type { Schemas, paths } from '@pela/api-contract';
 import { countWords } from '@pela/domain';
 import writingFixture from '@pela/fixtures/mock/writing.json';
 import type { CefrLevel } from '../../../../domain/types';
-import type {
-  WritingBankPromptDto,
-  WritingHistoryPageDto,
-  WritingSubmissionDto,
-  WritingSubmitRequestDto,
-} from '../../../../core/infrastructure/http/pendingContracts';
-import { EMPTY_SCENARIO, fail, reply, type FakeRequest, type FakeServer } from '../../../../core/infrastructure/fakeServer';
+import type { WritingHistoryPageDto, WritingSubmissionDto, WritingSubmitRequestDto } from '../../../../core/infrastructure/http/contractTypes';
+import { EMPTY_SCENARIO, fail, intParam, missingParam, reply, type FakeRequest, type FakeServer } from '../../../../core/infrastructure/fakeServer';
+import { learnerStats } from '../../../../core/infrastructure/fakeServer/learnerStats';
+import { writingDraftModel } from './writingDraftModel';
 
 /**
  * Handler của server giả cho /practice/writing/* (openapi).
  * Bài nộp đi qua `pending` rồi tự thành `graded` sau `settings.gradeDelayMs` (chấm khi đọc lại); điểm, sao, lượt/ngày do
- * server giả quyết như server thật (BR-23, BR-29). Trường tạm: lượt chấm còn lại trên từng đề (API-54), tiêu đề (API-56).
- * Nháp chỉ lưu trên máy (mobile chưa nối /drafts, K30) nên không có handler.
+ * server giả quyết như server thật (BR-23, BR-29). Lượt chấm còn lại: `GET /practice/writing/quota` (API-54).
+ * Nháp đồng bộ qua `/sync/push` và `/sync/pull` (writingDraftModel.ts); mobile không gọi /drafts (K30).
  */
 
 type DismissResponse = paths['/practice/writing/vocab-suggestions/{suggestionId}/dismiss']['post']['responses'][200]['content']['application/json'];
@@ -59,11 +56,13 @@ export const WRITING_FIXTURE = writingFixture as unknown as WritingFixture;
 export const WRITING_SCENARIOS = {
   quotaExceeded: 'writing.quotaExceeded',
   aiFallback: 'writing.aiFallback',
+  noPrompt: 'writing.noPrompt',
   retryQueued: 'writing.retryQueued',
   gradeFailed: 'writing.gradeFailed',
   vocabConflict: 'writing.vocabConflict',
   vocabFailed: 'writing.vocabFailed',
   longHistory: 'writing.longHistory',
+  draftDeleted: 'writing.draftDeleted',
 } as const;
 
 /** Số bài đã chấm thêm vào lịch sử khi bật kịch bản longHistory (đủ để thấy tải trang). */
@@ -86,7 +85,7 @@ interface StoredSubmission {
   promptSource: Schemas['WritingSubmitRequest']['promptSource'];
   promptQuestionId: string | null;
   promptText: string | null;
-  /** Tiêu đề bài tự do (API-56, tạm). */
+  /** Tiêu đề bài tự do (API-56). */
   title: string | null;
   text: string;
   wordCount: number;
@@ -115,6 +114,24 @@ interface WritingState {
 export interface WritingHandlerDeps {
   /** Trình độ của người học (đề lọc theo topic + trình độ). */
   learnerLevel: () => CefrLevel | null;
+  /** Sở thích trong khảo sát; thiếu thì không chủ đề nào hợp sở thích. */
+  learnerInterests?: () => readonly string[];
+}
+
+type WritingTopicsDto = paths['/practice/writing/topics']['get']['responses'][200]['content']['application/json'];
+type WritingQuotaDto = paths['/practice/writing/quota']['get']['responses'][200]['content']['application/json'];
+
+/**
+ * Như `TopicPreference.rank` của backend: vị trí của sở thích đầu tiên khớp một từ của chủ đề (từ bắt đầu bằng khóa:
+ * tech → "Technology"); không khớp thì vô cực.
+ */
+export function topicPreferenceRank(topic: string, interests: readonly string[]): number {
+  const words = topic.toLowerCase().split(/[^\p{L}\p{N}]+/u);
+  for (let i = 0; i < interests.length; i += 1) {
+    const key = (interests[i] ?? '').trim().toLowerCase();
+    if (key && words.some((w) => w.startsWith(key))) return i;
+  }
+  return Number.POSITIVE_INFINITY;
 }
 
 /** Múi giờ của người học mặc định (`Me.timezone` = Asia/Ho_Chi_Minh, không có giờ mùa hè). */
@@ -142,15 +159,33 @@ function sentenceAt(text: string, offset: number): { index: number; start: numbe
   return { index, start, end: text.length };
 }
 
-/** Tiêu đề tối đa (API-56) và số từ đầu bài server giả gửi làm `excerpt`. */
-const TITLE_MAX = 80;
+/** Tiêu đề tối đa (openapi `maxLength: 100`, API-56) và số từ đầu bài server giả gửi làm `excerpt`. */
+const TITLE_MAX = 100;
 const EXCERPT_WORDS_SENT = 20;
 
 const invalid = (field: string, message: string) => fail(422, 'VALIDATION_FAILED', { details: [{ field, message }] });
 
+const writingSlice = (server: FakeServer) => server.slice<WritingState>('writing', () => ({ submissions: {}, rag: {}, suggestions: {} }));
+
+/**
+ * Bài giữ lại vì hết lượt chấm (`status` draft) vẫn là nháp ở backend: `WritingDraftService.delete` xóa nó
+ * (`DELETE … WHERE grading_status = 'draft'`). Dùng cho `writing_draft_delete` của `/sync/push` giả. Trả true khi đã xóa.
+ */
+export function removeHeldWritingSubmission(server: FakeServer, userId: string, submissionId: string): boolean {
+  const state = writingSlice(server);
+  const sub = state.get().submissions[submissionId];
+  if (!sub || sub.userId !== userId || sub.status !== 'draft') return false;
+  const { [submissionId]: _removed, ...rest } = state.get().submissions;
+  state.set({ ...state.get(), submissions: rest });
+  return true;
+}
+
 export function registerWritingHandlers(server: FakeServer, deps: WritingHandlerDeps): void {
   const data = WRITING_FIXTURE;
-  const state = server.slice<WritingState>('writing', () => ({ submissions: {}, rag: {}, suggestions: {} }));
+  const state = writingSlice(server);
+  // Nháp đồng bộ: cùng bảng `writing_submission` với bài nộp ở backend (nộp nháp với submissionId = draftId).
+  const draftRows = writingDraftModel(server);
+  const stats = learnerStats(server);
   const nowIso = () => new Date(server.now()).toISOString();
 
   const promptsForLearner = (topic: string) => {
@@ -288,6 +323,7 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
       return sub;
     }
     sub.graded = grade(sub);
+    stats.record(sub.userId, 'writing', sub.submissionId, sub.graded.starsEarned);
     sub.status = 'graded';
     sub.nextRetryAt = null;
     return sub;
@@ -319,21 +355,50 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
     };
   }
 
+  /** Đề đã có bài được chấm (backend đếm `doneCount` theo bài đã chấm). */
+  const hasGraded = (userId: string, questionId: string) =>
+    userSubmissions(userId).some((s) => s.promptQuestionId === questionId && settle(s).status === 'graded');
+
+  server.on('GET /practice/writing/topics', (req) => {
+    const level = deps.learnerLevel();
+    if (!level) return fail(422, 'LEVEL_REQUIRED');
+    if (server.isScenario(EMPTY_SCENARIO)) return reply<WritingTopicsDto>(200, []);
+    const liked = deps.learnerInterests?.() ?? [];
+    const groups = new Map<string, FixturePrompt[]>();
+    for (const p of data.prompts.filter((x) => x.cefrLevel === level)) groups.set(p.topic, [...(groups.get(p.topic) ?? []), p]);
+    const items: WritingTopicsDto = [...groups.entries()]
+      .map(([topic, list]) => ({
+        topic,
+        promptCount: list.length,
+        doneCount: list.filter((p) => hasGraded(req.userId!, p.questionId)).length,
+        preferred: topicPreferenceRank(topic, liked) !== Number.POSITIVE_INFINITY,
+      }))
+      .sort((a, b) => topicPreferenceRank(a.topic, liked) - topicPreferenceRank(b.topic, liked) || a.topic.localeCompare(b.topic));
+    return reply<WritingTopicsDto>(200, items);
+  });
+
   server.on('GET /practice/writing/prompts', (req) => {
     const topic = req.query.get('topic');
-    if (!topic) return invalid('topic', 'required');
-    const limit = Number(req.query.get('limit') ?? 10);
-    if (!Number.isInteger(limit) || limit < 1 || limit > 20) return invalid('limit', 'must be 1-20');
+    if (topic === null) return missingParam();
+    // Như WritingPromptService.cleanTopic: rỗng hoặc quá 100 ký tự → 422 không details.
+    if (!topic.trim() || topic.trim().length > 100) return fail(422, 'VALIDATION_FAILED');
+    const rawLimit = intParam(req.query, 'limit', 10);
+    if (rawLimit instanceof Response) return rawLimit;
+    // Như WritingPromptService: limit ngoài 1..20 bị chặn vào khoảng, không báo lỗi.
+    const limit = Math.min(Math.max(rawLimit, 1), 20);
     if (!deps.learnerLevel()) return fail(422, 'LEVEL_REQUIRED');
-    if (server.isScenario(EMPTY_SCENARIO)) return reply<WritingBankPromptDto[]>(200, []);
-    // API-54 (tạm): lượt chấm còn lại hôm nay gắn trên từng đề.
-    const left = server.isScenario(WRITING_SCENARIOS.quotaExceeded) ? 0 : Math.max(0, data.settings.dailyLimit - usedToday(req.userId!));
-    const quota = { gradingsLeftToday: left, dailyGradingLimit: data.settings.dailyLimit };
+    if (server.isScenario(EMPTY_SCENARIO)) return reply<Schemas['WritingBankPrompt'][]>(200, []);
     const items = promptsForLearner(topic)
-      .map((p) => ({ questionId: p.questionId, text: p.text, taskType: p.taskType, minWords: p.minWords, maxWords: p.maxWords, done: hasDone(req.userId!, p.questionId), ...quota }))
+      .map((p) => ({ questionId: p.questionId, text: p.text, taskType: p.taskType, minWords: p.minWords, maxWords: p.maxWords, done: hasDone(req.userId!, p.questionId) }))
       .sort((a, b) => Number(a.done) - Number(b.done))
       .slice(0, limit);
-    return reply<WritingBankPromptDto[]>(200, items);
+    return reply<Schemas['WritingBankPrompt'][]>(200, items);
+  });
+
+  // API-54: hạn mức chấm hôm nay theo ngày của người học; bài chờ chấm cũng giữ một lượt.
+  server.on('GET /practice/writing/quota', (req) => {
+    const left = server.isScenario(WRITING_SCENARIOS.quotaExceeded) ? 0 : Math.max(0, data.settings.dailyLimit - usedToday(req.userId!));
+    return reply<WritingQuotaDto>(200, { dailyGradingLimit: data.settings.dailyLimit, gradingsLeftToday: left, resetsAt: nextMidnightIso(server.now()) });
   });
 
   server.on('POST /practice/writing/prompts/generate', (req) => {
@@ -343,14 +408,16 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
     const userId = req.userId!;
     const today = localDay(server.now());
     const aiUsed = Object.values(state.get().rag).filter((r) => r.userId === userId && r.issuedDay === today).length;
-    const fallbackReason = server.isScenario(WRITING_SCENARIOS.aiFallback)
+    const noPrompt = server.isScenario(WRITING_SCENARIOS.noPrompt);
+    const fallbackReason = server.isScenario(WRITING_SCENARIOS.aiFallback) || noPrompt
       ? 'TIMEOUT'
       : aiUsed >= data.settings.aiPromptDailyLimit
         ? 'DAILY_LIMIT'
         : null;
 
     if (fallbackReason) {
-      const candidates = promptsForLearner(body.topic);
+      // Kịch bản noPrompt: AI lỗi và kho không có đề cho chủ đề + trình độ (như `WritingPromptService.generate`).
+      const candidates = noPrompt ? [] : promptsForLearner(body.topic);
       const prompt = candidates.find((p) => !hasDone(userId, p.questionId)) ?? candidates[0];
       if (!prompt) return fail(404, 'NO_PROMPT_AVAILABLE');
       return reply<Schemas['WritingPromptChoice']>(200, {
@@ -415,16 +482,24 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
       range = { minWords: rag.minWords, maxWords: rag.maxWords };
     }
 
-    // PENDING API-56: tiêu đề chỉ cho bài tự do, tối đa 80 ký tự.
+    // API-56: tiêu đề chỉ cho bài tự do, tối đa 100 ký tự.
     let title: string | null = null;
     if (body.promptSource === 'freeform' && body.title != null) {
-      if (typeof body.title !== 'string' || body.title.length > TITLE_MAX) return invalid('title', 'max 80 characters');
+      if (typeof body.title !== 'string' || body.title.length > TITLE_MAX) return invalid('title', 'max 100 characters');
       title = body.title.trim() || null;
     }
 
-    const wordCount = countWords(body.text);
+    // Như backend (`command.text().strip()`): bài nộp được cắt khoảng trắng đầu cuối trước khi lưu.
+    const text = body.text.trim();
+    const wordCount = countWords(text);
     if (wordCount < range.minWords || wordCount > range.maxWords) {
       return fail(422, 'WORD_COUNT_OUT_OF_RANGE', { details: { wordCount, ...range } });
+    }
+
+    // API-91, như `WritingSubmissionService.submit`: nháp bị xóa ở máy khác đúng lúc đang nộp thì không còn dòng nào, trả 409
+    // DRAFT_DELETED, bài chưa được nộp. Kịch bản xóa nháp cùng id trên server rồi báo lỗi; nộp lại cùng id thì như bài mới.
+    if (server.isScenario(WRITING_SCENARIOS.draftDeleted) && draftRows.remove(userId, body.submissionId)) {
+      return fail(409, 'DRAFT_DELETED', { message: 'Draft was deleted while it was being submitted' });
     }
 
     const now = server.now();
@@ -435,7 +510,7 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
       promptQuestionId: body.promptSource === 'bank' ? body.promptQuestionId! : null,
       promptText,
       title,
-      text: body.text,
+      text,
       wordCount,
       status: 'pending',
       receivedMs: now,
@@ -446,11 +521,23 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
 
     if (server.isScenario(WRITING_SCENARIOS.quotaExceeded) || usedToday(userId) >= data.settings.dailyLimit) {
       state.get().submissions[sub.submissionId] = { ...sub, status: 'draft', submittedAt: null };
+      // Backend: bài giữ lại là chính dòng nháp cùng id, không thêm dòng thứ hai (GAP-142).
+      draftRows.hold(userId, {
+        id: sub.submissionId,
+        promptSource: sub.promptSource,
+        promptQuestionId: sub.promptQuestionId,
+        ragCacheId: body.promptSource === 'ai_generated' ? (body.ragCacheId ?? null) : null,
+        promptText,
+        title,
+        text,
+      });
       return fail(429, 'WRITING_QUOTA_EXCEEDED', {
         details: { submissionId: sub.submissionId, status: 'draft', dailyLimit: data.settings.dailyLimit, resetsAt: nextMidnightIso(now) },
       });
     }
     state.get().submissions[sub.submissionId] = sub;
+    // Dòng nháp cùng id thành bài nộp: không còn là nháp.
+    draftRows.remove(userId, sub.submissionId);
     return reply<Schemas['WritingSubmitResult']>(202, { submissionId: sub.submissionId, status: 'pending' });
   }
 
@@ -462,10 +549,12 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
   });
 
   server.on('GET /practice/writing/history', (req) => {
-    const page = Number(req.query.get('page') ?? 1);
-    const limit = Number(req.query.get('limit') ?? 20);
-    if (!Number.isInteger(page) || page < 1) return invalid('page', 'must be >= 1');
-    if (!Number.isInteger(limit) || limit < 1 || limit > 100) return invalid('limit', 'must be 1-100');
+    const page = intParam(req.query, 'page', 1);
+    if (page instanceof Response) return page;
+    const limit = intParam(req.query, 'limit', 20);
+    if (limit instanceof Response) return limit;
+    if (page < 1) return invalid('page', 'must be >= 1');
+    if (limit < 1 || limit > 100) return invalid('limit', 'must be 1-100');
     const all = server.isScenario(EMPTY_SCENARIO)
       ? []
       : userSubmissions(req.userId!)
@@ -543,10 +632,12 @@ export function registerWritingHandlers(server: FakeServer, deps: WritingHandler
   for (const [id, description] of [
     [WRITING_SCENARIOS.quotaExceeded, 'Writing: hết lượt chấm hôm nay (429)'],
     [WRITING_SCENARIOS.aiFallback, 'Writing: AI tạo đề lỗi, trả đề có sẵn'],
+    [WRITING_SCENARIOS.noPrompt, 'Writing: AI tạo đề lỗi và kho không có đề cho chủ đề này (404 NO_PROMPT_AVAILABLE)'],
     [WRITING_SCENARIOS.retryQueued, 'Writing: AI chấm lỗi, hẹn chấm lại'],
     [WRITING_SCENARIOS.gradeFailed, 'Writing: chấm hỏng hết số lần thử (failed, hoàn lượt)'],
     [WRITING_SCENARIOS.vocabConflict, 'Writing: từ gợi ý đã được đổi ở máy khác (409)'],
     [WRITING_SCENARIOS.vocabFailed, 'Writing: thêm/bỏ qua từ gợi ý lỗi (503)'],
+    [WRITING_SCENARIOS.draftDeleted, 'Writing: nháp bị xóa ở máy khác đúng lúc nộp (409 DRAFT_DELETED)'],
     [WRITING_SCENARIOS.longHistory, `Writing: thêm ${LONG_HISTORY_COUNT} bài đã chấm vào lịch sử (thấy tải trang)`],
   ] as const) {
     server.defineScenario({ id, description });

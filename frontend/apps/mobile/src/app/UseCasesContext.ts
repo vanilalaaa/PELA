@@ -1,10 +1,12 @@
 import { createContext, useContext } from 'react';
 import type { AudioPlayerPort } from '../core/application/audio';
 import type { ImagePickerPort } from '../core/application/image';
-import type { AuthUseCases } from '../features/auth/application';
+import type { AuthUseCases, PasswordResetCodes } from '../features/auth/application';
 import type { ChallengeUseCases } from '../features/challenge/application/challengeUseCases';
 import type { FinalTestUseCases } from '../features/finalTest/application/finalTestUseCases';
 import type { HomeUseCases } from '../features/home/application/homeUseCases';
+import type { LeaderboardUseCases } from '../features/gamification/application/leaderboardUseCases';
+import type { StreakUseCases } from '../features/streak/application/streakUseCases';
 import type { GamificationUseCases } from '../features/gamification/application/gamificationUseCases';
 import type { LevelUseCases } from '../features/level/application/levelUseCases';
 import type { LessonUseCases } from '../features/lesson/application/lessonUseCases';
@@ -15,6 +17,7 @@ import type { ProfileUseCases } from '../features/profile/application/profileUse
 import type { AccountUseCases } from '../features/profile/application/accountUseCases';
 import type { RoadmapUseCases } from '../features/roadmap/application/roadmapUseCases';
 import type { SettingsUseCases } from '../features/settings/application/settingsUseCases';
+import type { PushUseCases } from '../features/settings/application/push';
 import type { SocialUseCases } from '../features/social/application/socialUseCases';
 import type { SyncUseCases } from '../features/sync/application/syncUseCases';
 import type { WritingUseCases, WritingDraftUseCases } from '../features/writing/application';
@@ -25,6 +28,8 @@ import type { WritingUseCases, WritingDraftUseCases } from '../features/writing/
  */
 export interface UseCases {
   auth: AuthUseCases;
+  /** Gửi mã khôi phục mật khẩu và thời gian chờ gửi lại (44b, 44c). */
+  passwordResetCodes: PasswordResetCodes;
   onboarding: OnboardingUseCases;
   placement: PlacementUseCases;
   home: HomeUseCases;
@@ -39,7 +44,11 @@ export interface UseCases {
   account: AccountUseCases;
   social: SocialUseCases;
   gamification: GamificationUseCases;
+  streak: StreakUseCases;
+  leaderboard: LeaderboardUseCases;
   settings: SettingsUseCases;
+  /** Thông báo đẩy: đăng ký thiết bị, hỏi quyền, chạm thông báo (UC-27, CI-2). */
+  push: PushUseCases;
   sync: SyncUseCases;
   level: LevelUseCases;
   /** Phát audio dùng chung (câu nghe của Lesson, Listening). */

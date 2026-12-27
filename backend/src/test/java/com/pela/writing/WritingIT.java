@@ -15,6 +15,7 @@ import com.pela.shared.application.port.out.AiCallException;
 import com.pela.shared.application.port.out.AiCallException.Kind;
 import com.pela.shared.application.port.out.LlmPort;
 import com.pela.shared.application.port.out.LlmPort.LlmResult;
+import com.pela.support.Concurrently;
 import com.pela.support.PostgresIntegrationTest;
 import com.pela.writing.application.port.in.GradeWritingUseCase;
 import com.pela.writing.application.port.out.WritingSubmissionPort;
@@ -199,6 +200,19 @@ class WritingIT extends PostgresIntegrationTest {
         grading.gradeOne(id);
         assertThat(jdbc.queryForObject("SELECT grading_attempts FROM writing_submission WHERE submission_id = ?",
                 Integer.class, id)).isEqualTo(1);
+    }
+
+    @Test
+    void parallelSubmissionsCannotExceedDailyQuota() throws Exception {
+        List<Integer> statuses = Concurrently.run(8, i -> () -> submit(learner, UUID.randomUUID(), TEXT)
+                .andReturn().getResponse().getStatus());
+
+        assertThat(statuses.stream().filter(s -> s == 202)).hasSize(5);
+        assertThat(statuses.stream().filter(s -> s == 429)).hasSize(3);
+        getAs(learner, "/v1/practice/writing/quota").andExpect(status().isOk())
+                .andExpect(jsonPath("$.dailyGradingLimit").value(5))
+                .andExpect(jsonPath("$.gradingsLeftToday").value(0))
+                .andExpect(jsonPath("$.resetsAt").exists());
     }
 
     @Test

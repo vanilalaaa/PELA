@@ -9,7 +9,6 @@ export const FEATURES = [
   'dashboard',
   'learners',
   'admins',
-  'roadmap',
   'questionBank',
   'listeningImport',
   'listeningCatalog',
@@ -17,19 +16,22 @@ export const FEATURES = [
   'writingCatalog',
   'reports',
   'activityLog',
+  'appRatings',
 ] as const
 
 export type FeatureName = (typeof FEATURES)[number]
 export type DataSource = 'api' | 'mock'
 
 export const dataSources: Record<FeatureName, DataSource> = {
-  auth: 'mock',
-  profile: 'mock',
-  dashboard: 'mock',
+  // Đăng nhập, hồ sơ của tôi, danh bạ và nhật ký (UC-15, UC-17, UC-30): `/auth/*`, `/admin/me`, `/admin/admins`, `/admin/activity-log` đã có trong openapi.
+  auth: 'api',
+  profile: 'api',
+  // Dashboard và Đánh giá app (UC-20): `/admin/dashboard`, `/admin/app-ratings` có trong openapi; phần so sánh kỳ trước (API-71) và
+  // lọc số sao, kỳ tuần, người đánh giá (API-72) chưa có thì ẩn ở chế độ API.
+  dashboard: 'api',
   // Tài khoản người học (UC-16): `/admin/users` theo Bảng 6.13, kiểu DTO tạm ở features/learners/infrastructure/pendingContracts.ts (API-41…44).
   learners: 'api',
-  admins: 'mock',
-  roadmap: 'mock',
+  admins: 'api',
   questionBank: 'mock',
   // Nhập, danh sách, sửa và ngừng sử dụng Listening: `/admin/imports`, `/admin/question-bank`, `/admin/listening/clips` theo Bảng 6.13,
   // DTO tạm ở features/question-bank/infrastructure/pendingContracts.ts. Đổi thứ tự (API-26) không có trong thiết kế nên bị ẩn khi chạy API thật.
@@ -42,7 +44,8 @@ export const dataSources: Record<FeatureName, DataSource> = {
   // Report người dùng và Báo lỗi ứng dụng (UC-29): `/admin/reports`, `/admin/app-reports` theo Bảng 6.13, DTO tạm ở features/reports/infrastructure/pendingContracts.ts (API-45…49).
   // Bỏ qua hàng loạt (API-33) không có trong thiết kế nên bị ẩn khi chạy API thật.
   reports: 'api',
-  activityLog: 'mock',
+  activityLog: 'api',
+  appRatings: 'api',
 }
 
 export interface DataSourceEnv {

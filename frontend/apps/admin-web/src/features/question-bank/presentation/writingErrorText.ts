@@ -25,6 +25,12 @@ export function writingFailureText(f: ImportFailure, t: TFunction): string {
     case 'network':
     case 'server':
     case 'embeddingUnavailable':
+    case 'itemRetired':
+    case 'previewChanged':
+    case 'sourceDeleted':
+    case 'notReprocessable':
+    case 'notCancellable':
+    case 'objectPathInvalid':
       return t(`writing.errors.${f.kind}`)
     default:
       return t('writing.errors.unknown')

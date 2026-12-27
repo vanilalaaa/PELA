@@ -5,6 +5,7 @@ export type ReportFailure =
   | { kind: 'notFound' }
   | { kind: 'targetAlreadySuspended' }
   | { kind: 'targetPendingDeletion' }
+  | { kind: 'targetDeleted' }
   | { kind: 'alreadyClosed' }
   | { kind: 'conflict' }
   | { kind: 'invalid' }
@@ -22,6 +23,8 @@ export function mapReportError(error: unknown): ReportFailure {
     if (error.code === 'ACCOUNT_ALREADY_SUSPENDED') return { kind: 'targetAlreadySuspended' }
     if (error.code === 'ACCOUNT_PENDING_DELETION') return { kind: 'targetPendingDeletion' }
     if (error.code === 'REPORT_ALREADY_CLOSED') return { kind: 'alreadyClosed' }
+    // UC-29 E1: tài khoản bị report đã xóa hẳn, report tự đóng.
+    if (error.code === 'REPORTED_USER_DELETED') return { kind: 'targetDeleted' }
     return { kind: 'conflict' }
   }
   if (error.status === 422) return { kind: 'invalid' }
@@ -32,4 +35,4 @@ export function mapReportError(error: unknown): ReportFailure {
 }
 
 /** 409 mà trạng thái đã đổi do người khác: giao diện tải lại report và báo trạng thái mới. */
-export const isStaleConflict = (f: ReportFailure) => f.kind === 'targetAlreadySuspended' || f.kind === 'targetPendingDeletion' || f.kind === 'alreadyClosed'
+export const isStaleConflict = (f: ReportFailure) => f.kind === 'targetAlreadySuspended' || f.kind === 'targetPendingDeletion' || f.kind === 'alreadyClosed' || f.kind === 'targetDeleted'

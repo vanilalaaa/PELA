@@ -92,6 +92,27 @@ describe('Danh sách đề Writing', () => {
     await waitFor(() => expect(within(dataRows()[0]!).getAllByText('A1').length).toBeGreaterThan(0))
   })
 
+  it('URL cũ có sắp xếp theo tên domain (?sort=text:asc) bị bỏ, bảng vẫn tải; cột Trạng thái không có nút sắp xếp', async () => {
+    const { list } = setup('/question-bank?tab=writing&sort=text%3Aasc')
+    await screen.findByRole('table')
+    expect(dataRows().length).toBeGreaterThan(0)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(list.mock.calls.every(([q]) => (q as { sort: { field: string } | null }).sort?.field !== 'text')).toBe(true)
+    expect(screen.queryByRole('button', { name: t('table.sortBy', { column: t('writing.list.cols.status') }) })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: t('table.sortBy', { column: t('writing.list.cols.text') }) })).toBeInTheDocument()
+  })
+
+  it('catalog không khai listFilters: không cột nào sắp xếp được, sort trên URL không được gửi', async () => {
+    const mock = createMockWriting()
+    const catalog = { ...mock.catalog, capabilities: { ...mock.catalog.capabilities, listFilters: false } }
+    const { list } = setup('/question-bank?tab=writing&sort=cefrLevel%3Aasc', { writing: { import: mock.import, catalog } })
+    await screen.findByRole('table')
+    expect(dataRows().length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: new RegExp(`^${t('table.sortBy', { column: '' })}`) })).not.toBeInTheDocument()
+    expect(list).toHaveBeenCalled()
+    expect(list.mock.calls.every(([q]) => (q as { sort: unknown }).sort === null)).toBe(true)
+  })
+
   it('nội dung đề dài bị cắt … kèm title đầy đủ', async () => {
     setup('/question-bank?tab=writing')
     await screen.findByRole('table')

@@ -11,7 +11,8 @@ import { InlineAlert } from '@/core/ui/inline-alert'
 import { notify } from '@/core/ui/notify'
 import { PageHeader } from '@/core/ui/page-header'
 import { mapImportError, type ImportFailure } from '../application/importErrors'
-import type { WritingItemInput } from '../application/writingTypes'
+import type { WritingCreated, WritingItemInput } from '../application/writingTypes'
+import { DuplicateWarning } from './DuplicateWarning'
 import { WritingItemForm } from './WritingItemForm'
 import { useInvalidateWriting, useWritingOptions } from './useWritingData'
 import { writingFailureText } from './writingErrorText'
@@ -30,14 +31,20 @@ export function WritingManualPage() {
   const navigate = useNavigate()
   const [failure, setFailure] = useState<ImportFailure | null>(null)
   const [saved, setSaved] = useState(false)
+  // Đề vừa tạo giống đề có sẵn: ở lại trang để Admin xem cảnh báo (không chặn lưu, BR-34).
+  const [created, setCreated] = useState<WritingCreated | null>(null)
   useDocumentTitle(t('writing.manual.title'))
 
   const create = useMutation({
     mutationFn: (input: WritingItemInput) => writing.import.createItem(input),
-    onSuccess: () => {
+    onSuccess: (result) => {
       setSaved(true)
       notify.success(t('writing.manual.done'))
       void invalidate()
+      if (result.duplicates.length > 0) {
+        setCreated(result)
+        return
+      }
       // Chờ bộ chặn "thay đổi chưa lưu" nhận `saved` rồi mới chuyển trang.
       setTimeout(() => navigate('/question-bank?tab=writing'), 0)
     },
@@ -61,7 +68,23 @@ export function WritingManualPage() {
           </Button>
         }
       />
-      {allowed ? (
+      {allowed && created ? (
+        <section aria-labelledby="writing-manual-created" className="mx-7 mt-5 flex max-w-3xl flex-col gap-3">
+          <h2 id="writing-manual-created" className="font-display text-heading font-bold text-gray-900">
+            {t('writing.manual.createdDuplicateTitle')}
+          </h2>
+          <p className="text-gray-700">{t('writing.manual.createdDuplicateBody')}</p>
+          <DuplicateWarning duplicates={created.duplicates} />
+          <div className="flex gap-3">
+            <Button asChild variant="secondary">
+              <Link to={`/question-bank/writing/${created.item.itemId}`}>{t('writing.manual.openCreated')}</Link>
+            </Button>
+            <Button asChild variant="ghost">
+              <Link to="/question-bank?tab=writing">{t('writing.manual.backToList')}</Link>
+            </Button>
+          </div>
+        </section>
+      ) : allowed ? (
         <WritingItemForm
           initial={BLANK}
           topics={options.topics}

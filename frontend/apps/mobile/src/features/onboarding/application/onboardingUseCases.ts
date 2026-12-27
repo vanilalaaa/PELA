@@ -5,11 +5,6 @@ import type { OnboardingEntry, OnboardingNextStep, OnboardingStatus, SurveyAnswe
 
 export const MAX_LEARNING_GOALS = 3;
 
-/** Onboarding.Survey.SkipRule: ánh xạ ra A1 thì xếp thẳng A1, bỏ Placement Test (UC-03). */
-export function nextStepAfterSurvey(result: SurveyResult): OnboardingNextStep {
-  return result.mappedLevel === 'A1' ? 'done' : 'placement';
-}
-
 /** Đã xong onboarding (khảo sát xong và đã xếp trình độ, kể cả A1 bỏ Placement). */
 export function isOnboardingDone(status: OnboardingStatus): boolean {
   return status.onboardingStatus === 'done';
@@ -37,6 +32,10 @@ export interface OnboardingUseCases {
   loadSurveyDraft(userId: string): Promise<SurveyDraft | null>;
   /** Lưu nháp; lỗi lưu không chặn người dùng (chỉ mất khả năng khôi phục). */
   saveSurveyDraft(userId: string, draft: SurveyDraft): Promise<void>;
+  /** Câu trả lời đã lưu để sửa sau onboarding (Onboarding.Profile.Store). */
+  getSurveyAnswers(): Promise<unknown>;
+  /** Gửi lại khảo sát đã sửa: server chỉ lưu hồ sơ, không đổi cấp (BR-19). Không đụng nháp onboarding. */
+  updateSurvey(answers: SurveyAnswers): Promise<void>;
 }
 
 /** Kho nháp rỗng (test, hoặc khi không có DB). */
@@ -49,7 +48,7 @@ export function createOnboardingUseCases(repo: OnboardingRepository, drafts: Sur
       const result = await repo.submitSurvey({ ...answers, learningGoals: answers.learningGoals.slice(0, MAX_LEARNING_GOALS) });
       // Gửi xong thì bỏ nháp; xoá lỗi cũng không làm hỏng kết quả đã lưu ở server.
       await drafts.clear().catch(() => undefined);
-      return { ...result, next: nextStepAfterSurvey(result) };
+      return { ...result, next: result.nextStep };
     },
     startFromBeginning: () => repo.startFromBeginning(),
     async loadSurveyDraft(userId) {
@@ -61,5 +60,9 @@ export function createOnboardingUseCases(repo: OnboardingRepository, drafts: Sur
       }
     },
     saveSurveyDraft: (userId, draft) => drafts.save(userId, draft).catch(() => undefined),
+    getSurveyAnswers: () => repo.getSurveyAnswers(),
+    async updateSurvey(answers) {
+      await repo.submitSurvey({ ...answers, learningGoals: answers.learningGoals.slice(0, MAX_LEARNING_GOALS) });
+    },
   };
 }

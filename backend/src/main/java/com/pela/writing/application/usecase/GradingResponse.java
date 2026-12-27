@@ -11,7 +11,7 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 /**
- * Output JSON của prompt writing_grading v3 (khớp response_schema trong V8). LlmPort parse vào record này và chạy
+ * Output JSON của prompt writing_grading v4 (khớp response_schema trong V38). LlmPort parse vào record này và chạy
  * Bean Validation; không khớp → INVALID_JSON, không dùng output.
  */
 public record GradingResponse(

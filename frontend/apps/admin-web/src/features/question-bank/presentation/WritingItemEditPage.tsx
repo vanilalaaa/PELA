@@ -30,8 +30,8 @@ const toInput = (item: SavedWritingItem): WritingItemInput => ({
   topic: item.topic,
   cefrLevel: item.cefrLevel,
   questionType: item.questionType,
-  minWords: item.minWords,
-  maxWords: item.maxWords,
+  minWords: item.minWords ?? 0,
+  maxWords: item.maxWords ?? 0,
 })
 
 /** Sửa đề Writing đã lưu: `/question-bank/writing/:itemId` (UC-19 A1). Đề đã ngừng sử dụng chỉ xem. */
@@ -128,6 +128,7 @@ function EditView({ item, options, onSaved }: { item: SavedWritingItem; options:
         saving={save.isPending}
         readOnly={retired}
         requireChange
+        classifyReadOnly
         serverIssues={failure?.kind === 'itemInvalid' ? failure.issues : []}
         cancelTo="/question-bank?tab=writing"
         banner={

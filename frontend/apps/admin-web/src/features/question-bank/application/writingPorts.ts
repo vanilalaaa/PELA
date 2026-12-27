@@ -1,7 +1,7 @@
 import type { Page } from './types'
-import type { SavedWritingItem, WritingItemDraft, WritingItemInput, WritingJob, WritingListItem, WritingListQuery, WritingOptions, WritingSaveResult } from './writingTypes'
+import type { SavedWritingItem, WritingCreated, WritingItemDraft, WritingItemInput, WritingJob, WritingListItem, WritingListQuery, WritingOptions, WritingSaveResult } from './writingTypes'
 
-/** Nhập, xem trước, lưu và sửa đề Writing (API-34…API-37; kiểu DTO tạm ở pendingContracts.ts). */
+/** Nhập, xem trước, lưu và sửa đề Writing (openapi, PR #45). */
 export interface WritingImportPort {
   /** Tải tệp lên (signed URL) rồi tạo job `writing_file`. */
   uploadImport(file: File): Promise<WritingJob>
@@ -13,11 +13,12 @@ export interface WritingImportPort {
   cancel(jobId: string): Promise<WritingJob>
   save(jobId: string): Promise<WritingSaveResult>
   getItem(itemId: string): Promise<SavedWritingItem>
-  updateItem(itemId: string, input: WritingItemInput): Promise<SavedWritingItem>
+  /** Chỉ gửi nội dung, ghi chú chấm và khoảng số từ (các trường PATCH nhận). */
+  updateItem(itemId: string, input: Pick<WritingItemInput, 'text' | 'scoringNote' | 'minWords' | 'maxWords'>): Promise<SavedWritingItem>
   /** Không hoàn tác; làm hết hạn cache AI của Writing (BR-25). */
   retireItem(itemId: string): Promise<SavedWritingItem>
   /** Nhập thủ công một đề (UC-19 E2; API-37, chỉ có khi `capabilities.manualEntry`). */
-  createItem(input: WritingItemInput): Promise<SavedWritingItem>
+  createItem(input: WritingItemInput): Promise<WritingCreated>
 }
 
 /** Phần catalog có thể thiếu endpoint: giao diện ẩn phần không có (chế độ API). */
@@ -28,6 +29,8 @@ export interface WritingCapabilities {
   jobs: boolean
   /** API-37: nhập thủ công. */
   manualEntry: boolean
+  /** API-77: lọc loại bài và sắp xếp danh sách (openapi chưa có: chế độ API ẩn). */
+  listFilters: boolean
 }
 
 /** Danh sách đề đã lưu (Question Bank, skill=writing). */

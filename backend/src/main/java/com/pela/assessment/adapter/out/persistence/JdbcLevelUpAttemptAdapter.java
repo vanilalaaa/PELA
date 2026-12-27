@@ -46,13 +46,14 @@ public class JdbcLevelUpAttemptAdapter implements LevelUpAttemptPort {
     }
 
     @Override
-    public void insert(LevelUpAttempt a) {
-        jdbc.update("""
+    public boolean insert(LevelUpAttempt a) {
+        return jdbc.update("""
                 INSERT INTO level_up_attempt (attempt_id, user_id, from_level, target_level, status, questions,
                     started_at, deadline_at)
                 VALUES (?, ?, ?, ?, ?, ?::jsonb, ?, ?)
+                ON CONFLICT (user_id) WHERE status = 'in_progress' DO NOTHING
                 """, a.attemptId(), a.userId(), a.fromLevel().name(), a.targetLevel().name(), a.status().db(),
-                AssessmentJson.write(a.questions()), Timestamp.from(a.startedAt()), Timestamp.from(a.deadlineAt()));
+                AssessmentJson.write(a.questions()), Timestamp.from(a.startedAt()), Timestamp.from(a.deadlineAt())) == 1;
     }
 
     @Override

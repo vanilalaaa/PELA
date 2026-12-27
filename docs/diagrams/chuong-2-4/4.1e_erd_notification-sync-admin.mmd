@@ -14,6 +14,7 @@ erDiagram
         varchar cefr_level
         varchar timezone
         int failed_login_count
+        timestamptz failed_login_window_started_at
         timestamptz locked_until
         timestamptz suspended_until
         varchar suspend_reason
@@ -44,6 +45,7 @@ erDiagram
         uuid user_id FK
         varchar type
         jsonb payload
+        varchar dedupe_key
         timestamptz read_at
         timestamptz created_at
     }
@@ -77,7 +79,10 @@ erDiagram
         varchar device_id
         timestamptz sync_started_at
         timestamptz sync_completed_at
+        int records_received
         int records_synced
+        boolean has_more
+        jsonb streak_exclusions
         varchar status
     }
     SYNC_CONFLICT {
@@ -110,13 +115,57 @@ erDiagram
         uuid template_id PK
         varchar name
         int version
+        text system_text
         text body
+        jsonb response_schema
+        numeric temperature
+        varchar thinking_level
+        text note
         boolean is_active
         uuid created_by FK
         timestamptz created_at
     }
+    REAUTH_TOKEN {
+        text token_hash PK
+        uuid user_id FK
+        text purpose
+        timestamptz expires_at
+        timestamptz used_at
+        timestamptz created_at
+    }
+    REAUTH_OTP {
+        uuid user_id PK,FK
+        text purpose PK
+        text code_hash
+        int attempts
+        timestamptz sent_at
+        timestamptz expires_at
+    }
+    AUTH_BAN_SYNC {
+        uuid user_id PK,FK
+        text action
+        timestamptz banned_until
+        int attempts
+        timestamptz next_attempt_at
+        timestamptz created_at
+    }
+    REMINDER_SENT {
+        uuid user_id PK,FK
+        varchar type PK
+        date last_local_date
+    }
+    APP_REPORT_SCREENSHOT_UPLOAD {
+        varchar path PK
+        timestamptz signed_at
+    }
+    SYNC_TOMBSTONE {
+        varchar entity
+        varchar entity_id
+        uuid user_id
+        timestamptz deleted_at
+    }
     USERS ||--o{ USER_DEVICE : "user_id"
-    USERS ||--o{ NOTIFICATION_PREFERENCE : "user_id"
+    USERS ||--o| NOTIFICATION_PREFERENCE : "user_id"
     USERS ||--o{ NOTIFICATION : "user_id"
     USERS ||--o{ APP_RATING : "user_id"
     USERS ||--o{ APP_REPORT : "user_id"
@@ -127,3 +176,7 @@ erDiagram
     USERS ||--o{ ADMIN_ACTION_LOG : "admin_id"
     USERS ||--o{ SYSTEM_SETTING : "updated_by"
     USERS ||--o{ PROMPT_TEMPLATE : "created_by"
+    USERS ||--o{ REAUTH_TOKEN : "user_id"
+    USERS ||--o{ REAUTH_OTP : "user_id"
+    USERS ||--o| AUTH_BAN_SYNC : "user_id"
+    USERS ||--o{ REMINDER_SENT : "user_id"

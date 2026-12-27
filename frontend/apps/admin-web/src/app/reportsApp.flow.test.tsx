@@ -6,6 +6,7 @@ import { createReportsUseCases } from '@/features/reports/application/reportsUse
 import { createMockReports } from '@/features/reports/infrastructure/mock/createMockReports'
 import { appReportId } from '@/features/reports/infrastructure/mock/mockReportsStore'
 import { ReportsPage } from '@/features/reports/presentation/ReportsPage'
+import { formatDateTime } from '@/core/format'
 import { TestProviders } from '@/test/TestProviders'
 import { vi as t } from '@/test/viText'
 
@@ -52,11 +53,26 @@ describe('Báo lỗi và Report: báo lỗi ứng dụng', () => {
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
   })
 
-  it('nhóm Đã xử lý: cột kết quả, 5 dòng', async () => {
+  it('nhóm Đã xử lý: cột Trạng thái ghi kết quả (Đã xử lý / Đã bỏ qua), 5 dòng', async () => {
     setup('/reports?tab=app&group=closed')
     await screen.findByRole('table', { name: t('reports.app.caption') })
     await waitFor(() => expect(dataRows()).toHaveLength(5))
-    expect(screen.getAllByRole('columnheader', { name: new RegExp(t('reports.app.cols.result')) }).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('columnheader', { name: new RegExp(t('reports.app.cols.status')) }).length).toBeGreaterThan(0)
+    expect(dataRows().every((r) => within(r).queryByText(t('reports.app.status.resolved')) ?? within(r).queryByText(t('reports.app.status.dismissed')))).toBe(true)
+  })
+
+  it('cột theo Figma (GAP-128): Người gửi, Loại, Nguồn, Màn hình / phiên bản, Ngày gửi có giờ, Trạng thái; không có cột Nội dung', async () => {
+    const { mock } = setup('/reports?tab=app')
+    const table = await screen.findByRole('table', { name: t('reports.app.caption') })
+    await waitFor(() => expect(dataRows()).toHaveLength(6))
+    const headers = within(table).getAllByRole('columnheader').map((h) => h.textContent ?? '').filter(Boolean)
+    expect(headers.slice(0, 6)).toEqual(['reporter', 'category', 'source', 'screen', 'sent', 'status'].map((c) => t(`reports.app.cols.${c}`)))
+    const first = (await mock.reports.listApp({ group: 'open', category: null, source: null, from: null, to: null, sort: null, page: 1, pageSize: 20 })).items[0]!
+    const row = dataRows()[0]!
+    expect(within(row).getByText(`${first.context.screen} · v${first.context.appVersion}`)).toBeInTheDocument()
+    expect(within(row).getByText(t('reports.app.status.open'))).toBeInTheDocument()
+    expect(within(row).getByText(formatDateTime(first.createdAt))).toBeInTheDocument()
+    expect(within(row).queryByText(first.message)).not.toBeInTheDocument()
   })
 
   it('lọc theo loại thu hẹp danh sách', async () => {
@@ -69,7 +85,7 @@ describe('Báo lỗi và Report: báo lỗi ứng dụng', () => {
   it('drawer báo lỗi có ảnh chụp và clip liên quan: hiện ảnh, nút mở Question Bank', async () => {
     const { user, router } = setup(`/reports?tab=app&report=${appReportId(1)}`)
     const d = await drawer()
-    expect(await within(d).findByRole('img', { name: /man-hinh-luyen-nghe\.png/ })).toBeInTheDocument()
+    expect(await within(d).findByRole('img', { name: t('reports.app.drawer.screenshotAlt') })).toBeInTheDocument()
     expect(within(d).getByText('Clip nghe: Nhận phòng khách sạn')).toBeInTheDocument()
     await user.click(within(d).getByRole('link', { name: t('reports.app.drawer.openQuestionBank') }))
     expect(router.state.location.pathname).toBe('/question-bank/listening/c1c00000-0000-4000-8000-000000000001')

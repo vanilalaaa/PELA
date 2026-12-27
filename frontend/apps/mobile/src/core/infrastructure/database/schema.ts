@@ -15,8 +15,8 @@ import { appSchema, tableSchema } from '@nozbe/watermelondb';
  *       timestamptz        -> 'number' (epoch ms, quy ước chuẩn của WatermelonDB)
  *       date               -> 'string' ('YYYY-MM-DD', không cần giờ)
  *       jsonb              -> 'string' (JSON.stringify/parse qua getter ở Model)
- *   - `writing_draft` chỉ có ở local trong Release 1.0: lưu và mở lại bản nháp Writing, kể cả
- *     offline; không đồng bộ bản nháp giữa các máy.
+ *   - `writing_draft`: bản nháp Writing, lưu và mở lại được kể cả offline; đồng bộ qua outbox
+ *     (`writing_draft`, `writing_draft_delete`) và `GET /sync/pull` (UC-14, K31).
  *   - `outbox` là hàng đợi ghi offline chung cho toàn app (AGENTS.md mục 5). Mỗi dòng gắn
  *     `user_id` để worker sync chỉ đẩy dữ liệu của tài khoản đang đăng nhập.
  *
@@ -159,7 +159,7 @@ export const schema = appSchema({
     tableSchema({
       name: 'writing_draft',
       columns: [
-        // Chỉ có ở local — xem comment đầu file.
+        // Đồng bộ qua outbox — xem comment đầu file.
         { name: 'user_id', type: 'string', isIndexed: true },
         { name: 'prompt_id', type: 'string', isOptional: true },
         { name: 'topic', type: 'string', isOptional: true },
@@ -170,7 +170,7 @@ export const schema = appSchema({
         // v2: id bài nộp do client sinh (nộp lại sau 429 dùng đúng id) và đề đã chọn dạng JSON (WritingPromptChoice).
         { name: 'submission_id', type: 'string', isOptional: true },
         { name: 'prompt_json', type: 'string', isOptional: true },
-        // v3: tiêu đề bài viết tự do (không bắt buộc, tối đa 80 ký tự; API-56).
+        // v3: tiêu đề bài viết tự do (không bắt buộc, tối đa 100 ký tự theo openapi; API-56).
         { name: 'title', type: 'string', isOptional: true },
         { name: 'created_at', type: 'number' },
         { name: 'updated_at', type: 'number' },

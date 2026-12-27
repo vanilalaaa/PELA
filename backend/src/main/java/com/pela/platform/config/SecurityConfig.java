@@ -31,10 +31,12 @@ public class SecurityConfig {
             @Value("${springdoc.api-docs.enabled:false}") boolean apiDocsEnabled) throws Exception {
         JsonSecurityErrorHandler errors = new JsonSecurityErrorHandler(objectMapper);
         return http
+                .cors(Customizer.withDefaults())
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> {
-                    auth.requestMatchers("/v1/health", "/actuator/health").permitAll();
+                    auth.requestMatchers("/v1/health", "/actuator/health", "/actuator/health/liveness",
+                            "/actuator/health/readiness").permitAll();
                     auth.requestMatchers(HttpMethod.POST, PUBLIC_AUTH_PATHS).permitAll();
                     // Swagger UI chỉ mở khi springdoc bật (profile dev); ngoài dev các đường dẫn này cần token
                     if (apiDocsEnabled) {

@@ -7,7 +7,7 @@ import { Drawer } from '@/core/ui/drawer'
 import { EmptyState } from '@/core/ui/empty-state'
 import { ErrorState } from '@/core/ui/error-state'
 import { Skeleton } from '@/core/ui/skeleton'
-import { isOpenAppReport, relatedItemPath } from '../application/reportActions'
+import { appVersionText, isOpenAppReport, relatedItemPath } from '../application/reportActions'
 import { mapReportError } from '../application/reportErrors'
 import type { AppReport } from '../application/types'
 import { useAppReport } from './useReportsData'
@@ -39,7 +39,7 @@ function Content({ report, onResolve, onDismiss }: { report: AppReport; onResolv
         <Row label={t('reports.app.drawer.source')}>{t(`reports.app.sources.${report.source}`)}</Row>
         <Row label={t('reports.app.drawer.screen')}>{context.screen}</Row>
         <Row label={t('reports.app.drawer.device')}>{`${context.device} · ${context.os}`}</Row>
-        <Row label={t('reports.app.drawer.appVersion')}>{`${context.appVersion} (${context.platform})`}</Row>
+        <Row label={t('reports.app.drawer.appVersion')}>{appVersionText(context) ?? <span className="text-gray-500">{t('reports.app.noScreen')}</span>}</Row>
         {report.status !== 'open' && report.resolvedAt ? <Row label={t('reports.app.drawer.resolvedAt')}>{formatDateTime(report.resolvedAt)}</Row> : null}
         {report.status === 'resolved' ? <Row label={t('reports.app.drawer.resolutionNote')}>{report.resolutionNote ?? t('reports.app.drawer.noNote')}</Row> : null}
       </dl>
@@ -59,9 +59,10 @@ function Content({ report, onResolve, onDismiss }: { report: AppReport; onResolv
       {report.screenshot ? (
         <figure className="mt-4">
           <figcaption className="mb-1.5 text-caption font-bold text-gray-500">{t('reports.app.drawer.screenshot')}</figcaption>
-          <img src={report.screenshot.url} alt={t('reports.app.drawer.screenshotAlt', { name: report.screenshot.fileName })} className="max-h-80 w-full rounded-2xl border border-gray-200 object-contain" />
+          <img src={report.screenshot.url} alt={t('reports.app.drawer.screenshotAlt')} className="max-h-80 w-full rounded-2xl border border-gray-200 object-contain" />
         </figure>
-      ) : report.screenshotRemoved ? (
+      ) : report.status !== 'open' ? (
+        // DI-7: ảnh chụp (nếu có) bị xóa khi đóng; openapi không cho biết báo lỗi từng có ảnh hay không nên nói chung.
         <p className="mt-4 rounded-2xl bg-gray-50 p-3.5 text-center font-semibold text-gray-500">{t('reports.app.drawer.screenshotRemoved')}</p>
       ) : null}
       {isOpenAppReport(report) ? (

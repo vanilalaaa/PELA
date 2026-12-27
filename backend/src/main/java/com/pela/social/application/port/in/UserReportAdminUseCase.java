@@ -23,6 +23,24 @@ public interface UserReportAdminUseCase {
 
     ReportView ignore(UUID adminId, UUID reportId);
 
+    /**
+     * API-33: bỏ qua nhiều báo cáo, mỗi báo cáo một transaction + một dòng nhật ký. Báo cáo không xử lý được vào
+     * {@code skipped} (not_found | already_closed), không làm hỏng các báo cáo còn lại; id trùng chỉ tính một lần.
+     */
+    BatchResult ignoreAll(UUID adminId, List<UUID> reportIds);
+
+    /** DI-7: xoá báo cáo đã đóng quá {@code report.closed_retention_days} ngày; trả số báo cáo đã xoá. */
+    int purgeClosed();
+
+    /** report_id → người bị báo cáo (nhãn đối tượng ở nhật ký, API-70); báo cáo không còn thì không có khoá. */
+    Map<UUID, UUID> reportedUsers(java.util.Collection<UUID> reportIds);
+
+    record BatchResult(List<UUID> succeeded, List<Skipped> skipped) {
+    }
+
+    record Skipped(UUID id, String reason) {
+    }
+
     /** Báo cáo VỀ learner (Admin.Accounts.Detail, C8). */
     ReportSummary aboutUser(UUID userId, int limit);
 
@@ -34,7 +52,9 @@ public interface UserReportAdminUseCase {
             boolean includeCounts, int page, int limit) {
     }
 
-    record Party(UUID userId, String fullName, String username, String avatarUrl, String status) {
+    /** {@code suspendedUntil}: chỉ khi status = suspended; null = vĩnh viễn (API-74). */
+    record Party(UUID userId, String fullName, String username, String avatarUrl, String status,
+            Instant suspendedUntil) {
     }
 
     record ReportView(UUID reportId, Party reporter, Party reported, String reason, String note, String status,

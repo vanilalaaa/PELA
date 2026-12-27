@@ -40,7 +40,7 @@ export function LevelUpResultScreen() {
   return (
     <Screen contentStyle={styles.gap16} footer={<Button label={t('level.result.toRoadmap')} size="lg" fullWidth onPress={toRoadmap} testID="level-result-continue" />}>
       <View style={styles.hero}>
-        <Mascot pose={r.passed ? 'celebrate' : 'comfort'} width={r.passed ? 132 : 110} />
+        <Mascot pose={r.passed ? 'celebrate' : 'comfort'} width={r.passed ? 160 : 110} />
         <Text style={[theme.typeScale.h1, styles.centerText, { color: theme.colors.textPrimary }]} accessibilityRole="header">
           {r.passed ? t('level.result.passedTitle', { tier: tier(r.targetLevel) }) : t('level.result.failedTitle')}
         </Text>
@@ -50,13 +50,13 @@ export function LevelUpResultScreen() {
           <View style={[styles.card, styles.compare, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface }]}>
             <View style={styles.side}>
               <Text style={[theme.typeScale.eyebrow, { color: theme.colors.textTertiary }]}>{t('level.result.old')}</Text>
-              <RankBadge tier={TIER[r.fromLevel]} width={44} />
+              <RankBadge tier={TIER[r.fromLevel]} width={64} />
               <Text style={[theme.typeScale.captionBold, styles.centerText, { color: theme.colors.textTertiary }]}>{tier(r.fromLevel)}</Text>
             </View>
             <UIIcon name="ArrowRight" size={22} color={theme.colors.bgPrimary} />
             <View style={styles.side}>
               <Text style={[theme.typeScale.eyebrow, { color: theme.colors.textLink }]}>{t('level.result.new')}</Text>
-              <RankBadge tier={TIER[r.newLevel]} width={44} />
+              <RankBadge tier={TIER[r.newLevel]} width={64} />
               <Text style={[theme.typeScale.captionBold, styles.centerText, { color: theme.colors.textLink }]}>{tier(r.newLevel)}</Text>
             </View>
           </View>

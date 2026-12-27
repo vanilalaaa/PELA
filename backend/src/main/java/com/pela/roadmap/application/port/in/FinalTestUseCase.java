@@ -42,6 +42,6 @@ public interface FinalTestUseCase {
 
     record AttemptHistory(UUID topicId, String finalTestStatus, String lockReason, int unlockCycle, int attemptsUsed,
             int attemptsAllowed, int attemptsRemaining, int starsEarnedSinceLock, int starsRequiredToUnlock,
-            List<AttemptSummary> attempts) {
+            double passPercent, List<AttemptSummary> attempts) {
     }
 }

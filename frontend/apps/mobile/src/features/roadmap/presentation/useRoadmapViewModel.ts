@@ -5,7 +5,7 @@ import type { OpenTarget } from './LessonPath';
 import type { LocalProgress } from '../application/roadmapUseCases';
 import { useUseCases } from '../../../app/UseCasesContext';
 import { useSnapshotResource } from '../../../app/hooks/useSnapshotResource';
-import { percent } from '../../home/application/homeUseCases';
+import { overallProgress, percent } from '../../home/application/homeUseCases';
 import { defaultExpandedTopic, orderedTopics, topicView } from '../application/roadmapUseCases';
 
 /**
@@ -66,7 +66,10 @@ export function useRoadmapViewModel() {
     refreshing,
     refresh,
     cefrLevel: road.data?.cefrLevel ?? summary.data?.cefrLevel ?? null,
-    overallPercent: summary.data ? percent(summary.data.skills.overall) : null,
+    overallPercent: (() => {
+      const overall = summary.data ? overallProgress(summary.data, road.data) : null;
+      return overall ? percent(overall) : null;
+    })(),
     starTotal: summary.data?.starTotal ?? null,
     streak: summary.data?.currentStreak ?? null,
     topics,

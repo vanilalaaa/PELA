@@ -76,15 +76,15 @@ public class JdbcFinalTestAdapter implements FinalTestPort {
 
     @Override
     public void logAnswers(UUID userId, UUID attemptId, List<LoggedAnswer> answers) {
-        for (LoggedAnswer a : answers) {
-            jdbc.update("""
-                    INSERT INTO answer_log (answer_id, user_id, context_type, context_id, vocab_id, attempt_no, is_correct,
-                        answered_at, question_type, question_payload, user_answer)
-                    VALUES (?, ?, 'final_test', ?, ?, 1, ?, ?, ?, ?::jsonb, ?::jsonb)
-                    ON CONFLICT (answer_id) DO NOTHING
-                    """, a.answerId(), userId, attemptId, a.vocabId(), a.correct(), Timestamp.from(a.answeredAt()),
-                    a.questionType(), write(a.payload()), write(a.userAnswer()));
-        }
+        jdbc.batchUpdate("""
+                INSERT INTO answer_log (answer_id, user_id, context_type, context_id, vocab_id, attempt_no, is_correct,
+                    answered_at, question_type, question_payload, user_answer)
+                VALUES (?, ?, 'final_test', ?, ?, 1, ?, ?, ?, ?::jsonb, ?::jsonb)
+                ON CONFLICT (answer_id) DO NOTHING
+                """, answers.stream().map(a -> new Object[] {
+                        a.answerId(), userId, attemptId, a.vocabId(), a.correct(), Timestamp.from(a.answeredAt()),
+                        a.questionType(), write(a.payload()), write(a.userAnswer())})
+                        .toList());
     }
 
     @Override

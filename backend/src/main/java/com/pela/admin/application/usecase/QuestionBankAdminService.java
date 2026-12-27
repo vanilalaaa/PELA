@@ -4,6 +4,7 @@ import com.pela.admin.application.port.in.QuestionBankAdminUseCase;
 import com.pela.listening.application.port.in.ListeningClipAdminUseCase;
 import com.pela.listening.application.port.in.ListeningClipAdminUseCase.ClipFilter;
 import com.pela.rag.application.port.in.EmbedWritingPromptUseCase;
+import com.pela.rag.application.port.in.EmbedWritingPromptUseCase.PromptEmbedding;
 import com.pela.rag.application.port.in.ExpireRagCacheUseCase;
 import com.pela.shared.application.port.out.AdminAuditPort;
 import com.pela.shared.application.port.out.ClockPort;
@@ -67,18 +68,24 @@ public class QuestionBankAdminService implements QuestionBankAdminUseCase {
             throw AdminInputs.invalid("status", "status must be active or retired");
         }
         if (skill.equals("writing")) {
-            var page = writing.list(new PromptFilter(q.status(), q.topic(), q.cefrLevel(), q.q(), q.page(),
-                    q.limit()));
+            var page = writing.list(new PromptFilter(q.status(), q.topic(), q.cefrLevel(), q.taskType(), q.q(),
+                    q.sort(), q.page(), q.limit()));
             return new BankPage(page.items().stream().map(p -> new BankItem(p.questionId(), "writing", p.text(),
-                    p.taskType(), p.minWords(), p.maxWords(), p.topic(), p.cefrLevel(), p.status(), 1, p.createdAt(), p.retiredAt())).toList(),
+                    p.taskType(), p.minWords(), p.maxWords(), p.topic(), p.cefrLevel(), p.status(), 1, null, null, null,
+                    p.createdAt(), p.retiredAt())).toList(),
                     page.page(), page.limit(), page.total());
         }
         if (skill.equals("listening")) {
+            if (q.taskType() != null) {
+                throw AdminInputs.invalid("taskType", "taskType is only available for writing");
+            }
             String status = q.status() == null ? null : q.status().equals("active") ? "published" : "retired";
-            var page = listening.list(new ClipFilter(status, q.topic(), q.cefrLevel(), q.q(), q.page(), q.limit()));
+            var page = listening.list(new ClipFilter(status, q.topic(), q.cefrLevel(), q.q(), q.sort(), q.page(),
+                    q.limit()));
             return new BankPage(page.items().stream().map(c -> new BankItem(c.clipId(), "listening", c.title(), null, null, null,
                     c.topic(), c.cefrLevel(), c.status().equals("published") ? "active" : "retired",
-                    c.questionCount(), c.createdAt(), c.retiredAt())).toList(), page.page(), page.limit(),
+                    c.questionCount(), c.durationSec(), c.orderIndex(), c.hasAudio() ? "ready" : "missing",
+                    c.createdAt(), c.retiredAt())).toList(), page.page(), page.limit(),
                     page.total());
         }
         throw AdminInputs.invalid("skill", "skill must be writing or listening");
@@ -99,17 +106,36 @@ public class QuestionBankAdminService implements QuestionBankAdminUseCase {
 
     @Override
     public BankItemDetail update(UUID adminId, UUID itemId, PromptEdit edit) {
-        PromptRow before = writingOnly(itemId);
-        if (before.status().equals("retired")) {
-            throw new ConflictException("QUESTION_RETIRED", "Retired questions cannot be edited", null);
+        PromptRow seen = writingOnly(itemId);
+        requireActive(seen);
+        PromptEdit e = validated(edit, seen);
+        // Gọi AI trước khi mở transaction để không giữ kết nối DB
+        PromptEmbedding vector = textChanged(e, seen) ? embed(e.text()) : null;
+        Optional<BankItemDetail> saved = save(adminId, itemId, e, vector);
+        if (saved.isEmpty()) {
+            // Đề vừa bị Admin khác đổi nội dung: nội dung gửi lên nay khác bản đang lưu nên cần embedding (BR-14)
+            saved = save(adminId, itemId, e, embed(e.text()));
         }
-        PromptEdit e = validated(edit, before);
-        boolean textChanged = e.text() != null && !e.text().equals(before.text());
+        return saved.orElseThrow();
+    }
+
+    /**
+     * BR-14: khoá dòng rồi kiểm lại theo bản đang lưu, không theo bản đã đọc lúc chưa khoá. Trả rỗng (chưa ghi gì) khi
+     * nội dung đổi mà chưa có embedding cho nội dung đó.
+     */
+    private Optional<BankItemDetail> save(UUID adminId, UUID itemId, PromptEdit e, PromptEmbedding vector) {
         return tx.inTransaction(() -> {
+            PromptRow before = writing.lock(itemId).orElseThrow(QuestionBankAdminService::notFound);
+            requireActive(before);
+            validated(e, before);
+            boolean textChanged = textChanged(e, before);
+            if (textChanged && vector == null) {
+                return Optional.empty();
+            }
             PromptRow after = writing.update(itemId, e);
             int expired = 0;
             if (textChanged) {
-                reembed(itemId);
+                embedding.store(itemId, vector);
                 expired = ragCache.expireBySourceTemplate(itemId);
             }
             Map<String, Object> detail = new LinkedHashMap<>();
@@ -117,8 +143,18 @@ public class QuestionBankAdminService implements QuestionBankAdminUseCase {
             detail.put("after", snapshot(after));
             detail.put("ragCacheExpired", expired);
             audit.record(adminId, "question.update", TARGET, itemId.toString(), detail);
-            return new BankItemDetail(itemId, "writing", writing.find(itemId).orElse(after), null);
+            return Optional.of(new BankItemDetail(itemId, "writing", writing.find(itemId).orElse(after), null));
         });
+    }
+
+    private static boolean textChanged(PromptEdit e, PromptRow before) {
+        return e.text() != null && !e.text().equals(before.text());
+    }
+
+    private static void requireActive(PromptRow p) {
+        if (p.status().equals("retired")) {
+            throw new ConflictException("QUESTION_RETIRED", "Retired questions cannot be edited", null);
+        }
     }
 
     @Override
@@ -135,6 +171,11 @@ public class QuestionBankAdminService implements QuestionBankAdminUseCase {
             return new BankItemDetail(itemId, "writing", prompt.get(), null);
         }
         return tx.inTransaction(() -> {
+            PromptRow locked = writing.lock(itemId).orElseThrow(QuestionBankAdminService::notFound);
+            if (locked.status().equals("retired")) {
+                // Admin khác vừa retire: không ghi nhật ký lần hai
+                return new BankItemDetail(itemId, "writing", locked, null);
+            }
             writing.retire(itemId, clock.now());
             int expired = ragCache.expireBySourceTemplate(itemId);
             audit.record(adminId, "question.retire", TARGET, itemId.toString(), Map.of(
@@ -162,13 +203,8 @@ public class QuestionBankAdminService implements QuestionBankAdminUseCase {
             duplicates = List.of();
         }
         List<Duplicate> found = duplicates;
+        PromptEmbedding vector = embed(text);
         return tx.inTransaction(() -> {
-            EmbedWritingPromptUseCase.PromptEmbedding vector;
-            try {
-                vector = embedding.embedForStorage(text);
-            } catch (AiCallException ex) {
-                throw embeddingUnavailable();
-            }
             PromptRow created = writing.create(prompt, vector.vector(), vector.model());
             Map<String, Object> detail = new LinkedHashMap<>();
             detail.put("after", snapshot(created));
@@ -178,10 +214,10 @@ public class QuestionBankAdminService implements QuestionBankAdminUseCase {
         });
     }
 
-    /** C5: lỗi embedding → 503 EMBEDDING_UNAVAILABLE, transaction rollback (BR-14). */
-    private void reembed(UUID itemId) {
+    /** C5: lỗi embedding → 503 EMBEDDING_UNAVAILABLE, không lưu gì (BR-14). */
+    private PromptEmbedding embed(String text) {
         try {
-            embedding.reembed(itemId);
+            return embedding.embedForStorage(text);
         } catch (AiCallException ex) {
             throw embeddingUnavailable();
         }
@@ -218,8 +254,8 @@ public class QuestionBankAdminService implements QuestionBankAdminUseCase {
         if (min != null && (min < 1 || min > WORDS_MAX) || max != null && (max < 1 || max > WORDS_MAX)) {
             throw AdminInputs.invalid("minWords", "word limits must be 1.." + WORDS_MAX);
         }
-        if (min != null && max != null && min > max) {
-            throw AdminInputs.invalid("minWords", "minWords must not exceed maxWords");
+        if (min != null && max != null && min >= max) {
+            throw AdminInputs.invalid("minWords", "minWords must be less than maxWords");
         }
         return new PromptEdit(text, e.minWords(), e.maxWords(), e.rubricHint());
     }

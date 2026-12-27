@@ -40,6 +40,11 @@ public class AdminUploadService implements AdminUploadUseCase {
         if (types == null) {
             throw AdminInputs.invalid("purpose", "purpose must be image or writing_file");
         }
+        if ("writing_file".equals(r.purpose()) && ("application/msword".equals(r.contentType())
+                || r.filename() != null && r.filename().toLowerCase(java.util.Locale.ROOT).endsWith(".doc"))) {
+            // ADR 0015: .doc (Word 97-2003) không đọc được; nhận lại dạng .docx hoặc .pdf
+            throw WritingImportJobService.unsupported(com.pela.admin.domain.WritingSourceFile.Format.DOC_LEGACY);
+        }
         if (r.contentType() == null || !types.contains(r.contentType())) {
             throw AdminInputs.invalid("contentType", "unsupported content type for " + r.purpose());
         }

@@ -57,8 +57,9 @@ public class AdminAppFeedbackController {
 
     @GetMapping("/v1/admin/app-ratings")
     public RatingsView ratings(@RequestParam(defaultValue = "month") String range,
-            @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int limit) {
-        return feedback.ratings(range, page, limit);
+            @RequestParam(required = false) Integer stars, @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int limit) {
+        return feedback.ratings(range, stars, page, limit);
     }
 
     public record NoteRequest(String note) {

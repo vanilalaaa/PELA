@@ -10,7 +10,7 @@ import { reportFailureText } from './reportErrorText'
 import { useInvalidateReports } from './useReportsData'
 
 /**
- * Bỏ qua nhiều report cùng lúc (UC-29 A1), chỉ có khi chạy mock (API-33 chưa có endpoint). Chỉ report còn mở được gửi;
+ * Bỏ qua nhiều report cùng lúc (UC-29 A1) qua `POST /admin/reports/ignore-batch` (API-33), ở cả chế độ API và mock. Chỉ report còn mở được gửi;
  * dòng còn lại bị bỏ qua và báo trong toast. Lỗi: giữ hộp và lựa chọn để thử lại.
  */
 export function IgnoreReportsDialog({ targets, onClose, onDone }: { targets: UserReport[] | null; onClose: () => void; onDone?: () => void }) {

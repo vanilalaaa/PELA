@@ -19,7 +19,14 @@ function setup(port: Partial<ListeningImportPort>, initial = '/new') {
       <RouterProvider router={router} />
     </TestProviders>,
   )
-  return { router, user: userEvent.setup({ pointerEventsCheck: 0, applyAccept: false }) }
+  // `delay: null`: không chờ setTimeout giữa các thao tác (máy tải nặng làm test vượt 5 giây).
+  return { router, user: userEvent.setup({ pointerEventsCheck: 0, applyAccept: false, delay: null }) }
+}
+/** Tệp có `size` lớn mà không cấp phát thật (2 MB trong jsdom làm test chậm khi máy tải nặng); trang chỉ đọc `size` để chặn. */
+function bigFile(name: string, bytes: number): File {
+  const f = new File(['x'], name)
+  Object.defineProperty(f, 'size', { value: bytes })
+  return f
 }
 const input = (c: HTMLElement) => c.ownerDocument.querySelector('input[type=file]') as HTMLInputElement
 
@@ -29,7 +36,7 @@ describe('ListeningImportPage: tải tệp', () => {
     const { user } = setup({ uploadImport })
     await user.upload(input(document.body), new File(['x'], 'a.txt'))
     expect(await screen.findByRole('alert')).toHaveTextContent(t('listening.errors.unsupportedType'))
-    await user.upload(input(document.body), new File([new Uint8Array(2 * 1024 * 1024 + 1)], 'big.csv'))
+    await user.upload(input(document.body), bigFile('big.csv', 2 * 1024 * 1024 + 1))
     expect(await screen.findByText(t('listening.errors.fileTooLarge', { maxMb: 2 }))).toBeInTheDocument()
     expect(uploadImport).not.toHaveBeenCalled()
   })

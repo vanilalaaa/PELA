@@ -19,4 +19,9 @@ public class ReviewPoolQueryService implements ReviewPoolQueryUseCase {
     public List<UUID> poolVocabIds(UUID userId) {
         return cards.poolVocabIds(userId);
     }
+
+    @Override
+    public List<UUID> cardVocabIds(UUID userId, String sinceXid) {
+        return cards.cardVocabIds(userId, sinceXid);
+    }
 }

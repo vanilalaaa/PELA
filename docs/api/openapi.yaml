@@ -90,6 +90,7 @@ paths:
             {deletionScheduledAt} = deletion_requested_at + account.deletion_grace_days (BR-33).
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '423':
+          headers: {Retry-After: {$ref: '#/components/headers/RetryAfter'}}
           description: "Tạm khoá do sai nhiều lần. Mã: ACCOUNT_LOCKED, details {lockedUntil}"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422': {$ref: '#/components/responses/ValidationFailed'}
@@ -196,7 +197,12 @@ paths:
   /auth/password/forgot:
     post:
       summary: Gửi mã khôi phục 6 số (Auth.Recover.Request)
-      description: Luôn trả 202 dù email có tồn tại hay không. Mã hết hạn sau 5 phút (Auth.Recover.Expire, cấu hình ở Supabase Auth).
+      description: |
+        Luôn trả 202 dù email có tồn tại hay không. Backend gửi mã qua email (ADR 0016), hạn
+        `auth.password_reset_otp_ttl_minutes` phút (mặc định 5, Auth.Recover.Expire). Gửi lại sớm hơn
+        `auth.password_reset_resend_seconds` giây hoặc quá `auth.password_reset_max_per_hour` lần mỗi giờ → 429
+        OTP_RESEND_TOO_SOON, details {retryAfterSeconds}; áp dụng cả với email không có tài khoản.
+        Mã được cấp và gửi ở nền sau khi trả lời: 202 không có nghĩa là thư đã gửi được.
       operationId: forgotPassword
       tags: [identity]
       security: []
@@ -212,7 +218,10 @@ paths:
       responses:
         '202': {description: Đã tiếp nhận}
         '422': {$ref: '#/components/responses/ValidationFailed'}
-        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '429':
+          headers: {Retry-After: {$ref: '#/components/headers/RetryAfter'}}
+          description: "OTP_RESEND_TOO_SOON, details {retryAfterSeconds}"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '503': {$ref: '#/components/responses/AuthProviderUnavailable'}
   /auth/password/verify-otp:
     post:
@@ -332,6 +341,7 @@ paths:
           description: "INVALID_CURRENT_PASSWORD (field password); INVALID_OTP (field otp, details {attemptsLeft}); OTP_EXPIRED (không có OTP còn hạn); VALIDATION_FAILED (gửi cả hai hoặc không gửi gì)"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '423':
+          headers: {Retry-After: {$ref: '#/components/headers/RetryAfter'}}
           description: "Sai mật khẩu quá nhiều lần. Mã: ACCOUNT_LOCKED, details {lockedUntil}"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '503': {$ref: '#/components/responses/AuthProviderUnavailable'}
@@ -369,6 +379,7 @@ paths:
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422': {$ref: '#/components/responses/ValidationFailed'}
         '429':
+          headers: {Retry-After: {$ref: '#/components/headers/RetryAfter'}}
           description: "OTP_RESEND_TOO_SOON, details {retryAfterSeconds}"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '503':
@@ -392,8 +403,8 @@ paths:
       description: |
         Trường bỏ trống hoặc trùng giá trị hiện tại thì không đổi và không tính thời gian chờ.
         Tên hiển thị đổi tối đa một lần mỗi `profile.name_cooldown_days` ngày, username mỗi
-        `profile.username_cooldown_days` ngày; lần đặt đầu tiên không phải chờ. Username lưu chữ thường,
-        3–30 ký tự `a-z 0-9 . _`, duy nhất. Hai trường được kiểm tra trước khi ghi: vi phạm một trường thì không đổi gì.
+        `profile.username_cooldown_days` ngày; lần đặt đầu tiên không phải chờ. Username lưu chữ thường, duy nhất, theo
+        `GET /account/profile-rules`. Hai trường được kiểm tra trước khi ghi: vi phạm một trường thì không đổi gì.
       operationId: updateAccount
       tags: [identity]
       requestBody:
@@ -454,6 +465,42 @@ paths:
           description: "Mã: ACCOUNT_NOT_DELETABLE"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422': {$ref: '#/components/responses/ValidationFailed'}
+  /account/profile-rules:
+    get:
+      summary: Quy tắc sửa hồ sơ, đọc từ system_setting (UC-04, BR-32, BR-33, API-68)
+      description: |
+        Để app báo trước thời gian chờ và kiểm tại chỗ; server vẫn kiểm lại khi lưu. Hạn đổi cụ thể nằm ở
+        `fullNameChangeableAt` / `usernameChangeableAt` của `GET /account`. Cấu hình username sai (regex hỏng, độ dài
+        ngược) thì server dùng quy tắc mặc định `^[a-z0-9._]+$`, 3–30 ký tự.
+      operationId: getProfileRules
+      tags: [identity]
+      responses:
+        '200':
+          description: Quy tắc áp cho người gọi
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [nameCooldownDays, usernameCooldownDays, username, avatar, deletionGraceDays]
+                properties:
+                  nameCooldownDays: {type: integer, minimum: 0, description: 0 với Admin (đổi lúc nào cũng được)}
+                  usernameCooldownDays: {type: integer, minimum: 0}
+                  username:
+                    type: object
+                    required: [pattern, minLength, maxLength]
+                    properties:
+                      pattern: {type: string, description: 'Biểu thức chính quy cho username đã đổi sang chữ thường'}
+                      minLength: {type: integer}
+                      maxLength: {type: integer}
+                  avatar:
+                    type: object
+                    required: [maxBytes, contentTypes]
+                    properties:
+                      maxBytes: {type: integer}
+                      contentTypes: {type: array, items: {type: string}}
+                  deletionGraceDays: {type: integer, description: Số ngày giữ dữ liệu trước khi xoá hẳn tài khoản (BR-33)}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
   /account/avatar:
     post:
       summary: Tải ảnh đại diện (UC-04, Profile.Edit.Avatar)
@@ -838,7 +885,8 @@ paths:
         '409':
           description: |
             ONBOARDING_INCOMPLETE; COOLDOWN_ACTIVE — details {nextAttemptAt} (trượt thì chờ `level_up.cooldown_days_after_fail` ngày);
-            LEVEL_UP_CONFLICT — đang làm lượt cho cấp khác, details {attemptId, targetLevel}
+            LEVEL_UP_CONFLICT — đang làm lượt cho cấp khác, details {attemptId, targetLevel};
+            LEVEL_UP_RETRY — lượt bắt đầu cùng lúc ở thiết bị khác vừa đóng, không có details; gọi lại là được
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422':
           description: "Cấp đích không cao hơn cấp hiện tại. Mã: INVALID_TARGET_LEVEL"
@@ -891,7 +939,7 @@ paths:
     get:
       summary: Dữ liệu Trang chủ (UC-06)
       description: |
-        Tổng Star, streak, số thẻ cần ôn hôm nay, số thông báo chưa đọc, tiến độ Lesson ở cấp hiện tại và Lesson nên học
+        Tổng Star, streak, số thẻ cần ôn hôm nay, số thông báo chưa đọc, tiến độ ở cấp hiện tại (SRS 4.2.3) và Lesson nên học
         tiếp (Lesson đầu tiên chưa hoàn thành và đang mở), trạng thái Challenge hôm nay (không sinh phiên).
       operationId: getHomeSummary
       tags: [roadmap]
@@ -909,12 +957,10 @@ paths:
                   currentStreak: {type: integer}
                   dueReviewCount: {type: integer}
                   unreadNotificationCount: {type: integer}
-                  vocabulary:
-                    type: object
-                    required: [done, total]
-                    properties:
-                      done: {type: integer}
-                      total: {type: integer}
+                  overall: {type: [object, 'null'], required: [done, total], description: 'SRS 4.2.3 (API-79): số Topic đã hoàn thành ÷ số Topic đã phát hành của cấp; null khi cấp chưa có Topic', properties: {done: {type: integer}, total: {type: integer}}}
+                  vocabulary: {type: [object, 'null'], required: [done, total], description: 'SRS 4.2.3: số từ của cấp đang ở kho ôn ÷ số từ khác nhau trong các Topic đã phát hành của cấp; null khi cấp chưa có từ (ẩn)', properties: {done: {type: integer}, total: {type: integer}}}
+                  listening: {type: [object, 'null'], required: [done, total], description: 'SRS 4.2.3: số bài nghe khác nhau đã hoàn thành ÷ số bài nghe đang mở của cấp; null khi cấp chưa có bài nghe (ẩn)', properties: {done: {type: integer}, total: {type: integer}}}
+                  writing: {type: [object, 'null'], required: [done, total], description: 'SRS 4.2.3: số đề của cấp có bài đã chấm ÷ số đề đang dùng của cấp; null khi cấp chưa có đề (ẩn)', properties: {done: {type: integer}, total: {type: integer}}}
                   continueLesson:
                     type: [object, 'null']
                     required: [topicId, topicName, topicOrder, lessonId, lessonOrder, lessonCount]
@@ -1045,6 +1091,19 @@ paths:
                             hint: {type: [string, 'null']}
                             answerLength: {type: [integer, 'null']}
                             correctAnswer: {type: string}
+                            wordInfo:
+                              type: object
+                              description: |
+                                API-62: dữ liệu của từ đang hỏi. App ghép lời giải thích từ mẫu câu i18n theo `type` và đúng/sai
+                                (vd. "Đáp án đúng là X vì …"); server không trả câu văn và không dùng AI.
+                              required: [word, meaning]
+                              properties:
+                                word: {type: string}
+                                meaning: {type: string}
+                                partOfSpeech: {type: [string, 'null']}
+                                ipa: {type: [string, 'null']}
+                                exampleSentence: {type: [string, 'null']}
+                                exampleMeaning: {type: [string, 'null']}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404':
           description: "Mã: LESSON_NOT_FOUND"
@@ -1205,6 +1264,7 @@ paths:
                         options: {type: array, items: {type: string}}
                         hint: {type: [string, 'null']}
                         answerLength: {type: [integer, 'null']}
+                        audioUrl: {type: [string, 'null'], description: Audio của từ; chỉ có ở câu listen_choose}
                   deadlineAt: {type: string, format: date-time}
                   serverTime: {type: string, format: date-time}
                   resumed: {type: boolean}
@@ -1228,7 +1288,7 @@ paths:
         Server chấm lại; câu không gửi tính sai. Đạt (≥ `final_test.pass_percent`) → Topic completed, mọi từ của Topic vào
         review pool (từ có error_count ≥ `srs.weak_error_count` nhận EF thấp hơn), mở Topic kế hoặc lên cấp kế nếu là
         Topic cuối. Trượt lượt cuối của chu kỳ → khoá tới khi đủ `final_test.unlock_stars` sao (mỗi lần mở 1 lượt).
-        Không cho Star (BR-10). Gửi lại lượt đã chấm trả đúng kết quả cũ.
+        Không cho Star (BR-10). Gửi lại lượt đã chấm → 200 với đúng kết quả cũ, kể cả khi đáp án gửi lại khác.
       operationId: submitFinalTest
       tags: [roadmap]
       parameters:
@@ -1286,7 +1346,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [topicId, finalTestStatus, unlockCycle, attemptsUsed, attemptsAllowed, attemptsRemaining, starsEarnedSinceLock, starsRequiredToUnlock, attempts]
+                required: [topicId, finalTestStatus, unlockCycle, attemptsUsed, attemptsAllowed, attemptsRemaining, starsEarnedSinceLock, starsRequiredToUnlock, passPercent, attempts]
                 properties:
                   topicId: {type: string, format: uuid}
                   finalTestStatus: {type: string, enum: [locked, available, passed]}
@@ -1297,6 +1357,7 @@ paths:
                   attemptsRemaining: {type: integer}
                   starsEarnedSinceLock: {type: integer}
                   starsRequiredToUnlock: {type: integer}
+                  passPercent: {type: number, description: final_test.pass_percent (MNT-3)}
                   attempts:
                     type: array
                     items:
@@ -1322,8 +1383,12 @@ paths:
         Sinh tối đa một lần mỗi ngày theo giờ local; gọi lại trả đúng phiên. Cỡ bài theo daily_goal_minutes
         (`challenge.daily.size_by_minutes`). Lấy thẻ đến hạn theo SM2.DueList (gồm từ dùng sai ở Writing, BR-9), thiếu thì bù
         từ mới của cấp hiện tại (UC-21 E1). Chọn từ bằng `composeChallenge` và sinh câu bằng `generateItems` (packages/domain)
-        với seed = fnv1a32("{userId}:{date}:daily"); không gọi AI. Không trả đáp án. Chủ nhật: nếu không đủ từ cho
+        với seed = fnv1a32("{userId}:{date}:daily"); không gọi AI. Chủ nhật: nếu không đủ từ cho
         Weekly (K9) thì trả Daily của hôm đó, không 409.
+
+        Mỗi câu kèm `correctAnswer` và `word` để app báo đúng/sai và giải thích ngay sau từng câu, kể cả offline (API-59);
+        server vẫn chấm lại khi nộp (BR-23). So đáp án: fill_blank/spelling bỏ khoảng trắng hai đầu, không phân biệt hoa
+        thường; mcq/listen_choose so nguyên văn.
       operationId: getDailyChallenge
       tags: [challenge]
       responses:
@@ -1344,6 +1409,7 @@ paths:
         Lesson chưa vào pool (K9, `source = new_vocab`) → lặp lại từ đã chọn ở dạng câu khác (mỗi từ tối đa 2 lần); không
         bù từ chưa học. Seed = fnv1a32("{userId}:{date}:weekly"). K9 (ADR 0008): ít hơn `challenge.weekly.min_words` (10)
         từ khác nhau thì Chủ nhật đó phát Daily - endpoint này trả phiên `type = daily` (seed của daily), không 409.
+        Mỗi câu kèm `correctAnswer` và `word` như `GET /challenge/daily`.
       operationId: getWeeklyChallenge
       tags: [challenge]
       responses:
@@ -1382,7 +1448,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [sessionId, type, correctCount, totalCount, starsEarned, maxStars, currentStreak, reviewCardsUpdated, newBadgeIds, unlockedTopicIds, alreadyCompleted]
+                required: [sessionId, type, correctCount, totalCount, starsEarned, maxStars, currentStreak, reviewCardsUpdated, newBadgeIds, unlockedTopicIds, alreadyCompleted, reviewWords]
                 properties:
                   sessionId: {type: string, format: uuid}
                   type: {type: string, enum: [daily, weekly]}
@@ -1395,6 +1461,10 @@ paths:
                   newBadgeIds: {type: array, items: {type: string, format: uuid}}
                   unlockedTopicIds: {type: array, items: {type: string, format: uuid}}
                   alreadyCompleted: {type: boolean, description: "K10: true khi phiên đã nộp trước đó"}
+                  reviewWords:
+                    type: array
+                    description: Từ của các câu trả lời sai, mỗi từ một lần theo thứ tự câu ("Từ cần ôn lại", API-60); đúng hết thì rỗng
+                    items: {$ref: '#/components/schemas/ChallengeReviewWord'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404':
           description: "Mã: CHALLENGE_NOT_FOUND"
@@ -1806,10 +1876,11 @@ paths:
     get:
       summary: Hộp thông báo, mới nhất trước (UC-27)
       description: |
-        `type`: friend_request, writing_graded, new_content, friend_overtake, badge_earned, level_completed (K6: hoàn thành mọi Topic đã phát hành của một cấp; payload {level, nextLevel | null}).
+        `type`: friend_request, friend_accepted, writing_graded, new_content, friend_overtake, badge_earned, level_completed (K6: hoàn thành mọi Topic đã phát hành của một cấp; payload {level, nextLevel | null}).
         Luôn có dù learner tắt công tắc loại đó (công tắc chỉ quyết định push). Nhắc học và sắp mất streak chỉ là push,
         không vào hộp thư (ADR 0009). Nội dung hiển thị do client dựng theo `type`, `payload` (chỉ id: friend_request
-        {requestId, fromUserId}, badge_earned {badgeId}, writing_graded {submissionId}, new_content {topicId, cefrLevel})
+        {requestId, fromUserId}, friend_accepted {requestId, fromUserId = người chấp nhận}, friend_overtake {fromUserId =
+        người vừa vượt, periodStart} (bảng Bạn bè tuần này, tối đa một lần mỗi ngày), badge_earned {badgeId}, writing_graded {submissionId}, new_content {topicId, cefrLevel})
         và `actor`. Thông báo từ người đã chặn nhau, bị khoá hoặc đã xoá bị ẩn, không tính vào `total` và `unreadCount`
         (SAF-2, K18).
       operationId: listNotifications
@@ -1911,7 +1982,11 @@ paths:
       summary: Báo cáo sự cố kèm ngữ cảnh (UC-31); idempotent theo reportId do client sinh
       description: |
         Gửi lại cùng `reportId` trả lại báo cáo cũ (200). `context` chỉ nhận các khoá screen, appVersion, device, os
-        (mỗi giá trị ≤ 100 ký tự). `questionId`/`clipId` không tồn tại thì bỏ qua. Ảnh chụp chưa hỗ trợ.
+        (mỗi giá trị ≤ 100 ký tự). `questionId`/`clipId` không tồn tại thì bỏ qua. Ảnh chụp: gọi
+        `POST /app-reports/screenshot-upload`, PUT ảnh lên `uploadUrl`, rồi gửi `path` ở `screenshotPath`. 422 nếu `path`
+        không phải của người gọi, đã dùng cho báo cáo khác, tệp chưa được tải lên, hoặc tệp sai kiểu / quá lớn; app bỏ ảnh rồi gửi lại
+        cùng `reportId`. Ảnh không gắn vào báo cáo nào bị xoá sau `report.screenshot_unused_days` (7 ngày). Đóng báo cáo
+        thì ảnh bị xoá (DI-7).
       operationId: reportAppIssue
       tags: [feedback]
       requestBody:
@@ -1936,13 +2011,45 @@ paths:
           description: "REPORT_ID_CONFLICT - reportId đã thuộc người khác"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422': {$ref: '#/components/responses/ValidationFailed'}
+  /app-reports/screenshot-upload:
+    post:
+      summary: Cấp URL ký để tải ảnh chụp của báo cáo sự cố lên bucket riêng tư (UC-31, SEC-7)
+      description: |
+        Chỉ image/jpeg và image/png, tối đa `report.screenshot_max_kb` (2 MB). App PUT ảnh lên `uploadUrl` với header
+        `Content-Type` đúng kiểu đã khai; URL dùng một lần, hiệu lực đến `expiresAt` (2 giờ).
+      operationId: createAppReportScreenshotUpload
+      tags: [feedback]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [contentType, bytes]
+              properties:
+                contentType: {type: string, enum: [image/jpeg, image/png]}
+                bytes: {type: integer, format: int64, minimum: 1, description: Dung lượng ảnh}
+      responses:
+        '200':
+          description: URL tải lên
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [path, uploadUrl, expiresAt]
+                properties:
+                  path: {type: string, description: Gửi lại ở `screenshotPath`}
+                  uploadUrl: {type: string}
+                  expiresAt: {type: string, format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
   /settings/help:
     get:
       summary: Câu hỏi thường gặp (system_setting settings.help)
       operationId: getHelp
       tags: [feedback]
       parameters:
-        - {name: lang, in: query, schema: {type: string, enum: [vi, en], default: vi}}
+        - {name: lang, in: query, description: "Ngôn ngữ khác thì trả tiếng Việt, không lỗi (API-80)", schema: {type: string, enum: [vi, en], default: vi}}
       responses:
         '200':
           description: Nội dung trợ giúp; ngôn ngữ chưa có nội dung thì trả tiếng Việt
@@ -1969,7 +2076,7 @@ paths:
       operationId: getAbout
       tags: [feedback]
       parameters:
-        - {name: lang, in: query, schema: {type: string, enum: [vi, en], default: vi}}
+        - {name: lang, in: query, description: "Ngôn ngữ khác thì trả tiếng Việt, không lỗi (API-80)", schema: {type: string, enum: [vi, en], default: vi}}
       responses:
         '200':
           description: Thông tin
@@ -2005,6 +2112,7 @@ paths:
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
     patch:
       summary: Sửa hồ sơ Admin (UC-30) - chỉ họ tên; ảnh đại diện dùng /account/avatar
+      description: Admin đổi họ tên không phải chờ; thời gian chờ BR-32 chỉ áp dụng cho người học.
       operationId: updateAdminMe
       tags: [admin]
       requestBody:
@@ -2088,7 +2196,7 @@ paths:
         - {name: cefrLevel, in: query, schema: {type: string, enum: [A1, A2, B1, B2, C1, C2]}}
         - {name: from, in: query, description: "Ngày YYYY-MM-DD theo admin.dashboard_timezone (Asia/Ho_Chi_Minh), tính cả hai đầu; thiếu một đầu = không giới hạn; from > to → 422 (C15)", schema: {type: string, format: date}}
         - {name: to, in: query, schema: {type: string, format: date}}
-        - {name: sort, in: query, schema: {type: string, pattern: '^[A-Za-z]+:(asc|desc)$'}}
+        - {name: sort, in: query, schema: {type: string, enum: ['fullName:asc', 'fullName:desc', 'email:asc', 'email:desc', 'createdAt:asc', 'createdAt:desc', 'cefrLevel:asc', 'cefrLevel:desc', 'status:asc', 'status:desc'], default: 'createdAt:desc'}}
         - {name: include, in: query, schema: {type: string, enum: [counts]}}
         - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
@@ -2102,6 +2210,7 @@ paths:
                 required: [items, page, limit, total]
                 properties:
                   items: {type: array, items: {$ref: '#/components/schemas/AdminLearnerRow'}}
+                  deletionGraceDays: {type: integer, description: 'Số ngày giữ dữ liệu trước khi xoá hẳn tài khoản (BR-33, API-73)'}
                   page: {type: integer}
                   limit: {type: integer}
                   total: {type: integer}
@@ -2134,6 +2243,7 @@ paths:
                 type: object
                 required: [user, starTotal, allTimeRank, currentStreak, lessonsCompleted, wordsLearned, finalTestsPassed, reportsAbout, reportsBy, activity]
                 properties:
+                  deletionGraceDays: {type: integer, description: 'Số ngày giữ dữ liệu trước khi xoá hẳn tài khoản (BR-33, API-73)'}
                   user: {$ref: '#/components/schemas/AdminUserRow'}
                   starTotal: {type: integer}
                   allTimeRank: {type: [integer, 'null'], minimum: 1, description: 'Hạng All-time theo số sao thật, có cả khi tài khoản bị ẩn khỏi bảng xếp hạng (K35); null nếu chưa có sao'}
@@ -2158,13 +2268,20 @@ paths:
                       items: {type: array, items: {$ref: '#/components/schemas/AdminUserReport'}}
                   activity:
                     type: array
-                    description: Hoạt động học gần đây (≤ 20, mới nhất trước) từ star_event
+                    description: Hoạt động học gần đây (≤ 20, mới nhất trước) - các lần được cộng Star và các lượt Final Test đã nộp (API-76)
                     items:
                       type: object
                       required: [source, stars, occurredAt]
                       properties:
-                        source: {type: string, enum: [lesson, daily, weekly, writing, listening]}
-                        refId: {type: [string, 'null'], format: uuid}
+                        source: {type: string, enum: [lesson, daily, weekly, writing, listening, final_test], description: 'final_test luôn có stars = 0'}
+                        refId: {type: [string, 'null'], format: uuid, description: 'Id phiên học, bài viết hoặc lượt Final Test'}
+                        title:
+                          type: [string, 'null']
+                          description: >-
+                            lesson, final_test: tên Topic; listening: tên bài nghe; writing: nội dung đề, bài tự do thì là
+                            tiêu đề learner đặt. null với daily, weekly, bài tự do không đặt tiêu đề, hoặc bản ghi gốc đã bị xoá
+                        lessonOrder: {type: [integer, 'null'], description: 'Chỉ lesson: thứ tự Lesson trong Topic (Lesson không có tên riêng)'}
+                        passed: {type: [boolean, 'null'], description: 'Chỉ final_test: đạt hay không'}
                         stars: {type: integer}
                         occurredAt: {type: string, format: date-time}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -2328,9 +2445,27 @@ paths:
                       properties:
                         period: {type: string, format: date, description: Ngày (week/month) hoặc ngày đầu tháng (year)}
                         count: {type: integer}
-                  learnersByLevel: {type: object, additionalProperties: {type: integer}, description: Khoá A1..C2 và unassigned (chưa xếp trình độ)}
+                  learnersByLevel: {type: object, additionalProperties: {type: integer}, description: "Khoá A1..C2 và unassigned (chưa xếp trình độ); số tại thời điểm xem, không theo range"}
                   recentActivity: {type: array, items: {$ref: '#/components/schemas/AdminLogEntry'}}
                   pendingAuthSync: {type: integer, description: "Số tài khoản còn chờ đồng bộ khoá/mở khoá sang Supabase Auth (K21); > 0 thì admin-web cảnh báo"}
+                  previous:
+                    type: object
+                    description: "Số liệu để so sánh (API-71), server luôn trả đủ các trường. from..to là kỳ liền trước, newLearnerSeries có cùng số điểm với kỳ này"
+                    required: [newLearners, newLearnerSeries]
+                    properties:
+                      from: {type: string, format: date}
+                      to: {type: string, format: date}
+                      newLearners: {type: integer}
+                      newLearnerSeries:
+                        type: array
+                        items:
+                          type: object
+                          required: [period, count]
+                          properties:
+                            period: {type: string, format: date}
+                            count: {type: integer}
+                      totalLearners: {type: integer, description: "Tổng learner tính tới hết ngày này của tháng trước (không theo range); không tính tài khoản nay đã xoá hoặc chờ xoá"}
+                      lessonsCompleted: {type: integer, description: "Tổng Lesson hoàn thành tính tới hết ngày này của tháng trước (không theo range); làm lại không tính"}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403':
           description: ADMIN_REQUIRED
@@ -2343,7 +2478,7 @@ paths:
       tags: [admin]
       parameters:
         - {name: adminId, in: query, schema: {type: string, format: uuid}}
-        - {name: actionType, in: query, schema: {type: string}}
+        - {name: actionType, in: query, description: "Một hoặc nhiều giá trị cách nhau bằng dấu phẩy (API-69), ví dụ user.suspend,report.ban; loại không có thật thì không khớp dòng nào. Các loại đang có: xem AdminLogEntry.actionType", schema: {type: string}}
         - {name: from, in: query, description: "Ngày YYYY-MM-DD theo admin.dashboard_timezone (Asia/Ho_Chi_Minh), tính cả hai đầu; thiếu một đầu = không giới hạn; from > to → 422 (C15)", schema: {type: string, format: date}}
         - {name: to, in: query, schema: {type: string, format: date}}
         - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
@@ -2464,6 +2599,48 @@ paths:
           description: "REPORT_ALREADY_CLOSED; ACCOUNT_PENDING_DELETION; REPORTED_USER_DELETED (tài khoản đã xoá hẳn, báo cáo tự đóng, UC-29 E1)"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422': {$ref: '#/components/responses/ValidationFailed'}
+  /admin/reports/ignore-batch:
+    post:
+      summary: Bỏ qua nhiều báo cáo (UC-29, API-33)
+      description: |
+        Mỗi báo cáo xử lý riêng (một transaction, một dòng nhật ký `report.ignore`); báo cáo không xử lý được vào
+        `skipped`, các báo cáo khác vẫn xong. Id trùng chỉ tính một lần. Tối đa `admin.bulk_max_reports` (100).
+      operationId: ignoreUserReports
+      tags: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reportIds]
+              properties:
+                reportIds: {type: array, minItems: 1, items: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Kết quả từng báo cáo
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [succeeded, skipped]
+                properties:
+                  succeeded: {type: array, items: {type: string, format: uuid}}
+                  skipped:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, reason]
+                      properties:
+                        id: {type: string, format: uuid}
+                        reason: {type: string, enum: [not_found, already_closed]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "VALIDATION_FAILED (reportIds trống hoặc quá số lượng)"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /admin/reports/{reportId}/ignore:
     post:
       summary: Bỏ qua báo cáo (UC-17)
@@ -2613,13 +2790,14 @@ paths:
     get:
       summary: Đánh giá ứng dụng (UC-28) - tổng hợp, xu hướng và danh sách
       description: |
-        `trend` (Admin.Ratings.View, K26): trung bình theo tuần (range=month: 12 tuần gần nhất, tuần bắt đầu thứ Hai)
+        `trend` (Admin.Ratings.View, K26): trung bình theo ngày (range=week: 7 ngày gần nhất), theo tuần (range=month: 12 tuần gần nhất, tuần bắt đầu thứ Hai)
         hoặc theo tháng (range=year: 12 tháng gần nhất), theo admin.dashboard_timezone. Kỳ không có đánh giá: count = 0,
-        average = null.
+        average = null. `stars` chỉ lọc `items` và `total`; `summary` và `trend` luôn tính trên mọi đánh giá (API-72).
       operationId: listAppRatings
       tags: [admin]
       parameters:
-        - {name: range, in: query, schema: {type: string, enum: [month, year], default: month}}
+        - {name: range, in: query, schema: {type: string, enum: [week, month, year], default: month}}
+        - {name: stars, in: query, schema: {type: integer, minimum: 1, maximum: 5}}
         - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
       responses:
@@ -2655,6 +2833,14 @@ paths:
                       properties:
                         ratingId: {type: string, format: uuid}
                         userId: {type: string, format: uuid}
+                        reviewer:
+                          description: Người đánh giá (API-72), server luôn trả; null khi tài khoản đã xoá hẳn
+                          type: [object, 'null']
+                          required: [userId, fullName, avatarUrl]
+                          properties:
+                            userId: {type: string, format: uuid}
+                            fullName: {type: [string, 'null']}
+                            avatarUrl: {type: [string, 'null'], description: URL ký tạm}
                         stars: {type: integer}
                         comment: {type: [string, 'null']}
                         appVersion: {type: [string, 'null']}
@@ -2701,6 +2887,55 @@ paths:
         '422':
           description: "LEVEL_REQUIRED (learner chưa có trình độ), INVALID_TASK_TYPE hoặc VALIDATION_FAILED"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /practice/writing/quota:
+    get:
+      summary: Lượt chấm Writing còn lại hôm nay (UC-10, Writing.Submit.RateLimit, BR-29)
+      description: |
+        Đếm theo ngày của learner (múi giờ trong hồ sơ). Bài đang chờ chấm cũng giữ một lượt; bài chấm lỗi trả lại lượt.
+      operationId: getWritingQuota
+      tags: [writing]
+      responses:
+        '200':
+          description: Hạn mức hôm nay
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [dailyGradingLimit, gradingsLeftToday, resetsAt]
+                properties:
+                  dailyGradingLimit: {type: integer, description: writing.daily_limit (MNT-3)}
+                  gradingsLeftToday: {type: integer, minimum: 0}
+                  resetsAt: {type: string, format: date-time, description: Đầu ngày mai theo múi giờ learner}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+  /practice/writing/topics:
+    get:
+      summary: Chủ đề để chọn đề Writing (UC-10 bước 1, Writing.Prompt.Select, API-55)
+      description: |
+        Chủ đề có ít nhất một đề đang dùng ở trình độ hiện tại của learner. Chủ đề hợp sở thích trong khảo sát đứng trước
+        (theo thứ tự sở thích), còn lại theo tên. Dùng `topic` cho `GET /practice/writing/prompts` và tạo đề AI.
+      operationId: listWritingTopics
+      tags: [writing]
+      responses:
+        '200':
+          description: Danh sách chủ đề; rỗng khi cấp chưa có đề
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [topic, promptCount, doneCount, preferred]
+                  properties:
+                    topic: {type: string}
+                    promptCount: {type: integer, minimum: 1}
+                    doneCount: {type: integer, description: Số đề learner đã có bài được chấm}
+                    preferred: {type: boolean, description: Khớp sở thích của learner}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AccountBlocked'}
+        '422':
+          description: LEVEL_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /practice/writing/prompts:
     get:
       summary: Đề có sẵn gợi ý theo topic (UC-10, Writing.Prompt.Select)
@@ -2712,6 +2947,7 @@ paths:
         - {name: topic, in: query, required: true, schema: {type: string, maxLength: 100}}
         - name: limit
           in: query
+          description: Ngoài 1–20 thì server đưa về giá trị gần nhất trong khoảng, không trả 422 (API-80)
           schema: {type: integer, minimum: 1, maximum: 20, default: 10}
       responses:
         '200':
@@ -2755,7 +2991,9 @@ paths:
           description: "Đề trong kho không có hoặc đã ngừng dùng, hoặc đề AI chưa từng được phát cho người gọi. Mã: PROMPT_NOT_FOUND"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '409':
-          description: "submissionId đã được người khác dùng. Mã: SUBMISSION_ID_CONFLICT"
+          description: |
+            SUBMISSION_ID_CONFLICT — submissionId đã được người khác dùng; hoặc DRAFT_DELETED — nháp vừa bị xoá (ở máy khác)
+            trong lúc đang nộp, bài chưa được nộp (API-91).
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422':
           description: |
@@ -2763,6 +3001,7 @@ paths:
             `promptQuestionId` khi bank, thiếu `ragCacheId` khi ai_generated).
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '429':
+          headers: {Retry-After: {$ref: '#/components/headers/RetryAfter'}}
           description: |
             Hết lượt chấm hôm nay. Mã: WRITING_QUOTA_EXCEEDED, details {submissionId, status: draft, dailyLimit,
             resetsAt}. Bài đã được lưu nháp.
@@ -2880,6 +3119,7 @@ paths:
               type: object
               required: [text, baseUpdatedAt]
               properties:
+                title: {type: [string, 'null'], maxLength: 100, description: 'Tiêu đề bài tự do, tối đa 100 ký tự (API-56). Không gửi hoặc null = giữ tiêu đề đang có; chuỗi rỗng = bỏ tiêu đề; đề có sẵn/AI thì bỏ qua'}
                 text: {type: string}
                 baseUpdatedAt: {type: string, format: date-time, description: '`updatedAt` của bản nháp client đã thấy'}
       responses:
@@ -2955,6 +3195,8 @@ paths:
                         status: {type: string, enum: [pending, graded, retry_queued, failed]}
                         promptSource: {type: string}
                         promptText: {type: [string, 'null']}
+                        title: {type: [string, 'null'], maxLength: 100, description: 'Bài tự do: tiêu đề đã đặt, không có thì 8 từ đầu của bài. Đề có sẵn/AI: null, dùng promptText (API-56)'}
+                        excerpt: {type: [string, 'null'], maxLength: 140, description: 140 ký tự đầu của bài}
                         wordCount: {type: integer}
                         score: {type: [integer, 'null']}
                         starsEarned: {type: [integer, 'null']}
@@ -3028,7 +3270,10 @@ paths:
       summary: Kho đề (UC-19) - đề Writing hoặc bài nghe, lọc theo trạng thái, topic, trình độ, nội dung
       description: |
         Mỗi lần xem một kỹ năng (`skill`). Bài nghe là một mục (itemId = clipId, questionCount = số câu hỏi);
-        status active tương ứng published.
+        status active tương ứng published. `sort` (mặc định createdAt:desc) nhận trường theo kỹ năng: Writing gồm title,
+        taskType, topic, cefrLevel, minWords, createdAt; Listening gồm title, topic, cefrLevel, questionCount,
+        durationSec, orderIndex, createdAt. Trường của kỹ năng kia, hoặc `taskType` khi skill=listening → 422.
+        Giá trị trống luôn xếp cuối (API-77).
       operationId: listQuestionBank
       tags: [admin]
       parameters:
@@ -3036,7 +3281,14 @@ paths:
         - {name: status, in: query, schema: {type: string, enum: [active, retired]}}
         - {name: topic, in: query, schema: {type: string, maxLength: 100}}
         - {name: cefrLevel, in: query, schema: {type: string, enum: [A1, A2, B1, B2, C1, C2]}}
+        - {name: taskType, in: query, schema: {type: string, enum: [paragraph, email, essay]}, description: Chỉ dùng với skill=writing}
         - {name: q, in: query, schema: {type: string, maxLength: 100}, description: Chứa trong nội dung đề / tiêu đề bài nghe}
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: ['title:asc', 'title:desc', 'taskType:asc', 'taskType:desc', 'topic:asc', 'topic:desc', 'cefrLevel:asc', 'cefrLevel:desc', 'minWords:asc', 'minWords:desc', 'questionCount:asc', 'questionCount:desc', 'durationSec:asc', 'durationSec:desc', 'orderIndex:asc', 'orderIndex:desc', 'createdAt:asc', 'createdAt:desc']
+            default: 'createdAt:desc'
         - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
       responses:
@@ -3064,6 +3316,9 @@ paths:
                         cefrLevel: {type: string}
                         status: {type: string, enum: [active, retired]}
                         questionCount: {type: integer}
+                        durationSec: {type: [integer, 'null'], description: Chỉ Listening}
+                        orderIndex: {type: [integer, 'null'], description: 'Chỉ Listening: thứ tự trong topic + cấp (DE-5)'}
+                        audioStatus: {type: [string, 'null'], enum: [ready, missing, null], description: 'Chỉ Listening: missing = chưa có audio, learner chưa thấy bài'}
                         createdAt: {type: string, format: date-time}
                         retiredAt: {type: [string, 'null'], format: date-time}
                   page: {type: integer}
@@ -3078,7 +3333,7 @@ paths:
       summary: Tạo đề Writing thủ công (UC-19 E2, ADR 0012, C6)
       description: |
         Dùng chung luật kiểm với bản xem trước khi nhập tệp (`packages/domain` writingImport, test vector
-        `packages/fixtures/writing-import-cases.json`): nội dung, ghi chú chấm (`rubricHint`), 20 ≤ minWords ≤ maxWords
+        `packages/fixtures/writing-import-cases.json`): nội dung, ghi chú chấm (`rubricHint`), 20 ≤ minWords < maxWords
         ≤ 300, topic, cefrLevel, taskType ∈ paragraph, email, essay. Lỗi 422 `VALIDATION_FAILED`,
         details `[{field, code}]` với mã như writingImport (TEXT_REQUIRED, SCORING_NOTE_REQUIRED, MIN_WORDS_TOO_LOW,
         MAX_WORDS_TOO_HIGH, WORD_RANGE_INVERTED, TOPIC_REQUIRED, CEFR_INVALID, QUESTION_TYPE_INVALID).
@@ -3247,6 +3502,7 @@ paths:
         - name: level
           in: query
           required: true
+          description: Server nhận cả chữ thường (API-80); giá trị khác thì 422
           schema: {$ref: '#/components/schemas/CefrLevel'}
       responses:
         '200':
@@ -3274,7 +3530,7 @@ paths:
       tags: [listening]
       parameters:
         - {name: topic, in: query, required: true, schema: {type: string}}
-        - {name: level, in: query, required: true, schema: {$ref: '#/components/schemas/CefrLevel'}}
+        - {name: level, in: query, required: true, description: "Server nhận cả chữ thường (API-80); giá trị khác thì 422", schema: {$ref: '#/components/schemas/CefrLevel'}}
       responses:
         '200':
           description: Danh sách bài nghe
@@ -3383,6 +3639,9 @@ paths:
         (BR-31) và tài khoản bị đình chỉ/chờ xoá (SAF-2, K11); bạn chưa có Star trong kỳ hiện 0. `global`: Top `leaderboard.global_top_n` (100); `me` luôn là dòng
         của người gọi (null nếu chưa có Star trong kỳ). Tài khoản bị đình chỉ/chờ xoá không được xếp hạng từ lần tính kế
         tiếp, hạng liền mạch; mở khoá thì hiện lại với đủ sao cũ (K35). Mỗi dòng kèm tối đa 3 huy hiệu đang hiển thị (BR-22).
+        Realtime (Leaderboard.Refresh.Realtime): mỗi lần tính lại, backend ghi một dòng vào bảng `leaderboard_refresh`
+        (`period_start`, `computed_at`). App đăng ký sự kiện INSERT của bảng này qua Supabase Realtime (anon key + JWT của
+        người dùng), nhận được thì gọi lại API này; Realtime không mang dữ liệu xếp hạng.
       operationId: getLeaderboard
       tags: [gamification]
       parameters:
@@ -3542,9 +3801,54 @@ paths:
         '403': {$ref: '#/components/responses/AccountBlocked'}
         '422': {$ref: '#/components/responses/ValidationFailed'}
   /admin/imports:
+    get:
+      summary: Danh sách job nhập (UC-19 bước 0, Admin.QuestionBank.Background, API-31)
+      description: Job của mọi Admin. Mở một job bằng `GET /admin/imports/{jobId}` (lộ trình thì thêm `/roadmap`).
+      operationId: listImports
+      tags: [admin]
+      parameters:
+        - {name: kind, in: query, schema: {type: string, enum: [listening_csv, writing_file, roadmap_csv]}}
+        - name: status
+          in: query
+          description: Một hoặc nhiều trạng thái, cách nhau bằng dấu phẩy
+          style: form
+          explode: false
+          schema:
+            type: array
+            items: {type: string, enum: [queued, processing, preview_ready, saved, failed, cancelled]}
+        - {name: sort, in: query, schema: {type: string, enum: ['createdAt:asc', 'createdAt:desc', 'finishedAt:asc', 'finishedAt:desc'], default: 'createdAt:desc'}}
+        - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200':
+          description: Một trang job
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, limit, total]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/ImportJobSummary'}}
+                  page: {type: integer}
+                  limit: {type: integer}
+                  total: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "VALIDATION_FAILED (kind, status, sort, page, limit)"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
     post:
-      summary: Tải file nhập Listening (UC-19, Admin.QuestionBank.ImportListening)
+      summary: Tạo job nhập Listening / lộ trình / tệp đề Writing (UC-18, UC-19, API-34)
       description: |
+        `kind = writing_file` (UC-19, API-34, ADR 0015): gửi JSON `{kind, objectPath, fileName}` sau khi tải tệp lên bằng
+        URL ký từ `POST /admin/uploads` (`purpose = writing_file`). `objectPath` phải nằm trong
+        `uploads/writing_file/{adminId}/`. Kiểu tệp kiểm theo magic bytes (PDF, DOCX, TXT UTF-8), không theo đuôi;
+        `.doc` cũ bị từ chối kèm gợi ý lưu lại thành .docx hoặc .pdf. Dung lượng tối đa `import.max_file_mb`.
+        Job xử lý nền: AI trích đề (`prompt_template` `writing_extraction`) → kiểm luật + kiểm trùng (BR-14) →
+        `preview_ready`; lỗi AI → `failed` (`EXTRACTION_FAILED`, `EXTRACTION_BLOCKED`); hết hạn mức AI → giữ `queued`
+        với `error = AI_QUOTA_EXHAUSTED` / `AI_RATE_LIMITED` và tự chạy lại sau (hết hạn mức ngày: sang ngày hôm sau).
         `kind = roadmap_csv` (UC-18): trả `RoadmapImportJob`, theo dõi bằng `GET /admin/imports/{jobId}/roadmap`.
         `kind = listening_csv`: kiểm đuôi `.csv` + kiểu MIME và dung lượng (`import.max_csv_mb`), lưu file vào
         bucket `imports`, tạo job `queued` rồi xử lý nền: đọc + kiểm theo mẫu và BR-37 → `preview_ready` (preview
@@ -3562,6 +3866,14 @@ paths:
               properties:
                 kind: {type: string, enum: [listening_csv, roadmap_csv]}
                 file: {type: string, format: binary}
+          application/json:
+            schema:
+              type: object
+              required: [kind, objectPath, fileName]
+              properties:
+                kind: {type: string, enum: [writing_file]}
+                objectPath: {type: string, description: "Đường dẫn trong bucket imports do POST /admin/uploads trả"}
+                fileName: {type: string, maxLength: 255}
       responses:
         '202':
           description: Job đã tạo (status queued)
@@ -3571,12 +3883,13 @@ paths:
                 oneOf:
                   - {$ref: '#/components/schemas/ImportJob'}
                   - {$ref: '#/components/schemas/RoadmapImportJob'}
+                  - {$ref: '#/components/schemas/WritingImportJob'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403':
           description: "Mã: ADMIN_REQUIRED, hoặc ACCOUNT_SUSPENDED / ACCOUNT_PENDING_DELETION (xem AccountBlocked)"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422':
-          description: "UNSUPPORTED_IMPORT_KIND, UNSUPPORTED_FILE_TYPE, FILE_EMPTY, FILE_TOO_LARGE (details {maxBytes, bytes})"
+          description: "UNSUPPORTED_IMPORT_KIND, UNSUPPORTED_FILE_TYPE (writing_file: details.hint với .doc), FILE_EMPTY, FILE_TOO_LARGE (details {maxBytes, bytes}), VALIDATION_FAILED (OBJECT_PATH_INVALID)"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /admin/imports/templates/roadmap:
     get:
@@ -3905,13 +4218,24 @@ paths:
       description: |
         Job failed hoặc preview_ready về queued, bỏ bản xem trước đã sửa, attempts + 1, xử lý lại từ file gốc.
         Sinh lại audio một bài nghe dùng `/admin/imports/{jobId}/clips/{clipIndex}/tts`. Ghi nhật ký `import.reprocess`.
+        Job `writing_file` gửi `{itemIndex}`: chỉ kiểm lại đề trùng của một thẻ với kho đề và với các thẻ khác (không gọi
+        lại AI trích đề),
+        trả `WritingImportJob`. Không gửi body thì xử lý lại cả job như trên.
       operationId: reprocessImport
       tags: [admin]
       parameters:
         - {name: jobId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                itemIndex: {type: integer, minimum: 0}
       responses:
         '200':
-          description: Trạng thái job
+          description: Trạng thái job (writing_file trả WritingImportJob)
           content:
             application/json:
               schema:
@@ -3931,7 +4255,7 @@ paths:
           description: IMPORT_NOT_FOUND
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '409':
-          description: IMPORT_NOT_REPROCESSABLE
+          description: "IMPORT_NOT_REPROCESSABLE; IMPORT_SOURCE_DELETED (tệp nguồn đã bị xoá sau `import.source_retention_days` ngày: tải tệp lên lại); IMPORT_PREVIEW_CHANGED (gửi `itemIndex` mà bản xem trước bị sửa trong lúc kiểm: tải lại rồi thử lại)"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /admin/imports/{jobId}/cancel:
     post:
@@ -4018,7 +4342,10 @@ paths:
           description: Job
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/ImportJob'}
+              schema:
+                oneOf:
+                  - {$ref: '#/components/schemas/ImportJob'}
+                  - {$ref: '#/components/schemas/WritingImportJob'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403':
           description: "Mã: ADMIN_REQUIRED"
@@ -4042,18 +4369,25 @@ paths:
           application/json:
             schema:
               type: object
-              required: [clips]
+              description: "Job listening_csv gửi `clips`; job writing_file gửi `items` (thay toàn bộ thẻ đề)."
               properties:
                 clips:
                   type: array
                   minItems: 1
                   items: {$ref: '#/components/schemas/ListeningClipDraft'}
+                items:
+                  type: array
+                  minItems: 1
+                  items: {$ref: '#/components/schemas/WritingImportItem'}
       responses:
         '200':
           description: Job sau khi sửa
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/ImportJob'}
+              schema:
+                oneOf:
+                  - {$ref: '#/components/schemas/ImportJob'}
+                  - {$ref: '#/components/schemas/WritingImportJob'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403':
           description: "Mã: ADMIN_REQUIRED"
@@ -4106,7 +4440,14 @@ paths:
         '422':
           description: "LISTENING_CLIP_INVALID (details.issues) hoặc VOICE_REQUIRED (details.speaker)"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '429':
+          headers: {Retry-After: {$ref: '#/components/headers/RetryAfter'}}
+          description: "Hết hạn mức gọi TTS. Mã: TTS_RATE_LIMITED (details.kind = RATE_LIMITED, details.dailyQuotaExhausted; details.retryAfterSeconds và header Retry-After chỉ có khi nhà cung cấp gợi ý). dailyQuotaExhausted = true: thử lại trong ngày là vô ích"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '500': {$ref: '#/components/responses/InternalError'}
+        '503':
+          description: "Không sinh được audio, chưa lưu gì. Mã: TTS_FAILED (details.kind: TIMEOUT, SAFETY_BLOCKED, UPSTREAM_ERROR). SAFETY_BLOCKED: gửi lại cùng lời thoại thường vẫn bị chặn"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /admin/imports/{jobId}/save:
     post:
       summary: Lưu các bài nghe của job (Admin.QuestionBank.Save, BR-14, BR-35, BR-37)
@@ -4115,6 +4456,8 @@ paths:
         `listening-audio`; mỗi bài tạo `listening_clip` (voice_config, tts_model, audio_format, duration_sec,
         order_index tiếp theo trong topic + cấp) và `question_bank` (question_purpose = listening) trong một
         transaction cùng nhật ký Admin và trạng thái job `saved`. Lỗi thì không lưu gì.
+        Job writing_file: mọi thẻ phải qua luật đề Writing và topic có sẵn; mỗi thẻ thành một đề `active` kèm
+        embedding (BR-14; dùng lại vector lúc kiểm trùng nếu chữ không đổi). Trả `{jobId, itemIds}`.
       operationId: saveImport
       tags: [admin]
       parameters:
@@ -4126,10 +4469,11 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [jobId, clipIds]
+                required: [jobId]
                 properties:
                   jobId: {type: string, format: uuid}
                   clipIds: {type: array, items: {type: string, format: uuid}}
+                  itemIds: {type: array, items: {type: string, format: uuid}, description: "Job writing_file"}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403':
           description: "Mã: ADMIN_REQUIRED"
@@ -4138,10 +4482,82 @@ paths:
           description: "Mã: IMPORT_JOB_NOT_FOUND"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '409':
-          description: "AUDIO_OUT_OF_DATE (details.clipIndexes: bài chưa có audio hoặc audio không khớp) hoặc IMPORT_NOT_EDITABLE"
+          description: "AUDIO_OUT_OF_DATE (details.clipIndexes: bài chưa có audio hoặc audio không khớp), IMPORT_NOT_EDITABLE, hoặc IMPORT_PREVIEW_CHANGED (bản xem trước bị sửa trong lúc lưu, chưa lưu gì: tải lại rồi lưu lại)"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422':
-          description: "Còn lỗi BR-37. Mã: IMPORT_HAS_ERRORS (details.issues)"
+          description: "Còn lỗi BR-37. Mã: IMPORT_HAS_ERRORS (details.issues). Writing: VALIDATION_FAILED (details [{itemIndex, field, code}])"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '503':
+          description: "Writing: không tạo được embedding (BR-14). Mã: EMBEDDING_UNAVAILABLE; job vẫn preview_ready"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /admin/listening/options:
+    get:
+      summary: Giọng TTS, topic và giới hạn cho màn nhập / sửa (UC-19, BR-37, API-30)
+      description: |
+        Mọi giá trị lấy từ `system_setting`. `topics` là topic đang có trong kho đề Writing, dùng chung cho Listening.
+      operationId: getListeningOptions
+      tags: [admin, listening]
+      responses:
+        '200':
+          description: Danh sách chọn và giới hạn
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [voices, topics, limits]
+                properties:
+                  voices: {type: array, items: {type: string}, description: "`ai.tts.voices`"}
+                  topics: {type: array, items: {type: string}}
+                  limits:
+                    type: object
+                    required: [maxSpeakers, maxTranscriptChars, maxCsvBytes, maxFileBytes]
+                    properties:
+                      maxSpeakers: {type: integer, example: 2}
+                      maxTranscriptChars: {type: integer, example: 3000}
+                      maxCsvBytes: {type: integer, description: File CSV Listening, example: 2097152}
+                      maxFileBytes: {type: integer, description: Tệp đề Writing, example: 5242880}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+  /admin/listening/clips/order:
+    patch:
+      summary: Đổi thứ tự bài nghe trong một topic + cấp (DE-5, API-26)
+      description: |
+        `clipIds` là đúng tập bài đang phát hành của nhóm, theo thứ tự mới. Bài đã retire xếp sau. Đổi trong một
+        transaction, ghi nhật ký `listening_clip.reorder`.
+      operationId: reorderListeningClips
+      tags: [admin, listening]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [topic, cefrLevel, clipIds]
+              properties:
+                topic: {type: string}
+                cefrLevel: {$ref: '#/components/schemas/CefrLevel'}
+                clipIds: {type: array, minItems: 1, items: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Thứ tự mới
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [clipId, orderIndex]
+                  properties:
+                    clipId: {type: string, format: uuid}
+                    orderIndex: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: ADMIN_REQUIRED
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '422':
+          description: "CLIP_ORDER_MISMATCH (thiếu, thừa, trùng hoặc lẫn nhóm khác) hoặc VALIDATION_FAILED"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /admin/listening/clips/{clipId}:
     get:
@@ -4168,9 +4584,10 @@ paths:
       description: |
         Trường bỏ trống giữ nguyên; câu hỏi nhận diện bằng `questionId`. **Ngoại lệ:** với câu hỏi có trong `questions`,
         `evidenceLine` bỏ trống hoặc null sẽ **xoá** câu căn cứ, nên luôn gửi kèm giá trị hiện tại nếu không muốn xoá;
-        câu hỏi không gửi thì giữ câu căn cứ. Đổi `evidenceLine` không cần sinh lại audio. Đổi `lines` hoặc `voices` thì phải gửi
-        `audioToken` lấy từ `POST /admin/listening/clips/{clipId}/tts` với đúng lời thoại + giọng mới. Ghi nhật ký
-        trước/sau.
+        câu hỏi không gửi thì giữ câu căn cứ. Đổi `evidenceLine` không cần sinh lại audio. Đổi `lines`, `voices` hoặc `cefrLevel` thì phải gửi
+        `audioToken` lấy từ `POST /admin/listening/clips/{clipId}/tts` với đúng lời thoại + giọng + cấp mới. Đổi `topic` hoặc
+        `cefrLevel` thì bài xuống cuối nhóm mới, nhóm cũ dồn `orderIndex` liền mạch (API-40). Ghi nhật ký trước/sau.
+        Gửi `baseVersion` = `version` của bản đang sửa để không ghi đè bản Admin khác vừa lưu (409 `CLIP_CHANGED`, API-93).
       operationId: updateAdminListeningClip
       tags: [admin, listening]
       parameters:
@@ -4183,6 +4600,8 @@ paths:
               type: object
               properties:
                 title: {type: string}
+                topic: {type: string}
+                cefrLevel: {$ref: '#/components/schemas/CefrLevel'}
                 voices: {type: object, additionalProperties: {type: string}}
                 lines:
                   type: array
@@ -4200,6 +4619,7 @@ paths:
                       explanation: {type: string}
                       evidenceLine: {type: [integer, 'null'], description: 'Khác các trường còn lại: bỏ trống hoặc null = xoá câu căn cứ, không phải giữ nguyên'}
                 audioToken: {type: string}
+                baseVersion: {type: string, description: '`version` của bản đang sửa (API-93); bỏ trống = không so'}
       responses:
         '200':
           description: Bài sau khi sửa
@@ -4214,7 +4634,7 @@ paths:
           description: "Mã: CLIP_NOT_FOUND"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '409':
-          description: "AUDIO_REGENERATION_REQUIRED (details.fingerprint) hoặc CLIP_RETIRED"
+          description: "AUDIO_REGENERATION_REQUIRED (details.fingerprint), CLIP_RETIRED, CLIP_CHANGED (bài đã bị sửa hoặc chuyển nhóm sau `baseVersion`; details.current {topic, cefrLevel, orderIndex}; chưa lưu gì: tải lại bài), hoặc CLIP_MOVED (không gửi `baseVersion` mà Admin khác vừa chuyển nhóm bài này trong lúc lưu)"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
         '422':
           description: "LISTENING_CLIP_INVALID (details.issues) hoặc QUESTION_NOT_IN_CLIP"
@@ -4234,6 +4654,7 @@ paths:
               type: object
               required: [voices, lines]
               properties:
+                cefrLevel: {$ref: '#/components/schemas/CefrLevel', description: "Cấp mới khi đang đổi cấp; bỏ trống = cấp hiện tại"}
                 voices: {type: object, additionalProperties: {type: string}}
                 lines:
                   type: array
@@ -4262,6 +4683,13 @@ paths:
         '422':
           description: "LISTENING_CLIP_INVALID hoặc VOICE_REQUIRED"
           content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '429':
+          headers: {Retry-After: {$ref: '#/components/headers/RetryAfter'}}
+          description: "Hết hạn mức gọi TTS. Mã: TTS_RATE_LIMITED (details.kind = RATE_LIMITED, details.dailyQuotaExhausted; details.retryAfterSeconds và header Retry-After chỉ có khi nhà cung cấp gợi ý). dailyQuotaExhausted = true: thử lại trong ngày là vô ích"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        '503':
+          description: "Không sinh được audio, chưa lưu gì. Mã: TTS_FAILED (details.kind: TIMEOUT, SAFETY_BLOCKED, UPSTREAM_ERROR). SAFETY_BLOCKED: gửi lại cùng lời thoại thường vẫn bị chặn"
+          content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
   /admin/listening/clips/{clipId}/retire:
     post:
       summary: Retire bài nghe (BR-34, BR-35)
@@ -4287,7 +4715,7 @@ paths:
     post:
       summary: Đẩy một lô bản ghi outbox (UC-14, Offline.Sync, BR-13, BR-23, PER-5)
       description: |
-        **Hợp đồng đã chốt, backend chưa làm (P14A).** Trong lúc chờ, mobile gửi từng loại vào endpoint riêng của nó. ADR 0014.
+        ADR 0014. Mobile gửi outbox qua endpoint này.
 
         Mỗi bản ghi đi qua đúng use case của endpoint tương ứng, nên cùng luật, cùng mã lỗi và cùng tính idempotent:
 
@@ -4315,7 +4743,8 @@ paths:
         - **Chống chỉnh lùi giờ (K36):** mốc là `sync_started_at` của lần push gần nhất từ cùng `deviceId` có
           `status = success` và `hasMore = false`. Challenge hoặc Lesson có `completedAt` trước mốc quá `sync.clock_skew_minutes` mà giờ mới
           gửi là bất thường: vẫn chấm, cập nhật SM-2 và cộng sao, nhưng không nối streak (`outcome.streakCounted = false`),
-          lý do ghi ở `sync_log`. Thiết bị chưa có mốc thì không áp dụng.
+          lý do ghi ở `sync_log`. Thiết bị chưa có mốc thì không áp dụng; `deviceId`
+          do client cấp, nên luật này không chặn được client cố ý đổi `deviceId`.
         - Đẩy xong, client gọi `GET /sync/pull` để nhận SM-2 và tiến độ mới.
         - Final Test, Placement, Level-up, nộp Writing để chấm và tạo đề AI cần mạng (Offline.OnlineOnly), không đi qua đây.
         - Mỗi lần gọi ghi một dòng `sync_log` (giữ `sync.log_retention_days` ngày, DI-2).
@@ -4353,11 +4782,11 @@ paths:
     get:
       summary: Kéo thay đổi từ lần đồng bộ trước (UC-14, Offline.Prefetch, Offline.Sync)
       description: |
-        **Hợp đồng đã chốt, backend chưa làm (P14A).** ADR 0014.
+        ADR 0014. Mobile kéo dữ liệu qua endpoint này.
 
         - Không gửi `since` = lần đầu: trả toàn bộ. `cursor` là chuỗi do server cấp, client lưu và gửi lại nguyên văn.
         - Áp dụng `changes` và lưu `cursor` trong cùng một transaction trên máy. `hasMore = true` thì gọi tiếp với `cursor` mới.
-        - `reset = true`: cursor quá cũ, không đọc được, hoặc của tài khoản khác. Client xoá các bảng có trong `changes` rồi áp
+        - `reset = true`: cursor quá cũ, không đọc được, của tài khoản khác, hoặc learner đã đổi cấp độ. Client xoá các bảng có trong `changes` rồi áp
           dụng (trang đầu của một lần kéo toàn bộ); không đụng tới `outbox`.
         - Server có thể trả bản ghi mới trong `updated`; client tạo mới nếu chưa có (`sendCreatedAsUpdated` của WatermelonDB).
           Một bản ghi có thể được trả lại ở lần kéo sau; áp dụng lại không đổi kết quả.
@@ -4394,6 +4823,10 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Access token do Supabase Auth cấp.
+  headers:
+    RetryAfter:
+      description: Số giây cần chờ trước khi thử lại; có khi lỗi gắn với một thời điểm (tạm khoá, chờ gửi lại mã, hết hạn mức ngày).
+      schema: {type: integer, minimum: 1}
   responses:
     BadRequest:
       description: "Request sai cú pháp. Mã: MALFORMED_REQUEST, BAD_REQUEST"
@@ -4411,12 +4844,13 @@ components:
       description: "Xung đột trạng thái. Mã mặc định: CONFLICT"
       content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
     ValidationFailed:
-      description: "Dữ liệu không hợp lệ hoặc vi phạm luật nghiệp vụ. Mã: VALIDATION_FAILED; details là danh sách {field, message}"
+      description: "Dữ liệu không hợp lệ hoặc vi phạm luật nghiệp vụ. Mã: VALIDATION_FAILED; details là danh sách {field, message}, field là tên thuộc tính của request body (camelCase, vd answers[0].questionId)"
       content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
     Locked:
       description: "Tài nguyên bị khoá (tài khoản, Final Test…). Mã mặc định: LOCKED"
       content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
     TooManyRequests:
+      headers: {Retry-After: {$ref: '#/components/headers/RetryAfter'}}
       description: "Vượt giới hạn số lần. Mã mặc định: TOO_MANY_REQUESTS"
       content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
     InternalError:
@@ -4487,7 +4921,7 @@ components:
         email: {type: string, format: email}
         fullName: {type: string}
         username: {type: [string, 'null']}
-        avatarUrl: {type: [string, 'null']}
+        avatarUrl: {type: [string, 'null'], description: URL ký tạm (hết hạn sau profile.avatar_url_ttl_sec giây)}
         role: {type: string, enum: [learner, admin]}
         status: {type: string, enum: [unverified, active, suspended, pending_deletion]}
         cefrLevel: {type: [string, 'null'], enum: [A1, A2, B1, B2, C1, C2, null]}
@@ -4603,7 +5037,7 @@ components:
         lessons: {type: array, items: {$ref: '#/components/schemas/RoadmapLesson'}}
         finalTest:
           type: object
-          required: [status, unlockCycle, attemptsUsed, attemptsAllowed, questionCount, starsEarnedSinceLock, starsRequiredToUnlock]
+          required: [status, unlockCycle, attemptsUsed, attemptsAllowed, questionCount, starsEarnedSinceLock, starsRequiredToUnlock, passPercent]
           properties:
             status: {type: string, enum: [locked, available, passed]}
             lockReason: {type: [string, 'null'], enum: [lessons_incomplete, final_test_failed, previous_topic, level_locked, null]}
@@ -4613,6 +5047,7 @@ components:
             questionCount: {type: integer}
             starsEarnedSinceLock: {type: integer}
             starsRequiredToUnlock: {type: integer, description: final_test.unlock_stars (AS-5)}
+            passPercent: {type: number, description: final_test.pass_percent (MNT-3)}
     FinalTestResult:
       type: object
       required: [attemptId, topicId, status, unlockCycle, attemptNumber, score, correctCount, totalCount, passed, topicStatus, attemptsRemaining, recommendedLessons, wordsAddedToReview, submittedAt]
@@ -4648,6 +5083,13 @@ components:
         wordsAddedToReview: {type: integer, description: Số từ vào REVIEW_CARD khi đạt (BR-20)}
         newLevel: {type: [string, 'null'], enum: [A1, A2, B1, B2, C1, C2, null], description: "Cấp mới khi mọi Topic đã phát hành của cấp hiện tại đều completed (K6); null khi chưa đủ hoặc đã hoàn thành C2"}
         submittedAt: {type: string, format: date-time}
+    ChallengeReviewWord:
+      type: object
+      required: [vocabId, word, meaning]
+      properties:
+        vocabId: {type: string, format: uuid}
+        word: {type: string}
+        meaning: {type: string}
     ChallengeSession:
       type: object
       required: [sessionId, type, challengeDate, status, maxStars, totalCount, items]
@@ -4660,11 +5102,15 @@ components:
         maxStars: {type: integer, description: Daily 5, Weekly 6 (BR-17)}
         correctCount: {type: [integer, 'null'], description: Chỉ có khi completed (UC-08 E1 - xem tóm tắt, không chấm lại)}
         totalCount: {type: integer}
+        reviewWords:
+          type: [array, 'null']
+          description: Từ của các câu trả lời sai để xem lại bài đã xong (UC-08 E1); null khi chưa hoàn thành
+          items: {$ref: '#/components/schemas/ChallengeReviewWord'}
         items:
           type: array
           items:
             type: object
-            required: [itemId, position, vocabId, type, source, prompt, options]
+            required: [itemId, position, vocabId, type, source, prompt, options, correctAnswer, word]
             properties:
               itemId: {type: string, format: uuid}
               position: {type: integer}
@@ -4676,6 +5122,19 @@ components:
               hint: {type: [string, 'null']}
               answerLength: {type: [integer, 'null']}
               audioUrl: {type: [string, 'null']}
+              correctAnswer: {type: string, description: Để app chấm tạm (API-59); server chấm lại khi nộp (BR-23)}
+              word: {$ref: '#/components/schemas/ChallengeWord'}
+    ChallengeWord:
+      type: object
+      description: Thông tin từ để giải thích sau khi trả lời (API-59)
+      required: [word, meaning]
+      properties:
+        word: {type: string}
+        meaning: {type: string}
+        ipa: {type: [string, 'null']}
+        partOfSpeech: {type: [string, 'null']}
+        exampleSentence: {type: [string, 'null']}
+        exampleMeaning: {type: [string, 'null']}
     TodayChallenge:
       type: object
       required: [date, type, status, questionCount, answeredCount, maxStars, nextWeeklyDate]
@@ -4952,6 +5411,7 @@ components:
             os: {type: string, maxLength: 100}
         questionId: {type: [string, 'null'], format: uuid}
         clipId: {type: [string, 'null'], format: uuid}
+        screenshotPath: {type: [string, 'null'], maxLength: 255, description: '`path` do POST /app-reports/screenshot-upload trả về'}
     WritingDraftCreateRequest:
       type: object
       required: [draftId]
@@ -4960,6 +5420,7 @@ components:
         promptSource: {type: string, enum: [bank, ai_generated, freeform], default: freeform}
         promptQuestionId: {type: [string, 'null'], format: uuid}
         ragCacheId: {type: [string, 'null'], format: uuid}
+        title: {type: [string, 'null'], maxLength: 100, description: 'Tiêu đề bài tự do, tối đa 100 ký tự (API-56). Không gửi hoặc null = giữ tiêu đề đang có; chuỗi rỗng = bỏ tiêu đề; đề có sẵn/AI thì bỏ qua'}
         text: {type: string}
     SyncRecord:
       description: Một dòng outbox; `kind` quyết định dạng của `payload`.
@@ -5006,7 +5467,16 @@ components:
                     `composeChallenge` và `generateItems` với seed = fnv1a32("{userId}:{date}:{type}"), `sessionId` =
                     `deterministicQuestionId(seed, 0)`. Server kiểm `sessionId`, câu có khớp từ vựng
                     (`isPayloadConsistentWithVocab`) và learner có quyền với từ đó; sai → `rejected`
-                    `OFFLINE_SESSION_INVALID`. Đáp án đúng luôn do server suy từ kho từ. `challengeDate` phải là
+                    `OFFLINE_SESSION_INVALID`. Cỡ bài và bộ từ phải đúng luật của `composeChallenge`, sai → `rejected`
+                    `OFFLINE_SESSION_INVALID` với `details.field = items`:
+                    - `position` chạy liên tục từ 1 tới số câu.
+                    - Daily: số câu trong khoảng nhỏ nhất đến lớn nhất của `dailySizeByMinutes` (hiện 10-15), mỗi từ một
+                      câu. Chỉ được ít câu hơn khi kho từ của cấp và thẻ trong pool không đủ.
+                    - Weekly: số câu tối đa là mức lớn nhất của `weeklySizeByMinutes` (hiện 40), ít nhất `weeklyMinWords`
+                      từ khác nhau, mỗi từ tối đa 2 câu. Chỉ được ít hơn mức nhỏ nhất (hiện 25) khi mọi từ đã lặp 2 lần.
+
+                    App lấy cỡ bài theo mục tiêu phút học của learner từ `config` của `GET /sync/pull`.
+                    Đáp án đúng luôn do server suy từ kho từ. `challengeDate` phải là
                     ngày của `completedAt` theo giờ learner, sai → `OFFLINE_SESSION_INVALID`. Ngày đó đã có phiên khác hoàn
                     thành → `duplicate` (BR-5, K36): không chấm phiên này, `outcome` là kết quả của phiên đã có. Phiên khác
                     còn dở thì bị phiên này thay.
@@ -5075,6 +5545,12 @@ components:
           required: [draftId]
           properties:
             draftId: {type: string, format: uuid}
+            baseUpdatedAt:
+              type: [string, 'null']
+              format: date-time
+              description: |
+                `updatedAt` của bản client đã thấy từ server (API-90). Server có bản mới hơn → vẫn xoá, giữ bản đó ở
+                `sync_conflict`, trả `conflict` (K31). So sánh tới mili giây. Không gửi hoặc null → xoá không so, trả `accepted`.
     SyncRecordAppReport:
       type: object
       required: [id, kind, createdAt, payload]
@@ -5107,7 +5583,7 @@ components:
                 description: |
                   accepted = đã ghi; duplicate = đã ghi ở lần gửi trước, hoặc ngày đó đã có Challenge khác hoàn thành (BR-5),
                   không tính lại; conflict = đã ghi và giữ lại bản cũ
-                  bị ghi đè (chỉ writing_draft); rejected = không ghi.
+                  bị ghi đè hoặc bị xoá (chỉ writing_draft, writing_draft_delete); rejected = không ghi.
               outcome:
                 description: Giá trị chuẩn để ghi đè giá trị tạm (BR-23); null khi rejected hoặc loại bản ghi không có
                 oneOf:
@@ -5245,17 +5721,24 @@ components:
         gửi cả `system_setting`. Server luôn chấm lại từ đáp án thô (BR-23).
       required: [version, values]
       properties:
-        version: {type: string, description: Đổi khi bất kỳ giá trị nào đổi}
+        version: {type: string, description: "Đổi khi bất kỳ giá trị nào đổi, kể cả mục tiêu phút học của learner"}
         values:
           type: object
-          required: [dailySizeByMinutes, weeklySizeByMinutes, weeklyMinWords, defaultEf, efFloor, weakGraduationEf, reinforceAfterIncorrect, starBands, generatorVersion]
+          required: [dailySizeByMinutes, weeklySizeByMinutes, dailyGoalMinutes, weeklyMinWords, defaultEf, efFloor, weakGraduationEf, weakErrorCount, reinforceAfterIncorrect, starBands, generatorVersion]
           properties:
             dailySizeByMinutes: {type: object, additionalProperties: {type: integer}, description: 'challenge.daily.size_by_minutes: số phút học mỗi ngày → số câu'}
             weeklySizeByMinutes: {type: object, additionalProperties: {type: integer}, description: challenge.weekly.size_by_minutes}
+            dailyGoalMinutes:
+              type: [integer, 'null']
+              enum: [5, 10, 20, 30, null]
+              description: |
+                Mục tiêu phút học mỗi ngày của learner, là khoá để tra `dailySizeByMinutes` và `weeklySizeByMinutes`. null khi chưa có
+                mục tiêu. null hoặc không tìm thấy khoá thì dùng mức của khoá nhỏ nhất, như server.
             weeklyMinWords: {type: integer, description: 'challenge.weekly.min_words: ít từ hơn thì Chủ nhật phát Daily (K9)'}
             defaultEf: {type: number, description: srs.default_ef}
             efFloor: {type: number, description: srs.ef_floor}
             weakGraduationEf: {type: number, description: srs.weak_graduation_ef}
+            weakErrorCount: {type: integer, description: 'srs.weak_error_count (BR-6): thẻ chưa ôn lần nào (`lastReviewedAt` null) có `errorCount` từ mức này trở lên là thẻ yếu'}
             reinforceAfterIncorrect: {type: integer, description: srs.reinforce_after_incorrect}
             starBands:
               type: array
@@ -5380,6 +5863,7 @@ components:
         promptQuestionId: {type: [string, 'null'], format: uuid}
         ragCacheId: {type: [string, 'null'], format: uuid}
         promptText: {type: [string, 'null']}
+        title: {type: [string, 'null'], maxLength: 100, description: 'Tiêu đề learner đã đặt; null = chưa đặt'}
         text: {type: string}
         wordCount: {type: integer}
         createdAt: {type: string, format: date-time}
@@ -5421,6 +5905,7 @@ components:
         promptQuestionId: {type: [string, 'null'], format: uuid}
         ragCacheId: {type: [string, 'null'], format: uuid}
         promptText: {type: [string, 'null']}
+        title: {type: [string, 'null'], maxLength: 100, description: 'Tiêu đề learner đã đặt; null = chưa đặt'}
         text: {type: string}
         wordCount: {type: integer}
         createdAt: {type: string, format: date-time}
@@ -5460,10 +5945,33 @@ components:
         logId: {type: string, format: uuid}
         adminId: {type: string, format: uuid}
         adminName: {type: [string, 'null']}
-        actionType: {type: string, description: "vd user.suspend, report.ban, app_report.resolve, admin.update_profile"}
+        actionType:
+          type: string
+          description: |
+            Các loại server đang ghi: admin.update_profile, app_report.dismiss, app_report.resolve, import.cancel,
+            import.create, import.reprocess, import.update_preview, import_job.save, listening_clip.create,
+            listening_clip.reorder, listening_clip.retire, listening_clip.update, question.create, question.retire,
+            question.update, report.auto_close, report.ban, report.ignore, roadmap.import_save, survey_mapping.update,
+            topic.delete, topic.publish, topic.update, user.delete, user.suspend, user.unsuspend.
         targetEntity: {type: string}
         targetId: {type: [string, 'null']}
-        detail: {type: object, additionalProperties: true, description: before/after và lý do}
+        targetLabel: {type: [string, 'null'], description: "Tên dễ đọc của đối tượng, tối đa 80 ký tự (API-70): họ tên tài khoản hoặc người bị báo cáo, tên Topic, tiêu đề bài nghe, chữ đầu của đề Writing, tên tệp nhập. null khi đối tượng không còn hoặc không có tên (báo cáo sự cố, ánh xạ khảo sát). Không chứa email hay nội dung bài viết"}
+        detail:
+          type: object
+          description: "Khuôn chung (API-70); mỗi loại có thể có thêm khoá riêng, ví dụ ragCacheExpired, duplicates. Dòng cũ cũng trả theo khuôn này"
+          additionalProperties: true
+          properties:
+            reason: {type: string, description: Lý do của thao tác; không có thì không trả}
+            changes:
+              type: array
+              description: Chỉ gồm trường có giá trị khác nhau
+              items:
+                type: object
+                required: [field]
+                properties:
+                  field: {type: string, description: "Rỗng khi cả đối tượng là một giá trị"}
+                  before: {description: "Giá trị JSON bất kỳ, null = chưa có"}
+                  after: {description: "Giá trị JSON bất kỳ, null = không còn"}
         actedAt: {type: string, format: date-time}
     ReportParty:
       type: object
@@ -5474,6 +5982,7 @@ components:
         username: {type: [string, 'null']}
         avatarUrl: {type: [string, 'null']}
         status: {type: [string, 'null']}
+        suspendedUntil: {type: [string, 'null'], format: date-time, description: 'Khi status = suspended: hạn khoá, null = vĩnh viễn; trạng thái khác luôn null (API-74)'}
     AdminUserReport:
       type: object
       required: [reportId, reporter, reported, reason, status, openReportsAboutReported, createdAt]
@@ -5560,6 +6069,7 @@ components:
         promptSource: {type: string, enum: [bank, ai_generated, freeform]}
         promptQuestionId: {type: [string, 'null'], format: uuid, description: Bắt buộc khi promptSource = bank}
         ragCacheId: {type: [string, 'null'], format: uuid, description: 'Bắt buộc khi promptSource = ai_generated; đề phải đã được phát cho người gọi (UC-24)'}
+        title: {type: [string, 'null'], maxLength: 100, description: 'Tiêu đề bài tự do, tối đa 100 ký tự (API-56). Không gửi hoặc null = giữ tiêu đề đang có; chuỗi rỗng = bỏ tiêu đề; đề có sẵn/AI thì bỏ qua'}
         text: {type: string, maxLength: 5000}
     GenerateWritingPromptRequest:
       type: object
@@ -5631,6 +6141,8 @@ components:
         status: {type: string, enum: [draft, pending, retry_queued, graded, failed]}
         promptSource: {type: string, enum: [bank, ai_generated, freeform]}
         promptText: {type: [string, 'null']}
+        title: {type: [string, 'null'], maxLength: 100, description: 'Bài tự do: tiêu đề đã đặt, không có thì 8 từ đầu của bài. Đề có sẵn/AI: null, dùng promptText (API-56)'}
+        excerpt: {type: [string, 'null'], maxLength: 140, description: 140 ký tự đầu của bài}
         submittedText: {type: string}
         wordCount: {type: integer}
         score: {type: [integer, 'null'], minimum: 0, maximum: 100}
@@ -5739,6 +6251,7 @@ components:
         fullName: {type: string}
         username: {type: [string, 'null']}
         avatarUrl: {type: [string, 'null']}
+        cefrLevel: {type: [string, 'null'], enum: [A1, A2, B1, B2, C1, C2, null], description: Bậc học hiện tại (API-61); null khi chưa xếp lớp}
         starTotal: {type: integer, minimum: 0}
         featuredBadges:
           type: array
@@ -5971,6 +6484,69 @@ components:
         column: {type: [string, 'null']}
         code: {type: string}
         message: {type: string}
+    WritingImportItem:
+      type: object
+      description: Một thẻ đề trích từ tệp (API-35). `duplicates` và `edited` do server tính; gửi lên bị bỏ qua.
+      required: [text, noteSource, topic, cefrLevel, questionType]
+      properties:
+        text: {type: string}
+        scoringNote: {type: [string, 'null']}
+        noteSource: {type: string, enum: [file, ai], description: "Ghi chú chấm lấy từ tệp hay do AI đề xuất"}
+        minWords: {type: [integer, 'null']}
+        maxWords: {type: [integer, 'null']}
+        topic: {type: string}
+        cefrLevel: {type: string, enum: [A1, A2, B1, B2, C1, C2]}
+        questionType: {type: string, enum: [paragraph, email, essay]}
+        duplicates:
+          type: array
+          items:
+            type: object
+            required: [itemId, similarity]
+            properties:
+              itemId: {type: string, format: uuid}
+              similarity: {type: number}
+        edited: {type: boolean}
+    WritingImportJob:
+      type: object
+      required: [jobId, kind, status, attempts, items, warnings]
+      properties:
+        jobId: {type: string, format: uuid}
+        kind: {type: string, enum: [writing_file]}
+        status: {type: string, enum: [queued, processing, preview_ready, saved, failed, cancelled]}
+        attempts: {type: integer}
+        error:
+          type: [string, 'null']
+          description: "EXTRACTION_FAILED, EXTRACTION_BLOCKED, UNSUPPORTED_FILE_TYPE, NO_PROMPTS, AI_QUOTA_EXHAUSTED, AI_RATE_LIMITED"
+        createdAt: {type: string, format: date-time}
+        finishedAt: {type: [string, 'null'], format: date-time}
+        fileName: {type: [string, 'null']}
+        items: {type: array, items: {$ref: '#/components/schemas/WritingImportItem'}}
+        warnings:
+          type: array
+          items:
+            type: object
+            required: [field, code]
+            properties:
+              itemIndex: {type: [integer, 'null'], description: "null: cảnh báo của cả tệp"}
+              field: {type: [string, 'null']}
+              code:
+                type: string
+                description: "PROMPT_TEXT_EMPTY, TOO_MANY_PROMPTS, TOPIC_UNKNOWN, DUPLICATE_IN_FILE, DUPLICATE_CHECK_UNAVAILABLE, và mã luật đề Writing"
+              message: {type: [string, 'null']}
+        savedItemIds: {type: array, items: {type: string, format: uuid}}
+    ImportJobSummary:
+      type: object
+      required: [jobId, kind, status, attempts, itemCount, createdAt]
+      properties:
+        jobId: {type: string, format: uuid}
+        kind: {type: string, enum: [listening_csv, writing_file, roadmap_csv]}
+        status: {type: string, enum: [queued, processing, preview_ready, saved, failed, cancelled]}
+        attempts: {type: integer}
+        error: {type: [string, 'null']}
+        fileName: {type: [string, 'null']}
+        itemCount: {type: integer, description: "Số bài nghe / đề / topic trong bản xem trước; 0 khi chưa có"}
+        createdAt: {type: string, format: date-time}
+        finishedAt: {type: [string, 'null'], format: date-time}
     ImportJob:
       type: object
       required: [jobId, kind, status, attempts, createdAt, clips, warnings]
@@ -5986,9 +6562,13 @@ components:
           type: array
           items:
             type: object
-            required: [clip]
+            required: [clip, audioStatus]
             properties:
               clip: {$ref: '#/components/schemas/ListeningClipDraft'}
+              audioStatus:
+                type: string
+                enum: [missing, ready, out_of_date]
+                description: "Chưa có audio | khớp nội dung hiện tại (lưu được) | nội dung đã đổi, cần sinh lại (API-39)"
               audio:
                 type: [object, 'null']
                 properties:
@@ -5996,7 +6576,11 @@ components:
                   durationSec: {type: integer}
                   ttsModel: {type: string}
                   format: {type: string}
-                  current: {type: boolean, description: Audio khớp lời thoại + giọng hiện tại (lưu được)}
+                  current: {type: boolean, description: Audio khớp lời thoại + giọng + cấp hiện tại (lưu được)}
+                  audioUrl:
+                    type: [string, 'null']
+                    format: uri
+                    description: "URL ký tạm để nghe lại; null khi job không còn preview_ready hoặc tạm thời không ký được"
               savedClipId: {type: [string, 'null'], format: uuid}
         warnings:
           type: array
@@ -6032,4 +6616,5 @@ components:
               status: {type: string, enum: [active, retired]}
         audioUrl: {type: [string, 'null'], format: uri}
         audioFingerprint: {type: string}
+        version: {type: string, description: "Luôn có. Phiên bản nội dung, chỉ để gửi lại ở `baseVersion` khi sửa (API-93); không đổi khi chỉ `orderIndex` đổi"}
         retiredAt: {type: [string, 'null'], format: date-time}

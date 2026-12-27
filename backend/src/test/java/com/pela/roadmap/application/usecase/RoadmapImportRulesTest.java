@@ -8,6 +8,10 @@ import com.pela.roadmap.application.port.in.RoadmapDrafts.Parsed;
 import com.pela.roadmap.application.port.in.RoadmapDrafts.TopicDraft;
 import com.pela.roadmap.application.port.in.RoadmapDrafts.WordDraft;
 import com.pela.roadmap.application.usecase.RoadmapDraftValidator.Existing;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +51,21 @@ class RoadmapImportRulesTest {
         assertThat(t.lessons().getFirst().words()).hasSize(10);
         assertThat(t.lessons().getFirst().words().getFirst().exampleSentence()).isEqualTo("Hi, word0");
         assertThat(t.lessons().getFirst().words().getFirst().row()).isEqualTo(2);
+        assertThat(RoadmapDraftValidator.validate(p.topics(), 20, 30, NONE)).isEmpty();
+    }
+
+    /** Nội dung lộ trình A1–C2: 10 Topic, mỗi Topic 3 Lesson x 8 từ, nhập được nguyên tệp. */
+    @Test
+    void a1ToC2ContentFileCanBeImportedAsIs() throws IOException {
+        Parsed p = RoadmapCsvParser.parse(
+                Files.readString(Path.of("../tools/content/roadmap-A1-C2.csv"), StandardCharsets.UTF_8));
+
+        assertThat(p.headerValid()).isTrue();
+        assertThat(p.issues()).isEmpty();
+        assertThat(p.topics()).extracting(TopicDraft::cefrLevel)
+                .containsExactly("A1", "A1", "A1", "A2", "A2", "A2", "B1", "B2", "C1", "C2");
+        assertThat(p.topics()).allSatisfy(t -> assertThat(t.lessons()).hasSize(3)
+                .allSatisfy(l -> assertThat(l.words()).hasSize(8)));
         assertThat(RoadmapDraftValidator.validate(p.topics(), 20, 30, NONE)).isEmpty();
     }
 

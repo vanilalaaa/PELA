@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 
 class RoadmapPolicyTest {
 
-    static final FinalTestConfig CONFIG = new FinalTestConfig(20, 3, 30);
+    static final FinalTestConfig CONFIG = new FinalTestConfig(20, 3, 30, 80);
     final UUID t1 = UUID.randomUUID();
     final UUID t2 = UUID.randomUUID();
     final UUID l11 = UUID.randomUUID();

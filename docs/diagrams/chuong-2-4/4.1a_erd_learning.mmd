@@ -14,6 +14,7 @@ erDiagram
         varchar cefr_level
         varchar timezone
         int failed_login_count
+        timestamptz failed_login_window_started_at
         timestamptz locked_until
         timestamptz suspended_until
         varchar suspend_reason
@@ -32,9 +33,12 @@ erDiagram
     }
     SURVEY_QUESTION {
         uuid question_id PK
+        varchar field_key
         int position
         text text
         jsonb options
+        int max_choices
+        boolean required
         boolean is_active
     }
     SURVEY_LEVEL_RULE {
@@ -60,6 +64,10 @@ erDiagram
         varchar oriented_level
         varchar placed_level
         timestamptz attempted_at
+        varchar status
+        jsonb questions
+        timestamptz deadline_at
+        timestamptz submitted_at
     }
     LEVEL_UP_ATTEMPT {
         uuid attempt_id PK
@@ -67,6 +75,7 @@ erDiagram
         varchar from_level
         varchar target_level
         uuid question_ids
+        jsonb questions
         varchar status
         int score
         boolean passed
@@ -145,6 +154,10 @@ erDiagram
         int score
         boolean passed
         timestamptz attempted_at
+        varchar status
+        jsonb questions
+        timestamptz deadline_at
+        timestamptz submitted_at
     }
     REVIEW_CARD {
         uuid card_id PK
@@ -164,9 +177,24 @@ erDiagram
         timestamptz created_at
         timestamptz updated_at
     }
-    USERS ||--o{ LEARNER_PROFILE : "user_id"
+    LESSON_SESSION {
+        uuid session_id PK
+        uuid user_id FK
+        uuid lesson_id FK
+        int correct_count
+        int total_count
+        int stars
+        int previous_best
+        int stars_added
+        jsonb wrong_items
+        uuid error_vocab_ids
+        timestamptz started_at
+        timestamptz completed_at
+        timestamptz received_at
+    }
+    USERS ||--o| LEARNER_PROFILE : "user_id"
     USERS ||--o{ SURVEY_RESPONSE : "user_id"
-    USERS ||--o{ PLACEMENT_TEST_ATTEMPT : "user_id"
+    USERS ||--o| PLACEMENT_TEST_ATTEMPT : "user_id"
     USERS ||--o{ LEVEL_UP_ATTEMPT : "user_id"
     USERS ||--o{ LEVEL_PROGRESS : "user_id"
     TOPIC ||--o{ LESSON : "topic_id"
@@ -181,3 +209,5 @@ erDiagram
     TOPIC ||--o{ FINAL_TEST_ATTEMPT : "topic_id"
     USERS ||--o{ REVIEW_CARD : "user_id"
     VOCABULARY ||--o{ REVIEW_CARD : "vocab_id"
+    USERS ||--o{ LESSON_SESSION : "user_id"
+    LESSON ||--o{ LESSON_SESSION : "lesson_id"

@@ -1,7 +1,7 @@
 import type { WritingRepository } from './WritingRepository';
 import { normalizeTitle } from './display';
 import { isSettled } from './feedback';
-import type { WritingPromptChoice, WritingSubmission, WritingSubmitInput } from './types';
+import type { WritingPromptChoice, WritingQuotaSnapshot, WritingSubmission, WritingSubmitInput } from './types';
 
 export interface WaitForGradingOptions {
   /** Khoảng giữa hai lần hỏi server (ms). */
@@ -16,6 +16,8 @@ export interface WaitForGradingOptions {
 }
 
 export interface WritingUseCases extends WritingRepository {
+  /** Lượt chấm còn lại; lỗi thì null (phần phụ của Hub: không làm hỏng danh sách đề, `nextQuota` giữ số cũ). */
+  readQuota(): Promise<WritingQuotaSnapshot | null>;
   /** Dựng body nộp bài từ đề đã chọn: gửi đúng promptSource + ragCacheId/promptQuestionId (OpenAPI). */
   submitForPrompt(
     submissionId: string,
@@ -30,7 +32,7 @@ export interface WritingUseCases extends WritingRepository {
   waitForGrading(submissionId: string, options: WaitForGradingOptions): Promise<WritingSubmission>;
 }
 
-/** Body nộp bài theo nguồn đề; `null` = viết tự do (freeform), kèm tiêu đề tạm nếu có (API-56). */
+/** Body nộp bài theo nguồn đề; `null` = viết tự do (freeform), kèm tiêu đề nếu có (API-56). */
 export function buildSubmitInput(
   submissionId: string,
   prompt: WritingPromptChoice | null,
@@ -51,6 +53,8 @@ export function createWritingUseCases(repo: WritingRepository): WritingUseCases 
   return {
     listTopics: () => repo.listTopics(),
     listPrompts: (topic, limit) => repo.listPrompts(topic, limit),
+    getQuota: () => repo.getQuota(),
+    readQuota: () => repo.getQuota().catch(() => null),
     generatePrompt: (input) => repo.generatePrompt(input),
     submit: (input) => repo.submit(input),
     getSubmission: (id) => repo.getSubmission(id),

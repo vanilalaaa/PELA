@@ -10,7 +10,10 @@ import com.pela.writing.application.port.in.SubmitWritingUseCase.SubmitResult;
 import com.pela.writing.application.port.in.WritingPromptUseCase;
 import com.pela.writing.application.port.in.WritingPromptUseCase.PromptChoice;
 import com.pela.writing.application.port.in.WritingQueryUseCase;
+import com.pela.writing.application.port.in.WritingTopicsUseCase;
+import com.pela.writing.application.port.in.WritingTopicsUseCase.TopicItem;
 import com.pela.writing.application.port.in.WritingQueryUseCase.History;
+import com.pela.writing.application.port.in.WritingQueryUseCase.Quota;
 import com.pela.writing.application.port.in.WritingQueryUseCase.SubmissionView;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -38,9 +41,11 @@ public class WritingController {
     private final WritingQueryUseCase query;
     private final AddSuggestedWordUseCase addWord;
     private final WritingPromptUseCase prompts;
+    private final WritingTopicsUseCase topics;
 
     public WritingController(SubmitWritingUseCase submit, WritingQueryUseCase query, AddSuggestedWordUseCase addWord,
-            WritingPromptUseCase prompts) {
+            WritingPromptUseCase prompts, WritingTopicsUseCase topics) {
+        this.topics = topics;
         this.submit = submit;
         this.query = query;
         this.addWord = addWord;
@@ -56,6 +61,18 @@ public class WritingController {
         return prompts.generate(userId, request.topic(), request.taskType());
     }
 
+    /** API-54, BR-29. */
+    @GetMapping("/quota")
+    public Quota quota(@CurrentUserId UUID userId) {
+        return query.quota(userId);
+    }
+
+    /** API-55: chủ đề có đề đang dùng ở trình độ hiện tại, chủ đề hợp sở thích đứng trước. */
+    @GetMapping("/topics")
+    public List<TopicItem> topics(@CurrentUserId UUID userId) {
+        return topics.topics(userId);
+    }
+
     /** Đề có sẵn gợi ý theo topic ở trình độ hiện tại: đề chưa làm trước. */
     @GetMapping("/prompts")
     public List<CuratedPrompt> promptSuggestions(@CurrentUserId UUID userId, @RequestParam String topic,
@@ -68,7 +85,7 @@ public class WritingController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public SubmitResult submit(@CurrentUserId UUID userId, @Valid @RequestBody SubmitRequest request) {
         return submit.submit(userId, new SubmitCommand(request.submissionId(), request.promptSource(),
-                request.promptQuestionId(), request.ragCacheId(), request.text()));
+                request.promptQuestionId(), request.ragCacheId(), request.title(), request.text()));
     }
 
     @GetMapping("/submissions/{submissionId}")
@@ -98,6 +115,7 @@ public class WritingController {
             @NotNull @Pattern(regexp = "bank|ai_generated|freeform") String promptSource,
             UUID promptQuestionId,
             UUID ragCacheId,
+            @Size(max = 1000) String title,
             @NotBlank @Size(max = 5000) String text) {
 
         @Override

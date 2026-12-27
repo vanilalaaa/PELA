@@ -28,9 +28,11 @@ public class FriendshipService implements FriendshipUseCase {
     private final IdGeneratorPort ids;
     private final TransactionPort tx;
     private final NotifyUseCase notifications;
+    private final FriendsCounter counter;
 
     public FriendshipService(SocialGraph graph, FriendshipPort friendships, ClockPort clock, IdGeneratorPort ids,
-            TransactionPort tx, NotifyUseCase notifications) {
+            TransactionPort tx, NotifyUseCase notifications, FriendsCounter counter) {
+        this.counter = counter;
         this.notifications = notifications;
         this.graph = graph;
         this.friendships = friendships;
@@ -103,6 +105,9 @@ public class FriendshipService implements FriendshipUseCase {
             notifications.notify(targetId, NotificationType.FRIEND_REQUEST,
                     Map.of("requestId", result.requestId().toString(), "fromUserId", userId.toString()),
                     "friend_request:" + result.requestId());
+        } else {
+            counter.changed(userId, targetId);
+            notifyAccepted(targetId, userId, result.requestId());
         }
         return result;
     }
@@ -132,13 +137,26 @@ public class FriendshipService implements FriendshipUseCase {
         if (!done) {
             throw SocialErrors.requestNotPending();
         }
+        if (action == RequestAction.ACCEPT) {
+            counter.changed(userId, other);
+            notifyAccepted(other, userId, requestId);
+        }
         return action == RequestAction.ACCEPT
                 ? new RelationResult(other, Relation.FRIEND.json(), requestId)
                 : new RelationResult(other, Relation.NONE.json(), null);
     }
 
+    /** Báo người gửi lời mời; quan hệ đã lưu nên lỗi thông báo chỉ được ghi log. */
+    private void notifyAccepted(UUID requesterId, UUID accepterId, UUID requestId) {
+        tx.afterCommit(() -> notifications.notify(requesterId, NotificationType.FRIEND_ACCEPTED,
+                Map.of("requestId", requestId.toString(), "fromUserId", accepterId.toString()),
+                "friend_accepted:" + requestId));
+    }
+
     @Override
     public void unfriend(UUID userId, UUID otherId) {
-        friendships.deleteAccepted(userId, otherId);
+        if (friendships.deleteAccepted(userId, otherId)) {
+            counter.changed(userId, otherId);
+        }
     }
 }

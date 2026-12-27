@@ -8,7 +8,7 @@ sequenceDiagram
     participant DB as Supabase PostgreSQL
     L->>App: First app open of the day
     alt Online
-        App->>API: GET /v1/challenges/daily
+        App->>API: GET /v1/challenge/daily
         API->>DB: Find today's challenge_session (learner's local date)
         alt Session already exists
             DB-->>API: session + items

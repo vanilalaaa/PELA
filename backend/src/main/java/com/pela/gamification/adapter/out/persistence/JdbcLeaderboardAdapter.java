@@ -7,7 +7,9 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -62,7 +64,21 @@ public class JdbcLeaderboardAdapter implements LeaderboardPort {
                     FROM (SELECT user_id, sum(stars)::int AS total FROM star_event
                           WHERE user_id = ANY (CAST(? AS uuid[])) GROUP BY user_id) t
                     """, Date.valueOf(ALL_TIME_START), at, ids);
+            // Realtime (V34): chỉ giữ dòng của tuần hiện tại
+            jdbc.update("DELETE FROM leaderboard_refresh WHERE period_start < ?", Date.valueOf(weekStart));
+            jdbc.update("INSERT INTO leaderboard_refresh (period_start, computed_at) VALUES (?, ?) ON CONFLICT DO NOTHING",
+                    Date.valueOf(weekStart), at);
         });
+    }
+
+    @Override
+    public Map<UUID, Integer> weeklyStars(LocalDate weekStart) {
+        Map<UUID, Integer> out = new HashMap<>();
+        jdbc.query("SELECT user_id, star_total FROM leaderboard_entry WHERE period = 'weekly' AND period_start = ?",
+                rs -> {
+                    out.put(rs.getObject("user_id", UUID.class), rs.getInt("star_total"));
+                }, Date.valueOf(weekStart));
+        return out;
     }
 
     @Override

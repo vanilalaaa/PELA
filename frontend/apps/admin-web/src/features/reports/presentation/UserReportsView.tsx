@@ -42,8 +42,8 @@ export function UserReportsView() {
   const url = useTableUrlState(SCHEMA)
   const { result } = useUserReportsList(url.state, group)
   const rows = useMemo(() => result.data?.items ?? [], [result.data])
-  const counts = result.data?.counts
-  // Bỏ qua hàng loạt (API-33) chỉ có khi chạy mock; ở chế độ API thật không có cột chọn và thanh hành động hàng loạt.
+  const counts = result.data?.counts ?? undefined
+  // Bỏ qua hàng loạt (API-33, `POST /admin/reports/ignore-batch`) có ở cả chế độ API và mock; cột chọn và thanh hành động chỉ hiện ở nhóm Chưa xử lý.
   const { reports } = useUseCases()
   const bulk = reports.bulkIgnoreEnabled && group === 'open'
   const { state } = url
@@ -130,7 +130,7 @@ export function UserReportsView() {
           />
         }
       />
-      <UserReportDrawer reportId={reportId} onClose={closeReport} onBan={(r) => setDialog({ kind: 'ban', report: r, fromDrawer: true })} onIgnore={(r) => setDialog({ kind: 'ignore', report: r, fromDrawer: true })} />
+      <UserReportDrawer reportId={reportId} onClose={closeReport} onOpenReport={openReport} onBan={(r) => setDialog({ kind: 'ban', report: r, fromDrawer: true })} onIgnore={(r) => setDialog({ kind: 'ignore', report: r, fromDrawer: true })} />
       <BanReportDialog report={dialog?.kind === 'ban' ? dialog.report : null} onClose={() => setDialog(null)} onDone={dialog?.fromDrawer ? closeReport : undefined} />
       <IgnoreReportsDialog targets={bulkOpen ? picked : null} onClose={() => setBulkOpen(false)} onDone={selection.clear} />
       <IgnoreReportDialog report={dialog?.kind === 'ignore' ? dialog.report : null} onClose={() => setDialog(null)} onDone={dialog?.fromDrawer ? closeReport : undefined} />

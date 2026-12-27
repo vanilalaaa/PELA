@@ -4,6 +4,7 @@ import com.pela.identity.application.port.in.AccountStatusGuardUseCase;
 import com.pela.identity.application.port.in.UserAdministrationUseCase;
 import com.pela.identity.application.port.out.AuthBanSyncPort;
 import com.pela.identity.application.port.out.AuthBanSyncPort.PendingSync;
+import com.pela.identity.application.port.out.SupabaseAuthException;
 import com.pela.identity.application.port.out.SupabaseAuthPort;
 import com.pela.identity.application.port.out.UserAdminPort;
 import com.pela.shared.application.port.out.ClockPort;
@@ -47,7 +48,7 @@ public class UserAdministrationService implements UserAdministrationUseCase {
     /** Supabase không có "cấm vĩnh viễn": dùng 100 năm. */
     static final String PERMANENT_BAN = "876000h";
     static final Set<String> STATUSES = Set.of("active", "suspended", "pending_deletion");
-    private static final DateTimeFormatter EMAIL_TIME = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
+    private static final DateTimeFormatter EMAIL_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final UserAdminPort users;
     private final SupabaseAuthPort auth;
@@ -209,6 +210,16 @@ public class UserAdministrationService implements UserAdministrationUseCase {
     }
 
     @Override
+    public java.util.Map<java.time.LocalDate, Long> newLearnersPerDay(Instant from, Instant to, ZoneId zone) {
+        return users.newLearnersPerDay(from, to, zone);
+    }
+
+    @Override
+    public long learnersRegisteredBefore(Instant before) {
+        return users.learnersRegisteredBefore(before);
+    }
+
+    @Override
     public long pendingAuthSync() {
         return sync.count();
     }
@@ -229,7 +240,7 @@ public class UserAdministrationService implements UserAdministrationUseCase {
                 duration = task.bannedUntil() == null ? PERMANENT_BAN : hours(now, task.bannedUntil());
             }
             try {
-                auth.setBan(task.userId(), duration);
+                setBan(task.userId(), duration);
                 sync.clear(task.userId());
                 done++;
             } catch (RuntimeException ex) {
@@ -330,7 +341,7 @@ public class UserAdministrationService implements UserAdministrationUseCase {
     private String applyBan(UUID userId, String action, Instant until, Instant now) {
         String duration = "unban".equals(action) ? "none" : (until == null ? PERMANENT_BAN : hours(now, until));
         try {
-            auth.setBan(userId, duration);
+            setBan(userId, duration);
             sync.clear(userId);
             return "done";
         } catch (RuntimeException ex) {
@@ -340,29 +351,45 @@ public class UserAdministrationService implements UserAdministrationUseCase {
         }
     }
 
-    /** C11: email báo khoá; lỗi gửi không làm hỏng thao tác (không ghi địa chỉ vào log). */
+    /**
+     * Tài khoản không có trong Supabase Auth (vd learner seed tạo bằng SQL) thì không có phiên nào để cấm hay gỡ cấm:
+     * coi như đã đồng bộ, không để kẹt trong hàng đợi (API-85). Bộ lọc trạng thái của backend vẫn chặn theo bảng users.
+     */
+    private void setBan(UUID userId, String duration) {
+        try {
+            auth.setBan(userId, duration);
+        } catch (SupabaseAuthException ex) {
+            if (ex.reason() != SupabaseAuthException.Reason.USER_NOT_FOUND) {
+                throw ex;
+            }
+            log.info("Supabase ban sync skipped: account does not exist in Supabase Auth");
+        }
+    }
+
+    /** C11: email báo khoá, gửi ở nền: khoá hàng loạt không phải chờ SMTP, lỗi gửi không làm hỏng thao tác. */
     private void notifySuspended(UserRow t, Instant until, String reason) {
         if (t.email() == null) {
             return;
         }
-        Map<String, String> vars = new HashMap<>();
-        vars.put("name", t.fullName() == null ? "" : t.fullName());
-        vars.put("reason", reason);
-        String template = "account-suspended-permanent";
-        if (until != null) {
-            template = "account-suspended-temporary";
-            vars.put("until", EMAIL_TIME.format(until.atZone(AdminInputs.zone(settings))));
+        if (until == null) {
+            email.sendLater(t.email(), "account-suspended-permanent", Map.of("email", t.email(), "reason", reason));
+            return;
         }
-        try {
-            email.send(t.email(), template, vars);
-        } catch (RuntimeException ex) {
-            log.warn("Suspension email failed: userId={}, error={}", t.userId(), ex.getClass().getSimpleName());
-        }
+        // Số ngày làm tròn lên; ngày hết hạn theo múi giờ hệ thống
+        long days = Math.max(1, (Duration.between(clock.now(), until).toMinutes() + 1439) / 1440);
+        email.sendLater(t.email(), "account-suspended-temporary", Map.of("email", t.email(), "reason", reason,
+                "days", String.valueOf(days),
+                "until", EMAIL_DATE.format(until.atZone(AdminInputs.zone(settings)))));
     }
 
     private static String hours(Instant now, Instant until) {
         long h = Math.max(1, (Duration.between(now, until).toMinutes() + 59) / 60);
         return h + "h";
+    }
+
+    @Override
+    public int deletionGraceDays() {
+        return graceDays();
     }
 
     private int graceDays() {

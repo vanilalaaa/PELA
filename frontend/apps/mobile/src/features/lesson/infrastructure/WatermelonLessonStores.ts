@@ -88,6 +88,21 @@ export function createWatermelonLessonOutbox(getDatabase: () => Promise<Database
         });
       });
     },
+    async isRejected(userId, sessionId) {
+      const row = await rowOf(await getDatabase(), userId, sessionId);
+      return row?.status === 'rejected';
+    },
+    async markRejected(userId, sessionId, code) {
+      const db = await getDatabase();
+      const row = await rowOf(db, userId, sessionId);
+      if (!row) return;
+      await db.write(async () => {
+        await row.update((o) => {
+          o.status = 'rejected';
+          o.errorMessage = code;
+        });
+      });
+    },
     async discard(userId, sessionId) {
       const db = await getDatabase();
       const row = await rowOf(db, userId, sessionId);

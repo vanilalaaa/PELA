@@ -21,6 +21,9 @@ import org.springframework.web.util.UriUtils;
  */
 public class SupabaseStorageRestAdapter implements StoragePort {
 
+    private static final com.fasterxml.jackson.databind.ObjectMapper JSON =
+            new com.fasterxml.jackson.databind.ObjectMapper();
+
     private final RestClient client;
     private final String storageBaseUrl;
     private final String serviceRoleKey;
@@ -49,6 +52,9 @@ public class SupabaseStorageRestAdapter implements StoragePort {
         return call("download", () -> client.get().uri(objectUri(bucket, path))
                 .headers(this::auth)
                 .retrieve().onStatus(HttpStatusCode::isError, (req, res) -> {
+                    if (objectMissing(res.getStatusCode().value(), res.getBody().readAllBytes())) {
+                        throw new ObjectNotFoundException("Storage object not found");
+                    }
                     throw failure("download", res.getStatusCode());
                 })
                 .body(byte[].class));
@@ -80,6 +86,38 @@ public class SupabaseStorageRestAdapter implements StoragePort {
                     throw failure("delete", res.getStatusCode());
                 })
                 .toBodilessEntity());
+    }
+
+    /** Storage API {@code POST /object/list/{bucket}}: thư mục con trả về có {@code id = null}, bị bỏ qua. */
+    @Override
+    public java.util.List<String> list(String bucket, String folder) {
+        String prefix = folder.endsWith("/") ? folder.substring(0, folder.length() - 1) : folder;
+        java.util.List<String> paths = new java.util.ArrayList<>();
+        int page = 1000;
+        for (int offset = 0; ; offset += page) {
+            int from = offset;
+            JsonNode body = call("list", () -> client.post()
+                    .uri(URI.create(storageBaseUrl + "/object/list/" + encodeSegment(bucket)))
+                    .headers(this::auth)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("prefix", prefix, "limit", page, "offset", from))
+                    .retrieve().onStatus(HttpStatusCode::isError, (req, res) -> {
+                        throw failure("list", res.getStatusCode());
+                    })
+                    .body(JsonNode.class));
+            int count = 0;
+            if (body != null && body.isArray()) {
+                for (JsonNode item : body) {
+                    count++;
+                    if (item.hasNonNull("id") && item.hasNonNull("name")) {
+                        paths.add(prefix + "/" + item.get("name").asText());
+                    }
+                }
+            }
+            if (count < page) {
+                return paths;
+            }
+        }
     }
 
     @Override
@@ -123,6 +161,53 @@ public class SupabaseStorageRestAdapter implements StoragePort {
         return signed.startsWith("http") ? signed : storageBaseUrl + (signed.startsWith("/") ? "" : "/") + signed;
     }
 
+    /** Storage API {@code POST /object/sign/{bucket}}: trả [{path, signedURL, error}]. */
+    @Override
+    public Map<String, String> signedUrls(String bucket, java.util.Collection<String> paths, Duration ttl) {
+        if (paths.isEmpty()) {
+            return Map.of();
+        }
+        JsonNode body = call("sign", () -> client.post()
+                .uri(URI.create(storageBaseUrl + "/object/sign/" + encodeSegment(bucket)))
+                .headers(this::auth)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("expiresIn", Math.max(1, ttl.toSeconds()), "paths", java.util.List.copyOf(paths)))
+                .retrieve().onStatus(HttpStatusCode::isError, (req, res) -> {
+                    throw failure("sign", res.getStatusCode());
+                })
+                .body(JsonNode.class));
+        Map<String, String> urls = new java.util.HashMap<>();
+        if (body != null && body.isArray()) {
+            for (JsonNode item : body) {
+                String signed = item.path("signedURL").asText("");
+                if (item.hasNonNull("path") && item.hasNonNull("signedURL") && !signed.isEmpty()) {
+                    urls.put(item.get("path").asText(), signed.startsWith("http") ? signed
+                            : storageBaseUrl + (signed.startsWith("/") ? "" : "/") + signed);
+                }
+            }
+        }
+        return urls;
+    }
+
+    boolean configured() {
+        return !serviceRoleKey.isEmpty() && storageBaseUrl.startsWith("http");
+    }
+
+    /** Storage API {@code GET /bucket}: tên bucket → công khai hay không. */
+    Map<String, Boolean> bucketVisibility() {
+        JsonNode body = call("list buckets", () -> client.get().uri(URI.create(storageBaseUrl + "/bucket"))
+                .headers(this::auth)
+                .retrieve().onStatus(HttpStatusCode::isError, (req, res) -> {
+                    throw failure("list buckets", res.getStatusCode());
+                })
+                .body(JsonNode.class));
+        Map<String, Boolean> buckets = new java.util.HashMap<>();
+        if (body != null && body.isArray()) {
+            body.forEach(b -> buckets.put(b.path("id").asText(), b.path("public").asBoolean()));
+        }
+        return buckets;
+    }
+
     private URI objectUri(String bucket, String path) {
         return URI.create(storageBaseUrl + "/object/" + encodeSegment(bucket) + "/" + encodePath(path));
     }
@@ -146,6 +231,25 @@ public class SupabaseStorageRestAdapter implements StoragePort {
         } catch (RestClientException e) {
             throw new StorageException("Storage " + operation + " failed: " + e.getClass().getSimpleName(), e);
         }
+    }
+
+    /**
+     * Storage báo thiếu tệp bằng HTTP 404, hoặc HTTP 400 kèm {@code "statusCode":"404"} trong body. Thiếu bucket cũng có
+     * dạng này nhưng là lỗi cấu hình, không phải lỗi của người gửi.
+     */
+    private static boolean objectMissing(int status, byte[] body) {
+        if (status != 404 && status != 400) {
+            return false;
+        }
+        JsonNode error;
+        try {
+            error = JSON.readTree(body);
+        } catch (java.io.IOException e) {
+            return false;
+        }
+        String text = (error.path("error").asText("") + " " + error.path("message").asText("") + " "
+                + error.path("code").asText("")).toLowerCase(java.util.Locale.ROOT);
+        return !text.contains("bucket") && (status == 404 || "404".equals(error.path("statusCode").asText("")));
     }
 
     private static StorageException failure(String operation, HttpStatusCode status) {

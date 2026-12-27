@@ -1,6 +1,5 @@
 package com.pela.platform.application.port.in;
 
-import com.pela.platform.application.port.out.AppFeedbackPort.RatingRow;
 import com.pela.platform.application.port.out.AppFeedbackPort.RatingSummary;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -24,13 +23,19 @@ public interface AppFeedbackAdminUseCase {
 
     AdminReport dismiss(UUID adminId, UUID reportId, String note);
 
-    /** range: month (trend 12 tuần) | year (trend 12 tháng), K26. */
-    RatingsView ratings(String range, int page, int limit);
+    /**
+     * range: week (trend 7 ngày, API-72) | month (12 tuần) | year (12 tháng), K26. {@code stars} (1–5, null = tất cả)
+     * chỉ lọc danh sách và total; summary và trend luôn tính trên mọi đánh giá.
+     */
+    RatingsView ratings(String range, Integer stars, int page, int limit);
 
     RatingSummary ratingSummary();
 
     /** K29: thử xoá lại ảnh của báo cáo đã đóng mà lần trước Storage lỗi; trả số ảnh đã xoá. */
     int purgeClosedScreenshots();
+
+    /** DI-7: xoá báo cáo sự cố đã đóng quá {@code report.closed_retention_days} ngày; trả số báo cáo đã xoá. */
+    int purgeClosedReports();
 
     /** status: open | closed; category, source: null = tất cả; from/to: ngày theo múi giờ Admin (C15). */
     record ReportQuery(String status, String category, String source, LocalDate from, LocalDate to,
@@ -41,7 +46,9 @@ public interface AppFeedbackAdminUseCase {
     record Page<T>(List<T> items, int page, int limit, long total, Map<String, Long> counts) {
     }
 
-    record Party(UUID userId, String fullName, String username, String avatarUrl, String status) {
+    /** {@code suspendedUntil}: chỉ khi status = suspended; null = vĩnh viễn (API-74). */
+    record Party(UUID userId, String fullName, String username, String avatarUrl, String status,
+            Instant suspendedUntil) {
     }
 
     /** {@code type}: question | clip. */
@@ -60,7 +67,16 @@ public interface AppFeedbackAdminUseCase {
     record TrendPoint(LocalDate period, Double average, long count) {
     }
 
-    record RatingsView(RatingSummary summary, List<TrendPoint> trend, List<RatingRow> items, int page, int limit,
+    /** API-72: người đánh giá; không có email. */
+    record Reviewer(UUID userId, String fullName, String avatarUrl) {
+    }
+
+    /** {@code userId}, {@code reviewer}: null khi tài khoản đã xoá hẳn. */
+    record RatingItem(UUID ratingId, UUID userId, Reviewer reviewer, int stars, String comment, String appVersion,
+            Instant createdAt) {
+    }
+
+    record RatingsView(RatingSummary summary, List<TrendPoint> trend, List<RatingItem> items, int page, int limit,
             long total) {
     }
 }

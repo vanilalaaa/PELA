@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.pela.shared.domain.exception.ConflictException;
 import java.time.LocalDate;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /** BR-11, BR-27. */
@@ -108,5 +109,36 @@ class StreakPolicyTest {
         StreakState jan = StreakPolicy.restore(decUsed, LocalDate.of(2027, 1, 1), 3);
         assertThat(jan.restoresUsed()).isEqualTo(1);
         assertThat(jan.restoresMonth()).isEqualTo(LocalDate.of(2027, 1, 1));
+    }
+
+    @Test
+    void lateDayJoinsTheRunThatEndsAtTheLastActiveDay() {
+        StreakState s = streakOf(1, D1); // đã ghi D1, giờ mới nhận D1-1 rồi D1-2
+        s = StreakPolicy.recordLateActivity(s, Map.of(D1, "active", D1.minusDays(1), "active"));
+        assertThat(s.current()).isEqualTo(2);
+        s = StreakPolicy.recordLateActivity(s,
+                Map.of(D1, "active", D1.minusDays(1), "active", D1.minusDays(2), "active"));
+        assertThat(s.current()).isEqualTo(3);
+        assertThat(s.longest()).isEqualTo(3);
+        assertThat(s.lastActiveDate()).isEqualTo(D1);
+    }
+
+    @Test
+    void lateDayNeverLowersTheStreakAndRestoredDaysOnlyLink() {
+        StreakState s = streakOf(5, D1);
+        assertThat(StreakPolicy.recordLateActivity(s, Map.of(D1, "active", D1.minusDays(9), "active"))).isEqualTo(s);
+        assertThat(StreakPolicy.recordLateActivity(streakOf(1, D1),
+                Map.of(D1, "active", D1.minusDays(1), "restored", D1.minusDays(2), "active")).current()).isEqualTo(2);
+    }
+
+    @Test
+    void lateDayThatFillsTheGapClearsTheBrokenStreak() {
+        StreakState s = StreakPolicy.recordActivity(streakOf(2, D1), D1.plusDays(2)); // lỡ D1+1
+        assertThat(s.brokenOn()).isEqualTo(D1.plusDays(1));
+        StreakState filled = StreakPolicy.recordLateActivity(s, Map.of(D1.minusDays(1), "active", D1, "active",
+                D1.plusDays(1), "active", D1.plusDays(2), "active"));
+        assertThat(filled.current()).isEqualTo(4);
+        assertThat(filled.brokenOn()).isNull();
+        assertThat(filled.brokenStreak()).isNull();
     }
 }

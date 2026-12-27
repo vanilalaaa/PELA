@@ -17,11 +17,13 @@ import com.pela.writing.application.port.out.WritingDraftPort.NewDraft;
 import com.pela.writing.application.port.out.WritingPromptPort;
 import com.pela.writing.application.port.out.WritingSubmissionPort;
 import com.pela.writing.domain.TextAnalysis;
+import com.pela.writing.domain.WritingTitle;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
@@ -75,47 +77,64 @@ public class WritingDraftService implements WritingDraftUseCase {
                     Map.of("maxDrafts", settings.requiredInt(MAX_DRAFTS)));
         }
         String source = c.promptSource() == null ? "freeform" : c.promptSource();
+        String title = TitleInput.resolve(source, c.title(), null);
         PromptResolver.ResolvedPrompt prompt = resolver.resolve(userId, source, c.promptQuestionId(), c.ragCacheId());
         Instant now = clock.now();
         boolean inserted = drafts.insert(new NewDraft(c.draftId(), userId, source,
                 prompt == null ? null : prompt.questionId(), prompt == null ? null : prompt.ragCacheId(),
-                prompt == null ? null : prompt.text(), text, TextAnalysis.countWords(text), now));
+                prompt == null ? null : prompt.text(), title, WritingTitle.excerpt(text), text, TextAnalysis.countWords(text), now));
         return new CreateResult(drafts.draft(userId, c.draftId())
                 .orElseThrow(() -> new ConflictException("SUBMISSION_ID_CONFLICT", "Submission id is already used",
                         null)), inserted);
     }
 
     @Override
-    public UpdateResult update(UUID userId, UUID draftId, String rawText, Instant baseUpdatedAt) {
+    public UpdateResult update(UUID userId, UUID draftId, String rawTitle, String rawText, Instant baseUpdatedAt) {
         if (baseUpdatedAt == null) {
             throw AdminInputs.invalid("baseUpdatedAt", "baseUpdatedAt is required");
         }
         String text = text(rawText);
         return tx.inTransaction(() -> {
             DraftView current = drafts.lockDraft(userId, draftId).orElseThrow(() -> missingDraft(userId, draftId));
-            if (current.text().equals(text)) {
+            String title = TitleInput.resolve(current.promptSource(), rawTitle, current.title());
+            if (current.text().equals(text) && Objects.equals(current.title(), title)) {
                 return new UpdateResult(current, false); // Gửi lại do mất phản hồi: giữ nguyên, không tính là xung đột
             }
-            // Client JS chỉ giữ được mili giây
-            boolean conflict = millis(current.updatedAt()).isAfter(millis(baseUpdatedAt));
+            boolean conflict = isNewer(current, baseUpdatedAt);
             if (conflict) {
                 conflicts.record(userId, CONFLICT_ENTITY, draftId, losingVersion(current));
             }
             // Mỗi lần sửa có updatedAt riêng (tới mili giây) để lần sau còn phát hiện được xung đột
             Instant now = millis(clock.now());
             Instant next = millis(current.updatedAt()).plusMillis(1);
-            drafts.updateText(userId, draftId, text, TextAnalysis.countWords(text), now.isAfter(next) ? now : next);
+            drafts.updateText(userId, draftId, title, WritingTitle.excerpt(text), text,
+                    TextAnalysis.countWords(text), now.isAfter(next) ? now : next);
             return new UpdateResult(drafts.draft(userId, draftId).orElseThrow(), conflict);
         });
     }
 
     @Override
-    public void delete(UUID userId, UUID draftId) {
-        if (!drafts.delete(userId, draftId)) {
-            submissions.find(draftId).filter(e -> e.userId().equals(userId)).ifPresent(e -> {
-                throw alreadySubmitted(e.status());
-            });
-        }
+    public DeleteResult delete(UUID userId, UUID draftId, Instant baseUpdatedAt) {
+        return tx.inTransaction(() -> {
+            DraftView current = drafts.lockDraft(userId, draftId).orElse(null);
+            if (current == null) {
+                submissions.find(draftId).filter(e -> e.userId().equals(userId)).ifPresent(e -> {
+                    throw alreadySubmitted(e.status());
+                });
+                return DeleteResult.NOT_FOUND;
+            }
+            boolean conflict = baseUpdatedAt != null && isNewer(current, baseUpdatedAt);
+            if (conflict) {
+                conflicts.record(userId, CONFLICT_ENTITY, draftId, losingVersion(current));
+            }
+            drafts.delete(userId, draftId);
+            return conflict ? DeleteResult.CONFLICT : DeleteResult.DELETED;
+        });
+    }
+
+    /** Client JS chỉ giữ được mili giây. */
+    private static boolean isNewer(DraftView current, Instant baseUpdatedAt) {
+        return millis(current.updatedAt()).isAfter(millis(baseUpdatedAt));
     }
 
     private PelaException missingDraft(UUID userId, UUID draftId) {
@@ -130,6 +149,7 @@ public class WritingDraftService implements WritingDraftUseCase {
 
     private static Map<String, Object> losingVersion(DraftView d) {
         Map<String, Object> version = new LinkedHashMap<>();
+        version.put("title", d.title());
         version.put("text", d.text());
         version.put("wordCount", d.wordCount());
         version.put("updatedAt", d.updatedAt().toString());

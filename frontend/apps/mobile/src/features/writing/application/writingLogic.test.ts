@@ -63,6 +63,7 @@ describe('submitErrors: mã lỗi openapi → trạng thái màn', () => {
     [{ status: 429, code: 'WRITING_QUOTA_EXCEEDED' }, { kind: 'quota', dailyLimit: null, resetsAt: null }],
     [{ status: 404, code: 'PROMPT_NOT_FOUND' }, { kind: 'promptNotFound' }],
     [{ status: 409, code: 'SUBMISSION_ID_CONFLICT' }, { kind: 'conflict' }],
+    [{ status: 409, code: 'DRAFT_DELETED' }, { kind: 'draftDeleted' }],
     [{ status: 503, code: 'MOCK_FORCED_ERROR' }, { kind: 'unknown' }],
     [new Error('boom'), { kind: 'unknown' }],
   ])('%o', (input, expected) => {
@@ -208,7 +209,7 @@ describe('gradingStage: trạng thái màn Đang chấm', () => {
   });
 });
 
-describe('buildSubmitInput: tiêu đề tạm (API-56)', () => {
+describe('buildSubmitInput: tiêu đề bài tự do (API-56)', () => {
   it('tự do có tiêu đề thì gửi kèm (đã chuẩn hoá); không có thì không gửi trường', () => {
     expect(buildSubmitInput('s1', null, 'text', '  My  trip ')).toEqual({ submissionId: 's1', promptSource: 'freeform', text: 'text', title: 'My trip' });
     expect(buildSubmitInput('s1', null, 'text', '   ')).toEqual({ submissionId: 's1', promptSource: 'freeform', text: 'text' });
@@ -216,5 +217,11 @@ describe('buildSubmitInput: tiêu đề tạm (API-56)', () => {
   it('đề có sẵn không gửi tiêu đề', () => {
     const prompt = { promptSource: 'bank' as const, promptText: 'p', cacheHit: false, questionId: 'q1' };
     expect(buildSubmitInput('s1', prompt, 'text', 'x')).toEqual({ submissionId: 's1', promptSource: 'bank', promptQuestionId: 'q1', text: 'text' });
+  });
+});
+
+describe('toWritingError: bài không còn', () => {
+  it('404 SUBMISSION_NOT_FOUND → submissionNotFound', () => {
+    expect(toWritingError({ status: 404, code: 'SUBMISSION_NOT_FOUND' })).toEqual({ kind: 'submissionNotFound' });
   });
 });

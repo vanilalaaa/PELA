@@ -1,0 +1,30 @@
+sequenceDiagram
+    autonumber
+    actor L as Người học
+    participant V as ViewModel hook
+    participant U as Use case challenge
+    participant D as packages/domain
+    participant W as WatermelonDB (+ outbox)
+    participant S as Đồng bộ
+    participant B as Backend /v1
+    L->>V: Mở thử thách (đang offline)
+    V->>U: Lấy Challenge hôm nay
+    U->>W: Đã có phiên hôm nay? (BR-5)
+    W-->>U: Chưa có
+    U->>W: Thẻ đến hạn theo thứ tự SM2.DueList
+    U->>D: Sinh câu hỏi theo luật
+    U->>W: Lưu phiên do máy tạo
+    V-->>L: Hiển thị 10-15 câu
+    L->>V: Nộp bài
+    V->>U: Nộp đáp án
+    U->>D: Tính Star tạm
+    U->>W: Lưu kết quả tạm và bản ghi outbox trong một transaction
+    V-->>L: Kết quả tạm, chờ đồng bộ
+    Note over S: Có mạng trở lại
+    S->>W: Đọc outbox (tối đa 50 bản ghi)
+    S->>B: POST /v1/sync/push
+    B-->>S: Kết quả từng bản ghi, Star và streak chuẩn (BR-23)
+    S->>W: Ghi giá trị chuẩn, xoá bản ghi đã nhận (BR-13)
+    S->>B: GET /v1/sync/pull
+    B-->>S: Thay đổi mới, gồm trạng thái SM-2
+    S->>W: Áp dụng thay đổi, lưu cursor

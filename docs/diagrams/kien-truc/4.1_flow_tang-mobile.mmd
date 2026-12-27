@@ -1,0 +1,25 @@
+flowchart TB
+    subgraph PR["Presentation"]
+        SC["Screen, component<br/>chỉ render"]
+        VM["ViewModel hook<br/>TanStack Query, Zustand"]
+    end
+    subgraph AP["Application"]
+        UC["Use case<br/>lấy và nộp Challenge, nộp Writing,<br/>đồng bộ, báo cáo sự cố…"]
+        PO["Port<br/>repository, nguồn API, kết nối mạng,<br/>đồng hồ, phát audio…"]
+    end
+    subgraph DO["Domain: packages/domain"]
+        EN["Kiểu dữ liệu"]
+        PL["SM-2, quy đổi Star,<br/>sinh câu hỏi theo luật, đếm từ"]
+    end
+    subgraph INF["Infrastructure"]
+        WM["WatermelonDB<br/>+ outbox"]
+        AC["ApiClient<br/>/v1, kiểu từ api-contract"]
+        SY["Nguồn đồng bộ<br/>/sync/push, /sync/pull"]
+        DV["Thiết bị: expo-audio, SecureStore,<br/>NetInfo, Google Sign-In"]
+    end
+    SC --> VM
+    VM --> UC
+    UC --> PO
+    UC --> EN
+    UC --> PL
+    INF -.->|"hiện thực (implements)"| PO

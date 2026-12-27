@@ -110,7 +110,7 @@ function nodeLabel(t: (k: string, o?: Record<string, unknown>) => string, lesson
         : ring.kind === 'partial'
           ? t('roadmap.lesson.state.partial', { passed: ring.passed, total: ring.total })
           : t(`roadmap.lesson.state.${lesson.state}`);
-  return t('roadmap.lesson.a11y', { order: lesson.order, title: lesson.title, state });
+  return t('roadmap.lesson.a11y', { order: lesson.order, state });
 }
 
 function LessonNodeView({ lesson, active, onPress }: { lesson: LessonNode; active: boolean; onPress: () => void }) {
@@ -231,10 +231,10 @@ function LessonCard({ lesson, onLearn }: { lesson: LessonNode; onLearn: () => vo
   return (
     <View style={styles.gap6}>
       <Text style={[theme.typeScale.bodyStrong, { color: theme.colors.textPrimary }]} numberOfLines={2}>
-        {lesson.title}
+        {t('roadmap.lesson.name', { order: lesson.order })}
       </Text>
       <Text style={[theme.typeScale.caption, { color: theme.colors.textTertiary }]}>
-        {t('roadmap.card.meta', { order: lesson.order, count: lesson.newWords })}
+        {t('roadmap.card.meta', { count: lesson.newWords })}
       </Text>
       {lesson.state === 'done' ? <StarRating value={lesson.stars} max={5} size={16} /> : null}
       <Text style={[theme.typeScale.captionBold, { color: lesson.state === 'locked' ? theme.colors.textTertiary : theme.colors.textLink }]}>{status}</Text>

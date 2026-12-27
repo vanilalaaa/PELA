@@ -94,7 +94,10 @@ public class JdbcAppFeedbackAdapter implements AppFeedbackPort {
     @Override
     public Map<java.time.LocalDate, TrendPoint> ratingTrend(Instant from, Instant to, java.time.ZoneId zone,
             String unit) {
-        String trunc = "month".equals(unit) ? "month" : "week";
+        String trunc = switch (unit) {
+            case "day", "week", "month" -> unit;
+            default -> throw new IllegalArgumentException("Unsupported trend unit: " + unit);
+        };
         Map<java.time.LocalDate, TrendPoint> out = new LinkedHashMap<>();
         jdbc.query("""
                 SELECT date_trunc(?, created_at AT TIME ZONE ?)::date AS p, avg(stars) AS a, count(*) AS n
@@ -127,18 +130,20 @@ public class JdbcAppFeedbackAdapter implements AppFeedbackPort {
     }
 
     @Override
-    public List<RatingRow> pageRatings(int offset, int limit) {
+    public List<RatingRow> pageRatings(Integer stars, int offset, int limit) {
         return jdbc.query("""
                 SELECT rating_id, user_id, stars, comment, app_version, created_at FROM app_rating
+                WHERE (?::int IS NULL OR stars = ?::int)
                 ORDER BY created_at DESC, rating_id OFFSET ? LIMIT ?
                 """, (rs, i) -> new RatingRow(rs.getObject("rating_id", UUID.class),
                 rs.getObject("user_id", UUID.class), rs.getInt("stars"), rs.getString("comment"),
-                rs.getString("app_version"), rs.getTimestamp("created_at").toInstant()), offset, limit);
+                rs.getString("app_version"), rs.getTimestamp("created_at").toInstant()), stars, stars, offset, limit);
     }
 
     @Override
-    public long countRatings() {
-        Long n = jdbc.queryForObject("SELECT count(*) FROM app_rating", Long.class);
+    public long countRatings(Integer stars) {
+        Long n = jdbc.queryForObject("SELECT count(*) FROM app_rating WHERE (?::int IS NULL OR stars = ?::int)",
+                Long.class, stars, stars);
         return n == null ? 0 : n;
     }
 
@@ -184,12 +189,42 @@ public class JdbcAppFeedbackAdapter implements AppFeedbackPort {
         }
         return jdbc.update("""
                 INSERT INTO app_report (report_id, user_id, category, message, source, context, question_id, clip_id,
-                    created_at)
+                    screenshot_path, created_at)
                 VALUES (?, ?, ?, ?, ?, ?::jsonb,
                     (SELECT question_id FROM question_bank WHERE question_id = ?),
-                    (SELECT clip_id FROM listening_clip WHERE clip_id = ?), ?)
-                ON CONFLICT (report_id) DO NOTHING
+                    (SELECT clip_id FROM listening_clip WHERE clip_id = ?), ?, ?)
+                ON CONFLICT DO NOTHING
                 """, r.reportId(), r.userId(), r.category(), r.message(), r.source(), context, r.questionId(),
-                r.clipId(), Timestamp.from(r.createdAt())) == 1;
+                r.clipId(), r.screenshotPath(), Timestamp.from(r.createdAt())) == 1;
+    }
+
+    @Override
+    public int deleteClosedReportsBefore(Instant before) {
+        return jdbc.update("""
+                DELETE FROM app_report WHERE status <> 'open' AND resolved_at < ? AND screenshot_path IS NULL
+                """, Timestamp.from(before));
+    }
+
+    @Override
+    public void recordScreenshotUpload(String path, Instant signedAt) {
+        jdbc.update("INSERT INTO app_report_screenshot_upload (path, signed_at) VALUES (?, ?)", path,
+                Timestamp.from(signedAt));
+    }
+
+    @Override
+    public List<String> screenshotUploadsBefore(Instant before, String afterPath, int limit) {
+        return jdbc.queryForList("""
+                SELECT path FROM app_report_screenshot_upload WHERE signed_at < ? AND path > ? ORDER BY path LIMIT ?
+                """, String.class, Timestamp.from(before), afterPath == null ? "" : afterPath, limit);
+    }
+
+    @Override
+    public void forgetScreenshotUpload(String path) {
+        jdbc.update("DELETE FROM app_report_screenshot_upload WHERE path = ?", path);
+    }
+
+    @Override
+    public boolean screenshotInUse(String path) {
+        return !jdbc.queryForList("SELECT 1 FROM app_report WHERE screenshot_path = ?", Integer.class, path).isEmpty();
     }
 }

@@ -37,9 +37,8 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
   - Admin-web cần nối: severity `info` + `details` của issue nhập lộ trình, nút xoá Topic nháp, trang ánh xạ khảo sát.
 - **Tách từ theo nghĩa (sense) cho từ nhiều nghĩa cùng từ loại — sau R1.0.**
 - **Đồng bộ Challenge làm offline (UC-21 A1, BR-23):** app sinh phiên offline bằng `composeChallenge` + `generateItems`
-  với seed = fnv1a32("{userId}:{date}:{type}") và session_id = `deterministicQuestionId(seed, 0)`. Server hiện chỉ chấm
-  phiên do chính server sinh (`POST /challenge/{id}/complete`); nhận phiên sinh trên máy (kiểm tra payload bằng
-  `isPayloadConsistentWithVocab`) thuộc module sync (UC-14). Nhiễu của app offline phải lấy từ cùng kho từ cấp hiện tại
+  với seed = fnv1a32("{userId}:{date}:{type}") và session_id = `deterministicQuestionId(seed, 0)`. Backend nhận
+  phiên này qua `POST /sync/push` (`offlineSession`, 19/12/2026); mobile đã sinh và gửi. Nhiễu của app offline phải lấy từ cùng kho từ cấp hiện tại
   thì mới ra đúng bộ câu như server.
 - **Lô 4 (11/12/2026) - backend xong K8, K9, K10 (ADR 0008):**
   - K8: `/practice/hub` trả `challenge.type` của hôm nay (Chủ nhật thiếu từ thì `daily`).
@@ -51,30 +50,39 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
     khi cùng ngày có phiên khác đã hoàn thành.
   - Mobile (khi làm Challenge offline): dựng phiên Chủ nhật theo cùng luật K9 (cần danh sách từ đã học và
     `challenge.weekly.min_words`), xử lý `alreadyCompleted` thay cho 409 khi gửi lại từ outbox.
-- **Home summary chưa có tiến độ kỹ năng Listening/Writing (SRS 4.2.3, API-23):** đã có trạng thái Challenge (lô D);
-  công thức `skills` theo SRS 4.2.3 cần dữ liệu Listening/Writing theo cấp, chưa làm.
+- **Yêu cầu API từ PR mobile #37 (chốt 20/12/2026):**
+  - API-59: backend xong. `GET /challenge/daily|weekly` trả `correctAnswer` và `word` cho từng câu để app báo đúng/sai ngay
+    như Lesson và Listening; server vẫn chấm lại khi nộp (BR-23). Mobile: bỏ DTO tạm `PENDING API-59`.
+  - API-60: backend xong. `POST /challenge/{id}/complete` trả `reviewWords` (từ của câu sai), `GET /challenge/daily|weekly` cũng
+    trả khi phiên đã xong. App dùng danh sách này thay vì tự lập từ câu sai.
+  - API-61: backend xong. `LeaderboardEntry.cefrLevel`; `featuredBadges` giữ nguyên vì BR-22 và UC-04 POST-2 yêu cầu huy hiệu
+    đã chọn hiện trên Xếp hạng. Chốt 22/12/2026: mobile hiện lại huy hiệu (GAP-95).
+- **Home summary (backend xong 23/12/2026):** `vocabulary` đếm từ của cấp trong kho ôn (từ chỉ vào kho sau khi đạt Final Test,
+  nên tiến độ này đứng yên trong lúc học Lesson), có thêm `overall` (API-79). **Còn lại ở mobile:** đọc `overall`; server giả
+  (`homeHandlers.ts`) vẫn đếm Lesson.
+- **Chủ đề Writing theo sở thích (API-55):** khớp khi một từ của tên chủ đề bắt đầu bằng khoá sở thích (tech → Technology). Khoá
+  không trùng tên chủ đề (vd. school với "Education") thì không được ưu tiên.
 - **Giới hạn 20–300 từ (Writing) và tối đa 3 huy hiệu hiển thị (BR-22):** giữ CHECK/trigger trong DB, không có
   setting; use case kiểm tra trước để trả 422 rõ ràng thay vì lỗi ràng buộc DB.
 
 ## Gamification
 
-- **Leaderboard qua Supabase Realtime (UC-12 bước 3, Leaderboard.Refresh.Realtime):** hiện client đọc
-  `GET /v1/leaderboard` (bảng `leaderboard_entry` tính lại theo `leaderboard.recompute_minutes`). Cần bật publication
-  Realtime cho `leaderboard_entry` (RLS đã có policy đọc công khai) và cho mobile subscribe để cập nhật không cần kéo lại.
-- **Nối các nguồn còn thiếu vào gamification:** challenge (Daily/Weekly), Lesson, Final Test đạt
-  (`RecordAchievementUseCase.finalTestPassed`), social (`friendsCountChanged` khi chấp nhận/huỷ kết bạn, chặn) và srs
-  (`wordsMasteredChanged`, AS-14) phải gọi port/in của gamification khi các module đó được làm.
+- **Leaderboard qua Supabase Realtime (backend xong 22/12/2026):** V34 thêm `leaderboard_refresh`, mỗi lần tính lại ghi một
+  dòng. **Còn lại ở mobile:** đăng ký INSERT của bảng này rồi gọi lại `GET /v1/leaderboard`; cần thêm thư viện Supabase
+  (mobile chưa có) nên phải chốt trước. Chưa thử với Realtime thật.
+- **Nối các nguồn vào gamification (xong 22/12/2026):** social và srs đã gọi `friendsCountChanged`, `wordsMasteredChanged`;
+  V29 điền lại bộ đếm cũ. Huy hiệu của dữ liệu cũ được trao ở lần xét kế tiếp.
 - **Final Test theo chu kỳ mở khoá (BR-20, ADR 0007 mục 4):** khi làm Final Test: chu kỳ 1 tối đa 3 lượt, mỗi chu kỳ
   sau đúng 1 lượt với `attempt_number = 1`; trượt lượt cuối của chu kỳ thì `status = 'locked'`, ghi lại `locked_at`.
   API Topic / Final Test trả `remaining_attempts` và tiến độ `stars_earned_since_lock`/`final_test.unlock_stars` (x/30).
   Phần mở lượt khi đủ sao đã có ở `AccumulateFinalTestUnlockStarsUseCase`.
 
+- **Báo cáo tiến độ học tập (PELA-RPT-1):** tính năng của bản sau (SRS v4.3.2 mục 1.4). Dữ liệu nguồn đã được lưu; còn thiếu API
+  tổng hợp, màn báo cáo và thiết kế Figma (FLOW-19). Mobile đã ẩn thẻ ở màn Hồ sơ, còn giữ route `ProgressReport` (màn tạm).
+
 ## Identity / Account
 
-- **OTP xác thực lại, review PR 32 (mức vừa, cần access token mới khai thác được):** `ReauthService.verifyOtp` so mã trước khi
-  tăng `attempts`, nên nhiều request song song thử được hơn `reauth.otp_max_attempts`; nhập sai đủ số lần thì xoá dòng OTP, làm
-  mất luôn khoảng chờ `reauth.otp_resend_seconds`. Hướng sửa: tăng `attempts` có điều kiện trước khi so mã, và giữ dòng đã
-  huỷ tới hết thời gian chờ.
+- **OTP xác thực lại, review PR 32 (xong 22/12/2026):** lượt thử được tính trước khi so mã; hết lượt vẫn giữ khoảng chờ gửi lại.
 - **Gọi Supabase/SMTP trong transaction, review PR 32:** cần danh sách chỗ cụ thể từ người review (tìm nhanh theo
   `tx.inTransaction` chưa thấy lời gọi nào). Hướng sửa: chuyển lời gọi ra sau commit, có thử lại như `auth_ban_sync`.
 - **Ban Supabase khi khoá/xoá (lô G):** `SupabaseAuthPort.setBan` (`PUT /admin/users/{id}` với `ban_duration`)
@@ -99,7 +107,7 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
 - **K34, K35 (16/12/2026) - backend xong:** báo cáo nhận với mọi learner đang tồn tại, cùng một kết quả; leaderboard chỉ xếp
   hạng learner `active`, hạng liền mạch. Admin-web cần hiện `allTimeRank` ở chi tiết learner. Xoá hẳn tài khoản thì báo cáo về
   người đó bị xoá theo (`ON DELETE CASCADE`), không còn dòng để xem lại.
-- **Thông báo `friend_accepted`:** chưa tạo (lô F chỉ nối `friend_request`; cài đặt không có công tắc riêng).
+- **Thông báo `friend_accepted` (xong 22/12/2026):** ADR 0009 mục 8.
 - **Tìm kiếm người dùng chưa có index:** so khớp bằng `translate()` + `position()` quét bảng `users`. Đủ cho quy mô đồ
   án; nhiều người dùng thì thêm cột chuẩn hoá + index trigram (`pg_trgm`).
 - **Danh sách bạn và lời mời chưa phân trang:** trả toàn bộ. Cần khi có giới hạn số bạn hoặc danh sách dài.
@@ -108,9 +116,10 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
 
 ## Notification / phản hồi (lô F)
 
-- **Adapter FCM/APNs thật (SI-4):** hiện `LoggingPushAdapter` chỉ ghi loại + số thiết bị. Cần bạn đồng ý cấu hình
-  Firebase (service account chỉ ở backend) trước khi làm. Khi làm cần thêm tiêu đề/nội dung push theo ngôn ngữ của
-  learner (hiện payload chỉ có `type`, `notificationId`) và xoá token FCM trả lỗi "unregistered".
+- **Push FCM Android (SI-4, backend xong 22/12/2026):** ADR 0009 mục 7; mới test bằng máy chủ giả. **Còn lại:** tạo project
+  Firebase và đặt `FCM_SERVICE_ACCOUNT_PATH`; mobile thêm thư viện FCM, gửi token qua `PUT /devices/{deviceId}` và tự hiện
+  thông báo từ tin `data`. Cùng lúc thêm FCM: build thử Android với `google-services.json` thật (mới kiểm bằng tệp giả lập)
+  và cho bản release dừng build, báo lỗi rõ khi thiếu tệp; hiện `app.config.js` bỏ qua trong im lặng (review #53).
 - **Lô 6 - backend xong K15–K18 (ADR 0009):**
   - K15: công tắc chỉ quyết định push; thông báo sự kiện luôn vào hộp thư. Nhắc học và sắp mất streak chỉ là push,
     chống trùng bằng bảng `reminder_sent` (V26, mỗi loại tối đa 1 lần/ngày local); chưa có thiết bị thì không giữ lượt.
@@ -123,21 +132,29 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
     đang null, cần nội dung thật.
 - **RLS:** V26 bật RLS cho `rag_generation_log`, `reauth_token`, `reauth_otp`, `auth_ban_sync` (bị sót ở V10, V23, V24);
   `FlywayMigrationIT` kiểm mọi bảng `public`.
-- **Chưa nối `friend_overtake` (SI-4):** cần so thứ hạng trước/sau mỗi lần tính lại bảng xếp hạng và chốt tần suất báo.
+- **`friend_overtake` (xong 22/12/2026):** ADR 0009 mục 9.
 - **Mobile - hộp thư:** kiểu `AppNotification` (mock) còn `title`/`body`; khi nối API thì dựng từ `type`, `payload`,
   `actor`.
-- **Ảnh chụp trong báo cáo sự cố (UC-31, `app_report.screenshot_path`):** chưa hỗ trợ tải ảnh. Cần signed upload URL
-  vào bucket riêng tư và xoá khi đóng báo cáo (DI-7).
-- **Dọn thông báo cũ (giữ 90 ngày):** chưa có job xoá.
+- **Ảnh chụp trong báo cáo sự cố (UC-31, backend xong 22/12/2026):** `POST /app-reports/screenshot-upload` + `screenshotPath`
+  (V35). **Còn lại:** tạo bucket riêng tư `app-report-screenshots` (backend/README.md); mobile chụp và tải ảnh. Ảnh không gắn vào báo cáo
+  nào được xoá sau `report.screenshot_unused_days` (7 ngày, V36). Tệp chưa được tải lên → 422 `screenshotPath`: app bỏ ảnh rồi gửi
+  lại cùng `reportId`, kể cả khi báo cáo nằm trong hàng đợi đồng bộ.
+- **Dọn thông báo cũ (DI-6, xong 22/12/2026):** `NotificationPurgeJob`, 04:00 mỗi ngày.
+- **Triển khai backend bằng Docker (22/12/2026):** `backend/Dockerfile`, profile `prod`, hướng dẫn trong backend/README.md.
+  Đã chạy thử image với Postgres cục bộ, chưa triển khai thật. **Còn lại:** chọn nơi chạy; job nền chưa thử khi chạy nhiều
+  container cùng lúc.
+- **Xoá báo cáo đã đóng quá 12 tháng (DI-7, xong 23/12/2026):** `UserReportPurgeJob` 05:00, `AppReportPurgeJob` 05:05. Báo cáo
+  sự cố còn ảnh chưa xoá được thì để tới lần sau.
+- **Giữ bài Writing 12 tháng (DI-1), chưa chốt:** SRS chỉ ghi giữ 12 tháng, không ghi có xoá sau đó không. Hiện không xoá;
+  setting `writing.retention_months` chưa dùng.
 - **Job nhắc học quét toàn bộ learner mỗi 15 phút:** theo lô 500; quy mô lớn thì lọc theo giờ local trong SQL.
 
 ## Listening
 
 - **Câu căn cứ cho nội dung đã có:** `docs/content/listening/PELA-Listening-Import.csv` và các bài đã nhập chưa có `evidence_line`;
   thêm cột rồi nhập lại, hoặc chọn ở màn sửa bài. Chưa có thì app không tô câu nào.
-- **Dọn WAV tạm trong Storage:** xoá WAV tạm trong `imports/jobs/*` và `imports/clips/*` sau khi lưu. Hai bucket riêng
-  tư `imports` và `listening-audio` đã được tạo trên Supabase (17/11/2026; Flyway không quản lý schema storage).
-- **Đổi model TTS (ADR 0005):** job sinh lại audio cho clip có `tts_model` cũ.
+- **Đổi model TTS (ADR 0005), ngoài R1.0:** sinh lại audio cho clip có `tts_model` cũ. Hướng đã chốt (P15): Admin bấm chạy;
+  job theo lô có giới hạn số clip mỗi ngày; giữ audio cũ tới khi audio mới sẵn sàng rồi mới đổi; lỗi thì giữ audio cũ.
 
 ## RAG
 
@@ -186,7 +203,14 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
   - **Admin-web cần đổi theo:** tên tham số/response ở các dòng "admin-web cần đổi" trong `docs/api-requests.md`.
   - **Cần nhóm làm:** tạo bucket `vocabulary-media` (ADR 0010).
 - **Lệch so với yêu cầu admin-web (API-34, 36, 41–49):** xem mục "Đối chiếu lô G" trong `docs/api-requests.md`.
-- **Ánh xạ khảo sát (UC-18 bước 4, API-32), job `writing_file` (P15):** chưa làm. Xoá ảnh báo lỗi (DI-7) đã làm ở lô 2.
+- **Quản lý lộ trình và ánh xạ khảo sát trên Admin web (UC-18, API-32):** tính năng của bản sau (SRS v4.3.2). Backend đã có API;
+  Release 1.0 nạp lộ trình bằng `tools/content/import_roadmap.py`. Job `writing_file` xong ở P15 (ADR 0015, V32); V27–V33 chưa chạy trên Supabase dev (kiểm 22/12/2026). Xoá ảnh báo lỗi (DI-7) đã làm ở lô 2.
+- **Luồng B (22/12/2026):** API-26, 30, 31, 33, 34, 35, 39, 40 xong backend. Dấu vân tay audio nay gồm cả cấp CEFR (AS-16), nên
+  audio nháp của job `preview_ready` tạo trước bản này sẽ báo `out_of_date` và phải sinh lại; bài đã lưu không bị ảnh hưởng.
+- **BR-14, sửa đề đồng thời:** `PATCH /admin/question-bank/{id}` và retire khoá dòng, kiểm lại trạng thái / số từ / nội dung theo bản
+  đang lưu, nên nội dung và embedding luôn khớp nhau.
+- **Lưu job Listening (xong 23/12/2026):** sửa và lưu bản xem trước khoá dòng job; bản xem trước đổi trong lúc lưu → 409
+  `IMPORT_PREVIEW_CHANGED`, không lưu gì. Admin-web: màn Listening cần xử lý mã này như màn Writing nếu chưa có.
 
 ## Writing (lô H)
 
@@ -200,9 +224,13 @@ ADR 0008–0012. K34–K37 chốt 16/12/2026.
   - K33: `GET /submissions` đánh dấu deprecated; xoá khi mobile chuyển sang `/history` (`ApiWritingRepository.getHistory`).
     `/history` đã có `scoreTrend` và `topIssueCategories` (Writing.History.List).
 - **Xoá nháp không kiểm phiên bản:** máy A xoá thì bản máy B vừa sửa cũng mất, không lưu vào `sync_conflict`.
-- **Sync (UC-14, P14A):** hợp đồng đã đủ trong openapi (gồm K36, K37); backend, migration và mobile chưa làm, phần việc kéo theo
-  ở ADR 0014. Chưa có job dọn `sync_log` (DI-2). Lesson đã có hạn 3 ngày (V27) nhưng chưa có mốc đồng bộ cuối, nên vẫn chỉnh
-  lùi giờ trong 3 ngày được cho tới khi có `sync_log`.
+- **Sync (UC-14, P14A):** backend xong 19/12/2026 (V28, ADR 0014). Còn lại:
+  - Mobile đã gửi outbox qua `push` và kéo bằng `pull`.
+  - Chưa làm: `POST /lessons/{id}/complete` bỏ qua `completedAt`. Trước đó vẫn chỉnh lùi giờ trong 3 ngày được.
+  - Cài đặt của người dùng (giao diện, ngôn ngữ, nhắc học…) không có trong hợp đồng sync; đổi khi có mạng qua endpoint riêng.
+  - Phiên Challenge do app sinh: `source` (`due_review`, `weak`, `new_vocab`) chưa đối chiếu với thẻ thật đến hạn lúc làm bài.
+  - Mốc đồng bộ (K36) theo `deviceId` do client cấp: đổi `deviceId` thì né được, còn chặn 3 ngày (ADR 0014).
+  - V28 chưa chạy trên Supabase dev.
 
 ## Admin web
 

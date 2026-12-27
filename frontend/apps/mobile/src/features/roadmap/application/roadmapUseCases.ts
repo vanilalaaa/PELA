@@ -29,7 +29,6 @@ export type NodeRing =
 export interface LessonNode {
   lessonId: string;
   order: number;
-  title: string;
   newWords: number;
   state: LessonNodeState;
   /** Bài đang học dở (nhãn "Học tiếp" thay cho "Học"). */
@@ -92,7 +91,7 @@ export function unlockProgress(topic: RoadmapTopic): UnlockProgress | null {
 /** Hiển thị một Topic trên Roadmap. Chỉ đọc trạng thái server trả; không tự mở khoá bài (BR-23). */
 export function topicView(topic: RoadmapTopic, local: LocalProgress = {}): TopicView {
   const lessons = byOrder(topic.lessons);
-  const topicBlocked = topic.lockReason === 'previous_topic';
+  const topicBlocked = topic.lockReason === 'previous_topic' || topic.lockReason === 'level_locked';
   const current =
     lessons.find((l) => l.status === 'in_progress' || (l.status === 'not_started' && local[l.lessonId])) ??
     lessons.find((l) => l.status === 'not_started') ??
@@ -107,7 +106,6 @@ export function topicView(topic: RoadmapTopic, local: LocalProgress = {}): Topic
     return {
       lessonId: l.lessonId,
       order: l.orderIndex,
-      title: l.title,
       newWords: l.newWordCount,
       state,
       resume: l.status === 'in_progress' || localP !== undefined,

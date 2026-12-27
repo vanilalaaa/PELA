@@ -20,7 +20,8 @@
       "description": "Thay đổi chưa lưu sẽ mất.",
       "leave": "Rời trang",
       "stay": "Ở lại"
-    }
+    },
+    "dash": "—"
   },
   "nav": {
     "label": "Điều hướng chính",
@@ -28,7 +29,6 @@
     "home": "Trang chủ",
     "learners": "Tài khoản người học",
     "admins": "Danh bạ Admin",
-    "roadmap": "Lộ trình",
     "questionBank": "Question Bank",
     "reports": "Report",
     "activityLog": "Nhật ký hoạt động"
@@ -49,10 +49,6 @@
     "learnerDetail": "Chi tiết tài khoản",
     "admins": "Danh bạ Admin",
     "profile": "Hồ sơ của tôi",
-    "roadmap": "Lộ trình từ vựng",
-    "roadmapImport": "Nhập lộ trình từ CSV",
-    "topicDetail": "Chi tiết Topic",
-    "surveyMapping": "Ánh xạ khảo sát",
     "questionBank": "Question Bank",
     "questionBankNew": "Thêm kho đề",
     "questionBankItem": "Chi tiết kho đề",
@@ -241,6 +237,9 @@
       "registeredFrom": "Đăng ký từ ngày",
       "registeredTo": "Đăng ký đến ngày",
       "noLevel": "Chưa xếp",
+      "copyEmail": "Sao chép email {{email}}",
+      "emailCopied": "Đã sao chép email.",
+      "copyFailed": "Không sao chép được email. Vui lòng thử lại.",
       "empty": "Chưa có tài khoản người học",
       "emptyBody": "Khi người học đăng ký trên ứng dụng, tài khoản sẽ hiện ở đây.",
       "viewDetail": "Xem chi tiết"
@@ -277,14 +276,18 @@
       "activityEmpty": "Chưa có hoạt động",
       "activityEmptyBody": "Hoạt động học sẽ hiện ở đây khi người học bắt đầu học.",
       "starsEarned": "+{{n}} sao",
-      "kind": {
-        "lesson_completed": "Hoàn thành Lesson",
-        "challenge_completed": "Hoàn thành Challenge",
-        "final_test_passed": "Đạt Final Test",
-        "final_test_failed": "Chưa đạt Final Test",
-        "writing_graded": "Bài Writing được chấm",
-        "listening_completed": "Hoàn thành bài nghe"
+      "source": {
+        "lesson": "Bài học",
+        "daily": "Daily Challenge",
+        "weekly": "Weekly Challenge",
+        "writing": "Writing",
+        "listening": "Bài nghe",
+        "final_test": "Final Test",
+        "other": "Hoạt động học"
       },
+      "lessonOrder": "Bài {{n}}",
+      "finalTestPassed": "Đạt",
+      "finalTestFailed": "Chưa đạt",
       "reports": {
         "about": "Report về tài khoản này",
         "aboutTotal": "{{total}} report, {{open}} đang mở",
@@ -309,6 +312,9 @@
     "errors": {
       "notFound": "Không tìm thấy tài khoản",
       "notFoundBody": "Tài khoản này không tồn tại hoặc không xem được. Quay lại danh sách để chọn tài khoản khác.",
+      "targetIsAdmin": "Không thể thao tác trên tài khoản Admin.",
+      "alreadySuspended": "Tài khoản đang bị đình chỉ. Vui lòng tải lại danh sách.",
+      "notSuspended": "Tài khoản không còn bị đình chỉ. Vui lòng tải lại danh sách.",
       "alreadyPendingDeletion": "Tài khoản đã ở trạng thái chờ xóa.",
       "invalid": "Thông tin chưa hợp lệ. Kiểm tra lại rồi thử lại.",
       "forbidden": "Bạn không có quyền thực hiện thao tác này.",
@@ -321,9 +327,9 @@
       "suspend": "Đình chỉ",
       "unsuspend": "Gỡ đình chỉ",
       "suspended": "Đã đình chỉ {{count}} tài khoản.",
-      "suspendedWithSkipped": "Đã đình chỉ {{done}} tài khoản. Bỏ qua {{skipped}} tài khoản đang bị đình chỉ hoặc chờ xóa.",
+      "suspendedWithSkipped": "Đã đình chỉ {{done}} tài khoản. Bỏ qua {{skipped}}.",
       "unsuspended": "Đã gỡ đình chỉ {{count}} tài khoản.",
-      "unsuspendedWithSkipped": "Đã gỡ đình chỉ {{done}} tài khoản. Bỏ qua {{skipped}} tài khoản không bị đình chỉ.",
+      "unsuspendedWithSkipped": "Đã gỡ đình chỉ {{done}} tài khoản. Bỏ qua {{skipped}}.",
       "noneSuspended": "Không đình chỉ được tài khoản nào. Trạng thái tài khoản có thể đã đổi, hãy tải lại danh sách.",
       "noneUnsuspended": "Không gỡ đình chỉ được tài khoản nào. Trạng thái tài khoản có thể đã đổi, hãy tải lại danh sách.",
       "skipNoteSuspend": "Bỏ qua {{count}} tài khoản đang bị đình chỉ hoặc chờ xóa.",
@@ -344,7 +350,16 @@
       "confirmLabel": "Nhập email {{email}} để xác nhận",
       "confirm": "Xóa tài khoản",
       "pending": "Đang xóa",
-      "done": "Đã xóa {{name}}. Tài khoản sẽ bị xóa vĩnh viễn ngày {{date}}."
+      "done": "Đã xóa {{name}}. Tài khoản sẽ bị xóa vĩnh viễn ngày {{date}}.",
+      "bodyNoDays": "Tài khoản sẽ bị ẩn và đăng xuất ngay, sau đó bị xóa vĩnh viễn khi hết thời gian lưu giữ.",
+      "doneNoDate": "Đã xóa {{name}}. Tài khoản sẽ bị xóa vĩnh viễn khi hết thời gian lưu giữ."
+    },
+    "skip": {
+      "not_found": "{{count}} tài khoản không còn tồn tại",
+      "target_is_admin": "{{count}} tài khoản Admin",
+      "already_suspended": "{{count}} tài khoản đang bị đình chỉ",
+      "pending_deletion": "{{count}} tài khoản chờ xóa",
+      "not_suspended": "{{count}} tài khoản không bị đình chỉ"
     }
   },
   "reports": {
@@ -390,6 +405,7 @@
       "targetPendingDeletion": "Tài khoản đang chờ xóa",
       "targetSuspendedUntil": "Đang bị đình chỉ đến {{date}}",
       "targetSuspendedPermanent": "Đang bị đình chỉ vĩnh viễn",
+      "targetSuspended": "Đang bị đình chỉ",
       "result": {
         "ban": "Đã đình chỉ · {{days}} ngày",
         "banPermanent": "Đã đình chỉ · Vĩnh viễn",
@@ -413,6 +429,13 @@
       "result": "Kết quả xử lý",
       "resolvedAt": "Xử lý lúc",
       "note": "Ghi chú của người gửi",
+      "quoted": "“{{note}}”",
+      "received": "{{count}} report đã nhận",
+      "history": "Lịch sử report của người này ({{count}})",
+      "historyCurrent": "Đang xem",
+      "historyViewAria": "Xem chi tiết report ngày {{date}}",
+      "historyMore": "Xem thêm {{count}} report",
+      "historyAll": "Xem tất cả {{count}} report ở trang tài khoản",
       "ignore": "Bỏ qua",
       "suspend": "Đình chỉ",
       "notFound": "Không tìm thấy report",
@@ -439,6 +462,7 @@
       "notFound": "Không tìm thấy report.",
       "targetAlreadySuspended": "Người bị report vừa bị đình chỉ bởi Admin khác. Trạng thái đã được cập nhật.",
       "targetPendingDeletion": "Người bị report đang chờ xóa nên không đình chỉ được. Trạng thái đã được cập nhật.",
+      "targetDeleted": "Tài khoản bị report đã bị xóa nên report đã tự đóng. Trạng thái đã được cập nhật.",
       "alreadyClosed": "Report này đã được xử lý. Trạng thái đã được cập nhật.",
       "conflict": "Trạng thái report đã thay đổi. Vui lòng tải lại.",
       "invalid": "Thông tin chưa hợp lệ. Kiểm tra lại rồi thử lại.",
@@ -460,13 +484,15 @@
       "allSources": "Tất cả nguồn",
       "reporterDeleted": "Tài khoản đã bị xóa",
       "cols": {
-        "category": "Loại",
-        "message": "Nội dung",
         "reporter": "Người gửi",
+        "category": "Loại",
         "source": "Nguồn",
+        "screen": "Màn hình / phiên bản",
         "sent": "Ngày gửi",
-        "result": "Kết quả"
+        "status": "Trạng thái"
       },
+      "version": "v{{version}}",
+      "noScreen": "Không rõ",
       "categories": {
         "bug": "Lỗi ứng dụng",
         "wrong_content": "Sai nội dung",
@@ -498,8 +524,8 @@
         "relatedUntitled": "Nội dung không có tiêu đề",
         "openQuestionBank": "Mở trong Question Bank",
         "screenshot": "Ảnh chụp màn hình",
-        "screenshotAlt": "Ảnh chụp màn hình {{name}}",
-        "screenshotRemoved": "Ảnh chụp đã xóa",
+        "screenshotAlt": "Ảnh chụp màn hình đính kèm báo lỗi",
+        "screenshotRemoved": "Ảnh chụp màn hình (nếu có) đã được xóa khi đóng báo lỗi.",
         "dismiss": "Bỏ qua",
         "resolve": "Xử lý xong"
       },
@@ -523,7 +549,6 @@
     }
   },
   "listening": {
-    "title": "Bài nghe",
     "newTitle": "Thêm bài nghe",
     "newSubtitle": "Tải tệp CSV theo mẫu, xem trước từng bài nghe, tạo audio rồi lưu vào kho.",
     "back": "Quay lại danh sách",
@@ -538,7 +563,6 @@
       "templateFailed": "Không thể tải file mẫu. Vui lòng thử lại.",
       "hint": "Nhận tệp .csv, tối đa {{maxMb}} MB, theo đúng cột của file mẫu.",
       "uploading": "Đang tải tệp lên",
-      "selected": "Đã chọn {{name}}",
       "note": "Sau khi tải lên, việc kiểm tra và tạo bản xem trước chạy nền. Bạn có thể rời trang và quay lại sau."
     },
     "job": {
@@ -591,7 +615,22 @@
       "network": "Không thể kết nối tới máy chủ. Vui lòng kiểm tra mạng rồi thử lại.",
       "server": "Máy chủ đang gặp sự cố. Vui lòng thử lại sau.",
       "unknown": "Không thể hoàn tất thao tác. Vui lòng thử lại.",
-      "reload": "Tải lại"
+      "reload": "Tải lại",
+      "clipMoved": "Bài nghe vừa được Admin khác chuyển sang nhóm khác. Vui lòng tải lại.",
+      "clipChanged": "Bài nghe vừa được thay đổi ở nơi khác. Vui lòng tải lại.",
+      "ttsQuotaExhausted": "Đã hết lượt tạo audio hôm nay. Vui lòng thử lại vào ngày mai.",
+      "ttsBlocked": "Không tạo được audio vì lời thoại bị bộ lọc nội dung chặn. Vui lòng sửa lời thoại rồi tạo lại.",
+      "ttsFailed": "Tạo audio thất bại. Vui lòng thử lại.",
+      "itemRetired": "Đề đã ngừng sử dụng nên không sửa được. Vui lòng tải lại.",
+      "editViaClip": "Câu hỏi nghe được sửa trong trang bài nghe. Vui lòng mở bài nghe để sửa.",
+      "previewChanged": "Bản xem trước vừa được sửa ở nơi khác. Vui lòng tải lại rồi thử lại.",
+      "sourceDeleted": "Tệp nguồn đã bị xóa sau thời gian lưu giữ nên không xử lý lại được. Vui lòng tải tệp lên lại.",
+      "notReprocessable": "Bản nhập này không còn xử lý lại được. Vui lòng tải lại.",
+      "notCancellable": "Bản nhập này đã lưu hoặc đã hủy nên không hủy được. Vui lòng tải lại.",
+      "objectPathInvalid": "Tệp tải lên không hợp lệ. Vui lòng chọn tệp và tải lên lại.",
+      "embeddingUnavailable": "Chưa lưu được vì dịch vụ AI không phản hồi. Vui lòng thử lại.",
+      "itemInvalid": "Còn lỗi trong nội dung. Vui lòng sửa lỗi rồi lưu lại.",
+      "noItems": "Cần ít nhất một đề."
     },
     "preview": {
       "saving": "Đang lưu thay đổi…",
@@ -599,7 +638,8 @@
       "failed": "Lưu thất bại. Vui lòng thử lại.",
       "dirty": "Chưa lưu thay đổi",
       "retry": "Thử lại",
-      "reload": "Tải lại"
+      "reload": "Tải lại",
+      "staleAudio": "Có {{count}} bài nghe có audio không còn khớp nội dung (lời thoại, giọng hoặc cấp đã đổi). Vui lòng bấm Tạo audio ở từng bài trước khi lưu."
     },
     "columns": {
       "clip_code": "mã bài",
@@ -623,7 +663,6 @@
       "atRow": "Dòng {{row}} · {{column}}",
       "atClip": "Bài {{n}} · {{column}}",
       "atFile": "Cả tệp",
-      "clipLabel": "Bài {{n}}",
       "code": {
         "WRONG_COLUMNS": "Tệp sai cột so với file mẫu.",
         "NO_CLIPS": "Tệp không có bài nghe nào.",
@@ -705,8 +744,7 @@
         "dialogue_question": "Hỏi về đoạn hội thoại"
       },
       "questionLabel": "Câu hỏi",
-      "explanationLabel": "Giải thích",
-      "metaFixed": "Chưa đổi được topic và level của bài đã lưu."
+      "explanationLabel": "Giải thích"
     },
     "audio": {
       "label": "Audio",
@@ -723,7 +761,7 @@
       "noPreview": "Chưa nghe thử được. Audio vẫn được lưu bình thường.",
       "blockedIssues": "Còn {{count}} lỗi cần sửa",
       "blockedSaving": "Đang lưu thay đổi…",
-      "blockedVoice": "Chưa chọn giọng cho mọi người nói",
+      "blockedReload": "Bản xem trước vừa đổi ở nơi khác. Vui lòng tải lại rồi tạo audio.",
       "pending": "Đang tạo"
     },
     "save": {
@@ -780,8 +818,7 @@
       "jobs": {
         "title": "Bản nhập đang chạy",
         "open": "Mở",
-        "line": "{{count}} bài nghe · {{when}}",
-        "empty": "Chưa có bài nghe"
+        "line": "{{count}} bài nghe · {{when}}"
       },
       "order": {
         "needTopicLevel": "Chọn một topic và một level để sắp xếp thứ tự",
@@ -800,12 +837,22 @@
       "save": "Lưu thay đổi",
       "saving": "Đang lưu",
       "saved": "Đã lưu bài nghe.",
+      "savedMoved": "Đã lưu bài nghe. Bài nghe được xếp cuối nhóm {{topic}} · {{level}}.",
+      "levelWarning": "Đổi trình độ sẽ tạo lại audio cho bài nghe này.",
+      "movedReloaded": "Bài nghe vừa được Admin khác chuyển sang nhóm khác. Đã tải lại bài nghe, vui lòng kiểm tra rồi sửa lại nếu cần.",
+      "changedElsewhere": "Bài nghe vừa được thay đổi ở nơi khác (hiện ở nhóm {{topic}} · {{level}}). Vui lòng tải lại để sửa trên bản mới; phần đang sửa sẽ bị bỏ.",
+      "reload": "Tải lại",
+      "conflict": {
+        "title": "Bài nghe vừa được thay đổi ở nơi khác",
+        "body": "Lưu bây giờ sẽ ghi đè các thay đổi đó.",
+        "reload": "Tải lại bản mới",
+        "overwrite": "Vẫn lưu đè"
+      },
       "retiredNote": "Bài nghe đã ngừng sử dụng nên chỉ xem, không sửa được.",
       "noAudioNote": "Bài nghe này chưa có audio. Chọn giọng cho từng người nói rồi tạo audio trước khi lưu.",
       "needAudio": "Cần tạo lại audio trước khi lưu",
       "nothingChanged": "Chưa có thay đổi",
-      "loadFailed": "Không thể tải bài nghe. Vui lòng thử lại.",
-      "metaFixed": "Topic và level của bài đã lưu không đổi được ở đây."
+      "loadFailed": "Không thể tải bài nghe. Vui lòng thử lại."
     }
   },
   "writing": {
@@ -831,6 +878,9 @@
       "failedTitle": "Không thể xử lý tệp",
       "failedCode": {
         "EXTRACTION_FAILED": "Không tách được đề nào từ tệp. Vui lòng thử lại, chọn tệp khác hoặc nhập thủ công.",
+        "EXTRACTION_BLOCKED": "Nội dung tệp bị bộ lọc an toàn của AI chặn nên không tách được đề. Vui lòng kiểm tra tệp hoặc nhập thủ công.",
+        "UNSUPPORTED_FILE_TYPE": "Không đọc được tệp. Vui lòng lưu lại thành .docx hoặc .pdf rồi tải lên.",
+        "NO_PROMPTS": "Không tìm thấy đề Writing nào trong tệp. Vui lòng chọn tệp khác hoặc nhập thủ công.",
         "default": "Không thể xử lý tệp. Vui lòng thử lại hoặc chọn tệp khác."
       },
       "retry": "Thử lại",
@@ -853,7 +903,11 @@
       "cancelBody": "Bản xem trước sẽ bị xóa.",
       "cancelConfirm": "Hủy nhập",
       "cancelKeep": "Giữ lại",
-      "cancelPending": "Đang hủy"
+      "cancelPending": "Đang hủy",
+      "waitingAi": {
+        "AI_QUOTA_EXHAUSTED": "Đã hết hạn mức AI trong ngày. Bản nhập sẽ tự chạy lại sau nửa đêm.",
+        "AI_RATE_LIMITED": "Dịch vụ AI đang quá tải. Bản nhập sẽ tự chạy lại sau ít phút."
+      }
     },
     "list": {
       "add": "Thêm đề Writing",
@@ -903,7 +957,8 @@
       "minWords": "Số từ tối thiểu",
       "maxWords": "Số từ tối đa",
       "choose": "Chọn",
-      "wordRange": "Khoảng số từ"
+      "wordRange": "Khoảng số từ",
+      "classifyLocked": "Loại bài, topic và level không đổi được sau khi lưu."
     },
     "types": {
       "paragraph": "Đoạn văn",
@@ -915,7 +970,7 @@
       "SCORING_NOTE_REQUIRED": "Chưa nhập ghi chú chấm.",
       "MIN_WORDS_TOO_LOW": "Số từ tối thiểu không được dưới {{min}}.",
       "MAX_WORDS_TOO_HIGH": "Số từ tối đa không được vượt quá {{max}}.",
-      "WORD_RANGE_INVERTED": "Số từ tối thiểu không được lớn hơn số từ tối đa.",
+      "WORD_RANGE_INVERTED": "Số từ tối thiểu phải nhỏ hơn số từ tối đa.",
       "TOPIC_REQUIRED": "Chưa chọn topic.",
       "TOPIC_UNKNOWN": "Topic không có trong danh sách.",
       "CEFR_INVALID": "Chưa chọn level hợp lệ.",
@@ -940,9 +995,21 @@
       "server": "Máy chủ đang gặp sự cố. Vui lòng thử lại sau.",
       "unknown": "Không thể hoàn tất thao tác. Vui lòng thử lại.",
       "embeddingUnavailable": "Chưa lưu được vì dịch vụ AI không phản hồi. Vui lòng thử lại.",
-      "itemInvalid": "Còn {{count}} đề có lỗi. Vui lòng sửa lỗi rồi lưu lại."
+      "itemInvalid": "Còn {{count}} đề có lỗi. Vui lòng sửa lỗi rồi lưu lại.",
+      "clipMoved": "Bài nghe vừa được Admin khác chuyển sang nhóm khác. Vui lòng tải lại.",
+      "itemRetired": "Đề đã ngừng sử dụng nên không sửa được. Vui lòng tải lại.",
+      "editViaClip": "Câu hỏi nghe được sửa trong trang bài nghe. Vui lòng mở bài nghe để sửa.",
+      "previewChanged": "Bản xem trước vừa được sửa ở nơi khác. Vui lòng tải lại rồi thử lại.",
+      "sourceDeleted": "Tệp nguồn đã bị xóa sau thời gian lưu giữ nên không xử lý lại được. Vui lòng tải tệp lên lại.",
+      "notReprocessable": "Bản nhập này không còn xử lý lại được. Vui lòng tải lại.",
+      "notCancellable": "Bản nhập này đã lưu hoặc đã hủy nên không hủy được. Vui lòng tải lại.",
+      "objectPathInvalid": "Tệp tải lên không hợp lệ. Vui lòng chọn tệp và tải lên lại."
     },
     "manual": {
+      "createdDuplicateTitle": "Đề vừa tạo giống đề có sẵn",
+      "createdDuplicateBody": "Đề đã được lưu. Vui lòng kiểm tra đề giống bên dưới; nếu trùng, có thể sửa hoặc Ngừng sử dụng một trong hai đề.",
+      "openCreated": "Mở đề vừa tạo",
+      "backToList": "Về danh sách",
       "title": "Nhập thủ công một đề",
       "subtitle": "Nhập một đề Writing trực tiếp, không qua tệp.",
       "done": "Đã lưu đề vào kho."
@@ -995,9 +1062,6 @@
       "reprocess": "Xử lý lại",
       "reprocessing": "Đang xử lý lại",
       "reprocessAria": "Xử lý lại đề {{n}}",
-      "reprocessTitle": "Xử lý lại đề này?",
-      "reprocessBody": "Các thay đổi trên thẻ này sẽ bị thay bằng kết quả mới.",
-      "reprocessConfirm": "Xử lý lại",
       "reprocessed": "Đã xử lý lại đề {{n}}.",
       "delete": "Xóa thẻ",
       "deleteAria": "Xóa thẻ đề {{n}}",
@@ -1010,6 +1074,289 @@
       "similar": "Giống đề có sẵn ({{percent}}%).",
       "open": "Xem đề có sẵn",
       "others": "và {{count}} đề khác."
+    },
+    "warnings": {
+      "title": "Lưu ý về bản xem trước",
+      "DUPLICATE_CHECK_UNAVAILABLE": "Chưa kiểm được đề trùng vì dịch vụ AI không phản hồi. Vui lòng bấm Xử lý lại ở từng đề để kiểm.",
+      "TOO_MANY_PROMPTS": "Tệp có nhiều đề hơn giới hạn, chỉ giữ các đề đầu tiên.",
+      "PROMPT_TEXT_EMPTY": "Một số đề trong tệp không có nội dung nên đã bị bỏ qua.",
+      "DUPLICATE_IN_FILE": "Đề này giống một đề khác trong cùng tệp. Vui lòng kiểm tra rồi sửa hoặc xóa trước khi lưu."
+    }
+  },
+  "activity": {
+    "intro": "Nhật ký không chỉnh sửa hay xóa được.",
+    "caption": "Nhật ký thao tác của Admin",
+    "cols": {
+      "time": "Thời gian",
+      "admin": "Admin thực hiện",
+      "action": "Hành động",
+      "target": "Đối tượng",
+      "detail": "Chi tiết"
+    },
+    "view": "Xem",
+    "viewFor": "Xem chi tiết thao tác lúc {{time}} của {{admin}}",
+    "unknownAdmin": "Admin đã xóa",
+    "filters": {
+      "admin": "Admin",
+      "adminPlaceholder": "Gõ tên hoặc chọn",
+      "adminNone": "Không có kết quả phù hợp",
+      "adminClear": "Bỏ chọn Admin",
+      "adminList": "Danh sách Admin",
+      "action": "Hành động",
+      "allActions": "Tất cả",
+      "wholeGroup": "Cả nhóm {{group}}",
+      "adminLoadFailed": "Không tải được danh sách Admin."
+    },
+    "empty": {
+      "title": "Chưa có thao tác nào",
+      "body": "Khi Admin thực hiện thao tác, nhật ký sẽ hiện ở đây."
+    },
+    "group": {
+      "create": "Tạo",
+      "update": "Sửa",
+      "delete": "Xóa",
+      "publish": "Phát hành",
+      "retire": "Ngừng sử dụng",
+      "suspend": "Đình chỉ",
+      "unsuspend": "Gỡ đình chỉ",
+      "ignoreReport": "Bỏ qua report",
+      "resolveReport": "Xử lý xong"
+    },
+    "type": {
+      "question_create": "Tạo đề trong Question Bank",
+      "question_update": "Sửa đề trong Question Bank",
+      "question_retire": "Ngừng sử dụng đề",
+      "listening_clip_create": "Tạo bài nghe",
+      "listening_clip_update": "Sửa bài nghe",
+      "listening_clip_reorder": "Đổi thứ tự bài nghe",
+      "listening_clip_retire": "Ngừng sử dụng bài nghe",
+      "import_job_save": "Lưu job nhập vào kho",
+      "import_create": "Tải tệp nhập lên",
+      "roadmap_import_save": "Lưu lộ trình từ CSV",
+      "import_update_preview": "Sửa bản xem trước khi nhập",
+      "import_reprocess": "Xử lý lại tệp nhập",
+      "import_cancel": "Hủy job nhập",
+      "topic_update": "Sửa Topic",
+      "topic_publish": "Phát hành Topic",
+      "topic_delete": "Xóa Topic",
+      "survey_mapping_update": "Sửa ánh xạ khảo sát",
+      "admin_update_profile": "Sửa hồ sơ Admin",
+      "user_delete": "Xóa tài khoản",
+      "user_suspend": "Đình chỉ tài khoản",
+      "user_unsuspend": "Gỡ đình chỉ tài khoản",
+      "report_ban": "Đình chỉ từ Report",
+      "report_ignore": "Bỏ qua report",
+      "report_auto_close": "Tự động đóng report",
+      "app_report_resolve": "Xử lý xong báo lỗi",
+      "app_report_dismiss": "Bỏ qua báo lỗi"
+    },
+    "entity": {
+      "user": "Tài khoản",
+      "user_report": "Report người dùng",
+      "app_report": "Báo lỗi ứng dụng",
+      "question_bank": "Question Bank",
+      "listening_clip": "Bài nghe",
+      "topic": "Topic",
+      "import_job": "Job nhập",
+      "survey_level_rule": "Quy tắc khảo sát"
+    },
+    "detail": {
+      "title": "Chi tiết thay đổi",
+      "meta": "{{admin}} · {{target}} · {{time}}",
+      "field": "Trường",
+      "before": "Trước",
+      "after": "Sau",
+      "reason": "Lý do",
+      "key": "Khóa",
+      "value": "Giá trị",
+      "empty": "Thao tác này không có chi tiết thay đổi.",
+      "valueEmpty": "(trống)",
+      "changes": "Các trường đã thay đổi",
+      "raw": "Nội dung chi tiết"
+    },
+    "highlight": {
+      "notFound": "Không tìm thấy thao tác trong trang hiện tại. Vui lòng tìm trong Nhật ký.",
+      "close": "Đóng thông báo"
+    }
+  },
+  "admins": {
+    "intro": "Danh sách chỉ để xem. Mọi Admin hiện có quyền ngang nhau.",
+    "caption": "Danh bạ Admin",
+    "searchLabel": "Tìm Admin",
+    "cols": {
+      "name": "Họ tên",
+      "account": "Tài khoản",
+      "role": "Vai trò",
+      "status": "Trạng thái",
+      "joined": "Ngày tham gia"
+    },
+    "role": "Admin",
+    "you": "Bạn",
+    "status": {
+      "active": "Đang hoạt động",
+      "suspended": "Đang bị đình chỉ",
+      "pending_deletion": "Chờ xóa",
+      "deleted": "Đã xóa"
+    },
+    "empty": {
+      "title": "Chưa có Admin nào",
+      "body": "Tài khoản Admin do nhóm phát triển cấp."
+    },
+    "dialog": {
+      "title": "Hồ sơ Admin",
+      "role": "Vai trò",
+      "joined": "Ngày tham gia",
+      "actions30d": "Thao tác 30 ngày",
+      "noCount": "–",
+      "recent": "Hoạt động gần đây",
+      "viewInLog": "Xem trong Nhật ký",
+      "noRecent": "Chưa có hoạt động trong 30 ngày.",
+      "readonly": "Chỉ xem. Không sửa hay đình chỉ được Admin khác.",
+      "notFound": "Không tìm thấy Admin này.",
+      "close": "Đóng"
+    },
+    "footer": "{{count}} Admin · bấm một dòng để xem hồ sơ"
+  },
+  "profile": {
+    "joined": "Admin · tham gia {{date}}",
+    "changeAvatar": "Đổi ảnh đại diện",
+    "avatarHint": "Ảnh JPG hoặc PNG.",
+    "uploading": "Đang tải ảnh lên",
+    "fullName": "Họ và tên",
+    "account": "Tài khoản đăng nhập",
+    "accountHint": "Do nhóm phát triển cấp, không đổi được.",
+    "cancel": "Hủy",
+    "save": "Lưu thay đổi",
+    "saving": "Đang lưu",
+    "saved": "Đã lưu hồ sơ",
+    "avatarSaved": "Đã đổi ảnh đại diện",
+    "notFound": "Không tìm thấy hồ sơ này.",
+    "validation": {
+      "nameRequired": "Vui lòng nhập họ và tên.",
+      "nameTooLong": "Họ và tên tối đa {{max}} ký tự."
+    },
+    "errors": {
+      "avatarTooLarge": "Ảnh quá lớn. Dung lượng tối đa {{max}} MB. Vui lòng chọn ảnh khác.",
+      "avatarTooLargeNoMax": "Ảnh quá lớn. Vui lòng chọn ảnh nhỏ hơn.",
+      "avatarUnsupported": "Chỉ nhận ảnh JPG hoặc PNG. Vui lòng chọn ảnh khác.",
+      "invalid": "Thông tin chưa hợp lệ. Vui lòng kiểm tra lại.",
+      "forbidden": "Không có quyền thực hiện thao tác này.",
+      "network": "Không thể kết nối tới máy chủ. Vui lòng kiểm tra mạng rồi thử lại.",
+      "server": "Máy chủ đang gặp sự cố. Vui lòng thử lại sau.",
+      "unknown": "Không thể lưu. Vui lòng thử lại."
+    }
+  },
+  "dashboard": {
+    "greeting": "Chào {{name}}",
+    "updatedAt": "Số liệu cập nhật lúc {{time}} · {{date}}",
+    "authSync": "Còn {{count}} tài khoản chưa đồng bộ trạng thái đình chỉ sang hệ thống đăng nhập. Hệ thống sẽ tự đồng bộ lại; nếu cảnh báo vẫn còn, vui lòng báo nhóm phát triển.",
+    "cards": {
+      "learners": "Tổng người học",
+      "lessons": "Bài học hoàn thành",
+      "rating": "Đánh giá trung bình",
+      "ratingCount": "{{formatted}} lượt đánh giá",
+      "noRating": "Chưa có đánh giá",
+      "vsLastMonth": "so với tháng trước"
+    },
+    "range": {
+      "week": "7 ngày gần nhất",
+      "month": "30 ngày gần nhất",
+      "year": "12 tháng gần nhất"
+    },
+    "previousRange": {
+      "week": "7 ngày trước đó",
+      "month": "30 ngày trước đó",
+      "year": "12 tháng trước đó"
+    },
+    "periods": {
+      "week": "Tuần",
+      "month": "Tháng",
+      "year": "Năm"
+    },
+    "weekday": {
+      "0": "CN",
+      "1": "T2",
+      "2": "T3",
+      "3": "T4",
+      "4": "T5",
+      "5": "T6",
+      "6": "T7"
+    },
+    "monthShort": "T{{month}}",
+    "monthLong": "Tháng {{month}}/{{year}}",
+    "charts": {
+      "title": "Biểu đồ",
+      "periodLabel": "Kỳ của biểu đồ",
+      "period": "Kỳ",
+      "rangeDays": "{{label}} {{from}} – {{to}}",
+      "rangeMonths": "{{label}} {{from}} – {{to}}",
+      "compareDays": "so với {{from}} – {{to}}",
+      "compareMonths": "so với {{from}} – {{to}}",
+      "newLearners": "Người học mới",
+      "newLearnersCount": "{{count}} người · {{range}}",
+      "vsPrevious": "so với {{range}}",
+      "newLearnersEmpty": "Chưa có người học mới trong kỳ này.",
+      "hint": "Rê chuột hoặc dùng phím mũi tên để xem số liệu",
+      "tooltipCurrent": "{{range}}: {{count}} người",
+      "tooltipPrevious": "{{range}} ({{date}}): {{count}}"
+    },
+    "levels": {
+      "title": "Phân bổ theo cấp độ",
+      "note": "Số người học đang hoạt động theo cấp, tại thời điểm xem",
+      "empty": "Chưa có người học đang hoạt động.",
+      "category": "Cấp độ",
+      "series": "Số người học",
+      "label": "{{level}} · {{rank}}",
+      "people": "{{formatted}} người",
+      "unassigned": "Chưa xếp cấp: {{formatted}} người",
+      "rank": {
+        "A1": "Tập sự",
+        "A2": "Học việc",
+        "B1": "Thợ học nghề",
+        "B2": "Thợ lành nghề",
+        "C1": "Chuyên gia",
+        "C2": "Bậc thầy"
+      }
+    },
+    "recent": {
+      "title": "Hoạt động gần đây",
+      "viewAll": "Xem tất cả",
+      "empty": "Chưa có thao tác nào.",
+      "open": "Xem thao tác lúc {{time}} của {{admin}} trong Nhật ký"
+    }
+  },
+  "ratings": {
+    "back": "Về Trang chủ",
+    "caption": "Danh sách đánh giá app",
+    "averageLabel": "Điểm trung bình",
+    "averageAria": "Trung bình {{value}} trên 5 sao",
+    "count": "{{formatted}} lượt đánh giá",
+    "noRating": "Chưa có đánh giá",
+    "distribution": "Phân bố số sao",
+    "distributionRow": "{{stars}} sao: {{formatted}} lượt",
+    "trendTitle": "Trung bình theo thời gian",
+    "trendSeries": "Điểm trung bình",
+    "trendEmpty": "Chưa có đánh giá trong kỳ này.",
+    "trendTooltip": "Trung bình {{average}} · {{count}} lượt",
+    "trendNone": "Chưa có đánh giá",
+    "weekOf": "Tuần từ {{date}}",
+    "periodLabel": "Kỳ của biểu đồ",
+    "filters": {
+      "stars": "Số sao",
+      "allStars": "Số sao: Tất cả",
+      "starsOption": "{{count}} sao"
+    },
+    "cols": {
+      "reviewer": "Học viên",
+      "stars": "Số sao",
+      "comment": "Ghi chú phản hồi",
+      "date": "Ngày đánh giá"
+    },
+    "starsAria": "{{count}} trên 5 sao",
+    "deletedReviewer": "Tài khoản đã xóa",
+    "empty": {
+      "title": "Chưa có đánh giá nào",
+      "body": "Khi người học đánh giá ứng dụng, đánh giá sẽ hiện ở đây."
     }
   }
 }

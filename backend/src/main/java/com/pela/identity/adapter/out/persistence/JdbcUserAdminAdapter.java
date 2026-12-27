@@ -129,6 +129,14 @@ public class JdbcUserAdminAdapter implements UserAdminPort {
     }
 
     @Override
+    public long learnersRegisteredBefore(Instant before) {
+        Long n = named.getJdbcTemplate().queryForObject(
+                "SELECT count(*) FROM users WHERE role = 'learner' AND status <> 'pending_deletion' AND created_at < ?",
+                Long.class, Timestamp.from(before));
+        return n == null ? 0 : n;
+    }
+
+    @Override
     public Map<LocalDate, Long> newLearnersPerDay(Instant from, Instant to, ZoneId zone) {
         Map<LocalDate, Long> out = new LinkedHashMap<>();
         named.query("""

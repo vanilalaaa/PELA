@@ -22,7 +22,7 @@ public final class RoadmapPolicy {
     private RoadmapPolicy() {
     }
 
-    public record FinalTestConfig(int questionCount, int maxAttemptsFirstCycle, int unlockStars) {
+    public record FinalTestConfig(int questionCount, int maxAttemptsFirstCycle, int unlockStars, double passPercent) {
     }
 
     public record LessonView(UUID lessonId, int orderIndex, int newWordCount, String status, Integer starsEarned,
@@ -30,7 +30,8 @@ public final class RoadmapPolicy {
     }
 
     public record FinalTestView(String status, String lockReason, int unlockCycle, int attemptsUsed,
-            int attemptsAllowed, int questionCount, int starsEarnedSinceLock, int starsRequiredToUnlock) {
+            int attemptsAllowed, int questionCount, int starsEarnedSinceLock, int starsRequiredToUnlock,
+            double passPercent) {
     }
 
     public record TopicView(UUID topicId, CefrLevel level, String name, int orderIndex, String status,
@@ -131,6 +132,6 @@ public final class RoadmapPolicy {
             reason = "lessons_incomplete";
         }
         return new FinalTestView(status, reason, cycle, attemptsUsed, allowed, config.questionCount(), stars,
-                config.unlockStars());
+                config.unlockStars(), config.passPercent());
     }
 }

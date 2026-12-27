@@ -16,7 +16,7 @@ export type AnalyzingState = { kind: 'submitting' } | { kind: 'error'; network: 
  */
 export function useSurveyAnalyzingViewModel(
   answers: SurveyAnswers,
-  onDone: (next: OnboardingNextStep, mappedLevel: CefrLevel) => void,
+  onDone: (next: OnboardingNextStep, orientedLevel: CefrLevel) => void,
 ) {
   const { onboarding } = useUseCases();
   const [state, setState] = useState<AnalyzingState>({ kind: 'submitting' });
@@ -25,7 +25,7 @@ export function useSurveyAnalyzingViewModel(
     setState({ kind: 'submitting' });
     const [result] = await Promise.allSettled([onboarding.submitSurvey(answers), wait(ANALYZING_MIN_MS)]);
     if (result.status === 'fulfilled') {
-      onDone(result.value.next, result.value.mappedLevel);
+      onDone(result.value.next, result.value.orientedLevel);
       return;
     }
     const status = (result.reason as { status?: number } | null)?.status;

@@ -12,20 +12,23 @@ sequenceDiagram
     Note over LDB,DB: Network connection restored (or app foreground / every 5 minutes)
     SM->>SM: Detect connectivity change
     SM->>LDB: Read pending outbox records
-    LDB-->>SM: Batch of 20-50 records
-    SM->>API: POST /sync/push {device_id, records[]}
-    API->>API: Recompute Stars/streak/SM-2/Final-Test outcomes from raw answers (BR-23, anti-fraud)
+    LDB-->>SM: Batch of up to 50 records
+    SM->>API: POST /v1/sync/push {deviceId, hasMore, records[]}
+    API->>API: Recompute Lesson/Challenge/Listening results, Stars, streak and SM-2 from raw answers (BR-23, anti-fraud)
     API->>DB: Persist records (unique client ids make retries idempotent)
     DB-->>API: Stored
-    API-->>SM: 200 OK {results[id, status], canonical Stars/streak}
-    alt status = accepted or duplicate
+    API-->>SM: 200 OK {results[id, status, outcome], canonical Stars/streak}
+    alt status = accepted, duplicate or conflict
         SM->>LDB: Delete record from outbox (BR-13), overwrite provisional values
-    else status = rejected
-        SM->>LDB: Keep record, store error code for display
+        Note over SM,API: conflict = saved, the losing version is kept 30 days (Offline.Sync.Conflict)
+    else status = rejected, retryable
+        SM->>LDB: Keep record, send again later
+    else status = rejected, not retryable
+        SM->>LDB: Remove from outbox, tell the learner the reason
     end
-    SM->>API: GET /sync/pull?last_pulled_at=...
-    API->>DB: Read changes since last pull
-    API-->>SM: changes{created, updated, deleted} + new timestamp
+    SM->>API: GET /v1/sync/pull?since=cursor
+    API->>DB: Read changes since the cursor
+    API-->>SM: changes{created, updated, deleted}, new cursor, hasMore
     SM->>LDB: Apply changes (content, SM-2 state)
     LDB-->>App: Observables emit, screens refresh
     App-->>L: Show "All progress synced" indicator

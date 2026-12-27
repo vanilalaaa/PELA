@@ -26,7 +26,8 @@ export interface ListeningImportPort {
   downloadTemplate(): Promise<string>
   getClip(clipId: string): Promise<SavedClip>
   updateClip(clipId: string, update: ClipUpdate): Promise<SavedClip>
-  previewClipAudio(clipId: string, voices: Record<string, string>, lines: { speaker: string; en: string; vi: string }[]): Promise<ClipAudioPreview>
+  /** `cefrLevel`: cấp mới khi đang đổi cấp (giọng đọc theo cấp); bỏ trống = cấp hiện tại của bài. */
+  previewClipAudio(clipId: string, voices: Record<string, string>, lines: { speaker: string; en: string; vi: string }[], cefrLevel?: string): Promise<ClipAudioPreview>
   retireClip(clipId: string): Promise<SavedClip>
 }
 
@@ -36,8 +37,12 @@ export interface CatalogCapabilities {
   options: boolean
   /** API-31: dải job đang chạy. */
   jobs: boolean
-  /** API-26: đổi thứ tự bài nghe. */
+  /** API-26: đổi thứ tự bài nghe; cần `orderIndex` ở danh sách (API-77) nên chế độ API chưa bật. */
   reorder: boolean
+  /** API-77: thời lượng, trạng thái audio và sắp xếp ở danh sách. */
+  listExtras: boolean
+  /** Kiểm lại một bài nghe trong bản xem trước (không có trong thiết kế: chỉ mock). */
+  clipReprocess: boolean
 }
 
 /** Danh sách và thứ tự bài nghe đã lưu (Question Bank, skill=listening). */

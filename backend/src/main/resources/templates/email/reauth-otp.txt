@@ -1,0 +1,13 @@
+Mã xác nhận thao tác trên tài khoản PELA
+PELA - Mã xác nhận thao tác
+
+Bạn đang thực hiện thao tác: {{action_label}}.
+Nhập mã sau trong ứng dụng PELA để xác nhận:
+
+    {{otp}}
+
+Mã có hiệu lực trong {{expires_minutes}} phút và chỉ dùng được một lần.
+Không chia sẻ mã này với bất kỳ ai.
+
+Nếu bạn không thực hiện thao tác này, hãy bỏ qua email và đổi mật khẩu nếu nghi ngờ tài khoản bị truy cập trái phép.
+Hỗ trợ: {{SUPPORT_EMAIL}}

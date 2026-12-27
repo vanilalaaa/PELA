@@ -13,16 +13,25 @@ import { DbCheckScreen } from '../dev/DbCheckScreen';
 import { useSession } from '../session/sessionStore';
 import { selectRootBranch } from '../session/rootBranch';
 import { useSessionBootstrap } from '../session/useSessionActions';
-import { useLessonOutboxSync } from '../hooks/useLessonOutboxSync';
-import { useListeningOutboxSync } from '../hooks/useListeningOutboxSync';
+import { useSyncRejections } from '../../features/sync/presentation/useSyncRejections';
+import { useSyncWorker } from '../hooks/useSyncWorker';
+import { usePushNotifications } from '../push/usePushNotifications';
 import { StaleSessionBanner } from '../session/StaleSessionBanner';
 import { AuthNavigator } from './AuthNavigator';
 import { MainTabs } from './MainTabs';
 import { PracticeNavigator } from './PracticeNavigator';
 import { OnboardingNavigator } from './OnboardingNavigator';
-import { SettingsScreen } from './screens/SettingsScreen';
+import { SettingsScreen } from '../../features/settings/presentation/SettingsScreen';
+import { AboutScreen } from '../../features/settings/presentation/AboutScreen';
+import { HelpScreen } from '../../features/settings/presentation/HelpScreen';
+import { NotificationInboxScreen } from '../../features/settings/presentation/NotificationInboxScreen';
+import { ReportProblemScreen } from '../../features/settings/presentation/ReportProblemScreen';
+import { StreakScreen } from '../../features/streak/presentation/StreakScreen';
+import { RateAppScreen } from '../../features/settings/presentation/RateAppScreen';
+import { NotificationSettingsScreen } from '../../features/settings/presentation/NotificationSettingsScreen';
 import * as P from './screens/placeholders';
 import { FinalTestIntroScreen } from '../../features/finalTest/presentation/FinalTestIntroScreen';
+import { ChallengeScreen } from '../../features/challenge/presentation/ChallengeScreen';
 import { FinalTestSessionScreen } from '../../features/finalTest/presentation/FinalTestSessionScreen';
 import { FinalTestResultScreen } from '../../features/finalTest/presentation/FinalTestResultScreen';
 import { FriendsScreen } from '../../features/social/presentation/FriendsScreen';
@@ -36,6 +45,7 @@ import { RecoverPasswordOtpScreen, RecoverPasswordResetScreen } from '../../feat
 import { DeleteAccountScreen, DeleteConfirmScreen } from '../../features/profile/presentation/DeleteAccountScreens';
 import { EditProfileScreen } from '../../features/profile/presentation/EditProfileScreen';
 import { ChangeLevelScreen } from '../../features/level/presentation/ChangeLevelScreen';
+import { SurveyEditScreen } from '../../features/onboarding/presentation/SurveyEditScreen';
 import { LevelUpIntroScreen } from '../../features/level/presentation/LevelUpIntroScreen';
 import { LevelUpTestScreen } from '../../features/level/presentation/LevelUpTestScreen';
 import { LevelUpResultScreen } from '../../features/level/presentation/LevelUpResultScreen';
@@ -95,14 +105,16 @@ export function RootNavigator() {
   const { t } = useTranslation();
   const theme = useTheme();
   useSessionBootstrap();
-  const { expiredCount, clearExpired } = useLessonOutboxSync();
-  useListeningOutboxSync();
+  const rejections = useSyncRejections();
+  useSyncWorker();
   const navigationRef = useNavigationContainerRef<RootStackParamList>();
   const [navLog] = React.useState(createDevNavigationLog);
   const branch = selectRootBranch(
     useSession((s) => s.status),
     useSession((s) => s.onboardingDone),
   );
+  const [navReady, setNavReady] = React.useState(false);
+  usePushNotifications(navigationRef, navReady, branch);
   const title = (name: keyof RootStackParamList) => ({ title: t(`nav.title.${name}`) });
 
   return (
@@ -110,7 +122,10 @@ export function RootNavigator() {
     <NavigationContainer
       ref={navigationRef}
       linking={linking}
-      onReady={() => navLog.onReady(navigationRef.getRootState())}
+      onReady={() => {
+        navLog.onReady(navigationRef.getRootState());
+        setNavReady(true);
+      }}
       onStateChange={(state) => navLog.onStateChange(state)}
       theme={{
         dark: false, // Figma chưa có dark mode — xem core/ui/theme/tokens.ts
@@ -147,15 +162,17 @@ export function RootNavigator() {
             <Stack.Screen name="FinalTestIntro" component={FinalTestIntroScreen} options={{ headerShown: false }} />
             <Stack.Screen name="FinalTestSession" component={FinalTestSessionScreen} options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="FinalTestResult" component={FinalTestResultScreen} options={{ headerShown: false, gestureEnabled: false }} />
-            <Stack.Screen name="ChallengeSession" component={P.ChallengeSessionScreen} options={title('ChallengeSession')} />
-            <Stack.Screen name="Streak" component={P.StreakScreen} options={title('Streak')} />
+            <Stack.Screen name="ChallengeSession" component={ChallengeScreen} options={{ headerShown: false, gestureEnabled: false }} />
+            <Stack.Screen name="Streak" component={StreakScreen} options={{ headerShown: false }} />
             <Stack.Screen name="Badges" component={BadgesScreen} options={title('Badges')} />
             <Stack.Screen name="ProgressReport" component={P.ProgressReportScreen} options={title('ProgressReport')} />
             <Stack.Screen name="Friends" component={FriendsScreen} options={title('Friends')} />
             <Stack.Screen name="UserProfile" component={UserProfileScreen} options={{ headerShown: false }} />
-            <Stack.Screen name="Settings" component={SettingsScreen} options={title('Settings')} />
-            <Stack.Screen name="NotificationSettings" component={P.NotificationSettingsScreen} options={title('NotificationSettings')} />
-            <Stack.Screen name="NotificationInbox" component={P.NotificationInboxScreen} options={title('NotificationInbox')} />
+            <Stack.Screen name="Settings" component={SettingsScreen} options={{ headerShown: false }} />
+            <Stack.Screen name="About" component={AboutScreen} options={{ headerShown: false }} />
+            <Stack.Screen name="Help" component={HelpScreen} options={{ headerShown: false }} />
+            <Stack.Screen name="NotificationSettings" component={NotificationSettingsScreen} options={{ headerShown: false }} />
+            <Stack.Screen name="NotificationInbox" component={NotificationInboxScreen} options={{ headerShown: false }} />
             <Stack.Screen name="BlockedUsers" component={BlockedUsersScreen} options={title('BlockedUsers')} />
             <Stack.Screen name="EditProfile" component={EditProfileScreen} options={title('EditProfile')} />
             <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} options={title('ChangePassword')} />
@@ -165,13 +182,14 @@ export function RootNavigator() {
             <Stack.Screen name="DeleteAccount" component={DeleteAccountScreen} options={title('DeleteAccount')} />
             <Stack.Screen name="DeleteAccountConfirm" component={DeleteConfirmScreen} options={title('DeleteAccountConfirm')} />
             <Stack.Screen name="ChangeLevel" component={ChangeLevelScreen} options={title('ChangeLevel')} />
+            <Stack.Screen name="SurveyEdit" component={SurveyEditScreen} options={{ headerShown: false }} />
             <Stack.Screen name="LevelUpIntro" component={LevelUpIntroScreen} options={{ headerShown: false }} />
             <Stack.Screen name="LevelUpTest" component={LevelUpTestScreen} options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="LevelUpResult" component={LevelUpResultScreen} options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Group screenOptions={{ presentation: 'modal' }}>
               <Stack.Screen name="ReportUser" component={ReportUserScreen} options={{ headerShown: false }} />
-              <Stack.Screen name="RateApp" component={P.RateAppScreen} options={title('RateApp')} />
-              <Stack.Screen name="ReportProblem" component={P.ReportProblemScreen} options={title('ReportProblem')} />
+              <Stack.Screen name="RateApp" component={RateAppScreen} options={{ headerShown: false, presentation: 'transparentModal', animation: 'fade' }} />
+              <Stack.Screen name="ReportProblem" component={ReportProblemScreen} options={{ headerShown: false }} />
             </Stack.Group>
           </Stack.Group>
         )}
@@ -188,12 +206,12 @@ export function RootNavigator() {
       </Stack.Navigator>
     </NavigationContainer>
     <Toast
-      message={expiredCount > 0 ? t('lesson.expired', { count: expiredCount }) : null}
+      message={rejections.message}
       tone="warn"
-      nonce={expiredCount}
-      durationMs={5000}
-      onHide={clearExpired}
-      testID="lesson-expired-toast"
+      nonce={rejections.nonce}
+      durationMs={6000}
+      onHide={rejections.onHide}
+      testID="sync-rejected-toast"
     />
     </StaleSessionBanner>
   );

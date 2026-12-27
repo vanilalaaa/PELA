@@ -217,3 +217,18 @@ describe('kỳ nhanh (period)', () => {
     expect(out.url.state.period).toBe('week')
   })
 })
+
+describe('parseTableState: bộ lọc có giá trị động (RegExp)', () => {
+  const dynamic: TableUrlSchema = { selects: { adminId: /^[0-9a-f-]{36}$/, status: ['active'] } }
+  const parseD = (qs: string) => parseTableState(new URLSearchParams(qs), dynamic)
+
+  it('giá trị khớp RegExp được giữ, không khớp bị bỏ như giá trị sai khác', () => {
+    expect(parseD('adminId=ad000000-0000-4000-8000-000000000001').selects.adminId).toBe('ad000000-0000-4000-8000-000000000001')
+    expect(parseD('adminId=abc').selects.adminId).toBeNull()
+    expect(parseD('').selects.adminId).toBeNull()
+  })
+  it('danh sách đóng vẫn hoạt động cùng RegExp', () => {
+    expect(parseD('status=active').selects.status).toBe('active')
+    expect(parseD('status=khac').selects.status).toBeNull()
+  })
+})

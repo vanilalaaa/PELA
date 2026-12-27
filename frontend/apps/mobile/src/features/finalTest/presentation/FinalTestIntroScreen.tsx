@@ -8,6 +8,7 @@ import { PelaIcon, UIIcon } from '../../../core/ui/icons';
 import { useTheme } from '../../../core/ui/theme';
 import type { RootStackParamList } from '../../../app/navigation/types';
 import { LearningStateView } from '../../roadmap/presentation/LearningStates';
+import { isNotOpen } from '../application/finalTestUseCases';
 import { useFinalTestIntroViewModel } from './useFinalTestViewModels';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -23,6 +24,7 @@ export function FinalTestIntroScreen() {
   const { topicId } = useRoute<RouteProp<RootStackParamList, 'FinalTestIntro'>>().params;
   const vm = useFinalTestIntroViewModel(topicId);
   const s = vm.status;
+  const notOpen = s ? isNotOpen(s) : false;
 
   // Đang khoá: hiện 26c thay vì Intro.
   React.useEffect(() => {
@@ -43,7 +45,12 @@ export function FinalTestIntroScreen() {
     return (
       <Screen>
         {back}
-        <LearningStateView kind={vm.error ?? 'loading'} onRetry={vm.retry} offlineBody={t('finalTest.offlineBody')} />
+        <LearningStateView
+          kind={vm.error === 'attemptInProgress' ? 'unknown' : (vm.error ?? 'loading')}
+          onRetry={vm.retry}
+          offlineBody={t('finalTest.offlineBody')}
+          errorBody={vm.error === 'attemptInProgress' ? t('finalTest.error.attemptInProgress') : undefined}
+        />
       </Screen>
     );
   }
@@ -66,7 +73,7 @@ export function FinalTestIntroScreen() {
             label={t(vm.resumeAvailable ? 'finalTest.intro.resume' : 'finalTest.intro.start')}
             size="lg"
             fullWidth
-            disabled={!vm.online || vm.attemptsLeft === 0}
+            disabled={!vm.online || vm.attemptsLeft === 0 || notOpen}
             loading={vm.busy}
             onPress={() => vm.start(() => nav.navigate('FinalTestSession', { topicId }))}
             testID="ft-start"
@@ -100,8 +107,9 @@ export function FinalTestIntroScreen() {
         {row('Target', t('finalTest.intro.passMark', { percent: s.passPercent }), true)}
       </View>
       {s.passed ? <InlineAlert tone="info" message={t('finalTest.intro.passed')} testID="ft-passed" /> : null}
+      {notOpen && !s.passed ? <InlineAlert tone="info" message={t('finalTest.intro.notOpen')} testID="ft-not-open" /> : null}
       {!vm.online && !s.passed ? <InlineAlert tone="info" message={t('finalTest.intro.offline')} testID="ft-offline" /> : null}
-      {vm.startError ? <InlineAlert message={t(vm.startError === 'network' ? 'finalTest.error.network' : 'finalTest.error.unknown')} /> : null}
+      {vm.startError ? <InlineAlert message={t(`finalTest.error.${vm.startError}`)} /> : null}
     </Screen>
   );
 }

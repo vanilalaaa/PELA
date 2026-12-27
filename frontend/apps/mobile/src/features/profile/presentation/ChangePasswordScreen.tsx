@@ -22,7 +22,7 @@ export function ChangePasswordScreen() {
   const nav = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const vm = useChangePasswordViewModel(
     () => nav.popTo('Settings', { notice: 'passwordChanged' }),
-    (email) => nav.navigate('RecoverPasswordOtp', { email }),
+    (email, notice) => nav.navigate('RecoverPasswordOtp', notice ? { email, notice } : { email }),
   );
   const step1 = vm.step === 1;
   const field = (key?: string) => (key ? t(`account.error.${key}`) : undefined);

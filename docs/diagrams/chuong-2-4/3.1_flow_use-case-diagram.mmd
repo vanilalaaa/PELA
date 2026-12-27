@@ -30,16 +30,20 @@ flowchart LR
         U15(["UC-15 Admin Login"])
         U16(["UC-16 Manage User Accounts"])
         U17(["UC-17 View Admin Directory"])
-        U18(["UC-18 Manage Vocabulary Roadmap"])
         U19(["UC-19 Manage Question Bank"])
         U20(["UC-20 View Dashboard & App Ratings"])
         U29(["UC-29 Handle Reports"])
         U30(["UC-30 View Admin Activity Log"])
     end
+    subgraph FUT["Future release"]
+        U18(["UC-18 Manage Vocabulary Roadmap"])
+    end
     Learner --- U01 & U02 & U03 & U04 & U05 & U06 & U07 & U08 & U09 & U10 & U11 & U12 & U13 & U14 & U25 & U26 & U27 & U28 & U31
     U10 -.->|"«include»"| U23
     U24 -.->|"«extend»"| U10
     Sched --- U21 & U22
-    AI --- U23 & U24
-    U15 & U16 & U17 & U18 & U19 & U20 & U29 & U30 --- Admin
+    AI --- U19 & U23 & U24
+    U15 & U16 & U17 & U19 & U20 & U29 & U30 --- Admin
+    U18 -.- Admin
     style SYS fill:#FFFDE7,stroke:#B8B000
+    style FUT fill:#F5F5F5,stroke:#9E9E9E,stroke-dasharray: 5 5

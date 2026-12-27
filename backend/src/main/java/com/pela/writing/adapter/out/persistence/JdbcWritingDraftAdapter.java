@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
 public class JdbcWritingDraftAdapter implements WritingDraftPort {
 
     private static final String DRAFT = """
-            SELECT submission_id, prompt_source, prompt_question_id, rag_cache_id, prompt_text, submitted_text,
+            SELECT submission_id, prompt_source, prompt_question_id, rag_cache_id, prompt_text, title, submitted_text,
                    word_count, created_at, coalesce(updated_at, created_at)
             FROM writing_submission
             """;
@@ -32,11 +32,12 @@ public class JdbcWritingDraftAdapter implements WritingDraftPort {
     public boolean insert(NewDraft d) {
         return jdbc.update("""
                 INSERT INTO writing_submission (submission_id, user_id, prompt_source, prompt_question_id,
-                    rag_cache_id, prompt_text, submitted_text, word_count, grading_status, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)
+                    rag_cache_id, prompt_text, title, excerpt, submitted_text, word_count, grading_status, created_at,
+                    updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)
                 ON CONFLICT (submission_id) DO NOTHING
                 """, d.draftId(), d.userId(), d.promptSource(), d.promptQuestionId(), d.ragCacheId(), d.promptText(),
-                d.text(), d.wordCount(), Timestamp.from(d.at()), Timestamp.from(d.at())) > 0;
+                d.title(), d.excerpt(), d.text(), d.wordCount(), Timestamp.from(d.at()), Timestamp.from(d.at())) > 0;
     }
 
     @Override
@@ -60,11 +61,11 @@ public class JdbcWritingDraftAdapter implements WritingDraftPort {
     }
 
     @Override
-    public boolean updateText(UUID userId, UUID draftId, String text, int wordCount, Instant at) {
+    public boolean updateText(UUID userId, UUID draftId, String title, String excerpt, String text, int wordCount, Instant at) {
         return jdbc.update("""
-                UPDATE writing_submission SET submitted_text = ?, word_count = ?, updated_at = ?
+                UPDATE writing_submission SET title = ?, excerpt = ?, submitted_text = ?, word_count = ?, updated_at = ?
                 WHERE submission_id = ? AND user_id = ? AND grading_status = 'draft'
-                """, text, wordCount, Timestamp.from(at), draftId, userId) > 0;
+                """, title, excerpt, text, wordCount, Timestamp.from(at), draftId, userId) > 0;
     }
 
     @Override
@@ -84,13 +85,14 @@ public class JdbcWritingDraftAdapter implements WritingDraftPort {
     @Override
     public List<HistoryItem> submitted(UUID userId, int offset, int limit) {
         return jdbc.query("""
-                SELECT submission_id, grading_status, prompt_source, prompt_text, word_count, score, stars_earned,
-                       submitted_at, graded_at
+                SELECT submission_id, grading_status, prompt_source, prompt_text, title, excerpt,
+                       left(submitted_text, 1000) AS opening, word_count, score, stars_earned, submitted_at, graded_at
                 FROM writing_submission WHERE user_id = ? AND grading_status <> 'draft'
                 ORDER BY submitted_at DESC, submission_id LIMIT ? OFFSET ?
                 """, (rs, i) -> new HistoryItem(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
-                rs.getString(4), rs.getInt(5), (Integer) rs.getObject(6), (Integer) rs.getObject(7),
-                instant(rs.getTimestamp(8)), instant(rs.getTimestamp(9))), userId, limit, offset);
+                rs.getString(4), JdbcWritingSubmissionAdapter.title(rs, "opening"), rs.getString("excerpt"),
+                rs.getInt("word_count"), (Integer) rs.getObject("score"), (Integer) rs.getObject("stars_earned"),
+                instant(rs.getTimestamp("submitted_at")), instant(rs.getTimestamp("graded_at"))), userId, limit, offset);
     }
 
     @Override
@@ -117,8 +119,8 @@ public class JdbcWritingDraftAdapter implements WritingDraftPort {
 
     private DraftView draftRow(ResultSet rs, int i) throws SQLException {
         return new DraftView(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, UUID.class),
-                rs.getObject(4, UUID.class), rs.getString(5), rs.getString(6), rs.getInt(7),
-                rs.getTimestamp(8).toInstant(), rs.getTimestamp(9).toInstant());
+                rs.getObject(4, UUID.class), rs.getString(5), rs.getString(6), rs.getString(7),
+                rs.getInt(8), rs.getTimestamp(9).toInstant(), rs.getTimestamp(10).toInstant());
     }
 
     private static Instant instant(Timestamp t) {

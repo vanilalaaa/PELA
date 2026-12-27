@@ -95,15 +95,20 @@ final class RagEvalSupport implements AutoCloseable {
         return new RagEvalSupport(connection[0], connection[1], connection[2]);
     }
 
+    /** GEMINI_BASE_URL chỉ dùng để chạy thử công cụ đo với máy chủ giả. */
+    private static String geminiBaseUrl() throws IOException {
+        return Optional.ofNullable(config("GEMINI_BASE_URL")).orElse(GEMINI_BASE_URL);
+    }
+
     /** Skip test nếu thiếu GEMINI_API_KEY. Model và số chiều đọc từ system_setting của DB. */
     EmbeddingPort embedding() throws IOException {
         String apiKey = config("GEMINI_API_KEY");
         Assumptions.assumeTrue(apiKey != null, "GEMINI_API_KEY not set: skipping RAG evaluation");
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(HttpClient.newHttpClient());
         factory.setReadTimeout(Duration.ofSeconds(60));
-        RestClient client = RestClient.builder().baseUrl(GEMINI_BASE_URL).requestFactory(factory)
+        RestClient client = RestClient.builder().baseUrl(geminiBaseUrl()).requestFactory(factory)
                 .defaultHeader("x-goog-api-key", apiKey).build();
-        return new GeminiEmbeddingAdapter(client, settings, Duration.ofSeconds(60));
+        return new GeminiEmbeddingAdapter(client, settings);
     }
 
     /** Chạy trong transaction READ ONLY rồi rollback, kể cả khi thành công. */
@@ -163,7 +168,9 @@ final class RagEvalSupport implements AutoCloseable {
     static String config(String name) throws IOException {
         String value = System.getenv(name);
         if (value == null || value.isBlank()) {
-            Path env = Path.of(".env");
+            // PELA_ENV_FILE: đường dẫn .env khi chạy từ worktree khác (không in giá trị)
+            String envFile = System.getenv("PELA_ENV_FILE");
+            Path env = envFile == null || envFile.isBlank() ? Path.of(".env") : Path.of(envFile);
             if (Files.exists(env)) {
                 Properties properties = new Properties();
                 try (InputStream in = Files.newInputStream(env)) {
@@ -244,7 +251,7 @@ final class RagEvalSupport implements AutoCloseable {
                 : settings.rawJson(key);
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(HttpClient.newHttpClient());
         factory.setReadTimeout(Duration.ofSeconds(90));
-        RestClient client = RestClient.builder().baseUrl(GEMINI_BASE_URL).requestFactory(factory)
+        RestClient client = RestClient.builder().baseUrl(geminiBaseUrl()).requestFactory(factory)
                 .defaultHeader("x-goog-api-key", apiKey).build();
         GeminiLlmAdapter llm = new GeminiLlmAdapter(client, new JdbcPromptTemplateAdapter(jdbc, clock), evalSettings,
                 Validation.buildDefaultValidatorFactory().getValidator(), new ObjectMapper());
@@ -283,7 +290,8 @@ final class RagEvalSupport implements AutoCloseable {
             filterPort = timer.wrap(ContentFilterPort.class, filterPort, StageTimer.FILTER);
         }
         GenerateWritingPromptService generate = new GenerateWritingPromptService(learners, cachePort, vectorPort,
-                detailsPort, logPort, embeddingPort, llmPort, filterPort, evalSettings, clock, UUID::randomUUID);
+                detailsPort, logPort, embeddingPort, llmPort, filterPort, evalSettings, clock, UUID::randomUUID,
+                new com.pela.shared.application.usecase.AiRetry(evalSettings, d -> { }, clock));
         return new Pipeline(user, writable, interests, generate, new PickCuratedPromptService(new JdbcCuratedPromptAdapter(jdbc)),
                 cache, embedding, settings);
     }

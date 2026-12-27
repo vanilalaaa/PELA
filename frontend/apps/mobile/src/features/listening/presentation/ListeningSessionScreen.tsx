@@ -3,7 +3,6 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
-import { useLearnerStats } from '../../../app/hooks/useLearnerStats';
 import type { PracticeStackParamList } from '../../../app/navigation/types';
 import {
   AnswerOption,
@@ -53,7 +52,6 @@ export function ListeningSessionScreen() {
   const { clipId } = useRoute<RouteProp<PracticeStackParamList, 'ListeningSession'>>().params;
   const [confirmExit, setConfirmExit] = useState(false);
   const [sheetHeight, setSheetHeight] = useState(0);
-  const stats = useLearnerStats();
   const vm = useListeningSessionViewModel(clipId, (clip, sessionId, outcome) => {
     nav.replace('ListeningResult', {
       clipId: clip.clipId,
@@ -100,7 +98,7 @@ export function ListeningSessionScreen() {
   const q = vm.question;
   const playState = !vm.canPlay && vm.phase !== 'playing' && vm.phase !== 'paused' ? 'disabled' : vm.phase === 'playing' ? 'playing' : 'idle';
   const heading = t(`listening.session.heading.${q.type}`);
-  const eyebrow = t('listening.session.eyebrow', { topic: vm.clip.topic, index: vm.index + 1, total: vm.total }).toLocaleUpperCase();
+  const eyebrow = t('listening.session.eyebrow', { topic: vm.clip.topic }).toLocaleUpperCase();
   const letterOf = (i: number) => ANSWER_LETTERS[i]!;
   const replaysText = vm.audioError
     ? t('listening.session.audioError')
@@ -146,9 +144,11 @@ export function ListeningSessionScreen() {
     <View style={styles.flex}>
       <Screen
         edges={['top', 'bottom']}
+        footerDivider
         contentStyle={[styles.content, q.type === 'fill_blank' ? styles.contentFill : null, feedback ? { paddingBottom: sheetHeight + 16 } : null]}
         header={
-          <View style={styles.topBar}>
+          // Header của Screen chỉ đệm xs phía trên, các màn làm bài khác đệm md: bù để thanh trên cùng một vị trí.
+          <View style={[styles.topBar, { paddingTop: theme.spacing.md - theme.spacing.xs }]}>
             <IconButton
               variant="ghost"
               accessibilityLabel={t('listening.session.exit')}
@@ -159,7 +159,7 @@ export function ListeningSessionScreen() {
             <View style={styles.flex}>
               <ProgressBar progress={(vm.index + (vm.answered ? 1 : 0)) / Math.max(1, vm.total)} height={10} />
             </View>
-            {stats ? <StatPill kind="star" value={stats.starTotal} testID="listening-stat-star" /> : null}
+            <StatPill kind="counter" value={vm.index + 1} text={`${vm.index + 1}/${vm.total}`} testID="listening-counter" />
           </View>
         }
         // Đã trả lời thì nút Tiếp tục nằm trong sheet; chưa có đáp án từ server (API-57) thì vẫn ở chân màn.
@@ -358,7 +358,8 @@ function FillBlank({
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 12, paddingBottom: 16 },
+  // Chừa đáy rộng để ở cỡ chữ lớn, danh sách đáp án cuộn hết vẫn cách nút Kiểm tra (GAP-97).
+  content: { gap: 12, paddingBottom: 32 },
   contentFill: { gap: 14 },
   flex: { flex: 1 },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },

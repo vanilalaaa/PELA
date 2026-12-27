@@ -1,38 +1,60 @@
 package com.pela.shared.adapter.out.mail;
 
 import com.pela.shared.application.port.out.EmailPort;
+import com.pela.shared.application.port.out.SettingsPort;
+import jakarta.annotation.PreDestroy;
 import jakarta.mail.MessagingException;
+import jakarta.mail.internet.AddressException;
+import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
-import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
 
 /**
- * Gửi email qua SMTP (STARTTLS). Mẫu nằm ở {@code templates/email/{template}.txt}: dòng đầu là tiêu đề, phần còn lại
- * là nội dung; {@code {{tên}}} được thay bằng biến. Không ghi log địa chỉ nhận hay nội dung (PII, OTP).
+ * Gửi email qua SMTP (STARTTLS), dạng multipart/alternative từ mẫu của {@link EmailTemplates}. Không ghi log địa chỉ nhận
+ * hay nội dung (PII, OTP).
  */
 @Component
 @EnableConfigurationProperties(MailProperties.class)
 public class SmtpEmailAdapter implements EmailPort {
 
     private static final Logger log = LoggerFactory.getLogger(SmtpEmailAdapter.class);
+    /** Email hỗ trợ dùng chung với màn Giới thiệu (GET /settings/about). */
+    static final String ABOUT_SETTING = "settings.about";
+    private static final int QUEUE = 500;
+    private static final int SHUTDOWN_WAIT_SECONDS = 20;
 
     private final MailProperties properties;
+    private final SettingsPort settings;
     private final JavaMailSenderImpl sender;
+    private final ThreadPoolExecutor background;
 
-    public SmtpEmailAdapter(MailProperties properties) {
+    public SmtpEmailAdapter(MailProperties properties, SettingsPort settings) {
         this.properties = properties;
+        this.settings = settings;
         this.sender = properties.configured() ? buildSender(properties) : null;
+        this.background = new ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(QUEUE),
+                Thread.ofPlatform().name("email-", 0).factory());
+        this.background.allowCoreThreadTimeOut(true);
+        log.info("EmailPort={}", describe());
+    }
+
+    /** Dòng cho log khởi động: chỉ tên máy chủ, không có tài khoản hay mật khẩu. */
+    String describe() {
+        return sender == null ? "LOG" : "SMTP(host=" + properties.host() + ")";
     }
 
     private static JavaMailSenderImpl buildSender(MailProperties p) {
@@ -44,8 +66,13 @@ public class SmtpEmailAdapter implements EmailPort {
         s.setDefaultEncoding(StandardCharsets.UTF_8.name());
         Properties props = s.getJavaMailProperties();
         props.put("mail.transport.protocol", "smtp");
-        props.put("mail.smtp.auth", String.valueOf(p.username() != null && !p.username().isBlank()));
+        String auth = String.valueOf(p.username() != null && !p.username().isBlank());
+        props.put("mail.smtp.auth", auth);
         props.put("mail.smtp.starttls.enable", "true");
+        props.put("mail.smtp.starttls.required", auth); // không bao giờ gửi mật khẩu qua kết nối chưa mã hoá
+        // Không đặt hai giá trị này thì JavaMail tra tên máy qua DNS cho mỗi thư, có máy mất khoảng 5 giây
+        props.put("mail.smtp.localhost", "localhost");
+        props.put("mail.from", p.sender() == null ? "" : p.sender());
         props.put("mail.smtp.connectiontimeout", "10000");
         props.put("mail.smtp.timeout", "10000");
         props.put("mail.smtp.writetimeout", "10000");
@@ -54,36 +81,74 @@ public class SmtpEmailAdapter implements EmailPort {
 
     @Override
     public void send(String to, String template, Map<String, String> variables) {
-        String[] rendered = render(template, variables);
+        EmailTemplates.Rendered mail = EmailTemplates.render(template, withShared(variables));
         if (sender == null) {
             log.info("SMTP not configured; email suppressed: template={}", template);
             return;
         }
         try {
             MimeMessage message = sender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, false, StandardCharsets.UTF_8.name());
-            helper.setFrom(properties.from() == null || properties.from().isBlank() ? properties.username() : properties.from());
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
+            helper.setFrom(properties.sender());
             helper.setTo(to);
-            helper.setSubject(rendered[0]);
-            helper.setText(rendered[1], false);
+            helper.setSubject(mail.subject());
+            helper.setText(mail.text(), mail.html());
             sender.send(message);
         } catch (MessagingException | MailException ex) {
             throw new EmailException("Email delivery failed: template=" + template, ex);
         }
     }
 
-    static String[] render(String template, Map<String, String> variables) {
-        String raw;
-        try (InputStream in = new ClassPathResource("templates/email/" + template + ".txt").getInputStream()) {
-            raw = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException ex) {
-            throw new IllegalStateException("Missing email template: " + template, ex);
+    @Override
+    public void sendLater(String to, String template, Map<String, String> variables) {
+        try {
+            background.execute(() -> {
+                try {
+                    send(to, template, variables);
+                } catch (RuntimeException ex) {
+                    Throwable cause = ex.getCause() == null ? ex : ex.getCause();
+                    log.warn("Email failed: template={}, error={}", template, cause.getClass().getSimpleName());
+                }
+            });
+        } catch (RejectedExecutionException ex) {
+            log.warn("Email dropped, queue is full: template={}", template);
         }
-        for (Map.Entry<String, String> v : variables.entrySet()) {
-            raw = raw.replace("{{" + v.getKey() + "}}", v.getValue());
+    }
+
+    /** Đăng nhập thử máy chủ SMTP; ném lỗi khi không kết nối hay đăng nhập được. */
+    void testConnection() throws MessagingException {
+        sender.testConnection();
+    }
+
+    boolean configured() {
+        return sender != null;
+    }
+
+    private Map<String, String> withShared(Map<String, String> variables) {
+        Map<String, String> all = new HashMap<>(variables);
+        all.put("ASSET_URL", properties.assets());
+        all.put("LOGO_URL", properties.logo());
+        all.put("SUPPORT_EMAIL", supportEmail());
+        return all;
+    }
+
+    /** Chưa điền email hỗ trợ ở system_setting thì dùng địa chỉ gửi. */
+    private String supportEmail() {
+        Object configured = settings.json(ABOUT_SETTING, Map.class).map(m -> m.get("supportEmail")).orElse(null);
+        if (configured instanceof String s && !s.isBlank()) {
+            return s.trim();
         }
-        raw = raw.replace("\r\n", "\n");
-        int nl = raw.indexOf('\n');
-        return new String[] {raw.substring(0, nl).trim(), raw.substring(nl + 1).trim()};
+        String from = properties.sender();
+        try {
+            return from == null || from.isBlank() ? "" : new InternetAddress(from).getAddress();
+        } catch (AddressException ex) {
+            return from;
+        }
+    }
+
+    @PreDestroy
+    void shutdown() throws InterruptedException {
+        background.shutdown();
+        background.awaitTermination(SHUTDOWN_WAIT_SECONDS, TimeUnit.SECONDS);
     }
 }

@@ -13,7 +13,7 @@ export interface AdminMe {
 /** Chỉ Admin đang hoạt động mới được vào portal (UC-15 bước 2, SEC-3). */
 export const isActiveAdmin = (me: Pick<AdminMe, 'role' | 'status'>) => me.role === 'admin' && me.status === 'active'
 
-/** Port gọi backend cho xác thực Admin (hiện thực: ApiAuthRepository hoặc MockAuthRepository). */
+/** Port gọi backend cho xác thực Admin (hiện thực: ApiAuthRepository; chế độ mock chạy trên server giả `mockAuthServer`). */
 export interface AuthRepository {
   /** POST /auth/login. Lỗi ném ApiRequestError. */
   login(email: string, password: string): Promise<SessionTokens>

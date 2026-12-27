@@ -19,9 +19,10 @@ const repo = (fail = false): OnboardingRepository => ({
   getStatus: async () => ({ onboardingStatus: 'surveyPending', orientedLevel: null, cefrLevel: null }),
   submitSurvey: async () => {
     if (fail) throw new Error('offline');
-    return { mappedLevel: 'B1' };
+    return { orientedLevel: 'B1', nextStep: 'placement' };
   },
   startFromBeginning: async () => ({ onboardingStatus: 'done', orientedLevel: null, cefrLevel: 'A1' }),
+  getSurveyAnswers: async () => null,
 });
 
 function setup(fail = false) {

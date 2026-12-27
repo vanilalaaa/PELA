@@ -1,9 +1,10 @@
 import { useCallback, useEffect } from 'react';
 import { onlineManager } from '@tanstack/react-query';
-import type { LoginInput } from '../../features/auth/application';
-import { onboardingEntry } from '../../features/onboarding/application/onboardingUseCases';
+import type { LoginInput, Me } from '../../features/auth/application';
 import { infrastructure, onSessionExpired, sessionSnapshots } from '../container';
 import { bootstrapSession, isSessionRejected } from './bootstrapSession';
+import { completeSignIn } from './completeSignIn';
+import { logoutSession } from './logoutSession';
 import { useUseCases } from '../UseCasesContext';
 import { useSession } from './sessionStore';
 
@@ -60,6 +61,8 @@ export function useSessionBootstrap() {
     // Lưu ảnh chụp khi tài khoản hoặc bước onboarding đổi; đăng xuất thì xoá.
     const unsubscribeStore = useSession.subscribe((state, prev) => {
       if (state.status === 'signedOut' && prev.status !== 'signedOut') void sessionSnapshots.clear().catch(() => undefined);
+      // Đăng xuất, xóa tài khoản, phiên hết hạn: quên tài khoản Google đã chọn để lần sau được chọn lại.
+      if (state.status === 'signedOut' && prev.status === 'signedIn') void auth.signOutGoogle();
       if (state.status === 'signedIn' && state.me && (state.me !== prev.me || state.onboardingEntry !== prev.onboardingEntry)) {
         void sessionSnapshots.save({ me: state.me, onboardingEntry: state.onboardingEntry }).catch(() => undefined);
       }
@@ -78,24 +81,53 @@ export function useSessionBootstrap() {
 
 /** Hành động đăng nhập/đăng xuất dùng ở màn; lỗi (ApiRequestError) ném lại cho màn hiển thị. */
 export function useSessionActions() {
-  const { auth, onboarding } = useUseCases();
+  const { auth, onboarding, push } = useUseCases();
 
-  const login = useCallback(
-    async (input: LoginInput, remember = true) => {
-      const me = await auth.login(input, { remember });
-      const status = await onboarding.getStatus();
-      useSession.getState().signIn(me, onboardingEntry(status));
+  const finish = useCallback(
+    async (signIn: () => Promise<Me | null>, forgetAccount?: (error: unknown) => Promise<void>) => {
+      const done = await completeSignIn({
+        signIn,
+        getOnboardingStatus: () => onboarding.getStatus(),
+        clearTokens: () => infrastructure.tokenStore.clear(),
+        forgetAccount,
+      });
+      if (done) {
+        // Lần đăng xuất trước đã khóa việc gửi thiết bị; đăng nhập xong thì mở lại.
+        push.reopen();
+        useSession.getState().signIn(done.me, done.onboardingEntry);
+      }
     },
-    [auth, onboarding],
+    [onboarding, push],
   );
 
-  const logout = useCallback(async () => {
-    try {
-      await auth.logout();
-    } finally {
-      useSession.getState().signOut();
-    }
-  }, [auth]);
+  const login = useCallback((input: LoginInput, remember = true) => finish(() => auth.login(input, { remember })), [auth, finish]);
 
-  return { login, logout, completeOnboarding: useSession.getState().completeOnboarding };
+  /** Đăng nhập Google (UC-01 3.0): người dùng hủy thì không đổi gì; người mới vào khảo sát như đăng nhập thường. */
+  const loginWithGoogle = useCallback(
+    (remember = true) => finish(() => auth.loginWithGoogle({ remember }), (error) => auth.forgetGoogleAfterFailure(error)),
+    [auth, finish],
+  );
+
+  /** `allDevices`: người dùng chọn "Đăng xuất trên mọi thiết bị" (Auth.Logout.MultiDevice). */
+  const logout = useCallback(
+    (allDevices = false) =>
+      logoutSession(
+        {
+          // Còn token phiên: báo server thôi gửi push về máy này (UC-27). Lỗi không chặn đăng xuất; chờ tối đa vài giây.
+          unregisterPush: () => push.unregister(),
+          logout: (all) => auth.logout(all),
+          // Đăng xuất mọi thiết bị lỗi thì máy này vẫn đăng nhập: mở lại và gửi lại thiết bị đã bỏ đăng ký ở trên.
+          restorePush: async () => {
+            push.reopen();
+            const userId = useSession.getState().me?.userId;
+            if (userId) await push.syncDevice(userId);
+          },
+          signOut: () => useSession.getState().signOut(),
+        },
+        allDevices,
+      ),
+    [auth, push],
+  );
+
+  return { login, loginWithGoogle, logout, completeOnboarding: useSession.getState().completeOnboarding };
 }

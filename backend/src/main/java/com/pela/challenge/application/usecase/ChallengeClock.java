@@ -27,12 +27,16 @@ class ChallengeClock {
     }
 
     LocalDate today(UUID userId) {
+        return dateOf(userId, clock.now());
+    }
+
+    LocalDate dateOf(UUID userId, Instant at) {
         ZoneId zone;
         try {
             zone = ZoneId.of(users.currentUser(userId).timezone());
         } catch (Exception e) {
             zone = FALLBACK_ZONE;
         }
-        return LocalDate.ofInstant(clock.now(), zone);
+        return LocalDate.ofInstant(at, zone);
     }
 }

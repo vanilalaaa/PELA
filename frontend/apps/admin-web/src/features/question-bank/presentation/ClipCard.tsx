@@ -14,10 +14,12 @@ import { addLine, addQuestion, anchorId, cardId, removeLine, removeQuestion, set
 const questionTextId = (index: number, qi: number, row: number | null) => (row === null ? `clip-${index}-q${qi}-text` : anchorId(index, 'text_en', row))
 
 export interface ClipCardProps {
-  /** `saved`: bài nghe đã lưu: không có Xóa/Xử lý lại, topic và level cố định, không thêm/bớt câu hỏi. */
+  /** `saved`: bài nghe đã lưu: không có Xóa/Xử lý lại, không thêm/bớt câu hỏi; đổi được topic và level (API-40). */
   variant?: 'job' | 'saved'
   /** Nút ở đầu thẻ (vd. Ngừng sử dụng) khi `variant = saved`. */
   headerActions?: ReactNode
+  /** Ghi chú dưới hàng tiêu đề, topic, level (vd. cảnh báo đổi level phải tạo lại audio); gắn vào ô level qua `aria-describedby`. */
+  metaNote?: ReactNode
   index: number
   total: number
   draft: ListeningClipDraft
@@ -33,7 +35,8 @@ export interface ClipCardProps {
   audioError: string | null
   onChange: (next: ListeningClipDraft) => void
   onDelete: () => void
-  onReprocess: () => void
+  /** Không truyền thì không có nút "Xử lý lại" (chế độ API: không có trong thiết kế). */
+  onReprocess?: () => void
   onGenerate: () => void
   onAudioError: () => void
 }
@@ -54,7 +57,7 @@ export function ClipCard(p: ClipCardProps) {
         <h2 className="font-display text-heading font-bold text-gray-900">{saved ? draft.title : t('listening.clip.heading', { n: index + 1, code: draft.clipCode })}</h2>
         <div className="ml-auto flex items-center gap-2">
           {saved ? p.headerActions : null}
-          {saved ? null : <Button variant="ghost" size="sm" aria-label={t('listening.clip.reprocessAria', { n: index + 1 })} disabled={p.locked} onClick={p.onReprocess}>
+          {saved || !p.onReprocess ? null : <Button variant="ghost" size="sm" aria-label={t('listening.clip.reprocessAria', { n: index + 1 })} disabled={p.locked} onClick={p.onReprocess}>
             {t('listening.clip.reprocess')}
           </Button>}
           {saved ? null : <Button variant="destructive-soft" size="sm" aria-label={t('listening.clip.deleteAria', { n: index + 1 })} disabled={p.locked || p.total <= 1} title={p.total <= 1 ? t('listening.clip.onlyOne') : undefined} onClick={p.onDelete}>
@@ -72,7 +75,7 @@ export function ClipCard(p: ClipCardProps) {
           </div>
           <div className="flex flex-col gap-1.5">
             <label htmlFor={anchorId(index, 'topic', draft.row)} className={label}>{t('listening.clip.topic')}</label>
-            <Input id={anchorId(index, 'topic', draft.row)} disabled={saved} aria-describedby={saved ? `meta-fixed-${index}` : undefined} list={`topics-${index}`} value={draft.topic} invalid={invalid('topic', draft.row)} onChange={(e) => set({ ...draft, topic: e.target.value })} />
+            <Input id={anchorId(index, 'topic', draft.row)} list={`topics-${index}`} value={draft.topic} invalid={invalid('topic', draft.row)} onChange={(e) => set({ ...draft, topic: e.target.value })} />
             <datalist id={`topics-${index}`}>
               {p.topics.map((topic) => (
                 <option key={topic} value={topic}>
@@ -83,7 +86,7 @@ export function ClipCard(p: ClipCardProps) {
           </div>
           <div className="flex flex-col gap-1.5">
             <label htmlFor={anchorId(index, 'cefr_level', draft.row)} className={label}>{t('listening.clip.level')}</label>
-            <select id={anchorId(index, 'cefr_level', draft.row)} disabled={saved} aria-describedby={saved ? `meta-fixed-${index}` : undefined} className={selectClass} aria-invalid={invalid('cefr_level', draft.row) || undefined} value={draft.cefrLevel} onChange={(e) => set({ ...draft, cefrLevel: e.target.value })}>
+            <select id={anchorId(index, 'cefr_level', draft.row)} aria-describedby={p.metaNote ? `meta-note-${index}` : undefined} className={selectClass} aria-invalid={invalid('cefr_level', draft.row) || undefined} value={draft.cefrLevel} onChange={(e) => set({ ...draft, cefrLevel: e.target.value })}>
               {!(LISTENING_CEFR_LEVELS as readonly string[]).includes(draft.cefrLevel) ? <option value={draft.cefrLevel}>{draft.cefrLevel}</option> : null}
               {LISTENING_CEFR_LEVELS.map((l) => (
                 <option key={l} value={l}>
@@ -92,10 +95,10 @@ export function ClipCard(p: ClipCardProps) {
               ))}
             </select>
           </div>
-          {saved ? (
-            <p id={`meta-fixed-${index}`} className="col-span-3 -mt-2 text-caption font-bold text-gray-500">
-              {t('listening.clip.metaFixed')}
-            </p>
+          {p.metaNote ? (
+            <div id={`meta-note-${index}`} className="col-span-3 -mt-2">
+              {p.metaNote}
+            </div>
           ) : null}
         </div>
 

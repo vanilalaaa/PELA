@@ -29,9 +29,11 @@ public class JdbcLevelProgressAdapter implements LevelProgressPort {
 
     @Override
     public void save(UUID userId, Map<CefrLevel, String> statuses) {
-        statuses.forEach((level, status) -> jdbc.update("""
+        jdbc.batchUpdate("""
                 INSERT INTO level_progress (user_id, cefr_level, status) VALUES (?, ?, ?)
                 ON CONFLICT (user_id, cefr_level) DO UPDATE SET status = EXCLUDED.status
-                """, userId, level.name(), status));
+                """, statuses.entrySet().stream().map(e -> new Object[] {
+                        userId, e.getKey().name(), e.getValue()})
+                        .toList());
     }
 }

@@ -254,7 +254,9 @@ export function createFakeServer(options: FakeServerOptions = {}): FakeServer {
     const userId = bearer ? sessions.userOf(bearer) : null;
     if (!entry.isPublic && !userId) return fail(401, 'INVALID_TOKEN', { message: 'Missing or expired access token' });
 
-    const text = request.method === 'GET' ? '' : await request.text();
+    // Tải file (multipart) không phải JSON: handler chỉ cần biết có file, nội dung không đọc được ở fetch giả.
+    const multipart = (request.headers.get('Content-Type') ?? '').startsWith('multipart/form-data');
+    const text = request.method === 'GET' || multipart ? '' : await request.text();
     let body: unknown;
     if (text) {
       try {

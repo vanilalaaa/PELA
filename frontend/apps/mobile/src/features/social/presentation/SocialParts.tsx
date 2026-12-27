@@ -83,6 +83,9 @@ export function RowCard({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** Lỗi có câu riêng ở `friends.error.*`; loại khác dùng câu chung. */
+const TOAST_ERRORS: readonly string[] = ['duplicate', 'notFound', 'alreadyFriends', 'requestHandled', 'notAllowed'];
+
 /** Dịch ToastKey của VM thành toast (success mint / warn coral). */
 export function SocialToastView({
   toast,
@@ -101,11 +104,7 @@ export function SocialToastView({
     toast.key === 'error'
       ? toast.error === 'offline'
         ? t('friends.write')
-        : toast.error === 'duplicate'
-          ? t('friends.error.duplicate')
-          : toast.error === 'notFound'
-            ? t('friends.error.notFound')
-            : t('friends.error.unknown')
+        : t(`friends.error.${TOAST_ERRORS.includes(toast.error) ? toast.error : 'unknown'}`)
       : toast.key === 'accepted' || toast.key === 'nowFriends'
         ? t(`friends.toast.${toast.key}`, { name: toast.name })
         : t(`friends.toast.${toast.key}`);

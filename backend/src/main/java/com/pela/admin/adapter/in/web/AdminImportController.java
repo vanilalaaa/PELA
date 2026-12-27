@@ -2,8 +2,9 @@ package com.pela.admin.adapter.in.web;
 
 import com.pela.admin.application.port.in.ListeningImportJobUseCase;
 import com.pela.admin.application.port.in.RoadmapImportJobUseCase;
+import com.pela.admin.application.port.in.WritingImportJobUseCase;
+import com.pela.shared.domain.exception.ValidationFailedException;
 import com.pela.admin.application.port.in.ListeningImportJobUseCase.AudioPreview;
-import com.pela.admin.application.port.in.ListeningImportJobUseCase.JobView;
 import com.pela.admin.application.port.in.ListeningImportJobUseCase.SaveResult;
 import com.pela.admin.application.port.in.ListeningImportJobUseCase.UploadCommand;
 import com.pela.listening.application.port.in.ListeningDrafts.ClipDraft;
@@ -45,10 +46,25 @@ public class AdminImportController {
 
     private final ListeningImportJobUseCase imports;
     private final RoadmapImportJobUseCase roadmap;
+    private final WritingImportJobUseCase writing;
 
-    public AdminImportController(ListeningImportJobUseCase imports, RoadmapImportJobUseCase roadmap) {
+    public AdminImportController(ListeningImportJobUseCase imports, RoadmapImportJobUseCase roadmap,
+            WritingImportJobUseCase writing) {
         this.imports = imports;
         this.roadmap = roadmap;
+        this.writing = writing;
+    }
+
+    /** API-34: tệp Writing đã tải lên signed URL ({@code POST /admin/uploads}); 202, theo dõi bằng GET. */
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public WritingImportJobDto createFromUpload(@CurrentUserId UUID adminId,
+            @Valid @RequestBody UploadedFileRequest request) {
+        if (!WritingImportJobUseCase.KIND.equals(request.kind())) {
+            throw new ValidationFailedException("UNSUPPORTED_IMPORT_KIND",
+                    "Only writing_file imports are created from an uploaded object", null);
+        }
+        return WritingImportJobDto.of(writing.create(adminId, request.objectPath(), request.fileName()));
     }
 
     /** 202: job queued, xử lý nền; theo dõi bằng GET /v1/admin/imports/{jobId}. */
@@ -64,13 +80,29 @@ public class AdminImportController {
     }
 
     @GetMapping("/{jobId}")
-    public JobView get(@PathVariable UUID jobId) {
+    public Object get(@PathVariable UUID jobId) {
+        if (writing.isWritingJob(jobId)) {
+            return WritingImportJobDto.of(writing.get(jobId));
+        }
         return imports.get(jobId);
     }
 
+    /** Listening gửi {@code clips}; Writing gửi {@code items} (API-35). */
     @PatchMapping("/{jobId}/preview")
-    public JobView updatePreview(@CurrentUserId UUID adminId, @PathVariable UUID jobId,
+    public Object updatePreview(@CurrentUserId UUID adminId, @PathVariable UUID jobId,
             @Valid @RequestBody PreviewRequest request) {
+        if (writing.isWritingJob(jobId)) {
+            if (request.items() == null) {
+                throw new ValidationFailedException("VALIDATION_FAILED", "items is required",
+                        List.of(java.util.Map.of("field", "items", "code", "REQUIRED")));
+            }
+            return WritingImportJobDto.of(writing.updatePreview(adminId, jobId,
+                    request.items().stream().map(WritingImportJobDto.Item::toDomain).toList()));
+        }
+        if (request.clips() == null) {
+            throw new ValidationFailedException("VALIDATION_FAILED", "clips is required",
+                    List.of(java.util.Map.of("field", "clips", "code", "REQUIRED")));
+        }
         return imports.updatePreview(adminId, jobId, request.clips());
     }
 
@@ -81,7 +113,11 @@ public class AdminImportController {
     }
 
     @PostMapping("/{jobId}/save")
-    public SaveResult save(@CurrentUserId UUID adminId, @PathVariable UUID jobId) {
+    public Object save(@CurrentUserId UUID adminId, @PathVariable UUID jobId) {
+        if (writing.isWritingJob(jobId)) {
+            WritingImportJobUseCase.SaveResult r = writing.save(adminId, jobId);
+            return java.util.Map.of("jobId", r.jobId(), "itemIds", r.itemIds());
+        }
         return imports.save(adminId, jobId);
     }
 
@@ -109,6 +145,10 @@ public class AdminImportController {
                 .body(body);
     }
 
-    public record PreviewRequest(@NotNull List<ClipDraft> clips) {
+    /** Đúng một trong hai: {@code clips} (Listening) hoặc {@code items} (Writing). */
+    public record PreviewRequest(List<ClipDraft> clips, @Valid List<WritingImportJobDto.Item> items) {
+    }
+
+    public record UploadedFileRequest(@NotNull String kind, @NotNull String objectPath, String fileName) {
     }
 }

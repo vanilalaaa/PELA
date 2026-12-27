@@ -9,6 +9,26 @@ export function isAlreadyTaken(error: unknown): boolean {
   return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === PLACEMENT_ALREADY_TAKEN;
 }
 
+/**
+ * Lỗi khi bắt đầu bài kiểm tra xếp lớp (`POST /placement-test/start`, `/start-from-beginning`):
+ * 409 SURVEY_REQUIRED → về khảo sát; 409 PLACEMENT_NOT_REQUIRED → đã có bậc, vào học; 503 PLACEMENT_UNAVAILABLE → chưa đủ câu hỏi.
+ * Mã khác và mã lạ dùng câu chung.
+ */
+export type PlacementStartError = 'network' | 'unknown' | 'surveyRequired' | 'notRequired' | 'unavailable';
+
+export function placementStartError(error: unknown): PlacementStartError {
+  const e = error as { status?: unknown; code?: unknown } | null;
+  if (e?.status === 0) return 'network';
+  if (e?.code === 'SURVEY_REQUIRED') return 'surveyRequired';
+  if (e?.code === 'PLACEMENT_NOT_REQUIRED') return 'notRequired';
+  if (e?.code === 'PLACEMENT_UNAVAILABLE') return 'unavailable';
+  return 'unknown';
+}
+
+/** Nút kèm lỗi: SURVEY_REQUIRED → "Làm khảo sát", PLACEMENT_NOT_REQUIRED → "Vào học"; lỗi khác không có nút. */
+export const placementFollowUp = (error: PlacementStartError | null): 'survey' | 'home' | null =>
+  error === 'surveyRequired' ? 'survey' : error === 'notRequired' ? 'home' : null;
+
 export interface PlacementUseCases {
   /** Lượt dở trên máy của tài khoản (null nếu không có / hỏng). */
   resume(userId: string): Promise<PlacementProgress | null>;

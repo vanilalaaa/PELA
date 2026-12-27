@@ -19,18 +19,36 @@ spring:
       # Trần kỹ thuật; giới hạn thật theo loại file đọc từ system_setting import.max_*_mb (MNT-3)
       max-file-size: 10MB
       max-request-size: 10MB
+  task:
+    scheduling:
+      pool:
+        # Mặc định 1 luồng: chấm Writing chờ AI sẽ chặn nhắc học, bảng xếp hạng và các job khác
+        size: 3
   security:
     oauth2:
       resourceserver:
         jwt:
           issuer-uri: ${SUPABASE_JWT_ISSUER}
           jwk-set-uri: ${SUPABASE_JWKS_URL}
+          # Supabase JWT Signing Keys ký bằng ES256; không khai thì Spring chỉ nhận RS256 và trả 401 (API-81)
+          jws-algorithms: ES256
 
 management:
   endpoints:
     web:
       exposure:
         include: health
+  endpoint:
+    health:
+      # Chỉ trạng thái từng thành phần. Không dùng when-authorized: learner đã đăng nhập cũng được coi là authorized
+      show-components: always
+      show-details: never
+      probes:
+        # /actuator/health/liveness không phụ thuộc DB, mail, Storage: dùng cho Docker và nền tảng deploy
+        enabled: true
+  health:
+    diskspace:
+      enabled: false # chi tiết có đường dẫn thư mục của máy chủ
 
 # Swagger UI / OpenAPI sinh tự động: tắt mặc định, profile dev bật lại.
 # Hợp đồng API chính thức vẫn là docs/api/openapi.yaml.
@@ -41,6 +59,9 @@ springdoc:
     enabled: false
 
 pela:
+  cors:
+    # Origin của admin-web, cách nhau bởi dấu phẩy (vd https://admin.example.com). Trống = chặn mọi origin khác
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}
   # SMTP gửi OTP và email thông báo (ADR 0013, C11). SMTP_HOST trống = chỉ ghi log, không gửi
   mail:
     host: ${SMTP_HOST:}
@@ -48,6 +69,9 @@ pela:
     username: ${SMTP_USERNAME:}
     password: ${SMTP_PASSWORD:}
     from: ${MAIL_FROM:}
+    # Ảnh trong email: thư mục công khai (docs/email/README.md); logo trống = mascot-badge.png trong thư mục đó
+    asset-url: ${MAIL_ASSET_URL:${SUPABASE_URL:}/storage/v1/object/public/vocabulary-media/brand/email}
+    logo-url: ${MAIL_LOGO_URL:}
   jobs:
     enabled: true
     # UC-16 A2: mở khoá tài khoản có suspended_until đã qua (mỗi 15 phút)
@@ -58,14 +82,29 @@ pela:
     auth-ban-sync-delay: PT1M
     # DI-7, K29: xoá lại ảnh báo lỗi của báo cáo đã đóng khi lần trước Storage lỗi
     screenshot-cleanup-delay: PT15M
+    # UC-31: xoá ảnh chụp tải lên quá report.screenshot_unused_days ngày mà không báo cáo nào dùng (mặc định 04:45 mỗi ngày)
+    unused-screenshot-purge-cron: "0 45 4 * * *"
     # Dọn reset token quá hạn và thu hồi phiên khôi phục (khoảng nghỉ giữa 2 lần chạy)
     password-reset-cleanup-delay: PT1M
     # BR-25: hết hạn cache đề Writing do AI tạo quá 30 ngày (mặc định 03:30 mỗi ngày)
     rag-cache-expiry-cron: "0 30 3 * * *"
     # DI-4: xoá bản thua của xung đột đồng bộ quá sync.conflict_retention_days ngày (mặc định 03:45 mỗi ngày)
     sync-conflict-purge-cron: "0 45 3 * * *"
-    # Nhận job nhập Listening còn queued (khoảng nghỉ giữa 2 lần chạy)
+    # DI-2: xoá sync_log quá sync.log_retention_days và dấu xoá quá sync.tombstone_retention_days (mặc định 03:50)
+    sync-log-purge-cron: "0 50 3 * * *"
+    # Nhận job nhập (Listening, lộ trình, tệp Writing) còn queued (khoảng nghỉ giữa 2 lần chạy)
     import-queue-delay: PT1M
+    # RetryPendingGradings (Bảng 3.6): chấm bài pending/retry_queued đã tới next_retry_at, mỗi phút
+    writing-grading-delay: PT60S
+    # DI-9: xoá tệp nguồn của job nhập quá import.source_retention_days ngày (mặc định 04:30 mỗi ngày)
+    import-source-purge-cron: "0 30 4 * * *"
+    # DI-9: xoá WAV nháp còn sót của job nhập đã lưu hoặc huỷ (khoảng nghỉ giữa 2 lần chạy)
+    import-draft-audio-purge-delay: PT15M
+    # DI-6: xoá thông báo trong app quá notification.retention_days ngày (mặc định 04:00 mỗi ngày)
+    notification-purge-cron: "0 0 4 * * *"
+    # DI-7: xoá báo cáo người dùng / báo cáo sự cố đã đóng quá report.closed_retention_days ngày (mặc định 05:00, 05:05)
+    user-report-purge-cron: "0 0 5 * * *"
+    app-report-purge-cron: "0 5 5 * * *"
     # BR-12: kiểm tra mỗi phút; chỉ tính lại leaderboard_entry khi quá system_setting leaderboard.recompute_minutes
     leaderboard-check-delay: PT1M
     # CI-2: nhắc học hằng ngày và "sắp mất streak" theo giờ local (mỗi loại tối đa 1 lần/ngày/learner)
@@ -84,8 +123,13 @@ pela:
     # TTS: speech_config (theo hướng dẫn) hoặc structured_speech_config (theo tham chiếu); tạm thời, chờ test external
     tts-variant: ${GEMINI_TTS_VARIANT:SPEECH_CONFIG}
     connect-timeout: PT5S
-    # Chờ tối đa cho embedding/TTS; LLM dùng timeout do use case truyền vào
-    request-timeout: PT60S
+  # Push Android qua FCM HTTP v1 (SI-4). Trống = chỉ ghi log, không gửi
+  fcm:
+    # Đường dẫn tệp service account JSON của Firebase; để tệp ngoài repo
+    service-account-path: ${FCM_SERVICE_ACCOUNT_PATH:}
+    base-url: https://fcm.googleapis.com
+    # Máy tắt quá lâu thì bỏ push (nhắc học của hôm qua không còn đúng)
+    ttl: PT6H
   content-filter:
     # Danh sách từ cấm (BR-15), mỗi dòng một từ/cụm từ
     files: classpath:content-filter/blocklist-en.txt,classpath:content-filter/blocklist-vi.txt

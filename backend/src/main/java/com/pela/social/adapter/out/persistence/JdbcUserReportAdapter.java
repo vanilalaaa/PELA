@@ -127,6 +127,22 @@ public class JdbcUserReportAdapter implements UserReportPort {
                 """, adminId, Timestamp.from(at), reportId) == 1;
     }
 
+    @Override
+    public int deleteClosedBefore(Instant before) {
+        return jdbc.update("DELETE FROM user_report WHERE status <> 'open' AND resolved_at < ?", Timestamp.from(before));
+    }
+
+    @Override
+    public java.util.Map<UUID, UUID> targets(java.util.Collection<UUID> reportIds) {
+        java.util.Map<UUID, UUID> targets = new java.util.HashMap<>();
+        jdbc.query("SELECT report_id, target_id FROM user_report WHERE report_id = ANY (?)",
+                ps -> ps.setArray(1, ps.getConnection().createArrayOf("uuid", reportIds.toArray())),
+                rs -> {
+                    targets.put(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class));
+                });
+        return targets;
+    }
+
     private static AdminRow mapRow(ResultSet rs, int i) throws SQLException {
         Timestamp resolved = rs.getTimestamp("resolved_at");
         Object days = rs.getObject("ban_days");

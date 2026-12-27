@@ -6,13 +6,18 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pela.listening.application.port.in.ListeningClipAdminUseCase.ClipSummary;
 import com.pela.listening.application.port.out.ListeningClipPort;
+import com.pela.shared.domain.exception.ConflictException;
+import com.pela.shared.domain.exception.NotFoundException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -36,6 +41,17 @@ public class JdbcListeningClipAdapter implements ListeningClipPort {
         this.tx = tx;
     }
 
+    @Override
+    public Map<UUID, String> titles(java.util.Collection<UUID> clipIds) {
+        Map<UUID, String> found = new java.util.HashMap<>();
+        jdbc.query("SELECT clip_id, title FROM listening_clip WHERE clip_id = ANY (?)",
+                ps -> ps.setArray(1, ps.getConnection().createArrayOf("uuid", clipIds.toArray())),
+                rs -> {
+                    found.put(rs.getObject(1, UUID.class), rs.getString(2));
+                });
+        return found;
+    }
+
     private static final String ADMIN_FILTER = """
              WHERE (CAST(? AS text) IS NULL OR c.status = ?)
                AND (CAST(? AS text) IS NULL OR c.topic = ?)
@@ -50,17 +66,33 @@ public class JdbcListeningClipAdapter implements ListeningClipPort {
         return all;
     }
 
+    /** Tên trường của client không bao giờ ghép vào SQL. */
+    private static String orderBy(String field, boolean ascending) {
+        String column = switch (field) {
+            case "title" -> "lower(c.title)";
+            case "topic" -> "lower(c.topic)";
+            case "cefrLevel" -> "c.cefr_level";
+            case "questionCount" -> "question_count";
+            case "durationSec" -> "c.duration_sec";
+            case "orderIndex" -> "c.order_index";
+            case "createdAt" -> "c.created_at";
+            default -> throw new IllegalArgumentException("Unknown sort field");
+        };
+        return " ORDER BY " + column + (ascending ? " ASC" : " DESC") + " NULLS LAST, c.clip_id";
+    }
+
     @Override
-    public List<ClipSummary> page(String status, String topic, String cefrLevel, String q, int offset, int limit) {
+    public List<ClipSummary> page(String status, String topic, String cefrLevel, String q, String sortField,
+            boolean ascending, int offset, int limit) {
         return jdbc.query("""
                 SELECT c.clip_id, c.title, c.topic, c.cefr_level, c.order_index, c.status, c.duration_sec,
-                       (SELECT count(*) FROM question_bank q WHERE q.clip_id = c.clip_id)::int,
-                       c.created_at, c.retired_at
+                       (SELECT count(*) FROM question_bank q WHERE q.clip_id = c.clip_id)::int AS question_count,
+                       c.created_at, c.retired_at, c.audio_url NOT LIKE 'pending://%'
                 FROM listening_clip c
-                """ + ADMIN_FILTER + " ORDER BY c.created_at DESC, c.clip_id LIMIT ? OFFSET ?",
+                """ + ADMIN_FILTER + orderBy(sortField, ascending) + " LIMIT ? OFFSET ?",
                 (rs, i) -> new ClipSummary(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
-                        rs.getString(4), rs.getInt(5), rs.getString(6), (Integer) rs.getObject(7), rs.getInt(8),
-                        rs.getTimestamp(9).toInstant(),
+                        rs.getString(4), rs.getInt(5), rs.getString(6), (Integer) rs.getObject(7), rs.getBoolean(11),
+                        rs.getInt(8), rs.getTimestamp(9).toInstant(),
                         rs.getTimestamp(10) == null ? null : rs.getTimestamp(10).toInstant()),
                 filterArgs(status, topic, cefrLevel, q, limit, offset));
     }
@@ -131,11 +163,8 @@ public class JdbcListeningClipAdapter implements ListeningClipPort {
     public int insert(NewClip clip) {
         return tx.execute(status -> {
             // Hai lần lưu đồng thời cùng topic + cấp không lấy trùng order_index
-            jdbc.query("SELECT pg_advisory_xact_lock(hashtext(?))", rs -> {
-            }, "listening_clip:" + clip.cefrLevel() + ":" + clip.topic());
-            Integer next = jdbc.queryForObject(
-                    "SELECT COALESCE(max(order_index), 0) + 1 FROM listening_clip WHERE cefr_level = ? AND topic = ?",
-                    Integer.class, clip.cefrLevel(), clip.topic());
+            lockGroups(new Group(clip.topic(), clip.cefrLevel()));
+            int next = nextIndex(new Group(clip.topic(), clip.cefrLevel()));
             jdbc.update("""
                     INSERT INTO listening_clip (clip_id, topic, title, cefr_level, order_index, audio_url, duration_sec,
                                                 transcript, voice_config, tts_model, audio_format, status,
@@ -158,6 +187,95 @@ public class JdbcListeningClipAdapter implements ListeningClipPort {
             }
             return next;
         });
+    }
+
+    private record Group(String topic, String cefrLevel) {
+        String lockKey() {
+            return "listening_clip:" + cefrLevel + ":" + topic;
+        }
+    }
+
+    /** Khoá theo một thứ tự cố định để hai lần chuyển nhóm ngược chiều nhau không khoá chéo. */
+    private void lockGroups(Group... groups) {
+        Arrays.stream(groups).map(Group::lockKey).distinct().sorted().forEach(key ->
+                jdbc.query("SELECT pg_advisory_xact_lock(hashtext(?))", rs -> {
+                }, key));
+    }
+
+    private int nextIndex(Group g) {
+        Integer next = jdbc.queryForObject(
+                "SELECT COALESCE(max(order_index), 0) + 1 FROM listening_clip WHERE cefr_level = ? AND topic = ?",
+                Integer.class, g.cefrLevel(), g.topic());
+        return next == null ? 1 : next;
+    }
+
+    private List<UUID> idsInOrder(Group g, boolean published) {
+        return jdbc.queryForList("""
+                SELECT clip_id FROM listening_clip
+                WHERE cefr_level = ? AND topic = ? AND (status = 'published') = ? ORDER BY order_index
+                """, UUID.class, g.cefrLevel(), g.topic(), published);
+    }
+
+    /** Ghi 1..n. Đổi sang số âm trước vì UNIQUE (cefr_level, topic, order_index) kiểm ngay từng dòng. */
+    private void writeOrder(Group g, List<UUID> ids) {
+        jdbc.update("UPDATE listening_clip SET order_index = -order_index WHERE cefr_level = ? AND topic = ?",
+                g.cefrLevel(), g.topic());
+        List<Object[]> rows = new ArrayList<>();
+        for (int i = 0; i < ids.size(); i++) {
+            rows.add(new Object[] {i + 1, ids.get(i)});
+        }
+        jdbc.batchUpdate("UPDATE listening_clip SET order_index = ? WHERE clip_id = ?", rows);
+    }
+
+    @Override
+    public Optional<List<UUID>> reorder(String topic, String cefrLevel, List<UUID> clipIds) {
+        Group group = new Group(topic, cefrLevel);
+        return tx.execute(status -> {
+            lockGroups(group);
+            List<UUID> before = idsInOrder(group, true);
+            if (before.isEmpty() || before.size() != clipIds.size() || !Set.copyOf(before).equals(new HashSet<>(clipIds))) {
+                return Optional.<List<UUID>>empty();
+            }
+            List<UUID> all = new ArrayList<>(clipIds);
+            all.addAll(idsInOrder(group, false));
+            writeOrder(group, all);
+            return Optional.of(before);
+        });
+    }
+
+    @Override
+    public void move(UUID clipId, String topic, String cefrLevel) {
+        Group target = new Group(topic, cefrLevel);
+        tx.executeWithoutResult(status -> {
+            Group source = groupOf(clipId);
+            lockGroups(source, target);
+            if (!groupOf(clipId).equals(source)) {
+                // Admin khác vừa chuyển bài này trong lúc chờ khoá
+                throw new ConflictException("CLIP_MOVED", "The clip was moved by another admin; reload and try again",
+                        null);
+            }
+            if (source.equals(target)) {
+                return;
+            }
+            jdbc.update("UPDATE listening_clip SET topic = ?, cefr_level = ?, order_index = ? WHERE clip_id = ?", topic,
+                    cefrLevel, nextIndex(target), clipId);
+            jdbc.update("UPDATE question_bank SET topic = ?, cefr_level = ? WHERE clip_id = ?", topic, cefrLevel, clipId);
+            writeOrder(source, jdbc.queryForList(
+                    "SELECT clip_id FROM listening_clip WHERE cefr_level = ? AND topic = ? ORDER BY order_index",
+                    UUID.class, source.cefrLevel(), source.topic()));
+        });
+    }
+
+    @Override
+    public void lockForEdit(UUID clipId) {
+        jdbc.query("SELECT pg_advisory_xact_lock(hashtext(?))", rs -> {
+        }, "listening_clip_edit:" + clipId);
+    }
+
+    private Group groupOf(UUID clipId) {
+        return jdbc.query("SELECT topic, cefr_level FROM listening_clip WHERE clip_id = ?",
+                (rs, i) -> new Group(rs.getString(1), rs.getString(2)), clipId).stream().findFirst()
+                .orElseThrow(() -> new NotFoundException("CLIP_NOT_FOUND", "Listening clip not found", null));
     }
 
     @Override

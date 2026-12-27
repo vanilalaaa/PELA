@@ -70,7 +70,7 @@ export function LessonResultScreen() {
           <Text style={[theme.typeScale.h1, styles.centerText, { color: theme.colors.textPrimary }]} accessibilityRole="header">
             {t('lesson.result.title')}
           </Text>
-          <Text style={[theme.typeScale.body, styles.centerText, { color: theme.colors.textTertiary }]}>{p.lessonTitle}</Text>
+          <Text style={[theme.typeScale.body, styles.centerText, { color: theme.colors.textTertiary }]}>{t('lesson.result.lessonName', { order: p.lessonOrder })}</Text>
           <View
             style={[styles.starPill, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface }]}
             accessible
@@ -80,7 +80,7 @@ export function LessonResultScreen() {
             <StarRating value={stars} max={5} size={28} />
           </View>
           <Text style={[theme.typeScale.captionBold, styles.centerText, { color: vm.server ? theme.colors.starFg : theme.colors.textTertiary }]}>
-            {vm.server ? t('lesson.result.added', { count: vm.server.starsAdded }) : t(vm.expired ? 'lesson.result.expired' : 'lesson.result.provisional')}
+            {vm.server ? t('lesson.result.added', { count: vm.server.starsAdded }) : t(vm.expired ? 'lesson.result.expired' : vm.rejected ? 'lesson.result.rejected' : 'lesson.result.provisional')}
           </Text>
         </View>
         <View style={styles.stats}>
@@ -90,7 +90,7 @@ export function LessonResultScreen() {
           </View>
           <View style={[styles.stat, { backgroundColor: theme.tones.sky.bg }]}>
             <Text style={[theme.typeScale.h1, { color: theme.tones.sky.fg }]}>{`${accuracy}%`}</Text>
-            <Text style={[theme.typeScale.captionBold, { color: theme.tones.sky.fg }]}>{t('lesson.result.accuracy')}</Text>
+            <Text style={[theme.typeScale.captionBold, { color: theme.tones.sky.fg, textAlign: 'center' }]} textBreakStrategy="simple">{t('lesson.result.accuracy')}</Text>
           </View>
         </View>
         <View style={[styles.kinds, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface }]}>

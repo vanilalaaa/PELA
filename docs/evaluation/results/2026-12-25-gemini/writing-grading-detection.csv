@@ -1,0 +1,4 @@
+metric,value,count
+detection_recall,0.993,137/138
+detection_precision,0.967,148/153
+clean_sentences_flagged,0.048,1/21

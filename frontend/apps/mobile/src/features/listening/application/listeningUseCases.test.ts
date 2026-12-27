@@ -1,3 +1,4 @@
+import type { OutboxFate } from '../../../core/application/outboxFate';
 import { describe, expect, it, vi } from 'vitest';
 import type { ListeningRepository } from './ListeningRepository';
 import type { ListeningContentCache, ListeningOutbox } from './ListeningStores';
@@ -35,6 +36,7 @@ function memoryStores() {
     pending: async () => [...rows.values()].filter((r) => r.status !== 'synced').map((r) => r.input),
     markSynced: async (_u, id, r) => void (results.set(id, r), (rows.get(id)!.status = 'synced')),
     markFailed: async (_u, id) => void (rows.get(id)!.status = 'failed'),
+    discard: async (_u, id) => void rows.delete(id),
     result: async (_u, id) => results.get(id) ?? null,
   };
   return { content, outbox, rows };
@@ -130,7 +132,7 @@ describe('nộp đáp án: outbox trước, rồi gửi (BR-13, BR-23)', () => {
     uc.onSynced((id) => synced.push(id));
     expect(await uc.submit('u1', clip, input, true)).toMatchObject({ kind: 'queued', error: { kind: 'unknown' } });
     expect(stores.rows.get('s1')?.status).toBe('failed');
-    expect(await uc.syncPending('u1')).toBe(1);
+    await uc.applySyncFate('u1', input, { kind: 'done', status: 'accepted', outcome: { starsEarned: 2 } });
     expect(submit).toHaveBeenLastCalledWith(input);
     expect(synced).toEqual(['s1']);
     expect(await uc.pendingCount('u1')).toBe(0);
@@ -143,16 +145,45 @@ describe('nộp đáp án: outbox trước, rồi gửi (BR-13, BR-23)', () => {
     expect(await uc.submit('u1', noKey, input, false)).toMatchObject({ kind: 'queued', provisional: null });
   });
 
-  it('syncPending không báo khi vẫn lỗi; hủy theo dõi thì không nhận nữa', async () => {
+  it.each([
+    ['retry', { kind: 'retry', code: 'INTERNAL_ERROR' } as OutboxFate],
+    ['unanswered', { kind: 'unanswered' } as OutboxFate],
+  ])('sync push %s: giữ trong hàng đợi (failed), không gọi server, không báo', async (_name, fate) => {
+    const submit = vi.fn(async () => graded);
     const stores = memoryStores();
-    const uc = createListeningUseCases(repo({ submit: async () => Promise.reject(offlineErr) }), stores);
+    const uc = createListeningUseCases(repo({ submit }), stores);
+    const seen: string[] = [];
+    uc.onSynced((id) => seen.push(id));
+    await uc.submit('u1', clip, input, false);
+    await uc.applySyncFate('u1', input, fate);
+    expect(stores.rows.get('s1')?.status).toBe('failed');
+    expect(submit).not.toHaveBeenCalled();
+    expect(seen).toEqual([]);
+  });
+
+  it('sync push xong nhưng lấy kết quả đầy đủ lỗi: giữ lại, không báo; hủy theo dõi thì không nhận nữa', async () => {
+    const submit = vi.fn<ListeningRepository['submit']>().mockRejectedValueOnce(offlineErr).mockResolvedValue(graded);
+    const stores = memoryStores();
+    const uc = createListeningUseCases(repo({ submit }), stores);
     const seen: string[] = [];
     const off = uc.onSynced((id) => seen.push(id));
     await uc.submit('u1', clip, input, false);
-    expect(await uc.syncPending('u1')).toBe(0);
+    const done: OutboxFate = { kind: 'done', status: 'duplicate', outcome: null };
+    await uc.applySyncFate('u1', input, done);
     expect(seen).toEqual([]);
-    off();
     expect(await uc.pendingCount('u1')).toBe(1);
+    off();
+    await uc.applySyncFate('u1', input, done);
+    expect(seen).toEqual([]);
+    expect(await uc.pendingCount('u1')).toBe(0);
+  });
+
+  it('sync push từ chối vĩnh viễn: bỏ khỏi hàng đợi', async () => {
+    const stores = memoryStores();
+    const uc = createListeningUseCases(repo(), stores);
+    await uc.submit('u1', clip, input, false);
+    await uc.applySyncFate('u1', input, { kind: 'drop', code: 'OFFLINE_SESSION_EXPIRED', details: null });
+    expect(await uc.pendingCount('u1')).toBe(0);
   });
 });
 

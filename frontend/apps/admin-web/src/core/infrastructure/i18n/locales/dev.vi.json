@@ -13,6 +13,8 @@
     "toast": "Toast",
     "toastSuccess": "Toast thành công",
     "toastError": "Toast lỗi",
+    "copyButton": "Nút sao chép",
+    "copySample": "learner@example.com",
     "button": "Button",
     "buttonLoading": "Đang xử lý",
     "buttonDisabled": "Vô hiệu",

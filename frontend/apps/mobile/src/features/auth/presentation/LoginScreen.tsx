@@ -13,7 +13,6 @@ import {
   PasswordField,
   Screen,
   ScreenHeader,
-  SocialButton,
   Tooltip,
 } from '../../../core/ui/components';
 import { PelaIcon, UIIcon } from '../../../core/ui/icons';
@@ -22,6 +21,8 @@ import type { AuthStackParamList } from '../../../app/navigation/types';
 import { AuthAlert } from './AuthAlert';
 import { AuthFooterLink } from './AuthFooterLink';
 import { OfflineNotice } from './OfflineNotice';
+import { GoogleSignInRow } from './GoogleSignInRow';
+import { useGoogleLogin } from './useGoogleLogin';
 import { useLoginViewModel } from './useLoginViewModel';
 
 /**
@@ -34,6 +35,8 @@ export function LoginScreen() {
   const nav = useNavigation<NativeStackNavigationProp<AuthStackParamList>>();
   const { params } = useRoute<RouteProp<AuthStackParamList, 'Login'>>();
   const vm = useLoginViewModel(params?.email ?? '');
+  // Google theo ô "Ghi nhớ đăng nhập" như đăng nhập email (Auth.Login.Remember).
+  const google = useGoogleLogin(() => vm.remember);
   const fieldError = (client?: string, server?: string) =>
     client ? t(`auth.validation.${client}`) : server && server !== 'highlight' ? t(`auth.validation.${server}`) : undefined;
 
@@ -117,9 +120,7 @@ export function LoginScreen() {
       </View>
       <Button label={t('auth.login')} size="lg" fullWidth loading={vm.submitting} onPress={() => void vm.submit()} testID="login-submit" />
       <DividerText label={t('auth.orContinueWith')} />
-      <View style={styles.row}>
-        <SocialButton provider="google" label="Google" disabled accessibilityLabel={t('auth.googleUnavailable')} />
-      </View>
+      <GoogleSignInRow google={google} testID="login-google" />
       <AuthFooterLink
         prompt={t('auth.loginScreen.noAccount')}
         action={t('auth.register')}
@@ -133,5 +134,4 @@ export function LoginScreen() {
 const styles = StyleSheet.create({
   optionsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 6 },
   rememberGroup: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  row: { flexDirection: 'row' },
 });

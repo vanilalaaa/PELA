@@ -1,12 +1,23 @@
 import type { FinalTestRepository } from './FinalTestRepository';
 import type { FinalTestProgressStore } from './FinalTestProgressStore';
 import { mergeWithServer, parseFinalTestProgress, toSubmitAnswers, type FinalTestProgress } from './finalTestProgress';
-import { FINAL_TEST_CONFLICT, type FinalTestResult, type FinalTestStatus } from './types';
+import { FINAL_TEST_CONFLICT, type FinalTestQuestion, type FinalTestResult, type FinalTestStatus } from './types';
 
 /** Số lượt còn lại (hiển thị); quyết định khoá/mở vẫn do server (BR-20). */
 export function attemptsLeft(status: FinalTestStatus): number {
   return status.locked ? 0 : Math.max(0, status.attemptsAllowed - status.attemptsUsed);
 }
+
+/** Khóa do trượt hết lượt (BR-20): chỉ khi đó có tiến độ sao mở khóa; lý do khác chỉ báo đang khóa. */
+export const FINAL_TEST_FAILED_LOCK = 'final_test_failed';
+export const isFailedLock = (status: Pick<FinalTestStatus, 'lockReason'>): boolean => status.lockReason === FINAL_TEST_FAILED_LOCK;
+
+/** Chưa học xong các bài của Topic: Final Test chưa mở (không phải khóa). */
+export const LESSONS_INCOMPLETE_LOCK = 'lessons_incomplete';
+export const isNotOpen = (status: Pick<FinalTestStatus, 'lockReason'>): boolean => status.lockReason === LESSONS_INCOMPLETE_LOCK;
+
+/** Câu nghe mà server không gửi audioUrl (API-63): vẫn hiện và chấm, chỉ không phát được. */
+export const audioMissing = (q: Pick<FinalTestQuestion, 'type' | 'audioUrl'>): boolean => q.type === 'listen_choose' && !q.audioUrl;
 
 export type FinalTestOutcome = 'passed' | 'retry' | 'locked';
 
@@ -20,6 +31,39 @@ export function outcome(result: Pick<FinalTestResult, 'passed' | 'status'>): Fin
 export function missingToPass(correct: number, total: number, passPercent: number): number {
   const need = Math.ceil((passPercent / 100) * total - 1e-9);
   return Math.max(need - correct, 0);
+}
+
+/** Lỗi khi bắt đầu Final Test (openapi: 409 FINAL_TEST_PASSED, LESSONS_INCOMPLETE, TOPIC_LOCKED; 423 FINAL_TEST_LOCKED; 503 FINAL_TEST_UNAVAILABLE). */
+export type FinalTestStartError = 'network' | 'passed' | 'lessonsIncomplete' | 'locked' | 'unavailable' | 'unknown';
+
+export function finalTestStartError(e: unknown): FinalTestStartError {
+  const err = e as { status?: number; code?: string } | null;
+  if (err?.status === 0) return 'network';
+  switch (err?.code) {
+    case 'FINAL_TEST_PASSED':
+      return 'passed';
+    case 'LESSONS_INCOMPLETE':
+      return 'lessonsIncomplete';
+    case 'TOPIC_LOCKED':
+    case 'FINAL_TEST_LOCKED':
+      return 'locked';
+    case 'FINAL_TEST_UNAVAILABLE':
+      return 'unavailable';
+    default:
+      return 'unknown';
+  }
+}
+
+/**
+ * Lỗi khi tải trạng thái Final Test (gồm `GET …/final-test/{attemptId}/result` của lượt trượt gần nhất): 409 ATTEMPT_IN_PROGRESS
+ * (lượt chưa nộp, còn hạn) có câu riêng. App chỉ lấy kết quả của lượt đã trượt nên mã này chỉ gặp khi dữ liệu lệch.
+ */
+export type FinalTestLoadError = 'network' | 'unknown' | 'attemptInProgress';
+
+export function finalTestLoadError(e: unknown): FinalTestLoadError {
+  const err = e as { status?: number; code?: string } | null;
+  if (err?.status === 0) return 'network';
+  return err?.code === 'ATTEMPT_IN_PROGRESS' ? 'attemptInProgress' : 'unknown';
 }
 
 export const isConflict = (e: unknown) =>

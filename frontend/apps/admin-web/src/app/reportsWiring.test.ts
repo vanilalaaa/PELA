@@ -46,29 +46,29 @@ describe('wireReports', () => {
     expect((await uc.getUser(another.reportId)).target.status).toBe('suspended')
   })
 
-  it('API: mọi lời gọi đi qua client thật với đúng đường dẫn; không có bỏ qua hàng loạt', async () => {
+  it('API: mọi lời gọi đi qua client thật với đúng đường dẫn và tham số openapi; có bỏ qua hàng loạt (API-33)', async () => {
     const calls: string[] = []
     const fetchFn = vi.fn(async (req: Request) => {
       calls.push(`${req.method} ${new URL(req.url).pathname}${new URL(req.url).search}`)
-      return new Response(JSON.stringify({ items: [], total: 0, counts: { open: 0, closed: 0 } }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      return new Response(JSON.stringify({ items: [], page: 1, limit: 20, total: 0, counts: { open: 0, closed: 0 } }), { status: 200, headers: { 'Content-Type': 'application/json' } })
     })
     const client = createPelaClient('https://api.example.test/v1', [], { fetch: fetchFn })
     const loadMock = vi.fn()
     const uc = await wireReports({ client, loadMock })
-    expect(uc.bulkIgnoreEnabled).toBe(false)
+    expect(uc.bulkIgnoreEnabled).toBe(true)
     await uc.listUser({ ...query, group: 'closed', reason: 'spam', from: '2026-12-01', to: '2026-12-03', sort: { field: 'createdAt', dir: 'desc' } })
     await uc.listApp({ group: 'open', category: 'bug', source: 'shake', from: null, to: null, sort: null, page: 2, pageSize: 20 })
     expect(loadMock).not.toHaveBeenCalled()
     const u1 = new URL(`https://x${calls[0]!.split(' ')[1]}`)
     expect(calls[0]!.startsWith('GET ')).toBe(true)
     expect(u1.pathname).toBe('/v1/admin/reports')
-    expect(Object.fromEntries(u1.searchParams)).toEqual({ status: 'closed', reason: 'spam', from: '2026-12-01T00:00:00+07:00', to: '2026-12-04T00:00:00+07:00', sort: 'createdAt:desc', page: '1', pageSize: '100' })
+    expect(Object.fromEntries(u1.searchParams)).toEqual({ status: 'closed', reason: 'spam', from: '2026-12-01', to: '2026-12-03', sort: 'createdAt:desc', include: 'counts', page: '1', limit: '100' })
     const u2 = new URL(`https://x${calls[1]!.split(' ')[1]}`)
     expect(u2.pathname).toBe('/v1/admin/app-reports')
-    expect(Object.fromEntries(u2.searchParams)).toEqual({ status: 'open', category: 'bug', source: 'shake', page: '2', pageSize: '20' })
-    // Gọi bỏ qua hàng loạt ở API thật bị từ chối ngay, không có request nào gửi đi (API-33).
+    expect(Object.fromEntries(u2.searchParams)).toEqual({ status: 'open', category: 'bug', source: 'shake', include: 'counts', page: '2', limit: '20' })
+    // API-33 đã có (PR #45): danh sách rỗng hoặc toàn report đã đóng thì không gửi request.
     const before = calls.length
-    await expect(uc.ignoreMany([])).rejects.toThrow()
+    expect(await uc.ignoreMany([])).toEqual({ done: 0, skipped: 0 })
     expect(calls).toHaveLength(before)
   })
 })

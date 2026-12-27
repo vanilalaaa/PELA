@@ -3,7 +3,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindo
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Avatar, Button, IconButton, ProgressBar, RankBadge, Screen, StarRating, StatPill } from '../../../core/ui/components';
+import { Avatar, Badge, Button, IconButton, ProgressBar, RankBadge, Screen, StarRating, StatPill } from '../../../core/ui/components';
 import { PelaIcon, UIIcon } from '../../../core/ui/icons';
 import { useTheme } from '../../../core/ui/theme';
 import { formatDayMonth } from '../../../core/ui/logic/dateFormat';
@@ -37,7 +37,7 @@ export function HomeScreen() {
 
   const header = (
     <View style={styles.header}>
-      <Avatar name={vm.initialSource || t('home.you')} tone="amber" size={48} />
+      <Avatar name={vm.initialSource || t('home.you')} tone="amber" size={48} source={vm.avatarUrl ? { uri: vm.avatarUrl } : undefined} />
       <View style={styles.flex}>
         <Text style={[theme.typeScale.h2, { color: theme.colors.textPrimary }]} accessibilityRole="header">
           {t(`home.greeting.${vm.dayPart}`, { name: vm.name ?? t('home.you') })}
@@ -46,13 +46,20 @@ export function HomeScreen() {
           {t('home.date', { weekday: weekdays[vm.now.getDay()] ?? '', date: formatDayMonth(vm.now, i18n.language) })}
         </Text>
       </View>
-      <IconButton
-        variant="ghost"
-        accessibilityLabel={t('home.notifications')}
-        renderIcon={(_c, size) => <PelaIcon name="Bell" size={size} />}
-        onPress={() => nav.navigate('NotificationInbox')}
-        testID="home-inbox"
-      />
+      <View>
+        <IconButton
+          variant="ghost"
+          accessibilityLabel={vm.unread > 0 ? t('home.notificationsUnread', { count: vm.unread }) : t('home.notifications')}
+          renderIcon={(_c, size) => <PelaIcon name="Bell" size={size} />}
+          onPress={() => nav.navigate('NotificationInbox')}
+          testID="home-inbox"
+        />
+        {vm.unread > 0 ? (
+          <View style={styles.bellBadge} pointerEvents="none">
+            <Badge count={vm.unread} ring testID="home-inbox-badge" />
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 
@@ -70,7 +77,7 @@ export function HomeScreen() {
     >
       {vm.stale ? <StaleNotice online={vm.online} onRetry={() => void vm.refresh()} /> : null}
       {vm.status === 'loading' || vm.status === 'offline' || vm.status === 'network' || vm.status === 'unknown' ? (
-        <LearningStateView kind={vm.status} onRetry={() => void vm.refresh()} retrying={vm.refreshing} />
+        <LearningStateView kind={vm.status} onRetry={() => void vm.refresh()} retrying={vm.refreshing} loadingLabel={t('learning.state.loading')} />
       ) : s ? (
         <>
           <View style={styles.chips}>
@@ -105,11 +112,13 @@ export function HomeScreen() {
               <Pressable
                 onPress={() => goRoadmap()}
                 accessibilityRole="button"
-                accessibilityLabel={t('home.progress.a11y', { tier, percent: vm.overallPercent })}
+                accessibilityLabel={vm.overallPercent === null ? t('home.progress.title', { tier }) : t('home.progress.a11y', { tier, percent: vm.overallPercent })}
                 style={[styles.progressCard, stacked ? styles.progressStacked : null, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface }]}
                 testID="home-progress"
               >
-                <ProgressRing percent={vm.overallPercent} accessibilityLabel={t('home.progress.ringA11y', { percent: vm.overallPercent })} />
+                {vm.overallPercent === null ? null : (
+                  <ProgressRing percent={vm.overallPercent} accessibilityLabel={t('home.progress.ringA11y', { percent: vm.overallPercent })} />
+                )}
                 <View style={[stacked ? styles.stretch : styles.flex, styles.gap8]}>
                   <View style={styles.row}>
                     <Text style={[theme.typeScale.micro, styles.upper, styles.flex, { color: theme.colors.textTertiary }]}>
@@ -146,7 +155,6 @@ export function HomeScreen() {
                       {t('home.continue.lesson', {
                         order: vm.continueLesson.lessonOrder,
                         count: vm.continueLesson.lessonCount,
-                        title: vm.continueLesson.lessonTitle,
                       })}
                     </Text>
                   </View>
@@ -206,20 +214,21 @@ function ChallengeCard({ card, onOpen, stacked }: { card: ChallengeCardData; onO
   const { t } = useTranslation();
   const theme = useTheme();
   const color = theme.colors.starFg;
+  const finished = card.state === 'done' || card.state === 'queued';
   const title =
-    card.state === 'done'
+    finished
       ? t(`home.challenge.done.${card.type}`)
       : card.state === 'resume'
         ? t('home.challenge.resume', { count: card.remaining })
         : card.dueCount > 0
           ? t('home.challenge.startDue', { count: card.questionCount, due: card.dueCount })
           : t('home.challenge.start', { count: card.questionCount });
-  const progress = card.state === 'done' ? 1 : card.state === 'resume' ? card.progress : 0;
+  const progress = finished ? 1 : card.state === 'resume' ? card.progress : 0;
   const cta = (
     <Button
       size="sm"
       variant="secondary"
-      label={t(`home.challenge.cta.${card.state === 'done' ? 'review' : card.state}`)}
+      label={t(`home.challenge.cta.${finished ? 'review' : card.state}`)}
       onPress={onOpen}
       testID="home-challenge-cta"
     />
@@ -236,7 +245,10 @@ function ChallengeCard({ card, onOpen, stacked }: { card: ChallengeCardData; onO
               <StarRating value={card.starsEarned} max={card.maxStars} size={18} />
             </View>
           ) : (
-            <Text style={[theme.typeScale.captionBold, { color }]}>{t('home.challenge.maxStars', { count: card.maxStars })}</Text>
+            <Text style={[theme.typeScale.captionBold, { color }]}>
+              {/* Làm xong offline: sao do server tính sau khi đồng bộ (BR-23), dùng lại câu của màn kết quả. */}
+              {card.state === 'queued' ? t('challenge.result.starsPending') : t('home.challenge.maxStars', { count: card.maxStars })}
+            </Text>
           )}
         </View>
         {stacked ? null : cta}
@@ -250,6 +262,7 @@ function ChallengeCard({ card, onOpen, stacked }: { card: ChallengeCardData; onO
 function TopicCard({ topic, onPress }: { topic: TopicView; onPress: () => void }) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const { fontScale } = useWindowDimensions();
   const locked = topic.status === 'locked' && topic.lockReason === 'previous_topic';
   const current = topic.status === 'in_progress' || topic.status === 'available' || topic.lockReason === 'final_test_failed';
   const bg = locked ? theme.colors.bgDisabled : current ? theme.colors.bgPrimarySubtle : theme.colors.bgSurface;
@@ -261,6 +274,8 @@ function TopicCard({ topic, onPress }: { topic: TopicView; onPress: () => void }
       accessibilityLabel={t('home.topics.a11y', { order: topic.order, name: topic.name, status: t(`roadmap.topic.status.${topic.status}`) })}
       style={[
         styles.topicCard,
+        // Cỡ chữ hệ thống lớn: nới thẻ theo để tên Topic không bị ngắt giữa từ.
+        { width: Math.round(110 * Math.max(1, fontScale)) },
         { backgroundColor: bg },
         current ? { borderWidth: 2, borderColor: theme.colors.borderAccent } : null,
         !locked && !current ? theme.elevation.sm : null,
@@ -285,6 +300,7 @@ function TopicCard({ topic, onPress }: { topic: TopicView; onPress: () => void }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  bellBadge: { position: 'absolute', top: 2, right: 0 },
   row: { flexDirection: 'row', alignItems: 'center' },
   gap2: { gap: 2 },
   gap8: { gap: 8 },

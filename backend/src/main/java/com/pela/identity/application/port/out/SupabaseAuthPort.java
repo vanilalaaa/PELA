@@ -30,8 +30,11 @@ public interface SupabaseAuthPort {
 
     void logout(String accessToken, LogoutScope scope);
 
-    /** Gửi mã khôi phục 6 số (Auth.Recover.Request). */
-    void resetPasswordForEmail(String email);
+    /**
+     * Lấy mã khôi phục mới (Auth.Recover.Request), Supabase không gửi email; mã cũ hết dùng được. Email không có tài khoản
+     * ném {@link SupabaseAuthException} với {@code USER_NOT_FOUND}. Không ghi log giá trị trả về.
+     */
+    String issueRecoveryCode(String email);
 
     /** Xác minh mã khôi phục (type = recovery); trả phiên tạm để đặt mật khẩu mới. */
     SupabaseSession verifyRecoveryOtp(String email, String code);

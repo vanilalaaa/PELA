@@ -66,7 +66,8 @@ function Harness({ onOpen, onAction, onBulk }: { onOpen?: (r: Row) => void; onAc
 function setup(props = {}) {
   const router = createMemoryRouter([{ path: '/', element: <Harness {...props} /> }])
   render(<RouterProvider router={router} />)
-  return userEvent.setup({ pointerEventsCheck: 0 })
+  // `delay: null`: không chờ setTimeout giữa các thao tác (máy tải nặng làm mỗi lần chờ kéo dài, test vượt 5 giây).
+  return userEvent.setup({ pointerEventsCheck: 0, delay: null })
 }
 
 const rowBox = (n: number) => screen.getByRole('checkbox', { name: t('table.selectRow', { name: `Tên ${n}` }) })
@@ -184,7 +185,7 @@ describe('DataTable: cột cố định', () => {
 
 describe('DataTable: dòng được chọn', () => {
   it('tô đủ cả dòng và giữ màu đậm khi hover; dòng chưa chọn chỉ tô nhạt khi hover', async () => {
-    const user = userEvent.setup()
+    const user = userEvent.setup({ delay: null })
     const router = createMemoryRouter([{ path: '/', element: <Harness /> }])
     render(<RouterProvider router={router} />)
     const rowOf = (name: string) => screen.getByText(name).closest('tr')!

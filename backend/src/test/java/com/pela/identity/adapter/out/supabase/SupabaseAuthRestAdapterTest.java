@@ -106,14 +106,15 @@ class SupabaseAuthRestAdapterTest {
 
     @Test
     void recoverAndVerifyRecoveryOtp() {
-        server.expect(requestTo(BASE + "/recover"))
-                .andExpect(content().json("{\"email\":\"a@example.test\"}"))
-                .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(BASE + "/admin/generate_link"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().json("{\"type\":\"recovery\",\"email\":\"a@example.test\"}"))
+                .andRespond(withSuccess("{\"email_otp\":\"123456\",\"hashed_token\":\"h\"}", MediaType.APPLICATION_JSON));
         server.expect(requestTo(BASE + "/verify"))
                 .andExpect(content().json("{\"type\":\"recovery\",\"email\":\"a@example.test\",\"token\":\"123456\"}"))
                 .andRespond(withSuccess(SESSION_JSON, MediaType.APPLICATION_JSON));
 
-        adapter.resetPasswordForEmail("a@example.test");
+        assertThat(adapter.issueRecoveryCode("a@example.test")).isEqualTo("123456");
         assertThat(adapter.verifyRecoveryOtp("a@example.test", "123456").accessToken()).isEqualTo("at");
         server.verify();
     }

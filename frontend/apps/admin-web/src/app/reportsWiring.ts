@@ -27,11 +27,10 @@ export function createLearnersDirectory(accounts: MockAccounts): AccountDirector
 
 /**
  * Nối nguồn dữ liệu Report và Báo lỗi. Không trộn mock với API thật: có client thì mọi thao tác qua `/admin/reports` và
- * `/admin/app-reports` (Bảng 6.13, API-45…49) và **không có bỏ qua hàng loạt** (API-33 chưa có endpoint); không có thì mọi thao tác
- * qua server giả, có bỏ qua hàng loạt.
+ * `/admin/app-reports` (openapi, PR #45, gồm bỏ qua hàng loạt API-33); không có thì mọi thao tác qua server giả.
  */
 export async function wireReports({ client, loadMock, accounts }: ReportsWiring): Promise<ReportsUseCases> {
-  if (client) return createReportsUseCases(createApiReportsRepository(client), { bulkIgnore: false })
+  if (client) return createReportsUseCases(createApiReportsRepository(client), { bulkIgnore: true })
   if (!loadMock) throw new Error('Reports mock is not available in this build')
   const directory = accounts ? createLearnersDirectory(accounts) : undefined
   return createReportsUseCases((await loadMock(directory)).reports, { bulkIgnore: true })

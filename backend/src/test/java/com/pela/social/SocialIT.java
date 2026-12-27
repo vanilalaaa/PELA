@@ -11,6 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pela.support.PostgresIntegrationTest;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,6 +35,33 @@ class SocialIT extends PostgresIntegrationTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    com.pela.social.application.port.in.UserReportAdminUseCase reportAdmin;
+
+    /** DI-7: chỉ xoá báo cáo đã đóng quá 365 ngày; báo cáo đang mở giữ lại dù cũ. */
+    @Test
+    void closedReportsAreDeletedAfterTheRetentionPeriod() {
+        String tag = UUID.randomUUID().toString().substring(0, 8);
+        UUID reporter = user("Purge A " + tag, "purgea" + tag);
+        UUID target = user("Purge B " + tag, "purgeb" + tag);
+        UUID old = UUID.randomUUID();
+        UUID recent = UUID.randomUUID();
+        UUID open = UUID.randomUUID();
+        String closed = """
+                INSERT INTO user_report (report_id, reporter_id, target_id, reason, status, created_at, resolved_at)
+                VALUES (?, ?, ?, 'spam', 'dismissed', now() - interval '500 days', now() - CAST(? AS interval))
+                """;
+        jdbc.update(closed, old, reporter, target, "366 days");
+        jdbc.update(closed, recent, reporter, target, "364 days");
+        jdbc.update("INSERT INTO user_report (report_id, reporter_id, target_id, reason, created_at) "
+                + "VALUES (?, ?, ?, 'spam', now() - interval '500 days')", open, reporter, target);
+
+        assertThat(reportAdmin.purgeClosed()).isEqualTo(1);
+
+        assertThat(jdbc.queryForList("SELECT report_id FROM user_report WHERE target_id = ?", UUID.class, target))
+                .containsExactlyInAnyOrder(recent, open);
+    }
 
     UUID alice;
     UUID bob;
@@ -71,6 +100,10 @@ class SocialIT extends PostgresIntegrationTest {
         return UUID.fromString(json(postJson(from, "/v1/friends/requests", "{\"userId\":\"" + to + "\"}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.relation").value("outgoing"))).get("requestId").asText());
+    }
+
+    int friendsCount(UUID userId) {
+        return jdbc.queryForObject("SELECT friends_count FROM user_stats WHERE user_id = ?", Integer.class, userId);
     }
 
     void respond(UUID as, UUID requestId, String action) throws Exception {
@@ -129,8 +162,35 @@ class SocialIT extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.featuredBadges").isArray());
         call(bob, get("/v1/profile/" + alice)).andExpect(jsonPath("$.relation").value("friend"))
                 .andExpect(jsonPath("$.starTotal").doesNotExist());
+        // UC-13: cả hai được tính bạn và đạt huy hiệu Kết bạn 1
+        for (UUID u : new UUID[] {alice, bob}) {
+            assertThat(friendsCount(u)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM user_badge ub JOIN badge b USING (badge_id) "
+                    + "WHERE ub.user_id = ? AND b.category = 'social' AND b.tier = 1", Integer.class, u)).isEqualTo(1);
+        }
         call(alice, delete("/v1/friends/" + bob)).andExpect(status().isNoContent());
+        assertThat(friendsCount(alice)).isZero();
+        assertThat(friendsCount(bob)).isZero();
         call(bob, get("/v1/friends")).andExpect(jsonPath("$.items.length()").value(0));
+    }
+
+    /** V29: dữ liệu có trước khi bộ đếm được nối. */
+    @Test
+    void backfillMigrationRestoresCounters() throws Exception {
+        respond(bob, sendRequest(alice, bob), "accept");
+        jdbc.update("DELETE FROM user_stats WHERE user_id = ?", alice);
+        jdbc.update("UPDATE user_stats SET friends_count = 0 WHERE user_id = ?", bob);
+        UUID vocab = UUID.randomUUID();
+        jdbc.update("INSERT INTO vocabulary (vocab_id, word, meaning) VALUES (?, ?, 'nghĩa')", vocab,
+                "social-" + vocab);
+        jdbc.update("INSERT INTO review_card (user_id, vocab_id, status) VALUES (?, ?, 'review')", bob, vocab);
+
+        jdbc.execute(Files.readString(Path.of("../db/migrations/V29__backfill_badge_counters.sql")));
+
+        assertThat(friendsCount(alice)).isEqualTo(1);
+        assertThat(friendsCount(bob)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT words_mastered FROM user_stats WHERE user_id = ?", Integer.class, bob))
+                .isEqualTo(1);
     }
 
     @Test

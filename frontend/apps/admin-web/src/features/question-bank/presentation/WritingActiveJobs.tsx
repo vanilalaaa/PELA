@@ -10,7 +10,7 @@ export function WritingActiveJobs() {
     <JobsStrip
       ns="writing"
       queryKey={writingKeys.jobs}
-      load={async () => (await writing.catalog.listJobs()).map((j) => ({ jobId: j.jobId, status: j.status, createdAt: j.createdAt, count: j.items.length, active: isWritingJobActive(j) }))}
+      load={async () => (await writing.catalog.listJobs()).map((j) => ({ jobId: j.jobId, status: j.status, createdAt: j.createdAt, count: j.itemCount, active: isWritingJobActive(j) }))}
       openTo={(id) => `/question-bank/new/writing?job=${id}`}
     />
   )

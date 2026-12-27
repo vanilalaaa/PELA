@@ -16,5 +16,12 @@ describe('mapLearnerError', () => {
     [503, 'server'],
     [400, 'unknown'],
   ])('HTTP %s → %s', (status, kind) => expect(mapLearnerError(e(status))).toEqual({ kind }))
+  it.each([
+    [403, 'TARGET_IS_ADMIN', 'targetIsAdmin'],
+    [409, 'ACCOUNT_ALREADY_SUSPENDED', 'alreadySuspended'],
+    [409, 'ACCOUNT_PENDING_DELETION', 'alreadyPendingDeletion'],
+    [409, 'NOT_SUSPENDED', 'notSuspended'],
+    [404, 'USER_NOT_FOUND', 'notFound'],
+  ])('mã openapi %s %s → %s', (status, code, kind) => expect(mapLearnerError(e(status, code))).toEqual({ kind }))
   it('lỗi không phải ApiRequestError → unknown', () => expect(mapLearnerError(new Error('x'))).toEqual({ kind: 'unknown' }))
 })

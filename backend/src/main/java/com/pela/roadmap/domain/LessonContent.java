@@ -24,8 +24,8 @@ public final class LessonContent {
     private LessonContent() {
     }
 
-    /** {@code card} khác null với thẻ học; {@code question} khác null với câu hỏi. */
-    public record Item(LessonWord card, AssessmentQuestion question) {
+    /** {@code card} khác null với thẻ học; {@code question} khác null với câu hỏi, kèm {@code word} là từ đang hỏi. */
+    public record Item(LessonWord card, AssessmentQuestion question, LessonWord word) {
     }
 
     public static int seedOf(UUID lessonId) {
@@ -66,14 +66,17 @@ public final class LessonContent {
         List<VocabEntry> pool = new ArrayList<>(byId.values());
         var generated = RuleBasedItemGenerator.generateItems(seed, targets, pool, GeneratorConfig.defaults());
 
+        Map<UUID, LessonWord> wordById = new HashMap<>();
+        previousLessonWords.forEach(w -> wordById.put(w.vocabId(), w));
+        words.forEach(w -> wordById.put(w.vocabId(), w));
         List<Item> items = new ArrayList<>();
         for (int i = 0; i < generated.size(); i++) {
             LessonWord cardWord = sequence.get(i);
             if (cardWord != null) {
-                items.add(new Item(cardWord, null));
+                items.add(new Item(cardWord, null, null));
             }
             var g = generated.get(i);
-            items.add(new Item(null, AssessmentQuestion.of(g, byId.get(g.vocabId()))));
+            items.add(new Item(null, AssessmentQuestion.of(g, byId.get(g.vocabId())), wordById.get(g.vocabId())));
         }
         return items;
     }

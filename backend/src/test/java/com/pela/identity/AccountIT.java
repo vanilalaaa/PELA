@@ -39,7 +39,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import com.pela.shared.application.port.out.EmailPort;
+import java.util.List;
 import java.util.Map;
+import com.pela.support.Concurrently;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -129,6 +132,22 @@ class AccountIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void profileRulesComeFromSettings() throws Exception {
+        mvc.perform(as(get("/v1/account/profile-rules")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nameCooldownDays").value(10))
+                .andExpect(jsonPath("$.usernameCooldownDays").value(30))
+                .andExpect(jsonPath("$.username.pattern").value("^[a-z0-9._]+$"))
+                .andExpect(jsonPath("$.username.minLength").value(3))
+                .andExpect(jsonPath("$.username.maxLength").value(30))
+                .andExpect(jsonPath("$.avatar.maxBytes").value(5242880))
+                .andExpect(jsonPath("$.avatar.contentTypes[1]").value("image/png"))
+                .andExpect(jsonPath("$.deletionGraceDays").value(30));
+        jdbc.update("UPDATE users SET role = 'admin' WHERE user_id = ?", userId);
+        mvc.perform(as(get("/v1/account/profile-rules"))).andExpect(jsonPath("$.nameCooldownDays").value(0));
+    }
+
+    @Test
     void usernameMustBeValidAndUnique() throws Exception {
         UUID other = UUID.randomUUID();
         jdbc.update("INSERT INTO auth.users (id, email) VALUES (?, ?)", other, "other-" + other + "@example.test");
@@ -165,6 +184,23 @@ class AccountIT extends PostgresIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT avatar_url FROM users WHERE user_id = ?", String.class, userId))
                 .isEqualTo(path.getValue());
         verify(storage).delete(StoragePort.AVATARS_BUCKET, userId + "/old.png");
+    }
+
+    /** API-84: tài khoản chưa có ảnh. */
+    @Test
+    void firstAvatarUploadWorksWithoutAnOldFile() throws Exception {
+        assertThat(jdbc.queryForObject("SELECT avatar_url FROM users WHERE user_id = ?", String.class, userId)).isNull();
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(64, 64, BufferedImage.TYPE_INT_RGB), "png", png);
+
+        mvc.perform(as(multipart("/v1/account/avatar")
+                        .file(new MockMultipartFile("file", "me.png", "image/png", png.toByteArray()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.avatarUrl").isString());
+
+        assertThat(jdbc.queryForObject("SELECT avatar_url FROM users WHERE user_id = ?", String.class, userId))
+                .startsWith(userId + "/");
+        verify(storage, org.mockito.Mockito.never()).delete(any(), any());
     }
 
     @Test
@@ -324,8 +360,8 @@ class AccountIT extends PostgresIntegrationTest {
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.expiresAt").isString());
         ArgumentCaptor<Map<String, String>> vars = ArgumentCaptor.captor();
-        verify(email).send(eq(email()), eq("reauth-otp-delete_account"), vars.capture());
-        String code = vars.getValue().get("code");
+        verify(email).send(eq(email()), eq("reauth-otp"), vars.capture());
+        String code = vars.getValue().get("otp");
         assertThat(code).matches("[0-9]{6}");
         assertThat(jdbc.queryForObject("SELECT code_hash FROM reauth_otp WHERE user_id = ?", String.class, userId))
                 .doesNotContain(code);
@@ -363,7 +399,7 @@ class AccountIT extends PostgresIntegrationTest {
                 .andExpect(status().isAccepted());
         ArgumentCaptor<Map<String, String>> vars = ArgumentCaptor.captor();
         verify(email).send(anyString(), anyString(), vars.capture());
-        String code = vars.getValue().get("code");
+        String code = vars.getValue().get("otp");
         String wrong = code.equals("000000") ? "111111" : "000000";
         for (int i = 0; i < 5; i++) {
             mvc.perform(as(post("/v1/me/reauth")).contentType(MediaType.APPLICATION_JSON)
@@ -375,6 +411,30 @@ class AccountIT extends PostgresIntegrationTest {
                         .content("{\"purpose\":\"delete_account\",\"otp\":\"" + code + "\"}"))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.error.code").value("OTP_EXPIRED"));
+        // Hết lượt không bỏ qua được khoảng chờ gửi lại
+        mvc.perform(as(post("/v1/me/reauth/otp")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"purpose\":\"delete_account\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"))
+                .andExpect(jsonPath("$.error.code").value("OTP_RESEND_TOO_SOON"));
+    }
+
+    @Test
+    void parallelGuessesCannotExceedMaxAttempts() throws Exception {
+        mvc.perform(as(post("/v1/me/reauth/otp")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"purpose\":\"delete_account\"}"))
+                .andExpect(status().isAccepted());
+        ArgumentCaptor<Map<String, String>> vars = ArgumentCaptor.captor();
+        verify(email).send(anyString(), anyString(), vars.capture());
+        String wrong = vars.getValue().get("otp").equals("000000") ? "111111" : "000000";
+
+        List<String> bodies = Concurrently.run(12, i -> () -> mvc.perform(as(post("/v1/me/reauth"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"purpose\":\"delete_account\",\"otp\":\"" + wrong + "\"}"))
+                .andReturn().getResponse().getContentAsString());
+
+        assertThat(bodies.stream().filter(b -> b.contains("INVALID_OTP"))).hasSize(5);
+        assertThat(bodies.stream().filter(b -> b.contains("OTP_EXPIRED"))).hasSize(7);
     }
 
     @Test
@@ -415,5 +475,28 @@ class AccountIT extends PostgresIntegrationTest {
         jdbc.update("UPDATE users SET avatar_url = ? WHERE user_id = ?", userId + "/a.jpg", userId);
         mvc.perform(as(get("/v1/account")))
                 .andExpect(jsonPath("$.avatarUrl").value("https://signed.example.test/" + userId + "/a.jpg"));
+    }
+
+    /** API-95: không được trả đường dẫn tệp chưa ký. */
+    @Test
+    void meReturnsASignedAvatarUrl() throws Exception {
+        String signed = "https://signed.example.test/" + userId + "/a.jpg";
+        mvc.perform(as(get("/v1/me"))).andExpect(status().isOk()).andExpect(jsonPath("$.avatarUrl").isEmpty());
+
+        jdbc.update("UPDATE users SET avatar_url = ? WHERE user_id = ?", userId + "/a.jpg", userId);
+        mvc.perform(as(get("/v1/me"))).andExpect(status().isOk()).andExpect(jsonPath("$.avatarUrl").value(signed));
+    }
+
+    @Test
+    void adminMeReturnsASignedAvatarUrlOrNoneWhenStorageIsDown() throws Exception {
+        String signed = "https://signed.example.test/" + userId + "/a.jpg";
+        jdbc.update("UPDATE users SET role = 'admin', avatar_url = ? WHERE user_id = ?", userId + "/a.jpg", userId);
+        mvc.perform(as(get("/v1/admin/me"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.avatarUrl").value(signed));
+
+        // Storage lỗi: vẫn vào được app, chỉ không có ảnh
+        when(storage.signedUrl(eq(StoragePort.AVATARS_BUCKET), anyString(), any()))
+                .thenThrow(new StoragePort.StorageException("down", null));
+        mvc.perform(as(get("/v1/admin/me"))).andExpect(status().isOk()).andExpect(jsonPath("$.avatarUrl").isEmpty());
     }
 }

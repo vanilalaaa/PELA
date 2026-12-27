@@ -41,3 +41,21 @@ export function waitLeft(untilIso: string | null, now: number): WaitLeft | null 
   if (ms < DAY_MS) return { unit: 'hours', count: Math.max(1, Math.ceil(ms / HOUR_MS)) };
   return { unit: 'days', count: Math.ceil(ms / DAY_MS) };
 }
+
+/** Số giây còn lại tới mốc `atMs` (làm tròn lên, không âm): đếm theo mốc, không trừ dần, nên đúng cả khi app vào nền. */
+export function secondsUntil(atMs: number, nowMs: number): number {
+  return Math.max(0, Math.ceil((atMs - nowMs) / 1000));
+}
+
+/**
+ * Số giây còn lại để hiện. `tickNow` là mốc của lần đếm gần nhất (state) và có thể cũ hơn `realNow` (vừa đặt `availableAt`
+ * trong cùng lượt render): lấy mốc mới hơn để không hiện số lớn hơn thời gian chờ thật.
+ */
+export const countdownSeconds = (availableAt: number | null, tickNow: number, realNow: number): number =>
+  availableAt === null ? 0 : secondsUntil(availableAt, Math.max(tickNow, realNow));
+
+/** Phút:giây cho nút chờ gửi lại, phút không đệm số 0 để chạy được tới gần 1 tiếng: 45 → "0:45", 3599 → "59:59". */
+export function formatMinSec(seconds: number): string {
+  const total = Math.max(0, Math.ceil(seconds));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}

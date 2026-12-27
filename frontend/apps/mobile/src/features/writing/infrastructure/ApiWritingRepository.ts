@@ -1,36 +1,30 @@
 import type { PelaClient } from '@pela/api-contract';
 import { call, unwrap } from '../../../core/infrastructure/http';
-import {
-  type WritingBankPromptDto,
-  type WritingHistoryPageDto,
-  type WritingSubmissionDto,
-  type WritingSubmitRequestDto,
-} from '../../../core/infrastructure/http/pendingContracts';
+import type { WritingSubmitRequestDto } from '../../../core/infrastructure/http/contractTypes';
 import type { WritingRepository } from '../application';
-import { toWritingHistoryPage, toWritingPromptList, toWritingTopics } from './writingMappers';
+import { toWritingHistoryPage, toWritingPromptList, toWritingQuota, toWritingTopics } from './writingMappers';
 
 /**
- * Writing qua backend /v1/practice/writing/* (openapi). Trường tạm: lượt chấm còn lại trên danh sách đề (API-54), tiêu đề
- * bài tự do (API-56). Chủ đề lấy từ `GET /roadmap` (API-55).
+ * Writing qua backend /v1/practice/writing/* (openapi). Lượt chấm còn lại từ `GET /practice/writing/quota` (API-54), chủ đề
+ * từ `GET /practice/writing/topics` (API-55).
  */
 export function createApiWritingRepository(client: PelaClient): WritingRepository {
   return {
-    listTopics: () => call(async () => toWritingTopics(unwrap(await client.GET('/roadmap')))),
+    listTopics: () => call(async () => toWritingTopics(unwrap(await client.GET('/practice/writing/topics')))),
     listPrompts: (topic, limit) =>
-      call(async () =>
-        toWritingPromptList(unwrap(await client.GET('/practice/writing/prompts', { params: { query: { topic, limit } } })) as WritingBankPromptDto[]),
-      ),
+      call(async () => toWritingPromptList(unwrap(await client.GET('/practice/writing/prompts', { params: { query: { topic, limit } } })))),
+    getQuota: () => call(async () => toWritingQuota(unwrap(await client.GET('/practice/writing/quota')))),
     generatePrompt: (body) => call(async () => unwrap(await client.POST('/practice/writing/prompts/generate', { body }))),
-    // PENDING API-56: body có thể kèm `title` (bài tự do); kết quả chấm có thể kèm `title`.
+    // Bài tự do gửi kèm `title` (API-56, tối đa 100 ký tự).
     submit: (body: WritingSubmitRequestDto) => call(async () => unwrap(await client.POST('/practice/writing/submissions', { body }))),
     getSubmission: (submissionId) =>
       call(
         async () =>
-          unwrap(await client.GET('/practice/writing/submissions/{submissionId}', { params: { path: { submissionId } } })) as WritingSubmissionDto,
+          unwrap(await client.GET('/practice/writing/submissions/{submissionId}', { params: { path: { submissionId } } })),
       ),
     getHistory: (query = {}) =>
       call(async () =>
-        toWritingHistoryPage(unwrap(await client.GET('/practice/writing/history', { params: { query } })) as WritingHistoryPageDto),
+        toWritingHistoryPage(unwrap(await client.GET('/practice/writing/history', { params: { query } }))),
       ),
     addVocabSuggestion: (suggestionId) =>
       call(async () =>

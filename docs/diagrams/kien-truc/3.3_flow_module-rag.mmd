@@ -1,0 +1,20 @@
+flowchart LR
+    WR["module writing<br/>POST /practice/writing/prompts/generate (UC-10)"] --> G["GenerateWritingPrompt<br/>(UC-24)"]
+    AD["module admin<br/>nhập đề Writing (UC-19)"] --> F["FindDuplicateWritingPrompts,<br/>EmbedWritingPrompt"]
+    WR -->|"không sinh được (BR-7)"| CP["PickCuratedPrompt<br/>đề có sẵn"]
+    G --> P["RagDecisionPolicy (domain)<br/>cache, sinh mới hay đề có sẵn"]
+    G --> V["WritingPromptVectorPort<br/>Top-5"]
+    F --> V
+    G --> EM["EmbeddingPort"]
+    F --> EM
+    G --> CA["PromptCachePort"]
+    G --> LL["LlmPort"]
+    G --> CF["ContentFilterPort<br/>(BR-15)"]
+    G --> LO["GenerationLogPort"]
+    G --> SE["SettingsPort,<br/>PromptTemplatePort"]
+    V -.-> DB[("PostgreSQL + pgvector")]
+    CA -.-> DB
+    LO -.-> DB
+    SE -.-> DB
+    EM -.-> GE["Gemini"]
+    LL -.-> GE

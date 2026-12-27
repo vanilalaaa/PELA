@@ -43,7 +43,9 @@ class GeminiEmbeddingAndTtsAdapterTest {
     private final Map<String, String> raw = new HashMap<>(Map.of(
             "ai.model.embedding", "\"gemini-embedding-001\"",
             "ai.embedding.dimensions", "768",
-            "ai.model.tts", "\"gemini-test-tts\""));
+            "ai.model.tts", "\"gemini-test-tts\"",
+            "ai.embedding_timeout_ms", "2000",
+            "ai.tts_timeout_ms", "2000"));
     private final SettingsPort settings = key -> Optional.ofNullable(raw.get(key));
 
     private MockRestServiceServer server;
@@ -55,8 +57,8 @@ class GeminiEmbeddingAndTtsAdapterTest {
         RestClient.Builder builder = RestClient.builder().baseUrl(BASE).defaultHeader("x-goog-api-key", "test-key");
         server = MockRestServiceServer.bindTo(builder).build();
         RestClient client = builder.build();
-        embedding = new GeminiEmbeddingAdapter(client, settings, Duration.ofSeconds(2));
-        tts = new GeminiTtsAdapter(client, settings, Duration.ofSeconds(2));
+        embedding = new GeminiEmbeddingAdapter(client, settings);
+        tts = new GeminiTtsAdapter(client, settings);
     }
 
     // ---------------------------------------------------------------- embedding
@@ -174,7 +176,7 @@ class GeminiEmbeddingAndTtsAdapterTest {
 
     @Test
     void structuredVariantUsesStructuredSpeechConfigForOneAndTwoSpeakers() {
-        var structured = new GeminiTtsAdapter(RestClient.create(), settings, Duration.ofSeconds(2),
+        var structured = new GeminiTtsAdapter(RestClient.create(), settings,
                 GeminiTtsAdapter.Variant.STRUCTURED_SPEECH_CONFIG);
         var two = List.of(new SpeechLine("Agent", "Hi"), new SpeechLine("Traveller", "Hello"));
 

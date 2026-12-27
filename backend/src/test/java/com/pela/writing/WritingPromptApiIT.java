@@ -49,7 +49,7 @@ class WritingPromptApiIT extends PostgresIntegrationTest {
     @MockitoBean
     LlmPort llm;
 
-    @MockitoBean
+    @MockitoBean(answers = org.mockito.Answers.CALLS_REAL_METHODS)
     EmbeddingPort embedding;
 
     private String topic;

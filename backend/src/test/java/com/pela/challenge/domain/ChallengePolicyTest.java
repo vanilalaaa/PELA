@@ -35,4 +35,37 @@ class ChallengePolicyTest {
         assertThat(ChallengePolicy.stars(ChallengeType.DAILY, 10, 10, BANDS, true)).isEqualTo(5);
         assertThat(ChallengePolicy.stars(ChallengeType.DAILY, 0, 0, BANDS, true)).isZero();
     }
+
+    private static java.util.List<java.util.UUID> words(int n) {
+        return java.util.stream.Stream.generate(java.util.UUID::randomUUID).limit(n).toList();
+    }
+
+    /** BR-23: cỡ bài và từ lặp của phiên do app sinh. */
+    @Test
+    void offlineDailyMayBeShorterOnlyWhenTheServerLacksWords() {
+        var sizes = java.util.Map.of("5", 10, "30", 15);
+        assertThat(ChallengePolicy.isPossibleSelection(ChallengeType.DAILY, words(10), sizes, 10, 500)).isTrue();
+        assertThat(ChallengePolicy.isPossibleSelection(ChallengeType.DAILY, words(15), sizes, 10, 500)).isTrue();
+        assertThat(ChallengePolicy.isPossibleSelection(ChallengeType.DAILY, words(16), sizes, 10, 500)).isFalse();
+        assertThat(ChallengePolicy.isPossibleSelection(ChallengeType.DAILY, words(6), sizes, 10, 500)).isFalse();
+        assertThat(ChallengePolicy.isPossibleSelection(ChallengeType.DAILY, words(6), sizes, 10, 6)).isTrue();
+        assertThat(ChallengePolicy.isPossibleSelection(ChallengeType.DAILY, words(5), sizes, 10, 6)).isFalse();
+        assertThat(ChallengePolicy.isPossibleSelection(ChallengeType.DAILY, words(0), sizes, 10, 0)).isFalse();
+    }
+
+    @Test
+    void offlineWeeklyRepeatsEachWordAtMostTwice() {
+        var sizes = java.util.Map.of("5", 25, "30", 40);
+        var ten = words(10);
+        var twice = new java.util.ArrayList<>(ten);
+        twice.addAll(ten);
+        assertThat(ChallengePolicy.isPossibleSelection(ChallengeType.WEEKLY, twice, sizes, 10, 500)).isTrue();
+        assertThat(ChallengePolicy.isPossibleSelection(ChallengeType.WEEKLY, twice.subList(0, 19), sizes, 10, 500))
+                .isFalse();
+        assertThat(ChallengePolicy.isPossibleSelection(ChallengeType.WEEKLY, twice, sizes, 11, 500)).isFalse();
+        twice.addAll(ten);
+        assertThat(ChallengePolicy.isPossibleSelection(ChallengeType.WEEKLY, twice, sizes, 10, 500)).isFalse();
+        assertThat(ChallengePolicy.isPossibleSelection(ChallengeType.WEEKLY, words(25), sizes, 10, 500)).isTrue();
+        assertThat(ChallengePolicy.isPossibleSelection(ChallengeType.WEEKLY, words(41), sizes, 10, 500)).isFalse();
+    }
 }

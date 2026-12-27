@@ -4,7 +4,7 @@ sequenceDiagram
     participant API as Backend API
     participant DB as Supabase (PostgreSQL)
     L->>App: Open a Lesson in the current Topic (first time or replay, BR-36)
-    App->>API: GET /lessons/{lesson_id}
+    App->>API: GET /lessons/{lessonId}
     API->>DB: Fetch new vocab + review vocab (previous lesson)
     DB-->>API: Lesson vocabulary + question templates
     API-->>App: Lesson session (interleaved queue, stored for offline use)
@@ -21,7 +21,7 @@ sequenceDiagram
             App->>App: Record error_count +1 locally (BR-21)
         end
     end
-    App->>API: POST /lessons/{lesson_id}/complete {answers[]}
+    App->>API: POST /lessons/{lessonId}/complete {answers[]}
     API->>API: Recompute correctness, error_count and Star rating (BR-16, BR-23)
     API->>DB: Save LESSON_PROGRESS, add only the improvement over the best rating to star_total (BR-36)
     opt Topic Final Test is locked
@@ -30,12 +30,13 @@ sequenceDiagram
     API-->>App: Lesson complete
     opt All lessons in Topic complete and Final Test available
         L->>App: Start Final Test
-        App->>API: POST /topics/{topic_id}/final-test/start
+        App->>API: POST /topics/{topicId}/final-test/start
         API->>API: Generate 20 random questions by rules (all formats)
-        API-->>App: attempt_id + Final Test session
+        API->>DB: Insert FINAL_TEST_ATTEMPT (in_progress, unlock_cycle, attempt_number)
+        API-->>App: attemptId + Final Test session
         L->>App: Submit answers
-        App->>API: POST /topics/{topic_id}/final-test/{attempt_id}/submit
-        API->>DB: Insert FINAL_TEST_ATTEMPT (unlock_cycle, attempt_number)
+        App->>API: POST /topics/{topicId}/final-test/{attemptId}/submit
+        API->>DB: Update FINAL_TEST_ATTEMPT (submitted, score, passed)
         alt Score >= 80%
             API->>DB: Unlock next Topic, migrate Topic vocab into REVIEW_CARD (SM-2 pool)
             API->>DB: For vocab with error_count >= 2: force EF < 2.5, label weak (BR-6, BR-20)

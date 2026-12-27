@@ -75,6 +75,15 @@ describe('Xóa tài khoản người học', () => {
     expect(screen.getByRole('dialog')).toHaveAccessibleDescription(/trong 45 ngày/)
   })
 
+  it('server chưa trả số ngày (API-73): hộp Xóa nói chung chung, không có số ngày', async () => {
+    const mock = createMockLearners()
+    const list = mock.learners.list.bind(mock.learners)
+    vi.spyOn(mock.learners, 'list').mockImplementation(async (q) => ({ ...(await list(q)), deletionGraceDays: null }))
+    const { user } = setup('/learners?pageSize=50', mock)
+    await openFromRow(user, 'Hoa Demo')
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription(t('learners.delete.bodyNoDays'))
+  })
+
   it('xóa: gọi server đúng tài khoản, toast kèm ngày xóa vĩnh viễn, dòng thành Chờ xóa và hết menu thao tác', async () => {
     const mock = createMockLearners()
     const remove = vi.spyOn(mock.learners, 'remove')

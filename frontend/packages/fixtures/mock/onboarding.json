@@ -1,5 +1,112 @@
 {
-  "surveyResult": {
-    "mappedLevel": "C1"
+ "_note": "Cấu hình server giả cho khảo sát, Placement và Level-Up (UC-02, UC-03, UC-25), theo seed: luật ánh xạ khảo sát và placement.fallback_tiers ở db/migrations/V16, placement.* ở V13, level_up.* ở V1. Luật khớp theo priority tăng dần; trường nhiều lựa chọn khớp khi danh sách đã chọn có giá trị đó; {} là luật mặc định.",
+ "surveyLevelRules": [
+  {
+   "answerPattern": {
+    "self_assessed_level": "C2"
+   },
+   "cefrLevel": "C2",
+   "priority": 1
+  },
+  {
+   "answerPattern": {
+    "self_assessed_level": "C1"
+   },
+   "cefrLevel": "C1",
+   "priority": 2
+  },
+  {
+   "answerPattern": {
+    "self_assessed_level": "B2"
+   },
+   "cefrLevel": "B2",
+   "priority": 3
+  },
+  {
+   "answerPattern": {
+    "self_assessed_level": "B1"
+   },
+   "cefrLevel": "B1",
+   "priority": 4
+  },
+  {
+   "answerPattern": {
+    "self_assessed_level": "A2"
+   },
+   "cefrLevel": "A2",
+   "priority": 5
+  },
+  {
+   "answerPattern": {},
+   "cefrLevel": "A1",
+   "priority": 100
   }
+ ],
+ "fallbackTiers": {
+  "A2": [
+   {
+    "minPercent": 0,
+    "level": "A1"
+   }
+  ],
+  "B1": [
+   {
+    "minPercent": 0,
+    "level": "A1"
+   }
+  ],
+  "B2": [
+   {
+    "minPercent": 0,
+    "level": "A1"
+   },
+   {
+    "minPercent": 40,
+    "level": "A2"
+   }
+  ],
+  "C1": [
+   {
+    "minPercent": 0,
+    "level": "A1"
+   },
+   {
+    "minPercent": 27,
+    "level": "A2"
+   },
+   {
+    "minPercent": 54,
+    "level": "B1"
+   }
+  ],
+  "C2": [
+   {
+    "minPercent": 0,
+    "level": "A1"
+   },
+   {
+    "minPercent": 20,
+    "level": "A2"
+   },
+   {
+    "minPercent": 40,
+    "level": "B1"
+   },
+   {
+    "minPercent": 60,
+    "level": "B2"
+   }
+  ]
+ },
+ "settings": {
+  "placementPassPercent": 80,
+  "placementQuestionCountMin": 10,
+  "placementQuestionCountMax": 15,
+  "abandonTimeoutMinutes": 60,
+  "levelUpQuestionCount": 20,
+  "levelUpDurationMinutes": 20,
+  "levelUpPassPercent": 80,
+  "levelUpCooldownDays": 7,
+  "shortDeadlineSeconds": 75
+ }
 }

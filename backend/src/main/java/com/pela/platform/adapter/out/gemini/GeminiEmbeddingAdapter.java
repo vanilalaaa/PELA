@@ -3,6 +3,7 @@ package com.pela.platform.adapter.out.gemini;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.pela.shared.application.port.out.AiCallException;
 import com.pela.shared.application.port.out.AiCallException.Kind;
 import com.pela.shared.application.port.out.EmbeddingPort;
 import com.pela.shared.application.port.out.SettingsPort;
@@ -24,20 +25,24 @@ public class GeminiEmbeddingAdapter implements EmbeddingPort {
 
     static final String MODEL_SETTING = "ai.model.embedding";
     static final String DIMENSIONS_SETTING = "ai.embedding.dimensions";
+    static final String TIMEOUT_SETTING = "ai.embedding_timeout_ms";
 
     private final RestClient client;
     private final SettingsPort settings;
-    private final Duration timeout;
     private final ObjectMapper json = new ObjectMapper();
 
-    public GeminiEmbeddingAdapter(RestClient client, SettingsPort settings, Duration timeout) {
+    public GeminiEmbeddingAdapter(RestClient client, SettingsPort settings) {
         this.client = client;
         this.settings = settings;
-        this.timeout = timeout;
     }
 
     @Override
     public float[] embed(String text, TaskType taskType) {
+        return embed(text, taskType, Duration.ofMillis(settings.requiredInt(TIMEOUT_SETTING)));
+    }
+
+    @Override
+    public float[] embed(String text, TaskType taskType, Duration timeout) {
         if (text == null || text.isBlank()) {
             throw new IllegalArgumentException("Text to embed is empty");
         }
@@ -49,12 +54,25 @@ public class GeminiEmbeddingAdapter implements EmbeddingPort {
         body.put("taskType", taskType.name());
         body.put("outputDimensionality", dimensions);
 
-        JsonNode response = GeminiHttp.call("embedContent", timeout, () -> client.post()
-                .uri("/models/{model}:embedContent", model)
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(body)
-                .retrieve()
-                .body(JsonNode.class));
+        long start = AiCallLog.start();
+        JsonNode response = null;
+        try {
+            response = GeminiHttp.call("embedContent", timeout, () -> client.post()
+                    .uri("/models/{model}:embedContent", model)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(body)
+                    .retrieve()
+                    .body(JsonNode.class));
+            float[] vector = vector(response, dimensions);
+            AiCallLog.ok(AiCallLog.EMBEDDING, model, start, response);
+            return vector;
+        } catch (AiCallException e) {
+            AiCallLog.failed(AiCallLog.EMBEDDING, model, start, response, e);
+            throw e;
+        }
+    }
+
+    private static float[] vector(JsonNode response, int dimensions) {
 
         JsonNode values = response == null ? null : response.path("embedding").path("values");
         if (values == null || !values.isArray() || values.size() != dimensions) {

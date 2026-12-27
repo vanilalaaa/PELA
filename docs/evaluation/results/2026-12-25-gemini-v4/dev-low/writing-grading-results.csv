@@ -1,0 +1,9 @@
+category,expected,predicted,expected_found,predicted_correct,precision,recall
+grammar,7,8,7,7,0.875,1.000
+spelling,5,5,5,5,1.000,1.000
+word_choice,7,7,7,7,1.000,1.000
+repetition,5,6,5,6,1.000,1.000
+punctuation,5,5,5,5,1.000,1.000
+overall,29,31,29,30,0.968,1.000
+valid_json_rate,35,35,,,1.000,
+latency_ms,p50=3298,p95=4143,max=4311,,,

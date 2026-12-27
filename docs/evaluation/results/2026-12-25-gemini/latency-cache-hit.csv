@@ -1,0 +1,21 @@
+topic,level,interests,millis
+Travel,A1,,11
+Work,A1,school,4
+Technology,A1,tech|movie,3
+Daily Life,A1,tech,30
+Travel,A2,school|health,11
+Technology,A2,,24
+Daily Life,A2,family,6
+Travel,B1,travel|food,21
+Work,B1,animal,5
+Technology,B1,animal|food,12
+Technology,B2,,13
+Work,B2,school,3
+Society,B2,school|family,3
+Environment,B2,music,6
+Work,C1,animal|food,4
+Technology,C1,,5
+Society,C1,school,13
+Society,C2,school|family,6
+Technology,C2,animal,6
+Work,C2,animal|food,6

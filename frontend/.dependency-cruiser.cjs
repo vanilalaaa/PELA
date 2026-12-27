@@ -80,11 +80,11 @@ module.exports = {
     {
       name: 'mobile-mock-only-via-mock-wiring',
       comment:
-        'mobile: chỉ app/mockWiring.ts (bản dev; metro.config.js thay bằng mockWiring.stub.ts khi build production), app/legacyMocks.ts (mock kiểu cũ, tạm thời) và test được import mock, server giả và @pela/fixtures/mock. Các module mock được import lẫn nhau.',
+        'mobile: chỉ app/mockWiring.ts (bản dev; metro.config.js thay bằng mockWiring.stub.ts khi build production) và test được import mock, server giả và @pela/fixtures/mock. Các module mock được import lẫn nhau.',
       severity: 'error',
       from: {
         path: MOBILE,
-        pathNot: [MOBILE + 'app/mockWiring\\.ts$', MOBILE + 'app/legacyMocks\\.ts$', '\\.test\\.tsx?$', ...MOBILE_MOCK_CODE],
+        pathNot: [MOBILE + 'app/mockWiring\\.ts$', '\\.test\\.tsx?$', ...MOBILE_MOCK_CODE],
       },
       to: { path: [...MOBILE_MOCK_CODE, '^packages/fixtures/mock/'] },
     },

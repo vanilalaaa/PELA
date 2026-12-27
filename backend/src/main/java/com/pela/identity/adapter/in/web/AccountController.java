@@ -6,6 +6,7 @@ import com.pela.identity.application.port.in.DeleteAccountUseCase;
 import java.time.Instant;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import com.pela.identity.application.port.in.AccountUseCase.AccountView;
+import com.pela.identity.application.port.in.AccountUseCase.ProfileRules;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.http.HttpStatus;
@@ -64,6 +65,12 @@ public class AccountController {
     @GetMapping
     public AccountView get(@CurrentUserId UUID userId) {
         return account.account(userId);
+    }
+
+    /** API-68. */
+    @GetMapping("/profile-rules")
+    public ProfileRules profileRules(@CurrentUserId UUID userId) {
+        return account.profileRules(userId);
     }
 
     @PatchMapping

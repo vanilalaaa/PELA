@@ -29,7 +29,7 @@ export function Checkbox({ checked, onChange, label, disabled = false, accessibi
       accessibilityRole="checkbox"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ checked, disabled }}
-      style={[styles.row, { minHeight: theme.spacing.tapMin }]}
+      style={[styles.row, label ? styles.rowLabeled : null, { minHeight: theme.spacing.tapMin }]}
     >
       <View
         style={[
@@ -44,7 +44,7 @@ export function Checkbox({ checked, onChange, label, disabled = false, accessibi
         {checked ? <UIIcon name="Check" size={16} color={theme.colors.textOnPrimary} /> : null}
       </View>
       {label ? (
-        <Text style={[theme.typeScale.bodyBold, { color: disabled ? theme.colors.textDisabled : theme.colors.textPrimary }]}>
+        <Text style={[styles.label, theme.typeScale.bodyBold, { color: disabled ? theme.colors.textDisabled : theme.colors.textPrimary }]}>
           {label}
         </Text>
       ) : null}
@@ -56,4 +56,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'flex-start' },
   box: { width: 26, height: 26, alignItems: 'center', justifyContent: 'center' },
   dim: { opacity: 0.5 },
+  // Có nhãn: hàng chiếm hết bề ngang và nhãn lấp phần còn lại, để nhãn xuống dòng thay vì bị cắt (Android đo chữ hụt trên
+  // một số máy, vd. Huawei).
+  rowLabeled: { alignSelf: 'stretch' },
+  label: { flex: 1 },
 });

@@ -66,4 +66,7 @@ public interface ListeningPracticeUseCase {
     ClipView clip(UUID userId, UUID clipId);
 
     SessionResult submit(UUID userId, SubmitCommand command);
+
+    /** Phiên này của learner đã được ghi chưa (đồng bộ: phân biệt accepted / duplicate). */
+    boolean submitted(UUID userId, UUID sessionId);
 }

@@ -27,10 +27,15 @@ export function fileProblemText(p: FileProblem, t: TFunction): string {
   }
 }
 
-/** Lỗi khi tạo audio: 429, thiếu giọng, bài còn lỗi và mất mạng có câu riêng; còn lại là "Tạo audio thất bại. Vui lòng thử lại.". */
+/**
+ * Lỗi khi tạo audio: 429, hết lượt trong ngày, bị bộ lọc chặn, thiếu giọng, bài còn lỗi và mất mạng có câu riêng; còn lại là
+ * "Tạo audio thất bại. Vui lòng thử lại.".
+ */
 export function audioFailureText(f: ImportFailure, t: TFunction): string {
   switch (f.kind) {
     case 'rateLimited':
+    case 'ttsQuotaExhausted':
+    case 'ttsBlocked':
     case 'voiceRequired':
     case 'clipInvalid':
     case 'network':

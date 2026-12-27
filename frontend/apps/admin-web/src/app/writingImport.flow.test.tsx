@@ -1,6 +1,7 @@
 /** Luồng nhập Writing đầu-cuối (trang + hook + mock server giả). Đặt ở app/ vì nối hạ tầng mock vào giao diện. */
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import adminData from '@pela/fixtures/mock/writing-admin.json'
 import sampleTxt from '@pela/fixtures/mock/writing-import.txt?raw'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -169,6 +170,23 @@ describe('Writing: nhập thủ công', () => {
     const list = await mock.catalog.listItems({ q: 'favourite season', topic: null, cefrLevel: null, questionType: null, status: null, sort: null, page: 1, pageSize: 20 })
     expect(list.items).toHaveLength(1)
     expect(list.items[0]).toMatchObject({ topic: 'Travel', cefrLevel: 'A1', questionType: 'paragraph', status: 'active' })
+  })
+
+  it('đề vừa tạo giống đề có sẵn: lưu xong ở lại trang, báo trùng kèm liên kết tới đề giống và đề vừa tạo', async () => {
+    const { mock, user, router } = setup({ path: '/question-bank/new/writing/manual' })
+    await screen.findByRole('form')
+    const seed = adminData.seedItems[1]!
+    fireEvent.change(screen.getByLabelText(t('writing.fields.text')), { target: { value: seed.text } })
+    await type(user, t('writing.fields.scoringNote'), 'Ghi chu.')
+    await user.selectOptions(screen.getByLabelText(t('writing.fields.topic')), 'Travel')
+    await user.click(screen.getByRole('button', { name: t('writing.save.action') }))
+    expect(await screen.findByRole('heading', { name: t('writing.manual.createdDuplicateTitle') })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/question-bank/new/writing/manual')
+    expect(screen.queryByRole('form')).not.toBeInTheDocument()
+    const note = screen.getByRole('note')
+    expect(within(note).getByRole('link', { name: t('writing.duplicates.open') })).toHaveAttribute('href', `/question-bank/writing/${seed.itemId}`)
+    const created = (await mock.catalog.listItems({ q: seed.text.slice(0, 20), topic: null, cefrLevel: null, questionType: null, status: null, sort: null, page: 1, pageSize: 20 })).items.find((i) => i.itemId !== seed.itemId)!
+    expect(screen.getByRole('link', { name: t('writing.manual.openCreated') })).toHaveAttribute('href', `/question-bank/writing/${created.itemId}`)
   })
 
   it('lỗi dịch vụ AI (503): giữ nguyên nội dung đã nhập, báo đúng câu, bấm lại được', async () => {

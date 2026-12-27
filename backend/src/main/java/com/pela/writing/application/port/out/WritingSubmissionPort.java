@@ -24,6 +24,9 @@ public interface WritingSubmissionPort {
     /** Cập nhật bản nháp đã có thành bài nộp/nháp mới (cùng chủ, đang ở trạng thái draft). */
     boolean updateDraft(NewSubmission submission, Instant at);
 
+    /** Khoá theo learner tới hết transaction, để đếm lượt rồi ghi bài không bị đua (BR-29). */
+    void lockQuota(UUID userId);
+
     /**
      * Bài đang giữ lượt chấm (BR-29) trong số bài nộp ([submitted_at]) thuộc khoảng [from, to): đã chấm (graded) và
      * đang chờ chấm (pending, retry_queued). Bài failed trả lượt nên không tính.
@@ -42,6 +45,9 @@ public interface WritingSubmissionPort {
     void markRetryQueued(UUID submissionId, Instant nextRetryAt);
 
     void markFailed(UUID submissionId);
+
+    /** Bị giới hạn hạn mức AI: về retry_queued và hoàn lại lượt chấm vừa nhận (không tính vào writing.grading_max_attempts). */
+    void markRateLimited(UUID submissionId, Instant nextRetryAt);
 
     /**
      * Lưu kết quả chấm trong một transaction: bài → graded, các issue và từ đáng học. false nếu bài đã được chấm ở
@@ -63,11 +69,12 @@ public interface WritingSubmissionPort {
     /** Tối đa 3 loại lỗi (severity error) gặp nhiều nhất. */
     List<CategoryCount> topIssueCategories(UUID userId);
 
-    record Existing(UUID submissionId, UUID userId, String status) {
+    /** @param title tiêu đề đang lưu, null = chưa đặt */
+    record Existing(UUID submissionId, UUID userId, String status, String title) {
     }
 
     record NewSubmission(UUID submissionId, UUID userId, String promptSource, UUID promptQuestionId, UUID ragCacheId,
-            String promptText, String text, int wordCount, String status, Instant submittedAt) {
+            String promptText, String title, String excerpt, String text, int wordCount, String status, Instant submittedAt) {
 
         @Override
         public String toString() {

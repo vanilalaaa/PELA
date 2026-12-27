@@ -33,6 +33,8 @@ export interface ImportJob {
   createdAt: string
   finishedAt: string | null
   clips: JobClip[]
+  /** Số bài trong bản xem trước; dòng tóm tắt (`GET /admin/imports`) chỉ có số này, không có `clips`. */
+  clipCount: number
   issues: ImportIssue[]
 }
 
@@ -77,6 +79,8 @@ export interface SavedClip {
   audioUrl: string | null
   hasAudio: boolean
   retiredAt: string | null
+  /** Phiên bản nội dung do server tính (API-93), gửi lại ở `ClipUpdate.baseVersion`; null khi server chưa trả. */
+  version: string | null
 }
 
 /** Một dòng ở danh sách Question Bank (mỗi dòng một bài nghe). */
@@ -88,8 +92,10 @@ export interface ListeningListItem {
   questionCount: number
   durationSec: number | null
   status: SavedClipStatus
-  hasAudio: boolean
-  orderIndex: number
+  /** null = server chưa cho biết (API-77). */
+  hasAudio: boolean | null
+  /** null = server chưa cho biết (API-77): không đổi thứ tự được. */
+  orderIndex: number | null
   createdAt: string
 }
 
@@ -123,10 +129,15 @@ export type AnswerKey = 'A' | 'B' | 'C' | 'D'
 
 export interface ClipUpdate {
   title?: string
+  /** Đổi topic hoặc level: bài xuống cuối nhóm mới (API-40). Đổi level phải kèm `audioToken` tạo với level mới (BR-37). */
+  topic?: string
+  cefrLevel?: string
   voices?: Record<string, string>
   lines?: ListeningLineDraft[]
   questions?: { questionId: string; text: string; options: string[]; answer: AnswerKey; explanation: string; evidenceLine: number | null }[]
   audioToken?: string
+  /** `version` của bản Admin đang sửa: bài đã đổi từ đó thì server trả 409 `CLIP_CHANGED` và không lưu gì (API-93). */
+  baseVersion?: string
 }
 
 export interface ClipAudioPreview {

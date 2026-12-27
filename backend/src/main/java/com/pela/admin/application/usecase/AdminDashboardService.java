@@ -5,9 +5,11 @@ import com.pela.admin.application.port.in.AdminDashboardUseCase;
 import com.pela.gamification.application.port.in.LearnerStatsUseCase;
 import com.pela.identity.application.port.in.UserAdministrationUseCase;
 import com.pela.platform.application.port.in.AppFeedbackAdminUseCase;
+import com.pela.roadmap.application.port.in.LessonCompletionStatsUseCase;
 import com.pela.shared.application.port.out.ClockPort;
 import com.pela.shared.application.port.out.SettingsPort;
 import com.pela.shared.application.usecase.AdminInputs;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -24,16 +26,18 @@ public class AdminDashboardService implements AdminDashboardUseCase {
 
     private final UserAdministrationUseCase users;
     private final LearnerStatsUseCase stats;
+    private final LessonCompletionStatsUseCase lessons;
     private final AppFeedbackAdminUseCase feedback;
     private final AdminActivityLogUseCase activity;
     private final SettingsPort settings;
     private final ClockPort clock;
 
     public AdminDashboardService(UserAdministrationUseCase users, LearnerStatsUseCase stats,
-            AppFeedbackAdminUseCase feedback, AdminActivityLogUseCase activity, SettingsPort settings,
+            LessonCompletionStatsUseCase lessons, AppFeedbackAdminUseCase feedback, AdminActivityLogUseCase activity, SettingsPort settings,
             ClockPort clock) {
         this.users = users;
         this.stats = stats;
+        this.lessons = lessons;
         this.feedback = feedback;
         this.activity = activity;
         this.settings = settings;
@@ -54,9 +58,27 @@ public class AdminDashboardService implements AdminDashboardUseCase {
         var counts = users.learnerCounts(from.atStartOfDay(zone).toInstant(),
                 today.plusDays(1).atStartOfDay(zone).toInstant(), zone);
         var rating = feedback.ratingSummary();
-        return new Dashboard(r, from, today, counts.totalLearners(), stats.totalLessonsCompleted(), rating.average(),
+        long lessonsCompleted = stats.totalLessonsCompleted();
+        return new Dashboard(r, from, today, counts.totalLearners(), lessonsCompleted, rating.average(),
                 rating.count(), counts.newLearners(), series(r, from, today, counts.newPerDay()),
-                counts.byLevel(), activity.list(null, null, null, null, 1, RECENT).items(), users.pendingAuthSync());
+                counts.byLevel(), activity.list(null, null, null, null, 1, RECENT).items(), users.pendingAuthSync(),
+                previous(r, from, today, zone, lessonsCompleted));
+    }
+
+    /** API-71: kỳ liền trước cùng số điểm; hai số tổng lùi về hết ngày này của tháng trước. */
+    private Previous previous(String range, LocalDate from, LocalDate today, ZoneId zone, long lessonsCompleted) {
+        LocalDate prevTo = from.minusDays(1);
+        LocalDate prevFrom = switch (range) {
+            case "week" -> from.minusDays(7);
+            case "month" -> from.minusDays(30);
+            default -> from.minusMonths(12);
+        };
+        List<Point> points = series(range, prevFrom, prevTo, users.newLearnersPerDay(
+                prevFrom.atStartOfDay(zone).toInstant(), from.atStartOfDay(zone).toInstant(), zone));
+        Instant monthAgo = today.minusMonths(1).plusDays(1).atStartOfDay(zone).toInstant();
+        return new Previous(prevFrom, prevTo, points.stream().mapToLong(Point::count).sum(), points,
+                users.learnersRegisteredBefore(monthAgo),
+                Math.max(0, lessonsCompleted - lessons.firstCompletionsSince(monthAgo)));
     }
 
     /** Đủ mọi kỳ (kỳ không có ai = 0): theo ngày với week/month, theo tháng với year. */

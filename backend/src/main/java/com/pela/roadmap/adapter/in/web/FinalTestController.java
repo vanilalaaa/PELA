@@ -5,6 +5,8 @@ import com.pela.roadmap.application.port.in.FinalTestUseCase.AttemptHistory;
 import com.pela.roadmap.application.port.in.FinalTestUseCase.FinalTestResult;
 import com.pela.shared.adapter.in.web.CurrentUserId;
 import com.pela.shared.application.port.out.ClockPort;
+import com.pela.shared.domain.assessment.AssessmentQuestion;
+import com.pela.shared.domain.generator.QuestionType;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -38,7 +40,7 @@ public class FinalTestController {
         var s = finalTests.start(userId, topicId);
         return new StartResponse(s.attemptId(), s.topicId(), s.unlockCycle(), s.attemptNumber(), s.attemptsAllowed(),
                 s.questions().stream().map(q -> new QuestionDto(q.questionId(), q.position(), q.vocabId(), q.type(),
-                        q.prompt(), q.options(), q.hint(), q.answerLength())).toList(),
+                        q.prompt(), q.options(), q.hint(), q.answerLength(), audioUrl(q))).toList(),
                 s.deadlineAt(), clock.now(), s.resumed());
     }
 
@@ -66,9 +68,14 @@ public class FinalTestController {
         return finalTests.attempts(userId, topicId);
     }
 
+    /** API-63: chỉ câu nghe có audio; audio của dạng câu khác sẽ lộ đáp án. */
+    private static String audioUrl(AssessmentQuestion q) {
+        return QuestionType.LISTEN_CHOOSE.code().equals(q.type()) ? q.audioUrl() : null;
+    }
+
     /** Câu hỏi không kèm đáp án (BR-23). */
     public record QuestionDto(UUID questionId, int position, UUID vocabId, String type, String prompt,
-            List<String> options, String hint, Integer answerLength) {
+            List<String> options, String hint, Integer answerLength, String audioUrl) {
     }
 
     public record StartResponse(UUID attemptId, UUID topicId, int unlockCycle, int attemptNumber, int attemptsAllowed,

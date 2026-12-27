@@ -20,9 +20,14 @@ describe('hợp đồng fixture Writing', () => {
   it('mỗi đề seed qua mapper không lỗi và hợp lệ theo bộ kiểm dùng chung', () => {
     expect(adminData.seedItems.length).toBeGreaterThan(20)
     for (const s of adminData.seedItems) {
-      const item = toSavedItem({ ...s, status: s.status as 'active' | 'retired', createdAt: '2026-11-01T00:00:00Z', retiredAt: null })
+      const item = toSavedItem({
+        itemId: s.itemId,
+        skill: 'writing',
+        writing: { questionId: s.itemId, text: s.text, taskType: s.questionType, topic: s.topic, cefrLevel: s.cefrLevel, minWords: s.minWords, maxWords: s.maxWords, rubricHint: s.scoringNote, status: s.status as 'active' | 'retired', hasEmbedding: true, createdAt: '2026-11-01T00:00:00Z', retiredAt: null },
+        listening: null,
+      })
       expect(item.itemId).toBe(s.itemId)
-      expect(validateWritingItem({ ...item, noteSource: 'file', duplicates: [] }, { topics: adminData.topics }, 0)).toEqual([])
+      expect(validateWritingItem({ ...item, minWords: item.minWords ?? 0, maxWords: item.maxWords ?? 0, noteSource: 'file', duplicates: [] }, { topics: adminData.topics }, 0)).toEqual([])
     }
   })
 

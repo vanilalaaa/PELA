@@ -40,3 +40,6 @@ CREATE TABLE IF NOT EXISTS auth.identities (
     user_id  uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
     provider text NOT NULL
 );
+
+-- Publication Supabase tạo sẵn cho Realtime (V34 thêm leaderboard_refresh vào đây).
+CREATE PUBLICATION supabase_realtime;

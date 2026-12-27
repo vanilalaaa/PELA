@@ -44,9 +44,13 @@ export interface OnboardingStatus {
 /** Màn mở đầu của OnboardingStack khi mở app; `null` = đã xong, vào MainTabs. */
 export type OnboardingEntry = { screen: 'Survey' } | { screen: 'PlacementIntro'; orientedLevel: CefrLevel } | null;
 
-/** Kết quả ánh xạ khảo sát → trình độ (Onboarding.Survey.Map, bảng do Admin cấu hình, server tính). */
-export interface SurveyResult {
-  mappedLevel: CefrLevel;
-}
-
 export type OnboardingNextStep = 'placement' | 'done';
+
+/**
+ * Kết quả ánh xạ khảo sát → cấp định hướng theo bảng `survey_level_rule` (Onboarding.Survey.Map, AS-3), server tính.
+ * Định hướng A1 → xếp A1 ngay, `nextStep = done` (SkipRule); cao hơn → `placement`.
+ */
+export interface SurveyResult {
+  orientedLevel: CefrLevel;
+  nextStep: OnboardingNextStep;
+}

@@ -8,6 +8,7 @@ import { canSuspend, partition } from '../application/learnerActions'
 import { mapLearnerError } from '../application/learnerErrors'
 import type { Learner } from '../application/types'
 import { learnerFailureText } from './learnerErrorText'
+import { skipText } from './skipText'
 import { useInvalidateLearners } from './useLearnersData'
 
 /**
@@ -32,7 +33,7 @@ export function SuspendLearnersDialog({ targets, onClose, onDone }: { targets: L
         setError(t('learners.actions.noneSuspended'))
         return
       }
-      notify.success(out.skipped > 0 ? t('learners.actions.suspendedWithSkipped', { done: out.done, skipped: out.skipped }) : t('learners.actions.suspended', { count: out.done }))
+      notify.success(out.skipped.length > 0 ? t('learners.actions.suspendedWithSkipped', { done: out.done, skipped: skipText(out.skipped, t) }) : t('learners.actions.suspended', { count: out.done }))
       onDone?.()
       onClose()
     },

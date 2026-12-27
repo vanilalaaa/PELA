@@ -34,9 +34,15 @@ export function WritingGradingScreen() {
 
   if (s.kind === 'error') {
     const kind = s.error.kind === 'offline' || s.error.kind === 'network' ? s.error.kind : 'unknown';
+    const missing = s.error.kind === 'submissionNotFound';
     return (
       <Screen edges={['bottom']} footer={<Button label={t('writing.grading.later')} variant="secondary" fullWidth onPress={toHub} />}>
-        <LearningStateView kind={kind} onRetry={() => void vm.retry()} offlineBody={t('writing.grading.offlineBody')} />
+        {missing ? (
+          // Thử lại không đổi được kết quả: chỉ báo lý do.
+          <LearningStateView kind="unknown" errorBody={t('writing.grading.notFound')} />
+        ) : (
+          <LearningStateView kind={kind} onRetry={() => void vm.retry()} offlineBody={t('writing.grading.offlineBody')} />
+        )}
       </Screen>
     );
   }

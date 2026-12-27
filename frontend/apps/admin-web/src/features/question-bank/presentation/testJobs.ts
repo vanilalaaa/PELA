@@ -35,4 +35,5 @@ export const job = (over: Partial<ImportJob> = {}): ImportJob => ({
   clips: [jobClip('A1-01'), jobClip('A1-02')],
   issues: [],
   ...over,
+  clipCount: over.clipCount ?? (over.clips ?? [0, 1]).length,
 })

@@ -15,8 +15,10 @@ public interface SubmitWritingUseCase {
      * @param promptSource     bank | ai_generated | freeform
      * @param promptQuestionId đề kho (promptSource = bank)
      * @param ragCacheId       đề AI đã phát cho chính learner này (promptSource = ai_generated, UC-24)
+     * @param title            tiêu đề bài tự do; null = giữ tiêu đề của nháp, rỗng = bỏ tiêu đề (API-56)
      */
-    record SubmitCommand(UUID submissionId, String promptSource, UUID promptQuestionId, UUID ragCacheId, String text) {
+    record SubmitCommand(UUID submissionId, String promptSource, UUID promptQuestionId, UUID ragCacheId, String title,
+            String text) {
 
         @Override
         public String toString() {

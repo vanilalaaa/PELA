@@ -62,6 +62,11 @@ final class GeminiHttp {
             // các thao tác khác chỉ ghi vào log.
             String message = "HTTP " + status + (upstream.isEmpty() || !operation.equals("tts") ? "" : " - " + upstream);
             log.warn("Gemini {} upstream error: HTTP {} {}", operation, status, upstream);
+            if (kind == Kind.RATE_LIMITED) {
+                RateLimitHint hint = rateLimitHint(http);
+                return new AiCallException(kind, failureMessage(operation, kind, message), http, hint.retryAfter(),
+                        hint.daily());
+            }
             return failure(operation, kind, message, http);
         }
         if (error instanceof ResourceAccessException io && isTimeout(io)) {
@@ -71,10 +76,57 @@ final class GeminiHttp {
     }
 
     static AiCallException failure(String operation, Kind kind, String detail, Throwable cause) {
-        log.warn("Gemini {} failed: kind={}, {}", operation, kind, detail);
+        return new AiCallException(kind, failureMessage(operation, kind, detail), cause);
+    }
+
+    private static String failureMessage(String operation, Kind kind, String detail) {
         String message = "Gemini " + operation + " failed: " + kind;
         // TTS: nêu lý do ngắn để Admin hiểu lỗi (không chứa lời thoại hay key)
-        return new AiCallException(kind, operation.equals("tts") ? message + " (" + detail + ")" : message, cause);
+        return operation.equals("tts") ? message + " (" + detail + ")" : message;
+    }
+
+    /** Gợi ý của Gemini khi 429: thời gian chờ (RetryInfo / Retry-After) và hết hạn mức ngày (quotaId chứa PerDay). */
+    record RateLimitHint(Duration retryAfter, boolean daily) {
+    }
+
+    static RateLimitHint rateLimitHint(RestClientResponseException http) {
+        Duration retryAfter = null;
+        boolean daily = false;
+        String header = http.getResponseHeaders() == null ? null : http.getResponseHeaders().getFirst("Retry-After");
+        if (header != null && header.strip().matches("\\d+")) {
+            retryAfter = Duration.ofSeconds(Long.parseLong(header.strip()));
+        }
+        try {
+            String body = http.getResponseBodyAsString();
+            JsonNode details = body == null || body.isBlank() ? null : MAPPER.readTree(body).path("error").path("details");
+            if (details != null && details.isArray()) {
+                for (JsonNode d : details) {
+                    String type = d.path("@type").asText("");
+                    if (type.endsWith("google.rpc.RetryInfo")) {
+                        Duration delay = parseProtoDuration(d.path("retryDelay").asText(""));
+                        retryAfter = delay != null ? delay : retryAfter;
+                    } else if (type.endsWith("google.rpc.QuotaFailure")) {
+                        for (JsonNode v : d.path("violations")) {
+                            if (v.path("quotaId").asText("").contains("PerDay")) {
+                                daily = true;
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            // body lạ: chỉ dùng header nếu có
+        }
+        return new RateLimitHint(retryAfter, daily);
+    }
+
+    /** "12s", "1.5s" → Duration; sai định dạng → null. */
+    static Duration parseProtoDuration(String value) {
+        if (value == null || !value.matches("\\d+(\\.\\d+)?s")) {
+            return null;
+        }
+        double seconds = Double.parseDouble(value.substring(0, value.length() - 1));
+        return Duration.ofMillis(Math.round(seconds * 1000));
     }
 
     /**

@@ -38,6 +38,12 @@ public interface UserReportPort {
     /** @return false nếu báo cáo không còn mở */
     boolean dismiss(UUID reportId, UUID adminId, Instant at);
 
+    /** DI-7: xoá báo cáo đã đóng trước {@code before}; trả số dòng đã xoá. */
+    int deleteClosedBefore(Instant before);
+
+    /** report_id → người bị báo cáo; báo cáo không còn thì không có khoá. */
+    java.util.Map<UUID, UUID> targets(java.util.Collection<UUID> reportIds);
+
     record AdminRow(UUID reportId, UUID reporterId, UUID targetId, String reason, String note, String status,
             String action, Integer banDays, UUID resolvedBy, Instant resolvedAt, Instant createdAt) {
     }

@@ -34,6 +34,19 @@ describe('Báo lỗi và Report: danh sách Report người dùng', () => {
     vi.useRealTimers()
   })
 
+  it('URL có sắp xếp ngoài enum openapi (?sort=reason:asc) bị bỏ, bảng vẫn tải 14 dòng; chỉ cột Ngày gửi sắp xếp được', async () => {
+    const mock = createMockReports({ now: () => NOW })
+    const list = vi.spyOn(mock.reports, 'listUser')
+    setup('/reports?sort=reason%3Aasc', { mock })
+    await screen.findByRole('table', { name: t('reports.user.caption') })
+    expect(dataRows()).toHaveLength(14)
+    expect(list.mock.calls.every(([q]) => q.sort === null || q.sort.field === 'createdAt')).toBe(true)
+    expect(screen.getByRole('button', { name: t('table.sortBy', { column: t('reports.user.cols.sent') }) })).toBeInTheDocument()
+    for (const col of ['reporter', 'target', 'reason'] as const) {
+      expect(screen.queryByRole('button', { name: t('table.sortBy', { column: t(`reports.user.cols.${col}`) }) })).not.toBeInTheDocument()
+    }
+  })
+
   it('Chưa xử lý: tiêu đề, hai tab, số đếm hai nhóm, 14 dòng mới nhất lên đầu, không có ô tìm', async () => {
     setup()
     expect(await screen.findByRole('table', { name: t('reports.user.caption') })).toBeInTheDocument()

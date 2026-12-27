@@ -19,6 +19,9 @@ public interface ReviewCardPort {
 
     List<UUID> poolVocabIds(UUID userId);
 
+    /** Mọi thẻ, hoặc chỉ thẻ đổi từ transaction {@code sinceXid} nếu khác null. */
+    List<UUID> cardVocabIds(UUID userId, String sinceXid);
+
     Set<String> wordsInPool(UUID userId, Collection<String> lowercaseWords);
 
     /** BR-9: thẻ mới (origin writing, EF {@code defaultEf}) hoặc đưa thẻ có sẵn vào pool, ngày ôn ≤ {@code today}. */
@@ -27,7 +30,13 @@ public interface ReviewCardPort {
     /** Thẻ đang ở pool của learner cho các vocab_id, khoá dòng (FOR UPDATE) tới hết transaction. */
     Map<UUID, Card> lockPoolCards(UUID userId, Collection<UUID> vocabIds);
 
-    void saveReview(UUID cardId, Sm2State state, CardStatus status, LocalDate nextReviewDate, Instant reviewedAt);
+    void saveReviews(List<ReviewUpdate> updates);
+
+    record ReviewUpdate(UUID cardId, Sm2State state, CardStatus status, LocalDate nextReviewDate, Instant reviewedAt) {
+    }
+
+    /** AS-14: số thẻ ở trạng thái review hoặc mastered. */
+    int countLearned(UUID userId);
 
     long countDue(UUID userId, LocalDate today);
 

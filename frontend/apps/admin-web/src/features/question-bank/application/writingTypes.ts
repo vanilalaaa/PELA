@@ -1,5 +1,6 @@
 import type { WritingDuplicate, WritingField, WritingIssue, WritingItemDraft, WritingNoteSource, WritingQuestionType } from '@pela/domain'
 import type { ImportJobStatus } from './types'
+import type { WritingWarning } from './writingWarnings'
 
 export type { WritingDuplicate, WritingField, WritingIssue, WritingItemDraft, WritingNoteSource, WritingQuestionType }
 
@@ -14,8 +15,12 @@ export interface WritingJob {
   finishedAt: string | null
   fileName: string
   items: WritingItemDraft[]
-  /** Lỗi theo thẻ do server báo (gộp với lỗi client khi hiển thị). */
+  /** Số thẻ trong bản xem trước; dòng tóm tắt (`GET /admin/imports`) chỉ có số này, không có `items`. */
+  itemCount: number
+  /** Lỗi theo thẻ do server báo, chặn lưu (gộp với lỗi client khi hiển thị). */
   issues: WritingIssue[]
+  /** Cảnh báo không chặn lưu: trùng trong tệp (theo thẻ) và cảnh báo cả tệp (PR #45). */
+  warnings: WritingWarning[]
   savedItemIds: string[]
 }
 
@@ -36,8 +41,9 @@ export interface WritingListItem {
   topic: string
   cefrLevel: string
   questionType: string
-  minWords: number
-  maxWords: number
+  /** null khi đề chưa có khoảng số từ (openapi cho phép). */
+  minWords: number | null
+  maxWords: number | null
   status: WritingItemStatus
   createdAt: string
 }
@@ -48,7 +54,10 @@ export interface SavedWritingItem extends WritingListItem {
   retiredAt: string | null
 }
 
-/** Nội dung gửi khi sửa đề đã lưu hoặc nhập thủ công. Topic và level cũng sửa được (A1 tính lại embedding). */
+/**
+ * Nội dung của một đề khi nhập thủ công. Khi sửa đề đã lưu, server chỉ nhận nội dung, ghi chú chấm và khoảng số từ
+ * (`PATCH /admin/question-bank/{itemId}`); topic, level và loại bài chỉ xem.
+ */
 export interface WritingItemInput {
   text: string
   scoringNote: string
@@ -75,4 +84,10 @@ export interface WritingOptions {
   topics: string[]
   /** null = chưa biết, client bỏ qua kiểm dung lượng và để server quyết (`FILE_TOO_LARGE`). */
   limits: { maxFileBytes: number | null }
+}
+
+/** Kết quả nhập thủ công (`POST /admin/question-bank`): đề đã tạo và các đề có sẵn giống nó (server tính, không chặn lưu). */
+export interface WritingCreated {
+  item: SavedWritingItem
+  duplicates: WritingDuplicate[]
 }

@@ -1,7 +1,86 @@
 {
-  "preference": { "masterEnabled": true, "dailyReminder": true, "remindTime": "20:00", "updatedAt": "2026-11-01T08:00:00Z" },
+  "preference": {
+    "masterEnabled": true,
+    "dailyReminder": true,
+    "remindTime": "20:00",
+    "streakAtRisk": true,
+    "newContent": true,
+    "friendRequest": true,
+    "friendOvertake": true,
+    "writingFeedback": true
+  },
   "notifications": [
-    { "notificationId": "f7000000-0000-4000-8000-000000000001", "type": "friend_request", "title": "Lời mời kết bạn", "body": "Phạm Thu Hà muốn kết bạn với bạn.", "readAt": null, "createdAt": "2026-11-15T09:00:00Z" },
-    { "notificationId": "f7000000-0000-4000-8000-000000000002", "type": "badge_earned", "title": "Huy hiệu mới", "body": "Bạn vừa đạt Chuỗi 7 ngày.", "readAt": "2026-10-08T09:00:00Z", "createdAt": "2026-10-08T08:00:00Z" }
-  ]
+    {
+      "notificationId": "f7000000-0000-4000-8000-000000000001",
+      "type": "friend_request",
+      "payload": { "requestId": "f7100000-0000-4000-8000-000000000001", "fromUserId": "6f1c2a3b-0000-4000-8000-000000000004" },
+      "actor": { "userId": "6f1c2a3b-0000-4000-8000-000000000004", "fullName": "Phạm Thu Hà", "username": "thuha", "avatarUrl": null },
+      "readAt": null,
+      "createdAt": "2026-12-18T09:00:00Z"
+    },
+    {
+      "notificationId": "f7000000-0000-4000-8000-000000000002",
+      "type": "friend_overtake",
+      "payload": {},
+      "actor": { "userId": "6f1c2a3b-0000-4000-8000-000000000002", "fullName": "Trần Bảo Lan", "username": "baolan", "avatarUrl": null },
+      "readAt": null,
+      "createdAt": "2026-12-17T18:30:00Z"
+    },
+    {
+      "notificationId": "f7000000-0000-4000-8000-000000000003",
+      "type": "writing_graded",
+      "payload": { "submissionId": "f7200000-0000-4000-8000-000000000001" },
+      "actor": null,
+      "readAt": null,
+      "createdAt": "2026-12-17T08:10:00Z"
+    },
+    {
+      "notificationId": "f7000000-0000-4000-8000-000000000004",
+      "type": "badge_earned",
+      "payload": { "badgeId": "e7000000-0000-4000-8000-000000000001" },
+      "actor": null,
+      "readAt": "2026-12-10T09:00:00Z",
+      "createdAt": "2026-12-10T08:00:00Z"
+    },
+    {
+      "notificationId": "f7000000-0000-4000-8000-000000000005",
+      "type": "new_content",
+      "payload": { "topicId": "f7300000-0000-4000-8000-000000000001", "cefrLevel": "A2" },
+      "actor": null,
+      "readAt": "2026-12-05T09:00:00Z",
+      "createdAt": "2026-12-05T07:00:00Z"
+    },
+    {
+      "notificationId": "f7000000-0000-4000-8000-000000000006",
+      "type": "level_completed",
+      "payload": { "level": "A1", "nextLevel": "A2" },
+      "actor": null,
+      "readAt": "2026-11-20T09:00:00Z",
+      "createdAt": "2026-11-20T08:00:00Z"
+    }
+  ],
+  "help": {
+    "vi": [
+      { "question": "Streak được tính như thế nào", "answer": "Hoàn thành ít nhất một phiên học mỗi ngày trước 24:00 theo giờ của bạn để duy trì streak." },
+      { "question": "Sao dùng để làm gì", "answer": "Sao thể hiện kết quả học và dùng để mở khóa lượt thi Final Test khi bạn đã hết lượt." },
+      { "question": "Làm sao đổi cấp bậc", "answer": "Vào Cài đặt, chọn Đổi cấp bậc và làm bài kiểm tra nếu muốn lên cấp." }
+    ],
+    "en": [
+      { "question": "How is the streak counted", "answer": "Complete at least one study session every day before 24:00 in your time zone to keep the streak." }
+    ]
+  },
+  "about": {
+    "vi": {
+      "description": "PELA là ứng dụng học tiếng Anh cá nhân hóa theo cấp độ CEFR.",
+      "termsUrl": "https://example.com/terms",
+      "privacyUrl": "https://example.com/privacy",
+      "supportEmail": "support@example.com"
+    },
+    "en": {
+      "description": "PELA is a personalised English learning app based on CEFR levels.",
+      "termsUrl": null,
+      "privacyUrl": null,
+      "supportEmail": null
+    }
+  }
 }

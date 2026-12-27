@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   REPORT_NOTE_MAX,
   mapSocialError,
+  needsRefresh,
   matchesQuery,
   normalizeSearch,
   relationAction,
@@ -89,8 +90,19 @@ describe('mapSocialError', () => {
     expect(mapSocialError(e(0))).toBe('offline');
     expect(mapSocialError(e(409, 'REQUEST_PENDING'))).toBe('duplicate');
     expect(mapSocialError(e(409, 'REPORT_ALREADY_OPEN'))).toBe('reportPending');
+    expect(mapSocialError(e(409, 'ALREADY_FRIENDS'))).toBe('alreadyFriends');
+    expect(mapSocialError(e(409, 'REQUEST_NOT_PENDING'))).toBe('requestHandled');
+    expect(mapSocialError(e(403, 'REQUEST_ACTION_NOT_ALLOWED'))).toBe('notAllowed');
+    expect(mapSocialError(e(404, 'REQUEST_NOT_FOUND'))).toBe('notFound');
+    expect(mapSocialError(e(422, 'CANNOT_FRIEND_SELF'))).toBe('invalid');
     expect(mapSocialError(e(404))).toBe('notFound');
     expect(mapSocialError(e(422))).toBe('invalid');
     expect(mapSocialError(e(500))).toBe('unknown');
+  });
+  it('needsRefresh: chỉ khi quan hệ đã đổi ở nơi khác', () => {
+    expect(needsRefresh('requestHandled')).toBe(true);
+    expect(needsRefresh('alreadyFriends')).toBe(true);
+    expect(needsRefresh('duplicate')).toBe(false);
+    expect(needsRefresh('offline')).toBe(false);
   });
 });

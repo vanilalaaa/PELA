@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { useSession } from '@/app/session/sessionStore'
 import { vi as t } from '@/test/viText'
 import { TestProviders } from '@/test/TestProviders'
+import { greetingName } from '@/features/dashboard/application/dashboardStats'
 import { appRoutes } from './router'
 
 const ME = { adminId: '1', fullName: 'A', email: 'a@b.c', avatarUrl: null }
@@ -19,16 +20,11 @@ function renderAt(path: string) {
 }
 
 const PAGES: [string, string][] = [
-  ['/', 'pages.dashboard'],
   ['/ratings', 'pages.ratings'],
   ['/learners', 'pages.learners'],
   ['/learners/u-1', 'pages.learnerDetail'],
   ['/admins', 'pages.admins'],
   ['/profile', 'pages.profile'],
-  ['/roadmap', 'pages.roadmap'],
-  ['/roadmap/import', 'pages.roadmapImport'],
-  ['/roadmap/topics/t-1', 'pages.topicDetail'],
-  ['/roadmap/survey-mapping', 'pages.surveyMapping'],
   ['/question-bank', 'pages.questionBank'],
   ['/question-bank/new/listening', 'listening.newTitle'],
   ['/question-bank/listening/l-1', 'listening.edit.title'],
@@ -42,6 +38,11 @@ const PAGES: [string, string][] = [
 describe('router', () => {
   beforeEach(() => {
     useSession.setState({ status: 'signedIn', me: ME, notice: null })
+  })
+
+  it('/ (Trang chủ) có tiêu đề là lời chào theo họ tên Admin đang đăng nhập', () => {
+    renderAt('/')
+    expect(screen.getByRole('heading', { level: 1, name: t('dashboard.greeting', { name: greetingName(ME.fullName) }) })).toBeInTheDocument()
   })
 
   it.each(PAGES)('%s hiện trang trống đúng tiêu đề', (path, key) => {
@@ -76,6 +77,13 @@ describe('router', () => {
     expect(screen.getByRole('heading', { name: t('errors.notFound.title') })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: t('common.backHome') })).toHaveAttribute('href', '/')
   })
+  // UC-18 không làm ở admin-web (GAP-124): đường dẫn Lộ trình cũ rơi vào 404 chung.
+  it.each(['/roadmap', '/roadmap/import', '/roadmap/topics/t-1', '/roadmap/survey-mapping'])('%s (Lộ trình đã gỡ) hiện 404 chung', (path) => {
+    renderAt(path)
+    expect(screen.getByRole('heading', { name: t('errors.notFound.title') })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: t('nav.label') }).querySelector('a[href^="/roadmap"]')).toBeNull()
+  })
+
   it('chưa đăng nhập mở trang trong layout → /login?redirect=<đường dẫn+query>', () => {
     useSession.setState({ status: 'signedOut', me: null })
     const router = renderAt('/learners?page=2')

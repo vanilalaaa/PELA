@@ -45,6 +45,18 @@ class WritingGradingTest {
     }
 
     @Test
+    void prefersWholeWordsOverPartsOfWords() {
+        String text = "The lesson begins on Monday.";
+        LocatedIssue on = WritingGrading.locate(text, TextAnalysis.splitSentences(text),
+                List.of(issue(0, "on", "grammar", "error"))).get(0);
+        assertThat(on.start()).isEqualTo(text.indexOf("on Monday"));
+        // Không có nguyên từ thì vẫn nhận một phần của từ
+        LocatedIssue part = WritingGrading.locate(text, TextAnalysis.splitSentences(text),
+                List.of(issue(0, "less", "spelling", "error"))).get(0);
+        assertThat(part.start()).isEqualTo(4);
+    }
+
+    @Test
     void matchesCaseInsensitivelyAndReturnsOriginalText() {
         LocatedIssue i = locate(issue(1, "MY SCHOOL", "grammar", "error")).get(0);
 

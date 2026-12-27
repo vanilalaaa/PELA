@@ -6,6 +6,7 @@ import { Badge } from '@/core/ui/badge'
 import { Button } from '@/core/ui/button'
 import { cn } from '@/core/ui/lib/cn'
 import type { WritingItemDraft } from '../application/writingTypes'
+import { InlineAlert } from '@/core/ui/inline-alert'
 import { DuplicateWarning } from './DuplicateWarning'
 import { WritingFields } from './WritingFields'
 import { writingCardId, writingCardPrefix } from './writingIssues'
@@ -18,6 +19,8 @@ export interface WritingItemCardProps {
   /** Khóa mọi ô và nút của thẻ (đang xử lý lại). */
   locked: boolean
   reprocessing: boolean
+  /** Thẻ giống một thẻ khác trong cùng tệp (cảnh báo của server, không chặn lưu). */
+  inFileDuplicate: boolean
   /** Các hàm nhận `index` để cha truyền hàm ổn định (thẻ không dựng lại khi thẻ khác đổi). */
   onChange: (index: number, next: WritingItemDraft) => void
   onDelete: (index: number) => void
@@ -57,6 +60,7 @@ function WritingItemCardView(p: WritingItemCardProps) {
           onChange={(patch) => p.onChange(index, { ...draft, ...patch, edited: true, ...(patch.text !== undefined ? { duplicates: [] } : {}) })}
         >
           <DuplicateWarning duplicates={draft.text.trim() === '' ? [] : draft.duplicates} />
+          {p.inFileDuplicate ? <InlineAlert tone="info">{t('writing.warnings.DUPLICATE_IN_FILE')}</InlineAlert> : null}
         </WritingFields>
       </div>
     </article>
@@ -72,6 +76,7 @@ export const WritingItemCard = memo(
     a.topics === b.topics &&
     a.locked === b.locked &&
     a.reprocessing === b.reprocessing &&
+    a.inFileDuplicate === b.inFileDuplicate &&
     a.onChange === b.onChange &&
     a.onDelete === b.onDelete &&
     a.onReprocess === b.onReprocess &&

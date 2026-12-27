@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.pela.shared.application.port.out.AiCallException;
 import com.pela.shared.application.port.out.AiCallException.Kind;
 import com.pela.shared.application.port.out.SettingsPort;
 import com.pela.shared.application.port.out.TtsPort;
@@ -26,6 +27,7 @@ import org.springframework.web.client.RestClient;
 public class GeminiTtsAdapter implements TtsPort {
 
     static final String MODEL_SETTING = "ai.model.tts";
+    static final String TIMEOUT_SETTING = "ai.tts_timeout_ms";
     static final int MAX_SPEAKERS = 2;
 
     /**
@@ -41,18 +43,16 @@ public class GeminiTtsAdapter implements TtsPort {
 
     private final RestClient client;
     private final SettingsPort settings;
-    private final Duration timeout;
     private final Variant variant;
     private final ObjectMapper json = new ObjectMapper();
 
-    public GeminiTtsAdapter(RestClient client, SettingsPort settings, Duration timeout) {
-        this(client, settings, timeout, Variant.SPEECH_CONFIG);
+    public GeminiTtsAdapter(RestClient client, SettingsPort settings) {
+        this(client, settings, Variant.SPEECH_CONFIG);
     }
 
-    public GeminiTtsAdapter(RestClient client, SettingsPort settings, Duration timeout, Variant variant) {
+    public GeminiTtsAdapter(RestClient client, SettingsPort settings, Variant variant) {
         this.client = client;
         this.settings = settings;
-        this.timeout = timeout;
         this.variant = variant;
     }
 
@@ -62,18 +62,28 @@ public class GeminiTtsAdapter implements TtsPort {
                 .orElseThrow(() -> new IllegalStateException("system_setting ai.model.tts is not configured"));
         ObjectNode body = requestBody(model, lines, voices, style, sampleRate);
 
-        JsonNode response = GeminiHttp.call("tts", timeout, () -> client.post()
-                .uri("/interactions")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(body)
-                .retrieve()
-                .body(JsonNode.class));
-
-        byte[] wav = audio(response);
+        Duration timeout = Duration.ofMillis(settings.requiredInt(TIMEOUT_SETTING));
+        long start = AiCallLog.start();
+        JsonNode response = null;
         try {
-            return new SynthesizedAudio(wav, WavInfo.duration(wav));
-        } catch (IllegalArgumentException e) {
-            throw GeminiHttp.failure("tts", Kind.UPSTREAM_ERROR, "unexpected audio format", e);
+            response = GeminiHttp.call("tts", timeout, () -> client.post()
+                    .uri("/interactions")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(body)
+                    .retrieve()
+                    .body(JsonNode.class));
+            byte[] wav = audio(response);
+            SynthesizedAudio result;
+            try {
+                result = new SynthesizedAudio(wav, WavInfo.duration(wav));
+            } catch (IllegalArgumentException e) {
+                throw GeminiHttp.failure("tts", Kind.UPSTREAM_ERROR, "unexpected audio format", e);
+            }
+            AiCallLog.ok(AiCallLog.TTS, model, start, response);
+            return result;
+        } catch (AiCallException e) {
+            AiCallLog.failed(AiCallLog.TTS, model, start, response, e);
+            throw e;
         }
     }
 

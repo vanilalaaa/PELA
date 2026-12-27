@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readOwnSnapshot, refreshWithSnapshot, type SnapshotState, type SnapshotStore } from './snapshot';
+import { readOwnSnapshot, refreshWithSnapshot, showsStaleNotice, type SnapshotState, type SnapshotStore } from './snapshot';
 
 function memoryStore<T>(initial: Record<string, T> = {}): SnapshotStore<T> & { data: Record<string, T> } {
   const data = { ...initial };
@@ -66,5 +66,37 @@ describe('readOwnSnapshot', () => {
     expect(readOwnSnapshot({ userId: 'u1', value: 'v' }, 'u2', parse)).toBeNull();
     expect(readOwnSnapshot({ userId: 'u1', value: 3 }, 'u1', parse)).toBeNull();
     expect(readOwnSnapshot('junk', 'u1', parse)).toBeNull();
+  });
+});
+
+describe('showsStaleNotice (banner dữ liệu cũ)', () => {
+  it('đang tải lại có ảnh chụp: không báo, chỉ là dữ liệu tạm', async () => {
+    const states = await run({ userId: 'u1', store: memoryStore({ u1: 'old' }), fetch: async () => 'new', online: true });
+    expect(states[0]).toMatchObject({ stale: true, loading: true });
+    expect(showsStaleNotice(states[0]!)).toBe(false);
+  });
+
+  it('tải xong thành công: không báo', async () => {
+    const states = await run({ userId: 'u1', store: memoryStore({ u1: 'old' }), fetch: async () => 'new', online: true });
+    expect(showsStaleNotice(states.at(-1)!)).toBe(false);
+  });
+
+  it('tải lỗi nhưng có ảnh chụp: báo sau khi tải xong, không báo trong lúc tải', async () => {
+    const states = await run({
+      userId: 'u1',
+      store: memoryStore({ u1: 'old' }),
+      fetch: async () => {
+        throw new Error('boom');
+      },
+      online: true,
+    });
+    expect(states.slice(0, -1).some(showsStaleNotice)).toBe(false);
+    expect(states.at(-1)).toMatchObject({ data: 'old', stale: true, loading: false, error: 'unknown' });
+    expect(showsStaleNotice(states.at(-1)!)).toBe(true);
+  });
+
+  it('mất mạng có ảnh chụp: báo ngay vì không có lần tải nào đang chạy', async () => {
+    const states = await run({ userId: 'u1', store: memoryStore({ u1: 'old' }), fetch: async () => 'x', online: false });
+    expect(states.every(showsStaleNotice)).toBe(true);
   });
 });

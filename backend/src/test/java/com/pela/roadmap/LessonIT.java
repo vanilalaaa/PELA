@@ -12,11 +12,13 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pela.support.LearningContentFixture;
 import com.pela.support.PostgresIntegrationTest;
+import com.pela.support.RoundTripCounter;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
@@ -24,6 +26,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 /** UC-06 Lesson: nội dung, nộp theo lô, BR-16/21/36, xem lại câu sai. */
 @AutoConfigureMockMvc
+@Import(RoundTripCounter.class)
 class LessonIT extends PostgresIntegrationTest {
 
     static final ObjectMapper JSON = new ObjectMapper();
@@ -36,6 +39,9 @@ class LessonIT extends PostgresIntegrationTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    RoundTripCounter roundTrips;
 
     UUID userId;
 
@@ -60,6 +66,24 @@ class LessonIT extends PostgresIntegrationTest {
     JsonNode lesson(UUID id) throws Exception {
         return JSON.readTree(mvc.perform(as(get("/v1/lessons/" + id))).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString());
+    }
+
+    @Test
+    void everyQuestionCarriesTheWordDataForItsExplanation() throws Exception {
+        int questions = 0;
+        for (UUID id : java.util.List.of(lesson1, lesson2)) { // lesson2 có cả câu ôn từ lesson1
+            for (JsonNode item : lesson(id).get("items")) {
+                if ("question".equals(item.get("kind").asText())) {
+                    JsonNode q = item.get("question");
+                    assertThat(q.at("/wordInfo/word").asText()).isEqualTo(jdbc.queryForObject(
+                            "SELECT word FROM vocabulary WHERE vocab_id = ?::uuid", String.class, q.get("vocabId").asText()));
+                    assertThat(q.at("/wordInfo/meaning").asText()).isNotBlank();
+                    assertThat(q.get("wordInfo").has("exampleMeaning")).isTrue();
+                    questions++;
+                }
+            }
+        }
+        assertThat(questions).isGreaterThan(8);
     }
 
     /** Trả lời đúng ngay lần đầu {@code correct} câu đầu; câu còn lại sai 3 lần liên tiếp. */
@@ -96,6 +120,48 @@ class LessonIT extends PostgresIntegrationTest {
         mvc.perform(as(post("/v1/lessons/" + lesson2 + "/complete")).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"sessionId\":\"" + UUID.randomUUID() + "\",\"answers\":[]}"))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.error.code").value("LESSON_LOCKED"));
+    }
+
+    /** API-86: DB ở xa, nên số câu lệnh không được tăng theo số đáp án hay số từ sai. */
+    @Test
+    void submittingALessonTakesTheSameNumberOfStatementsForAnyNumberOfAnswers() throws Exception {
+        JsonNode l = lesson(lesson1);
+        int perfect = statementsToComplete(l, 8);
+        jdbc.update("DELETE FROM users WHERE user_id = ?", userId);
+        setUp();
+        lesson(lesson1);
+        int manyMistakes = statementsToComplete(l, 1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM answer_log WHERE user_id = ?", Integer.class, userId))
+                .isEqualTo(1 + 7 * 3);
+        assertThat(jdbc.queryForObject("SELECT sum(error_count) FROM review_card WHERE user_id = ?", Integer.class,
+                userId)).isEqualTo(7);
+        assertThat(manyMistakes).isLessThanOrEqualTo(perfect + 1);
+    }
+
+    private int statementsToComplete(JsonNode lesson, int correct) throws Exception {
+        String body = body(UUID.randomUUID(), lesson, correct);
+        roundTrips.reset();
+        mvc.perform(as(post("/v1/lessons/" + lesson1 + "/complete")).contentType(MediaType.APPLICATION_JSON)
+                .content(body)).andExpect(status().isOk());
+        return roundTrips.count();
+    }
+
+    /**
+     * API-86: cả lộ trình đọc bằng một câu lệnh, thêm một câu đọc cấp. Mức trần chừa đúng một câu để thêm được một lần đọc
+     * cấu hình; đọc lặp theo từng Lesson (Topic mẫu có 2 bài) hay từng từ vẫn vượt trần.
+     */
+    @Test
+    void roadmapReadsDoNotGrowWithTheNumberOfLessonsOrWords() throws Exception {
+        mvc.perform(as(get("/v1/roadmap"))).andExpect(status().isOk()); // nạp cache cấu hình và trạng thái tài khoản
+        roundTrips.reset();
+        mvc.perform(as(get("/v1/roadmap"))).andExpect(status().isOk());
+        assertThat(roundTrips.count()).isLessThanOrEqualTo(2 + 1);
+        roundTrips.reset();
+        mvc.perform(as(get("/v1/roadmap/" + topic))).andExpect(status().isOk());
+        assertThat(roundTrips.count()).isLessThanOrEqualTo(2 + 1);
+        roundTrips.reset();
+        lesson(lesson1);
+        assertThat(roundTrips.count()).isLessThanOrEqualTo(4 + 1); // cộng từ của bài + bài trước, và từ của Topic
     }
 
     @Test

@@ -46,7 +46,7 @@ public final class WritingPromptRules {
         if (d.maxWords() == null || d.maxWords() > MAX_WORDS) {
             out.add(new Issue("maxWords", "MAX_WORDS_TOO_HIGH"));
         }
-        if (d.minWords() != null && d.maxWords() != null && d.minWords() > d.maxWords()) {
+        if (d.minWords() != null && d.maxWords() != null && d.minWords() >= d.maxWords()) {
             out.add(new Issue("wordRange", "WORD_RANGE_INVERTED"));
         }
         String topic = d.topic() == null ? "" : d.topic().strip();

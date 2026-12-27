@@ -2,7 +2,8 @@ import type { Schemas } from '@pela/api-contract';
 import authFixture from '@pela/fixtures/mock/auth.json';
 import credentials from '@pela/fixtures/mock/credentials.json';
 import { fail, noContent, reply, type FakeServer } from '../../../../core/infrastructure/fakeServer';
-import type { KeyValueStore } from '../../../../core/infrastructure/storage/keyValueStore';
+import type { CefrLevel } from '../../../../domain/types';
+import { MOCK_GOOGLE_TOKEN_PREFIX } from './mockGoogleIdentity';
 
 /**
  * Handler của server giả cho /auth/* và /me (Bảng 6.3; DTO theo openapi). `ApiAuthRepository` chạy nguyên vẹn trên đó.
@@ -23,6 +24,10 @@ export interface AuthFixture {
   me: Schemas['Me'];
   otpCode: string;
   resetTokenTtlSec: number;
+  /** auth.password_reset_resend_seconds (V37): khoảng chờ tối thiểu giữa hai lần xin mã khôi phục cho cùng email. */
+  recoveryResendSeconds: number;
+  /** auth.password_reset_max_per_hour (V37). */
+  recoveryMaxPerHour: number;
   lockMinutes: number;
   expiredResetToken: string;
   errorAccounts: Record<string, ErrorAccount>;
@@ -33,13 +38,55 @@ export const AUTH_FIXTURE = authFixture as unknown as AuthFixture;
 /** Mật khẩu mẫu dùng chung với mock tài khoản kiểu cũ (credentials.json). */
 export const CREDENTIALS: { wrongPassword: string; samePassword: string } = credentials;
 
-/** Khoá trong kho của MockAccountRepository (mock kiểu cũ) ghi email đã xóa tài khoản. */
-const LEGACY_ACCOUNT_KEY = 'mock.account';
 const RESET_TOKEN = 'fake-reset-token';
 
 export interface AuthHandlerDeps {
-  /** Kho của mock tài khoản kiểu cũ: email đã xóa tài khoản → 403 ACCOUNT_PENDING_DELETION khi đăng nhập lại. */
-  legacyAccountStore?: KeyValueStore;
+  /** Thời điểm xóa vĩnh viễn nếu tài khoản mẫu đã yêu cầu xóa (BR-33) → 403 ACCOUNT_PENDING_DELETION khi đăng nhập lại. */
+  deletionScheduledAt?: () => Promise<string | null>;
+  /** Họ tên người học đã sửa ở Hồ sơ; null = giữ tên mẫu. Nguồn chung của `/me`, Hồ sơ và Xếp hạng. */
+  fullName?: () => Promise<string | null>;
+  username?: () => Promise<string | null>;
+  /** Trạng thái onboarding và cấp hiện tại của server giả (một nguồn cho `/me`, khảo sát, Placement, đổi cấp). */
+  learnerState?: () => { onboardingStatus: 'surveyPending' | 'placementPending' | 'done'; orientedLevel: CefrLevel | null; cefrLevel: CefrLevel | null };
+  /** Đăng nhập Google lần đầu (tạo tài khoản mới, CO-6): server giả về đầu onboarding và đánh dấu tài khoản Google. */
+  onNewGoogleAccount?: () => Promise<void>;
+}
+
+/** ID token Google giả → email mẫu trong `errorAccounts` để dùng lại đúng lỗi của đăng nhập email (UC-01 2.0.E4, BR-33). */
+const GOOGLE_BLOCKED: Record<string, string> = { suspended: 'suspended@example.com', pendingDeletion: 'deleting@example.com' };
+
+/** Lỗi Bean Validation của body như backend (`SocialLoginRequest`): 422 `VALIDATION_FAILED` kèm danh sách ô. */
+function socialLoginViolations(body: { provider?: unknown; idToken?: unknown; nonce?: unknown }): { field: string; message: string }[] {
+  const out: { field: string; message: string }[] = [];
+  if (body.provider == null) out.push({ field: 'provider', message: 'must not be null' });
+  if (typeof body.idToken !== 'string' || body.idToken.trim() === '') out.push({ field: 'idToken', message: 'must not be blank' });
+  else if (body.idToken.length > 4096) out.push({ field: 'idToken', message: 'size must be between 0 and 4096' });
+  if (typeof body.nonce === 'string' && body.nonce.length > 255) out.push({ field: 'nonce', message: 'size must be between 0 and 255' });
+  return out;
+}
+
+const HOUR_MS = 60 * 60 * 1000;
+
+/**
+ * Giới hạn xin mã khôi phục theo email như `InMemoryRecoveryThrottleAdapter` của backend: cách nhau ít nhất `gapMs`, tối đa `max`
+ * lần trong 1 giờ trượt. Trả số ms phải chờ (0 = được gửi và đã ghi lượt này).
+ */
+function createRecoveryThrottle(gapMs: number, max: number) {
+  const recent = new Map<string, number[]>();
+  return (email: string, now: number): number => {
+    const times = (recent.get(email) ?? []).filter((t) => t + HOUR_MS > now);
+    let wait = 0;
+    if (times.length > 0) {
+      wait = times[times.length - 1]! + gapMs - now;
+      if (times.length >= max) wait = Math.max(wait, times[0]! + HOUR_MS - now);
+    }
+    if (wait > 0) {
+      recent.set(email, times);
+      return wait;
+    }
+    recent.set(email, [...times, now]);
+    return 0;
+  };
 }
 
 const emailOf = (body: unknown) => String((body as { email?: unknown } | undefined)?.email ?? '').trim().toLowerCase();
@@ -58,15 +105,8 @@ export function registerAuthHandlers(server: FakeServer, deps: AuthHandlerDeps =
   }
 
   async function deletedAccount(email: string): Promise<Response | null> {
-    const raw = await deps.legacyAccountStore?.get(LEGACY_ACCOUNT_KEY);
-    if (!raw) return null;
-    try {
-      const deleted = (JSON.parse(raw) as { deleted?: { email: string; deletionDate: string }[] }).deleted ?? [];
-      const hit = deleted.find((d) => d.email === email);
-      return hit ? fail(403, 'ACCOUNT_PENDING_DELETION', { details: { deletionScheduledAt: hit.deletionDate } }) : null;
-    } catch {
-      return null;
-    }
+    const at = email === data.me.email ? await deps.deletionScheduledAt?.() : null;
+    return at ? fail(403, 'ACCOUNT_PENDING_DELETION', { details: { deletionScheduledAt: at } }) : null;
   }
 
   server.on(
@@ -93,6 +133,31 @@ export function registerAuthHandlers(server: FakeServer, deps: AuthHandlerDeps =
     { public: true },
   );
 
+  // UC-01 3.0 (API-3): đổi ID token Google lấy phiên. Token giả `mock-google.<ca>` (mockGoogleIdentity); token khác → 401.
+  server.on(
+    'POST /auth/social-login',
+    async (req) => {
+      const body = (req.body ?? {}) as { provider?: unknown; idToken?: unknown; nonce?: unknown };
+      // Giá trị lạ của enum `provider` không đọc được thành JSON hợp lệ ở backend (HttpMessageNotReadable).
+      if (body.provider != null && body.provider !== 'google') return fail(400, 'MALFORMED_REQUEST', { message: 'Request body is missing or malformed' });
+      const violations = socialLoginViolations(body);
+      if (violations.length > 0) return fail(422, 'VALIDATION_FAILED', { details: violations });
+      const token = String(body.idToken);
+      const kind = token.startsWith(MOCK_GOOGLE_TOKEN_PREFIX) ? token.slice(MOCK_GOOGLE_TOKEN_PREFIX.length) : '';
+      if (kind === 'newUser') {
+        await deps.onNewGoogleAccount?.();
+        return reply<Schemas['TokenResponse']>(200, server.sessions.issue(data.me.userId));
+      }
+      if (kind === 'existing') {
+        return (await deletedAccount(data.me.email)) ?? reply<Schemas['TokenResponse']>(200, server.sessions.issue(data.me.userId));
+      }
+      const blocked = GOOGLE_BLOCKED[kind];
+      if (blocked) return errorFor(blocked, 'login')!;
+      return fail(401, 'INVALID_SOCIAL_TOKEN', { message: 'Social sign-in token is invalid or expired' });
+    },
+    { public: true },
+  );
+
   server.on(
     'POST /auth/refresh',
     (req) => {
@@ -111,7 +176,30 @@ export function registerAuthHandlers(server: FakeServer, deps: AuthHandlerDeps =
     return noContent();
   });
 
-  server.on('POST /auth/password/forgot', (req) => errorFor(emailOf(req.body), 'forgot') ?? noContent(202), { public: true });
+  const recoveryThrottle = createRecoveryThrottle(data.recoveryResendSeconds * 1000, data.recoveryMaxPerHour);
+
+  // Auth.Recover.Request: luôn 202 (không lộ email có tài khoản). Xin lại sớm hoặc quá số lần mỗi giờ → 429 OTP_RESEND_TOO_SOON
+  // với `details.retryAfterSeconds` (giây chờ, cộng 1 như backend) và header Retry-After, áp dụng cả với email không có tài khoản.
+  // Email mẫu lỗi (vd 503 khi hàng đợi gửi mã đầy) không tính lượt, như backend trả lại lượt khi không gửi được.
+  server.on(
+    'POST /auth/password/forgot',
+    (req) => {
+      const email = emailOf(req.body);
+      const error = errorFor(email, 'forgot');
+      if (error) return error;
+      const waitMs = recoveryThrottle(email, server.now());
+      if (waitMs > 0) {
+        const retryAfterSeconds = Math.floor(waitMs / 1000) + 1;
+        return fail(429, 'OTP_RESEND_TOO_SOON', {
+          message: 'Please wait before requesting a new code',
+          details: { retryAfterSeconds },
+          retryAfterSec: retryAfterSeconds,
+        });
+      }
+      return noContent(202);
+    },
+    { public: true },
+  );
 
   server.on(
     'POST /auth/password/verify-otp',
@@ -136,5 +224,10 @@ export function registerAuthHandlers(server: FakeServer, deps: AuthHandlerDeps =
     { public: true },
   );
 
-  server.on('GET /me', () => reply<Schemas['Me']>(200, data.me));
+  server.on('GET /me', async () => reply<Schemas['Me']>(200, {
+      ...data.me,
+      fullName: (await deps.fullName?.()) ?? data.me.fullName,
+      username: (await deps.username?.()) ?? data.me.username,
+      ...deps.learnerState?.(),
+    }));
 }

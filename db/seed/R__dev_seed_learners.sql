@@ -304,17 +304,21 @@ SELECT ('de5eae00-0000-4000-8000-' || lpad(r.k::text, 12, '0'))::uuid,
        ((s.d - r.days_ago) + time '10:00') AT TIME ZONE 'Asia/Ho_Chi_Minh'
 FROM (VALUES
  (1, 1, 'bug', 'Bấm "Tiếp tục" ở Lesson 2 thì app bị treo vài giây.', 'settings',
-  '{"screen":"LessonPractice","app_version":"0.1.0","device":"Pixel 7","os":"Android 15"}', NULL, 'open', NULL, 0),
+  '{"screen":"LessonPractice","appVersion":"0.1.0","device":"Pixel 7","os":"Android 15"}', NULL, 'open', NULL, 0),
  (2, 2, 'wrong_content', 'Câu hỏi số 1 bài nghe check-in có vẻ sai đáp án.', 'shake',
-  '{"screen":"ListeningSession","app_version":"0.1.0","device":"iPhone 13","os":"iOS 18"}',
+  '{"screen":"ListeningSession","appVersion":"0.1.0","device":"iPhone 13","os":"iOS 18"}',
   '9b000000-0000-4000-8000-000000000101', 'open', NULL, 1),
  (3, 3, 'suggestion', 'Nên có chế độ tối cho màn hình học ban đêm.', 'settings',
-  '{"screen":"Settings","app_version":"0.1.0","device":"Galaxy A54","os":"Android 14"}', NULL, 'resolved',
+  '{"screen":"Settings","appVersion":"0.1.0","device":"Galaxy A54","os":"Android 14"}', NULL, 'resolved',
   'Đã đưa vào kế hoạch, cảm ơn bạn.', 3)
 ) AS r(k, n, category, message, source, context, question_id, status, note, days_ago)
 CROSS JOIN seed_anchor s
 WHERE EXISTS (SELECT 1 FROM users WHERE user_id = 'de5e0000-0000-4000-8000-000000000003')
 ON CONFLICT DO NOTHING;
+-- DB đã nạp seed cũ: đổi khoá app_version thành appVersion như openapi và mobile (API-94)
+UPDATE app_report
+SET context = context - 'app_version' || jsonb_build_object('appVersion', context -> 'app_version')
+WHERE report_id::text LIKE 'de5eae00-0000-4000-8000-%' AND context ? 'app_version';
 
 INSERT INTO app_rating (rating_id, user_id, stars, comment, app_version, created_at)
 SELECT ('de5ea700-0000-4000-8000-' || lpad(r.n::text, 12, '0'))::uuid,

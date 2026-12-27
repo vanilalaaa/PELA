@@ -33,6 +33,9 @@ public interface UserAdminPort {
 
     long totalLearners();
 
+    /** Như {@link #totalLearners()}, chỉ tính created_at trước {@code before}. */
+    long learnersRegisteredBefore(Instant before);
+
     Map<LocalDate, Long> newLearnersPerDay(Instant from, Instant to, ZoneId zone);
 
     Map<String, Long> learnersByLevel();

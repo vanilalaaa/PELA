@@ -2,7 +2,7 @@
   "expo": {
     "name": "PELA",
     "slug": "pela",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -12,6 +12,7 @@
     },
     "android": {
       "package": "vn.edu.uit.pela",
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -27,6 +28,7 @@
     "plugins": [
       "expo-localization",
       "./plugins/withWatermelonDB",
+      "./plugins/withConfigChanges",
       [
         "expo-font",
         {
@@ -48,6 +50,14 @@
           "photosPermission": "PELA cần quyền truy cập ảnh để bạn chọn ảnh đại diện.",
           "cameraPermission": "PELA cần quyền camera để bạn chụp ảnh đại diện.",
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#38a7f6",
+          "defaultChannel": "default"
         }
       ]
     ]

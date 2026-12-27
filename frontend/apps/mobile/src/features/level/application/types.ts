@@ -67,5 +67,11 @@ export interface LevelUpResult {
 
 /** Đang trong thời gian chờ sau lượt trượt (409, `details.nextAttemptAt`). */
 export const COOLDOWN_ACTIVE = 'COOLDOWN_ACTIVE';
-/** Lượt đã chấm / không còn hợp lệ. */
+/** Đang làm dở bài lên cấp khác (409, `details {attemptId, targetLevel}`, có thể không có). */
 export const LEVEL_UP_CONFLICT = 'LEVEL_UP_CONFLICT';
+/** Lượt bắt đầu cùng lúc ở thiết bị khác vừa đóng (409, không có details): gọi lại là được. */
+export const LEVEL_UP_RETRY = 'LEVEL_UP_RETRY';
+/** Cấp đích chưa đủ nội dung để ra đề (503, `details.targetLevel`). */
+export const LEVEL_UP_UNAVAILABLE = 'LEVEL_UP_UNAVAILABLE';
+/** Cấp đích không còn cao hơn cấp hiện tại (422), vd. cấp vừa đổi ở thiết bị khác. */
+export const INVALID_TARGET_LEVEL = 'INVALID_TARGET_LEVEL';

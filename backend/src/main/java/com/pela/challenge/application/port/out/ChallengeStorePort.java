@@ -17,6 +17,9 @@ public interface ChallengeStorePort {
     /** false nếu learner đã có phiên của ngày đó (BR-5, UNIQUE (user_id, challenge_date)). */
     boolean insert(ChallengeSession session);
 
+    /** Bỏ phiên còn dở của ngày đó để thay bằng phiên làm offline (ADR 0014). */
+    void deleteInProgress(UUID userId, LocalDate date);
+
     /** in_progress → completed; false nếu đã hoàn thành (gửi trùng). */
     boolean complete(UUID sessionId, int stars, Instant completedAt);
 

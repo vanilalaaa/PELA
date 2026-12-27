@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.pela.shared.application.port.out.TransactionPort;
 import com.pela.support.LearningContentFixture;
 import com.pela.support.PostgresIntegrationTest;
 import java.util.UUID;
@@ -34,6 +35,9 @@ class FinalTestIT extends PostgresIntegrationTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    TransactionPort tx;
 
     UUID userId;
 
@@ -125,6 +129,27 @@ class FinalTestIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void listeningQuestionsCarryAudioAndOthersDoNot() throws Exception {
+        jdbc.update("UPDATE vocabulary SET audio_url = 'https://cdn.example.test/' || vocab_id || '.mp3' WHERE vocab_id IN "
+                + "(SELECT vocab_id FROM lesson_vocab JOIN lesson USING (lesson_id) WHERE topic_id = ?)", topic1);
+        completeAllLessons(topic1);
+        int listening = 0;
+        for (JsonNode q : start(topic1).get("questions")) {
+            boolean isListening = q.get("type").asText().equals("listen_choose");
+            listening += isListening ? 1 : 0;
+            assertThat(q.hasNonNull("audioUrl")).isEqualTo(isListening);
+        }
+        assertThat(listening).isPositive();
+    }
+
+    @Test
+    void passPercentIsReturnedFromSettings() throws Exception {
+        mvc.perform(as(get("/v1/roadmap/" + topic1))).andExpect(jsonPath("$.finalTest.passPercent").value(80.0));
+        mvc.perform(as(get("/v1/topics/" + topic1 + "/final-test/attempts")))
+                .andExpect(jsonPath("$.passPercent").value(80.0));
+    }
+
+    @Test
     void thirdFailLocksAndThirtyStarsGrantOneAttempt() throws Exception {
         completeAllLessons(topic1);
         for (int i = 1; i <= 3; i++) {
@@ -181,6 +206,28 @@ class FinalTestIT extends PostgresIntegrationTest {
         // K6: thông báo level_completed
         assertThat(jdbc.queryForObject("SELECT payload ->> 'nextLevel' FROM notification WHERE user_id = ? "
                 + "AND type = 'level_completed'", String.class, userId)).isEqualTo("B2");
+    }
+
+    @Test
+    void levelCompletedNotificationWaitsForCommit() throws Exception {
+        completeOtherB1Topics(topic2);
+        completeAllLessons(topic2);
+        UUID attemptId = UUID.fromString(start(topic2).get("attemptId").asText());
+        int beforeCommit = tx.inTransaction(() -> {
+            try {
+                assertThat(submit(topic2, attemptId, 20).get("newLevel").asText()).isEqualTo("B2");
+            } catch (Exception ex) {
+                throw new IllegalStateException(ex);
+            }
+            return levelCompletedCount();
+        });
+        assertThat(beforeCommit).isZero();
+        assertThat(levelCompletedCount()).isEqualTo(1);
+    }
+
+    int levelCompletedCount() {
+        return jdbc.queryForObject("SELECT count(*) FROM notification WHERE user_id = ? AND type = 'level_completed'",
+                Integer.class, userId);
     }
 
     @Test

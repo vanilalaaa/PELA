@@ -4,7 +4,8 @@ import java.util.UUID;
 
 /**
  * BR-14: đề Writing được lưu cùng embedding trong cùng transaction với thao tác lưu/sửa của Admin. Module admin gọi
- * trong transaction của mình; lỗi embedding ({@code AiCallException}) làm transaction đó rollback.
+ * {@link #embedForStorage} trước khi mở transaction (không giữ kết nối DB lúc chờ AI; lỗi {@code AiCallException} thì
+ * không lưu gì), rồi ghi vector trong transaction của mình.
  */
 public interface EmbedWritingPromptUseCase {
 
@@ -14,8 +15,8 @@ public interface EmbedWritingPromptUseCase {
      */
     PromptEmbedding embedForStorage(String promptText);
 
-    /** Sau khi sửa nội dung đề: embed lại question_text hiện tại và ghi vào chính dòng đó (cùng transaction của người gọi). */
-    void reembed(UUID questionId);
+    /** Sau khi sửa nội dung đề: ghi vector của nội dung mới vào chính dòng đó (cùng transaction của người gọi). */
+    void store(UUID questionId, PromptEmbedding embedding);
 
     record PromptEmbedding(float[] vector, String model) {
     }

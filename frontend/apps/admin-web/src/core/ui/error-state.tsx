@@ -1,22 +1,25 @@
 import { WarningCircle } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import { Button } from './button'
+import { cn } from './lib/cn'
 
-/** Lỗi tải dữ liệu: nói điều đã xảy ra và có "Thử lại". `retrying` khóa nút và báo đang thử lại. */
+/** Lỗi tải dữ liệu: nói điều đã xảy ra và có "Thử lại". `retrying` khóa nút và báo đang thử lại; `className` cho khung nhỏ (ví dụ trong thẻ biểu đồ). */
 export function ErrorState({
   title,
   description,
   onRetry,
   retrying = false,
+  className,
 }: {
   title?: string
   description?: string
   onRetry?: () => void
   retrying?: boolean
+  className?: string
 }) {
   const { t } = useTranslation()
   return (
-    <div role="alert" data-slot="error-state" className="flex flex-col items-center gap-3 px-6 py-16 text-center">
+    <div role="alert" data-slot="error-state" className={cn('flex flex-col items-center gap-3 px-6 py-16 text-center', className)}>
       <span aria-hidden="true" className="flex size-16 items-center justify-center rounded-full bg-coral-100 text-coral-700">
         <WarningCircle size={32} weight="bold" />
       </span>

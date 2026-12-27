@@ -9,7 +9,7 @@ import type { ListeningResult } from '../application';
  * `listening.onSynced` báo về cùng `sessionId`, hoặc khi người học bấm Thử gửi lại. Sao luôn do server tính (BR-23).
  */
 export function useListeningResultViewModel(sessionId: string, initial: ListeningResult | null) {
-  const { listening } = useUseCases();
+  const { listening, sync } = useUseCases();
   const userId = useSession((s) => s.me?.userId ?? null);
   const online = useOnlineStatus();
   const [result, setResult] = useState<ListeningResult | null>(initial);
@@ -30,7 +30,7 @@ export function useListeningResultViewModel(sessionId: string, initial: Listenin
     setSyncing(true);
     setSyncFailed(false);
     try {
-      await listening.syncPending(userId);
+      await sync.worker.request('manual');
       const r = await listening.result(userId, sessionId);
       if (r) setResult(r);
       else setSyncFailed(true);

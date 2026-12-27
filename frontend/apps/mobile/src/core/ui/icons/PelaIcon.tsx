@@ -8,6 +8,8 @@ export interface PelaIconProps {
   name: PelaIconName;
   size?: number;
   state?: PelaIconState;
+  /** Màu thay cho `currentColor` trong SVG (icon nào dùng `currentColor`, vd. Crown); bỏ trống giữ màu gốc. */
+  color?: string;
 }
 
 /**
@@ -15,8 +17,8 @@ export interface PelaIconProps {
  * (duotone, lớp mờ 50%); không ép `currentColor`. Biến thể Inactive lấy từ Figma; icon nào
  * chưa xuất Inactive thì dùng Default.
  */
-export function PelaIcon({ name, size = 24, state = 'default' }: PelaIconProps) {
+export function PelaIcon({ name, size = 24, state = 'default', color }: PelaIconProps) {
   const variants: PelaIconVariants = pelaIconData[name];
   const layer = (state !== 'default' ? variants[state] : undefined) ?? variants.default;
-  return <IconLayers layers={[layer]} size={size} />;
+  return <IconLayers layers={[layer]} size={size} color={color} />;
 }

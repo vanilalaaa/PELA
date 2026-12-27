@@ -3,7 +3,7 @@ import { Pressable, RefreshControl, StyleSheet, Text, View, useWindowDimensions 
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { AchievementBadge, Avatar, Button, ConfirmDialog, IconButton, Mascot, RankBadge, Screen } from '../../../core/ui/components';
+import { AchievementBadge, Avatar, Button, IconButton, RankBadge, Screen } from '../../../core/ui/components';
 import type { RankTier } from '../../../core/ui/components';
 import { PelaIcon, UIIcon } from '../../../core/ui/icons';
 import { formatNumber } from '../../../core/ui/logic/display';
@@ -11,6 +11,7 @@ import { useTheme } from '../../../core/ui/theme';
 import type { RootStackParamList } from '../../../app/navigation/types';
 import { LearningStateView, StaleNotice } from '../../roadmap/presentation/LearningStates';
 import type { DisplayedBadge } from '../application/types';
+import { LogoutDialog } from './LogoutDialog';
 import { useProfileViewModel } from './useProfileViewModels';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -37,7 +38,7 @@ export function ProfileScreen() {
       </Text>
       <View>
         <IconButton
-          variant="soft"
+          variant="ghost"
           accessibilityLabel={requests > 0 ? t('profile.friendsWithRequests', { count: requests }) : t('profile.friends')}
           renderIcon={(_, size) => <PelaIcon name="Friends" size={size} />}
           onPress={() => nav.navigate('Friends', requests > 0 ? { tab: 'requests' } : undefined)}
@@ -56,7 +57,7 @@ export function ProfileScreen() {
         ) : null}
       </View>
       <IconButton
-        variant="soft"
+        variant="ghost"
         accessibilityLabel={t('profile.settings')}
         renderIcon={(_, size) => <PelaIcon name="Settings" size={size} />}
         onPress={() => nav.navigate('Settings')}
@@ -111,7 +112,7 @@ export function ProfileScreen() {
         ) : null}
         <View style={styles.rankPill} accessible accessibilityLabel={t('home.tierA11y', { tier: tierName })}>
           <RankBadge tier={vm.tier as RankTier} width={24} />
-          <Text style={[theme.typeScale.buttonSm, { color: theme.colors.textBrand }]}>{tierName}</Text>
+          <Text style={[theme.typeScale.buttonSm, { color: theme.colors.textBrand }]} numberOfLines={1}>{tierName}</Text>
         </View>
         <View style={styles.editBtn}>
           <Button
@@ -161,7 +162,7 @@ export function ProfileScreen() {
           </Pressable>
         </View>
         {p.displayedBadges.length > 0 ? (
-          <View style={[styles.featured, theme.elevation.sm, { backgroundColor: theme.colors.bgSurface }]}>
+          <View style={styles.featured}>
             {p.displayedBadges.map((b) => (
               <FeaturedBadge key={b.badgeId} badge={b} />
             ))}
@@ -180,22 +181,6 @@ export function ProfileScreen() {
           </View>
         )}
       </View>
-
-      {/* Báo cáo tiến độ (FLOW-19, màn tạm) */}
-      <Pressable
-        onPress={() => nav.navigate('ProgressReport')}
-        accessibilityRole="button"
-        accessibilityLabel={`${t('profile.report.title')}. ${t('profile.report.body')}`}
-        style={({ pressed }) => [...card, styles.report, pressed ? { opacity: 0.85 } : null]}
-        testID="profile-report"
-      >
-        <PelaIcon name="Checklist" size={32} />
-        <View style={styles.flex}>
-          <Text style={[theme.typeScale.h3, { color: theme.colors.textPrimary }]}>{t('profile.report.title')}</Text>
-          <Text style={[theme.typeScale.caption, { color: theme.colors.textSecondary }]}>{t('profile.report.body')}</Text>
-        </View>
-        <UIIcon name="CaretRight" size={20} color={theme.colors.iconDefault} />
-      </Pressable>
 
       {/* RankLadder 582:12303 */}
       <View style={[styles.card, theme.elevation.xs, { backgroundColor: theme.colors.bgSurface, gap: 12, padding: 16 }]}>
@@ -251,35 +236,12 @@ export function ProfileScreen() {
         variant="secondary"
         fullWidth
         renderLeftIcon={(c, s) => <UIIcon name="Logout" size={s} color={c} />}
-        loading={vm.logoutState === 'checking'}
-        onPress={vm.requestLogout}
+        loading={vm.logout.state === 'checking'}
+        onPress={vm.logout.request}
         testID="profile-logout"
       />
 
-      {/* 50 Đăng xuất: outbox trống → câu "đã lưu"; còn bài chưa đồng bộ → cảnh báo mất kết quả (BR-13). */}
-      <ConfirmDialog
-        visible={vm.logoutState !== null && vm.logoutState !== 'checking'}
-        title={t('profile.logout.title')}
-        message={
-          vm.logoutState && vm.logoutState !== 'checking' && vm.logoutState.kind === 'pending'
-            ? vm.logoutState.count
-              ? t('profile.logout.pending', { count: vm.logoutState.count })
-              : t('profile.logout.pendingUnknown')
-            : t('profile.logout.message')
-        }
-        cancelLabel={vm.logoutState && vm.logoutState !== 'checking' && vm.logoutState.kind === 'pending' ? t('profile.logout.syncFirst') : t('common.cancel')}
-        confirmLabel={
-          vm.logoutState && vm.logoutState !== 'checking' && vm.logoutState.kind === 'pending' ? t('profile.logout.anyway') : t('profile.logout.action')
-        }
-        destructive={vm.logoutState !== null && vm.logoutState !== 'checking' && vm.logoutState.kind === 'pending'}
-        onCancel={
-          vm.logoutState && vm.logoutState !== 'checking' && vm.logoutState.kind === 'pending' ? vm.requestLogout : vm.cancelLogout
-        }
-        onDismiss={vm.cancelLogout}
-        onConfirm={vm.confirmLogout}
-        illustration={<Mascot pose={vm.logoutState && vm.logoutState !== 'checking' && vm.logoutState.kind === 'pending' ? 'comfort' : 'wave'} width={72} />}
-        testID="profile-logout-dialog"
-      />
+      <LogoutDialog flow={vm.logout} testID="profile-logout-dialog" />
     </Screen>
   );
 }
@@ -294,7 +256,9 @@ function StatTile({ icon, value, label, bg, fg }: { icon: React.ReactNode; value
       <Text style={[theme.typeScale.h3, styles.center, { color: fg }]} numberOfLines={1} adjustsFontSizeToFit>
         {shown}
       </Text>
-      <Text style={[theme.typeScale.captionBold, styles.center, { color: fg }]}>{label}</Text>
+      <Text style={[theme.typeScale.captionBold, styles.center, { color: fg }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+        {label}
+      </Text>
     </View>
   );
 }
@@ -336,10 +300,9 @@ const styles = StyleSheet.create({
   card: { borderRadius: 20, paddingHorizontal: 16, paddingVertical: 12, gap: 6 },
   rowHead: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 30 },
   link: { minHeight: 44, justifyContent: 'center' },
-  featured: { flexDirection: 'row', justifyContent: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 24 },
+  featured: { flexDirection: 'row', justifyContent: 'center', gap: 12, paddingVertical: 4 },
   featuredItem: { flex: 1, maxWidth: 92, alignItems: 'center', gap: 4 },
   emptyPins: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 24, padding: 16, gap: 12, alignItems: 'center' },
-  report: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16, minHeight: 72 },
   ladder: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
   ladderItem: { width: '31.5%', alignItems: 'center', gap: 6, paddingHorizontal: 6, paddingVertical: 10, borderRadius: 16 },
   ladderItemWide: { width: '48.5%' },

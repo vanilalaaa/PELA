@@ -60,7 +60,9 @@ class GeminiExternalTest {
                 "ai.model.embedding", quote(config("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001")),
                 "ai.embedding.dimensions", "768",
                 "ai.model.tts", quote(config("GEMINI_TTS_MODEL", "")),
-                "ai.safety.block_threshold", quote("BLOCK_LOW_AND_ABOVE"));
+                "ai.safety.block_threshold", quote("BLOCK_LOW_AND_ABOVE"),
+                "ai.embedding_timeout_ms", "60000",
+                "ai.tts_timeout_ms", "120000");
         settings = key -> Optional.ofNullable(raw.get(key));
     }
 
@@ -86,7 +88,7 @@ class GeminiExternalTest {
 
     @Test
     void embedsAndNormalizes768Dimensions() {
-        var adapter = new GeminiEmbeddingAdapter(client, settings, Duration.ofSeconds(60));
+        var adapter = new GeminiEmbeddingAdapter(client, settings);
 
         float[] document = adapter.embed("Write an email to a friend about your last holiday.", TaskType.RETRIEVAL_DOCUMENT);
         float[] query = adapter.embed("holiday email writing prompt", TaskType.RETRIEVAL_QUERY);
@@ -101,7 +103,7 @@ class GeminiExternalTest {
         Assumptions.assumeTrue(!settings.requiredString("ai.model.tts").isBlank(),
                 "Set GEMINI_TTS_MODEL to run the TTS check");
         var variant = GeminiTtsAdapter.Variant.valueOf(config("GEMINI_TTS_VARIANT", "SPEECH_CONFIG"));
-        var adapter = new GeminiTtsAdapter(client, settings, Duration.ofSeconds(90), variant);
+        var adapter = new GeminiTtsAdapter(client, settings, variant);
 
         var audio = adapter.synthesize(
                 List.of(new SpeechLine("Agent", "Good morning. Can I see your passport, please?"),

@@ -24,12 +24,19 @@ public interface ListeningImportJobUseCase {
 
     /**
      * @param fingerprint dấu vân tay lời thoại + giọng lúc sinh audio
-     * @param current     audio khớp lời thoại + giọng hiện tại của bài (lưu được)
+     * @param current     audio khớp lời thoại + giọng + cấp hiện tại của bài (lưu được)
+     * @param audioUrl    URL ký tạm để nghe lại; null khi job không còn preview_ready hoặc Storage không ký được
      */
-    record ClipAudioView(String fingerprint, int durationSec, String ttsModel, String format, boolean current) {
+    record ClipAudioView(String fingerprint, int durationSec, String ttsModel, String format, boolean current,
+            String audioUrl) {
     }
 
-    record PreviewClip(ClipDraft clip, ClipAudioView audio, UUID savedClipId) {
+    /** API-39: chưa sinh audio | khớp nội dung hiện tại | có audio nhưng nội dung đã đổi. */
+    String AUDIO_MISSING = "missing";
+    String AUDIO_READY = "ready";
+    String AUDIO_OUT_OF_DATE = "out_of_date";
+
+    record PreviewClip(ClipDraft clip, String audioStatus, ClipAudioView audio, UUID savedClipId) {
     }
 
     record JobView(UUID jobId, String kind, String status, int attempts, String error, Instant createdAt,

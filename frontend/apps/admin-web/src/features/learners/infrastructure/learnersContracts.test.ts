@@ -4,7 +4,7 @@ import { createMockLearners } from './mock/createMockLearners'
 import { seedId } from './mock/mockLearnersStore'
 import { toLearnerDetail, toLearnerPage } from './learnersMappers'
 import { createMockLearnersServer } from './mock/mockLearnersServer'
-import type { AdminUserDetailDto, AdminUserListDto } from './pendingContracts'
+import type { AdminUserDetailDto, AdminUserListDto } from './learnersDtos'
 
 describe('hợp đồng fixture Tài khoản người học', () => {
   it('8 học viên seed theo dev seed: id de5e0000-…, email learnerN@pela.local, chỉ Khoa bị đình chỉ', () => {
@@ -15,10 +15,10 @@ describe('hợp đồng fixture Tài khoản người học', () => {
 
   it('mỗi dòng danh sách và chi tiết của server giả qua mapper không lỗi, id duy nhất', async () => {
     const server = createMockLearnersServer({ now: () => Date.parse('2026-12-03T05:00:00Z') })
-    const list = (await (await server.fetch(new Request('http://x/v1/admin/users?pageSize=100'))).json()) as AdminUserListDto
+    const list = (await (await server.fetch(new Request('http://x/v1/admin/users?limit=100'))).json()) as AdminUserListDto
     const page = toLearnerPage(list)
     expect(new Set(page.items.map((u) => u.userId)).size).toBe(page.items.length)
-    for (const u of list.items.slice(0, 12)) {
+    for (const { user: u } of list.items.slice(0, 12)) {
       const detail = (await (await server.fetch(new Request(`http://x/v1/admin/users/${u.userId}`))).json()) as AdminUserDetailDto
       expect(toLearnerDetail(detail).userId).toBe(u.userId)
     }

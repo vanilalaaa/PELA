@@ -18,6 +18,21 @@ class ListeningCsvParserTest {
     private static final String HEADER = String.join(",", ListeningCsvParser.COLUMNS);
     private static final Limits LIMITS = new Limits(2, 3000);
 
+    /** API-82: tệp để Admin nhập nhanh bài nghe A1, đủ ba loại câu hỏi. */
+    @Test
+    void a1DemoContentFileCanBeImportedAsIs() throws IOException {
+        ListeningCsvParser.Result result = ListeningCsvParser.parse(
+                Files.readString(Path.of("../docs/content/listening/PELA-Listening-A1-Demo.csv"), StandardCharsets.UTF_8));
+
+        assertThat(result.issues()).isEmpty();
+        assertThat(result.clips()).hasSize(4).allSatisfy(clip -> {
+            assertThat(clip.cefrLevel()).isEqualTo("A1");
+            assertThat(clip.speakers()).allSatisfy(speaker -> assertThat(clip.voices()).containsKey(speaker));
+            assertThat(clip.questions()).hasSize(4);
+            assertThat(ListeningClipValidator.validate(0, clip, LIMITS)).isEmpty();
+        });
+    }
+
     @Test
     void templateFileIsValidAndGroupsRowsByClipInFileOrder() throws IOException {
         ListeningCsvParser.Result result = ListeningCsvParser.parse(template());

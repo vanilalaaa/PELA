@@ -10,6 +10,9 @@ export function createApiAuthRepository(client: PelaClient): AuthRepository {
     async login(body) {
       return toAuthTokens(unwrap(await call(() => client.POST('/auth/login', { body }))));
     },
+    async socialLogin(body) {
+      return toAuthTokens(unwrap(await call(() => client.POST('/auth/social-login', { body }))));
+    },
     async logout(allDevices) {
       unwrap(await call(() => client.POST('/auth/logout', { body: { allDevices } })));
     },

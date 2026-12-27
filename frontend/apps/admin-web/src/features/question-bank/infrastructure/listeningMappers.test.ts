@@ -1,34 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import { isPlayableAudioUrl, toAudio, toImportJob, toListItem, toSavedClip, type ImportJobDto } from './listeningMappers'
 
-describe('toAudio: ánh xạ audio.status (B.8) và audio.current (openapi)', () => {
-  it('không có audio → none', () => expect(toAudio(undefined).state).toBe('none'))
-  it('status failed/none giữ nguyên', () => {
-    expect(toAudio({ status: 'failed', error: 'TTS_FAILED' })).toMatchObject({ state: 'failed', error: 'TTS_FAILED' })
-    expect(toAudio({ status: 'none' }).state).toBe('none')
+describe('toAudio: audioStatus của openapi (API-39)', () => {
+  it('missing hoặc không có audio → none', () => {
+    expect(toAudio('missing', null).state).toBe('none')
+    expect(toAudio('ready', null).state).toBe('none')
   })
-  it('không đọc "generating" từ server (backend tạo audio đồng bộ, API-39): giá trị lạ rơi về ready/stale theo current', () => {
-    expect(toAudio({ status: 'generating', current: true } as never).state).toBe('ready')
-    expect(toAudio({ status: 'generating', current: false } as never).state).toBe('stale')
+  it('ready → ready (kèm URL, thời lượng); thiếu URL ký vẫn là ready', () => {
+    expect(toAudio('ready', { fingerprint: 'f', durationSec: 12, current: true, audioUrl: 'https://x/a.wav' })).toMatchObject({ state: 'ready', durationSec: 12, audioUrl: 'https://x/a.wav' })
+    expect(toAudio('ready', { fingerprint: 'f', durationSec: 5, current: true })).toMatchObject({ state: 'ready', audioUrl: null })
   })
-  it('audio khớp nhưng thiếu audioUrl vẫn là ready (URL null)', () => {
-    expect(toAudio({ status: 'ready', current: true, fingerprint: 'f', durationSec: 5 })).toMatchObject({ state: 'ready', audioUrl: null, durationSec: 5 })
-  })
-  it('ready + current=false → stale (cần tạo lại); ready + current=true → ready', () => {
-    expect(toAudio({ status: 'ready', current: false, fingerprint: 'f' }).state).toBe('stale')
-    expect(toAudio({ status: 'ready', current: true, fingerprint: 'f', durationSec: 12, audioUrl: 'https://x/a.wav' })).toMatchObject({ state: 'ready', durationSec: 12, audioUrl: 'https://x/a.wav' })
-  })
-  it('chưa có status (openapi hiện có): current quyết định', () => {
-    expect(toAudio({ current: true, fingerprint: 'f' }).state).toBe('ready')
-    expect(toAudio({ current: false, fingerprint: 'f' }).state).toBe('stale')
-    expect(toAudio({ fingerprint: 'f' }).state).toBe('ready')
+  it('out_of_date → stale: nội dung (lời thoại, giọng, cấp) đã đổi, cần tạo lại audio', () => {
+    expect(toAudio('out_of_date', { fingerprint: 'f', current: false }).state).toBe('stale')
   })
   it('pending:// và rỗng không bao giờ là URL phát được', () => {
     expect(isPlayableAudioUrl('pending://')).toBe(false)
     expect(isPlayableAudioUrl('')).toBe(false)
     expect(isPlayableAudioUrl(null)).toBe(false)
     expect(isPlayableAudioUrl('https://x/a.wav')).toBe(true)
-    expect(toAudio({ status: 'ready', audioUrl: 'pending://' }).audioUrl).toBeNull()
+    expect(toAudio('ready', { audioUrl: 'pending://', current: true }).audioUrl).toBeNull()
   })
 })
 
@@ -39,7 +29,7 @@ describe('toImportJob', () => {
     status: 'preview_ready',
     attempts: 2,
     createdAt: '2026-11-01T00:00:00Z',
-    clips: [{ clip: { clipCode: 'A', title: 'T', topic: 'Travel', cefrLevel: 'A2', voices: { A: 'Kore' }, lines: [{ speaker: 'A', en: 'hi' }], questions: [{ type: 'choose_heard', options: ['a', 'b', 'c', 'd'], answer: 'A' }] }, audio: null }],
+    clips: [{ clip: { clipCode: 'A', title: 'T', topic: 'Travel', cefrLevel: 'A2', voices: { A: 'Kore' }, lines: [{ speaker: 'A', en: 'hi' }], questions: [{ type: 'choose_heard', options: ['a', 'b', 'c', 'd'], answer: 'A' }] }, audioStatus: 'missing', audio: null }],
     warnings: [{ clipIndex: 0, row: 3, column: 'title', code: 'TITLE_REQUIRED', message: 'm' }, { code: 'NO_CLIPS', message: 'm' }],
   }
   it('điền mặc định cho trường thiếu, giữ lỗi theo dòng và cột', () => {
@@ -80,9 +70,11 @@ describe('toSavedClip và toListItem', () => {
   it('câu hỏi retired → active=false', () => {
     expect(toSavedClip({ ...base, audioUrl: null, questions: [{ ...base.questions[0]!, status: 'retired' }] }).questions[0]!.active).toBe(false)
   })
-  it('dòng danh sách: audioStatus missing → hasAudio=false', () => {
-    const item = { clipId: 'c', title: 't', topic: 'x', cefrLevel: 'A1' as const, questionCount: 3, durationSec: null, orderIndex: 2, status: 'published' as const, createdAt: '2026-11-01T00:00:00Z' }
-    expect(toListItem({ ...item, audioStatus: 'missing' }).hasAudio).toBe(false)
-    expect(toListItem({ ...item, audioStatus: 'ready' })).toMatchObject({ hasAudio: true, questionCount: 3 })
+  it('dòng danh sách (openapi): itemId → clipId, active → published; trường API-77 có thì đọc, không có thì null', () => {
+    const row = { itemId: 'c', skill: 'listening' as const, title: 't', topic: 'x', cefrLevel: 'A1', status: 'active' as const, questionCount: 3, createdAt: '2026-11-01T00:00:00Z' }
+    expect(toListItem(row)).toMatchObject({ clipId: 'c', status: 'published', hasAudio: null, durationSec: null, orderIndex: null, questionCount: 3 })
+    expect(toListItem({ ...row, status: 'retired', audioStatus: 'missing', durationSec: 30, orderIndex: 2 })).toMatchObject({ status: 'retired', hasAudio: false, durationSec: 30, orderIndex: 2 })
+    expect(toListItem({ ...row, audioStatus: 'ready' }).hasAudio).toBe(true)
   })
+
 })

@@ -10,7 +10,7 @@ export function ActiveJobs() {
     <JobsStrip
       ns="listening"
       queryKey={listeningKeys.jobs}
-      load={async () => (await listening.catalog.listJobs()).map((j) => ({ jobId: j.jobId, status: j.status, createdAt: j.createdAt, count: j.clips.length, active: isJobActive(j) }))}
+      load={async () => (await listening.catalog.listJobs()).map((j) => ({ jobId: j.jobId, status: j.status, createdAt: j.createdAt, count: j.clipCount, active: isJobActive(j) }))}
       openTo={(id) => `/question-bank/new/listening?job=${id}`}
     />
   )

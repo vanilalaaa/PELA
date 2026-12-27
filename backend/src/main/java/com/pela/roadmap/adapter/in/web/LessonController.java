@@ -7,6 +7,7 @@ import com.pela.roadmap.application.port.in.LessonUseCase.CompletedLesson;
 import com.pela.roadmap.application.port.in.LessonUseCase.LessonReview;
 import com.pela.roadmap.application.port.in.LessonUseCase.StarBand;
 import com.pela.roadmap.domain.LessonContent;
+import com.pela.roadmap.domain.LessonWord;
 import com.pela.roadmap.domain.LessonGrading.Attempt;
 import com.pela.shared.adapter.in.web.CurrentUserId;
 import jakarta.validation.Valid;
@@ -87,7 +88,8 @@ public class LessonController {
             }
             var q = item.question();
             return new ItemDto("question", q.questionId().toString(), null, new QuestionDto(q.questionId(), q.vocabId(),
-                    q.type(), q.prompt(), q.options(), q.hint(), q.answerLength(), q.correctAnswer()));
+                    q.type(), q.prompt(), q.options(), q.hint(), q.answerLength(), q.correctAnswer(),
+                    WordInfo.of(item.word())));
         }
     }
 
@@ -96,7 +98,17 @@ public class LessonController {
     }
 
     public record QuestionDto(UUID questionId, UUID vocabId, String type, String prompt, List<String> options,
-            String hint, Integer answerLength, String correctAnswer) {
+            String hint, Integer answerLength, String correctAnswer, WordInfo wordInfo) {
+    }
+
+    /** API-62: dữ liệu từ đang hỏi để app ghép lời giải thích theo mẫu của từng dạng câu (không dùng AI). */
+    public record WordInfo(String word, String meaning, String partOfSpeech, String ipa, String exampleSentence,
+            String exampleMeaning) {
+
+        static WordInfo of(LessonWord w) {
+            return new WordInfo(w.word(), w.meaning(), w.partOfSpeech(), w.ipa(), w.exampleSentence(),
+                    w.exampleMeaning());
+        }
     }
 
     public record LessonResponse(UUID lessonId, UUID topicId, String topicName, int topicOrder, int lessonOrder,

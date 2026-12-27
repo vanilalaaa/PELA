@@ -3,7 +3,10 @@ package com.pela.notification.application.port.out;
 import java.util.List;
 import java.util.Map;
 
-/** Gửi push FCM/APNs (SI-4). Adapter thật cần cấu hình Firebase; hiện có adapter ghi log. */
+/**
+ * Gửi push FCM tới thiết bị Android (SI-4, ADR 0009). Chưa cấu hình Firebase thì chỉ ghi log. Việc gửi có thể chạy nền:
+ * trả về không có nghĩa là thiết bị đã nhận.
+ */
 public interface PushPort {
 
     void send(PushMessage message);

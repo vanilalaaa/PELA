@@ -20,6 +20,10 @@ export interface ConfirmDialogProps {
   renderIcon?: (color: string, size: number) => React.ReactNode;
   /** Thay vòng icon bằng hình minh hoạ (vd. Thỏ PELA ở 50 Logout), không có nền tròn. */
   illustration?: React.ReactNode;
+  /** Nội dung thêm giữa lời nhắn và hai nút (vd. ô chọn "Đăng xuất trên mọi thiết bị"). */
+  children?: React.ReactNode;
+  /** Đang chạy việc sau khi xác nhận: nút xác nhận hiện vòng tải, nút huỷ khóa, chạm nền và Back không đóng hộp. */
+  busy?: boolean;
   testID?: string;
 }
 
@@ -57,6 +61,8 @@ export function ConfirmDialog({
   destructive = false,
   renderIcon,
   illustration,
+  children,
+  busy = false,
   testID,
 }: ConfirmDialogProps) {
   const theme = useTheme();
@@ -75,13 +81,14 @@ export function ConfirmDialog({
     return () => clearTimeout(timer);
   }, [visible]);
 
+  const dismiss = busy ? () => undefined : (onDismiss ?? onCancel);
   const accent = destructive ? theme.colors.warnAccent : theme.colors.bgPrimary;
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onDismiss ?? onCancel} statusBarTranslucent>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={dismiss} statusBarTranslucent>
       <View style={[styles.backdrop, { backgroundColor: theme.colors.scrim, padding: theme.spacing.screenGutter }]}>
         {/* Chạm nền mờ = Huỷ; ẩn với trình đọc màn hình (đã có nút Huỷ). */}
-        <Pressable style={StyleSheet.absoluteFill} onPress={onDismiss ?? onCancel} accessible={false} importantForAccessibility="no" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} accessible={false} importantForAccessibility="no" />
         <View
           testID={testID}
           accessibilityViewIsModal
@@ -106,9 +113,10 @@ export function ConfirmDialog({
           {message ? (
             <Text style={[theme.typeScale.body, styles.center, { color: theme.colors.textSecondary }]}>{message}</Text>
           ) : null}
+          {children ? <View style={styles.extra}>{children}</View> : null}
           <View style={[styles.actions, stacked && styles.actionsStacked]}>
             <View style={stacked ? undefined : styles.action}>
-              <Button label={cancelLabel} variant="secondary" size="lg" fullWidth onPress={onCancel} testID={testID ? `${testID}-cancel` : undefined} />
+              <Button label={cancelLabel} variant="secondary" size="lg" fullWidth disabled={busy} onPress={onCancel} testID={testID ? `${testID}-cancel` : undefined} />
             </View>
             <View style={stacked ? undefined : styles.action}>
               <Button
@@ -116,6 +124,7 @@ export function ConfirmDialog({
                 variant={destructive ? 'warn' : 'primary'}
                 size="lg"
                 fullWidth
+                loading={busy}
                 onPress={onConfirm}
                 testID={testID ? `${testID}-confirm` : undefined}
               />
@@ -129,10 +138,11 @@ export function ConfirmDialog({
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  card: { width: '100%', maxWidth: DIALOG_MAX_W, alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 24, paddingBottom: 20 },
+  card: { width: '100%', maxWidth: DIALOG_MAX_W, alignItems: 'center', gap: 10, paddingHorizontal: 20, paddingTop: 24, paddingBottom: 20 },
   icon: { width: ICON_BOX, height: ICON_BOX, alignItems: 'center', justifyContent: 'center' },
   center: { textAlign: 'center' },
-  actions: { flexDirection: 'row', gap: 12, alignSelf: 'stretch', marginTop: 4 },
+  extra: { alignSelf: 'stretch' },
+  actions: { flexDirection: 'row', gap: 10, alignSelf: 'stretch' },
   // Xếp dọc: nút xác nhận ở trên, Huỷ ở dưới.
   actionsStacked: { flexDirection: 'column-reverse' },
   action: { flex: 1 },
