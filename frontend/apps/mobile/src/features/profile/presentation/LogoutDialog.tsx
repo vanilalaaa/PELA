@@ -1,12 +1,13 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Checkbox, ConfirmDialog, Mascot } from '../../../core/ui/components';
+import { Checkbox, ConfirmDialog, InlineAlert, Mascot } from '../../../core/ui/components';
 import { pendingMessage } from './pendingMessage';
 import type { LogoutFlow } from './useLogoutFlow';
 
 /**
  * 50 Đăng xuất (Figma 667:25852): outbox trống → câu "đã lưu"; còn bài chưa đồng bộ → cảnh báo mất kết quả (BR-13).
- * Ô "Đăng xuất trên mọi thiết bị" (Auth.Logout.MultiDevice) không có trên Figma: GAP cần duyệt.
+ * Ô "Đăng xuất trên mọi thiết bị" (Auth.Logout.MultiDevice) không có trên Figma (GAP-149): offline thì khóa kèm lời giải thích;
+ * server lỗi thì hộp mở lại kèm lời báo chưa đăng xuất được trên các thiết bị khác.
  */
 export function LogoutDialog({ flow, testID }: { flow: LogoutFlow; testID?: string }) {
   const { t } = useTranslation();
@@ -30,9 +31,16 @@ export function LogoutDialog({ flow, testID }: { flow: LogoutFlow; testID?: stri
       <Checkbox
         checked={flow.allDevices}
         onChange={flow.setAllDevices}
+        disabled={!flow.online}
         label={t('profile.logout.allDevices')}
         testID={testID ? `${testID}-all-devices` : undefined}
       />
+      {flow.online ? null : (
+        <InlineAlert tone="info" plain message={t('profile.logout.allDevicesOffline')} testID={testID ? `${testID}-all-devices-offline` : undefined} />
+      )}
+      {flow.allDevicesFailed ? (
+        <InlineAlert message={t('profile.logout.allDevicesFailed')} testID={testID ? `${testID}-all-devices-failed` : undefined} />
+      ) : null}
     </ConfirmDialog>
   );
 }

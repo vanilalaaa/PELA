@@ -116,6 +116,12 @@ export function useSessionActions() {
           // Còn token phiên: báo server thôi gửi push về máy này (UC-27). Lỗi không chặn đăng xuất; chờ tối đa vài giây.
           unregisterPush: () => push.unregister(),
           logout: (all) => auth.logout(all),
+          // Đăng xuất mọi thiết bị lỗi thì máy này vẫn đăng nhập: mở lại và gửi lại thiết bị đã bỏ đăng ký ở trên.
+          restorePush: async () => {
+            push.reopen();
+            const userId = useSession.getState().me?.userId;
+            if (userId) await push.syncDevice(userId);
+          },
           signOut: () => useSession.getState().signOut(),
         },
         allDevices,
