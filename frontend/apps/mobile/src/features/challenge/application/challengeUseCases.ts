@@ -113,8 +113,25 @@ export interface ChallengeUseCases {
   onSettled(listener: () => void): () => void;
   /** Phiên không còn trên server (404 khi nộp): bỏ phiên và các câu đã trả lời đã lưu để mở lại phiên mới. */
   restart(): Promise<void>;
+  /**
+   * Phiên hôm nay đang làm dở trên máy (đã trả lời một phần, chưa nộp), đọc từ bản lưu, không gọi API: server chỉ biết tiến
+   * độ khi phiên được nộp, nên Home dùng số này để hiện "Còn N câu" (GAP-152). Phiên ngày khác, đã xong hoặc chưa trả lời câu
+   * nào thì null.
+   */
+  localProgress(userId: string): Promise<LocalChallengeProgress | null>;
   /** Xoá bản lưu khi đăng xuất. */
   clear(): Promise<void>;
+}
+
+export interface LocalChallengeProgress {
+  sessionId: string;
+  type: ChallengeType;
+  /** Ngày của phiên (YYYY-MM-DD, giờ máy). */
+  date: string;
+  answered: number;
+  total: number;
+  /** Đã trả lời hết, bài đang nằm trong hàng chờ gửi (chưa có kết quả, sao do server tính sau khi đồng bộ). */
+  queued: boolean;
 }
 
 export function createChallengeUseCases(
@@ -188,6 +205,23 @@ export function createChallengeUseCases(
   };
 
   return {
+    async localProgress(userId) {
+      const [session, progress] = await Promise.all([
+        stores.session.load(userId).catch(() => null),
+        stores.progress.load(userId).catch(() => null),
+      ]);
+      if (!session || session.status === 'completed' || session.challengeDate !== localDay(now())) return null;
+      if (!progress || progress.sessionId !== session.sessionId) return null;
+      const items = new Set(session.items.map((i) => i.itemId));
+      const answered = new Set(progress.answers.filter((a) => items.has(a.itemId)).map((a) => a.itemId)).size;
+      const total = session.items.length;
+      const base = { sessionId: session.sessionId, type: session.type, date: session.challengeDate, total };
+      if (answered === 0) return null;
+      if (answered < total) return { ...base, answered, queued: false };
+      // Làm xong mà chưa có kết quả: chỉ báo "chờ đồng bộ" khi bài thật sự đang chờ gửi (bài bị từ chối không nằm trong `pending`).
+      const pending = await stores.outbox.pending(userId).catch(() => []);
+      return pending.some((p) => p.sessionId === session.sessionId) ? { ...base, answered: total, queued: true } : null;
+    },
     getHub: () => repo.getHub(),
     hubSnapshots: stores.hub,
     async open(userId, type, online) {

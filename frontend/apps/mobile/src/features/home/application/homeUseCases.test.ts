@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import homeFixture from '@pela/fixtures/mock/home.json';
-import { challengeCard, dayPart, overallPercent, overallProgress, parseHomeSummary, percent, visibleSkills } from './homeUseCases';
+import { challengeCard, dayPart, overallPercent, overallProgress, parseHomeSummary, percent, visibleSkills, withLocalProgress, type LocalChallengeProgress } from './homeUseCases';
 import type { HomeSummary } from './types';
 
 const base = homeFixture as HomeSummary;
@@ -99,5 +99,80 @@ describe('home.parseHomeSummary', () => {
     expect(parsed).toEqual({ ...base, overall: null });
     expect(overallPercent(parsed!)).toBeNull();
     expect(parseHomeSummary({ ...base, overall: { done: 'x' } })?.overall).toBeNull();
+  });
+});
+
+describe('thẻ Thử thách với tiến độ trên máy (GAP-152)', () => {
+  const today = '2026-12-27';
+  const server = (c: Partial<NonNullable<HomeSummary['challenge']>> = {}) =>
+    withChallenge({ type: 'weekly', date: today, sessionId: null, status: 'not_started', questionCount: 30, answeredCount: 0, starsEarned: null, maxStars: 6, ...c });
+  const local = (over: Partial<LocalChallengeProgress> = {}): LocalChallengeProgress => ({
+    sessionId: 's1',
+    type: 'weekly',
+    date: today,
+    answered: 3,
+    total: 30,
+    queued: false,
+    ...over,
+  });
+  const card = (s: HomeSummary, l: LocalChallengeProgress | null) => challengeCard({ ...s, challenge: withLocalProgress(s.challenge, l, today) });
+
+  it('chưa làm: "Ôn N câu" như cũ', () => {
+    expect(card(server(), null)).toMatchObject({ state: 'start', questionCount: 30 });
+  });
+
+  it('làm dở offline, server chưa có phiên: "Còn 27 câu", thanh tiến độ 3/30', () => {
+    expect(card(server(), local())).toEqual({ state: 'resume', type: 'weekly', remaining: 27, progress: 0.1, maxStars: 6 });
+  });
+
+  it('làm dở, có mạng lại: server đã có cùng phiên nhưng chưa biết tiến độ thì vẫn hiện tiến độ trên máy', () => {
+    expect(card(server({ sessionId: 's1', status: 'in_progress' }), local())).toMatchObject({ state: 'resume', remaining: 27 });
+  });
+
+  it('làm xong: hiện đã hoàn thành như server trả', () => {
+    expect(card(server({ sessionId: 's1', status: 'completed', starsEarned: 6, answeredCount: 30 }), local())).toEqual({
+      state: 'done',
+      type: 'weekly',
+      starsEarned: 6,
+      maxStars: 6,
+    });
+  });
+
+  it('làm xong khi offline, bài chờ gửi: đã hoàn thành, sao chờ đồng bộ (không quay về "Ôn N câu")', () => {
+    const queued = local({ answered: 30, queued: true });
+    expect(card(server(), queued)).toEqual({ state: 'queued', type: 'weekly', maxStars: 6 });
+    expect(card(server({ sessionId: 's1', status: 'in_progress', answeredCount: 30 }), queued)).toEqual({ state: 'queued', type: 'weekly', maxStars: 6 });
+  });
+
+  it('bài chờ gửi đã được chấm: thẻ theo server (đã hoàn thành kèm sao)', () => {
+    expect(card(server({ sessionId: 's1', status: 'completed', starsEarned: 4, answeredCount: 30 }), local({ answered: 30, queued: true }))).toMatchObject({
+      state: 'done',
+      starsEarned: 4,
+    });
+  });
+
+  it('bài chờ gửi của hôm qua hoặc phiên khác: không đổi thẻ hôm nay', () => {
+    expect(card(server(), local({ answered: 30, queued: true, date: '2026-12-26' }))).toMatchObject({ state: 'start' });
+    expect(card(server({ sessionId: 's2' }), local({ answered: 30, queued: true }))).toMatchObject({ state: 'start' });
+  });
+
+  it('phiên hôm qua còn sót trên máy: không làm sai tiến độ hôm nay', () => {
+    expect(card(server(), local({ date: '2026-12-26' }))).toMatchObject({ state: 'start' });
+    expect(card(server({ date: '2026-12-26' }), local())).toMatchObject({ state: 'start' });
+  });
+
+  it('phiên khác loại hoặc khác sessionId với server: giữ số server', () => {
+    expect(card(server(), local({ type: 'daily' }))).toMatchObject({ state: 'start' });
+    expect(card(server({ sessionId: 's2', status: 'in_progress', answeredCount: 1 }), local())).toMatchObject({ state: 'resume', remaining: 29 });
+  });
+
+  it('server đã biết nhiều câu hơn: giữ số server', () => {
+    expect(card(server({ sessionId: 's1', status: 'in_progress', answeredCount: 5 }), local())).toMatchObject({ state: 'resume', remaining: 25 });
+  });
+
+  it('ảnh chụp cũ không có ngày và sessionId vẫn nhận tiến độ trên máy', () => {
+    const old = server();
+    const { date: _d, sessionId: _s, ...rest } = old.challenge!;
+    expect(card({ ...old, challenge: rest }, local())).toMatchObject({ state: 'resume', remaining: 27 });
   });
 });

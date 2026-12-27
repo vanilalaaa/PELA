@@ -1,6 +1,6 @@
 import type { SnapshotStore } from '../../../core/application/snapshot';
 import type { HomeRepository } from './HomeRepository';
-import type { HomeSummary, Ratio, SkillKey, TodayChallenge } from './types';
+import type { ChallengeType, HomeSummary, Ratio, SkillKey, TodayChallenge } from './types';
 
 /** Phần trăm làm tròn, chặn 0–100; tổng 0 → 0. */
 export function percent(ratio: Ratio): number {
@@ -40,13 +40,16 @@ export function visibleSkills(summary: HomeSummary): { key: SkillKey; percent: n
 export type ChallengeCard =
   | { state: 'start'; type: TodayChallenge['type']; questionCount: number; dueCount: number; maxStars: number }
   | { state: 'resume'; type: TodayChallenge['type']; remaining: number; progress: number; maxStars: number }
-  | { state: 'done'; type: TodayChallenge['type']; starsEarned: number; maxStars: number };
+  | { state: 'done'; type: TodayChallenge['type']; starsEarned: number; maxStars: number }
+  /** Đã làm xong trên máy, bài chờ gửi: chưa có sao (server tính sau khi đồng bộ). */
+  | { state: 'queued'; type: TodayChallenge['type']; maxStars: number };
 
 /** Nội dung thẻ thử thách hôm nay (GAP-9 khi đã xong). Không tính sao, chỉ đọc số server trả. */
 export function challengeCard(summary: HomeSummary): ChallengeCard | null {
   const c = summary.challenge;
   if (!c) return null;
   if (c.status === 'completed') return { state: 'done', type: c.type, starsEarned: c.starsEarned ?? 0, maxStars: c.maxStars };
+  if (c.queued) return { state: 'queued', type: c.type, maxStars: c.maxStars };
   if (c.status === 'in_progress' && c.answeredCount > 0) {
     const total = Math.max(c.questionCount, 1);
     return {
@@ -64,6 +67,33 @@ export function challengeCard(summary: HomeSummary): ChallengeCard | null {
     dueCount: Math.min(Math.max(summary.dueReviewCount, 0), c.questionCount),
     maxStars: c.maxStars,
   };
+}
+
+/** Phiên Thử thách hôm nay đang làm dở trên máy (chưa nộp), đọc từ bản lưu của Thử thách. */
+export interface LocalChallengeProgress {
+  sessionId: string;
+  type: ChallengeType;
+  date: string;
+  answered: number;
+  total: number;
+  /** Đã trả lời hết, bài đang chờ gửi. */
+  queued: boolean;
+}
+
+/**
+ * Thẻ Thử thách với tiến độ trên máy (GAP-152): phiên chỉ nộp khi làm xong nên server chưa biết các câu đã trả lời. Dùng tiến
+ * độ trên máy khi đúng phiên của thẻ: cùng ngày hôm nay, cùng loại, cùng `sessionId` nếu server đã có phiên, thẻ chưa xong và
+ * máy đã trả lời nhiều câu hơn server biết. Làm xong mà bài còn chờ gửi thì thẻ thành "đã xong, sao chờ đồng bộ" thay vì quay về
+ * "Ôn N câu". Phiên ngày khác còn sót lại thì bỏ qua.
+ */
+export function withLocalProgress(challenge: TodayChallenge | null, local: LocalChallengeProgress | null, today: string): TodayChallenge | null {
+  if (!challenge || !local || challenge.status === 'completed') return challenge;
+  if (local.date !== today || (challenge.date && challenge.date !== local.date)) return challenge;
+  if (local.type !== challenge.type) return challenge;
+  if (challenge.sessionId && challenge.sessionId !== local.sessionId) return challenge;
+  if (local.queued) return { ...challenge, status: 'in_progress', answeredCount: local.total, questionCount: local.total, queued: true };
+  if (local.answered <= challenge.answeredCount) return challenge;
+  return { ...challenge, status: 'in_progress', answeredCount: local.answered, questionCount: local.total };
 }
 
 export type DayPart = 'morning' | 'afternoon' | 'evening';

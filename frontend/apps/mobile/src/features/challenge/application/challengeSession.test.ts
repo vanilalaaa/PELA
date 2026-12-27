@@ -550,3 +550,49 @@ describe('Daily sinh offline (UC-21 A1)', () => {
     await expect(useCases.open('u', 'weekly', false)).resolves.toMatchObject({ session: { sessionId: 'off-1', type: 'daily' } });
   });
 });
+
+describe('tiến độ phiên làm dở trên máy cho thẻ Home (GAP-152)', () => {
+  const three = { ...session, totalCount: 3, items: [item(), item({ itemId: 'i2', position: 2 }), item({ itemId: 'i3', position: 3 })] };
+  const setup = async (s: ChallengeSession | null, answers: string[] | null, progressSession = s?.sessionId ?? 's1', outbox?: 'pending' | 'rejected') => {
+    const st = stores();
+    if (s) await st.session.save('u1', s);
+    const list = (answers ?? []).map((itemId) => ({ ...answer, itemId }));
+    if (answers) await st.progress.save('u1', { sessionId: progressSession, answers: list });
+    if (outbox) await st.outbox.enqueue('u1', { sessionId: progressSession, answers: list });
+    if (outbox === 'rejected') await st.outbox.markRejected('u1', progressSession, 'CHALLENGE_INCOMPLETE');
+    return createChallengeUseCases({} as never, st, now);
+  };
+
+  it('làm dở hôm nay: số câu đã trả lời và tổng số câu', async () => {
+    const uc = await setup(three, ['i1', 'i2']);
+    expect(await uc.localProgress('u1')).toEqual({ sessionId: 's1', type: 'daily', date: '2026-12-18', answered: 2, total: 3, queued: false });
+  });
+
+  it('đáp án trùng câu hoặc câu không thuộc phiên thì không đếm', async () => {
+    const uc = await setup(three, ['i1', 'i1', 'lạ']);
+    expect((await uc.localProgress('u1'))?.answered).toBe(1);
+  });
+
+  it.each([
+    ['chưa có phiên', null, null],
+    ['chưa trả lời câu nào', three, []],
+    ['đã trả lời hết nhưng không có bài chờ gửi', three, ['i1', 'i2', 'i3']],
+    ['phiên đã xong', { ...three, status: 'completed' as const }, ['i1']],
+    ['phiên hôm qua còn sót', { ...three, challengeDate: '2026-12-17' }, ['i1']],
+  ])('%s: không có tiến độ', async (_, s, answers) => {
+    expect(await (await setup(s, answers)).localProgress('u1')).toBeNull();
+  });
+
+  it('làm xong khi offline, bài đang chờ gửi: báo đã xong, chờ đồng bộ', async () => {
+    const uc = await setup(three, ['i1', 'i2', 'i3'], 's1', 'pending');
+    expect(await uc.localProgress('u1')).toEqual({ sessionId: 's1', type: 'daily', date: '2026-12-18', answered: 3, total: 3, queued: true });
+  });
+
+  it('bài làm xong bị server từ chối (không còn chờ gửi): không báo chờ đồng bộ', async () => {
+    expect(await (await setup(three, ['i1', 'i2', 'i3'], 's1', 'rejected')).localProgress('u1')).toBeNull();
+  });
+
+  it('tiến độ thuộc phiên khác: không có tiến độ', async () => {
+    expect(await (await setup(three, ['i1'], 'khác')).localProgress('u1')).toBeNull();
+  });
+});

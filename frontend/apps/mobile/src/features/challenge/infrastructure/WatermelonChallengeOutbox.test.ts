@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { Outbox } from '../../../core/infrastructure/database/models';
 import { createTestDatabase } from '../../../test/createTestDatabase';
 import { installTickingClock } from '../../../test/tickingClock';
 import type { ChallengeSubmission } from '../application/challengeSession';
@@ -63,6 +64,19 @@ describe('WatermelonChallengeOutbox', () => {
     const again = createWatermelonChallengeOutbox(async () => db);
     expect(await again.pending('u1')).toHaveLength(1);
     expect(await db.get('outbox').query().fetchCount()).toBe(2);
+  });
+
+  it('nhiều phiên ghi trong cùng một mili giây vẫn giữ thứ tự: created_at tăng ngặt (GAP-147)', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(1000);
+    const db = createTestDatabase();
+    await db.localStorage.set(LEGACY('u1'), [sub('s1'), sub('s2'), sub('s3')]); // chuyển trong một lần ghi gộp
+    const outbox = createWatermelonChallengeOutbox(async () => db);
+    await outbox.enqueue('u1', sub('s4'));
+    await outbox.enqueue('u1', sub('s5'));
+    await outbox.enqueue('u1', sub('s2', 'y')); // ghi lại phiên cũ: giữ chỗ cũ, không lên cuối
+    expect((await outbox.pending('u1')).map((p) => p.sessionId)).toEqual(['s1', 's2', 's3', 's4', 's5']);
+    const rows = await db.get<Outbox>('outbox').query().fetch();
+    expect(rows.map((r) => r.createdAt.getTime()).sort((a, b) => a - b)).toEqual([1000, 1001, 1002, 1003, 1004]);
   });
 
   it('khoá cũ hỏng thì bỏ, không làm hỏng hàng chờ', async () => {

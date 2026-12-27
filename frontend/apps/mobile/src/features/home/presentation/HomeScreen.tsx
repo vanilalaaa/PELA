@@ -214,20 +214,21 @@ function ChallengeCard({ card, onOpen, stacked }: { card: ChallengeCardData; onO
   const { t } = useTranslation();
   const theme = useTheme();
   const color = theme.colors.starFg;
+  const finished = card.state === 'done' || card.state === 'queued';
   const title =
-    card.state === 'done'
+    finished
       ? t(`home.challenge.done.${card.type}`)
       : card.state === 'resume'
         ? t('home.challenge.resume', { count: card.remaining })
         : card.dueCount > 0
           ? t('home.challenge.startDue', { count: card.questionCount, due: card.dueCount })
           : t('home.challenge.start', { count: card.questionCount });
-  const progress = card.state === 'done' ? 1 : card.state === 'resume' ? card.progress : 0;
+  const progress = finished ? 1 : card.state === 'resume' ? card.progress : 0;
   const cta = (
     <Button
       size="sm"
       variant="secondary"
-      label={t(`home.challenge.cta.${card.state === 'done' ? 'review' : card.state}`)}
+      label={t(`home.challenge.cta.${finished ? 'review' : card.state}`)}
       onPress={onOpen}
       testID="home-challenge-cta"
     />
@@ -244,7 +245,10 @@ function ChallengeCard({ card, onOpen, stacked }: { card: ChallengeCardData; onO
               <StarRating value={card.starsEarned} max={card.maxStars} size={18} />
             </View>
           ) : (
-            <Text style={[theme.typeScale.captionBold, { color }]}>{t('home.challenge.maxStars', { count: card.maxStars })}</Text>
+            <Text style={[theme.typeScale.captionBold, { color }]}>
+              {/* Làm xong offline: sao do server tính sau khi đồng bộ (BR-23), dùng lại câu của màn kết quả. */}
+              {card.state === 'queued' ? t('challenge.result.starsPending') : t('home.challenge.maxStars', { count: card.maxStars })}
+            </Text>
           )}
         </View>
         {stacked ? null : cta}
