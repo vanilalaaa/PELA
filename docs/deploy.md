@@ -77,11 +77,55 @@ sẽ ra 404. Netlify đọc `apps/admin-web/public/_redirects`; Vercel đọc `f
 
 ## 5. App Android
 
-1. Đặt `EXPO_PUBLIC_API_BASE_URL` (HTTPS), `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`; đặt
-   `google-services.json` vào `frontend/apps/mobile` (không commit).
-2. Trong `frontend/apps/mobile`: `npx expo prebuild -p android`, rồi trong `android/`: `./gradlew assembleRelease`.
-3. Dự án do prebuild sinh ra ký bản release bằng **khoá debug**: đủ để cài thử và demo, không dùng để phát hành. Đăng nhập Google cần
-   SHA-1 của đúng khoá đã ký.
+Bản release ký bằng khoá riêng của dự án. Mật khẩu chỉ nằm trong biến môi trường của terminal đang build, không ghi vào tệp nào.
+Thư mục `android/` do prebuild sinh ra và bị gitignore, nên cấu hình ký được truyền lúc build bằng tham số
+`android.injected.signing.*` của Android Gradle Plugin; prebuild lại không làm mất gì.
+
+1. **Phiên bản.** Tăng `expo.version` và `expo.android.versionCode` trong `frontend/apps/mobile/app.json` (versionCode tăng 1 mỗi
+   bản phát hành).
+2. **Biến ký** (zsh, cùng một terminal cho mọi bước sau). Keystore PKCS12 dùng chung một mật khẩu cho kho và khoá:
+   ```bash
+   read -s "PELA_KEYSTORE_PASSWORD?Mật khẩu keystore: "; echo
+   export PELA_KEYSTORE_PASSWORD PELA_KEY_PASSWORD="$PELA_KEYSTORE_PASSWORD"
+   export PELA_KEYSTORE_PATH=~/Documents/SE121/secrets/pela-release.jks PELA_KEY_ALIAS=pela-release
+   ```
+3. **Tạo keystore** (chỉ một lần; để ngoài repo, không commit):
+   ```bash
+   mkdir -p "$(dirname "$PELA_KEYSTORE_PATH")" && chmod 700 "$(dirname "$PELA_KEYSTORE_PATH")"
+   keytool -genkeypair -v -storetype PKCS12 -keystore "$PELA_KEYSTORE_PATH" -alias "$PELA_KEY_ALIAS" \
+     -keyalg RSA -keysize 2048 -validity 10000 \
+     -storepass:env PELA_KEYSTORE_PASSWORD -keypass:env PELA_KEY_PASSWORD -dname "CN=PELA, OU=SE121, O=UIT, C=VN"
+   ```
+   Lưu mật khẩu trong trình quản lý mật khẩu và sao lưu tệp keystore ra nơi an toàn khác máy build. Mất keystore hoặc mật khẩu
+   thì không phát hành bản cập nhật cùng chữ ký được nữa.
+4. **SHA cho Firebase.** Lấy SHA-1 và SHA-256:
+   ```bash
+   keytool -list -v -keystore "$PELA_KEYSTORE_PATH" -alias "$PELA_KEY_ALIAS" -storepass:env PELA_KEYSTORE_PASSWORD
+   ```
+   Thêm cả hai vào app Android `vn.edu.uit.pela` trên Firebase, rồi tải lại `google-services.json` đặt vào `frontend/apps/mobile`
+   (không commit). Thiếu SHA của khoá release thì đăng nhập Google trên bản release lỗi.
+5. **Prebuild.** Trong `frontend/apps/mobile`: `npx expo prebuild --platform android`. Tắt Metro trước khi build.
+6. **Build.** Trong `frontend/apps/mobile/android`, truyền URL backend (HTTPS, không có `/v1`) chỉ cho lần build này; biến trên dòng
+   lệnh được ưu tiên hơn `.env`, nên `.env` cho dev giữ nguyên. Các biến `EXPO_PUBLIC_SUPABASE_URL`,
+   `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` cũng phải trỏ đúng môi trường thật (đặt trên dòng lệnh hoặc
+   kiểm tra trong `.env`).
+   ```bash
+   EXPO_PUBLIC_API_BASE_URL="https://<backend>" ./gradlew assembleRelease \
+     -Pandroid.injected.signing.store.file="$PELA_KEYSTORE_PATH" \
+     -Pandroid.injected.signing.store.password="$PELA_KEYSTORE_PASSWORD" \
+     -Pandroid.injected.signing.key.alias="$PELA_KEY_ALIAS" \
+     -Pandroid.injected.signing.key.password="$PELA_KEY_PASSWORD"
+   ```
+   APK ở `android/app/build/outputs/apk/release/app-release.apk`.
+7. **Kiểm tra APK** (`apksigner`, `aapt` nằm trong `$ANDROID_HOME/build-tools/<phiên bản>/`):
+   ```bash
+   apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
+   aapt dump badging app/build/outputs/apk/release/app-release.apk | head -1
+   ```
+   SHA-256 của chứng chỉ phải trùng với `keytool -list`; chứng chỉ `CN=Android Debug` nghĩa là tham số ký không được truyền, không
+   phát hành bản đó. Dòng đầu của `aapt` phải có đúng `versionCode` và `versionName`.
+
+Bản release ký khác khoá với bản dev nên không cài đè được: phải gỡ bản dev trước (mất dữ liệu cục bộ của app).
 
 ## 6. Gắn tag
 
