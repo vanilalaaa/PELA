@@ -65,6 +65,18 @@ export function useHomeViewModel() {
     }, [challenge, userId]),
   );
 
+  // Bài Thử thách chờ gửi vừa có kết quả (đồng bộ lúc đang ở Trang chủ, màn không focus lại): đọc lại bản lưu và tải lại thẻ từ
+  // server, để thẻ bỏ "Sao chờ đồng bộ" và hiện số sao server trả (như màn Luyện tập).
+  const refreshSummary = summary.refresh;
+  useEffect(
+    () =>
+      challenge.onSettled(() => {
+        if (userId) void challenge.localProgress(userId).then(setLocalChallenge, () => setLocalChallenge(null));
+        void refreshSummary();
+      }),
+    [challenge, userId, refreshSummary],
+  );
+
   const data = summary.data;
   // Tải sẵn bài "Tiếp tục học" (nội dung + audio) khi có mạng, để học được offline.
   const continueId = data?.continueLesson?.lessonId ?? null;
