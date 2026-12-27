@@ -47,6 +47,8 @@ export interface TodayChallenge {
   starsEarned: number | null;
   /** 5 daily, 6 weekly (BR-16, BR-17) — lấy từ server. */
   maxStars: number;
+  /** Chỉ có trên máy: đã làm xong, bài đang chờ gửi (GAP-152). */
+  queued?: boolean;
 }
 
 export interface HomeSummary {

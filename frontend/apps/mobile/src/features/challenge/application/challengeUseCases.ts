@@ -130,6 +130,8 @@ export interface LocalChallengeProgress {
   date: string;
   answered: number;
   total: number;
+  /** Đã trả lời hết, bài đang nằm trong hàng chờ gửi (chưa có kết quả, sao do server tính sau khi đồng bộ). */
+  queued: boolean;
 }
 
 export function createChallengeUseCases(
@@ -212,8 +214,13 @@ export function createChallengeUseCases(
       if (!progress || progress.sessionId !== session.sessionId) return null;
       const items = new Set(session.items.map((i) => i.itemId));
       const answered = new Set(progress.answers.filter((a) => items.has(a.itemId)).map((a) => a.itemId)).size;
-      if (answered === 0 || answered >= session.items.length) return null;
-      return { sessionId: session.sessionId, type: session.type, date: session.challengeDate, answered, total: session.items.length };
+      const total = session.items.length;
+      const base = { sessionId: session.sessionId, type: session.type, date: session.challengeDate, total };
+      if (answered === 0) return null;
+      if (answered < total) return { ...base, answered, queued: false };
+      // Làm xong mà chưa có kết quả: chỉ báo "chờ đồng bộ" khi bài thật sự đang chờ gửi (bài bị từ chối không nằm trong `pending`).
+      const pending = await stores.outbox.pending(userId).catch(() => []);
+      return pending.some((p) => p.sessionId === session.sessionId) ? { ...base, answered: total, queued: true } : null;
     },
     getHub: () => repo.getHub(),
     hubSnapshots: stores.hub,
